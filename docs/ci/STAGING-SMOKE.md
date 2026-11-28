@@ -48,6 +48,15 @@ The cost of the change is a short green "smoke" job on pull-request preview
 deployments too, whose summary says it was a preview. That is deliberate: a
 job filtered out at the `if:` cannot say why.
 
+## The staging password gate
+
+When the staging site is behind its password (`src/lib/stagingGate.ts`), set
+the repository **secret** `STAGING_BYPASS_TOKEN` to the same value as the
+Vercel variable of that name. Every check then sends it in `x-staging-access`,
+and one extra anonymous request to `/` must come back **401** - so the run goes
+red if the gate is ever switched off. Without the secret the checks behave as
+before (and a gated staging would fail them, which is the reminder to set it).
+
 ## Setting it up
 
 Repository *variables* (Settings -> Secrets and variables -> Actions ->
