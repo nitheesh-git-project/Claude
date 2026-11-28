@@ -1115,3 +1115,17 @@ server already knows it is stale.
   but the large lever is Vercel -> Project Settings -> Functions -> Function
   Region -> Mumbai (`bom1`). It is a project setting shared by staging and
   production, so it is the owner's to change.
+
+- **Staging sits behind one shared password, and the exceptions are a tested
+  list.** `src/proxy.ts` asks `gateDecision` (`src/lib/stagingGate.ts`) before
+  anything else. It is **off unless `STAGING_GATE_PASSWORD` is set**, so
+  production and CI are never gated; the unlock route answers 404 there. Let
+  through without the password: `MACHINE_EXACT` / `MACHINE_PREFIXES` (Razorpay
+  and WhatsApp webhooks, `/api/cron/`, `/api/staging-gate`, each protected by
+  its own signature or secret), and a request carrying `x-staging-access` equal
+  to `STAGING_BYPASS_TOKEN`. Everything else is a 401 page (or JSON for
+  `/api/`), `noindex`. The access cookie is an HMAC keyed on the password, so
+  changing the password signs everyone out. **A new route that verifies a
+  webhook signature or `CRON_SECRET` must be added to the list in the same
+  change** - `stagingGate.test.ts` scans `src/app/api` and fails otherwise.
+  Detail: `STAGING.md`.

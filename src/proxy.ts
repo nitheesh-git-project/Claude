@@ -3,6 +3,13 @@ import { updateSession } from "@/lib/supabase/proxy";
 import { IMPERSONATION_COOKIE } from "@/lib/impersonation";
 import { isImpersonatedWrite, recordImpersonatedWrite } from "@/lib/impersonationAudit";
 import { GEO_COOKIE, geoCountryFromHeaders } from "@/lib/countryGeo";
+import {
+  STAGING_BYPASS_HEADER,
+  STAGING_GATE_COOKIE,
+  gateDecision,
+  gateEnvFrom,
+  gatePageHtml,
+} from "@/lib/stagingGate";
 
 const DASHBOARD_PREFIXES = ["/patient/dashboard", "/therapist/dashboard", "/admin/dashboard", "/hospital/dashboard"];
 
@@ -28,6 +35,33 @@ function withGeoCookie(request: NextRequest, response: NextResponse): NextRespon
 }
 
 export async function proxy(request: NextRequest, event: NextFetchEvent) {
+  // The staging password, before anything else. Off unless
+  // STAGING_GATE_PASSWORD is set, so production and CI never see it. See
+  // src/lib/stagingGate.ts for who is let through without the password.
+  const gate = await gateDecision({
+    pathname: request.nextUrl.pathname,
+    cookie: request.cookies.get(STAGING_GATE_COOKIE)?.value,
+    bypassHeader: request.headers.get(STAGING_BYPASS_HEADER),
+    env: gateEnvFrom(process.env),
+    nowMs: Date.now(),
+  });
+  if (gate === "deny_api") {
+    return NextResponse.json(
+      { error: "This is a private test site." },
+      { status: 401, headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" } }
+    );
+  }
+  if (gate === "challenge_page") {
+    return new NextResponse(gatePageHtml("MoveRestore Physiotherapy"), {
+      status: 401,
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-store",
+        "X-Robots-Tag": "noindex, nofollow",
+      },
+    });
+  }
+
   // API routes pass straight through -- they do their own auth -- and the
   // proxy only looks at them for one thing: a change made while an admin is
   // signed in as somebody else, which is recorded under the admin off the

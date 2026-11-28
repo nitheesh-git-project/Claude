@@ -22,6 +22,21 @@ const CHECKS = [
   { path: "/admin/dashboard", expect: "guarded", why: "an anonymous caller is not shown the back office" },
 ];
 
+/**
+ * With a bypass token (the staging password gate is on, see
+ * src/lib/stagingGate.ts) every check carries the `x-staging-access` header,
+ * and one more request goes out WITHOUT it and must be turned away with 401:
+ * that is the alarm for the gate being switched off by a missing setting.
+ */
+export function buildChecks(env) {
+  const token = (env.STAGING_BYPASS_TOKEN ?? "").trim();
+  if (!token) return CHECKS.map((c) => ({ ...c, headers: {} }));
+  return [
+    ...CHECKS.map((c) => ({ ...c, headers: { "x-staging-access": token } })),
+    { path: "/", expect: "gated", why: "an anonymous caller is stopped by the staging password", headers: {} },
+  ];
+}
+
 export function validateTarget(env) {
   const raw = env.STAGING_URL;
   if (!raw) return { ok: false, reason: "STAGING_URL is not set; nothing was checked" };
@@ -47,6 +62,7 @@ export function validateTarget(env) {
 /** "ok" wants a 200; "guarded" wants anything but a 200 page (a redirect, 401, 403 or 404). */
 export function judge(expect, status) {
   if (expect === "ok") return status === 200;
+  if (expect === "gated") return status === 401;
   if (expect === "guarded") return status !== 200 && status > 0 && status < 500;
   return false;
 }
@@ -58,10 +74,11 @@ async function main() {
     process.exit(1);
   }
   let failed = 0;
-  for (const check of CHECKS) {
+  const checks = buildChecks(process.env);
+  for (const check of checks) {
     let status = 0;
     try {
-      const res = await fetch(target.origin + check.path, { redirect: "manual", signal: AbortSignal.timeout(20_000) });
+      const res = await fetch(target.origin + check.path, { redirect: "manual", headers: check.headers, signal: AbortSignal.timeout(20_000) });
       status = res.status;
     } catch (error) {
       status = 0;
@@ -72,10 +89,10 @@ async function main() {
     console.log(`${ok ? "  PASS" : "  FAIL"}  ${check.path} -> ${status} (${check.why})`);
   }
   if (failed) {
-    console.error(`staging smoke: ${failed} of ${CHECKS.length} checks failed`);
+    console.error(`staging smoke: ${failed} of ${checks.length} checks failed`);
     process.exit(1);
   }
-  console.log(`staging smoke ok -- ${CHECKS.length} checks against ${target.origin}`);
+  console.log(`staging smoke ok -- ${checks.length} checks against ${target.origin}`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await main();

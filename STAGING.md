@@ -32,6 +32,29 @@ with `GH013`, which is the rule working rather than a credential problem.
 | Data | Test data only. Anything may be created, changed or reset for testing. | Real patients and real data. Never touched by testing. |
 | Debug bar | On: `NEXT_PUBLIC_SHOW_DEBUG_NAV=true` in Vercel | Off: `NEXT_PUBLIC_SHOW_DEBUG_NAV=false` in Vercel |
 
+## Who can open staging: the password gate
+
+`staging.moverestorephysio.com` carries test data and the debug bar, and shows
+the same pages as production, so it sits behind **one shared password**
+(`src/lib/stagingGate.ts`, applied in `src/proxy.ts`). The owner gives it to
+testers and stakeholders; a visitor without it sees a password page and a 401.
+
+- **Turn it on / change the password:** in Vercel, set `STAGING_GATE_PASSWORD`
+  on the staging deployment only, then **redeploy staging**. Changing it signs
+  everybody out (the access cookie is signed with the password), and
+  sharing the new one is the whole job. Never set it on production: unset means
+  no gate, and that is what keeps `main` open.
+- **The cookie lasts 14 days.** A reset-password or sign-up email link keeps
+  its address through the password page, so the link still works.
+- **What gets through without the password, by design:** Razorpay's and
+  WhatsApp's webhooks (each checks its own signature) and `/api/cron/*` (its
+  `CRON_SECRET`), the unlock route, and a script that sends
+  `x-staging-access: <STAGING_BYPASS_TOKEN>` (the staging smoke check, the load
+  test). A test fails the build if a route that verifies a webhook signature or
+  `CRON_SECRET` is missing from that list.
+- **Check it is on:** the smoke workflow sends the bypass token and also makes
+  one anonymous request that must come back 401 (`docs/ci/STAGING-SMOKE.md`).
+
 **The debug bar stays.** It is how staging is tested -- the page jumper, the
 simulated clock, the country override, test accounts, Reset data. Do not
 remove it, change its default, or list deleting it as a launch task: the

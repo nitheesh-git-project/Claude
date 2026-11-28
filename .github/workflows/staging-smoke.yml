@@ -53,3 +53,6 @@ jobs:
         env:
           STAGING_URL: ${{ vars.STAGING_URL }}
           PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
+          # Set once the staging password gate is on (src/lib/stagingGate.ts):
+          # the checks then carry it, and one anonymous request must be refused.
+          STAGING_BYPASS_TOKEN: ${{ secrets.STAGING_BYPASS_TOKEN }}

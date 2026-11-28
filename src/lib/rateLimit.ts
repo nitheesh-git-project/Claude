@@ -204,6 +204,15 @@ export const RATE_LIMITS = {
     message: "Your choice is saved.",
   },
 
+  /** The staging site's password page: enough tries for a typo or three,
+   *  too few to guess a password. */
+  stagingGate: {
+    scope: "staging-gate",
+    limit: 10,
+    windowSeconds: 600,
+    message: "Please wait a few minutes before trying the password again.",
+  },
+
   /** Downloading "Your data" (a PDF built from every table the person has
    *  rows in): heavy enough to bound, and nobody needs it twice a minute. */
   dataExport: {
