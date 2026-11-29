@@ -30,20 +30,6 @@ way, and the reasoning is in there with the rule.
 Everything here is a rule whose failure is **unrecoverable, silent, or
 destroys something real**. Everything else is in `docs/rules/`.
 
-### Working style
-
-Four habits, in full in `.claude/skills/karpathy-guidelines/SKILL.md`: state
-assumptions and ask rather than pick silently; write the minimum code that
-solves the problem; touch only what the request needs (every changed line
-traces to it, and you clean up only your own orphans); turn the task into a
-verifiable goal and loop until it passes. The rules in this file and
-`docs/rules/` win on any conflict, and what they require is in scope by
-definition, never "speculative": the spec and docs update, `parseJsonBody`,
-`requireAdminScope`, the three-way check result, `src/lib/` modules for
-business maths, `adminSettings.ts`. Ask only when someone can answer; in an
-unattended session state the assumption and proceed. Trivial tasks: use
-judgment.
-
 ### Environments (owner's standing rule)
 
 `staging.moverestorephysio.com` (`staging`): test data, debug bar **on**.
