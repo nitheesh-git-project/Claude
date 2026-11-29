@@ -30,6 +30,15 @@ way, and the reasoning is in there with the rule.
 Everything here is a rule whose failure is **unrecoverable, silent, or
 destroys something real**. Everything else is in `docs/rules/`.
 
+### Working style
+
+Four habits, in full in `.claude/skills/karpathy-guidelines/SKILL.md`: state
+assumptions and ask rather than pick silently; write the minimum code that
+solves the problem; touch only what the request needs (every changed line
+traces to it, and you clean up only your own orphans); turn the task into a
+verifiable goal and loop until it passes. The rules below win on any conflict:
+updating the spec and docs is part of the change, not scope creep.
+
 ### Environments (owner's standing rule)
 
 `staging.moverestorephysio.com` (`staging`): test data, debug bar **on**.
