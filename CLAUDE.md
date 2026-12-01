@@ -285,6 +285,9 @@ current.
   changed, What failed and why (do not repeat), Next step.
 - **On session start:** if it was printed, read it, check the real files, then
   continue from "Next step". Do not trust it over the code.
+- **Keep it short:** about one page (under ~40 lines). Rewrite sections, do
+  not append history. It is printed at every session start, so size costs
+  tokens.
 - **Commit and push it** with each update, on the working branch, so it
   survives the container.
 - **Delete it** (`git rm HANDOFF.md`) before the PR merges to `staging`, so it
