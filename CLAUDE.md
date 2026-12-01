@@ -273,7 +273,7 @@ A change that cannot reach a test Supabase project stops at `npm run verify`.
 
 ---
 
-## Handoff file (`HANDOFF.md`, repo root, gitignored)
+## Handoff file (`HANDOFF.md`, repo root, committed on the working branch)
 
 A `SessionStart` hook in `.claude/settings.json` prints `HANDOFF.md` at every
 session start, resume, `/clear` and auto-compact. So the file must always be
@@ -285,8 +285,10 @@ current.
   changed, What failed and why (do not repeat), Next step.
 - **On session start:** if it was printed, read it, check the real files, then
   continue from "Next step". Do not trust it over the code.
-- **Delete it** once the work is merged to `staging`. A merged session has no
-  use for it. Never commit it.
+- **Commit and push it** with each update, on the working branch, so it
+  survives the container.
+- **Delete it** (`git rm HANDOFF.md`) before the PR merges to `staging`, so it
+  never lands there. A merged session has no use for it.
 
 ## How to talk to the user
 

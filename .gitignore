@@ -87,5 +87,3 @@ devserver.log
 # check:merge-ready logs
 /.merge-ready/
 
-# session handoff note (local only)
-/HANDOFF.md
