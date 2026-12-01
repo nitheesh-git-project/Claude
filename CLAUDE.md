@@ -297,4 +297,8 @@ Talk like a friend. Simple English, short. No walls of text.
 - Say only: what changed, what is next, what you suggest.
 - No long background, no repeating what they already know.
 - Ask a question only when truly blocked.
+- Every session starts in caveman full mode (rules in
+  `.claude/skills/caveman/SKILL.md`): drop filler and articles, fragments OK,
+  technical terms exact. No need to run `/caveman`. Stop only on "stop
+  caveman" or "normal mode".
 - Code, commit messages and docs stay normal and clear. This rule is for chat.
