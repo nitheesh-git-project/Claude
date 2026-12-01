@@ -1,8 +1,8 @@
 # Verifying a change
 
-The commands, the three schema checks, the two gears, the SQL check files, the e2e suite's rules, the QA plan, and keeping the docs current.
+The commands, the three schema checks, the two gears, the SQL check files, the e2e suite's rules, and keeping the docs current.
 
-**Mostly lives in:** package.json · e2e/README.md · scripts/*-sql-checks.sql · docs/qa/src/
+**Mostly lives in:** package.json · e2e/README.md · scripts/*-sql-checks.sql
 
 > Part of `docs/rules/`. `CLAUDE.md` says which file a task needs; this one
 > is the detail. Keep it current in the same change that makes it wrong --
@@ -349,36 +349,15 @@ Three environment notes for the browser specs:
   (`quality-gate.yml`, like `E2E_QA_PASSWORD`); locally, start `next dev`
   with a throwaway value and export the same one, or the spec skips itself.
 
-`docs/qa/` holds the **manual** E2E plan a human tester executes -- a feature
-guide plus a click-by-click regression suite covering every route, role,
-configuration and money rule. **`docs/qa/src/*.md` is the source and the only
-thing to edit.** It quotes real route paths, screen names, setting defaults and
-error strings, so it goes stale the same way the other docs do -- update it in
-the change that makes it wrong.
-
-**The PDF, DOCX and HTML beside it are built on request, not on every
-change.** `python3 scripts/build-test-plan.py` regenerates all of them, and
-they are never hand-edited -- but running it is **not** part of an ordinary
-fix. They are four large binaries (the plan's PDF alone is ~7.5MB), so
-rebuilding them per change writes megabytes of unreviewable diff into the
-history for a Markdown edit of two lines, and it drags the QA **audit
-report's** binaries along with it, whose own source did not change -- their
-diff is build-timestamp churn and has to be reverted by hand every time. So
-the source is allowed to lead the binaries: rebuild when somebody asks, or
-when a tester is about to be handed the document, and then in a commit of its
-own rather than buried in a fix. The script also needs `python-docx`, which
-is not in this repo's dependency set at all, so a rebuild is a deliberate act
-on a machine set up for it.
-
 `scripts/seed-qa-accounts.mjs` (`npm run seed:qa`) recreates every account
-the manual plan names -- four admins, four patients, three therapists, two
+the QA fixtures include -- four admins, four patients, three therapists, two
 hospitals -- with the fixture password, straight after a data reset. It
 also seeds `qa.admin.backup`, a second Master Admin the plan does not name:
 the schema refuses to narrow the last Master Admin, and the scope specs
 narrow `qa.admin` (through `setQaAdminScope`, which fails loudly when
 refused) -- on a database with no other Master Admin every narrowing was
 refused silently and the specs ran as a full admin. The
-fourth patient is `qa.patient.e`, which the manual plan does not name:
+fourth patient is `qa.patient.e`, which the other fixtures do not include:
 `e2e/pay-later.spec.ts` deletes its patient's appointments in its own
 `beforeAll`, so it needs one of its own rather than destroying the journey
 tests' fixtures. It was **named by that spec and created by nothing**, so the
@@ -812,16 +791,13 @@ without checking. Anything in this list means the docs need a look:
 change that genuinely needs no doc update can ignore it.
 
 **The suite is kept current the same way, and in the same commit.** Every
-trigger in the list above is also a trigger to look at `e2e/` and
-`docs/qa/src/` - a changed rule, a moved route or a reworded screen leaves a
+trigger in the list above is also a trigger to look at `e2e/` - a changed rule, a moved route or a reworded screen leaves a
 spec asserting a product that no longer exists, and a spec that goes stale
 silently is worse than a doc that does, because it keeps passing. Write or
 amend the spec beside the fix; do **not** run the whole browser suite to
 prove it (see the two gears earlier in this file - the new file is
 what the per-change gear runs, and the pre-merge run is where it first runs
-beside everything else). For the manual plan that means
-`docs/qa/src/*.md` and **nothing else**: do not rebuild its PDF, DOCX or
-HTML, which are built on request only - see the QA plan note above for why.
+beside everything else).
 
 **Security headers ship from `next.config.ts`.** `X-Frame-Options: DENY`,
 `X-Content-Type-Options`, `Referrer-Policy: strict-origin-when-cross-origin`,
