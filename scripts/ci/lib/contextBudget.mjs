@@ -12,6 +12,11 @@
 // Code expands into the prompt), or when the project's .claude settings add
 // a SessionStart hook -- the other way to load a document into every
 // session unasked. graphify stays manual for the same reason.
+//
+// One SessionStart hook is allowed: the one that prints HANDOFF.md, the
+// session's own one-page working note (docs/rules/handoff.md). It has to be a
+// plain `cat` of that file, with no pipe, redirect, substitution or network
+// call, so it can only ever load that one small file.
 
 export const BUDGETS = {
   "CLAUDE.md": 14_500,
@@ -20,6 +25,29 @@ export const BUDGETS = {
 
 /** An `@path/to/file` line that Claude Code would expand into the prompt. */
 const IMPORT_LINE = /^\s*@[\w./~-]+\s*$/m;
+
+const MAX_HOOK_COMMAND = 500;
+const FORBIDDEN_IN_HOOK = /curl|wget|\||`|\$\(|[<>]|&&/;
+
+/** True for the one SessionStart hook that only prints HANDOFF.md. */
+function isHandoffPrinter(hook) {
+  const command = hook?.command;
+  return (
+    hook?.type === "command" &&
+    typeof command === "string" &&
+    command.length <= MAX_HOOK_COMMAND &&
+    /\bcat\b/.test(command) &&
+    command.includes("HANDOFF.md") &&
+    !FORBIDDEN_IN_HOOK.test(command)
+  );
+}
+
+function sessionStartIsAllowed(groups) {
+  return (
+    Array.isArray(groups) &&
+    groups.every((g) => Array.isArray(g?.hooks) && g.hooks.length > 0 && g.hooks.every(isHandoffPrinter))
+  );
+}
 
 /**
  * @param {Record<string, string|null>} files  entry file -> contents (null if absent)
@@ -55,8 +83,8 @@ export function checkContextBudget(files, settings = {}, budgets = BUDGETS) {
       findings.push(`${name} is not valid JSON`);
       continue;
     }
-    if (parsed?.hooks?.SessionStart) {
-      findings.push(`${name} adds a SessionStart hook; nothing may load documents into every session automatically`);
+    if (parsed?.hooks?.SessionStart && !sessionStartIsAllowed(parsed.hooks.SessionStart)) {
+      findings.push(`${name} adds a SessionStart hook; only a plain \`cat\` of HANDOFF.md may load a document into every session automatically`);
     }
   }
   return { ok: findings.length === 0, findings, sizes };

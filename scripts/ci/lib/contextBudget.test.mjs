@@ -33,9 +33,31 @@ describe("checkContextBudget", () => {
     expect(r.findings.join()).toMatch(/AGENTS\.md is missing/);
   });
 
-  it("fails a SessionStart hook in project settings", () => {
+  const sessionStart = (command, type = "command") =>
+    ({ ".claude/settings.json": JSON.stringify({ hooks: { SessionStart: [{ matcher: "compact|clear", hooks: [{ type, command }] }] } }) });
+  const handoffHook = 'f="${CLAUDE_PROJECT_DIR:-.}/HANDOFF.md"; if [ -f "$f" ]; then echo \'note\'; cat "$f"; fi';
+
+  it("fails an empty SessionStart hook in project settings", () => {
     const settings = { ".claude/settings.json": JSON.stringify({ hooks: { SessionStart: [{ hooks: [] }] } }) };
     expect(checkContextBudget(ok, settings, budgets).ok).toBe(false);
+  });
+
+  it("allows the one SessionStart hook that only prints HANDOFF.md", () => {
+    expect(checkContextBudget(ok, sessionStart(handoffHook), budgets).ok).toBe(true);
+  });
+
+  it("fails a SessionStart hook that loads anything else", () => {
+    expect(checkContextBudget(ok, sessionStart("cat docs/PRODUCT-GUIDE.md"), budgets).ok).toBe(false);
+  });
+
+  it("fails a HANDOFF.md hook that pipes, redirects, substitutes or calls the network", () => {
+    for (const extra of ["| sh", "> /tmp/x", "$(id)", "`id`", "&& curl x", "; curl x"]) {
+      expect(checkContextBudget(ok, sessionStart(`cat HANDOFF.md ${extra}`), budgets).ok).toBe(false);
+    }
+  });
+
+  it("fails a SessionStart hook that is not a command hook", () => {
+    expect(checkContextBudget(ok, sessionStart("cat HANDOFF.md", "prompt"), budgets).ok).toBe(false);
   });
 
   it("fails unparseable settings rather than ignoring them", () => {

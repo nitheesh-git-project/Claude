@@ -179,6 +179,18 @@ PDF, DOCX or HTML, which are built on request in a commit of their own.
 
 ---
 
+## Session habits
+
+- **Talk short, friendly, caveman full mode:** only what changed, what is next,
+  what you suggest. Stop on "stop caveman" / "normal mode". Code, commits and
+  docs stay normal prose.
+- **`HANDOFF.md` is printed at every session start and after compact.** Read
+  it, check the real files, continue from its Next step. Keep it about one
+  page, update it after each milestone, commit it on the working branch, and
+  `git rm` it before the PR merges to `staging`.
+
+---
+
 ## Where the rules live
 
 `docs/rules/` holds the detail, split so you load what the task needs
@@ -203,43 +215,37 @@ task spans two, read both - they are short.
 | `supabase/schema.sql`, a Supabase client, RLS, a grant, the credit ledger, a sweep | `docs/rules/data-schema.md` |
 | `src/proxy.ts`, a guard, rate limiting, impersonation, risk signals, the data reset | `docs/rules/ops-security.md` |
 | Running tests, adding a spec, the SQL checks, the QA plan | `docs/rules/testing.md` |
+| `HANDOFF.md`, how to talk to the user | `docs/rules/handoff.md` |
 | `.github/workflows/`, the pre-merge quality gate, a red CI runner | `docs/ci/QUALITY-GATE.md` |
 
 Not sure which? `docs/rules/00-index.md` lists every rule by its own
-sentence, so `grep` finds the file from a symptom. `rg -l "<the thing>"
-docs/rules/` also works, and is usually faster than guessing.
+sentence; `rg -l "<the thing>" docs/rules/` finds the file from a symptom.
 
-Other reference, read on demand: `docs/PRODUCT-GUIDE.md` (the product and setup in full; `README.md` is the overview),
-`docs/MONEY-MODEL.md`, `docs/LIFECYCLE-STATES.md`, `docs/DATA-POLICY.md`,
-`e2e/README.md` (the suite's inventory), `docs/audit/` (what the audit found).
+Other reference, read on demand: `docs/PRODUCT-GUIDE.md` (product and setup;
+`README.md` is the overview), `docs/MONEY-MODEL.md`, `docs/LIFECYCLE-STATES.md`,
+`docs/DATA-POLICY.md`, `e2e/README.md` (suite inventory), `docs/audit/`.
 
 ---
 
 ## Layout
 
 ```
-src/app/                 pages, layouts, API route handlers (237 of them)
-src/app/api/**           grouped by audience: admin/, appointments/, patient/,
+src/app/                 pages, layouts, API route handlers
+src/app/api/**           by audience: admin/, appointments/, patient/,
                          therapist/, hospital/, packages/, razorpay/, and
-                         medical-documents/ (the one route every role shares,
-                         authorised by RLS rather than by role)
-src/components/          UI by area: admin/ auth/ booking/ catalog/ dashboard/
-                         home/ hospital/ marketing/ profile/ motion/ system/
-                         visuals/
-src/lib/                 domain logic, formatting, Supabase clients (667 files)
-src/lib/supabase/        client / server / admin / public, the bounded fetch,
-                         the proxy session refresh, and the auth guards
+                         medical-documents/ (shared by every role, RLS-gated)
+src/components/          UI by area
+src/lib/                 domain logic, formatting; src/lib/supabase/ holds the
+                         clients, bounded fetch, proxy refresh and auth guards
 src/proxy.ts             auth proxy over the four dashboard route trees
 supabase/schema.sql      the entire schema: tables, RLS, views, triggers
 e2e/                     Playwright suite; e2e/README.md is its inventory
 docs/rules/              the working rules, split by what you are touching
 scripts/                 one-off tooling and the SQL check files
-public/photos/           the public pages' photography (licence-free stock)
 ```
 
-Most `src/lib/` modules are named for the question they answer
-(`refundState.ts`, `checkoutQuote.ts`), so `ls src/lib/` is a usable
-index; each `docs/rules/` file names the ones that matter.
+`src/lib/` modules are named for the question they answer (`refundState.ts`),
+so `ls src/lib/` is a usable index.
 
 ---
 
@@ -249,7 +255,7 @@ index; each `docs/rules/` file names the ones that matter.
 npm run dev                  # Next dev server
 npm run verify               # lint + unit tests + build -- run before pushing
 npm run lint                 # 5 schema/asset checks, then eslint
-npm run test                 # Vitest, 3,394 tests over dependency-free src/lib
+npm run test                 # Vitest over dependency-free src/lib
 npm run build
 npm run start:cluster        # production on several Node workers
 
@@ -270,38 +276,3 @@ that cannot pass without browser egress, are in `docs/rules/testing.md` and
 `e2e/README.md`.
 
 A change that cannot reach a test Supabase project stops at `npm run verify`.
-
----
-
-## Handoff file (`HANDOFF.md`, repo root, committed on the working branch)
-
-A `SessionStart` hook in `.claude/settings.json` prints `HANDOFF.md` at every
-session start, resume, `/clear` and auto-compact. So the file must always be
-current.
-
-- **Keep it updated** after every milestone (a fix done, a decision made, a
-  dead end hit) and before any long task. Do not wait for the end.
-- **Sections, in this order:** Goal, Current state, Files involved, What
-  changed, What failed and why (do not repeat), Next step.
-- **On session start:** if it was printed, read it, check the real files, then
-  continue from "Next step". Do not trust it over the code.
-- **Keep it short:** about one page (under ~40 lines). Rewrite sections, do
-  not append history. It is printed at every session start, so size costs
-  tokens.
-- **Commit and push it** with each update, on the working branch, so it
-  survives the container.
-- **Delete it** (`git rm HANDOFF.md`) before the PR merges to `staging`, so it
-  never lands there. A merged session has no use for it.
-
-## How to talk to the user
-
-Talk like a friend. Simple English, short. No walls of text.
-
-- Say only: what changed, what is next, what you suggest.
-- No long background, no repeating what they already know.
-- Ask a question only when truly blocked.
-- Every session starts in caveman full mode (rules in
-  `.claude/skills/caveman/SKILL.md`): drop filler and articles, fragments OK,
-  technical terms exact. No need to run `/caveman`. Stop only on "stop
-  caveman" or "normal mode".
-- Code, commit messages and docs stay normal and clear. This rule is for chat.
