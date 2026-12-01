@@ -16,19 +16,15 @@ visits), therapist scheduling and payouts, hospital (B2B) referrals, and an
 admin back office. Data, auth, storage and realtime come from Supabase;
 session video links come from Google Calendar/Meet.
 
-**This file is deliberately short.** It holds what you need *before* you know
-what the task is: the rules whose failure cannot be undone, and a map to the
-rest. The detail lives in `docs/rules/` and is read on demand - see
-**Where the rules live** below. Read the file for what you are touching
-before you change it; the rules exist because something was found the hard
-way, and the reasoning is in there with the rule.
+**This file is deliberately short:** the rules whose failure cannot be undone,
+and a map to the rest. The detail, and the reason behind each rule, lives in
+`docs/rules/` - read the file for what you are touching before you change it.
 
 ---
 
 ## Non-negotiables
 
-Everything here is a rule whose failure is **unrecoverable, silent, or
-destroys something real**. Everything else is in `docs/rules/`.
+Each failure here is **unrecoverable, silent, or destroys something real**.
 
 ### Environments (owner's standing rule)
 
@@ -51,14 +47,9 @@ the production Supabase project, and the owner does it by hand, deliberately.
 with a merge: `supabase/schema.sql` reaches staging's database only when a
 person applies it.
 
-**Before a push to a PR into `staging` or `main`:** a small PR (≤5 fixes,
-no schema change) gets `npm run lint && npm test` plus the 1-3 specs it
-directly affects, then is pushed. A big batch or a schema change first
-passes `npm run check:merge-ready`, then `-- --e2e --append-only
---skip-static --runner <name>` for every runner in
-`scripts/ci/runner-shards.json` (patient, money, therapist, session, admin,
-hospital, platform, integrity). Fix every red, push once; read a red CI run
-from its failure bundle, never the raw log.
+**Before a push to a PR:** see **Testing** below - a big batch or a schema
+change runs every CI runner locally first. Fix every red, push once; read a
+red CI run from its failure bundle, never the raw log.
 
 **Before every merge to `staging`, run `npm run test:a11y`** (axe WCAG 2.2
 AA scan plus a keyboard walk over the public pages and sign-in doors,
@@ -70,9 +61,8 @@ AA scan plus a keyboard walk over the public pages and sign-in doors,
 `SUPABASE_SERVICE_ROLE_KEY`, `RAZORPAY_KEY_SECRET` and the Google
 credentials are **server-only**. Never add a `NEXT_PUBLIC_` prefix to one and
 never commit a real value. `ALLOW_DEBUG_DATA_RESET` stays **unset** - it arms
-a button that truncates every table, and two committed `.env` files have
-armed it before. `.env.example` documents every variable; a real value
-belongs in `.env.local` (gitignored) or a server environment.
+a button that truncates every table. `.env.example` documents every variable;
+a real value belongs in `.env.local` (gitignored) or a server environment.
 
 ### Destructive tooling
 
@@ -103,10 +93,8 @@ Four things in there are not negotiable:
 - **A `security definer` function is revoked from `public`, `anon` AND
   `authenticated` - all three, every time**, and gets an explicit safe
   `search_path`. Naming only the last two leaves PUBLIC's implicit grant,
-  which is how two ledger functions came to be callable by anyone holding the
-  publishable anon key. `npm run lint` fails on either omission. Those
-  revokes can take `service_role` with them, so the file's last block grants
-  it back explicitly - production refused every promo code without it.
+  callable with the publishable anon key. `npm run lint` fails on either
+  omission. The file's last block grants `service_role` back explicitly.
 - **Append-only means a trigger, not RLS.** Every route here writes with the
   service-role client, which bypasses RLS entirely, so for a table whose
   whole value is that it cannot be rewritten, "no route updates it" is not
@@ -141,11 +129,9 @@ Four things in there are not negotiable:
   `await request.json()`, which throws on a malformed body and returns a 500
   where the honest answer is a 400.
 - **A check that could not be run is not a check that came back negative.**
-  No session, a failed read, and genuinely-not-allowed are three different
-  answers; collapsing them into one is how a Master Admin gets told they are
-  not allowed to use a control they use every day. Same rule one layer up: a
-  429 is not a "no", and an unreadable setting is "we couldn't check" rather
-  than "the service is unavailable".
+  No session, a failed read, and not-allowed are three different answers
+  (401, 503, 403). A 429 is not a "no"; an unreadable setting is "we couldn't
+  check", not "unavailable".
 - **Don't hardcode admin-configurable behaviour.** Read it through
   `src/lib/adminSettings.ts` with a default. A constant is the *fallback*,
   never the answer - and every dashboard page must select
@@ -226,17 +212,13 @@ Other reference, read on demand: `docs/PRODUCT-GUIDE.md` (product and setup;
 ## Layout
 
 ```
-src/app/                 pages, layouts, API route handlers
 src/app/api/**           by audience: admin/, appointments/, patient/,
                          therapist/, hospital/, packages/, razorpay/, and
                          medical-documents/ (shared by every role, RLS-gated)
-src/components/          UI by area
-src/lib/                 domain logic, formatting; src/lib/supabase/ holds the
-                         clients, bounded fetch, proxy refresh and auth guards
+src/lib/                 domain logic; src/lib/supabase/ holds the clients,
+                         bounded fetch, proxy refresh and auth guards
 src/proxy.ts             auth proxy over the four dashboard route trees
 supabase/schema.sql      the entire schema: tables, RLS, views, triggers
-e2e/                     Playwright suite; e2e/README.md is its inventory
-docs/rules/              the working rules, split by what you are touching
 scripts/                 one-off tooling and the SQL check files
 ```
 
@@ -245,30 +227,27 @@ so `ls src/lib/` is a usable index.
 
 ---
 
-## Commands
+## Commands and testing
 
 ```bash
-npm run dev                  # Next dev server
-npm run verify               # lint + unit tests + build -- run before pushing
+npm run verify               # lint + unit tests + build
 npm run lint                 # 5 schema/asset checks, then eslint
 npm run test                 # Vitest over dependency-free src/lib
-npm run build
 npm run start:cluster        # production on several Node workers
-
-npm run test:e2e             # the whole Playwright suite -- once before a merge
-npx playwright test e2e/X.spec.ts   # one spec -- this is the per-change gear
-
+npx playwright test e2e/X.spec.ts   # one spec
+npm run test:e2e             # the whole Playwright suite -- never per fix
+npm run check:merge-ready    # what CI's first jobs run, plus affected specs
 npm run seed:qa              # recreate the QA fixture accounts after a reset
 npm run clean:e2e            # clear fixture rows earlier e2e runs left behind
 ```
 
-**Two gears, and the whole suite is the slower one.** A change gets
-`npm run verify` plus the two or three specs covering what moved. The whole
-suite runs **once before the merge**, on the branch as it will land (why:
-`docs/rules/testing.md`). **Updating the suite is part of the change**,
-though: a fix that changes what a person sees, a rule, a route or a row
-amends its spec in the same commit. Details, and the nine cases
-that cannot pass without browser egress, are in `docs/rules/testing.md` and
-`e2e/README.md`.
-
-A change that cannot reach a test Supabase project stops at `npm run verify`.
+**Testing.** Every change runs `npm run lint && npm test` (`verify` adds the
+build) plus the 1-3 specs covering what moved, and amends its spec in the
+same commit when it changes what a person sees, a rule, a route or a row. A
+small PR (up to 5 fixes, no schema change) is then pushed and CI's gate runs
+the whole suite. A big batch or a schema change first runs
+`npm run check:merge-ready -- --e2e --append-only --skip-static --runner <name>`
+for every runner in `scripts/ci/runner-shards.json`. The whole suite is never
+run per fix. A change that cannot reach a test Supabase project stops at
+`npm run verify`. Detail, and the cases that cannot pass without browser
+egress: `docs/rules/testing.md`, `e2e/README.md`.
