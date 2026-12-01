@@ -1,5 +1,11 @@
 import { defineConfig, devices } from "@playwright/test";
 
+// The debug bar fails closed (src/lib/debugNavVisible.ts): it shows only when
+// NEXT_PUBLIC_SHOW_DEBUG_NAV is exactly "true". The suite drives the bar, so
+// default it on here, before the webServer and the workers read the
+// environment. A run that sets it to "false" still exercises the bar-off path.
+process.env.NEXT_PUBLIC_SHOW_DEBUG_NAV ??= "true";
+
 // The suite runs in the clinic's zone, and this line is load-bearing.
 //
 // Specs build a bookable slot with `d.setHours(hour, 0, 0, 0)`, which is a

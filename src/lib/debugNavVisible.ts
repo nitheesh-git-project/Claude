@@ -1,16 +1,15 @@
 /**
  * Whether the debug bar (`DebugNav`) is showing above everything.
  *
- * The app is pre-launch and has no real patients yet, so the bar is on in
- * **every** environment -- local dev, `next build` + `next start`, and the
- * deployed site alike. It used to default off whenever
- * `NODE_ENV === "production"`, which meant the one environment worth
- * checking a published change in was the one environment without the
- * "jump to page" control and the simulated clock.
+ * **Fails closed.** The bar shows only when `NEXT_PUBLIC_SHOW_DEBUG_NAV` is
+ * exactly `"true"`. Unset, blank, mistyped or `"false"` all hide it, so a
+ * forgotten or fat-fingered variable on the live site cannot expose it: the
+ * bar's dropdown names every route (protected dashboards included) and, while
+ * it shows, its simulated clock moves the server's session-completion gate.
  *
- * One kill switch: `NEXT_PUBLIC_SHOW_DEBUG_NAV=false`. At real launch the
- * bar should be deleted rather than switched off -- it is a public flag,
- * so anyone can read the routes it names, protected dashboards included.
+ * Staging sets it to `true` in Vercel, and local dev and the e2e suite set it
+ * in `.env.local` / `playwright.config.ts`. The live site sets it to `false`
+ * (or leaves it unset); the bar stays in the code. See `STAGING.md`.
  *
  * This is one function rather than the expression written out at each call
  * site because it was copied into ten of them (the root layout, three
@@ -20,5 +19,5 @@
  * can still inline it into the client bundles that import this.
  */
 export function isDebugNavVisible(): boolean {
-  return process.env.NEXT_PUBLIC_SHOW_DEBUG_NAV !== "false";
+  return process.env.NEXT_PUBLIC_SHOW_DEBUG_NAV === "true";
 }

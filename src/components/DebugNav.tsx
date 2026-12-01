@@ -196,7 +196,7 @@ export default function DebugNav() {
             is by surface, and on the dark chrome -400 is the readable one --
             slate-500 here is 4.2:1. */}
         <span className="text-[11px] text-slate-400 ml-auto hidden sm:inline">
-          Remove this bar before real launch
+          Hidden on the live site
         </span>
       </div>
     </div>

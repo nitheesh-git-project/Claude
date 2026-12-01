@@ -21,7 +21,7 @@ import {
 //
 // Gated three ways, all of which must pass:
 //   1. The debug bar must be on for this deployment (isDebugNavVisible():
-//      NEXT_PUBLIC_SHOW_DEBUG_NAV is not "false"). One switch for both, by
+//      NEXT_PUBLIC_SHOW_DEBUG_NAV is exactly "true"). One switch for both, by
 //      the owner's choice: wherever the bar shows, its panel works, and
 //      switching the bar off on the live site switches this off with it.
 //      Off, this answers 404, so a probe cannot learn the route is here.

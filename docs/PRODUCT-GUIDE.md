@@ -316,7 +316,7 @@ Copy `.env.example` to `.env.local` and fill in:
 | `GOOGLE_CALENDAR_CLIENT_ID` / `GOOGLE_CALENDAR_CLIENT_SECRET` | OAuth2 Web application credentials from Google Cloud Console |
 | `GOOGLE_CALENDAR_REFRESH_TOKEN` | Obtained once via `node scripts/get-google-refresh-token.mjs` (see that file's header for the one-time setup) |
 | `GOOGLE_CALENDAR_ID` | Calendar the session events are created on; its authorizing account is the meeting organizer, and the account whose Meet permission opens each meeting |
-| `NEXT_PUBLIC_SHOW_DEBUG_NAV` | Optional kill switch for the pre-launch debug bar. The bar is on in every environment; set to exactly `false` to hide it. Its **Test accounts** panel follows the same flag, so set it to `false` on the live site |
+| `NEXT_PUBLIC_SHOW_DEBUG_NAV` | The debug bar's switch; it fails closed. The bar shows only when this is exactly `true` (staging sets it in Vercel; set it in `.env.local` for local dev); unset, blank or `false` hides it. Its **Test accounts** panel follows the same flag, so leave it `false` or unset on the live site |
 | `NEXT_PUBLIC_GA_MEASUREMENT_ID` | Optional. Google Analytics 4 ID (`G-...`, public by design). Blank switches analytics off: no Analytics choice, no script. Loads only after a visitor accepts in the cookie pop-up, only on public pages and the booking widget |
 | `RESEND_API_KEY` / `EMAIL_FROM` | Optional, server-only. Email for the legal workflows through Resend: receipts for complaints and deletion requests, the Grievance Officer's alerts, and closing notes. `EMAIL_FROM` must be on a domain verified in Resend. Unset sends nothing; every case is still on People -> Data requests. With it set, Settings -> Emails switches what is sent (master switch, test mode to one inbox, per-kind switches) and lists the last 100 attempts; test addresses are never mailed |
 | `WHATSAPP_ACCESS_TOKEN` / `WHATSAPP_PHONE_NUMBER_ID` / `WHATSAPP_APP_SECRET` / `WHATSAPP_VERIFY_TOKEN` (`WHATSAPP_GRAPH_VERSION`) | Optional, server-only (token and secret are secrets). WhatsApp session messages through Meta's Cloud API, built and switched off: set from the clinic's WhatsApp Business account once the templates are approved, then Settings -> WhatsApp. Only patients who said yes on their profile; a STOP reply stops them. Steps: `docs/whatsapp/TEMPLATES.md` |
@@ -331,16 +331,16 @@ Copy `.env.example` to `.env.local` and fill in:
 Use Razorpay Test Mode keys (`rzp_test_…`) until the payment flow has been
 verified end to end.
 
-The debug bar is **on in every environment**, including production builds
-and the deployed site: `isDebugNavVisible()` (`src/lib/debugNavVisible.ts`)
-returns true unless `NEXT_PUBLIC_SHOW_DEBUG_NAV` is exactly `"false"`. That
+The debug bar **fails closed**: `isDebugNavVisible()`
+(`src/lib/debugNavVisible.ts`) returns true only when
+`NEXT_PUBLIC_SHOW_DEBUG_NAV` is exactly `"true"`, so a forgotten or mistyped
+variable hides it. Staging, local dev and the e2e suite set it to `true`. That
 is deliberate for testing - the bar's "jump to page" list, its simulated
 clock and its Reset button are how a published change gets checked. **The bar
-stays in the code; it is not deleted at launch.** The live site hides it with
-`NEXT_PUBLIC_SHOW_DEBUG_NAV=false` in Vercel (`STAGING.md`), because the bar's
-dropdown names every route, protected dashboards included. Because the switch
-fails open (anything but exactly `false` shows the bar), confirm the variable
-on the production environment before the owner merges to `main`.
+stays in the code; it is not deleted at launch.** The live site keeps it hidden by
+leaving `NEXT_PUBLIC_SHOW_DEBUG_NAV` unset or `false` in Vercel (`STAGING.md`),
+because the bar's dropdown names every route, protected dashboards included.
+Staging must have it set to `true` or its testers lose the bar.
 
 While the bar is on, its simulated clock also moves the server's
 session-completion gate (Done and No-show), so a simulated "an hour after the

@@ -23,7 +23,7 @@
 //            hours, is still refused -- the header was ignored.
 //
 // The branch follows NEXT_PUBLIC_SHOW_DEBUG_NAV in the environment the suite
-// runs in (on unless exactly "false"), which is the environment the
+// runs in (on only when exactly "true"; playwright.config.ts defaults it to "true"), which is the environment the
 // `webServer` block starts `npm run dev` with. Against a server started
 // separately, keep the two in step.
 import { test, expect, request, type APIRequestContext } from "@playwright/test";
@@ -42,7 +42,7 @@ const db = adminClient();
 const MARKER = "E2E debug-clock";
 const HEADER = "x-debug-now-offset-ms";
 const HOUR = 60 * 60 * 1000;
-const BAR_ON = process.env.NEXT_PUBLIC_SHOW_DEBUG_NAV !== "false";
+const BAR_ON = process.env.NEXT_PUBLIC_SHOW_DEBUG_NAV === "true";
 
 let patientId: string;
 let therapistId: string;

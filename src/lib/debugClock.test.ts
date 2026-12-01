@@ -33,15 +33,17 @@ describe("serverNowMs", () => {
   const offset = 30 * 24 * HOUR;
 
   it("honours the header whenever the debug bar is on, with no other setting", () => {
-    // The bar's own default: unset means on everywhere while pre-launch.
-    delete process.env.NEXT_PUBLIC_SHOW_DEBUG_NAV;
-    expect(serverNowMs(request(offset)) - Date.now()).toBeGreaterThan(offset - 5000);
     process.env.NEXT_PUBLIC_SHOW_DEBUG_NAV = "true";
     expect(serverNowMs(request(offset)) - Date.now()).toBeGreaterThan(offset - 5000);
   });
 
-  it("ignores the header once the bar is switched off", () => {
-    process.env.NEXT_PUBLIC_SHOW_DEBUG_NAV = "false";
+  it("ignores the header unless the bar is switched on: false, unset, blank or mistyped", () => {
+    // Fails closed: only the exact string "true" arms the simulated clock.
+    for (const value of ["false", "", "TRUE", "1", "yes", " true"]) {
+      process.env.NEXT_PUBLIC_SHOW_DEBUG_NAV = value;
+      expect(Math.abs(serverNowMs(request(offset)) - Date.now())).toBeLessThan(5000);
+    }
+    delete process.env.NEXT_PUBLIC_SHOW_DEBUG_NAV;
     expect(Math.abs(serverNowMs(request(offset)) - Date.now())).toBeLessThan(5000);
   });
 });
@@ -57,18 +59,21 @@ describe("serverNowOffsetMs", () => {
   });
 
   it("is the header's offset while the bar is on", () => {
-    delete process.env.NEXT_PUBLIC_SHOW_DEBUG_NAV;
+    process.env.NEXT_PUBLIC_SHOW_DEBUG_NAV = "true";
     expect(serverNowOffsetMs(request(String(3 * HOUR)))).toBe(3 * HOUR);
     expect(serverNowOffsetMs(request(String(-HOUR)))).toBe(-HOUR);
   });
 
   it("is zero with the bar off, no header, or a header out of bounds", () => {
-    delete process.env.NEXT_PUBLIC_SHOW_DEBUG_NAV;
+    process.env.NEXT_PUBLIC_SHOW_DEBUG_NAV = "true";
     expect(serverNowOffsetMs(request(null))).toBe(0);
     expect(serverNowOffsetMs(request("abc"))).toBe(0);
     expect(serverNowOffsetMs(request(String(400 * 24 * HOUR)))).toBe(0);
-    // The production guarantee: with the bar off the header is inert.
+    // The production guarantee: with the bar off the header is inert, and an
+    // unset variable counts as off.
     process.env.NEXT_PUBLIC_SHOW_DEBUG_NAV = "false";
+    expect(serverNowOffsetMs(request(String(3 * HOUR)))).toBe(0);
+    delete process.env.NEXT_PUBLIC_SHOW_DEBUG_NAV;
     expect(serverNowOffsetMs(request(String(3 * HOUR)))).toBe(0);
   });
 });

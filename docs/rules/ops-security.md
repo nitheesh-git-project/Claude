@@ -658,8 +658,8 @@ testing the app means filling it with throwaway patients and bookings.
 Four gates, all of which must pass:
 
 1. `ALLOW_DEBUG_DATA_RESET=true` in the **server** environment. Deliberately
-   not `NEXT_PUBLIC_SHOW_DEBUG_NAV` -- that one is public and already true
-   on the deployed site, so reusing it would arm a data wipe for anyone who
+   not `NEXT_PUBLIC_SHOW_DEBUG_NAV` -- that one is public and is true
+   on staging, so reusing it would arm a data wipe for anyone who
    can reach the page. Unset, the route answers 404, not 403.
 2. A signed-in admin.
 3. ...with `full` scope.
@@ -803,18 +803,19 @@ reset the database.
 
 ## Gotchas
 
-- **The debug bar is on in every environment, on purpose.** The app is
-  pre-launch with no real patients, so `isDebugNavVisible()`
-  (`src/lib/debugNavVisible.ts`) returns true unless
-  `NEXT_PUBLIC_SHOW_DEBUG_NAV` is exactly `"false"` - local dev,
-  `next build` + `next start`, and the deployed site alike. It used to
+- **The debug bar fails closed.** `isDebugNavVisible()`
+  (`src/lib/debugNavVisible.ts`) returns true only when
+  `NEXT_PUBLIC_SHOW_DEBUG_NAV` is exactly `"true"`: staging sets it in Vercel,
+  local dev in `.env.local`, and `playwright.config.ts` defaults it for the
+  suite. Unset, blank or mistyped hides it, so a forgotten variable on the
+  live site cannot expose it. It used to
   default off whenever `NODE_ENV === "production"`, which hid it in the one
   environment worth checking a published change in. Don't gate it back
   behind `NODE_ENV`, and don't reintroduce the ten copies of that
   expression: the root layout, three dashboard shells and six pages that
-  hide the shared Navbar all call the one helper. At real launch, **delete**
-  the bar rather than flipping the flag - it is a public flag, and the bar
-  names every route including `/admin/login` and `/admin/dashboard`.
+  hide the shared Navbar all call the one helper. The bar stays in
+  the code and the live site keeps it hidden - it is a public flag, and the
+  bar names every route including `/admin/login` and `/admin/dashboard`.
 - **The simulated clock moves three server gates, and only behind a server
   flag.** The debug bar's clock is a browser-side offset (`debugNow.ts`), so
   on its own it only moved what the UI offered: a therapist simulated "an
