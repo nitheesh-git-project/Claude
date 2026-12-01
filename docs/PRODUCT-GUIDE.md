@@ -95,7 +95,7 @@ patients.
 ### Seeding the QA accounts
 
 `npm run seed:qa` (`scripts/seed-qa-accounts.mjs`) creates every account the
-manual test plan names - four admins, three patients, three therapists, two
+QA fixtures name - four admins, three patients, three therapists, two
 hospitals - with the plan's fixture password. It exists because the debug
 **Reset data** button deletes every non-admin account, which is exactly what
 it is for and which leaves the plan's §8 fixtures as a list of logins that no
@@ -254,15 +254,6 @@ minutes re-proving cases the change could not have touched. Two gears:
   a file it does not name, and the only one whose known environment-specific
   failures are worth reading in full. Running it more often than this is how
   a red run becomes routine, and a suite nobody reads catches nothing.
-
-The manual plan under `docs/qa/` follows the same split: edit
-`docs/qa/src/*.md`, and leave its PDF, DOCX and HTML alone. Those are built by
-`python3 scripts/build-test-plan.py` **on request** - before handing the
-document to a tester, or when somebody asks - and in a commit of their own.
-They are four large binaries, so rebuilding them for a two-line Markdown edit
-writes megabytes of unreviewable diff per change, and it drags the QA audit
-report's binaries along with it although its source did not change. The source
-is allowed to lead them.
 
 **Updating the suite belongs in the change itself.** A fix that alters what a
 person sees, a rule, a route or a row writes or amends its spec in the same
@@ -3244,8 +3235,7 @@ src/lib/supabase/        client / server / admin / public clients, proxy
 src/proxy.ts             Auth proxy; matches the four dashboard route trees
 supabase/schema.sql      Full database schema, RLS policies, views, triggers
 scripts/                 One-off tooling (Google refresh-token helper,
-                         build-test-plan.py, which builds the manual QA plan,
-                         and seed-qa-accounts.mjs, which recreates its
+                         seed-qa-accounts.mjs, which recreates the QA
                          fixture accounts after a data reset)
 e2e/                     The Playwright suite. e2e/README.md is its
                          inventory - all 61 spec files, what each covers,
@@ -3261,9 +3251,6 @@ docs/                    MONEY-MODEL.md (the money vocabulary),
                          DATA-POLICY.md (migrations, backup, retention,
                          deletion), and audit/ (what the audit found and
                          what was done about each item)
-docs/qa/                 The manual E2E test plan: Markdown sources under
-                         src/ - the only thing to edit - plus a PDF, DOCX
-                         and HTML rebuilt on request rather than per change
 public/                  Static assets
 public/photos/           The public pages' photography (licence-free stock)
 ```

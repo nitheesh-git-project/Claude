@@ -162,8 +162,7 @@ dashboard path - `/dashboard` resolves that server-side. Check what a route
 ### Keeping the docs current
 
 The docs describe the app, so they go stale the moment it changes. Update
-them **in the same change**, and the same triggers apply to `e2e/` and
-`docs/qa/src/` - a spec left asserting a product that no longer exists goes
+them **in the same change**, and the same triggers apply to `e2e/` - a spec left asserting a product that no longer exists goes
 stale silently and keeps passing. Any of these means the docs need a look:
 
 - a new or removed route, page or API route handler
@@ -173,9 +172,6 @@ stale silently and keeps passing. Any of these means the docs need a look:
 - a changed rule: booking lead time, refund window, payment verification,
   Meet sync, payout maths
 - a new npm script, dependency or build step
-
-For the manual QA plan that means `docs/qa/src/*.md` **only** - never its
-PDF, DOCX or HTML, which are built on request in a commit of their own.
 
 ---
 
@@ -202,7 +198,7 @@ task spans two, read both - they are short.
 | Any component: dates, voice, a dialog, a disabled control, a toast, a list, accessibility, style | `docs/rules/frontend.md` |
 | `supabase/schema.sql`, a Supabase client, RLS, a grant, the credit ledger, a sweep | `docs/rules/data-schema.md` |
 | `src/proxy.ts`, a guard, rate limiting, impersonation, risk signals, the data reset | `docs/rules/ops-security.md` |
-| Running tests, adding a spec, the SQL checks, the QA plan | `docs/rules/testing.md` |
+| Running tests, adding a spec, the SQL checks | `docs/rules/testing.md` |
 | `.github/workflows/`, the pre-merge quality gate, a red CI runner | `docs/ci/QUALITY-GATE.md` |
 
 Not sure which? `docs/rules/00-index.md` lists every rule by its own

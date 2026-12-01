@@ -310,7 +310,6 @@ Both branches refuse direct pushes. Hosted on Vercel: set every variable above i
 | [docs/LIFECYCLE-STATES.md](docs/LIFECYCLE-STATES.md) | Every state machine |
 | [docs/DATA-POLICY.md](docs/DATA-POLICY.md) | Schema changes, backups, retention, account deletion |
 | [docs/ci/](docs/ci/QUALITY-GATE.md) | The pre-merge quality gate and investigating a red run |
-| [docs/qa/src/](docs/qa/src) | The manual QA plan |
 | [CLAUDE.md](CLAUDE.md) / [AGENTS.md](AGENTS.md) | Non-negotiables for anyone (or any agent) changing the code |
 
 * * *
