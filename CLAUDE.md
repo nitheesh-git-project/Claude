@@ -181,7 +181,7 @@ PDF, DOCX or HTML, which are built on request in a commit of their own.
 
 ## Session habits
 
-- **Talk short, friendly, caveman full mode:** only what changed, what is next,
+- **Talk short, friendly, caveman lite mode:** only what changed, what is next,
   what you suggest. Stop on "stop caveman" / "normal mode". Code, commits and
   docs stay normal prose.
 - **`HANDOFF.md` is printed at every session start and after compact.** Read

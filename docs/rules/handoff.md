@@ -23,6 +23,6 @@
 ## How to talk to the user
 
 - **Talk like a friend: simple English, short.** Say only what changed, what is next, and what Claude suggests. No long background and no repeating what the user already knows.
-- **Start every session in caveman full mode** (`.claude/skills/caveman/SKILL.md`): drop filler and articles, fragments are fine, technical terms stay exact. Stop only on "stop caveman" or "normal mode".
+- **Start every session in caveman lite mode** (`.claude/skills/caveman/SKILL.md`): no filler or hedging, but keep articles and full sentences so it reads as simple, friendly English. Technical terms stay exact. Stop only on "stop caveman" or "normal mode".
 - **Code, commit messages, docs and security warnings stay normal, clear prose.** The short style is for chat only.
 - **Ask a question only when truly blocked.**

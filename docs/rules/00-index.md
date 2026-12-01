@@ -299,7 +299,7 @@ rg -i "<the thing you are seeing>" docs/rules/
 - `git rm HANDOFF.md` before the pull request merges to `staging`
 - On session start, read it, then check the real files before acting
 - Talk like a friend: simple English, short
-- Start every session in caveman full mode
+- Start every session in caveman lite mode
 - Code, commit messages, docs and security warnings stay normal, clear prose
 - Ask a question only when truly blocked
 
