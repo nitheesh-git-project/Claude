@@ -22,7 +22,7 @@ Effort: **S** under a day, **M** a few days, **L** a sprint or more.
 
 | # | Finding | Area | P | Effort |
 |---|---|---|---|---|
-| 1 | Remove the pre-launch debug bar and its server-side clock override before real patients arrive | Platform | P0 | S |
+| 1 | Hide the debug bar and its server-side clock override on the live site before real patients arrive (`NEXT_PUBLIC_SHOW_DEBUG_NAV=false`; the bar stays in the code, see `STAGING.md`) | Platform | P0 | S |
 | 2 | The scheduler opens with every slot pre-filled, so a patient can't pick their own time without first deleting one | Programmes | P1 | S |
 | 3 | Apart from Google's calendar invite, nothing reaches a patient outside the app: a recommendation, a proposed time or an approval waits for them to open the dashboard | All | P1 | L |
 | 4 | Recommendations wait in a clinic approval queue with no SLA, no alert and no ageing nudge to the clinic | Recommendations | P1 | M |

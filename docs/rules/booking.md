@@ -385,8 +385,8 @@ Lead time, the whole-hour rule, the one month grid, the service picker, and aski
   4. **It is portalled and uses `useDialogChrome`**, per the nested-overlay rule
      -- every dialog in this app carries `backdrop-blur-sm`, so a `fixed` popover
      opened inside one is measured against that modal's box.
-  `src/components/DebugNav.tsx` is the single exemption: the pre-launch bar is
-  deleted before launch, is read by no patient and no admin, and is the one place
+  `src/components/DebugNav.tsx` is the single exemption: the debug bar is
+  hidden on the live site, is read by no patient and no admin, and is the one place
   somebody genuinely wants to type an instant.
   `src/lib/nativeDateInput.test.ts` walks every `.ts`/`.tsx` in `src/` and fails
   on a native date, time, month or week input -- the same shape and the same

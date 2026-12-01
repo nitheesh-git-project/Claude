@@ -16,7 +16,7 @@ describe("no browser-drawn date picker", () => {
   const NATIVE = /type=["'](date|datetime-local|time|month|week)["']/;
 
   // Exactly one file is exempt, and it is the only one that renders such an
-  // input at all: the pre-launch debug bar, which is deleted before launch and
+  // input at all: the debug bar, which is hidden on the live site and
   // is not a surface a patient or an admin reads -- it is also the one place a
   // developer genuinely wants to type an instant.
   //

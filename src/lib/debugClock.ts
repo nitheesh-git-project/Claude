@@ -10,15 +10,15 @@
 // on** -- the same `isDebugNavVisible()` switch that shows the bar. There is
 // no separate setting: if the bar is there to simulate time, the simulation
 // has to work end to end, and when the bar is switched off
-// (`NEXT_PUBLIC_SHOW_DEBUG_NAV=false`) or deleted at launch, the header is
+// (`NEXT_PUBLIC_SHOW_DEBUG_NAV=false`, as on the live site), the header is
 // ignored and every gate reads the real clock.
 //
-// The trade-off is deliberate and belongs to the pre-launch period: the gate
+// The trade-off is deliberate and belongs to staging: the gate
 // this moves is a financial one (completing a session is what makes a
 // therapist's share payable), and the bar is on in every environment, so
 // while it is on any signed-in therapist can send the header. That is
-// acceptable only while there are no real patients. Deleting the bar before
-// launch removes this with it -- see debugNavVisible.ts.
+// acceptable only while there are no real patients. Switching the bar off on
+// the live site removes this with it -- see debugNavVisible.ts.
 
 import { isDebugNavVisible } from "@/lib/debugNavVisible";
 

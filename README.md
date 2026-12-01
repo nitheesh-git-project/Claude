@@ -319,7 +319,7 @@ Both branches refuse direct pushes. Hosted on Vercel: set every variable above i
 - [x] Recommended programmes with promo codes, programme IDs and an admin Programmes section
 - [x] All Logs covering patients, therapists, hospitals and the system
 - [x] Home-visit pricing per condition
-- [ ] Remove the pre-launch debug bar and `debug_reset_all_data()` before public launch
+- [ ] Before the owner's merge to `main`: confirm Vercel's production environment has `NEXT_PUBLIC_SHOW_DEBUG_NAV=false` and `ALLOW_DEBUG_DATA_RESET` unset. The bar stays in the code; that variable is what hides it live (`STAGING.md`)
 - [ ] Set `GOOGLE_CALENDAR_ID` in production and verify Meet links end to end
 - [ ] Everyone's-actions log for the limited admin desks
 - [ ] Price hospital-referral home visits from the home-visit rates

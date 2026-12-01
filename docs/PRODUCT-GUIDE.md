@@ -334,15 +334,18 @@ verified end to end.
 The debug bar is **on in every environment**, including production builds
 and the deployed site: `isDebugNavVisible()` (`src/lib/debugNavVisible.ts`)
 returns true unless `NEXT_PUBLIC_SHOW_DEBUG_NAV` is exactly `"false"`. That
-is deliberate while the app is pre-launch - the bar's "jump to page" list,
-its simulated clock and its Reset button are how a published change gets
-checked. **Delete the bar before real launch**: the flag is public, and the
-bar's dropdown names every route, protected dashboards included.
+is deliberate for testing - the bar's "jump to page" list, its simulated
+clock and its Reset button are how a published change gets checked. **The bar
+stays in the code; it is not deleted at launch.** The live site hides it with
+`NEXT_PUBLIC_SHOW_DEBUG_NAV=false` in Vercel (`STAGING.md`), because the bar's
+dropdown names every route, protected dashboards included. Because the switch
+fails open (anything but exactly `false` shows the bar), confirm the variable
+on the production environment before the owner merges to `main`.
 
 While the bar is on, its simulated clock also moves the server's
 session-completion gate (Done and No-show), so a simulated "an hour after the
 session" can actually be marked done; there is no separate setting. With the
-bar off, or deleted at launch, the server ignores it. See
+bar off (as on the live site), the server ignores it. See
 `docs/rules/ops-security.md` for what that costs while it is on.
 
 `.env.production` stays **deleted**. It used to set that flag plus
@@ -376,8 +379,8 @@ downstream changed. The grid itself is `BookingCalendar`, extended with an
 optional bound rather than forked, because a second month grid is how two
 screens come to disagree about which dates are pickable.
 
-The pre-launch debug bar keeps a native input, deliberately - it is deleted
-before launch and is the one place a developer wants to type an instant.
+The pre-launch debug bar keeps a native input, deliberately - it is hidden
+on the live site and is the one place a developer wants to type an instant.
 `src/lib/nativeDateInput.test.ts` walks `src/` and fails on any other.
 
 How a date is *rendered* is a separate rule, in `src/lib/formatDateTime.ts`:
