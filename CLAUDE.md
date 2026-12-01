@@ -270,3 +270,29 @@ that cannot pass without browser egress, are in `docs/rules/testing.md` and
 `e2e/README.md`.
 
 A change that cannot reach a test Supabase project stops at `npm run verify`.
+
+---
+
+## Handoff file (`HANDOFF.md`, repo root, gitignored)
+
+A `SessionStart` hook in `.claude/settings.json` prints `HANDOFF.md` at every
+session start, resume, `/clear` and auto-compact. So the file must always be
+current.
+
+- **Keep it updated** after every milestone (a fix done, a decision made, a
+  dead end hit) and before any long task. Do not wait for the end.
+- **Sections, in this order:** Goal, Current state, Files involved, What
+  changed, What failed and why (do not repeat), Next step.
+- **On session start:** if it was printed, read it, check the real files, then
+  continue from "Next step". Do not trust it over the code.
+- **Delete it** once the work is merged to `staging`. A merged session has no
+  use for it. Never commit it.
+
+## How to talk to the user
+
+Talk like a friend. Simple English, short. No walls of text.
+
+- Say only: what changed, what is next, what you suggest.
+- No long background, no repeating what they already know.
+- Ask a question only when truly blocked.
+- Code, commit messages and docs stay normal and clear. This rule is for chat.

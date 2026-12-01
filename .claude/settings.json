@@ -13,7 +13,7 @@
     ],
     "SessionStart": [
       {
-        "matcher": "compact|clear",
+        "matcher": "startup|resume|compact|clear",
         "hooks": [
           {
             "type": "command",
