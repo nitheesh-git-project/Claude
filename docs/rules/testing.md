@@ -728,7 +728,8 @@ staging as the QA admin. Specs use `TEST_PASSWORD` from `e2e/helpers.ts`,
 
 `npm run check:context-budget` is the gate's first job: it fails when
 `CLAUDE.md` or `AGENTS.md` outgrows its byte budget, gains an `@`-import, or
-the project settings add a SessionStart hook. It measures the repository's
+the project settings add a SessionStart hook other than the plain `cat` of
+`HANDOFF.md` (`docs/rules/handoff.md`). It measures the repository's
 entry files, nothing more.
 
 ## The lint's schema and asset checks

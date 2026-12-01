@@ -10,6 +10,18 @@
           }
         ]
       }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|compact|clear",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"${CLAUDE_PROJECT_DIR:-.}/HANDOFF.md\"; if [ -f \"$f\" ]; then echo 'HANDOFF.md from previous context (read, verify against current files, continue from Next step):'; cat \"$f\"; fi",
+            "statusMessage": "Loading HANDOFF.md"
+          }
+        ]
+      }
     ]
   }
 }

@@ -16,7 +16,7 @@ proves yet.
 
 ```
 pull request -> staging | main
-  ├─ context-budget      CLAUDE.md / AGENTS.md byte budgets, no @-imports, no SessionStart hooks
+  ├─ context-budget      CLAUDE.md / AGENTS.md byte budgets, no @-imports, no SessionStart hook except the HANDOFF.md printer
   ├─ coverage-manifest   every e2e spec owned by a runner; no runner empty; no silent coverage loss;
   │                      scripts/ci/runner-shards.json fits the manifest
   ├─ verify              npm run lint + npm test + npm run build (stub Supabase), as in ci.yml

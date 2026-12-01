@@ -18,5 +18,5 @@ if (!result.ok) process.exit(1);
 console.log(
   `check:context-budget ok -- ${Object.entries(result.sizes)
     .map(([name, bytes]) => `${name} ${bytes}/${BUDGETS[name]} bytes`)
-    .join(", ")}, no auto-imports, no SessionStart hooks`
+    .join(", ")}, no auto-imports, SessionStart limited to the HANDOFF.md printer`
 );
