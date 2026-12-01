@@ -86,4 +86,3 @@ devserver.log
 
 # check:merge-ready logs
 /.merge-ready/
-
