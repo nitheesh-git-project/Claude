@@ -2052,6 +2052,23 @@
       "integration": "local",
       "destructive": false
     },
+    "session-change-requests.spec.ts": {
+      "runner": "session",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/booking.md",
+        "docs/rules/home-visit.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
     "admin-booking-flow.spec.ts": {
       "runner": "patient",
       "levels": [
@@ -2785,6 +2802,29 @@
             "NTR-004",
             "NTR-005",
             "NTR-006"
+          ],
+          "level": "browser"
+        }
+      ]
+    },
+    {
+      "id": "session.change-requests",
+      "runner": "session",
+      "title": "Cancel offers Move it instead on a movable session; a home visit asks the clinic for a new time, which a move or a reply closes",
+      "required": true,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "session-change-requests.spec.ts",
+          "tests": [
+            "SCR-001",
+            "SCR-002",
+            "SCR-003",
+            "SCR-004",
+            "SCR-005",
+            "SCR-006",
+            "SCR-007",
+            "SCR-008"
           ],
           "level": "browser"
         }

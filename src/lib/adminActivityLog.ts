@@ -161,6 +161,7 @@ export type AdminActivityAction =
   | "rating.clear"
   | "rating.exclude"
   | "session.update_visit_address"
+  | "session.reply_time_request"
   | "session.open_meet_access"
   | "session.retry_meet_sync"
   | "home_visit.waitlist_status"
@@ -419,6 +420,7 @@ export const ADMIN_ACTIVITY_LABELS: Record<AdminActivityAction, string> = {
   "rating.clear": "Cleared a session rating",
   "rating.exclude": "Excluded a session rating from the average",
   "session.update_visit_address": "Changed a home visit's address",
+  "session.reply_time_request": "Replied to a home visit's request for a new time",
   "session.open_meet_access": "Reopened a meeting's access",
   "session.retry_meet_sync": "Retried a Meet sync",
   "home_visit.waitlist_status": "Moved a waitlist entry",

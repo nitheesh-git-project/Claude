@@ -20,6 +20,12 @@ import StatStrip from "@/components/dashboard/StatStrip";
 import { buildAdminFeed, queueRollup } from "@/lib/dashboardFeed";
 import AdminMorningBrief from "@/components/admin/AdminMorningBrief";
 import AdminInboxQueues from "@/components/admin/AdminInboxQueues";
+import {
+  readHomeVisitTimeRequest,
+  timeRequestAwaitsClinic,
+  type HomeVisitTimeRequest,
+  type HomeVisitTimeRequestRow,
+} from "@/lib/homeVisitTimeRequest";
 import AdminAllSessionsTab from "@/components/admin/AdminAllSessionsTab";
 import AdminRatingsTab from "@/components/admin/AdminRatingsTab";
 import AdminNewBookingTab from "@/components/admin/AdminNewBookingTab";
@@ -529,6 +535,28 @@ export default async function AdminDashboardPage({
     );
     return error ? null : ((data ?? []) as DeclinedApplication[]);
   })().catch(() => null);
+
+  // Home visits whose patient asked for a new time (homeVisitTimeRequest.ts).
+  // Its own read, keyed by appointment and merged onto the visit rows below:
+  // the columns are newer than the Visits queue's select, and an unknown
+  // column there would blank every home visit on this dashboard.
+  const timeRequestsPromise: Promise<Map<string, HomeVisitTimeRequest>> = (async () => {
+    const { data, error } = await admin
+      .from("appointments")
+      .select(
+        "id, home_visit_time_request_slots, home_visit_time_request_note, home_visit_time_requested_at, home_visit_time_request_reply, home_visit_time_request_replied_at"
+      )
+      .eq("visit_mode", "home_visit")
+      .not("home_visit_time_requested_at", "is", null)
+      .limit(1000);
+    const out = new Map<string, HomeVisitTimeRequest>();
+    if (error) return out;
+    for (const row of data ?? []) {
+      const reading = readHomeVisitTimeRequest(row as HomeVisitTimeRequestRow);
+      if (reading) out.set(row.id as string, reading);
+    }
+    return out;
+  })().catch(() => new Map<string, HomeVisitTimeRequest>());
 
   const [
     { data: pendingAccountsAll },
@@ -3250,8 +3278,10 @@ export default async function AdminDashboardPage({
   // list -- so a visit shows the same detail whichever one it was opened
   // from. Names come from the profile map this page already builds, the same
   // avoid-a-blocked-RLS-join approach used everywhere else here.
+  const timeRequestById = await timeRequestsPromise;
   const homeVisitRows = (homeVisitAppointments ?? []).map((v) => ({
     ...v,
+    time_request: timeRequestById.get(v.id) ?? null,
     patientName: profileMap.get(v.patient_id)?.full_name ?? "Unknown patient",
     patientCode: roleCodeMap.get(v.patient_id)?.patient_code ?? null,
     therapistName: v.therapist_id
@@ -5425,6 +5455,14 @@ export default async function AdminDashboardPage({
       })
     : { count: 0, pending: 0, stale: false };
 
+  const homeVisitTimeRequestRows = homeVisitRows.filter((v) =>
+    timeRequestAwaitsClinic(v.status as string, v.time_request)
+  );
+  const homeVisitTimeRequestCount = homeVisitTimeRequestRows.length;
+  // Urgent once a visit asking to move is within a day of its current time.
+  const homeVisitTimeRequestSoon = homeVisitTimeRequestRows.some(
+    (v) => !!v.slot_time && Date.parse(v.slot_time as string) - nowTimestamp() < 24 * 3_600_000
+  );
   const inboxGroups: InboxGroup[] = [
     {
       title: "Approvals",
@@ -5488,6 +5526,18 @@ export default async function AdminDashboardPage({
               ? `${unassignedAtRiskTotal} start${unassignedAtRiskTotal === 1 ? "s" : ""} within ${unassignedRescueHours} hours - the patient is being offered a refund or a new time. Assign now to keep it.`
               : "Booked and nobody is assigned to run them yet. Programme sessions have their therapist pre-picked - one tap to assign.",
           urgent: unassignedToday > 0 || unassignedAtRiskTotal > 0,
+        },
+        {
+          // A home visit is moved by the clinic; the patient asked for one
+          // of their preferred times (homeVisitTimeRequest.ts). Moving the
+          // visit or replying clears it.
+          label: "Home visits asking for a new time",
+          count: homeVisitTimeRequestCount,
+          section: "sessions",
+          tab: "all",
+          view: "time_request",
+          hint: "The patient picked up to three times that suit them. Move the visit, or reply if none can work.",
+          urgent: homeVisitTimeRequestCount > 0 && homeVisitTimeRequestSoon,
         },
         {
           label: "Missed: no therapist was assigned",

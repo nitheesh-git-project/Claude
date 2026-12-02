@@ -856,6 +856,19 @@ and books with a separate patient account. This is enforced server-side too:
 `/api/appointments/create`, which is where the wizard's booking row is
 written.
 
+**Changing a booking.** A patient moves a video session themselves, once,
+up to 24 hours before (`/api/appointments/reschedule`; the cut-off is
+Settings -> Booking rules). While that move is still open, *Cancel Session*
+asks "Would you rather move it?" first, because a move keeps the booking and
+the payment. A home visit is moved by the clinic, so its card offers **Ask
+for a new time** instead: the patient picks up to three times and a note
+(`/api/appointments/home-visit-time-request`), the visit keeps its time, and
+the admin sees it under Needs you -> *Home visits asking for a new time*.
+Moving the visit clears the request; if none of the times can work, the
+admin replies from the session drawer
+(`/api/admin/home-visit-time-request/reply`) and the patient reads the reply
+on the card. Detail: `docs/rules/booking.md`, `docs/rules/home-visit.md`.
+
 **Payments.** The wizard's review step posts to `/api/appointments/create`,
 which writes the pre-payment appointment row server-side - concern,
 duration, lead time and therapist preference all re-derived from the

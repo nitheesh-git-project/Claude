@@ -32,7 +32,7 @@ export function patientRescheduleBlock(input: PatientRescheduleInput): string | 
   }
   if (input.noShow) return "Only an upcoming session can be moved.";
   if (input.visitMode === "home_visit") {
-    return "A home visit is moved by the clinic - message us and we'll find another time.";
+    return "A home visit is moved by the clinic - ask for a new time and we'll move it for you.";
   }
   if (input.rescheduleCount >= PATIENT_RESCHEDULE_LIMIT) {
     return "You've already moved this session once. Message the clinic to change it again.";
@@ -43,4 +43,20 @@ export function patientRescheduleBlock(input: PatientRescheduleInput): string | 
     return `Sessions can be moved up to ${input.cutoffHours} hours before they start. Message the clinic to change this one.`;
   }
   return null;
+}
+
+/**
+ * What the cancel button asks first when the session could be moved instead
+ * (owner's decision: a move keeps the booking and the money, so it is
+ * offered before a cancellation, never after). Only asked when
+ * `patientRescheduleBlock` returns null for the same session -- a choice the
+ * route would refuse is not a choice.
+ */
+export function moveInsteadMessage(cutoffHours: number): string {
+  const hours = Math.max(0, Math.round(cutoffHours));
+  return (
+    "Would you rather move it? You can change the time of this session once, " +
+    `free of charge, up to ${hours} ${hours === 1 ? "hour" : "hours"} before it starts. ` +
+    "Your booking and payment stay as they are, and the clinic confirms the new time."
+  );
 }

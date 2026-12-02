@@ -1,3 +1,8 @@
+import {
+  readHomeVisitTimeRequest,
+  type HomeVisitTimeRequest,
+  type HomeVisitTimeRequestRow,
+} from "@/lib/homeVisitTimeRequest";
 import { pickHomeProgramme, pickSameAgain } from "@/lib/patientHomeCards";
 import { startEarly } from "@/lib/startEarly";
 import "server-only";
@@ -177,6 +182,33 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
   // limit -- patientReschedule.ts). Its own read, started now: the column is
   // newer than the shared select, and absent it every count reads as zero,
   // which the reschedule route then re-checks before it moves anything.
+  // A home visit's "Ask for a new time" (homeVisitTimeRequest.ts). Its own
+  // read for the same reason as the counts below: the columns are newer than
+  // the shared select, and a database without them must cost this card its
+  // request line, never the session list.
+  const timeRequestsEarly = startEarly(
+    (async () => {
+      try {
+        const { data, error } = await supabase
+          .from("appointments")
+          .select(
+            "id, home_visit_time_request_slots, home_visit_time_request_note, home_visit_time_requested_at, home_visit_time_request_reply, home_visit_time_request_replied_at"
+          )
+          .eq("patient_id", user.id)
+          .eq("visit_mode", "home_visit")
+          .in("status", ["requested", "confirmed"]);
+        if (error) return new Map<string, HomeVisitTimeRequest>();
+        const out = new Map<string, HomeVisitTimeRequest>();
+        for (const row of data ?? []) {
+          const reading = readHomeVisitTimeRequest(row as HomeVisitTimeRequestRow);
+          if (reading) out.set(row.id as string, reading);
+        }
+        return out;
+      } catch {
+        return new Map<string, HomeVisitTimeRequest>();
+      }
+    })()
+  );
   const rescheduleCountsEarly = startEarly(
     (async () => {
       try {
@@ -546,6 +578,7 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
   );
 
   const rescheduleCountById = await rescheduleCountsEarly;
+  const timeRequestById = await timeRequestsEarly;
   const appointments = mergeMeetLinks(
     mergeSessionCodes(rawAppointments ?? [], sessionCodeLinks),
     meetLinkRows
@@ -571,6 +604,7 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
       // A pay-later booking still waiting for the clinic's approval, so the
       // feed and the card can say that rather than "waiting for a therapist".
       pay_later_approval: rescheduleCountById.get(a.id)?.approval ?? null,
+      home_visit_time_request: timeRequestById.get(a.id) ?? null,
     };
     return discount
       ? {

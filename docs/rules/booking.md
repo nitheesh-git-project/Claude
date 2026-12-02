@@ -106,8 +106,24 @@ Lead time, the whole-hour rule, the one month grid, the service picker, and aski
   route also re-checks the lead time, the whole hour in the booking's zone
   and open hours. The session goes back to `requested` with **no therapist**
   and its calendar event deleted, so the clinic confirms the new time from
-  "Sessions with no therapist". Home visits are moved by the clinic only. The
-  write compare-and-sets on status, slot and count.
+  "Sessions with no therapist". Home visits are moved by the clinic only --
+  the patient asks for a new time instead (`home-visit.md`, "Ask for a new
+  time"). The write compare-and-sets on status, slot and count.
+
+- **Cancel offers "Move it instead" first, whenever a move is open.** A move
+  keeps the booking and the money; a cancel inside the refund window keeps
+  neither (owner-approved UX change, Dec 2026). So on a session
+  `patientRescheduleBlock` allows, *Cancel Session* first asks
+  `moveInsteadMessage` (`patientReschedule.ts`, tested) in
+  `MoveInsteadDialog`, with three answers: **Move it instead** opens that
+  session's own picker (`PatientMoveOrCancel` holds both buttons so Cancel
+  can open Reschedule's picker, focus moving to it), **No, cancel it** goes
+  on to the usual cancel dialog, and **Keep my session as it is** -- also
+  Escape and the backdrop -- changes nothing. A key press is never the
+  thing that gives a booking up. A session the patient cannot move (moved
+  once, inside the cut-off, a home visit, a rescue) goes straight to the
+  cancel dialog, because offering a move the route would refuse is not a
+  choice. `e2e/session-change-requests.spec.ts` SCR-001..003.
 
 - **No physiotherapist close to the time: the patient gets a refund or a
   new time, and a past session is never "assign a therapist".** One rule

@@ -27,6 +27,7 @@ import { awaitsPatientPayment, awaitsPayLaterApproval, missedNeedsFollowUp, need
 import { programmeQueryMatches, type ProgrammeTag } from "@/lib/programmeId";
 import ProgrammeIdChip from "@/components/dashboard/ProgrammeIdChip";
 import TapToAssignChip from "@/components/admin/TapToAssignChip";
+import { timeRequestAwaitsClinic } from "@/lib/homeVisitTimeRequest";
 
 // useSyncExternalStore with nothing to subscribe to: false while hydrating,
 // true after -- the "has this mounted" flag without a setState in an effect.
@@ -241,6 +242,7 @@ export default function AdminAllSessionsTab({
       else if (viewParam === "unassigned") setStatusFilter("unassigned");
       else if (viewParam === "awaiting_payment") setStatusFilter("awaiting_payment");
       else if (viewParam === "missed_unassigned") setStatusFilter("missed_unassigned");
+      else if (viewParam === "time_request") setStatusFilter("time_request");
       else if (viewParam === "needs_confirming") setStatusFilter("needs_confirming");
       else if (viewParam === "pay_later_approval") setStatusFilter("pay_later_approval");
       else if (viewParam === "cancelled") setStatusFilter("cancelled");
@@ -366,6 +368,11 @@ export default function AdminAllSessionsTab({
           return needsTherapist(a, homeVisitMap.has(a.id));
         }
         if (statusFilter === "missed_unassigned") return missedNeedsFollowUp(a, homeVisitMap.has(a.id));
+        // A home visit whose patient asked for a new time
+        // (homeVisitTimeRequest.ts) -- the same rule the Needs-you count uses.
+        if (statusFilter === "time_request") {
+          return timeRequestAwaitsClinic(a.status, homeVisitMap.get(a.id)?.time_request ?? null);
+        }
         if (statusFilter === "awaiting_payment") {
           return awaitsPatientPayment(a, homeVisitMap.has(a.id));
         }
@@ -702,6 +709,7 @@ export default function AdminAllSessionsTab({
             <option value="all">Any status</option>
             <option value="unassigned">Needs a therapist</option>
             <option value="missed_unassigned">Missed: no therapist</option>
+            <option value="time_request">Home visit: new time asked</option>
             <option value="awaiting_payment">Waiting on payment</option>
             <option value="needs_confirming">Assigned, not confirmed</option>
             <option value="pay_later_approval">Pay later to approve</option>
