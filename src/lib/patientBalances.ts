@@ -314,3 +314,53 @@ export function unclosedPayLaterSessions(
     return slotMs < nowMs;
   });
 }
+
+/** A booked pay-later session the patient is shown before it happens. */
+export type UpcomingPayLaterSession = {
+  id: string;
+  concern: string | null;
+  slot_time: string | null;
+  timezone: string | null;
+  amount_due_paise: number | null;
+  /** `awaiting_approval` until an admin approves the terms (owner's rule:
+   *  every pay-later booking is approved by a person); `booked` after. */
+  stage: "awaiting_approval" | "booked";
+};
+
+/**
+ * Pay-later sessions booked and not yet delivered, soonest first.
+ *
+ * Shown to the patient beside what they owe, and **never added to it** --
+ * nothing is owed until the work is done, the rule everything above keys on.
+ * Without this list a patient who had just booked on terms saw nothing about
+ * it anywhere on Payments, and read the arrangement as missing. A declined
+ * booking is back on `prepaid` terms and so is not here; a cancelled,
+ * completed or paid one is not upcoming.
+ */
+export function upcomingPayLaterSessions(
+  rows: (Pick<PayLaterAppointment, "id" | "status" | "payment_status" | "payment_terms" | "slot_time" | "amount_due_paise"> & {
+    concern?: string | null;
+    timezone?: string | null;
+    pay_later_approval?: string | null;
+  })[]
+): UpcomingPayLaterSession[] {
+  return rows
+    .filter(
+      (a) =>
+        a.payment_terms === "pay_later" &&
+        (a.status === "requested" || a.status === "confirmed") &&
+        a.payment_status !== "paid"
+    )
+    .map((a) => ({
+      id: a.id,
+      concern: a.concern ?? null,
+      slot_time: a.slot_time,
+      timezone: a.timezone ?? null,
+      amount_due_paise: a.amount_due_paise ?? null,
+      stage:
+        a.status === "requested" && a.pay_later_approval === "pending"
+          ? ("awaiting_approval" as const)
+          : ("booked" as const),
+    }))
+    .sort((x, y) => (x.slot_time ?? "").localeCompare(y.slot_time ?? ""));
+}

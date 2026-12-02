@@ -55,7 +55,7 @@ import {
   type PayoutAppointment,
 } from "@/lib/therapistPayouts";
 import { formatRupees } from "@/lib/formatMoney";
-import { SETTLEMENT_METHOD_LABELS, type SettlementMethod } from "@/lib/payLaterSettlement";
+import { RECEIVED_SETTLEMENT_OR, SETTLEMENT_METHOD_LABELS, type SettlementMethod } from "@/lib/payLaterSettlement";
 import { frozenShareFacts, readFrozenTherapistRates } from "@/lib/frozenTherapistRatesServer";
 
 // A module-level helper rather than an inline `Date.now()` in the component
@@ -248,6 +248,9 @@ export default async function PatientDetailContent({ id }: { id: string }) {
     .select("id, amount_paise, method, unallocated_paise, confirmed_at, declared_at")
     .eq("patient_id", id)
     .eq("status", "confirmed")
+    // An online row abandoned at the Razorpay sheet is `confirmed` with no
+    // money behind it (isReceivedSettlement).
+    .or(RECEIVED_SETTLEMENT_OR)
     .order("confirmed_at", { ascending: false });
   const payLaterPayments = (payLaterPaymentRows ?? []) as {
     id: string;

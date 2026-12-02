@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { payLaterDuePaise } from "@/lib/payLaterDue";
+import { decideGoodwillOnPayLater } from "@/lib/payLaterDue";
+import { formatRupees } from "@/lib/formatMoney";
+import { releasePromoCode } from "@/lib/promoCodesServer";
+import { applyGoodwillDiscount, describeDiscount, type DiscountSource } from "@/lib/discounts";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdminScope } from "@/lib/supabase/requireAdmin";
 import { parseJsonBody } from "@/lib/parseJsonBody";
 import { recordAdminActivity } from "@/lib/adminActivityLog";
-import { applyGoodwillDiscount } from "@/lib/discounts";
 import { serverError } from "@/lib/apiError";
 
 const MIN_REASON_LENGTH = 10;
@@ -71,7 +73,9 @@ export async function POST(request: NextRequest) {
   const admin = createAdminClient();
   const { data: appointment } = await admin
     .from("appointments")
-    .select("id, patient_id, category_id, payment_status, status, session_code, payment_terms, list_price_paise, amount_due_paise")
+    .select(
+      "id, patient_id, category_id, payment_status, status, session_code, payment_terms, list_price_paise, amount_due_paise, discount_paise, discount_source, promo_code_id"
+    )
     .eq("id", appointmentId)
     .maybeSingle();
 
@@ -140,7 +144,34 @@ export async function POST(request: NextRequest) {
 
   // CAS on the payment status, so a discount cannot land on a booking the
   // patient paid for in the same moment.
-  const { data: claimed, error } = await admin
+  // On terms the price is already frozen, maybe with another discount off
+  // it. Goodwill either lowers what is owed -- and becomes the discount -- or
+  // is refused: writing "₹50 goodwill" on a booking still owing the ₹200-off
+  // promo price left list minus discount disagreeing with the due.
+  let payLaterDue: number | null = null;
+  if (onPayLater) {
+    const decision = decideGoodwillOnPayLater({
+      goodwillPayablePaise: outcome.payablePaise,
+      currentDuePaise: (appointment.amount_due_paise as number | null) ?? null,
+    });
+    if (!decision.ok) {
+      const already = describeDiscount(
+        (appointment.discount_source ?? null) as DiscountSource | null,
+        (appointment.discount_paise as number | null) ?? 0
+      );
+      return NextResponse.json(
+        {
+          error: `This booking already owes ₹${formatRupees(decision.currentDuePaise)}${
+            already ? ` (${already})` : ""
+          }. Goodwill on a pay-later booking can only lower that - discounts don't stack, so take off more than it already has.`,
+        },
+        { status: 409 }
+      );
+    }
+    payLaterDue = decision.amountDuePaise;
+  }
+
+  let claimQuery = admin
     .from("appointments")
     .update({
       list_price_paise: outcome.listPricePaise,
@@ -148,30 +179,53 @@ export async function POST(request: NextRequest) {
       discount_source: "goodwill",
       discount_reason: reason,
       // Never up: a due already lower (an earlier code) stays where it is.
-      ...(onPayLater
-        ? {
-            amount_due_paise: Math.min(
-              payLaterDuePaise(outcome.payablePaise),
-              (appointment.amount_due_paise as number | null) ?? Number.MAX_SAFE_INTEGER
-            ),
-          }
-        : {}),
+      ...(onPayLater && payLaterDue !== null ? { amount_due_paise: payLaterDue } : {}),
     })
     .eq("id", appointmentId)
     .neq("payment_status", "paid")
     // A pay-later session delivered in the meantime keeps its fixed amount.
-    .in("status", onPayLater ? ["requested", "confirmed"] : ["requested", "confirmed", "completed"])
-    .select("id")
-    .maybeSingle();
+    .in("status", onPayLater ? ["requested", "confirmed"] : ["requested", "confirmed", "completed"]);
+  // The decision above compared against the due as read; a second goodwill
+  // landing in between must not be overwritten by a larger figure.
+  if (onPayLater && appointment.amount_due_paise !== null && appointment.amount_due_paise !== undefined) {
+    claimQuery = claimQuery.eq("amount_due_paise", appointment.amount_due_paise);
+  }
+  const { data: claimed, error } = await claimQuery.select("id").maybeSingle();
 
   if (error) {
     return serverError("admin/apply-goodwill-discount", error);
   }
   if (!claimed) {
     return NextResponse.json(
-      { error: "This session was paid for a moment ago. Refund it instead." },
+      {
+        error: onPayLater
+          ? "This booking changed a moment ago. Reload it and try again."
+          : "This session was paid for a moment ago. Refund it instead.",
+      },
       { status: 409 }
     );
+  }
+
+  // On terms the booking holds whatever discount it was priced with for
+  // good (a pay-later claim never times out), so the one goodwill just beat
+  // has to be handed back here or it is lost: a promo code would go on
+  // counting against its cap, an invite half would stay spent on a booking
+  // that did not use it. A prepaid booking needs nothing -- create-order
+  // re-resolves and releases the loser itself.
+  if (onPayLater) {
+    const prior = appointment.discount_source as string | null;
+    if (appointment.promo_code_id) {
+      await releasePromoCode(admin, appointmentId, appointment.patient_id as string);
+    }
+    if (prior === "invite_welcome" || prior === "invite_reward") {
+      const half = prior === "invite_welcome" ? "welcome" : "reward";
+      const { error: inviteError } = await admin
+        .from("patient_invites")
+        .update({ [`${half}_spent_on`]: null })
+        .eq(`${half}_spent_on`, appointmentId)
+        .is(`${half}_settled_at`, null);
+      if (inviteError) console.error("goodwill: could not release invite half", appointmentId, inviteError.message);
+    }
   }
 
   await recordAdminActivity(admin, adminUser.id, {
