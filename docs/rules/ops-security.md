@@ -1115,3 +1115,12 @@ server already knows it is stale.
   but the large lever is Vercel -> Project Settings -> Functions -> Function
   Region -> Mumbai (`bom1`). It is a project setting shared by staging and
   production, so it is the owner's to change.
+
+- **An admin route answers a malformed id with 400, never 500.** A body id
+  that is not a uuid, passed to `.eq("id", ...)`, makes Postgres raise; seven
+  account routes (approve/decline account, set patient/therapist/hospital
+  active, approve profile change, set therapist on leave) answered that with a
+  500, and `set-therapist-on-leave` sent the raw "invalid input syntax for type
+  uuid" back. Each now checks `isUuid` (`src/lib/uuid.ts`) right after its
+  presence check. A new route that takes an id from a body does the same.
+  `e2e/getting-in-edge-cases.spec.ts` GI-008 walks all eleven account routes.

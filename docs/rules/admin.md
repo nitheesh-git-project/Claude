@@ -1390,3 +1390,14 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   reopened. It takes a `refreshKey` built from the session's own fields,
   which every action changes through `router.refresh()`. Goodwill and Approve
   / Decline also say what they did in a toast.
+
+- **Onboarding a hospital checks each field for what it is.**
+  `/api/admin/onboard-hospital` used to test only truthiness and `Number(share)`,
+  so `""` became a 0% share, `true` 1%, an object the organisation's name, and a
+  malformed email reached GoTrue and came back as a 500. `parseHospitalOnboarding`
+  (`src/lib/hospitalOnboarding.ts`, tested) takes the email trimmed and
+  lower-cased with a real shape, names of 2 to 150 / 100 characters, and a share
+  that is a number or a numeric string from 0 to 100 (the form posts FormData);
+  anything else is a 400 naming the field, before any account exists. An address
+  GoTrue refuses as taken or invalid is 409/400 (`onboardingCreateErrorStatus`),
+  not 500. `e2e/getting-in-edge-cases.spec.ts` GI-007.

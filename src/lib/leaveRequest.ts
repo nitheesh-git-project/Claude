@@ -24,6 +24,8 @@ export function parseLeaveDates(input: {
   from?: unknown;
   to?: unknown;
   reason?: unknown;
+  /** Today on the clinic's calendar (clinicDateKey of the request's clock). */
+  todayKey: string;
 }): ParsedLeave | { error: string } {
   // Coming back clears the whole annotation -- an absence that has ended
   // should not leave dates behind describing it.
@@ -35,6 +37,13 @@ export function parseLeaveDates(input: {
   if (to && typeof to === "object") return to;
   if (from && to && from > to) {
     return { error: "Leave can't end before it starts." };
+  }
+  // `on_leave` is the switch and the dates only describe it: nothing turns
+  // the switch off when an end date passes. So a leave that has already
+  // ended would take the therapist off the roster indefinitely while
+  // reading as a past absence -- refused rather than stored.
+  if (to && to < input.todayKey) {
+    return { error: "That leave has already ended. Pick an end date from today on, or leave it blank." };
   }
   const reason =
     typeof input.reason === "string" && input.reason.trim()

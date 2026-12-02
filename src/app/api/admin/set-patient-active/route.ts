@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { revokeAllSessions, SESSION_REVOKE_WARNING } from "@/lib/supabase/revokeSessions";
 import { recordAdminActivity } from "@/lib/adminActivityLog";
 import { parseJsonBody } from "@/lib/parseJsonBody";
+import { isUuid } from "@/lib/uuid";
 import { serverError } from "@/lib/apiError";
 
 export async function POST(request: NextRequest) {
@@ -23,6 +24,10 @@ export async function POST(request: NextRequest) {
       { error: "Missing patientId or active" },
       { status: 400 }
     );
+  }
+  // Anything but an id here made Postgres raise and this route answer 500.
+  if (!isUuid(patientId)) {
+    return NextResponse.json({ error: "That patientId isn't a valid id." }, { status: 400 });
   }
 
   const admin = createAdminClient();

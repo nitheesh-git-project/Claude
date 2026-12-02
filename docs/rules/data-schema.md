@@ -851,3 +851,14 @@ unknown one, and the caller must say so rather than publish it.
   truncates it. `payment_failure_log.patient_id` references profiles with no
   ON DELETE action -- anything that deletes an account removes that
   account's failed-payment rows first, as the abandoned-checkout purge does.
+
+- **Signup metadata is bounded before it becomes a profile.** `raw_user_meta_data`
+  is whatever the caller sent, and the publishable key is public, so a direct
+  `auth.signUp` stored a 5,000-character name and a 500-character phone. The
+  newest `handle_new_user()` trims and caps them to a profile edit's own limits
+  (name 100 from `MAX_NAME_LENGTH`, credentials 300, phone 30 like every other
+  phone column) and keeps credentials for therapists only, as it already did
+  for specialization; role and approval are unchanged (patient or therapist,
+  always unapproved). The signup forms' name fields use `MAX_NAME_LENGTH` too,
+  so a name the form takes is one a profile edit can save again.
+  `e2e/getting-in-edge-cases.spec.ts` GI-001, GI-002.
