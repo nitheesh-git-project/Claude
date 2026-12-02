@@ -12,9 +12,10 @@ import {
 } from "./helpers";
 
 /**
- * Announcements (a banner an admin puts on top of the patient, therapist and
- * hospital dashboards, with a pop-up behind it) and the notebook (every
- * account's private diary).
+ * Announcements -- the notifications under the bell on the patient,
+ * therapist and hospital dashboards, which can pop up once first and can
+ * also be the banner on Home -- and the notebook (every account's private
+ * diary).
  *
  * The rules are unit-tested where they live (src/lib/announcements.test.ts,
  * src/lib/notebook.test.ts, src/lib/richText.test.ts). What needs a server
@@ -77,6 +78,8 @@ async function publish(request: APIRequestContext, overrides: Record<string, unk
     durationMinutes: 60,
     dismissible: true,
     autoOpen: false,
+    // The banner is opt-in; these cases are about it, so they opt in.
+    showBanner: true,
     publish: true,
     ...overrides,
   });
@@ -211,13 +214,21 @@ test.describe("announcements and the notebook", () => {
     await patient.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
 
-    // On another screen it is one line, not a banner.
+    // On another screen there is no banner -- the bell carries it. (The
+    // one-line strip it used to have there is gone.)
     await patient.goto(`${BASE}/patient/dashboard/book`);
-    // Visible only: while the page streams in, Next can hold a hidden copy of
-    // the same content (<div hidden id="S:0">) before swapping it in, so the
-    // test id briefly matches twice (the FIND-003 / RT-002 race).
-    await expect(patient.getByTestId("announcement-strip").filter({ visible: true })).toContainText("Festival timings", { timeout: 60_000 });
+    // Visible only: the phone bar's bell is in the page too, hidden by CSS,
+    // and while the page streams in Next can hold a hidden copy of the same
+    // content (the FIND-003 / RT-002 race).
+    const bell = patient.getByTestId("notification-bell").filter({ visible: true });
+    await expect(bell).toBeVisible({ timeout: 60_000 });
     await expect(patient.getByTestId("announcement-bar")).toHaveCount(0);
+    await expect(patient.getByTestId("announcement-strip")).toHaveCount(0);
+    await bell.click();
+    const panel = patient.getByTestId("notification-panel").filter({ visible: true });
+    await expect(panel.getByTestId("notification-item").filter({ hasText: "Festival timings" })).toHaveCount(1);
+    await expect(panel).toContainText("All patients");
+    await patient.screenshot({ path: "e2e/screenshots/announcements/patient-bell-desktop.png" });
     await patient.context().close();
 
     // The therapist's button leads to a therapist screen.
@@ -251,6 +262,11 @@ test.describe("announcements and the notebook", () => {
     await patient.screenshot({ path: "e2e/screenshots/announcements/patient-banner-phone.png" });
     await patient.getByTestId("announcement-close").first().click();
     await expect(patient.getByTestId("announcement-bar")).toHaveCount(0);
+    // Closing the banner dismisses the notice: the bell drops it too.
+    await patient.getByTestId("notification-bell").filter({ visible: true }).click();
+    await expect(
+      patient.getByTestId("notification-panel").filter({ visible: true }).getByTestId("notification-item").filter({ hasText: "Festival timings" })
+    ).toHaveCount(0);
 
     // Straight away, before the close has been recorded: it stays closed.
     await patient.reload();
@@ -306,8 +322,20 @@ test.describe("announcements and the notebook", () => {
     await expect(dialog.getByTestId("announcement-dialog-cta")).toHaveCount(0);
     await dialog.getByRole("button", { name: "Close" }).click();
     await expect(dialog).toHaveCount(0);
+    // Closed, it is kept under the bell -- read, and pinned with a lock.
+    await expect(patient.getByText(/Kept under the bell/)).toBeVisible();
     await expect(patient.getByTestId("announcement-banner").first()).toBeVisible();
     await expect(patient.getByTestId("announcement-close")).toHaveCount(0);
+    await patient.getByTestId("notification-bell").filter({ visible: true }).click();
+    const pinned = patient
+      .getByTestId("notification-panel")
+      .filter({ visible: true })
+      .getByTestId("notification-item")
+      .filter({ hasText: "Clinic closed tomorrow" });
+    await expect(pinned).toHaveAttribute("data-read", "true");
+    await expect(pinned.getByTestId("notification-dismiss")).toHaveCount(0);
+    await expect(pinned).toContainText("Pinned by the clinic");
+    await patient.keyboard.press("Escape");
 
     // Once is once: the next visit shows the banner and leaves the pop-up shut.
     await expect
@@ -375,7 +403,7 @@ test.describe("announcements and the notebook", () => {
       page.getByTestId("announcements-ended").getByTestId("announcement-row").filter({ hasText: "Clinic closed tomorrow" })
     ).toHaveCount(1);
 
-    await manager.getByRole("button", { name: "New announcement" }).click();
+    await manager.getByRole("button", { name: "New notification" }).click();
     const form = page.getByTestId("announcement-form");
     await expect(form).toBeVisible();
     await form.getByLabel("Title").fill(`${PREFIX} Diwali wishes`);
@@ -397,6 +425,11 @@ test.describe("announcements and the notebook", () => {
     await expect(form.getByLabel("Patients", { exact: true }).last()).toBeVisible();
     await expect(page.getByTestId("announcement-window")).toContainText(/7 days later/);
 
+    // Bell only, no banner: the defaults.
+    await expect(form.getByLabel("The bell only")).toBeChecked();
+    await expect(page.getByTestId("announcement-show-banner")).not.toBeChecked();
+    await expect(page.getByTestId("announcement-preview-bell")).toContainText("Diwali wishes");
+
     await page.getByTestId("announcement-publish").click();
     await expect(
       page.getByTestId("announcements-live").getByTestId("announcement-row").filter({ hasText: "Diwali wishes" })
@@ -405,7 +438,7 @@ test.describe("announcements and the notebook", () => {
 
     const { data: row } = await adminClient()
       .from("announcements")
-      .select("audiences, body, cta_label, cta_targets, duration_minutes, published_at")
+      .select("audiences, body, cta_label, cta_targets, duration_minutes, published_at, auto_open, show_banner, recipient_mode")
       .eq("title", `${PREFIX} Diwali wishes`)
       .single();
     expect(row?.audiences).toEqual(["patient", "therapist"]);
@@ -414,6 +447,91 @@ test.describe("announcements and the notebook", () => {
     expect(row?.cta_targets).toMatchObject({ patient: { kind: "screen", key: "book" } });
     expect(row?.duration_minutes).toBe(7 * 24 * 60);
     expect(row?.published_at).not.toBeNull();
+    expect(row).toMatchObject({ auto_open: false, show_banner: false, recipient_mode: "roles" });
+    await page.context().close();
+  });
+
+  test("ANN-007: a notice to one named person reaches only them, counts until read, and can be dismissed", async ({
+    browser,
+    request,
+  }) => {
+    const admin = adminClient();
+    const patientA = await profileIdFor(admin, QA_EMAILS.patientA);
+    const id = await publish(request, {
+      title: `${PREFIX} Please finish your health profile`,
+      audiences: ["hospital"], // ignored: named people's own roles decide it
+      recipientMode: "people",
+      recipientIds: [patientA],
+      ctaLabel: "",
+      ctaTargets: {},
+      showBanner: false,
+    });
+
+    const { data: saved } = await admin.from("announcements").select("audiences, recipient_mode").eq("id", id).single();
+    expect(saved).toMatchObject({ audiences: ["patient"], recipient_mode: "people" });
+
+    // The database says the same as the dashboards: B, a patient too, cannot
+    // read it under their own session; A can.
+    const asA = await rlsClientFor(QA_EMAILS.patientA);
+    const asB = await rlsClientFor(QA_EMAILS.patientB);
+    expect((await asA.from("announcements").select("id").eq("id", id)).data).toHaveLength(1);
+    expect((await asB.from("announcements").select("id").eq("id", id)).data).toHaveLength(0);
+
+    // Nor may B write a receipt against it.
+    const bReceipt = await request.post(`${BASE}/api/announcements/receipt`, {
+      headers: { cookie: await cookieHeaderFor(QA_EMAILS.patientB) },
+      data: { id, action: "read" },
+    });
+    expect(bReceipt.status()).toBe(404);
+
+    const other = await pageFor(browser, QA_EMAILS.patientB);
+    await other.goto(`${BASE}/patient/dashboard`);
+    await other.getByTestId("notification-bell").filter({ visible: true }).click({ timeout: 60_000 });
+    await expect(other.getByTestId("notification-panel").filter({ visible: true })).not.toContainText("health profile");
+    await other.context().close();
+
+    // A: no pop-up (bell only), counted, "Only you".
+    const page = await pageFor(browser, QA_EMAILS.patientA, { width: 390, height: 844 });
+    await page.goto(`${BASE}/patient/dashboard`);
+    const bell = page.getByTestId("notification-bell").filter({ visible: true });
+    await expect(bell.getByTestId("notification-badge")).toBeVisible({ timeout: 60_000 });
+    await page.waitForTimeout(1500);
+    await expect(page.getByTestId("announcement-dialog")).toHaveCount(0);
+    await bell.click();
+    const item = page
+      .getByTestId("notification-panel")
+      .filter({ visible: true })
+      .getByTestId("notification-item")
+      .filter({ hasText: "Please finish your health profile" });
+    await expect(item).toHaveAttribute("data-read", "false");
+    await expect(item).toContainText("Only you");
+    await page.screenshot({ path: "e2e/screenshots/announcements/patient-bell-phone.png" });
+
+    // Opening it reads it, for the account.
+    await item.getByRole("button", { name: "Read more" }).click();
+    await expect(page.getByTestId("announcement-dialog")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(item).toHaveAttribute("data-read", "true");
+    await expect
+      .poll(async () => {
+        const { data } = await admin
+          .from("announcement_receipts")
+          .select("read_at")
+          .eq("announcement_id", id)
+          .eq("user_id", patientA)
+          .maybeSingle();
+        return !!data?.read_at;
+      })
+      .toBe(true);
+
+    // Dismissed, it leaves the bell, and stays gone after a reload.
+    await item.getByTestId("notification-dismiss").click();
+    await expect(item).toHaveCount(0);
+    await page.reload();
+    await page.getByTestId("notification-bell").filter({ visible: true }).click({ timeout: 60_000 });
+    await expect(
+      page.getByTestId("notification-panel").filter({ visible: true }).getByTestId("notification-item").filter({ hasText: "health profile" })
+    ).toHaveCount(0);
     await page.context().close();
   });
 

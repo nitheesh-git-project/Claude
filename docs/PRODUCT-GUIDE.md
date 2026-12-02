@@ -580,7 +580,7 @@ scope wherever it sits in the menu.
 | **People** | Patients · Therapists · Hospitals · Requests (Data requests, Abandoned checkouts, Declined) | Who is this person, their whole history, and who asked for something or left half-way. |
 | **Money** | Overview (Where it went, By treatment & therapist) · Pay therapists · Patients owe · Payments & refunds (Payments, Refunds) · Costs & offers · For your accountant (Business health, Your numbers) | Overview opens on one sentence and a bar of where every rupee of net revenue went (therapists, partners, payment fees, running costs, kept), each part tappable for what it means, above the same figures as before. |
 | **Prices & areas** | Conditions & prices · Home-visit areas · Other countries | What we sell, at what price, where. |
-| **Settings** | Your website (Brand & contact, Public site, Cookie consent) · How the clinic runs (Booking rules, Offers & discounts, Programmes & home visits, Clinical questions, Health Profile layout, Announcements) · Who gets in (User access, Sign-in & security) · Technical (System health, Emails, WhatsApp, Advanced, Developer messages) · History (All activity, Signed in as, Archive & clear) | How the product behaves, and the record of who did what. Everything here is Master Admin only; History keeps the `logs` scope. |
+| **Settings** | Your website (Brand & contact, Public site, Cookie consent) · How the clinic runs (Booking rules, Offers & discounts, Programmes & home visits, Clinical questions, Health Profile layout, Notifications) · Who gets in (User access, Sign-in & security) · Technical (System health, Emails, WhatsApp, Advanced, Developer messages) · History (All activity, Signed in as, Archive & clear) | How the product behaves, and the record of who did what. Everything here is Master Admin only; History keeps the `logs` scope. |
 
 Three admin records have a route of their own as well as a place on that
 grid - `/admin/dashboard/patients/[id]`, `/therapists/[id]` and
@@ -948,32 +948,39 @@ payment, package or cash behind them.
 Nothing there is repaired automatically - each finding is either a data
 problem or someone working outside the normal flow, and both want a person.
 
-### Announcements and the notebook
+### Notifications and the notebook
 
 Two things sit on every patient, therapist and hospital dashboard, whatever
 screen the person is on.
 
-**Announcements.** An admin posts one on **Settings → Announcements**: a
-title, which dashboards see it (tick Patients, Therapists, Hospitals), an
-optional wide banner picture (6 : 1, cropped to shape in the form) and an
-optional pop-up picture (4 : 3), formatted text for the pop-up -- the same
-editor as a therapist's bio, plus **tables** -- an optional button with a
-destination per dashboard (a real screen of that dashboard, or an https
-link), and how long it stays: 24 hours, 3 days, 7 days, a number of hours or
-days, or until a date and time; it can start now or be scheduled. Two
-switches decide behaviour: *People can close this banner*, and *Open the
-pop-up once by itself*. A live preview shows the banner, the one-line strip
-and the real pop-up before anything is published.
+**Notifications (the bell).** An admin sends one on **Settings → How the
+clinic runs → Notifications**: a title, **who gets it** -- whole groups
+(tick Patients, Therapists, Hospitals) or **specific people**, found by name
+or ID (needs People access as well) -- **how it arrives** (*Pop-up, then the
+bell*, or *The bell only*), formatted text -- the same editor as a
+therapist's bio, plus **tables** -- an optional pop-up picture (4 : 3), an
+optional button with a destination per dashboard (a real screen of that
+dashboard, or an https link), whether people can dismiss it (untick to
+**pin** it), and how long it stays: 24 hours, 3 days, 7 days, a number of
+hours or days, or until a date and time; it can start now or be scheduled.
+Tick *Also show as a banner on Home* to add a wide banner picture (6 : 1) on
+the dashboard's home. A live preview shows the bell row, the banner and the
+real pop-up before anything is sent, and each row in the list shows how
+many people saw the pop-up, read it and dismissed it.
 
-On the dashboard's home it is a banner above the page, aligned with the
-content; on every other screen it is one line, so it never pushes a booking
-down the page. Several live at once share one slot and slide (swipe, dots,
-arrows, a pause button); an admin orders them with the arrows in the list.
-Tapping one blurs the page and opens the pop-up. It leaves by itself when
-its time ends, or at once with **End now**; an ended one can be reused with
-**Use again**. Rules: `src/lib/announcements.ts`; tables `announcements`,
-`announcement_receipts`; routes `/api/admin/announcements` (+ `/end`,
-`/delete`, `/reorder`, `/upload-image`) and `/api/announcements/receipt`.
+On the dashboard the bell sits in the phone's top bar, and beside Refresh on
+wider screens, with an orange count of what is unread. It opens a list:
+who it was for ("Only you", "Everyone", "All patients"), when, the title,
+two lines of the message, its button or *Read more*, and a dismiss cross --
+or a lock for a pinned one. *Mark all read* clears the count. A pop-up opens
+once by itself on the first screen the person opens and, closed, waits under
+the bell. Banners on Home share one slot and slide (swipe, dots, arrows, a
+pause button); an admin orders them with the arrows in the list. Everything
+leaves by itself when its time ends, or at once with **End now**; an ended
+one can be reused with **Use again**. Rules: `src/lib/announcements.ts`;
+tables `announcements`, `announcement_receipts`, `announcement_recipients`;
+routes `/api/admin/announcements` (+ `/end`, `/delete`, `/reorder`,
+`/upload-image`, `/people`) and `/api/announcements/receipt`.
 
 **The notebook.** A small notebook floats at the bottom right of each
 dashboard. Tapping it opens it like a real diary -- the cover turns, or

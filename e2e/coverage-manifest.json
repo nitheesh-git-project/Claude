@@ -5202,7 +5202,7 @@
     {
       "id": "dashboards.announcements",
       "runner": "platform",
-      "title": "An announcement an admin publishes is a banner and pop-up on its roles' dashboards only; closing sticks per person; a must-see notice cannot be closed and opens once; End now removes it",
+      "title": "A notification an admin sends is under the bell on its roles' dashboards only (or only named people's), counts until read, can pop up once and be the Home banner; dismissing sticks per person; a pinned notice cannot be dismissed; End now removes it",
       "required": true,
       "status": "covered",
       "coverage": [
@@ -5214,7 +5214,8 @@
             "ANN-003",
             "ANN-004",
             "ANN-005",
-            "ANN-006"
+            "ANN-006",
+            "ANN-007"
           ],
           "level": "browser"
         }

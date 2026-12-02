@@ -1221,7 +1221,17 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   live announcement cannot be deleted -- End now first -- so there is always
   a row that says what was shown and when; an ended one is reused with
   **Use again**, which copies it into a new draft with its own picture
-  folder. The dashboards' half of the rule is in `docs/rules/dashboards.md`.
+  folder. The screen is labelled **Notifications** (they live under the bell
+  on every dashboard); its key and URL stay `announcements`. The form asks
+  who (whole groups, or **specific people** -- only offered with `people`
+  scope too, and `/api/admin/announcements` refuses a people notice without
+  it; the picker is `/api/admin/announcements/people`, `requireAdminScope
+  ("people")`, names and IDs only, active accounts only), how it arrives
+  (pop-up then the bell, or the bell only), whether it is also the Home
+  banner, and whether people may dismiss it. Each row shows its reach --
+  pop-up seen by, read by, dismissed by -- from `announcement_reach()`, and
+  says so when it could not be counted rather than printing zeroes. The
+  dashboards' half of the rule is in `docs/rules/dashboards.md`.
 - **The top search finds screens as well as people.** Every screen the
   viewer's scope can open is found by its label, section and description,
   and `ADMIN_SEARCH_TOPICS` (`src/lib/adminSearchTopics.ts`) lists the
