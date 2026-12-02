@@ -275,11 +275,22 @@ The four acquisition discounts, promo codes, patient invites, and the one module
   between render and tap still lands correctly instead of erroring.
 - **Goodwill reaches what a pay-later patient owes.** On pay-later terms the
   amount owed is `amount_due_paise`, so `/api/admin/apply-goodwill-discount`
-  lowers it too (to the payable, rounded down to the rupee, never above the
-  due already there); a delivered pay-later session is refused ("Write it off
+  lowers it too (to the payable, rounded down to the rupee); a delivered pay-later session is refused ("Write it off
   if the patient shouldn't pay for it") because its amount is fixed in an
   append-only settlement row. It used to change the discount columns only, and
   the patient still owed the full price. The route also starts from the
   booking's own `list_price_paise` (a session priced for another country
   carries its converted price) and only falls back to the category's rupee
-  price. Guard: `e2e/admin-booking-flow.spec.ts` ABF-005.
+  price. **On terms, goodwill must lower the due or it is refused**
+  (`decideGoodwillOnPayLater`, `src/lib/payLaterDue.ts`): the price is frozen
+  with whatever discount won at booking, and discounts never stack, so a
+  goodwill amount no larger than the discount already there changes nothing
+  and is a 409 naming the current figure. It used to write the goodwill facts
+  anyway while keeping the due at the lower of the two -- a ₹200 promo then
+  ₹50 goodwill recorded "₹50 goodwill" on a session owing the promo price, so
+  list minus discount disagreed with what was owed. When goodwill wins, the
+  promo claim or invite half it beat is **released** (a pay-later booking
+  holds its discount for good, so nothing else would hand it back), and the
+  write is guarded on the due it compared against. A prepaid booking needs
+  none of this: create-order re-resolves and releases the loser itself.
+  Guard: `e2e/admin-booking-flow.spec.ts` ABF-005, `payLaterDue.test.ts`.

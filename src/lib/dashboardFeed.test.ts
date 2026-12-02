@@ -382,3 +382,64 @@ describe("buildHospitalFeed (F-02)", () => {
     expect(byId("4").title).toBe("Patient registered - D");
   });
 });
+
+describe("buildPatientFeed — pay-later sessions", () => {
+  const appt = (over: Record<string, unknown>) => ({
+    id: "s1",
+    slot_time: "2026-11-30T10:00:00Z",
+    created_at: "2026-11-20T10:00:00Z",
+    status: "confirmed",
+    payment_status: "unpaid",
+    payment_terms: "pay_later",
+    ...over,
+  });
+  const titles = (items: { title: string }[]) => items.map((i) => i.title);
+
+  it("an upcoming session on terms says nothing is due up front", () => {
+    const items = buildPatientFeed({ appointments: [appt({})], conditionRequests: [] });
+    expect(titles(items)).toContain("Nothing to pay up front");
+  });
+
+  it("a delivered, owed session says it was added to what they owe -- never 'once it has happened'", () => {
+    const items = buildPatientFeed({
+      appointments: [appt({ status: "completed" })],
+      conditionRequests: [],
+      owedPayLaterIds: new Set(["s1"]),
+    });
+    expect(titles(items)).toContain("Added to what you owe");
+    expect(titles(items)).not.toContain("Nothing to pay up front");
+    const owed = items.find((i) => i.title === "Added to what you owe")!;
+    expect(owed.needsYou).toBeFalsy();
+    expect(owed.href).toBe("/patient/dashboard/payments#owed");
+  });
+
+  it("a delivered session that is not owed (written off) or unknown gets no payment item", () => {
+    for (const owedPayLaterIds of [new Set<string>(), null]) {
+      const items = buildPatientFeed({
+        appointments: [appt({ status: "completed" })],
+        conditionRequests: [],
+        owedPayLaterIds,
+      });
+      expect(titles(items)).not.toContain("Added to what you owe");
+      expect(titles(items)).not.toContain("Nothing to pay up front");
+    }
+  });
+
+  it("a booking waiting for approval is not called booked", () => {
+    const items = buildPatientFeed({
+      appointments: [appt({ status: "requested", pay_later_approval: "pending" })],
+      conditionRequests: [],
+    });
+    expect(titles(items).some((t) => t.includes("waiting for the clinic to approve pay later"))).toBe(true);
+    expect(titles(items)).not.toContain("Nothing to pay up front");
+  });
+
+  it("a completed prepaid session that is unpaid is not told it isn't booked", () => {
+    const items = buildPatientFeed({
+      appointments: [appt({ status: "completed", payment_terms: "prepaid" })],
+      conditionRequests: [],
+    });
+    const item = items.find((i) => i.title === "Payment not completed")!;
+    expect(item.detail).toBe("This session has happened and isn't paid for yet.");
+  });
+});

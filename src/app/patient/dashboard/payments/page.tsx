@@ -92,6 +92,7 @@ export default async function Page() {
             unallocatedPaise={d.payLater.unallocatedPaise}
             pendingDeclaration={d.payLater.pendingDeclaration}
             lastRejection={d.payLater.lastRejection}
+            upcoming={d.payLater.upcoming}
             razorpayKeyId={process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID ?? null}
           />
         </div>

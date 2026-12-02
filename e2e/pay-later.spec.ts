@@ -306,6 +306,17 @@ test("PL-UI-003 booking on terms, with no payment step", async ({ page }) => {
   // paid one does. The admin assigning it is what confirms it, which is the
   // next step of the journey rather than a gap in this one.
   expect(["requested", "confirmed"]).toContain(appt!.status);
+
+  // The patient can see it before it happens. Nothing is owed yet -- the
+  // total only counts delivered sessions -- but a pay-later booking used to
+  // appear nowhere on Payments until it was completed, which a tester read
+  // as "pending pay-later payments are not shown".
+  await page.goto("/patient/dashboard/payments");
+  await settleNetwork(page);
+  const upcoming = page.getByTestId("pay-later-upcoming");
+  await expect(upcoming).toBeVisible();
+  await expect(upcoming).toContainText(/Waiting for the clinic to approve pay later/i);
+  await expect(page.getByText(/You owe so far/i)).toHaveCount(0);
 });
 
 test("PL-UI-004 completion puts the money in three places at once", async ({ page }) => {
@@ -413,7 +424,11 @@ test("PL-UI-005 the patient sees what they owe, and can say they have paid", asy
   // clinic offered them.
   const feedText = (await page.textContent("body")) ?? "";
   expect(feedText).not.toContain("isn't booked until payment goes through");
-  expect(feedText).toContain("Nothing to pay up front");
+  // The session here has been delivered and is owed. The feed used to say
+  // "Nothing to pay up front ... once it has happened" about it, right under
+  // the widget saying what they owe.
+  expect(feedText).toContain("Added to what you owe");
+  expect(feedText).not.toContain("Nothing to pay up front");
 
   await expect(page.getByText(/You owe so far/i)).toBeVisible();
   await expect(page.getByRole("button", { name: /I've already paid/i })).toBeVisible();
@@ -547,6 +562,19 @@ async function deliverAnotherSession(): Promise<string> {
 
   const confirmed = await post("/api/appointments/confirm-pay-later", { appointmentId }, patientCookie);
   expect(confirmed.status).toBe(200);
+
+  // The approval flag is written inside the claim, and a repeat call (a
+  // double tap, a retry) answers with what is there instead of claiming
+  // again -- which used to write `pending` back over an approval.
+  const { data: held } = await db.from("appointments").select("pay_later_approval").eq("id", appointmentId).single();
+  if (held!.pay_later_approval === "pending") {
+    await db.from("appointments").update({ pay_later_approval: "approved" }).eq("id", appointmentId);
+    const again = await post("/api/appointments/confirm-pay-later", { appointmentId }, patientCookie);
+    expect(again.status).toBe(200);
+    const { data: after } = await db.from("appointments").select("pay_later_approval").eq("id", appointmentId).single();
+    expect(after!.pay_later_approval).toBe("approved");
+    await db.from("appointments").update({ pay_later_approval: "pending" }).eq("id", appointmentId);
+  }
 
   // The price is frozen at booking, which is the claim the whole feature
   // rests on: settlement writes `amount_paid_paise = amount_due_paise`

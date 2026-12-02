@@ -3,11 +3,13 @@ import type { createAdminClient } from "@/lib/supabase/admin";
 import {
   computePatientBalance,
   isOpenPayLaterSession,
+  upcomingPayLaterSessions,
+  type UpcomingPayLaterSession,
   type PayLaterAppointment,
   type PayLaterPaymentRow,
 } from "@/lib/patientBalances";
 import type { ReceiptSettlement } from "@/lib/receipts";
-import { type SettlementRow } from "@/lib/payLaterSettlement";
+import { RECEIVED_SETTLEMENT_OR, isReceivedSettlement, type SettlementRow } from "@/lib/payLaterSettlement";
 import { readAllRows } from "@/lib/supabase/readAllRows";
 
 type AdminClient = ReturnType<typeof createAdminClient>;
@@ -192,6 +194,9 @@ export async function readSettlementReconciliation(
           .from("pay_later_payments")
           .select("amount_paise, unallocated_paise")
           .eq("status", "confirmed")
+          // An online row abandoned at the sheet is `confirmed` with no
+          // money behind it; counting it made the ledger read unbalanced.
+          .or(RECEIVED_SETTLEMENT_OR)
       ),
       readAllRows<{ amount_paid_paise: number | null; pay_later_forgiven_paise?: number | null }>(() =>
         admin
@@ -410,9 +415,11 @@ export async function loadPatientPayLater(
   /** appointment id -> the confirmed payment that closed it, so a receipt
    *  lists the session inside its payment rather than a second time. */
   settledBy: Record<string, string>;
+  /** Booked on terms and not yet delivered. Shown, never owed. */
+  upcoming: UpcomingPayLaterSession[];
 } | null> {
   try {
-    const [sessionsRes, paymentsRes] = await Promise.all([
+    const [sessionsRes, paymentsRes, approvalRes] = await Promise.all([
       admin
         .from("appointments")
         .select(
@@ -424,12 +431,26 @@ export async function loadPatientPayLater(
       admin
         .from("pay_later_payments")
         .select(
-          "id, patient_id, amount_paise, method, status, reference, unallocated_paise, declared_at, confirmed_at, rejection_reason"
+          "id, patient_id, amount_paise, method, status, reference, unallocated_paise, declared_at, confirmed_at, rejection_reason, razorpay_payment_id"
         )
         .eq("patient_id", patientId)
         .order("declared_at", { ascending: false }),
+      // Isolated: `pay_later_approval` is newer than `payment_terms`, and a
+      // database without it costs only the "waiting for approval" wording.
+      admin
+        .from("appointments")
+        .select("id, pay_later_approval")
+        .eq("patient_id", patientId)
+        .eq("payment_terms", "pay_later")
+        .in("status", ["requested", "confirmed"]),
     ]);
     if (sessionsRes.error) return null;
+    const approvalById = new Map(
+      (approvalRes.error ? [] : approvalRes.data ?? []).map((r) => [
+        r.id as string,
+        (r.pay_later_approval as string | null) ?? null,
+      ])
+    );
 
     const rows = (sessionsRes.data ?? []) as (PayLaterAppointment & PayLaterOwedSession)[];
     const payments = (paymentsRes.data ?? []) as {
@@ -443,6 +464,7 @@ export async function loadPatientPayLater(
       declared_at: string | null;
       confirmed_at: string | null;
       rejection_reason: string | null;
+      razorpay_payment_id: string | null;
     }[];
 
     const balance = computePatientBalance(patientId, rows, payments as PayLaterPaymentRow[]);
@@ -454,6 +476,9 @@ export async function loadPatientPayLater(
       owedCount: balance.owedCount,
       unallocatedPaise: balance.unallocatedPaise,
       sessions: rows.filter((a) => isOpenPayLaterSession(a)),
+      upcoming: upcomingPayLaterSessions(
+        rows.map((a) => ({ ...a, pay_later_approval: approvalById.get(a.id) ?? null }))
+      ),
       pendingDeclaration: pending
         ? {
             id: pending.id,
@@ -473,8 +498,11 @@ export async function loadPatientPayLater(
               confirmed_at: rejected.confirmed_at,
             }
           : null,
+      // Received money only: a Pay-now sheet closed without paying leaves a
+      // `confirmed` online row with no gateway payment, and it printed as a
+      // "Payment received" receipt the patient never paid.
       settlements: payments
-        .filter((p) => p.status === "confirmed")
+        .filter(isReceivedSettlement)
         .map((p) => ({
           id: p.id,
           amount_paise: p.amount_paise,
@@ -539,6 +567,8 @@ export async function readSettlementsForMoneyIn(
           .from("pay_later_payments")
           .select("id, patient_id, amount_paise, method, reference, confirmed_at, declared_at")
           .eq("status", "confirmed")
+          // Not an online row abandoned at the sheet -- no money arrived.
+          .or(RECEIVED_SETTLEMENT_OR)
           .order("id", { ascending: true })
       ),
       readAllRows<{ id: string; pay_later_payment_id: string | null }>(() =>
