@@ -2019,6 +2019,24 @@
       "integration": "local",
       "destructive": false
     },
+    "getting-in-edge-cases.spec.ts": {
+      "runner": "integrity",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/ops-security.md",
+        "docs/rules/roster.md",
+        "docs/rules/data-schema.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
     "session-prep.spec.ts": {
       "runner": "patient",
       "levels": [
@@ -5453,6 +5471,29 @@
       "rules": [
         "docs/rules/payments.md",
         "docs/rules/admin.md"
+      ]
+    },
+    {
+      "id": "integrity.getting-in-edge-cases",
+      "runner": "integrity",
+      "title": "Getting in at its edges: self-signup cannot claim a role or approval and its fields are bounded, every role lands on its own dashboard, pending and suspended accounts are stopped, approval/decline/hours/leave/onboarding refuse bad input with 4xx, a hospital reads only its own rows",
+      "required": true,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "getting-in-edge-cases.spec.ts",
+          "tests": [
+            "GI-001",
+            "GI-002",
+            "GI-003",
+            "GI-004",
+            "GI-005",
+            "GI-006",
+            "GI-007",
+            "GI-008"
+          ],
+          "level": "api"
+        }
       ]
     },
     {

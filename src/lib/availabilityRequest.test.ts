@@ -159,8 +159,10 @@ describe("parseExpectedVersion", () => {
 });
 
 describe("parseLeaveDates", () => {
+  const TODAY = "2026-09-01";
+
   it("accepts leave with no dates at all", () => {
-    expect(parseLeaveDates({ onLeave: true })).toEqual({ from: null, to: null, reason: null });
+    expect(parseLeaveDates({ onLeave: true, todayKey: TODAY })).toEqual({ from: null, to: null, reason: null });
   });
 
   it("keeps dates and a trimmed reason", () => {
@@ -170,23 +172,43 @@ describe("parseLeaveDates", () => {
         from: "2026-09-10",
         to: "2026-09-17",
         reason: "  Annual leave  ",
+        todayKey: TODAY,
       })
     ).toEqual({ from: "2026-09-10", to: "2026-09-17", reason: "Annual leave" });
   });
 
   it("refuses leave that ends before it starts, and a malformed date", () => {
-    expect(parseLeaveDates({ onLeave: true, from: "2026-09-17", to: "2026-09-10" })).toEqual({
+    expect(parseLeaveDates({ onLeave: true, from: "2026-09-17", to: "2026-09-10", todayKey: TODAY })).toEqual({
       error: "Leave can't end before it starts.",
     });
-    expect(parseLeaveDates({ onLeave: true, from: "17-09-2026" })).toEqual({
+    expect(parseLeaveDates({ onLeave: true, from: "17-09-2026", todayKey: TODAY })).toEqual({
       error: "Invalid leave date.",
     });
   });
 
   it("clears the whole annotation when leave ends", () => {
     expect(
-      parseLeaveDates({ onLeave: false, from: "2026-09-10", to: "2026-09-17", reason: "x" })
+      parseLeaveDates({ onLeave: false, from: "2026-09-10", to: "2026-09-17", reason: "x", todayKey: TODAY })
     ).toEqual({ from: null, to: null, reason: null });
+  });
+
+  it("refuses a leave that has already ended, which would otherwise never switch off", () => {
+    // on_leave is the switch and the dates only describe it, so a leave
+    // ending before today would keep the therapist off the roster for good.
+    expect(parseLeaveDates({ onLeave: true, from: "2020-01-01", to: "2020-01-02", todayKey: TODAY })).toEqual({
+      error: "That leave has already ended. Pick an end date from today on, or leave it blank.",
+    });
+    expect(parseLeaveDates({ onLeave: true, to: "2026-08-31", todayKey: TODAY })).toHaveProperty("error");
+  });
+
+  it("still takes a leave ending today, and one that started in the past with no end", () => {
+    expect(parseLeaveDates({ onLeave: true, from: "2026-08-20", to: TODAY, todayKey: TODAY })).toMatchObject({ to: TODAY });
+    expect(parseLeaveDates({ onLeave: true, from: "2026-08-01", todayKey: TODAY })).toMatchObject({ from: "2026-08-01", to: null });
+  });
+
+  it("caps the reason at 200 characters", () => {
+    const parsed = parseLeaveDates({ onLeave: true, reason: "x".repeat(500), todayKey: TODAY });
+    expect("reason" in parsed && parsed.reason?.length).toBe(200);
   });
 });
 

@@ -3,6 +3,7 @@ import { requireAdminScope } from "@/lib/supabase/requireAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { recordAdminActivity } from "@/lib/adminActivityLog";
 import { parseJsonBody } from "@/lib/parseJsonBody";
+import { isUuid } from "@/lib/uuid";
 import { serverError } from "@/lib/apiError";
 import { parseDeclineReason, type DeclineKind } from "@/lib/declineReasons";
 
@@ -31,6 +32,10 @@ export async function POST(request: NextRequest) {
   const { userId } = body;
   if (!userId) {
     return NextResponse.json({ error: "Missing userId" }, { status: 400 });
+  }
+  // Anything but an id here made Postgres raise and this route answer 500.
+  if (!isUuid(userId)) {
+    return NextResponse.json({ error: "That userId isn't a valid id." }, { status: 400 });
   }
 
   const admin = createAdminClient();

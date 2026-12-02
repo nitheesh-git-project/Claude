@@ -56,6 +56,7 @@ import {
   track,
   trackPurchase,
 } from "@/lib/analytics";
+import { MAX_NAME_LENGTH } from "@/lib/profileChangeValidation";
 
 // What the picker lists: each condition the clinic treats, as one visit at
 // its home-visit price (src/lib/homeVisitRates.ts). The price is a quote;
@@ -1018,6 +1019,7 @@ export default function HomeVisitBookingWizard({
             <input
               id="hv-fullname"
               value={fullName}
+              maxLength={MAX_NAME_LENGTH}
               onChange={(e) => setFullName(e.target.value)}
               className={inputCls()}
             />

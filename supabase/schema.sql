@@ -22171,3 +22171,95 @@ revoke all on function public.fast_track_care_plan(uuid, integer, text) from pub
 revoke all on function public.fast_track_care_plan(uuid, integer, text) from anon;
 revoke all on function public.fast_track_care_plan(uuid, integer, text) from authenticated;
 grant execute on function public.fast_track_care_plan(uuid, integer, text) to service_role;
+
+
+-- ---------------------------------------------------------------------------
+-- Signup metadata is bounded before it becomes a profile.
+--
+-- raw_user_meta_data is whatever the caller sent. The signup forms keep a
+-- name short, but a direct call to the auth API (the publishable key is
+-- public) stored a 5,000-character name and a 500-character phone on a new
+-- profile, and every queue and card that prints a name printed all of it.
+-- The trigger now trims and caps them to the same limits a profile edit
+-- enforces (profileChangeValidation.ts: name 100, credentials 300; phone 30
+-- like every other phone column), and keeps credentials for therapists only,
+-- as it already did for specialization. Nothing else changes: the role is
+-- still patient or therapist only, and every signup still starts unapproved.
+-- Newest declaration wins -- edit this one, not the ones above.
+-- ---------------------------------------------------------------------------
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer set search_path = public
+as $$
+declare
+  v_referred_by uuid;
+  v_role text;
+  v_years integer;
+begin
+  -- Unchanged: raw_user_meta_data is fully client-controlled, so it must
+  -- never be trusted to grant 'admin' or 'hospital'. 'therapist' is the only
+  -- self-serve role beyond the 'patient' default, and both start unapproved.
+  v_role := case
+    when new.raw_user_meta_data->>'role' = 'therapist' then 'therapist'
+    else 'patient'
+  end;
+
+  if new.raw_user_meta_data->>'referral_code' is not null then
+    select id into v_referred_by from public.profiles
+      where referral_code = new.raw_user_meta_data->>'referral_code'
+      and role = 'hospital';
+  end if;
+
+  -- A whole number in range, or nothing. `::integer` on "6.5" or "six" raises
+  -- and would take the whole signup down, so the shape is tested first --
+  -- a malformed figure must cost the figure, never the account.
+  if v_role = 'therapist'
+     and coalesce(new.raw_user_meta_data->>'years_experience', '') ~ '^[0-9]{1,3}$'
+  then
+    v_years := (new.raw_user_meta_data->>'years_experience')::integer;
+    if v_years > 60 then
+      v_years := null;
+    end if;
+  else
+    v_years := null;
+  end if;
+
+  insert into public.profiles (
+    id, role, full_name, email, phone, credentials, specialization,
+    years_experience, approved, referred_by_hospital_id
+  )
+  values (
+    new.id,
+    v_role,
+    -- Bounded here, because signup metadata is whatever the caller sent:
+    -- the forms cap these, a direct call to the auth API does not.
+    left(btrim(coalesce(new.raw_user_meta_data->>'full_name', '')), 100),
+    new.email,
+    left(nullif(btrim(coalesce(new.raw_user_meta_data->>'phone', '')), ''), 30),
+    case
+      when v_role = 'therapist'
+        then left(nullif(btrim(coalesce(new.raw_user_meta_data->>'credentials', '')), ''), 300)
+      else null
+    end,
+    -- Only a therapist has one; a patient signup carrying this key is
+    -- ignored rather than written, so the column cannot be used as free
+    -- storage on an account it means nothing for. Capped to match
+    -- MAX_SPECIALTY_LENGTH, since every public profile prints it.
+    case
+      when v_role = 'therapist'
+        then left(nullif(btrim(coalesce(new.raw_user_meta_data->>'specialization', '')), ''), 80)
+      else null
+    end,
+    v_years,
+    false,
+    v_referred_by
+  );
+  return new;
+end;
+$$;
+
+
+revoke all on function public.handle_new_user() from public;
+revoke all on function public.handle_new_user() from anon;
+revoke all on function public.handle_new_user() from authenticated;

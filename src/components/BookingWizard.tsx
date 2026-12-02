@@ -68,6 +68,7 @@ import {
   track,
   trackPurchase,
 } from "@/lib/analytics";
+import { MAX_NAME_LENGTH } from "@/lib/profileChangeValidation";
 
 // The four fields this wizard has always read, plus what the service picker
 // shows. Everything after `duration_minutes` is optional because it arrives
@@ -1785,6 +1786,7 @@ export default function BookingWizard({
                     value={fullName}
                     autoComplete="name"
                     onChange={(e) => setFullName(e.target.value)}
+                    maxLength={MAX_NAME_LENGTH}
                     placeholder="Priya Sharma"
                     className="w-full min-h-12 p-3 text-base rounded-xl border border-slate-300"
                   />

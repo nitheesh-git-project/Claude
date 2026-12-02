@@ -2,7 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAdminScope } from "@/lib/supabase/requireAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseJsonBody } from "@/lib/parseJsonBody";
+import { isUuid } from "@/lib/uuid";
 import { recordAdminActivity } from "@/lib/adminActivityLog";
+import { serverNowMs } from "@/lib/debugClock";
+import { clinicDateKey } from "@/lib/clinicWeek";
 import { parseLeaveDates, updateTherapistLeave } from "@/lib/leaveRequest";
 
 /**
@@ -39,6 +42,10 @@ export async function POST(request: NextRequest) {
       { status: 400 }
     );
   }
+  // Anything but an id here made Postgres raise and this route answer 500.
+  if (!isUuid(therapistId)) {
+    return NextResponse.json({ error: "That therapistId isn't a valid id." }, { status: 400 });
+  }
 
   // The roster's leave panel sends dates; the compact toggle on a
   // therapist's own admin page sends only the flag. Saying nothing about
@@ -46,6 +53,7 @@ export async function POST(request: NextRequest) {
   // roster recorded".
   const mentionsDates = "from" in body || "to" in body || "reason" in body;
   const parsedDates = parseLeaveDates({
+    todayKey: clinicDateKey(serverNowMs(request)),
     onLeave,
     from: body.from,
     to: body.to,
