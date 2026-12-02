@@ -363,3 +363,23 @@ Consultation first, how a course of treatment is bought, the therapist lock, wha
   in words, before any slot is checked) and passed to the claim function as
   its expected statuses. A declined referral used to show the form and fail
   with "someone else sent an invite or declined it". Guard: REF-005.
+
+- **A registration link nobody used is said to the partner and queued for
+  the clinic.** After `invite_sent` the next move is the patient's, and
+  nothing said for how long. `patient_referrals.invite_sent_at` is stamped by
+  trigger (`stamp_referral_invite_sent_at`) when the status first becomes
+  `invite_sent` - not on a `converted -> invite_sent` rollback, which is the
+  same link - and stays null for links sent before it existed. One module,
+  `src/lib/referralReminder.ts` (tested): `referralLinkAge` (whole days, or
+  `unknown`, never a guessed zero) and `referralLinkNeedsFollowUp` (at the
+  threshold, `referralReminderDays`, 3 by default until a settings column
+  exists; or unknown). The partner's card reads `hospitalReferralLinkNote`
+  ("Registration link sent 4 days ago. The patient hasn't registered yet, so
+  the clinic will follow up with them.") - no "send again" button, because
+  the app sends no email: the clinic copies the link and sends it by hand.
+  The clinic gets **Referral links not used** in Needs you, opening People ->
+  Partners on `view=link_unused`, a chip of its own (`invite_unused`) so the
+  count opens exactly the rows it counted, each card saying how old its link
+  is beside the existing Copy link button. Every read of the column is
+  isolated: unreadable costs the notes and the queue, never the list.
+  `e2e/hospital-referrals.spec.ts` REF-006, REF-007.

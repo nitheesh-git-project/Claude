@@ -14,6 +14,7 @@ import {
   type SettlementMethod,
 } from "@/lib/payLaterSettlement";
 import { formatRupees } from "@/lib/formatMoney";
+import { approvalWaitPhrase, paymentCheckLabel } from "@/lib/clinicPromises";
 import type { UpcomingPayLaterSession } from "@/lib/patientBalances";
 
 function formatInr(paise: number) {
@@ -66,7 +67,11 @@ export default function PayLaterWidget({
   lastRejection,
   razorpayKeyId,
   upcoming = [],
+  paymentCheckDays,
 }: {
+  /** The clinic's promise for confirming a declared payment
+   *  (clinicPromises.ts paymentCheckWorkingDays), quoted beside the total. */
+  paymentCheckDays: number;
   /** Booked on terms, not yet delivered. Listed, never added to the total. */
   upcoming?: UpcomingPayLaterSession[];
   owedPaise: number;
@@ -180,7 +185,7 @@ export default function PayLaterWidget({
   }
 
   return (
-    <div className="mb-6 rounded-2xl border border-teal-200 bg-teal-50 p-5" data-testid="pay-later-widget">
+    <div id="pay-later" className="mb-6 scroll-mt-24 rounded-2xl border border-teal-200 bg-teal-50 p-5" data-testid="pay-later-widget">
       {!hasSettling && (
         <>
           <p className="text-sm font-semibold uppercase tracking-wide text-teal-800">Pay later</p>
@@ -195,6 +200,17 @@ export default function PayLaterWidget({
             You owe so far
           </p>
           <p className="mt-1 text-3xl font-bold text-teal-900">{formatInr(owedPaise)}</p>
+          {/* Beside the figure, not only further down: the total has not
+              moved on purpose, and a patient reading it alone paid twice. */}
+          {pendingDeclaration && (
+            <p
+              data-testid="pay-later-checking"
+              className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-[13px] font-semibold text-teal-900 ring-1 ring-teal-200"
+            >
+              <i className="fa-solid fa-hourglass-half" aria-hidden="true" />
+              {paymentCheckLabel(pendingDeclaration.amount_paise, paymentCheckDays)}
+            </p>
+          )}
           {/* One interpolated string, not text either side of a ternary: an
               expression that renders "" collapses the space beside it, and
               this line read "For 1 sessionyou've already had." on screen.
@@ -272,7 +288,8 @@ export default function PayLaterWidget({
           {pendingDeclaration.declared_at
             ? ` on ${formatClinicDate(pendingDeclaration.declared_at)}`
             : ""}
-          . It still shows above until we&apos;ve found it - we&apos;ll confirm shortly.
+          . It still shows above until we&apos;ve found it - we confirm it{" "}
+          {approvalWaitPhrase(paymentCheckDays)}. There&apos;s no need to pay again.
         </p>
       ) : (
         <div className="mt-4">

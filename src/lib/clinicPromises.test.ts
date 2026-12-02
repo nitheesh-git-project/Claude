@@ -6,6 +6,8 @@ import {
   approvalWaitWorkingDays,
   bookingConfirmationHours,
   hoursPhrase,
+  paymentCheckLabel,
+  paymentCheckWorkingDays,
   requestedTimeNotice,
 } from "./clinicPromises";
 
@@ -35,5 +37,14 @@ describe("clinic promises", () => {
     expect(hoursPhrase(6)).toBe("6 hours");
     expect(approvalWaitPhrase(1)).toBe("usually within 1 working day");
     expect(approvalWaitPhrase(2)).toBe("usually within 2 working days");
+  });
+
+  it("say a declared payment is being checked, and by when", () => {
+    expect(paymentCheckWorkingDays(undefined)).toBe(1);
+    expect(paymentCheckWorkingDays(3)).toBe(3);
+    expect(paymentCheckWorkingDays(0)).toBe(1);
+    expect(paymentCheckLabel(105_900, 1)).toBe("Checking the ₹1,059 you told us about - usually within 1 working day");
+    // paise are never rounded away
+    expect(paymentCheckLabel(105_918, 2)).toBe("Checking the ₹1,059.18 you told us about - usually within 2 working days");
   });
 });

@@ -1516,6 +1516,21 @@
       "integration": "local",
       "destructive": false
     },
+    "care-plan-fast-track.spec.ts": {
+      "runner": "session",
+      "levels": [
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/clinical.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
     "treatment-goals.spec.ts": {
       "runner": "platform",
       "levels": [
@@ -2824,9 +2839,28 @@
             "SCR-005",
             "SCR-006",
             "SCR-007",
-            "SCR-008"
+            "SCR-008",
+            "SCR-009"
           ],
           "level": "browser"
+        }
+      ]
+    },
+    {
+      "id": "session.care-plan-fast-track",
+      "runner": "session",
+      "title": "A recommendation that needs no decision publishes at once when the owner switches fast-tracking on, recorded as an automatic approval; with it off, it waits",
+      "required": true,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "care-plan-fast-track.spec.ts",
+          "tests": [
+            "FT-001",
+            "FT-002",
+            "FT-003"
+          ],
+          "level": "api"
         }
       ]
     },
@@ -3785,7 +3819,9 @@
             "REF-001",
             "REF-002",
             "REF-003",
-            "REF-005"
+            "REF-005",
+            "REF-006",
+            "REF-007"
           ],
           "level": "api"
         }

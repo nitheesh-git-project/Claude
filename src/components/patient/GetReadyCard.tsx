@@ -61,7 +61,7 @@ export default function GetReadyCard({
   }
 
   return (
-    <section aria-labelledby="get-ready-heading" data-testid="get-ready-card" className="mb-6 rounded-2xl border border-teal-200 bg-white p-4 sm:p-5">
+    <section id="get-ready" aria-labelledby="get-ready-heading" data-testid="get-ready-card" className="mb-6 scroll-mt-24 rounded-2xl border border-teal-200 bg-white p-4 sm:p-5">
       <p className="text-[13px] font-semibold uppercase tracking-wide text-teal-800">Before your video session · {formatClinicDateTime(slotTime)}</p>
       <h2 id="get-ready-heading" className="mt-1 font-display text-lg font-bold text-slate-900">
         Get ready for your session

@@ -37,6 +37,7 @@ const ALLOWED_COLUMNS = new Set([
   "contact_masking_enabled",
   "risk_signals_enabled",
   "care_plan_requires_approval",
+  "care_plan_fast_track_enabled",
   "first_session_offer_enabled",
   "first_session_offer_type",
   "first_session_offer_value",
@@ -235,6 +236,7 @@ export async function POST(request: NextRequest) {
       key === "promo_codes_enabled" ||
       key === "invite_rewards_enabled" ||
       key === "care_plan_requires_approval" ||
+      key === "care_plan_fast_track_enabled" ||
       key === "google_meet_enabled" ||
       key === "package_therapist_lock_enabled" ||
       key === "home_visit_enabled" ||

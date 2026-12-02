@@ -544,3 +544,16 @@ A trusted patient treated first and settling afterwards: the grant, the booking 
        it), and written-off sessions disagreeing with the bad debt recorded
        (red, and **null is not zero** -- a database without
        `source_appointment_id` reads "could not be checked").
+
+- **A declared payment says, beside the total, that it is being checked and
+  by when.** The owed figure deliberately does not move on "I've paid"
+  (above), and a patient reading that figure alone paid twice. While a
+  declaration is pending, `PayLaterWidget` shows `pay-later-checking` under
+  the total: `paymentCheckLabel` (`clinicPromises.ts`, tested) - "Checking the
+  ₹1,059.18 you told us about - usually within 1 working day", the amount
+  through `formatInr` so paise are never rounded away - and the "We're
+  checking your payment" line below quotes the same promise and says there is
+  no need to pay again. The promise is the clinic's, so it lives in
+  `clinicPromises.ts` beside the other two (`paymentCheckWorkingDays`, a
+  default until a settings column exists; callers pass it as a prop).
+  `e2e/pay-later.spec.ts` (the declared-and-checking step).

@@ -26,6 +26,13 @@ import {
   type HomeVisitTimeRequest,
   type HomeVisitTimeRequestRow,
 } from "@/lib/homeVisitTimeRequest";
+import {
+  adminReferralLinkNote,
+  referralLinkAge,
+  referralLinkNeedsFollowUp,
+  referralReminderDays,
+} from "@/lib/referralReminder";
+import { readCarePlanFastTrackEnabled } from "@/lib/carePlanFastTrackServer";
 import AdminAllSessionsTab from "@/components/admin/AdminAllSessionsTab";
 import AdminRatingsTab from "@/components/admin/AdminRatingsTab";
 import AdminNewBookingTab from "@/components/admin/AdminNewBookingTab";
@@ -557,6 +564,22 @@ export default async function AdminDashboardPage({
     }
     return out;
   })().catch(() => new Map<string, HomeVisitTimeRequest>());
+
+  // When each referral's registration link went out (referralReminder.ts).
+  // Isolated like timeRequestsPromise: a database without the column loses
+  // the link-age notes and the follow-up queue, never the referral list.
+  // Null means unreadable, which the queue treats as "could not check".
+  const inviteSentAtPromise: Promise<Map<string, string | null> | null> = (async () => {
+    const { data, error } = await readAllRowsAsData<{ id: string; invite_sent_at: string | null }>(() =>
+      admin
+        .from("patient_referrals")
+        .select("id, invite_sent_at")
+        .eq("status", "invite_sent")
+        .order("id", { ascending: true })
+    );
+    if (error) return null;
+    return new Map((data ?? []).map((r) => [r.id, r.invite_sent_at]));
+  })().catch(() => null);
 
   const [
     { data: pendingAccountsAll },
@@ -1278,6 +1301,7 @@ export default async function AdminDashboardPage({
     accountingHealth,
     suggestionsToggleRow,
     carePlanRequiresApproval,
+    carePlanFastTrackEnabled,
     discountRows,
     offerRow,
     promoCodesEnabled,
@@ -1334,6 +1358,7 @@ export default async function AdminDashboardPage({
       null as { therapist_suggestions_enabled: boolean | null } | null
     ),
     readCarePlanRequiresApproval(admin),
+    readCarePlanFastTrackEnabled(admin),
     guard(
       async () =>
         (await readAllRowsAsData(() =>
@@ -2099,6 +2124,18 @@ export default async function AdminDashboardPage({
   }
 
   const nowForReferrals = nowTimestamp();
+  // Registration links nobody has used (referralReminder.ts): one rule for
+  // the card's note, the "Link not used" chip and the Needs-you count.
+  const inviteSentAtMap = await inviteSentAtPromise;
+  // No settings column yet: the default threshold.
+  const referralReminderDaysSetting = referralReminderDays();
+  const referralLinkStale = (r: { id: string; status: string }) =>
+    !!inviteSentAtMap &&
+    referralLinkNeedsFollowUp(
+      referralLinkAge(r.status, inviteSentAtMap.get(r.id) ?? null, nowForReferrals),
+      referralReminderDaysSetting
+    );
+  const referralLinksUnused = (referrals ?? []).filter(referralLinkStale).length;
 
   const capacityNoteMap = new Map((capacityNoteRows ?? []).map((r) => [r.id, r.capacity_note]));
   const referralPhoneMap = new Map(
@@ -2891,11 +2928,12 @@ export default async function AdminDashboardPage({
             noun="referral"
             storageKey="admin-referrals"
             className="space-y-3"
-            viewPresets={{ triage: "pending_review" }}
+            viewPresets={{ triage: "pending_review", link_unused: "invite_unused" }}
             filters={[
               { key: "pending_review", label: "Needs triage" },
               { key: "therapist_assigned", label: "Therapist assigned" },
               { key: "invite_sent", label: "Invite sent" },
+              { key: "invite_unused", label: "Link not used" },
               { key: "converted", label: "Booked" },
               { key: "declined", label: "Declined" },
               { key: "withdrawn", label: "Withdrawn" },
@@ -2919,7 +2957,10 @@ export default async function AdminDashboardPage({
                 // The status is the group, which is what makes the chips
                 // above this list appear at all: the filters were declared
                 // and no row carried a group, so they never rendered.
-                group: r.status,
+                // A link out longer than the reminder threshold gets its own
+                // chip, so "Referral links not used" opens exactly the rows
+                // it counted (referralReminder.ts).
+                group: referralLinkStale(r) ? "invite_unused" : r.status,
                 node: (
                 <div className="p-4 rounded-xl border border-slate-200 text-xs space-y-2">
                   <div className="flex items-center justify-between flex-wrap gap-2">
@@ -3005,6 +3046,20 @@ export default async function AdminDashboardPage({
                           </span>
                         )}
                       </p>
+                      {r.status === "invite_sent" && inviteSentAtMap && (() => {
+                        const note = adminReferralLinkNote(
+                          referralLinkAge(r.status, inviteSentAtMap.get(r.id) ?? null, nowForReferrals),
+                          referralReminderDaysSetting
+                        );
+                        return note ? (
+                          <span
+                            data-testid="admin-referral-link-age"
+                            className={`text-[11px] ${referralLinkStale(r) ? "font-semibold text-amber-800" : "text-slate-500"}`}
+                          >
+                            {note}
+                          </span>
+                        ) : null;
+                      })()}
                       {r.status === "invite_sent" && r.invite_token && canManagePeople && (
                         <CopyInviteLinkButton inviteToken={r.invite_token} />
                       )}
@@ -4439,6 +4494,8 @@ export default async function AdminDashboardPage({
         <RecommendationSettingsForm
           settings={adminSettings}
           requiresApproval={carePlanRequiresApproval}
+          // Null (unreadable) shows as off and the control is disabled.
+          fastTrackEnabled={carePlanFastTrackEnabled}
         />
       </SettingsSection>
       <SettingsSection id="prog-programmes">
@@ -5601,6 +5658,17 @@ export default async function AdminDashboardPage({
           // this figure counted, not the leads and partners above them.
           view: "triage",
           hint: "A hospital sent a patient and is waiting on an answer.",
+        },
+        {
+          // A registration link the patient has not used after the
+          // reminder threshold (referralReminder.ts). The app sends no
+          // email, so the follow-up is the Copy link button on these rows.
+          label: "Referral links not used",
+          count: referralLinksUnused,
+          section: "people",
+          tab: "partners",
+          view: "link_unused",
+          hint: `Sent ${referralReminderDaysSetting}+ days ago and the patient hasn't registered. Copy the link and send it again.`,
         },
       ],
     },
