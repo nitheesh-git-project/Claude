@@ -180,26 +180,35 @@ test.beforeAll(async () => {
 
   // The delivered session everything hangs off: yesterday, on the hour, a
   // fresh one per run so its note starts inside the 24-hour edit window.
-  const slot = new Date();
-  slot.setDate(slot.getDate() - 1);
-  slot.setHours(7 + (Number.parseInt(RUN.slice(-2), 36) % 12), 0, 0, 0);
-  const { data: appt, error: apptError } = await db
-    .from("appointments")
-    .insert({
-      patient_id: patientId,
-      therapist_id: therapistId,
-      category_id: categoryId,
-      concern: `${CATEGORY_TITLE} ${RUN}`,
-      slot_time: slot.toISOString(),
-      duration_minutes: 60,
-      status: "completed",
-      completed_at: new Date().toISOString(),
-      payment_status: "paid",
-      amount_paid_paise: 120000,
-      visit_mode: "online",
-    })
-    .select("id")
-    .single();
+  // Another spec on the same runner can park a fixture session for this
+  // therapist at the same hour yesterday, so a clash moves on to the next
+  // hour instead of failing the file (appointments_one_therapist_per_slot).
+  const firstHour = Number.parseInt(RUN.slice(-2), 36) % 12;
+  let appt: { id: string } | null = null;
+  let apptError: { code?: string; message: string } | null = null;
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const slot = new Date();
+    slot.setDate(slot.getDate() - 1);
+    slot.setHours(7 + ((firstHour + attempt) % 12), 0, 0, 0);
+    ({ data: appt, error: apptError } = await db
+      .from("appointments")
+      .insert({
+        patient_id: patientId,
+        therapist_id: therapistId,
+        category_id: categoryId,
+        concern: `${CATEGORY_TITLE} ${RUN}`,
+        slot_time: slot.toISOString(),
+        duration_minutes: 60,
+        status: "completed",
+        completed_at: new Date().toISOString(),
+        payment_status: "paid",
+        amount_paid_paise: 120000,
+        visit_mode: "online",
+      })
+      .select("id")
+      .single());
+    if (apptError?.code !== "23505") break;
+  }
   expect(apptError, `seeding the delivered session: ${apptError?.message}`).toBeNull();
   appointmentId = appt!.id;
 });
