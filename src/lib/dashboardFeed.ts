@@ -185,9 +185,17 @@ export function buildPatientFeed({
   carePlan,
   unscheduled = [],
   homeExercises = null,
+  owedPayLaterIds = null,
 }: {
   appointments: FeedAppointment[];
   conditionRequests: FeedRequest[];
+  /**
+   * The delivered pay-later sessions still owed (`isOpenPayLaterSession`), by
+   * id. Null when that read failed or was not made: a completed session on
+   * terms then gets no item, because "owed" and "nothing to pay" are both
+   * claims and the feed cannot tell a settled or written-off one apart.
+   */
+  owedPayLaterIds?: ReadonlySet<string> | null;
   /** The patient's active Home exercises plan, summarised; null when there is
    *  none OR it could not be read (an unreadable plan shows nothing, never a
    *  false "none yet"). */
@@ -359,7 +367,14 @@ export function buildPatientFeed({
         });
       }
     }
-    if (a.payment_status === "unpaid" && a.status !== "cancelled") {
+    // A booking still waiting for pay-later approval already has its item
+    // above; "This session is booked" beside it would be untrue.
+    const awaitingPayLaterApproval = a.status === "requested" && a.pay_later_approval === "pending";
+    if (
+      a.payment_status === "unpaid" &&
+      a.status !== "cancelled" &&
+      !(a.payment_terms === "pay_later" && awaitingPayLaterApproval)
+    ) {
       // Two opposite facts wear the same `unpaid` here, which is why
       // `payment_terms` exists at all. One is an abandoned checkout, where
       // the session is genuinely not booked and the patient has to act. The
@@ -367,6 +382,26 @@ export function buildPatientFeed({
       // session IS booked, nothing is owed until it has happened, and the
       // original wording scolds them for honouring the arrangement.
       const onTerms = a.payment_terms === "pay_later";
+      if (onTerms && a.status === "completed") {
+        // Delivered on terms. This used to fall through to "Nothing to pay
+        // up front... added to what you owe once it has happened" -- on a
+        // session that HAD happened and was owed, right under the widget
+        // saying what they owe. Still informational, never needsYou (the
+        // clinic's most trusted patients get no to-do pinned on them).
+        if (owedPayLaterIds?.has(a.id)) {
+          items.push({
+            id: `paylater-${a.id}`,
+            at: when,
+            icon: "fa-handshake-angle",
+            tone: "neutral",
+            title: "Added to what you owe",
+            detail: "This session has happened. Settle it from Payments whenever suits you.",
+            href: "/patient/dashboard/payments#owed",
+            needsYou: false,
+          });
+        }
+        continue;
+      }
       items.push(
         onTerms
           ? {
@@ -390,7 +425,12 @@ export function buildPatientFeed({
               icon: "fa-indian-rupee-sign",
               tone: "warn",
               title: "Payment not completed",
-              detail: "This session isn't booked until payment goes through.",
+              // A completed session IS booked -- it has happened; it can
+              // still be paid from its card.
+              detail:
+                a.status === "completed"
+                  ? "This session has happened and isn't paid for yet."
+                  : "This session isn't booked until payment goes through.",
               href: "/patient/dashboard/sessions",
               needsYou: true,
             }

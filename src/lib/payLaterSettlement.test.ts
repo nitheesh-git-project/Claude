@@ -6,6 +6,8 @@ import {
   decidePayLaterDeclaration,
   declarationRefusalMessage,
   isStaleSettlement,
+  isReceivedSettlement,
+  RECEIVED_SETTLEMENT_OR,
   isSettlementMethod,
   pendingSettlements,
   reconcileSettlements,
@@ -222,5 +224,25 @@ describe("reconcileSettlements", () => {
 
   it("agrees on a clinic with no settlements at all", () => {
     expect(reconcileSettlements({ confirmedPaise: 0, settledPaise: 0, unallocatedPaise: 0 }).agrees).toBe(true);
+  });
+});
+
+describe("isReceivedSettlement", () => {
+  it("counts a confirmed declaration an admin checked", () => {
+    expect(isReceivedSettlement({ status: "confirmed", method: "upi", razorpay_payment_id: null })).toBe(true);
+  });
+  it("counts an online payment the gateway captured", () => {
+    expect(isReceivedSettlement({ status: "confirmed", method: "online", razorpay_payment_id: "pay_1" })).toBe(true);
+  });
+  it("does not count a Pay-now sheet closed without paying", () => {
+    // Written `confirmed` at order time; no money ever arrived.
+    expect(isReceivedSettlement({ status: "confirmed", method: "online", razorpay_payment_id: null })).toBe(false);
+  });
+  it("does not count pending or rejected declarations", () => {
+    expect(isReceivedSettlement({ status: "pending", method: "cash" })).toBe(false);
+    expect(isReceivedSettlement({ status: "rejected", method: "cash" })).toBe(false);
+  });
+  it("keeps the query filter saying the same thing", () => {
+    expect(RECEIVED_SETTLEMENT_OR).toBe("method.neq.online,razorpay_payment_id.not.is.null");
   });
 });

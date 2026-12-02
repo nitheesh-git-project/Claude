@@ -306,6 +306,17 @@ test("PL-UI-003 booking on terms, with no payment step", async ({ page }) => {
   // paid one does. The admin assigning it is what confirms it, which is the
   // next step of the journey rather than a gap in this one.
   expect(["requested", "confirmed"]).toContain(appt!.status);
+
+  // The patient can see it before it happens. Nothing is owed yet -- the
+  // total only counts delivered sessions -- but a pay-later booking used to
+  // appear nowhere on Payments until it was completed, which a tester read
+  // as "pending pay-later payments are not shown".
+  await page.goto("/patient/dashboard/payments");
+  await settleNetwork(page);
+  const upcoming = page.getByTestId("pay-later-upcoming");
+  await expect(upcoming).toBeVisible();
+  await expect(upcoming).toContainText(/Waiting for the clinic to approve pay later/i);
+  await expect(page.getByText(/You owe so far/i)).toHaveCount(0);
 });
 
 test("PL-UI-004 completion puts the money in three places at once", async ({ page }) => {
@@ -413,7 +424,11 @@ test("PL-UI-005 the patient sees what they owe, and can say they have paid", asy
   // clinic offered them.
   const feedText = (await page.textContent("body")) ?? "";
   expect(feedText).not.toContain("isn't booked until payment goes through");
-  expect(feedText).toContain("Nothing to pay up front");
+  // The session here has been delivered and is owed. The feed used to say
+  // "Nothing to pay up front ... once it has happened" about it, right under
+  // the widget saying what they owe.
+  expect(feedText).toContain("Added to what you owe");
+  expect(feedText).not.toContain("Nothing to pay up front");
 
   await expect(page.getByText(/You owe so far/i)).toBeVisible();
   await expect(page.getByRole("button", { name: /I've already paid/i })).toBeVisible();
