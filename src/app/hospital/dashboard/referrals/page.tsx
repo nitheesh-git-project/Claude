@@ -7,6 +7,13 @@ import SurfaceCard, { EmptyState } from "@/components/dashboard/SurfaceCard";
 import WithdrawReferralButton from "@/components/hospital/WithdrawReferralButton";
 import { formatSlotTime } from "@/lib/formatSlotTime";
 import { formatClinicDateShort } from "@/lib/formatDateTime";
+import { hospitalReferralLinkNote, referralLinkAge, referralReminderDays } from "@/lib/referralReminder";
+
+// One clock read per request, outside the component body (the same reason
+// the admin dashboard keeps its Date.now() in a module-level helper).
+function requestNowMs() {
+  return Date.now();
+}
 import {
   partnerReferralStatusLabel,
   isReferralAccepted,
@@ -29,6 +36,9 @@ export default async function Page({
   searchParams: Promise<{ show?: string | string[] }>;
 }) {
   const d = await loadHospitalDashboard("referrals");
+  const nowMs = requestNowMs();
+  // No settings column yet: the default threshold (referralReminder.ts).
+  const reminderDays = referralReminderDays();
   const { show } = await searchParams;
   const view = typeof show === "string" ? SHOW_VIEWS[show] : undefined;
   const referrals = (d.referrals ?? []).filter((r) => (view ? view.match(r.status) : true));
@@ -99,6 +109,21 @@ export default async function Page({
                       Slot: {formatSlotTime(r.assigned_slot_time, "Asia/Kolkata")}
                     </p>
                   )}
+                  {/* How long the link has been out (referralReminder.ts). Said
+                      only when the send dates could be read: a failed read is
+                      silence, never an "unknown" the partner would worry at. */}
+                  {(() => {
+                    if (r.status !== "invite_sent" || !d.inviteSentAtMap) return null;
+                    const note = hospitalReferralLinkNote(
+                      referralLinkAge(r.status, d.inviteSentAtMap.get(r.id) ?? null, nowMs),
+                      reminderDays
+                    );
+                    return note ? (
+                      <p data-testid="referral-link-age" className="text-slate-600">
+                        {note}
+                      </p>
+                    ) : null;
+                  })()}
                   {r.status === "pending_review" && d.capacityNoteMap.get(r.id) && (
                     <p className="text-amber-700 bg-amber-50 rounded-lg px-2.5 py-1.5">
                       {d.capacityNoteMap.get(r.id)}

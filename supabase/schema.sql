@@ -22034,3 +22034,140 @@ drop trigger if exists trg_clear_home_visit_time_request_on_move on appointments
 create trigger trg_clear_home_visit_time_request_on_move
   before update of slot_time on appointments
   for each row execute function public.clear_home_visit_time_request_on_move();
+
+-- ---------------------------------------------------------------------------
+-- When a hospital referral's registration link was sent
+-- (src/lib/referralReminder.ts).
+--
+-- After the clinic sends the link (status -> invite_sent) the next move is
+-- the patient's, and nothing said how long they had been sitting on it: the
+-- partner saw "Registration link sent" forever and the clinic had no queue
+-- for links nobody used. invite_sent_at is that moment. The hospital reads
+-- the age on its referral card; after the reminder threshold the referral
+-- joins the admin's Needs you ("Referral links not used") beside the Copy
+-- link button that sends it again.
+--
+-- Stamped by trigger, not by the route, so it holds whichever path sets the
+-- status (claim_therapist_referral_slot today). A converted -> invite_sent
+-- rollback (register-via-referral undoing a failed signup) is the same link,
+-- so it keeps its original stamp. Referrals sent before this column existed
+-- stay null: their age is unknown, and the readers say so rather than
+-- inventing one.
+-- ---------------------------------------------------------------------------
+alter table patient_referrals add column if not exists invite_sent_at timestamptz;
+
+create or replace function public.stamp_referral_invite_sent_at()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if new.status = 'invite_sent'
+     and old.status is distinct from 'invite_sent'
+     and old.status is distinct from 'converted' then
+    new.invite_sent_at := now();
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_stamp_referral_invite_sent_at on patient_referrals;
+create trigger trg_stamp_referral_invite_sent_at
+  before update of status on patient_referrals
+  for each row execute function public.stamp_referral_invite_sent_at();
+
+-- ---------------------------------------------------------------------------
+-- Fast-tracking a recommendation that needs no decision
+-- (src/lib/carePlanFastTrack.ts).
+--
+-- With care_plan_requires_approval on, every therapist recommendation waits
+-- in Programmes -> Recommendations, including the ones nobody would turn
+-- down -- and the patient waits with it, right after a session. A therapist
+-- cannot set a price (the programme carries it), so what a review actually
+-- catches is two things: a programme that changed since it was written (the
+-- drift check approve_care_plan's caller already runs) and a patient who
+-- still has sessions unused (the commonest reason a plan is turned down).
+--
+-- care_plan_fast_track_enabled (default OFF -- the owner opts in) publishes
+-- a therapist's recommendation at submission when neither applies. It is
+-- still a review, and still evidence: fast_track_care_plan() is
+-- approve_care_plan() with no reviewer and automatic = true on the
+-- append-only care_plan_reviews row, in one transaction, with the rule that
+-- passed it written as the reason. Anything the rule cannot vouch for --
+-- including an unreadable setting or balance -- stays in the queue.
+-- ---------------------------------------------------------------------------
+alter table site_settings add column if not exists care_plan_fast_track_enabled boolean not null default false;
+
+alter table care_plan_reviews add column if not exists automatic boolean not null default false;
+-- An automatic decision is an approval, made by no person, with its rule
+-- recorded; a person's decision always names who made it at the time.
+alter table care_plan_reviews drop constraint if exists care_plan_reviews_automatic_shape;
+alter table care_plan_reviews add constraint care_plan_reviews_automatic_shape
+  check (
+    not automatic
+    or (decision = 'approved' and reviewer_id is null and char_length(btrim(coalesce(reason, ''))) >= 10)
+  );
+
+create or replace function public.fast_track_care_plan(
+  p_care_plan_id uuid,
+  p_expiry_days integer,
+  p_reason text
+) returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_status text;
+  v_version_id uuid;
+  v_expires timestamptz;
+begin
+  if char_length(btrim(coalesce(p_reason, ''))) < 10 then
+    return 'reason_required';
+  end if;
+
+  select status, current_version_id into v_status, v_version_id
+  from care_plans
+  where id = p_care_plan_id
+  for update;
+
+  if not found then
+    return 'not_found';
+  end if;
+  if v_status <> 'pending_review' then
+    return 'not_pending';
+  end if;
+
+  if v_version_id is not null then
+    select expires_at into v_expires
+    from care_plan_versions
+    where id = v_version_id
+    for update;
+
+    if v_expires is null then
+      update care_plan_versions
+         set expires_at = now() + make_interval(days => greatest(p_expiry_days, 1))
+       where id = v_version_id;
+    elsif v_expires <= now() then
+      return 'window_passed';
+    end if;
+  end if;
+
+  update care_plans
+     set status = 'active',
+         reviewed_by = null,
+         reviewed_at = now(),
+         updated_at = now()
+   where id = p_care_plan_id;
+
+  insert into care_plan_reviews (care_plan_id, version_id, reviewer_id, decision, reason, automatic)
+  values (p_care_plan_id, v_version_id, null, 'approved', btrim(p_reason), true);
+
+  return 'approved';
+end;
+$$;
+
+revoke all on function public.fast_track_care_plan(uuid, integer, text) from public;
+revoke all on function public.fast_track_care_plan(uuid, integer, text) from anon;
+revoke all on function public.fast_track_care_plan(uuid, integer, text) from authenticated;
+grant execute on function public.fast_track_care_plan(uuid, integer, text) to service_role;

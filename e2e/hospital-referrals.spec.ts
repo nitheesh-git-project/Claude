@@ -186,3 +186,75 @@ test("REF-005: a declined referral cannot be assigned, and the screen says so", 
   expect(after).toMatchObject({ status: "declined", assigned_therapist_id: null });
   await cleanup();
 });
+
+// A sent registration link nobody used (src/lib/referralReminder.ts): the
+// send moment is stamped by trigger, the partner reads its age, and after
+// the reminder threshold it joins the admin's "Link not used" view.
+test("REF-006: sending the link stamps when it went out, by trigger", async () => {
+  const hospitalId = await profileIdFor(db, QA_EMAILS.hospital);
+  const { data: row } = await db
+    .from("patient_referrals")
+    .insert({
+      hospital_id: hospitalId,
+      patient_name: `${MARKER} stamp`,
+      patient_phone: "+91 98111 22336",
+      medical_issue: "Neck stiffness",
+      visit_mode: "online",
+      status: "pending_review",
+    })
+    .select("id")
+    .single();
+  const before = Date.now();
+  const { error } = await db.from("patient_referrals").update({ status: "invite_sent" }).eq("id", row!.id);
+  expect(error).toBeNull();
+  const { data } = await db.from("patient_referrals").select("invite_sent_at").eq("id", row!.id).single();
+  expect(data!.invite_sent_at).not.toBeNull();
+  expect(Date.parse(data!.invite_sent_at!)).toBeGreaterThanOrEqual(before - 60_000);
+});
+
+test("REF-007: a link unused for days is said to the partner and queued for the clinic", async ({ browser }) => {
+  const hospitalId = await profileIdFor(db, QA_EMAILS.hospital);
+  const name = `${MARKER} unused link`;
+  const { data: row } = await db
+    .from("patient_referrals")
+    .insert({
+      hospital_id: hospitalId,
+      patient_name: name,
+      patient_phone: "+91 98111 22337",
+      medical_issue: "Ankle sprain",
+      visit_mode: "online",
+      status: "pending_review",
+    })
+    .select("id")
+    .single();
+  await db.from("patient_referrals").update({ status: "invite_sent" }).eq("id", row!.id);
+  await db
+    .from("patient_referrals")
+    .update({ invite_sent_at: new Date(Date.now() - 5 * 24 * 3_600_000).toISOString() })
+    .eq("id", row!.id);
+
+  const partner = await browser.newContext();
+  try {
+    await partner.addCookies(await browserCookiesFor(QA_EMAILS.hospital));
+    const page = await partner.newPage();
+    await page.goto(`${BASE}/hospital/dashboard/referrals`);
+    const note = page.locator("tr, li").filter({ hasText: name }).first().getByTestId("referral-link-age");
+    await expect(note).toContainText("Registration link sent 5 days ago", { timeout: 60_000 });
+    await expect(note).toContainText("the clinic will follow up");
+  } finally {
+    await partner.close();
+  }
+
+  const clinic = await browser.newContext();
+  try {
+    await clinic.addCookies(await browserCookiesFor(QA_EMAILS.admin));
+    const page = await clinic.newPage();
+    await page.goto(`${BASE}/admin/dashboard?section=people&tab=partners&view=link_unused`);
+    const card = page.locator("li").filter({ hasText: name }).filter({ visible: true }).first();
+    await expect(card.getByTestId("admin-referral-link-age")).toContainText("Link sent 5 days ago and not used", {
+      timeout: 60_000,
+    });
+  } finally {
+    await clinic.close();
+  }
+});

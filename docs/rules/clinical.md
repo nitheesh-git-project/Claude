@@ -340,6 +340,31 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
   setting" is to hold a recommendation, never to publish one unreviewed.
   With it off, a therapist's submission publishes on save exactly as before.
 
+- **A recommendation that needs no decision can be fast-tracked, and the
+  fast-track is still a review on the record.** A therapist cannot set a
+  price, so what a review catches a rule can check as well: the programme
+  changed since it was written (`describeOfferDrift`) and the patient still
+  has sessions or visits unused (the commonest refusal, read through the same
+  ledger helpers as the queue's "already has N unused" line). With
+  `care_plan_requires_approval` on and **`care_plan_fast_track_enabled` on
+  (default off - the owner opts in, Settings -> Programmes & Home Visits ->
+  Recommendations)**, `/api/therapist/care-plan/submit` calls
+  `tryFastTrackCarePlan` (`carePlanFastTrackServer.ts`) after the version is
+  written; `fastTrackVerdict` (`carePlanFastTrack.ts`, tested) publishes only
+  when the switch reads on, the version is readable, there is no drift and
+  the unused count is a readable zero. Anything unreadable is a reason to
+  wait, never a pass. Publishing is `fast_track_care_plan()`: the same
+  transaction as `approve_care_plan()` (lock, pending check, stamp the
+  window, publish) with **no reviewer** and `care_plan_reviews.automatic =
+  true`, the rule written as the reason (`FAST_TRACK_REASON`); a CHECK
+  (`care_plan_reviews_automatic_shape`) holds an automatic row to an
+  approval with no reviewer and a real reason, so a person's decision always
+  names who made it. The timeline reads it as "Approved" with that reason.
+  The route returns `published`, and the therapist's toast says whether the
+  recommendation is with the patient or with the clinic. An admin authoring
+  on a therapist's behalf already publishes directly and never reaches this.
+  `e2e/care-plan-fast-track.spec.ts` FT-001..003.
+
 - **The clinic can also see every recommendation, and stop one.** Programmes →
   Recommendations lists them all and `/api/admin/withdraw-care-plan`
   (`requireAdminScope("programmes")`, mandatory reason, CAS on either open

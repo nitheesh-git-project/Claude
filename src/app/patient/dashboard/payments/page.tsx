@@ -1,4 +1,5 @@
 import PayLaterWidget from "@/components/patient/PayLaterWidget";
+import { paymentCheckWorkingDays } from "@/lib/clinicPromises";
 import type { Metadata } from "next";
 import PatientDashboardShell from "@/components/patient/PatientDashboardShell";
 import { loadPatientDashboard } from "@/lib/patientDashboardData";
@@ -94,6 +95,8 @@ export default async function Page() {
             lastRejection={d.payLater.lastRejection}
             upcoming={d.payLater.upcoming}
             razorpayKeyId={process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID ?? null}
+            // No settings column yet: the default promise (clinicPromises.ts).
+            paymentCheckDays={paymentCheckWorkingDays()}
           />
         </div>
       )}

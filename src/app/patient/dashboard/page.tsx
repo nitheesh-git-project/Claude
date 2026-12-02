@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { paymentCheckWorkingDays } from "@/lib/clinicPromises";
 import Link from "next/link";
 import PatientDashboardShell from "@/components/patient/PatientDashboardShell";
 import DashboardOverview from "@/components/dashboard/DashboardOverview";
@@ -10,6 +11,8 @@ import { StripProgress } from "@/components/dashboard/StatStrip";
 import { loadPatientDashboard } from "@/lib/patientDashboardData";
 import { formatSlotTime } from "@/lib/formatSlotTime";
 import PatientHomeLead from "@/components/patient/PatientHomeLead";
+import PatientNextStepCard from "@/components/patient/PatientNextStepCard";
+import { patientNextStep } from "@/lib/patientNextStep";
 import { noNextSessionHeadline } from "@/lib/patientOverviewCopy";
 import JoinSessionButton from "@/components/JoinSessionButton";
 import { formatSessionWhen } from "@/lib/sessionWhenLabel";
@@ -41,12 +44,42 @@ export default async function PatientDashboardPage() {
     ? joinHeldForPayment(sessionActionRowOf(d, d.appointments.find((a) => a.id === d.joinSession!.id) ?? (d.joinSession as (typeof d.appointments)[number])))
     : false;
 
+  // The one step that matters most right now (patientNextStep.ts), named
+  // above everything else. Every input is something this screen already
+  // shows; the card only says which comes first.
+  const profileOpen =
+    d.intakeGate.canEdit &&
+    (!conditionProfile || conditionProfile.status === "not_started" || conditionProfile.status === "draft");
+  const nextStep = patientNextStep({
+    joinSessionWhen: d.joinSession?.slot_time
+      ? formatSlotTime(d.joinSession.slot_time, d.joinSession.timezone)
+      : null,
+    awaitingPayment: awaitingPayment.map((a) => ({
+      label: `${a.concern ?? "General Consultation"}, ${formatSlotTime(a.slot_time, a.timezone)}`,
+      href: resumeCheckoutHref(a.id),
+    })),
+    payLaterRejected: !!d.payLater?.lastRejection && !d.payLater.pendingDeclaration,
+    suggestion: d.suggestedTeaser
+      ? d.suggestedTeaser.kind === "plan"
+        ? { kind: "plan" }
+        : { kind: "times", count: d.suggestedTeaser.count }
+      : null,
+    getReadyWhen:
+      d.sessionPrep.status === "ok" && !d.sessionPrep.readyAt
+        ? formatSlotTime(d.sessionPrep.slotTime, null)
+        : null,
+    profileQuestionsLeft: profileOpen ? Math.max(0, d.intakeTotal - intakeAnswered) : null,
+    unbookedSessions: d.unbookedSessionCount,
+    nothingBooked: !d.nextSession && !d.joinSession,
+  });
+
   return (
     <PatientDashboardShell
       data={d}
       title={`Welcome back, ${d.profile?.full_name ?? "there"}`}
       subtitle="Your physiotherapy dashboard"
     >
+      {nextStep && <PatientNextStepCard step={nextStep} />}
 
       {/* Above everything else on the screen, because it is the one thing
           here that involves money the clinic is waiting for -- and because
@@ -61,6 +94,8 @@ export default async function PatientDashboardPage() {
           lastRejection={d.payLater.lastRejection}
           upcoming={d.payLater.upcoming}
           razorpayKeyId={process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID ?? null}
+          // No settings column yet: the default promise (clinicPromises.ts).
+          paymentCheckDays={paymentCheckWorkingDays()}
         />
       )}
 
@@ -190,7 +225,7 @@ export default async function PatientDashboardPage() {
                 will appear. When the link becomes available is the server's
                 rule and is not decided here. */}
             {d.joinSession && (
-              <span className="mt-4 block">
+              <span id="home-join" className="mt-4 block scroll-mt-24">
                 <JoinSessionButton
                   size="hero"
                   meetLink={joinHeld ? null : d.joinSession.meet_link}

@@ -17,6 +17,7 @@ import type { AdminSettings } from "@/lib/adminSettings";
 export default function RecommendationSettingsForm({
   settings,
   requiresApproval,
+  fastTrackEnabled,
 }: {
   settings: AdminSettings;
   /**
@@ -27,6 +28,10 @@ export default function RecommendationSettingsForm({
    * by failing the shared select.
    */
   requiresApproval: boolean;
+  /** `care_plan_fast_track_enabled`, read on its own for the same reason;
+   *  null when it could not be read (the switch is then shown off and
+   *  cannot be pressed, since saving would guess at the current value). */
+  fastTrackEnabled: boolean | null;
 }) {
   const saveSetting = useSaveSetting();
   const router = useRouter();
@@ -34,6 +39,24 @@ export default function RecommendationSettingsForm({
   const [optimisticApproval, setOptimisticApproval] = useOptimistic(requiresApproval);
   const [isApprovalPending, startApprovalTransition] = useTransition();
   const [approvalError, setApprovalError] = useState<string | null>(null);
+
+  const [optimisticFastTrack, setOptimisticFastTrack] = useOptimistic(fastTrackEnabled === true);
+  const [isFastTrackPending, startFastTrackTransition] = useTransition();
+  const [fastTrackError, setFastTrackError] = useState<string | null>(null);
+
+  function handleToggleFastTrack() {
+    const next = !optimisticFastTrack;
+    setFastTrackError(null);
+    startFastTrackTransition(async () => {
+      setOptimisticFastTrack(next);
+      try {
+        await saveSetting("care_plan_fast_track_enabled", next);
+        router.refresh();
+      } catch (e) {
+        setFastTrackError(e instanceof Error ? e.message : "Could not save. Please try again.");
+      }
+    });
+  }
 
   const [expiryInput, setExpiryInput] = useState(String(settings.carePlanDefaultExpiryDays));
   const [isExpiryPending, startExpiryTransition] = useTransition();
@@ -125,6 +148,45 @@ export default function RecommendationSettingsForm({
           </button>
         </div>
         {approvalError && <p className="text-[11px] text-red-600 mt-2">{approvalError}</p>}
+
+        {/* Only meaningful while approval is required: with it off every
+            recommendation already reaches the patient at once. */}
+        {optimisticApproval && (
+          <div className="mt-4 flex items-center justify-between flex-wrap gap-3 border-t border-slate-100 pt-4">
+            <div>
+              <h4 className="font-bold text-sm text-slate-800">Publish the ones that need no decision</h4>
+              <p className="text-xs text-slate-500 mt-1 max-w-md">
+                A therapist can&apos;t set a price, so a review catches two things: the programme
+                changed since it was written, or the patient still has sessions unused. With this on,
+                a recommendation where neither is true reaches the patient straight away and is
+                recorded as approved automatically. Every other one still waits for you.
+              </p>
+              <p className="text-xs text-slate-500 mt-2 max-w-md">
+                For example: a 6-session back pain programme for a patient with nothing left on an
+                earlier programme goes straight out; the same plan for someone with 2 sessions unused waits.
+              </p>
+            </div>
+            <button
+              onClick={handleToggleFastTrack}
+              disabled={isFastTrackPending || fastTrackEnabled === null}
+              data-testid="care-plan-fast-track-toggle"
+              className={`text-xs font-semibold px-4 py-2 rounded-lg transition disabled:opacity-60 ${
+                optimisticFastTrack
+                  ? "bg-teal-700 hover:bg-teal-800 text-white"
+                  : "bg-slate-200 hover:bg-slate-300 text-slate-800"
+              }`}
+            >
+              {optimisticFastTrack ? "On" : "Off"}
+            </button>
+            {fastTrackEnabled === null && (
+              <p className="basis-full text-[11px] text-amber-700">
+                This setting couldn&apos;t be read, so every recommendation waits for you. Re-run
+                supabase/schema.sql if it has not been applied.
+              </p>
+            )}
+            {fastTrackError && <p className="basis-full text-[11px] text-red-600">{fastTrackError}</p>}
+          </div>
+        )}
       </div>
 
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">

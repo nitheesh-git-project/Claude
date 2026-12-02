@@ -1089,3 +1089,16 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   other history reads "Nothing else booked for now", and "No sessions booked
   yet" is kept for a therapist with none.
 
+- **Overview names the patient's one next step, and never repeats a block's
+  controls.** Overview has a block per thing a patient might need to do; what
+  none of them says is which matters most. `patientNextStep`
+  (`src/lib/patientNextStep.ts`, tested) picks one by a fixed order - a call
+  about to start, a session waiting for payment, a pay-later payment the
+  clinic could not find, a plan or proposed times to answer, the get-ready
+  list, an unfinished health profile, programme sessions to book, nothing
+  booked at all - and `PatientNextStepCard` says it at the top of Overview in
+  a sentence with one button. The button goes to where the step is done: an
+  anchor on this screen (`#home-join`, `#pay-later`, `#get-ready`) or the page
+  that owns it; it never carries a second copy of a block's controls, and
+  its title never repeats a block's heading. Nothing waiting is no card.
+  Dates arrive formatted in the clinic's zone. `e2e/session-change-requests.spec.ts` SCR-009.

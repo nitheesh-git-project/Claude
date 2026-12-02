@@ -58,6 +58,7 @@ export async function loadHospitalDashboard(screen: HospitalScreen = "overview")
     referralsResult,
     { data: capacityNoteRows, error: capacityNoteError },
     { data: declineReasonRows, error: declineReasonError },
+    { data: inviteSentRows },
     referredPatientsResult,
   ] = await Promise.all([
     supabase
@@ -121,6 +122,18 @@ export async function loadHospitalDashboard(screen: HospitalScreen = "overview")
         .order("id", { ascending: true })
     ),
 
+    // invite_sent_at is newest of all (referralReminder.ts), isolated for the
+    // same reason: without it the card says nothing about the link's age,
+    // and nothing else on the page notices.
+    readAllRowsAsData<{ id: string; invite_sent_at: string | null }>(() =>
+      supabase
+        .from("patient_referrals")
+        .select("id, invite_sent_at")
+        .eq("hospital_id", user.id)
+        .eq("status", "invite_sent")
+        .order("id", { ascending: true })
+    ),
+
     readAllRows<{ id: string; full_name: string | null; email: string | null }>(() =>
       admin
         .from("profiles")
@@ -164,6 +177,11 @@ export async function loadHospitalDashboard(screen: HospitalScreen = "overview")
   const declineReasonMap = new Map(
     (declineReasonRows ?? []).map((r) => [r.id, r.decline_reason])
   );
+  // When each sent link went out; absent when the column could not be read,
+  // which the card treats as "say nothing" rather than "unknown age".
+  const inviteSentAtMap = inviteSentRows
+    ? new Map(inviteSentRows.map((r) => [r.id, r.invite_sent_at]))
+    : null;
   const referredPatientIds = referredPatients.map((p) => p.id);
 
   // Completed sessions only, read server-side and only ever that. This
@@ -302,6 +320,7 @@ export async function loadHospitalDashboard(screen: HospitalScreen = "overview")
     referrals: referralRows,
     capacityNoteMap,
     declineReasonMap,
+    inviteSentAtMap,
     closedAtMap,
     patientMap,
     // Renamed from `paidSessions`: these are the sessions actually

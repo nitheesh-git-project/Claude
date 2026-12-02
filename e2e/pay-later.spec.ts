@@ -454,6 +454,10 @@ test("PL-UI-005 the patient sees what they owe, and can say they have paid", asy
   await settleNetwork(page);
   await shot(page, "14-declared-being-checked");
   await expect(page.getByText(/checking your payment/i)).toBeVisible();
+  // Beside the total too, with the clinic's promise, so nobody pays twice.
+  const checking = page.getByTestId("pay-later-checking").filter({ visible: true }).first();
+  await expect(checking).toContainText(/Checking the ₹[\d,.]+ you told us about/);
+  await expect(checking).toContainText(/usually within \d+ working day/);
 
   // And the figure has not moved.
   const { data: still } = await db

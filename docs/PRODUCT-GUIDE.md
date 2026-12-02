@@ -856,6 +856,18 @@ and books with a separate patient account. This is enforced server-side too:
 `/api/appointments/create`, which is where the wizard's booking row is
 written.
 
+**Overview's next step.** The patient's Overview opens with **Your next
+step**: the single most urgent thing waiting on them (a call starting, a
+session to pay for, a payment the clinic could not find, a plan to answer,
+the get-ready list, the health profile, programme sessions to book, or a
+first booking), in a sentence with one button that goes to where it is done.
+Nothing waiting means no card. After a pay-later "I've paid", the total shows
+*Checking the ₹X you told us about - usually within 1 working day* until the
+clinic confirms. On a hospital referral whose registration link is out, the
+partner's card says how long ago it was sent; after 3 days unused it joins
+the admin's Needs you as **Referral links not used**, beside the Copy link
+button that sends it again.
+
 **Changing a booking.** A patient moves a video session themselves, once,
 up to 24 hours before (`/api/appointments/reschedule`; the cut-off is
 Settings -> Booking rules). While that move is still open, *Cancel Session*
@@ -1264,6 +1276,15 @@ Approve recommendations before the patient sees them**, on by default; with
 it off a submission publishes on save, as it did before. An admin writing a
 recommendation on a therapist's behalf publishes directly - they are the
 approver, so their own queue would decide nothing.
+
+**Fast-tracking.** A second switch under it, **Publish the ones that need no
+decision** (off by default), lets a recommendation skip the queue when a
+person would have nothing to decide: the programme is unchanged on the price
+list and the patient has no sessions or visits left unused. It is recorded as
+an automatic approval on the plan's review history, with the rule as the
+reason; anything the rule cannot confirm still waits for an admin. The
+therapist's confirmation says whether the recommendation went to the patient
+or to the clinic.
 
 Once a patient has **bought** a plan, that thread is closed. A later
 recommendation opens a new one marked as superseding it, because editing a
