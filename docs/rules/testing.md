@@ -562,6 +562,80 @@ one, suspect leftover state before suspecting the app.
   Access's back-office list now carry `aria-label`s they should have had anyway.
   `getByRole` also skips hidden elements, so a role query that finds *nothing*
   on this page usually means the wrong `?tab=` rather than a missing control.
+## Testing a flow fast, and the local mistakes not to repeat
+
+Learned testing "Getting in" and "Video session" end to end. Each item below
+cost real time once; none of them was a product bug.
+
+**The fast path.** A batch of fixes with **no schema change** is verified
+with `npm run lint && npm test`, the build, the new spec, and the 1-3 specs
+covering each touched route, on one local stack, then pushed as a PR so CI's
+parallel jobs run the whole suite in about seven minutes. Running all eight
+runners locally one after another takes about ninety minutes and is for a
+**schema change** (or a change the gate cannot reach), not for route-level
+fixes. Count the kinds of fix, not the routes: one rule applied to nine routes
+("check a text field is text") is one fix.
+
+**Before any local spec run** (`e2e.sh`-style, against the loopback stack):
+
+- **Start the fake gateway**: `node e2e/fake-razorpay.mjs --port 4010`, with
+  `RAZORPAY_API_BASE_URL=http://127.0.0.1:4010` in the app's env.
+  `run-runner.mjs` starts it in CI; a hand-run spec does not, and every
+  order-minting test then fails "Could not start payment" (RES-002).
+- **Start Docker detached** (`setsid nohup dockerd ... & disown`). A
+  background tool command is killed at its time limit and takes the daemon,
+  and the stack, with it.
+- **Start `next dev` detached and warm it**; Playwright's webServer times
+  out on the first compile.
+
+**Reading a red:**
+
+- **A red on a long-lived local stack is re-run on a fresh one before it is
+  debugged.** Specs from different runners share QA accounts and
+  find-or-create fixtures by title, and a failed spec leaves its rows behind.
+  This session's three "failures" were all that: residue blocking patient B's
+  slots, two fixtures colliding on one therapist's hour, and a programme
+  title shared by three specs (below).
+- **A fixture found or created by title gets a title no other spec uses.**
+  `session-scheduling.spec.ts`, `programme-scheduling-timezone.spec.ts` and
+  `layout-states.spec.ts` all used "QA Scheduling Programme"; only the first
+  set its 48-hour gap, so SCH-002 passed only when the others ran on another
+  database. CI's split into runners hid it.
+- **A fixture session at a fixed hour retries the next hour on 23505**
+  (`insertPastFixtureAppointment`, CC-001): another spec on the runner can
+  hold that therapist's hour.
+- **Locally, every runner reports FAILED with "the egress guard refused 2
+  outbound request(s)"** to `registry.npmjs.org/-/npm/v1/security/advisories/bulk`.
+  That is the sandbox's npm toolchain, not the app, and it does not happen in
+  CI. Read the runner's `Tests:` line (passed/failed/skipped), never its exit
+  code alone.
+
+**Probing routes for edge cases:**
+
+- **The checkout limiter (40 per 5 minutes per account) answers before the
+  route does.** A probe that sends many bodies as one patient gets 429s and
+  silently tests nothing; use a fresh fixture patient per field, and count a
+  429 as "not tested", never as "passed".
+- **Probe with wrong types as well as wrong values**: a number, an object,
+  an array and `true` for every text field, and a malformed id for every id.
+  That is how nine routes' 500s were found (`firstNonTextField`).
+- **Probe files are temporary.** A spec left in `e2e/` fails the runner
+  routing unit test (`scripts/ci/lib/runner.test.mjs`) until it is moved out
+  or registered.
+
+**Tooling traps:**
+
+- **Never run `prettier --write` on a file here.** The repo is not
+  Prettier-formatted; it rewrote 300 lines of a spec to change 20.
+- **`next build` and `next dev` share `.next`.** Stop the dev server, build
+  (with `scripts/ci-stub-supabase.mjs` on a spare port and CI's placeholder
+  env), delete `.next`, restart the dev server. A git worktree with a
+  symlinked `node_modules` fails Turbopack's root check, so it is not a way
+  round it.
+- **A red CI job that dies installing Playwright's browser deps** ("Unable to
+  locate package fonts-unifont") is the runner image, not the diff: one
+  re-run of the failed job, after the whole run finishes.
+
 ## The load test (staging only)
 
 **`npm run load:staging` is 50 simulated users for 60 seconds against
