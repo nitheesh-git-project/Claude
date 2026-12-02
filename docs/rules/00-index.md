@@ -198,7 +198,7 @@ rg -i "<the thing you are seeing>" docs/rules/
 - Patient text floor: 16px body, 14px secondary, nothing under 13px
 - A patient waiting on approval is not made to wait
 - The guided-check bar is written for a patient with one device
-- Announcements are read once by the layout and drawn by the shell: a banner on the dashboard's home, one line everywhere else
+- Notifications are read once by the layout and drawn by the shell: a bell on every screen, a pop-up once if asked for, and a Home banner only if asked for
 - The notebook button is small, says what it is for, and never covers anything
 - The notebook teaches itself in three tips, the first time it opens
 - The notebook is private to its owner, and that is enforced in three places

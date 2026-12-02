@@ -13,6 +13,8 @@ import SessionTimeoutDialog from "@/components/SessionTimeoutDialog";
 import { LOGIN_HREF_BY_BASE_PATH, TABS_BY_BASE_PATH } from "@/lib/dashboardNavItems";
 import { isMoreActive, isNavItemActive, splitTabs } from "@/lib/dashboardTabs";
 import AnnouncementBar from "@/components/dashboard/extras/AnnouncementBar";
+import NotificationBell from "@/components/dashboard/extras/NotificationBell";
+import NotificationPopupHost from "@/components/dashboard/extras/NotificationPopupHost";
 import ProgressLink from "@/components/system/ProgressLink";
 import NotebookLauncher from "@/components/dashboard/extras/NotebookLauncher";
 
@@ -466,6 +468,9 @@ export default function DashboardShell({
           {renderBrandMark("h-8 w-8")}
           <span className="truncate text-sm font-bold text-slate-900">{brandLabel}</span>
         </div>
+        {/* The bell on a phone: in the bar that stays on screen. Wider
+            screens have it beside Refresh in the page header instead. */}
+        <NotificationBell className="ml-auto mr-1" />
         <button
           type="button"
           onClick={() => setSheetOpen(true)}
@@ -594,11 +599,11 @@ export default function DashboardShell({
           and its last row can always be scrolled clear of the button. */}
       <div className="dash-content pb-[calc(10.5rem+env(safe-area-inset-bottom))] lg:pb-28 lg:pl-[88px] 2xl:pl-64">
         <div className="px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
-          {/* Whatever the clinic is announcing to this role, above the page
-              itself: the banner on the dashboard's home, one line everywhere
-              else so it never pushes a task down the screen. Renders nothing
-              when nothing is live. */}
-          <AnnouncementBar variant={onBasePage ? "full" : "slim"} />
+          {/* The picture banner for notices the admin asked to show on Home.
+              Every notice is under the bell; this is the opt-in extra, on the
+              dashboard's home only, so it never pushes a task down a screen.
+              Renders nothing when no live notice asks for it. */}
+          {onBasePage && <AnnouncementBar />}
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3 sm:mb-8">
             <div className="min-w-0">
               <div className="flex items-center gap-2">
@@ -614,6 +619,8 @@ export default function DashboardShell({
             <div className="flex flex-wrap items-center gap-4">
               {headerActions}
               <RefreshButton />
+              {/* Phones have the bell in the top bar. */}
+              <NotificationBell className="hidden lg:block" />
             </div>
           </div>
 
@@ -623,6 +630,9 @@ export default function DashboardShell({
 
       {/* The person's private notebook, on every screen of the dashboard. */}
       <NotebookLauncher />
+      {/* A notice the clinic asked to pop up once, on whichever screen the
+          person opens first. One host however many bells are drawn. */}
+      <NotificationPopupHost />
     </div>
   );
 }

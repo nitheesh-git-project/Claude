@@ -476,7 +476,7 @@ export const ADMIN_SECTIONS: AdminSectionDef[] = [
       {
         key: "clinic",
         label: "How the clinic runs",
-        blurb: "Rules for booking, money off, programmes, home visits, clinical questions and announcements.",
+        blurb: "Rules for booking, money off, programmes, home visits, clinical questions and notifications.",
         example: "Stop patients booking a slot that is less than 12 hours away.",
         subs: [
           {
@@ -513,9 +513,9 @@ export const ADMIN_SECTIONS: AdminSectionDef[] = [
           },
           {
             key: "announcements",
-            label: "Announcements",
-            blurb: "Banners on top of the patient, therapist and hospital dashboards, and the pop-up each one opens.",
-            example: "Wish everybody a happy Diwali for three days, or tell every therapist the payout day has moved.",
+            label: "Notifications",
+            blurb: "Messages under the bell on the patient, therapist and hospital dashboards: to a whole group or to named people, as a pop-up first or straight under the bell.",
+            example: "Tell everybody the clinic is closed on the 25th, or ask one patient to finish their health profile.",
           },
         ],
       },

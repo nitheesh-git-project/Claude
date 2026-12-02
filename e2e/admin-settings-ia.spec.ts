@@ -108,7 +108,7 @@ test.describe("CFG -- Settings information architecture", () => {
     // tabs (plus History, the log); each old screen is a chip of its tab.
     const tabs: Record<string, string[]> = {
       website: ["Brand & contact", "Public site", "Cookie consent"],
-      clinic: ["Booking rules", "Offers & discounts", "Programmes & home visits", "Clinical questions", "Health Profile layout", "Announcements"],
+      clinic: ["Booking rules", "Offers & discounts", "Programmes & home visits", "Clinical questions", "Health Profile layout", "Notifications"],
       access: ["User access", "Sign-in & security"],
       technical: ["System health", "Emails", "WhatsApp", "Advanced", "Developer messages"],
       history: ["All activity", "Signed in as", "Archive & clear"],

@@ -10254,8 +10254,10 @@ begin
     whatsapp_consents,
     -- Who closed or has seen which announcement, and everybody's private
     -- notebook (both at the end of this file). The announcements themselves
-    -- are the admin's own writing, like the FAQs, and stay.
+    -- are the admin's own writing, like the FAQs, and stay. Who a notice
+    -- was sent to by name goes with the accounts it names.
     announcement_receipts,
+    announcement_recipients,
     notebook_pages,
     -- The mirror of Razorpay's refunds (end of this file).
     razorpay_refunds,
@@ -21861,3 +21863,104 @@ begin
   end loop;
 end $$;
 
+
+-- ---------------------------------------------------------------------------
+-- Notifications: the bell on every dashboard, built on announcements.
+--
+-- An announcement now also lives in a notification inbox (the bell) on the
+-- patient, therapist and hospital dashboards. Nothing about "live" changes --
+-- it is still worked out from starts_at / ends_at -- and the existing
+-- `auto_open` is the delivery choice: on, it pops up once and then waits
+-- under the bell; off, it goes straight under the bell. Three additions:
+--
+-- 1. **Who: a whole role, or named people.** `recipient_mode = 'people'`
+--    sends it to the rows in `announcement_recipients` only. `audiences`
+--    still holds their roles (derived by the save route from their profiles,
+--    never sent by the browser), so which dashboard reads it is unchanged.
+--    A people-mode notice must never reach anyone else: the dashboard read
+--    filters on the recipient rows, and the select policy below says the
+--    same thing, so the two cannot disagree.
+-- 2. **Read.** `announcement_receipts.read_at`, so the bell can count what is
+--    new. Opening one, the pop-up being shown, and dismissing all read it.
+-- 3. **The Home banner is opt-in** (`show_banner`, off by default). The bell
+--    replaced the one-line strip on every other screen; the picture banner
+--    stays for campaigns that want it.
+-- ---------------------------------------------------------------------------
+alter table announcements add column if not exists show_banner boolean not null default false;
+alter table announcements add column if not exists recipient_mode text not null default 'roles';
+alter table announcements drop constraint if exists announcements_recipient_mode_check;
+alter table announcements add constraint announcements_recipient_mode_check
+  check (recipient_mode in ('roles', 'people'));
+
+alter table announcement_receipts add column if not exists read_at timestamptz;
+
+create table if not exists announcement_recipients (
+  announcement_id uuid not null references announcements(id) on delete cascade,
+  user_id uuid not null references profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (announcement_id, user_id)
+);
+
+create index if not exists announcement_recipients_user_idx
+  on announcement_recipients (user_id);
+
+alter table announcement_recipients enable row level security;
+
+drop policy if exists "announcement_recipients_select_admin" on announcement_recipients;
+create policy "announcement_recipients_select_admin" on announcement_recipients
+  for select using (is_admin());
+
+drop policy if exists "announcement_recipients_select_own" on announcement_recipients;
+create policy "announcement_recipients_select_own" on announcement_recipients
+  for select using (user_id = (select auth.uid()));
+
+revoke insert, update, delete on announcement_recipients from anon, authenticated;
+
+-- The audience policy again, under its own name, now knowing about named
+-- people: a role-wide notice is for that role, a people notice is for the
+-- people on it and for nobody else of that role.
+drop policy if exists "announcements_select_live_audience" on announcements;
+create policy "announcements_select_live_audience" on announcements
+  for select using (
+    published_at is not null
+    and starts_at <= now()
+    and ends_at > now()
+    and exists (
+      select 1 from profiles p
+      where p.id = (select auth.uid())
+        and p.role = any (announcements.audiences)
+    )
+    and (
+      recipient_mode = 'roles'
+      or exists (
+        select 1 from announcement_recipients r
+        where r.announcement_id = announcements.id
+          and r.user_id = (select auth.uid())
+      )
+    )
+  );
+
+-- Reach on the admin's list: how many people saw the pop-up, read it, and
+-- dismissed it. Counted here rather than by reading every receipt into the
+-- route, which would grow with people x notices. Invoker rights (not a
+-- security definer): called with the service role it counts everything, and
+-- anyone else would only ever count their own receipts. Revoked from the
+-- three client roles anyway -- it is an admin figure.
+create or replace function public.announcement_reach(p_ids uuid[])
+returns table (announcement_id uuid, seen integer, read integer, dismissed integer)
+language sql
+stable
+set search_path = public
+as $$
+  select r.announcement_id,
+         count(r.popup_seen_at)::integer,
+         count(coalesce(r.read_at, r.popup_seen_at, r.dismissed_at))::integer,
+         count(r.dismissed_at)::integer
+    from announcement_receipts r
+   where r.announcement_id = any (p_ids)
+   group by r.announcement_id;
+$$;
+revoke all on function public.announcement_reach(uuid[]) from public;
+revoke all on function public.announcement_reach(uuid[]) from anon;
+revoke all on function public.announcement_reach(uuid[]) from authenticated;
+grant execute on function public.announcement_reach(uuid[]) to service_role;

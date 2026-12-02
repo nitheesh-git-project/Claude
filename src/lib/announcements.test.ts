@@ -1,8 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
   ANNOUNCEMENT_DESTINATIONS,
+  ANNOUNCEMENT_INBOX_MAX,
   ANNOUNCEMENT_MAX_LIVE_PER_AUDIENCE,
+  ANNOUNCEMENT_MAX_RECIPIENTS,
   announcementImagePath,
+  badgeLabel,
+  bannerAnnouncements,
+  describeAge,
+  readRecipientIds,
+  scopeLabelFor,
+  unreadCount,
   announcementStatus,
   announcementsForDashboard,
   clinicInputToIso,
@@ -102,8 +110,11 @@ describe("announcementsForDashboard", () => {
       "tie-new",
       "tie-old",
     ]);
-    const many = Array.from({ length: 20 }, (_, i) => row({ id: `n${String(i).padStart(2, "0")}`, sort_order: i }));
-    expect(announcementsForDashboard(many, [], "patient", NOW)).toHaveLength(ANNOUNCEMENT_MAX_LIVE_PER_AUDIENCE);
+    const many = Array.from({ length: 40 }, (_, i) => row({ id: `n${String(i).padStart(2, "0")}`, sort_order: i }));
+    const list = announcementsForDashboard(many, [], "patient", NOW);
+    expect(list).toHaveLength(ANNOUNCEMENT_INBOX_MAX);
+    // The banner keeps its carousel's worth; the bell lists more.
+    expect(bannerAnnouncements(list)).toHaveLength(ANNOUNCEMENT_MAX_LIVE_PER_AUDIENCE);
   });
 
   it("resolves the button for the one role looking, and drops an unsafe picture", () => {
@@ -300,5 +311,106 @@ describe("times and pictures", () => {
   it("stores a picture under the draft's own folder, named for its slot and type", () => {
     expect(announcementImagePath("abc12345", "banner", "image/png")).toBe("announcements/abc12345/banner.png");
     expect(announcementImagePath("abc12345", "popup", "image/jpeg")).toBe("announcements/abc12345/popup.jpg");
+  });
+});
+
+describe("notifications", () => {
+  const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+
+  it("shows a notice sent to named people only to them -- and to nobody when the list could not be read", () => {
+    const rows = [row({ id: "all" }), row({ id: A, recipient_mode: "people" })];
+    expect(announcementsForDashboard(rows, [], "patient", NOW, new Set([A])).map((a) => a.id).sort()).toEqual([A, "all"].sort());
+    expect(announcementsForDashboard(rows, [], "patient", NOW, new Set()).map((a) => a.id)).toEqual(["all"]);
+    expect(announcementsForDashboard(rows, [], "patient", NOW, null).map((a) => a.id)).toEqual(["all"]);
+    // Named, but for another dashboard: still not on this one.
+    expect(
+      announcementsForDashboard([row({ id: A, recipient_mode: "people", audiences: ["therapist"] })], [], "patient", NOW, new Set([A]))
+    ).toEqual([]);
+  });
+
+  it("counts a notice as read once opened, shown as a pop-up, or dismissed", () => {
+    const rows = ["a", "b", "c", "d"].map((id) => row({ id, dismissible: false }));
+    const list = announcementsForDashboard(
+      rows,
+      [
+        { announcement_id: "b", dismissed_at: null, popup_seen_at: null, read_at: new Date(NOW).toISOString() },
+        { announcement_id: "c", dismissed_at: null, popup_seen_at: new Date(NOW).toISOString() },
+        { announcement_id: "d", dismissed_at: new Date(NOW).toISOString(), popup_seen_at: null },
+      ],
+      "patient",
+      NOW
+    );
+    expect(list.map((a) => [a.id, a.read])).toEqual([
+      ["a", false],
+      ["b", true],
+      ["c", true],
+      ["d", true],
+    ]);
+    expect(unreadCount(list)).toBe(1);
+  });
+
+  it("draws the Home banner only when asked -- an old row keeps the banner it had", () => {
+    const list = announcementsForDashboard(
+      [row({ id: "on", show_banner: true }), row({ id: "off", show_banner: false }), row({ id: "old" })],
+      [],
+      "patient",
+      NOW
+    );
+    expect(bannerAnnouncements(list).map((a) => a.id).sort()).toEqual(["old", "on"]);
+  });
+
+  it("names who else it went to, in the reader's words", () => {
+    expect(scopeLabelFor({ audiences: ["patient"], recipient_mode: "people" }, "patient")).toBe("Only you");
+    expect(scopeLabelFor({ audiences: ["patient", "therapist", "hospital"] }, "hospital")).toBe("Everyone");
+    expect(scopeLabelFor({ audiences: ["patient", "therapist"] }, "therapist")).toBe("All therapists");
+    expect(scopeLabelFor({ audiences: ["hospital"] }, "hospital")).toBe("All hospital partners");
+  });
+
+  it("prints a badge and an age the way a person reads them", () => {
+    expect(badgeLabel(0)).toBe("0");
+    expect(badgeLabel(7)).toBe("7");
+    expect(badgeLabel(140)).toBe("99+");
+    const date = () => "3 Nov 2026";
+    expect(describeAge(new Date(NOW - 20_000).toISOString(), NOW, date)).toBe("Just now");
+    expect(describeAge(new Date(NOW - 5 * 60_000).toISOString(), NOW, date)).toBe("5 minutes ago");
+    // NOW is 11:30 AM in the clinic; 2 hours earlier is the same clinic day.
+    expect(describeAge(new Date(NOW - 2 * hour).toISOString(), NOW, date)).toBe("2 hours ago");
+    expect(describeAge(new Date(NOW - 13 * hour).toISOString(), NOW, date)).toBe("Yesterday");
+    expect(describeAge(new Date(NOW - 3 * 24 * hour).toISOString(), NOW, date)).toBe("3 days ago");
+    expect(describeAge(new Date(NOW - 9 * 24 * hour).toISOString(), NOW, date)).toBe("3 Nov 2026");
+  });
+
+  it("takes named people as ids only, checked and de-duplicated", () => {
+    expect(readRecipientIds([A, A.toUpperCase()])).toEqual({ ok: true, ids: [A] });
+    expect(readRecipientIds([]).ok).toBe(false);
+    expect(readRecipientIds("everyone").ok).toBe(false);
+    expect(readRecipientIds(["not-an-id"]).ok).toBe(false);
+    const tooMany = Array.from({ length: ANNOUNCEMENT_MAX_RECIPIENTS + 1 }, (_, i) =>
+      `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`
+    );
+    expect(readRecipientIds(tooMany).ok).toBe(false);
+  });
+
+  it("does not pop up one already read from the bell", () => {
+    const [a] = announcementsForDashboard(
+      [row({ auto_open: true })],
+      [{ announcement_id: "a1", dismissed_at: null, popup_seen_at: null, read_at: new Date(NOW).toISOString() }],
+      "patient",
+      NOW
+    );
+    expect(a.autoOpen).toBe(false);
+  });
+
+  it("parses the delivery, the banner choice and the recipient mode", () => {
+    const out = parseAnnouncementInput(
+      { title: "Clinic closed", audiences: ["patient"], durationMinutes: 60, showBanner: true, recipientMode: "people" },
+      NOW
+    );
+    expect(out.ok && out.value.show_banner).toBe(true);
+    expect(out.ok && out.value.recipient_mode).toBe("people");
+    const plain = parseAnnouncementInput({ title: "Clinic closed", audiences: ["patient"], durationMinutes: 60 }, NOW);
+    expect(plain.ok && [plain.value.show_banner, plain.value.recipient_mode]).toEqual([false, "roles"]);
+    const nobody = parseAnnouncementInput({ title: "Hi", audiences: [], durationMinutes: 60, recipientMode: "people" }, NOW);
+    expect(nobody).toEqual({ ok: false, error: "Choose at least one person to send it to." });
   });
 });
