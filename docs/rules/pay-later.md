@@ -10,6 +10,39 @@ A trusted patient treated first and settling afterwards: the grant, the booking 
 
 ---
 
+- **The patient sees a pay-later booking before it happens -- listed, never
+  owed.** `PayLaterWidget` (Overview and Payments) carries **Coming up on pay
+  later**: every session on terms that is `requested` or `confirmed` and not
+  paid, soonest first, with the price frozen at booking and either *Waiting
+  for the clinic to approve pay later* (`pay_later_approval = 'pending'`) or
+  *Nothing to pay yet - added once it has happened*
+  (`upcomingPayLaterSessions`, `src/lib/patientBalances.ts`). It is never in
+  `owedPaise`: nothing is owed until the work is done. Before it, a patient who
+  had just booked on terms found nothing about it on Payments until a
+  therapist completed the session, and a tester reported pay-later "pending
+  payments" as not shown. The approval is an isolated read in
+  `loadPatientPayLater`, so a database without the column loses only that
+  wording. Guard: `e2e/pay-later.spec.ts` PL-UI-003.
+- **The feed tells a delivered, owed session apart from an upcoming one.**
+  `buildPatientFeed` takes `owedPayLaterIds` (the widget's open sessions): a
+  completed session on terms that is owed reads *Added to what you owe* and
+  links to Payments (still never `needsYou`); a written-off one, or any when
+  that read failed, gets no payment item; a booking waiting for approval gets
+  only its approval item. It used to say *Nothing to pay up front ... added to
+  what you owe once it has happened* about all of them -- under the widget
+  saying what they owe. Guard: `dashboardFeed.test.ts`, PL-UI-005.
+- **"Confirmed" is not "received" for an online settlement.** The widget's
+  **Pay now** writes its `pay_later_payments` row `confirmed` before the
+  Razorpay sheet opens (the CHECK refuses a pending online row); the capture
+  adds `razorpay_payment_id`. A sheet closed without paying left that row
+  behind, and it printed as a *Payment received* receipt the patient never
+  paid, counted in admin Money in and on the patient page, and unbalanced the
+  settlement reconciliation. Every reader of received money now asks
+  `isReceivedSettlement` (`src/lib/payLaterSettlement.ts`) or, in a query,
+  `.or(RECEIVED_SETTLEMENT_OR)`: confirmed, and online only with a gateway
+  payment id. The allocator was never affected -- such a row's
+  `unallocated_paise` is 0.
+
 - **A payment less than one rupee short still closes a delivered session --
   the paise are forgiven and recorded (owner's decision).** A pay-later
   balance is settled by hand in whole rupees, so a session due Rs 1,059.18
@@ -61,8 +94,14 @@ A trusted patient treated first and settling afterwards: the grant, the booking 
   `readPayLaterApprovalRequired`, which answers **true** when it cannot
   read). `/api/appointments/confirm-pay-later` books with
   `confirmPayLaterAppointment({ holdForApproval })` -- no auto-assign, no
-  confirmation -- and then marks `pay_later_approval = 'pending'` in its own
-  best-effort write. `confirmsOnAssign` refuses to confirm a pending or
+  confirmation -- and writes `pay_later_approval = 'pending'` **inside the
+  same claim** that puts the booking on terms. It used to be a best-effort
+  second write, and a failure there left a booking on terms with null
+  approval, which `confirmsOnAssign` reads as "booked before approval
+  existed" -- so an ordinary assign confirmed credit nobody approved. A
+  second call for a booking already on terms (double tap, retry) answers
+  with what is there rather than claiming again, which would have written
+  `pending` back over an approval. `confirmsOnAssign` refuses to confirm a pending or
   declined row, both assign routes read the approval
   (`readPayLaterApproval`), and `awaitsPayLaterApproval` is admin Home's
   **Pay-later bookings to approve** queue (and keeps the row out of

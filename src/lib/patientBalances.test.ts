@@ -11,6 +11,7 @@ import {
   computeClinicReceivable,
   oldestOwedAgeDays,
   unclosedPayLaterSessions,
+  upcomingPayLaterSessions,
   type PayLaterAppointment,
   type PayLaterPaymentRow,
 } from "./patientBalances";
@@ -393,5 +394,48 @@ describe("isAgedBalance", () => {
   it("moves with the clinic's own number", () => {
     expect(isAgedBalance(10, { days: 7, enabled: true })).toBe(true);
     expect(isAgedBalance(10, { days: 30, enabled: true })).toBe(false);
+  });
+});
+
+describe("upcomingPayLaterSessions", () => {
+  const row = (over: Record<string, unknown>) => ({
+    id: "a",
+    status: "confirmed",
+    payment_status: "unpaid",
+    payment_terms: "pay_later",
+    slot_time: "2026-12-10T10:00:00Z",
+    amount_due_paise: 49900,
+    ...over,
+  });
+
+  it("lists booked, undelivered sessions on terms, soonest first", () => {
+    const out = upcomingPayLaterSessions([
+      row({ id: "later", slot_time: "2026-12-20T10:00:00Z" }),
+      row({ id: "sooner", slot_time: "2026-12-05T10:00:00Z", status: "requested", pay_later_approval: "approved" }),
+    ]);
+    expect(out.map((s) => s.id)).toEqual(["sooner", "later"]);
+    expect(out.every((s) => s.stage === "booked")).toBe(true);
+  });
+
+  it("names a booking still waiting for the clinic's approval", () => {
+    const [s] = upcomingPayLaterSessions([row({ status: "requested", pay_later_approval: "pending" })]);
+    expect(s.stage).toBe("awaiting_approval");
+  });
+
+  it("leaves out delivered, cancelled, paid and prepaid sessions", () => {
+    expect(
+      upcomingPayLaterSessions([
+        row({ id: "1", status: "completed" }),
+        row({ id: "2", status: "cancelled" }),
+        row({ id: "3", payment_status: "paid" }),
+        row({ id: "4", payment_terms: "prepaid" }),
+      ])
+    ).toEqual([]);
+  });
+
+  it("is never part of what is owed", () => {
+    const rows = [row({ patient_id: "p" })] as unknown as PayLaterAppointment[];
+    expect(computePatientBalance("p", rows).owedPaise).toBe(0);
+    expect(upcomingPayLaterSessions(rows as never)).toHaveLength(1);
   });
 });

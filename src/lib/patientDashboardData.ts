@@ -37,6 +37,7 @@ import { readInviteSettings } from "@/lib/acquisitionSettings";
 import { ensureInviteCode, readInviteSummary } from "@/lib/inviteRewardsServer";
 import type { InviteSettings } from "@/lib/inviteRewards";
 import { loadPatientPayLater } from "@/lib/payLaterSettlementServer";
+import type { UpcomingPayLaterSession } from "@/lib/patientBalances";
 import type { ReceiptSettlement } from "@/lib/receipts";
 import { loadConditionCovers } from "@/lib/catalogImageServer";
 import { programmeDisplay, type ProgrammeDisplay } from "@/lib/programmeDisplay";
@@ -1066,7 +1067,11 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
     }
   }
 
+  // Started early above; awaited here so the feed can tell a delivered
+  // pay-later session that is owed from one settled or written off.
+  const payLaterForFeed = needFeed && payLaterEarly ? await payLaterEarly : null;
   const patientFeed = buildPatientFeed({
+    owedPayLaterIds: payLaterForFeed ? new Set(payLaterForFeed.sessions.map((s) => s.id)) : null,
     appointments: appointments.map((a) => ({
       id: a.id,
       slot_time: a.slot_time,
@@ -1286,6 +1291,7 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
     lastRejection: { amount_paise: number; rejection_reason: string | null; confirmed_at: string | null } | null;
     settlements: ReceiptSettlement[];
     settledBy: Record<string, string>;
+    upcoming: UpcomingPayLaterSession[];
   } | null = null;
   if (needFeed || needReceipts) {
     payLater = await (payLaterEarly as NonNullable<typeof payLaterEarly>);

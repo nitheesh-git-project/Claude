@@ -14,6 +14,7 @@ import {
   type SettlementMethod,
 } from "@/lib/payLaterSettlement";
 import { formatRupees } from "@/lib/formatMoney";
+import type { UpcomingPayLaterSession } from "@/lib/patientBalances";
 
 function formatInr(paise: number) {
   return `₹${formatRupees(paise)}`;
@@ -49,8 +50,14 @@ type OwedSession = {
 //      reason, because "not confirmed" says the claim is gone and only the
 //      reason says what to do next.
 //
-// Absent entirely when nothing is owed. A card reading ₹0 is a card telling
-// somebody about a thing that is not happening.
+// And beside them, never inside the total: **coming up** -- sessions booked on
+// terms and not yet delivered, each with the price agreed and whether the
+// clinic has approved it yet. Nothing is owed for these until they happen,
+// but a patient who had just booked on terms used to find nothing about it on
+// this screen at all and read the arrangement as missing.
+//
+// Absent entirely when nothing is owed, checked or coming up. A card reading
+// ₹0 is a card telling somebody about a thing that is not happening.
 export default function PayLaterWidget({
   owedPaise,
   sessions,
@@ -58,7 +65,10 @@ export default function PayLaterWidget({
   pendingDeclaration,
   lastRejection,
   razorpayKeyId,
+  upcoming = [],
 }: {
+  /** Booked on terms, not yet delivered. Listed, never added to the total. */
+  upcoming?: UpcomingPayLaterSession[];
   owedPaise: number;
   sessions: OwedSession[];
   /** Money the clinic has received that does not yet cover a whole session.
@@ -86,7 +96,8 @@ export default function PayLaterWidget({
   const router = useRouter();
   const { show } = useToast();
 
-  if (owedPaise <= 0 && !pendingDeclaration && !lastRejection) return null;
+  const hasSettling = owedPaise > 0 || !!pendingDeclaration || !!lastRejection;
+  if (!hasSettling && upcoming.length === 0) return null;
 
   async function payNow() {
     // A synchronous ref: a `disabled` attribute lands a render too late to
@@ -169,7 +180,15 @@ export default function PayLaterWidget({
   }
 
   return (
-    <div className="mb-6 rounded-2xl border border-teal-200 bg-teal-50 p-5">
+    <div className="mb-6 rounded-2xl border border-teal-200 bg-teal-50 p-5" data-testid="pay-later-widget">
+      {!hasSettling && (
+        <>
+          <p className="text-sm font-semibold uppercase tracking-wide text-teal-800">Pay later</p>
+          <p className="mt-1 text-sm text-slate-600">
+            Nothing to pay yet. Each session is added to what you owe once it has happened.
+          </p>
+        </>
+      )}
       {owedPaise > 0 && (
         <>
           <p className="text-sm font-semibold uppercase tracking-wide text-teal-800">
@@ -216,7 +235,35 @@ export default function PayLaterWidget({
         </ul>
       )}
 
-      {pendingDeclaration ? (
+      {upcoming.length > 0 && (
+        <div className="mt-3 border-t border-teal-200 pt-3" data-testid="pay-later-upcoming">
+          <p className="text-[13px] font-semibold text-teal-900">
+            {`Coming up on pay later (${upcoming.length})`}
+          </p>
+          <ul className="mt-1 space-y-1">
+            {upcoming.map((s) => (
+              <li key={s.id} className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
+                <span className="text-slate-700">
+                  {s.concern ?? "Session"}
+                  {s.slot_time ? ` - ${formatSlotTime(s.slot_time, s.timezone)}` : ""}
+                  <span className="block text-[13px] text-slate-500">
+                    {s.stage === "awaiting_approval"
+                      ? "Waiting for the clinic to approve pay later"
+                      : "Nothing to pay yet - added once it has happened"}
+                  </span>
+                </span>
+                {/* The price agreed at booking, the figure it will be added
+                    at. Shown, not owed. */}
+                {s.amount_due_paise !== null && (
+                  <span className="shrink-0 text-slate-600">{formatInr(Math.max(0, s.amount_due_paise))}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {!hasSettling ? null : pendingDeclaration ? (
         // State 2. Informational, never a to-do: there is nothing for them to
         // do, and the figure above has deliberately not moved.
         <p className="mt-4 rounded-xl bg-white p-3 text-sm text-slate-700">

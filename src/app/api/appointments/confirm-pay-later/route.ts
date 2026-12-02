@@ -92,7 +92,7 @@ export async function POST(request: NextRequest) {
   const { data: appointment } = await supabase
     .from("appointments")
     .select(
-      "id, patient_id, payment_status, category_id, therapist_id, status, slot_time, duration_minutes, timezone, visit_mode, travel_fee_paise, preferred_therapist_id, package_purchase_id"
+      "id, patient_id, payment_status, payment_terms, pay_later_approval, amount_due_paise, category_id, therapist_id, status, slot_time, duration_minutes, timezone, visit_mode, travel_fee_paise, preferred_therapist_id, package_purchase_id"
     )
     .eq("id", appointmentId)
     .eq("patient_id", user.id)
@@ -104,6 +104,18 @@ export async function POST(request: NextRequest) {
   if (appointment.payment_status === "paid") {
     // Already settled, or a double tap on a screen they already finished.
     return NextResponse.json({ success: true, alreadyConfirmed: true });
+  }
+  // Already booked on terms: a double tap, or a retry after a dropped
+  // response. Running the claim again would re-quote the price and write
+  // `pay_later_approval = 'pending'` over a booking an admin may already
+  // have approved, so it answers with what is already there instead.
+  if (appointment.payment_terms === "pay_later" && appointment.status !== "cancelled") {
+    return NextResponse.json({
+      success: true,
+      alreadyConfirmed: true,
+      awaitingApproval: appointment.pay_later_approval === "pending",
+      amountDuePaise: appointment.amount_due_paise ?? null,
+    });
   }
 
   const admin = createAdminClient();
@@ -229,18 +241,11 @@ export async function POST(request: NextRequest) {
   // booking.
   await recordPricingSnapshot(admin, appointmentId, quote);
 
-  // Marked for the approval queue in its own write, after the claim, for the
-  // same reason: the column is newer than this route. Should it fail, the
-  // booking is still held -- unassigned and `requested` -- in front of an
-  // admin, just without the label.
-  if (holdForApproval) {
-    const { error: markError } = await admin
-      .from("appointments")
-      .update({ pay_later_approval: "pending" })
-      .eq("id", appointmentId)
-      .eq("payment_terms", "pay_later");
-    if (markError) console.error("confirm-pay-later: could not mark for approval", appointmentId, markError.message);
-  }
+  // `pay_later_approval = 'pending'` is written inside the claim above
+  // (confirmPayLaterAppointment). It used to be its own best-effort write
+  // here, and a failure left the booking on terms with no approval gate:
+  // `confirmsOnAssign` reads null as "booked before approval existed" and an
+  // ordinary assign confirmed it.
 
   // `settleInvitesOnCapture` is deliberately NOT called. An inviter's reward
   // is earned when their friend's first session is **paid for**, and nothing
