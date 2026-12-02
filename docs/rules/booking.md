@@ -626,3 +626,28 @@ Lead time, the whole-hour rule, the one month grid, the service picker, and aski
   Meet invite; the success message still waits for the invite outcome.
 - The activity log credits a clinic-made booking to the admin who made it
   (`bookedByAdminMap`), never to the patient.
+
+- **A booking stores a real timezone, or the clinic's.** The patient's create,
+  the patient's reschedule and the admin's create-booking used to store
+  whatever `timezone` the request carried, at any length. Every reader already
+  fell back to the clinic's zone on an unknown name (`formatSlotTime`, the
+  Calendar sync), so nothing displayed wrong, but the row kept the junk. They
+  now store `requestTimeZoneOr(body.timezone, fallback)`
+  (`src/lib/timeZone.ts`): a real IANA name up to 64 characters, else the
+  clinic's zone (a reschedule keeps the booking's own). The whole-hour check
+  reads the same value the row stores. `e2e/video-session-edge-cases.spec.ts`
+  VS-003.
+
+- **Cancel checks the session's state before its cut-off.** A session already
+  completed or cancelled reached the cut-off check first and was told it
+  "starts too soon to cancel online", which is true of its start time and the
+  wrong reason. `/api/appointments/cancel` now answers "Only upcoming sessions
+  can be cancelled." (400) first, the same words `cancelAppointmentAndRefund`
+  uses. VS-005.
+
+- **Booking has no forward limit, on purpose.** A patient may book or move a
+  session as far ahead as they like (`BookingCalendar` says so); the server
+  enforces the lead time, the whole hour and an open roster hour, not a
+  horizon. Edge-case testing confirmed a move to 2099 is accepted. If a
+  horizon is ever wanted it is an admin setting read in the pickers and in
+  create, reschedule and check-slot together.

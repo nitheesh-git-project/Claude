@@ -5,6 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getAdminContext } from "@/lib/supabase/requireAdmin";
 import { scopeCanManage } from "@/lib/adminScope";
 import { parseJsonBody } from "@/lib/parseJsonBody";
+import { optionalBoolean } from "@/lib/requestFields";
 import { isProfileActiveAndApproved, profileCheckUnavailable } from "@/lib/supabase/requireActiveProfile";
 import {
   completionOpensAtMs,
@@ -63,10 +64,18 @@ export async function POST(request: NextRequest) {
     noShow?: boolean;
   }>(request);
   if (parseError) return parseError;
-  const { appointmentId, noShow } = body;
+  const { appointmentId } = body;
   if (!appointmentId) {
     return NextResponse.json({ error: "Missing appointmentId" }, { status: 400 });
   }
+  // A real yes or no. This was read with `!!`, so the text "false" -- or any
+  // other truthy value a client sent -- recorded the patient as a no-show,
+  // which decides what the therapist is paid and what the patient is told.
+  const noShowFlag = optionalBoolean(body.noShow);
+  if (noShowFlag === null) {
+    return NextResponse.json({ error: "Say whether the patient was a no-show with true or false." }, { status: 400 });
+  }
+  const noShow = noShowFlag === true;
 
 
   const admin = createAdminClient();

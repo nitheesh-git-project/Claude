@@ -427,3 +427,10 @@ therapist is actually owed something.
   clock still steers it - and refuses an end date before today, for the
   therapist's route and the admin's alike. A leave ending today, or one that
   started in the past with no end, is still taken. `e2e/getting-in-edge-cases.spec.ts` GI-006.
+
+- **No-show is a real true or false.** `/api/appointments/complete-session`
+  read `noShow` with `!!`, so the text "false" (or 1, or an object) recorded
+  the patient as a no-show - which decides what the therapist is paid and what
+  the patient is told. It now reads `optionalBoolean(body.noShow)` and answers
+  anything else with 400; a missing flag is still an ordinary Done.
+  `e2e/video-session-edge-cases.spec.ts` VS-004.

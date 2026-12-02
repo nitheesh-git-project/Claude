@@ -18,7 +18,12 @@ import {
 } from "./helpers";
 
 const SCHEDULE_CATEGORY_TITLE = "QA Scheduling Condition";
-const SCHEDULE_PACKAGE_TITLE = "QA Scheduling Programme";
+// Its own title, not the "QA Scheduling Programme" that
+// programme-scheduling-timezone.spec.ts and layout-states.spec.ts find-or-
+// create under the same condition with no gap or weekly cap. Sharing it meant
+// whichever spec ran first on a database decided this one's rules, so SCH-002
+// passed only when the specs ran on separate stacks.
+const SCHEDULE_PACKAGE_TITLE = "QA Scheduling Programme (48h gap, 2 a week)";
 
 test.describe("Booking the sessions a patient paid for", () => {
   let admin: SupabaseClient;

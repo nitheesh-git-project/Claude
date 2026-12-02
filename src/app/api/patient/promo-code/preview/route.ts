@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseJsonBody } from "@/lib/parseJsonBody";
+import { firstNonTextField, UNREADABLE_REQUEST_ERROR } from "@/lib/requestFields";
 import { isProfileActive, isPatientProfile, profileCheckUnavailable } from "@/lib/supabase/requireActiveProfile";
 import { readAppointmentServicePrice } from "@/lib/appointmentPriceServer";
 import { pricingForRequest } from "@/lib/countryPricingServer";
@@ -74,6 +75,10 @@ export async function POST(request: NextRequest) {
     code?: string;
   }>(request);
   if (parseError) return parseError;
+  // Text where text is read: a number here reached `.trim()` and answered 500.
+  if (firstNonTextField(body, ["appointmentId", "categoryId", "code"])) {
+    return NextResponse.json({ error: UNREADABLE_REQUEST_ERROR }, { status: 400 });
+  }
 
   // Either an existing booking or the category the wizard is about to book.
   // Both are needed: the wizard has no appointment yet at the point a

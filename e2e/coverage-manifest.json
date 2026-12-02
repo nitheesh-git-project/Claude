@@ -2037,6 +2037,24 @@
       "integration": "local",
       "destructive": false
     },
+    "video-session-edge-cases.spec.ts": {
+      "runner": "integrity",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/ops-security.md",
+        "docs/rules/booking.md",
+        "docs/rules/roster.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
     "session-prep.spec.ts": {
       "runner": "patient",
       "levels": [
@@ -5494,6 +5512,32 @@
           ],
           "level": "api"
         }
+      ]
+    },
+    {
+      "id": "integrity.video-session-edge-cases",
+      "runner": "integrity",
+      "title": "The video session flow at its edges: booking, payment, cancel and complete routes answer wrong-type fields and malformed ids with 400, a booking stores a real timezone, no-show takes a real true or false, and cancelling a held session says why",
+      "required": true,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "video-session-edge-cases.spec.ts",
+          "tests": [
+            "VS-001",
+            "VS-002",
+            "VS-003",
+            "VS-004",
+            "VS-005",
+            "VS-006"
+          ],
+          "level": "api"
+        }
+      ],
+      "rules": [
+        "docs/rules/ops-security.md",
+        "docs/rules/booking.md",
+        "docs/rules/roster.md"
       ]
     },
     {

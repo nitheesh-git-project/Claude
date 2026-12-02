@@ -140,6 +140,7 @@
       "service-picker.spec.ts": 38,
       "session-assignment.spec.ts": 12,
       "getting-in-edge-cases.spec.ts": 16,
+      "video-session-edge-cases.spec.ts": 15,
       "care-plan-fast-track.spec.ts": 20,
       "session-change-requests.spec.ts": 26,
       "session-completed-cutoff.spec.ts": 38,

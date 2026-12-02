@@ -6,7 +6,9 @@ import { isProfileActiveAndApproved, profileCheckUnavailable } from "@/lib/supab
 import { parseAdminSettings, SITE_SETTINGS_SELECT } from "@/lib/adminSettings";
 import { serverNowMs } from "@/lib/debugClock";
 import { patientRescheduleBlock } from "@/lib/patientReschedule";
-import { isWholeHourSlot, leadTimeMsFromHours, NOT_WHOLE_HOUR_ERROR } from "@/lib/bookingSlots";
+import { CLINIC_TIMEZONE, isWholeHourSlot, leadTimeMsFromHours, NOT_WHOLE_HOUR_ERROR } from "@/lib/bookingSlots";
+import { requestTimeZoneOr } from "@/lib/timeZone";
+import { isUuid } from "@/lib/uuid";
 import { readOpenSlotStarts, readTravelBufferMinutes } from "@/lib/openHoursServer";
 import { readUnassignedRescueHours } from "@/lib/rescueHoursServer";
 import { unassignedRescueState } from "@/lib/sessionPatientActions";
@@ -53,6 +55,11 @@ export async function POST(request: NextRequest) {
   const slotMs = typeof body.slotTime === "string" ? Date.parse(body.slotTime) : NaN;
   if (!appointmentId || !Number.isFinite(slotMs)) {
     return NextResponse.json({ error: "Pick a new date and time." }, { status: 400 });
+  }
+  // A malformed id made the read below fail, and the patient was told "we
+  // couldn't load this session, try again" -- for a request no retry fixes.
+  if (!isUuid(appointmentId)) {
+    return NextResponse.json({ error: "That isn't a session we can find." }, { status: 400 });
   }
 
   const standing = await isProfileActiveAndApproved(user.id);
@@ -114,8 +121,8 @@ export async function POST(request: NextRequest) {
   });
   if (blocked) return NextResponse.json({ error: blocked, code: "reschedule_not_allowed" }, { status: 409 });
 
-  const timezone =
-    typeof body.timezone === "string" && body.timezone.trim() ? body.timezone.trim() : appointment.timezone;
+  // A real zone the request named, else the one the booking already has.
+  const timezone = requestTimeZoneOr(body.timezone, appointment.timezone || CLINIC_TIMEZONE);
   const newSlotIso = new Date(slotMs).toISOString();
   if (appointment.slot_time && Date.parse(appointment.slot_time) === slotMs) {
     return NextResponse.json({ error: "That's the time this session already has." }, { status: 400 });
