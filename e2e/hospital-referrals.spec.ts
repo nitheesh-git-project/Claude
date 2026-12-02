@@ -9,7 +9,7 @@
 //
 // Fixtures are marked by patient name and deleted before and after.
 import { test, expect } from "@playwright/test";
-import { BASE, QA_EMAILS, adminClient, browserCookiesFor, clinicSlot, cookieHeaderFor, profileIdFor } from "./helpers";
+import { BASE, QA_EMAILS, adminClient, browserCookiesFor, clinicSlot, cookieHeaderFor, profileIdFor, waitForSplashToClear } from "./helpers";
 
 const db = adminClient();
 const MARKER = "E2E Referral Rule";
@@ -213,7 +213,10 @@ test("REF-006: sending the link stamps when it went out, by trigger", async () =
 });
 
 test("REF-007: a link unused for days is said to the partner and queued for the clinic", async ({ browser }) => {
+  // Two dashboards, the admin's the heaviest page in the app to compile.
+  test.setTimeout(180_000);
   const hospitalId = await profileIdFor(db, QA_EMAILS.hospital);
+  const therapistId = await profileIdFor(db, QA_EMAILS.therapistA);
   const name = `${MARKER} unused link`;
   const { data: row } = await db
     .from("patient_referrals")
@@ -227,7 +230,17 @@ test("REF-007: a link unused for days is said to the partner and queued for the 
     })
     .select("id")
     .single();
-  await db.from("patient_referrals").update({ status: "invite_sent" }).eq("id", row!.id);
+  // As the clinic's own send leaves it: a therapist and a time on it, and a
+  // token for the link (claim_therapist_referral_slot sets all three).
+  await db
+    .from("patient_referrals")
+    .update({
+      status: "invite_sent",
+      assigned_therapist_id: therapistId,
+      assigned_slot_time: new Date(Date.now() + 9 * 24 * 3_600_000).toISOString(),
+      invite_token: crypto.randomUUID(),
+    })
+    .eq("id", row!.id);
   await db
     .from("patient_referrals")
     .update({ invite_sent_at: new Date(Date.now() - 5 * 24 * 3_600_000).toISOString() })
@@ -238,6 +251,7 @@ test("REF-007: a link unused for days is said to the partner and queued for the 
     await partner.addCookies(await browserCookiesFor(QA_EMAILS.hospital));
     const page = await partner.newPage();
     await page.goto(`${BASE}/hospital/dashboard/referrals`);
+    await waitForSplashToClear(page);
     const note = page.locator("tr, li").filter({ hasText: name }).first().getByTestId("referral-link-age");
     await expect(note).toContainText("Registration link sent 5 days ago", { timeout: 60_000 });
     await expect(note).toContainText("the clinic will follow up");
@@ -250,6 +264,7 @@ test("REF-007: a link unused for days is said to the partner and queued for the 
     await clinic.addCookies(await browserCookiesFor(QA_EMAILS.admin));
     const page = await clinic.newPage();
     await page.goto(`${BASE}/admin/dashboard?section=people&tab=partners&view=link_unused`);
+    await waitForSplashToClear(page);
     const card = page.locator("li").filter({ hasText: name }).filter({ visible: true }).first();
     await expect(card.getByTestId("admin-referral-link-age")).toContainText("Link sent 5 days ago and not used", {
       timeout: 60_000,
