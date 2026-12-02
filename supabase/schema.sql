@@ -21861,3 +21861,73 @@ begin
   end loop;
 end $$;
 
+
+-- ---------------------------------------------------------------------------
+-- A home visit's "Ask for a new time" (src/lib/homeVisitTimeRequest.ts).
+--
+-- A patient cannot move a home visit themselves (the clinic plans the
+-- therapist's travel), so the card used to say "message us" and stop. Now
+-- they send one to three preferred times and a note; the visit appears in
+-- the admin's queue ("Home visits asking for a new time") until somebody
+-- either moves it or replies.
+--
+-- Held on the appointment, not in a table of its own: there is at most one
+-- open request per visit, it is written only by the service role through
+-- /api/appointments/home-visit-time-request and
+-- /api/admin/home-visit-time-request/reply (authenticated has no UPDATE on
+-- appointments), and its history is the activity log both routes write.
+--
+-- Moving the visit answers the request, whichever route moves it -- the
+-- admin's booking editor, a reassignment, the no-therapist rescue -- so the
+-- trigger below clears it on any change of slot_time rather than trusting
+-- every route to remember. A reply is the other answer: it closes the
+-- request with a sentence the patient reads (ten characters at least, the
+-- same floor as every decision here that takes something away).
+-- ---------------------------------------------------------------------------
+alter table appointments add column if not exists home_visit_time_request_slots timestamptz[];
+alter table appointments add column if not exists home_visit_time_request_note text;
+alter table appointments add column if not exists home_visit_time_requested_at timestamptz;
+alter table appointments add column if not exists home_visit_time_request_reply text;
+alter table appointments add column if not exists home_visit_time_request_replied_at timestamptz;
+
+alter table appointments drop constraint if exists appointments_home_visit_time_request_shape;
+alter table appointments add constraint appointments_home_visit_time_request_shape
+  check (
+    (home_visit_time_request_slots is null and home_visit_time_requested_at is null)
+    or (
+      home_visit_time_request_slots is not null
+      and home_visit_time_requested_at is not null
+      and cardinality(home_visit_time_request_slots) between 1 and 3
+    )
+  );
+alter table appointments drop constraint if exists appointments_home_visit_time_request_note_len;
+alter table appointments add constraint appointments_home_visit_time_request_note_len
+  check (home_visit_time_request_note is null or char_length(home_visit_time_request_note) <= 500);
+alter table appointments drop constraint if exists appointments_home_visit_time_request_reply_len;
+alter table appointments add constraint appointments_home_visit_time_request_reply_len
+  check (
+    home_visit_time_request_reply is null
+    or char_length(btrim(home_visit_time_request_reply)) between 10 and 500
+  );
+
+create or replace function public.clear_home_visit_time_request_on_move()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if new.slot_time is distinct from old.slot_time then
+    new.home_visit_time_request_slots := null;
+    new.home_visit_time_request_note := null;
+    new.home_visit_time_requested_at := null;
+    new.home_visit_time_request_reply := null;
+    new.home_visit_time_request_replied_at := null;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_clear_home_visit_time_request_on_move on appointments;
+create trigger trg_clear_home_visit_time_request_on_move
+  before update of slot_time on appointments
+  for each row execute function public.clear_home_visit_time_request_on_move();

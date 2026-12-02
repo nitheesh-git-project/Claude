@@ -139,6 +139,7 @@
       "section-nav.spec.ts": 25,
       "service-picker.spec.ts": 38,
       "session-assignment.spec.ts": 12,
+      "session-change-requests.spec.ts": 26,
       "session-completed-cutoff.spec.ts": 38,
       "session-feedback.spec.ts": 11,
       "session-scheduling.spec.ts": 4,

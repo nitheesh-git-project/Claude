@@ -35,6 +35,7 @@ import { useConfirm } from "@/lib/useConfirm";
 import { usePrompt } from "@/lib/usePrompt";
 import {
   HomeVisitAddressEditor,
+  HomeVisitTimeRequestCard,
   HomeVisitAssignForm,
   type HomeVisitRow,
 } from "@/components/admin/HomeVisitVisitActions";
@@ -844,6 +845,9 @@ export default function SessionDetailDrawer({
             {homeVisit && (
               <div className="pt-3 border-t border-slate-100 space-y-2">
                 <p className="font-bold text-slate-700">Home visit</p>
+                {homeVisit.status !== "cancelled" && homeVisit.status !== "completed" && (
+                  <HomeVisitTimeRequestCard visit={homeVisit} canManage={canManageSessions} />
+                )}
                 <div className="rounded-lg bg-slate-50 p-3 space-y-1">
                   {(() => {
                     const address = visitAddressFromAppointment(homeVisit);
