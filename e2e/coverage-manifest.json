@@ -2087,6 +2087,21 @@
       "integration": "local",
       "destructive": false
     },
+    "care-plan-edge-cases.spec.ts": {
+      "runner": "integrity",
+      "levels": [
+        "api"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/programmes.md",
+        "docs/rules/ops-security.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
     "session-prep.spec.ts": {
       "runner": "patient",
       "levels": [
@@ -5613,6 +5628,26 @@
       ],
       "rules": [
         "docs/rules/clinical.md",
+        "docs/rules/ops-security.md"
+      ]
+    },
+    {
+      "id": "integrity.care-plan-edge-cases",
+      "runner": "integrity",
+      "title": "Care plans and programmes at their edges: the suggestion, review, checkout, credit and suggested-session routes answer a malformed id or a wrong-type field with 400, never 500",
+      "required": true,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "care-plan-edge-cases.spec.ts",
+          "tests": [
+            "CP-001"
+          ],
+          "level": "api"
+        }
+      ],
+      "rules": [
+        "docs/rules/programmes.md",
         "docs/rules/ops-security.md"
       ]
     },

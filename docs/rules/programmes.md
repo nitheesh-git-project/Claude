@@ -383,3 +383,15 @@ Consultation first, how a course of treatment is bought, the therapist lock, wha
   is beside the existing Copy link button. Every read of the column is
   isolated: unreadable costs the notes and the queue, never the list.
   `e2e/hospital-referrals.spec.ts` REF-006, REF-007.
+
+- **Care-plan and programme routes check ids and text before they read.**
+  Thirteen of them answered a malformed id or a wrong-type field with 500:
+  the therapist's submit and withdraw, the admin's author, edit-and-approve,
+  review, withdraw and reverse-credit, the patient's quote, order, decline
+  and suggestion answer, the therapist's withdraw-suggestion, and booking a
+  session with a programme credit. Each now checks `firstNonTextField` and
+  `isUuid` (`ops-security.md`) and answers 400; a programme booking also
+  stores a real timezone (`requestTimeZoneOr`). `e2e/care-plan-edge-cases.spec.ts`
+  CP-001. Declining a plan that is already answered, or not the patient's,
+  stays "success-shaped" with `alreadyAnswered: true` on purpose: there is
+  nothing for the patient to fix, and it reveals nothing about the plan.
