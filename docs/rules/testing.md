@@ -625,6 +625,13 @@ fixes. Count the kinds of fix, not the routes: one rule applied to nine routes
 
 **Tooling traps:**
 
+- **Run nothing heavy beside a local runner.** A full `npm run lint` started
+  while the admin runner ran ran the sandbox out of memory; the kernel killed
+  the runner's `next dev`, and 46 admin tests failed with
+  `net::ERR_CONNECTION_REFUSED`. A red where every failure is a refused
+  connection is a dead server, not a regression. Lint, type-check and build
+  before or after the runners, never during.
+
 - **Never run `prettier --write` on a file here.** The repo is not
   Prettier-formatted; it rewrote 300 lines of a spec to change 20.
 - **`next build` and `next dev` share `.next`.** Stop the dev server, build
