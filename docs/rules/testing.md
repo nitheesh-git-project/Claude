@@ -632,6 +632,9 @@ fixes. Count the kinds of fix, not the routes: one rule applied to nine routes
   connection is a dead server, not a regression. Lint, type-check and build
   before or after the runners, never during.
 
+- **Delete `e2e-artifacts/` before `npm run lint` after a local runner.**
+  It is gitignored but not lint-ignored, and a failed run leaves Playwright's
+  minified trace viewer in it, which fails `no-this-alias` three times.
 - **Never run `prettier --write` on a file here.** The repo is not
   Prettier-formatted; it rewrote 300 lines of a spec to change 20.
 - **`next build` and `next dev` share `.next`.** Stop the dev server, build

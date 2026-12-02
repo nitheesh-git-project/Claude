@@ -5,6 +5,8 @@ import { lookupServiceArea } from "@/lib/serviceAreaServer";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseJsonBody } from "@/lib/parseJsonBody";
+import { firstNonTextField, UNREADABLE_REQUEST_ERROR } from "@/lib/requestFields";
+import { requestTimeZoneOr } from "@/lib/timeZone";
 import { pricingForRequest } from "@/lib/countryPricingServer";
 import { HOME_VISIT_OUTSIDE_INDIA_ERROR } from "@/lib/countryPricing";
 import { normalizePincode, isValidPincodeShape } from "@/lib/homeVisitAreas";
@@ -19,7 +21,7 @@ import { bookHomeVisitSession } from "@/lib/bookHomeVisitSession";
 import type { HomeVisitAddressPayload } from "@/app/api/home-visit/create-order/route";
 import { mirrorEnsureEntitlement } from "@/lib/sessionCreditMirror";
 import { resolveHomeVisitSaleOnServer } from "@/lib/homeVisitRatesServer";
-import { isWholeHourSlot, NOT_WHOLE_HOUR_ERROR, resolveSlotInstant } from "@/lib/bookingSlots";
+import { CLINIC_TIMEZONE, isWholeHourSlot, NOT_WHOLE_HOUR_ERROR, resolveSlotInstant } from "@/lib/bookingSlots";
 
 const MAX_LINE_LENGTH = 300;
 const MAX_NOTES_LENGTH = 1000;
@@ -54,8 +56,15 @@ export async function POST(request: NextRequest) {
     concern?: string;
   }>(request);
   if (parseError) return parseError;
+  // Text where text is read, and ids shaped like ids: a number reached
+  // `.trim()`, and a malformed id made the read fail, each answering 500/503.
+  if (firstNonTextField(body, ["timezone", "notes", "concern", "categoryId", "packageId", "slotDateTime"])) {
+    return NextResponse.json({ error: UNREADABLE_REQUEST_ERROR }, { status: 400 });
+  }
 
-  const { categoryId, packageId, address, timezone, notes, concern } = body;
+  const { categoryId, packageId, address, notes, concern } = body;
+  // A real zone or the clinic's, for the whole-hour check and the stored row.
+  const timezone = requestTimeZoneOr(body.timezone, CLINIC_TIMEZONE);
   // A zone-less wall time is read in the booking's zone, never the server's.
   const slotDateTime = body.slotDateTime ? resolveSlotInstant(body.slotDateTime, timezone) ?? "invalid" : undefined;
   if (!categoryId && !packageId) {

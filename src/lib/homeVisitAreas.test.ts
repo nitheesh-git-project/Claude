@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import {
   normalizePincode,
+  parseTravelFeeInr,
+  MAX_TRAVEL_FEE_PAISE,
   isValidPincodeShape,
   findAreaForPincode,
   type ServiceArea,
@@ -72,5 +74,29 @@ describe("findAreaForPincode", () => {
   it("returns null rather than guessing for an unserviceable pincode", () => {
     expect(findAreaForPincode([area("560001")], "560002")).toBeNull();
     expect(findAreaForPincode([area("560001")], "")).toBeNull();
+  });
+});
+
+describe("parseTravelFeeInr", () => {
+  it("reads rupees as the form sends them, in paise", () => {
+    expect(parseTravelFeeInr("150")).toBe(15000);
+    expect(parseTravelFeeInr(" 99.5 ")).toBe(9950);
+    expect(parseTravelFeeInr(200)).toBe(20000);
+    expect(parseTravelFeeInr(0)).toBe(0);
+  });
+
+  it("treats a blank or missing fee as no fee", () => {
+    for (const blank of ["", "  ", undefined, null]) expect(parseTravelFeeInr(blank)).toBe(0);
+  });
+
+  it("refuses what is not a number of rupees", () => {
+    for (const bad of [true, false, [], ["5"], {}, "-5", "abc", "1e3", "Infinity", -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(parseTravelFeeInr(bad), String(bad)).toHaveProperty("error");
+    }
+  });
+
+  it("refuses a fee the integer column cannot hold", () => {
+    expect(parseTravelFeeInr(1e15)).toEqual({ error: "That travel fee is too large." });
+    expect(parseTravelFeeInr(MAX_TRAVEL_FEE_PAISE / 100)).toBe(MAX_TRAVEL_FEE_PAISE);
   });
 });

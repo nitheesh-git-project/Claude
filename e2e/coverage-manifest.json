@@ -2055,6 +2055,22 @@
       "integration": "local",
       "destructive": false
     },
+    "home-visit-edge-cases.spec.ts": {
+      "runner": "integrity",
+      "levels": [
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/home-visit.md",
+        "docs/rules/ops-security.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
     "session-prep.spec.ts": {
       "runner": "patient",
       "levels": [
@@ -5538,6 +5554,29 @@
         "docs/rules/ops-security.md",
         "docs/rules/booking.md",
         "docs/rules/roster.md"
+      ]
+    },
+    {
+      "id": "integrity.home-visit-edge-cases",
+      "runner": "integrity",
+      "title": "The home visit flow at its edges: home-visit routes answer wrong-type fields and malformed ids with 400, a condition's price change never lands on the clinic-wide price, a travel fee is rupees or nothing, and an area's on/off is a real true or false",
+      "required": true,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "home-visit-edge-cases.spec.ts",
+          "tests": [
+            "HV-001",
+            "HV-002",
+            "HV-003",
+            "HV-004"
+          ],
+          "level": "api"
+        }
+      ],
+      "rules": [
+        "docs/rules/home-visit.md",
+        "docs/rules/ops-security.md"
       ]
     },
     {

@@ -351,3 +351,29 @@ A delivery mode rather than a parallel booking system: service areas, the travel
   Both routes write the activity log (`home_visit.time_requested`,
   `home_visit.time_request_withdrawn`, `session.reply_time_request`).
   `e2e/session-change-requests.spec.ts` SCR-004..008.
+
+- **An area's travel fee is rupees or nothing.** Both area routes read
+  `travelFeeInr` with `Number(raw)` and checked only NaN and below zero, so
+  `true` became ₹1, an array ₹0, and "Infinity" or 1e15 reached the integer
+  column as a 500. They now use `parseTravelFeeInr` (`src/lib/homeVisitAreas.ts`):
+  a number or numeric text, blank meaning ₹0, refused above what the column
+  holds. `e2e/home-visit-edge-cases.spec.ts` HV-003.
+
+- **An area's on/off is a real true or false, and an unknown area is a 404.**
+  `update-home-visit-area` set `active: Boolean(body.active)`, so the text
+  "false" switched an area on, and an id matching no area updated nothing and
+  answered "success". It now reads `optionalBoolean` (400 otherwise) and
+  answers 404 when the update touched no row. HV-004.
+
+- **A condition's price change never lands on the clinic-wide price.**
+  `set-home-visit-price` treated a `categoryId` that was not text as "no
+  condition", so `{ categoryId: 42, pricePaise }` changed the clinic-wide
+  one-visit price. A non-text or malformed `categoryId` is now a 400. HV-002.
+
+- **Cash bookings store a real timezone.** `home-visit/book-cash` and
+  `home-visit/verify` store `requestTimeZoneOr(body.timezone, clinic)`, the
+  same rule as an online booking (`booking.md`).
+
+- **Saved addresses have no cap, on purpose so far.** Edge-case testing saved
+  25 for one patient without refusal. If a cap is wanted it is a setting read
+  in `patient/addresses/save` and the address picker together.

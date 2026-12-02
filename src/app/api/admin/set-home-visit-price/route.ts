@@ -4,6 +4,8 @@ import { requireAdminScope } from "@/lib/supabase/requireAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { recordAdminActivity } from "@/lib/adminActivityLog";
 import { parseJsonBody } from "@/lib/parseJsonBody";
+import { firstNonTextField, UNREADABLE_REQUEST_ERROR } from "@/lib/requestFields";
+import { isUuid } from "@/lib/uuid";
 import { serverError } from "@/lib/apiError";
 import { loadHomeVisitPriceRows } from "@/lib/homeVisitRatesServer";
 import {
@@ -50,6 +52,14 @@ export async function POST(request: NextRequest) {
     useClinicWide?: boolean;
   }>(request);
   if (parseError) return parseError;
+  // Text where text is read, and ids shaped like ids: a number reached
+  // `.trim()`, and a malformed id made the read fail, each answering 500/503.
+  if (firstNonTextField(body, ["categoryId"])) {
+    return NextResponse.json({ error: UNREADABLE_REQUEST_ERROR }, { status: 400 });
+  }
+  if (typeof body.categoryId === "string" && body.categoryId.trim() && !isUuid(body.categoryId.trim())) {
+    return NextResponse.json({ error: "That categoryId isn't a valid id." }, { status: 400 });
+  }
 
   const categoryId =
     typeof body.categoryId === "string" && body.categoryId.trim() !== "" ? body.categoryId.trim() : null;

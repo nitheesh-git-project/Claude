@@ -1138,3 +1138,7 @@ server already knows it is stale.
   malformed id is a 400 rather than the read failing and the patient being
   told "try again" (503) for a request no retry fixes.
   `e2e/video-session-edge-cases.spec.ts` VS-001, VS-002 and VS-006.
+  The home-visit routes got the same two checks (cash booking and verify,
+  saved addresses, the admin's cash correction and address edit, the area
+  and waitlist routes, the time request and the therapist's cash
+  collection): `e2e/home-visit-edge-cases.spec.ts` HV-001.

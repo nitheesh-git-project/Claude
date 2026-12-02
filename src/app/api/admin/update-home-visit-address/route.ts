@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAdminScope } from "@/lib/supabase/requireAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseJsonBody } from "@/lib/parseJsonBody";
+import { firstNonTextField, UNREADABLE_REQUEST_ERROR } from "@/lib/requestFields";
+import { isUuid } from "@/lib/uuid";
 import { normalizePincode, isValidPincodeShape } from "@/lib/homeVisitAreas";
 import { updateMeetEventForAppointment } from "@/lib/googleCalendarSync";
 import { formatAddressOneLine } from "@/lib/formatAddress";
@@ -40,6 +42,14 @@ export async function POST(request: NextRequest) {
     accessNotes?: string | null;
   }>(request);
   if (parseError) return parseError;
+  // Text where text is read, and ids shaped like ids: a number reached
+  // `.trim()`, and a malformed id made the read fail, each answering 500/503.
+  if (firstNonTextField(body, ["appointmentId", "line1", "line2", "landmark", "city", "state", "pincode", "contactPhone", "accessNotes"])) {
+    return NextResponse.json({ error: UNREADABLE_REQUEST_ERROR }, { status: 400 });
+  }
+  if (typeof body.appointmentId === "string" && body.appointmentId.trim() && !isUuid(body.appointmentId.trim())) {
+    return NextResponse.json({ error: "That appointmentId isn't a valid id." }, { status: 400 });
+  }
 
   const { appointmentId } = body;
   if (!appointmentId) {

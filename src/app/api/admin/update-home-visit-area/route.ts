@@ -5,7 +5,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { recordAdminActivity } from "@/lib/adminActivityLog";
 import { auditChanges } from "@/lib/auditChanges";
 import { parseJsonBody } from "@/lib/parseJsonBody";
-import { normalizePincode, isValidPincodeShape } from "@/lib/homeVisitAreas";
+import { firstNonTextField, optionalBoolean, UNREADABLE_REQUEST_ERROR } from "@/lib/requestFields";
+import { isUuid } from "@/lib/uuid";
+import { normalizePincode, isValidPincodeShape, parseTravelFeeInr } from "@/lib/homeVisitAreas";
 import { serverError } from "@/lib/apiError";
 
 export async function POST(request: NextRequest) {
@@ -24,6 +26,14 @@ export async function POST(request: NextRequest) {
     active?: boolean;
   }>(request);
   if (parseError) return parseError;
+  // Text where text is read, and ids shaped like ids: a number reached
+  // `.trim()`, and a malformed id made the read fail, each answering 500/503.
+  if (firstNonTextField(body, ["id", "areaName", "city", "notes", "pincode"])) {
+    return NextResponse.json({ error: UNREADABLE_REQUEST_ERROR }, { status: 400 });
+  }
+  if (typeof body.id === "string" && body.id.trim() && !isUuid(body.id.trim())) {
+    return NextResponse.json({ error: "That id isn't a valid id." }, { status: 400 });
+  }
 
   const { id } = body;
   if (!id) {
@@ -51,14 +61,9 @@ export async function POST(request: NextRequest) {
   }
 
   if (body.travelFeeInr !== undefined) {
-    const fee = Number(body.travelFeeInr);
-    if (Number.isNaN(fee) || fee < 0) {
-      return NextResponse.json(
-        { error: "Travel Fee must be zero or a positive number." },
-        { status: 400 }
-      );
-    }
-    columns.travel_fee_paise = Math.round(fee * 100);
+    const fee = parseTravelFeeInr(body.travelFeeInr);
+    if (typeof fee !== "number") return NextResponse.json(fee, { status: 400 });
+    columns.travel_fee_paise = fee;
   }
 
   if (body.notes !== undefined) {
@@ -66,7 +71,13 @@ export async function POST(request: NextRequest) {
   }
 
   if (body.active !== undefined) {
-    columns.active = Boolean(body.active);
+    // A real yes or no: `Boolean("false")` is true, so the text "false"
+    // switched an area on.
+    const active = optionalBoolean(body.active);
+    if (active === null) {
+      return NextResponse.json({ error: "Say whether the area is active with true or false." }, { status: 400 });
+    }
+    if (active !== undefined) columns.active = active;
   }
 
   if (Object.keys(columns).length === 0) {
@@ -80,7 +91,11 @@ export async function POST(request: NextRequest) {
     .select(["pincode", ...Object.keys(columns).filter((k) => k !== "pincode")].join(", "))
     .eq("id", id)
     .maybeSingle();
-  const { error } = await admin.from("home_visit_areas").update(columns).eq("id", id);
+  const { data: updated, error } = await admin
+    .from("home_visit_areas")
+    .update(columns)
+    .eq("id", id)
+    .select("id");
 
   if (error) {
     // pincode carries a unique constraint -- another area already covers it.
@@ -91,6 +106,10 @@ export async function POST(request: NextRequest) {
       );
     }
     return serverError("admin/update-home-visit-area", error);
+  }
+  // An id that matches no area updated nothing, and used to say "success".
+  if (!updated || updated.length === 0) {
+    return NextResponse.json({ error: "That service area no longer exists." }, { status: 404 });
   }
 
   revalidatePath("/home-visit");

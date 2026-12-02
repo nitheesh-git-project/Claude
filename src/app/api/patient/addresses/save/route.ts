@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseJsonBody } from "@/lib/parseJsonBody";
+import { firstNonTextField, UNREADABLE_REQUEST_ERROR } from "@/lib/requestFields";
+import { isUuid } from "@/lib/uuid";
 import { isProfileActive, profileCheckUnavailable } from "@/lib/supabase/requireActiveProfile";
 import { normalizePincode, isValidPincodeShape } from "@/lib/homeVisitAreas";
 import { serverError } from "@/lib/apiError";
@@ -51,6 +53,14 @@ export async function POST(request: NextRequest) {
     isDefault?: boolean;
   }>(request);
   if (parseError) return parseError;
+  // Text where text is read, and ids shaped like ids: a number reached
+  // `.trim()`, and a malformed id made the read fail, each answering 500/503.
+  if (firstNonTextField(body, ["id", "label", "line1", "line2", "landmark", "city", "state", "pincode", "contactPhone", "accessNotes"])) {
+    return NextResponse.json({ error: UNREADABLE_REQUEST_ERROR }, { status: 400 });
+  }
+  if (typeof body.id === "string" && body.id.trim() && !isUuid(body.id.trim())) {
+    return NextResponse.json({ error: "That id isn't a valid id." }, { status: 400 });
+  }
 
   const activeStanding = await isProfileActive(user.id);
   if (activeStanding === null) return profileCheckUnavailable();
