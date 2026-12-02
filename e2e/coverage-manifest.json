@@ -2071,6 +2071,22 @@
       "integration": "local",
       "destructive": false
     },
+    "health-profile-edge-cases.spec.ts": {
+      "runner": "integrity",
+      "levels": [
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/clinical.md",
+        "docs/rules/ops-security.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
     "session-prep.spec.ts": {
       "runner": "patient",
       "levels": [
@@ -5576,6 +5592,27 @@
       ],
       "rules": [
         "docs/rules/home-visit.md",
+        "docs/rules/ops-security.md"
+      ]
+    },
+    {
+      "id": "integrity.health-profile-edge-cases",
+      "runner": "integrity",
+      "title": "The health profile flow at its edges: clinical routes answer a malformed id or a wrong-type field with 400, and a session note's answers and free text are bounded so an oversized note saves nothing",
+      "required": true,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "health-profile-edge-cases.spec.ts",
+          "tests": [
+            "HP-001",
+            "HP-002"
+          ],
+          "level": "api"
+        }
+      ],
+      "rules": [
+        "docs/rules/clinical.md",
         "docs/rules/ops-security.md"
       ]
     },

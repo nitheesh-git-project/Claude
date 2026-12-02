@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAdminScope } from "@/lib/supabase/requireAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseJsonBody } from "@/lib/parseJsonBody";
+import { firstNonTextField, UNREADABLE_REQUEST_ERROR } from "@/lib/requestFields";
 import { isPainMapRegion, getDefaultQuestionsForRegion } from "@/lib/painMap";
 import { recordAdminActivity } from "@/lib/adminActivityLog";
 import { serverError } from "@/lib/apiError";
@@ -24,6 +25,11 @@ export async function POST(request: NextRequest) {
     questionText?: string;
   }>(request);
   if (parseError) return parseError;
+  // Text where text is read, and ids shaped like ids: a number reached
+  // `.trim()`, and a malformed id made the read fail, each answering 500/503.
+  if (firstNonTextField(body, ["questionKey", "questionText", "region"])) {
+    return NextResponse.json({ error: UNREADABLE_REQUEST_ERROR }, { status: 400 });
+  }
   const { region, questionKey, questionText } = body;
   if (!region || !isPainMapRegion(region) || !questionKey || !questionText?.trim()) {
     return NextResponse.json({ error: "Missing or invalid region/questionKey/questionText" }, { status: 400 });

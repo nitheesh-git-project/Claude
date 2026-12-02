@@ -10,6 +10,16 @@
 
 export const SESSION_NOTE_EDIT_WINDOW_HOURS = 24;
 
+/**
+ * The longest one answer in a session note may be, and the free text below
+ * them. A note had no limit at all: a 300,000-character answer was stored,
+ * and every save of a note is also kept for good in session_note_revisions
+ * (append-only), so an oversized note could never be taken back out. Both
+ * are generous for a real clinical note; the form shows the same limits.
+ */
+export const SESSION_NOTE_FIELD_MAX_CHARS = 5_000;
+export const SESSION_NOTE_FREE_TEXT_MAX_CHARS = 20_000;
+
 export type SessionNoteFieldType = "textarea" | "text" | "select";
 
 export type SessionNoteField = {
