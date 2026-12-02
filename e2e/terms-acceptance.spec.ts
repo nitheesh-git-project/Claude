@@ -142,7 +142,12 @@ test("TA-004 the patient signup form will not create an account without the tick
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
   await page.goto(`${BASE}/patient/login`, { waitUntil: "domcontentloaded" });
-  await page.getByRole("button", { name: "Register Account" }).click();
+  // Click until the tab switches: a click before hydration is dropped (CI
+  // patient-2of2 timed out waiting for the form), as PR-005 already handles.
+  await expect(async () => {
+    await page.getByRole("button", { name: "Register Account" }).click();
+    await expect(page.locator('input[name="fullName"]')).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 30_000 });
   const form = page.locator("form");
   await form.locator('input[name="fullName"]').fill("E2E Terms Form");
   await form.locator('input[name="email"]').fill(email);

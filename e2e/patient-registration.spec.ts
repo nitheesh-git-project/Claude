@@ -182,7 +182,12 @@ test.describe("Self-registration without email confirmation", () => {
     const ctx = await browser.newContext();
     const page = await ctx.newPage();
     await page.goto(`${registerBase}/patient/login`, { waitUntil: "domcontentloaded" });
-    await page.getByRole("button", { name: "Register Account" }).click();
+    // Click until the tab switches: a click before hydration is dropped (CI
+    // patient-2of2 timed out waiting for the form), as PR-005 already handles.
+    await expect(async () => {
+      await page.getByRole("button", { name: "Register Account" }).click();
+      await expect(page.locator('input[name="fullName"]')).toBeVisible({ timeout: 3_000 });
+    }).toPass({ timeout: 30_000 });
 
     // Selected by name rather than label: these inputs carry plain <label>
     // text with no htmlFor, so getByLabel does not resolve them.
