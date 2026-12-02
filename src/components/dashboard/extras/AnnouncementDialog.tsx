@@ -96,7 +96,9 @@ export default function AnnouncementDialog({
                 {announcement.title}
               </h2>
               <p className="mt-1.5 text-[13px] font-medium text-slate-600">
-                Showing until {formatClinicDateTime(announcement.endsAt)}
+                {/* Who else it went to, in the reader's words ("Only you",
+                    "All patients"), and how long it stays under the bell. */}
+                From the clinic · {announcement.scopeLabel} · until {formatClinicDateTime(announcement.endsAt)}
               </p>
               <RichTextView
                 value={announcement.body}

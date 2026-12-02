@@ -879,50 +879,75 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   format and version words, and a decoder in the test; text that does not fit
   returns null and the QR is simply absent. The waiting screen adds *Keep your
   video call open.* `e2e/assessment-cockpit.spec.ts` AC-001 / AC-005b.
-- **Announcements are read once by the layout and drawn by the shell: a
-  banner on the dashboard's home, one line everywhere else.** An admin posts
-  one on Settings -> How the clinic runs -> Announcements (`announcements`, `announcement_receipts`;
-  every judgement is in `src/lib/announcements.ts`). Each role's
-  `dashboard/layout.tsx` mounts `DashboardExtrasGate`, which works out who is
-  looking, reads what is live for that role with the service role (the same
-  rule is also an RLS policy), and hands it down a context;
-  `DashboardShell` renders `AnnouncementBar` above the page -- `full` (the
-  6:1 banner) on the base path, `slim` (one line) on every other screen,
-  because a hero-height banner on each step of a booking pushes the task
-  down the page. What follows from that shape:
+- **Notifications are read once by the layout and drawn by the shell: a
+  bell on every screen, a pop-up once if asked for, and a Home banner only
+  if asked for.** An admin sends one on Settings -> How the clinic runs ->
+  Notifications (the rows are `announcements`, with `announcement_receipts`
+  and `announcement_recipients`; every judgement is in
+  `src/lib/announcements.ts`). Each role's `dashboard/layout.tsx` mounts
+  `DashboardExtrasGate`, which works out who is looking, reads what is live
+  for that role with the service role (the same rule is also an RLS policy),
+  and hands it down a context. `DashboardShell` draws `NotificationBell`
+  twice -- in the phone top bar, and beside Refresh in the page header from
+  `lg` up, one hidden by CSS -- `NotificationPopupHost` once, and
+  `AnnouncementBar` on the dashboard's home only. What follows from that
+  shape:
   - **Live is worked out from the clock, never stored.** `announcementStatus`
     reads `published_at` / `starts_at` / `ends_at` against now; nothing has
-    to run for one to end, and the bar re-checks once a minute so an open tab
-    drops it too. "End now" moves `ends_at` to this moment.
-  - **A failed read shows no banner**, logged on the server. "We couldn't
-    read the announcements" is not something to put in front of a patient,
-    and a missing banner costs nobody anything. A failed *receipt* read also
-    shows nothing: without it a closed banner would come back.
-  - **Closing and "seen once" are per person** (`/api/announcements/receipt`).
-    The route re-derives the person and the role, refuses a receipt for a
-    notice that is not live for that role, and refuses "close" for one the
-    admin marked as not closable -- in which case an older "closed" receipt
-    is ignored too. An admin signed in as the person changes nothing: their
-    visit must not close the person's banner or use up their one pop-up.
-    The tab also remembers a close in `sessionStorage`, because the receipt
-    lands a moment after the tap and the very next page could otherwise
-    render the banner once more -- that is a bridge, never the record.
+    to run for one to end, and the bell and banner re-check once a minute so
+    an open tab drops it too. "End now" moves `ends_at` to this moment. The
+    bell lists what is live (at most `ANNOUNCEMENT_INBOX_MAX`); an ended one
+    leaves every inbox by itself.
+  - **Two deliveries, one column.** `auto_open` on: the pop-up opens once,
+    on whichever screen the person opens first (never over another dialog --
+    the first-visit tutorial, the session-timeout warning), and closed it is
+    under the bell already read, with a "Kept under the bell" note. Off: it
+    only adds to the bell's count. **The Home banner is opt-in**
+    (`show_banner`, off by default): the one-line strip on every other screen
+    is gone, because the bell's count says the same without pushing a task
+    down the page. A row from before the column existed keeps its banner.
+  - **A whole role, or named people** (`recipient_mode`). A people notice is
+    shown only to the people in `announcement_recipients`; the gate reads
+    this person's rows there, and **if that read fails no people notice is
+    shown at all** -- another patient's message on this dashboard is the
+    failure that matters. The select policy on `announcements` says the same,
+    so the two cannot disagree. Their roles are `audiences`, worked out by
+    the save route from their profiles, never sent by the browser. The chip
+    in the bell names who else got it: "Only you", "Everyone", "All
+    patients".
+  - **Read, dismissed and seen are per person** (`/api/announcements/receipt`,
+    actions `read` -- one id, or `ids` for Mark all read -- `seen` and
+    `dismiss`). Opening one, its pop-up showing, and dismissing all count as
+    read; the bell counts the rest. The route re-derives the person and the
+    role, refuses a receipt for a notice that is not live for that role or
+    does not name them, and refuses "dismiss" for one the admin pinned -- in
+    which case an older "dismissed" receipt is ignored too. An admin signed
+    in as the person changes nothing: their visit must not read, dismiss or
+    use up the person's pop-up. `notificationStore` keeps what was done in
+    this tab (sessionStorage) so the two bells, the banner and the pop-up
+    agree at once and the very next page does not bring a dismissed one
+    back -- that is a bridge, never the record.
+  - **A failed read shows nothing**, logged on the server. "We couldn't read
+    your notifications" is not something to put in front of a patient, and
+    a missing one costs nobody anything. A failed *receipt* read also shows
+    nothing: without it a dismissed one would come back. A database without
+    the notifications columns is read with the base columns, so nothing
+    disappears before the schema is applied.
   - **A button leads to a screen that role can open, or to an https link.**
     The admin picks from `ANNOUNCEMENT_DESTINATIONS` per dashboard (the
     dashboards' own nav, minus the conditional entries); a free-typed in-app
-    path is refused on purpose, since a patient path on a therapist's banner
+    path is refused on purpose, since a patient path on a therapist's notice
     is a redirect to `/get-started`.
-  - **The slot is a native scroll-snap row**, so a swipe is the browser's own
-    gesture. It slides by itself only until somebody touches it, pauses on
-    hover and focus, never starts under "reduce motion", and has a Pause
-    button. The pop-up an admin asked to open once does not open over
-    another dialog (the first-visit tutorial, the session-timeout warning).
+  - **The banner slot is a native scroll-snap row**, so a swipe is the
+    browser's own gesture. It slides by itself only until somebody touches
+    it, pauses on hover and focus, never starts under "reduce motion", and
+    has a Pause button.
   - **Pictures are optional and uploaded through a route**
     (`/api/admin/announcements/upload-image`, into the public
     `catalog-images` bucket under `announcements/`). The form crops to 6:1
     (banner) or 4:3 (pop-up) in the browser before upload; with no banner
     picture the banner is the title on a brand strip.
-  Guard: `e2e/announcements-notebook.spec.ts` ANN-001..006,
+  Guard: `e2e/announcements-notebook.spec.ts` ANN-001..007,
   `src/lib/announcements.test.ts`.
 - **The notebook button is small, says what it is for, and never covers
   anything.** It is a 44 x 52 closed notebook (50 x 60 from `lg`) in the
