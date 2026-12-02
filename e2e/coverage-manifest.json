@@ -2102,6 +2102,23 @@
       "integration": "local",
       "destructive": false
     },
+    "money-referral-edge-cases.spec.ts": {
+      "runner": "integrity",
+      "levels": [
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/money.md",
+        "docs/rules/pay-later.md",
+        "docs/rules/programmes.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
     "session-prep.spec.ts": {
       "runner": "patient",
       "levels": [
@@ -5649,6 +5666,29 @@
       "rules": [
         "docs/rules/programmes.md",
         "docs/rules/ops-security.md"
+      ]
+    },
+    {
+      "id": "integrity.money-referral-edge-cases",
+      "runner": "integrity",
+      "title": "Money and hospital referrals at their edges: payout, pay-later, revenue-share and referral routes answer a malformed id or a wrong-type field with 400, a revenue share refuses true and anything but 0-100, an unknown therapist or referral is a 404, and a malformed invite token is refused plainly",
+      "required": true,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "money-referral-edge-cases.spec.ts",
+          "tests": [
+            "MR-001",
+            "MR-002",
+            "MR-003"
+          ],
+          "level": "api"
+        }
+      ],
+      "rules": [
+        "docs/rules/money.md",
+        "docs/rules/pay-later.md",
+        "docs/rules/programmes.md"
       ]
     },
     {

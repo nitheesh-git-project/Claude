@@ -38,3 +38,17 @@ export function optionalBoolean(value: unknown): boolean | undefined | null {
   if (value === undefined || value === null) return undefined;
   return typeof value === "boolean" ? value : null;
 }
+
+/**
+ * A number from a request: a finite number, or the text of one ("15",
+ * "12.5", "-3"), else null. `Number(raw)` is what the routes used, and it
+ * reads `true` as 1, `[]` and "" as 0 and `["60"]` as 60 -- so a revenue share
+ * of `true` was stored as 1% and a pay-later amount of `true` as one paisa.
+ * Range checks stay with the caller.
+ */
+export function numberFromRequest(raw: unknown): number | null {
+  if (typeof raw === "number") return Number.isFinite(raw) ? raw : null;
+  if (typeof raw !== "string" || !/^\s*-?\d+(\.\d+)?\s*$/.test(raw)) return null;
+  const value = Number(raw);
+  return Number.isFinite(value) ? value : null;
+}

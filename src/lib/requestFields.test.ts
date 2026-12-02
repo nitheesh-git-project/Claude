@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { firstNonTextField, optionalBoolean } from "./requestFields";
+import { firstNonTextField, numberFromRequest, optionalBoolean } from "./requestFields";
 
 describe("firstNonTextField", () => {
   it("passes text, and fields that are missing or null", () => {
@@ -31,5 +31,21 @@ describe("optionalBoolean", () => {
 
   it("refuses text and numbers that only look like yes or no", () => {
     for (const bad of ["false", "true", "yes", 0, 1, {}, []]) expect(optionalBoolean(bad), JSON.stringify(bad)).toBeNull();
+  });
+});
+
+describe("numberFromRequest", () => {
+  it("reads numbers and the text of numbers", () => {
+    expect(numberFromRequest(15)).toBe(15);
+    expect(numberFromRequest(12.5)).toBe(12.5);
+    expect(numberFromRequest(" 40 ")).toBe(40);
+    expect(numberFromRequest("-3")).toBe(-3);
+    expect(numberFromRequest("0")).toBe(0);
+  });
+
+  it("refuses what Number() would have quietly turned into one", () => {
+    for (const bad of [true, false, null, undefined, "", "  ", [], ["60"], {}, "1e2", "12abc", "Infinity", Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(numberFromRequest(bad), JSON.stringify(bad)).toBeNull();
+    }
   });
 });

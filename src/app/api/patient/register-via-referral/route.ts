@@ -5,6 +5,8 @@ import { lookupServiceArea } from "@/lib/serviceAreaServer";
 import { MIN_HOME_VISIT_ADDRESS_LENGTH } from "@/lib/referralLimits";
 import { enforceRateLimit } from "@/lib/rateLimitServer";
 import { parseJsonBody } from "@/lib/parseJsonBody";
+import { firstNonTextField, UNREADABLE_REQUEST_ERROR } from "@/lib/requestFields";
+import { isUuid } from "@/lib/uuid";
 import { signupTermsMetadata } from "@/lib/policyAcceptance";
 
 export async function POST(request: NextRequest) {
@@ -21,6 +23,11 @@ export async function POST(request: NextRequest) {
     acceptedTerms?: unknown;
   }>(request);
   if (parseError) return parseError;
+  // Text where text is read, and ids shaped like ids: a number reached
+  // `.trim()`, and a malformed id made the read fail, each answering 500.
+  if (firstNonTextField(body, ["token", "fullName", "email", "password"])) {
+    return NextResponse.json({ error: UNREADABLE_REQUEST_ERROR }, { status: 400 });
+  }
   const { token, fullName, email, password } = body;
   if (!token || !fullName || !email || !password) {
     return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
@@ -42,6 +49,14 @@ export async function POST(request: NextRequest) {
   // booked a home visit at zero travel and no area, and a later failure
   // left the referral converted with no session behind it and its link
   // burned for good.
+  // The token is a uuid column: anything else made the read fail and the
+  // patient was told to try again, for a link no retry will fix.
+  if (!isUuid(String(token).trim())) {
+    return NextResponse.json(
+      { error: "This invite link is invalid or has already been used." },
+      { status: 400 }
+    );
+  }
   const { data: preview, error: previewError } = await admin
     .from("patient_referrals")
     .select("id, visit_mode, address, pincode")

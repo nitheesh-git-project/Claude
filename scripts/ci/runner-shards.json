@@ -144,6 +144,7 @@
       "home-visit-edge-cases.spec.ts": 10,
       "health-profile-edge-cases.spec.ts": 8,
       "care-plan-edge-cases.spec.ts": 8,
+      "money-referral-edge-cases.spec.ts": 8,
       "care-plan-fast-track.spec.ts": 20,
       "session-change-requests.spec.ts": 26,
       "session-completed-cutoff.spec.ts": 38,

@@ -473,3 +473,18 @@ The revenue split and its two invariants, payouts, settlements, Business Health,
   pay-later payment waiting to cover a whole session read "Total Paid Rs 0".
   It adds the unapplied money, says so, and names the session it is waiting
   for and how much more it needs.
+
+- **A revenue share is a number from 0 to 100, read strictly.** Both share
+  routes (therapist and hospital) read the percent with `Number(raw)`, so
+  `true` was stored as a 1% share, `[]` as 0% and `["60"]` as 60%; and a
+  therapist id that matched nobody updated nothing and answered "success".
+  They now use `numberFromRequest` (`src/lib/requestFields.ts`: a finite
+  number or its text, nothing else), and the therapist route answers 404
+  when no therapist was updated. `e2e/money-referral-edge-cases.spec.ts`
+  MR-002.
+
+- **Money routes check ids and text before they read.** Payout requests
+  (start review, complete, acknowledge), pay-later confirm, reject and
+  write-off, and both revenue-share routes answered a malformed id or a
+  wrong-type field with 500. They now check `isUuid` / `firstNonTextField`
+  and answer 400. MR-001.

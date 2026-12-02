@@ -395,3 +395,12 @@ Consultation first, how a course of treatment is bought, the therapist lock, wha
   CP-001. Declining a plan that is already answered, or not the patient's,
   stays "success-shaped" with `alreadyAnswered: true` on purpose: there is
   nothing for the patient to fix, and it reveals nothing about the plan.
+
+- **The referral pipeline checks ids before it reads.** The hospital's
+  withdraw and the admin's capacity note answered a malformed referral id
+  with 500, and the capacity note answered "success" for a referral that
+  does not exist. Both are 400 for a malformed id now, and the note is a 404
+  when no referral was updated. A registration link whose token is not a
+  uuid is refused with the same "invalid or already used" answer as an
+  unknown one, instead of "we couldn't check this invite, try again" (503).
+  `e2e/money-referral-edge-cases.spec.ts` MR-001 and MR-003.

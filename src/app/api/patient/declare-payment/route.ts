@@ -3,6 +3,7 @@ import { recordUserActivity } from "@/lib/userActivityLog";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseJsonBody } from "@/lib/parseJsonBody";
+import { firstNonTextField, numberFromRequest, UNREADABLE_REQUEST_ERROR } from "@/lib/requestFields";
 import { isProfileActive, isPatientProfile, profileCheckUnavailable } from "@/lib/supabase/requireActiveProfile";
 import { enforceRateLimit } from "@/lib/rateLimitServer";
 import { readPayLaterEnabled } from "@/lib/payLaterSettingsServer";
@@ -43,6 +44,11 @@ export async function POST(request: NextRequest) {
     reference?: string;
   }>(request);
   if (parseError) return parseError;
+  // Text where text is read, and ids shaped like ids: a number reached
+  // `.trim()`, and a malformed id made the read fail, each answering 500.
+  if (firstNonTextField(body, ["method", "note", "reference"])) {
+    return NextResponse.json({ error: UNREADABLE_REQUEST_ERROR }, { status: 400 });
+  }
 
   // Counted after the request's shape is checked, never before: the count
   // costs a database round trip where the validation above costs a regex, and
@@ -87,8 +93,9 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const asked = Number(body.amountPaise);
-  const amountPaise = Number.isFinite(asked) && asked > 0 ? Math.floor(asked) : 0;
+  // A number or its text; Number(true) is 1, which declared one paisa.
+  const asked = numberFromRequest(body.amountPaise);
+  const amountPaise = asked !== null && asked > 0 ? Math.floor(asked) : 0;
 
   const decision = decidePayLaterDeclaration({
     featureEnabled,
