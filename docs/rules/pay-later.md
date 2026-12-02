@@ -94,8 +94,14 @@ A trusted patient treated first and settling afterwards: the grant, the booking 
   `readPayLaterApprovalRequired`, which answers **true** when it cannot
   read). `/api/appointments/confirm-pay-later` books with
   `confirmPayLaterAppointment({ holdForApproval })` -- no auto-assign, no
-  confirmation -- and then marks `pay_later_approval = 'pending'` in its own
-  best-effort write. `confirmsOnAssign` refuses to confirm a pending or
+  confirmation -- and writes `pay_later_approval = 'pending'` **inside the
+  same claim** that puts the booking on terms. It used to be a best-effort
+  second write, and a failure there left a booking on terms with null
+  approval, which `confirmsOnAssign` reads as "booked before approval
+  existed" -- so an ordinary assign confirmed credit nobody approved. A
+  second call for a booking already on terms (double tap, retry) answers
+  with what is there rather than claiming again, which would have written
+  `pending` back over an approval. `confirmsOnAssign` refuses to confirm a pending or
   declined row, both assign routes read the approval
   (`readPayLaterApproval`), and `awaitsPayLaterApproval` is admin Home's
   **Pay-later bookings to approve** queue (and keeps the row out of

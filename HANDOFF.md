@@ -20,14 +20,17 @@ reported "pay-later pending payments are not shown to patients".
 
 `npm run verify` green. e2e not run here (no test Supabase credentials).
 
-## Open findings (reported, not fixed)
+## Done (second commit)
 
-- Goodwill on a booking that already carries a promo discount overwrites the
-  discount facts while `amount_due` keeps the lower promo figure, and
-  `promo_code_id` stays: list - discount != due.
-- `confirm-pay-later` marks approval `pending` in a best-effort second write;
-  if it fails the booking is pay-later with no approval gate.
+- Goodwill on a pay-later booking must lower the due or is refused (409);
+  when it wins it releases the promo claim / invite half it beat; write is
+  guarded on the due read (`decideGoodwillOnPayLater`).
+- `confirm-pay-later` writes `pay_later_approval = 'pending'` inside the
+  booking claim; a repeat call is idempotent (no reset of an approval).
+- e2e: ABF-005 (smaller goodwill refused), pay-later journey (idempotent
+  confirm). Docs: discounts.md, pay-later.md.
 
 ## Next step
 
-Push, CI runs the suite; owner decides on the two open findings.
+CI runs the suite on push; then open a PR to `staging` when the owner says so
+(`git rm HANDOFF.md` before it merges).

@@ -563,6 +563,19 @@ async function deliverAnotherSession(): Promise<string> {
   const confirmed = await post("/api/appointments/confirm-pay-later", { appointmentId }, patientCookie);
   expect(confirmed.status).toBe(200);
 
+  // The approval flag is written inside the claim, and a repeat call (a
+  // double tap, a retry) answers with what is there instead of claiming
+  // again -- which used to write `pending` back over an approval.
+  const { data: held } = await db.from("appointments").select("pay_later_approval").eq("id", appointmentId).single();
+  if (held!.pay_later_approval === "pending") {
+    await db.from("appointments").update({ pay_later_approval: "approved" }).eq("id", appointmentId);
+    const again = await post("/api/appointments/confirm-pay-later", { appointmentId }, patientCookie);
+    expect(again.status).toBe(200);
+    const { data: after } = await db.from("appointments").select("pay_later_approval").eq("id", appointmentId).single();
+    expect(after!.pay_later_approval).toBe("approved");
+    await db.from("appointments").update({ pay_later_approval: "pending" }).eq("id", appointmentId);
+  }
+
   // The price is frozen at booking, which is the claim the whole feature
   // rests on: settlement writes `amount_paid_paise = amount_due_paise`
   // exactly, so a figure resolved again later would charge the new price for

@@ -224,6 +224,17 @@ test("ABF-005: goodwill on a pay-later session lowers what is owed; a delivered 
   const { data: row } = await db.from("appointments").select("amount_due_paise, discount_paise").eq("id", upcoming).single();
   expect(row).toMatchObject({ amount_due_paise: 89_900, discount_paise: 10_000 });
 
+  // Discounts never stack: a smaller second adjustment would record "₹50
+  // goodwill" against a booking still owing the ₹100-off figure. Refused,
+  // and nothing on the row moves.
+  const smaller = await admin.post(`${BASE}/api/admin/apply-goodwill-discount`, {
+    data: { appointmentId: upcoming, amountPaise: 5_000, reason: "Therapist ran late last time" },
+  });
+  expect(smaller.status()).toBe(409);
+  expect(await smaller.text()).toMatch(/can only lower/);
+  const { data: same } = await db.from("appointments").select("amount_due_paise, discount_paise").eq("id", upcoming).single();
+  expect(same).toMatchObject({ amount_due_paise: 89_900, discount_paise: 10_000 });
+
   const delivered = await seedPayLater("completed", -40);
   const refused = await admin.post(`${BASE}/api/admin/apply-goodwill-discount`, {
     data: { appointmentId: delivered, amountPaise: 10_000, reason: "Therapist ran late last time" },
