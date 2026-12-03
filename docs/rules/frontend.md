@@ -459,7 +459,11 @@ Dates in the clinic's zone, voice, no browser default ever speaking to a person,
   A dialog does **not** take the guard -- a slider or drawing surface inside
   it is moved by touchmove. A menu panel is `overflow-y-auto
   overscroll-contain` and bounded (`max-h-[calc(100dvh-...)]`), so a long list
-  scrolls itself. The public menu also closes on Escape, on a tap on its
+  scrolls itself. The dim behind the public menu is a **sibling** of the bar
+  (`data-menu-backdrop`, `z-[35]`: over the bottom Book bar at `z-30`, under
+  the bar at `z-40`), never a child: inside the bar it paints over the bar's own
+  white and greys out the header and the menu itself, which is how it shipped
+  and what a phone showed. The public menu also closes on Escape, on a tap on its
   backdrop, on a route change and when the screen grows to desktop width, so
   the page is never left frozen behind a menu nobody can see.
   `e2e/phone-menu-scroll.spec.ts` drives real touch events through CDP at two
