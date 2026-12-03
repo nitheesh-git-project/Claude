@@ -1102,3 +1102,24 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   that owns it; it never carries a second copy of a block's controls, and
   its title never repeats a block's heading. Nothing waiting is no card.
   Dates arrive formatted in the clinic's zone. `e2e/session-change-requests.spec.ts` SCR-009.
+
+- **An announcement's picture is typed by its bytes, not by its label.**
+  `/api/admin/announcements/upload-image` believed the type the browser
+  declared, so HTML, an SVG or plain text labelled "image/png" was stored
+  under that name at a public address. It now reads the file's first bytes
+  (`sniffAnnouncementImageType`, `src/lib/announcements.ts`) and refuses
+  anything that is not a JPEG, PNG or WebP, or whose label disagrees with its
+  bytes, with the same "Please upload a JPG, PNG or WebP picture."; the
+  stored type is the sniffed one. A patient's report was already typed this
+  way (`clinical.md`). `e2e/bell-goodwill-edge-cases.spec.ts` NB-006.
+- **What edge-case testing found holding on the bell.** A notice addressed to
+  named people is invisible to everyone else (404 on a receipt), as is a
+  draft, a notice for another role and a dismiss on one that stays until it
+  ends; a link in a notice's text other than https, mailto or tel is dropped
+  before storage (`safeHref`), an HTML string is refused (the text is a
+  document, not markup), nesting is capped at six levels, mark-all-read is
+  bounded and exact, and a duration over a year is refused. NB-004 and NB-005
+  pin them. Two things are left as they are, on purpose: an inline link in a
+  notice's text may be plain http (only the *button* must be https), and a
+  document with a node type we do not know saves with an empty body rather
+  than failing, since the editor cannot produce one.

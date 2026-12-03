@@ -2119,6 +2119,22 @@
       "integration": "local",
       "destructive": false
     },
+    "bell-goodwill-edge-cases.spec.ts": {
+      "runner": "integrity",
+      "levels": [
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/discounts.md",
+        "docs/rules/dashboards.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
     "session-prep.spec.ts": {
       "runner": "patient",
       "levels": [
@@ -5691,6 +5707,31 @@
         "docs/rules/money.md",
         "docs/rules/pay-later.md",
         "docs/rules/programmes.md"
+      ]
+    },
+    {
+      "id": "integrity.bell-goodwill-edge-cases",
+      "runner": "integrity",
+      "title": "The notification bell and the goodwill adjustment at their edges: goodwill refuses wrong-type fields, a malformed id, an amount of true and an over-long reason and keeps its guards; a notice reaches only the people it is for and a draft reaches nobody; hostile links are dropped before storage; a notice's picture must be a picture by its bytes",
+      "required": true,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "bell-goodwill-edge-cases.spec.ts",
+          "tests": [
+            "NB-001",
+            "NB-002",
+            "NB-003",
+            "NB-004",
+            "NB-005",
+            "NB-006"
+          ],
+          "level": "api"
+        }
+      ],
+      "rules": [
+        "docs/rules/discounts.md",
+        "docs/rules/dashboards.md"
       ]
     },
     {

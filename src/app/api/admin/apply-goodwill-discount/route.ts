@@ -2,10 +2,17 @@ import { NextRequest, NextResponse } from "next/server";
 import { decideGoodwillOnPayLater } from "@/lib/payLaterDue";
 import { formatRupees } from "@/lib/formatMoney";
 import { releasePromoCode } from "@/lib/promoCodesServer";
-import { applyGoodwillDiscount, describeDiscount, type DiscountSource } from "@/lib/discounts";
+import {
+  applyGoodwillDiscount,
+  describeDiscount,
+  GOODWILL_REASON_MAX_LENGTH,
+  type DiscountSource,
+} from "@/lib/discounts";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdminScope } from "@/lib/supabase/requireAdmin";
 import { parseJsonBody } from "@/lib/parseJsonBody";
+import { firstNonTextField, numberFromRequest, UNREADABLE_REQUEST_ERROR } from "@/lib/requestFields";
+import { isUuid } from "@/lib/uuid";
 import { recordAdminActivity } from "@/lib/adminActivityLog";
 import { serverError } from "@/lib/apiError";
 
@@ -48,12 +55,24 @@ export async function POST(request: NextRequest) {
   }>(request);
   if (parseError) return parseError;
 
+  // Text where text is read: a number reached `.trim()` and answered 500.
+  if (firstNonTextField(body, ["appointmentId", "reason"])) {
+    return NextResponse.json({ error: UNREADABLE_REQUEST_ERROR }, { status: 400 });
+  }
   const appointmentId = body.appointmentId?.trim();
   const reason = (body.reason ?? "").trim();
-  const amountPaise = Math.floor(Number(body.amountPaise));
+  // A number or its text, nothing else: Number(true) is 1, so `true` took
+  // one paisa off the booking.
+  const asked = numberFromRequest(body.amountPaise);
+  const amountPaise = asked === null ? Number.NaN : Math.floor(asked);
 
   if (!appointmentId) {
     return NextResponse.json({ error: "Missing appointmentId" }, { status: 400 });
+  }
+  // A malformed id made the read fail, which was then answered "that
+  // session no longer exists".
+  if (!isUuid(appointmentId)) {
+    return NextResponse.json({ error: "That appointmentId isn't a valid id." }, { status: 400 });
   }
   if (!Number.isFinite(amountPaise) || amountPaise <= 0) {
     return NextResponse.json(
@@ -70,8 +89,15 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  if (reason.length > GOODWILL_REASON_MAX_LENGTH) {
+    return NextResponse.json(
+      { error: `Keep the reason to ${GOODWILL_REASON_MAX_LENGTH} characters or fewer.` },
+      { status: 400 }
+    );
+  }
+
   const admin = createAdminClient();
-  const { data: appointment } = await admin
+  const { data: appointment, error: readError } = await admin
     .from("appointments")
     .select(
       "id, patient_id, category_id, payment_status, status, session_code, payment_terms, list_price_paise, amount_due_paise, discount_paise, discount_source, promo_code_id"
@@ -79,6 +105,13 @@ export async function POST(request: NextRequest) {
     .eq("id", appointmentId)
     .maybeSingle();
 
+  // A read that failed is "we couldn't check", not "that session is gone".
+  if (readError) {
+    return NextResponse.json(
+      { error: "We couldn't load that session just now. Please try again." },
+      { status: 503 }
+    );
+  }
   if (!appointment) {
     return NextResponse.json({ error: "That session no longer exists." }, { status: 404 });
   }

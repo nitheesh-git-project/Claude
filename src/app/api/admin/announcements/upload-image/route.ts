@@ -9,6 +9,7 @@ import {
   announcementImagePath,
   isAnnouncementImageSlot,
   isAnnouncementImageType,
+  sniffAnnouncementImageType,
   type AnnouncementImageType,
 } from "@/lib/announcements";
 
@@ -67,7 +68,13 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "That file is empty." }, { status: 400 });
   }
 
-  const contentType = file.type as AnnouncementImageType;
+  // The file's own first bytes decide what it is, not the type the browser
+  // declared: HTML or an SVG labelled "image/png" is refused.
+  const sniffed = sniffAnnouncementImageType(new Uint8Array(await file.slice(0, 16).arrayBuffer()));
+  if (!sniffed || sniffed !== file.type) {
+    return NextResponse.json({ error: ANNOUNCEMENT_IMAGE_WRONG_TYPE }, { status: 400 });
+  }
+  const contentType: AnnouncementImageType = sniffed;
   const admin = createAdminClient();
   const path = announcementImagePath(draftKey, slot, contentType);
 

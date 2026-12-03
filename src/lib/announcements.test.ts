@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  sniffAnnouncementImageType,
   ANNOUNCEMENT_DESTINATIONS,
   ANNOUNCEMENT_INBOX_MAX,
   ANNOUNCEMENT_MAX_LIVE_PER_AUDIENCE,
@@ -412,5 +413,35 @@ describe("notifications", () => {
     expect(plain.ok && [plain.value.show_banner, plain.value.recipient_mode]).toEqual([false, "roles"]);
     const nobody = parseAnnouncementInput({ title: "Hi", audiences: [], durationMinutes: 60, recipientMode: "people" }, NOW);
     expect(nobody).toEqual({ ok: false, error: "Choose at least one person to send it to." });
+  });
+});
+
+describe("telling a picture by its bytes", () => {
+  const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+  const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10]);
+  const webp = Uint8Array.from([0x52, 0x49, 0x46, 0x46, 1, 2, 3, 4, 0x57, 0x45, 0x42, 0x50]);
+  const enc = (t: string) => new TextEncoder().encode(t);
+
+  it("knows the three picture types we accept", () => {
+    expect(sniffAnnouncementImageType(png)).toBe("image/png");
+    expect(sniffAnnouncementImageType(jpeg)).toBe("image/jpeg");
+    expect(sniffAnnouncementImageType(webp)).toBe("image/webp");
+  });
+
+  it("refuses HTML, an SVG, text and anything else, whatever the file was called", () => {
+    for (const text of ["<html><script>alert(1)</script></html>", '<svg xmlns="http://www.w3.org/2000/svg"/>', "just text", "GIF89a", ""]) {
+      expect(sniffAnnouncementImageType(enc(text)), text).toBeNull();
+    }
+    expect(sniffAnnouncementImageType(new Uint8Array())).toBeNull();
+  });
+
+  it("refuses a file that is cut short before its signature ends", () => {
+    expect(sniffAnnouncementImageType(png.slice(0, 5))).toBeNull();
+    expect(sniffAnnouncementImageType(webp.slice(0, 9))).toBeNull();
+    expect(sniffAnnouncementImageType(jpeg.slice(0, 2))).toBeNull();
+  });
+
+  it("is not fooled by RIFF that is not WebP", () => {
+    expect(sniffAnnouncementImageType(Uint8Array.from([0x52, 0x49, 0x46, 0x46, 1, 2, 3, 4, 0x57, 0x41, 0x56, 0x45]))).toBeNull();
   });
 });
