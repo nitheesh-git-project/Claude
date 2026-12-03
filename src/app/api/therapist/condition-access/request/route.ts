@@ -5,6 +5,7 @@ import { parseJsonBody } from "@/lib/parseJsonBody";
 import { isProfileActiveAndApproved, profileCheckUnavailable } from "@/lib/supabase/requireActiveProfile";
 import { isTherapistAssignedToPatient } from "@/lib/conditionAccess";
 import { serverError } from "@/lib/apiError";
+import { conditionAccessUnavailable } from "@/lib/conditionProfileServer";
 
 // A therapist requests admin approval to edit (not just view) a patient's
 // condition data - Pain Map and Patient Care Intake alike share this one
@@ -20,7 +21,8 @@ export async function POST(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    // No session is 401; "not allowed" is 403 (CLAUDE.md, Routes).
+    return NextResponse.json({ error: "Not signed in" }, { status: 401 });
   }
 
   const { data: body, error: parseError } = await parseJsonBody<{ patientId?: string }>(request);
@@ -45,7 +47,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  if (!(await isTherapistAssignedToPatient(admin, user.id, patientId))) {
+  const assigned = await isTherapistAssignedToPatient(admin, user.id, patientId);
+  // A check that could not run is "try again", not "you are not assigned".
+  if (assigned === null) return conditionAccessUnavailable();
+  if (!assigned) {
     return NextResponse.json(
       { error: "You're not assigned to this patient." },
       { status: 403 }

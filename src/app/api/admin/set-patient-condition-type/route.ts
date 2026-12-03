@@ -5,7 +5,11 @@ import { parseJsonBody } from "@/lib/parseJsonBody";
 import { recordAdminActivity } from "@/lib/adminActivityLog";
 import { serverError } from "@/lib/apiError";
 import { CONDITION_SPECIALTIES, isConditionSpecialty } from "@/lib/conditionSpecialty";
-import { loadConditionProfileCore, readEnabledSpecialties } from "@/lib/conditionProfileServer";
+import {
+  conditionProfileUnavailable,
+  loadConditionProfileCore,
+  readEnabledSpecialties,
+} from "@/lib/conditionProfileServer";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -42,6 +46,7 @@ export async function POST(request: NextRequest) {
 
   const admin = createAdminClient();
   const existing = await loadConditionProfileCore(admin, patientId);
+  if (existing.unreadable) return conditionProfileUnavailable();
   if (!existing.exists || !existing.specialtyChosen) {
     return NextResponse.json(
       {

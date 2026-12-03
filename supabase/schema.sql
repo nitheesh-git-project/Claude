@@ -22304,3 +22304,48 @@ drop trigger if exists trg_patient_addresses_enforce_limit on patient_addresses;
 create trigger trg_patient_addresses_enforce_limit
   before insert on patient_addresses
   for each row execute function public.patient_addresses_enforce_limit();
+
+-- ---------------------------------------------------------------------------
+-- A suspended account cannot queue a health-profile change straight through
+-- PostgREST (QA Health Profile sheet, K1).
+--
+-- Every route checks the caller's standing (getProfileStanding /
+-- isProfileActiveAndApproved) before it writes, but the insert policy on
+-- condition_change_requests did not: a patient could insert their own pending
+-- row, and a therapist holding an approved grant could insert one for that
+-- patient, with nothing asking whether the account was still in good standing.
+-- A session token outlives the suspension, so for up to its lifetime a
+-- suspended account could still fill the review queue and -- through the
+-- one-pending rule -- lock the patient's own edit. The SELECT policies already
+-- say "active" (condition_profiles_select_own, is_active_therapist()); this
+-- gives the INSERT the same answer.
+--
+-- Same shape as the policy it replaces (the newest declaration above), with
+-- the two standing tests added, one per branch.
+-- ---------------------------------------------------------------------------
+drop policy if exists "condition_change_requests_insert_gated" on condition_change_requests;
+create policy "condition_change_requests_insert_gated" on condition_change_requests
+  for insert with check (
+    (select auth.uid()) = submitted_by and status = 'pending'
+    and (
+      (
+        submitted_by_role = 'patient' and (select auth.uid()) = patient_id
+        and coalesce((select pr.active from public.profiles pr where pr.id = (select auth.uid())), false)
+        and exists (
+          select 1 from patient_condition_profiles p
+          where p.patient_id = condition_change_requests.patient_id
+            and p.data <> '{}'::jsonb
+        )
+      )
+      or (
+        submitted_by_role = 'therapist'
+        and is_active_therapist()
+        and exists (
+          select 1 from condition_access_grants g
+          where g.patient_id = condition_change_requests.patient_id
+            and g.therapist_id = (select auth.uid())
+            and g.status = 'approved'
+        )
+      )
+    )
+  );

@@ -10,8 +10,8 @@ import {
 import { loadConditionProfileCore } from "@/lib/conditionProfileServer";
 import { recordAdminActivity } from "@/lib/adminActivityLog";
 import { serverError } from "@/lib/apiError";
-import { findMissingRequiredKeys } from "@/lib/conditionIntake";
-import { loadMergedIntakeQuestions } from "@/lib/conditionProfileServer";
+import { findMissingRequiredKeys, validateIntakeAnswers } from "@/lib/conditionIntake";
+import { conditionProfileUnavailable, loadMergedIntakeQuestions } from "@/lib/conditionProfileServer";
 
 // Admin edits a patient's Patient Care Intake directly. No review queue:
 // admin is the approver of everyone else's edits, so a self-review step
@@ -42,6 +42,23 @@ export async function POST(request: NextRequest) {
   }
   const admin = createAdminClient();
   const profile = await loadConditionProfileCore(admin, patientId);
+  if (profile.unreadable) return conditionProfileUnavailable();
+  // A direct edit cannot be the first fill. The therapist triages the patient
+  // and writes the first record (it is their own clinical account of a session
+  // they ran, and it chooses the condition type); this route writes
+  // `status: "active"`, which is what unlocks the patient's own Health
+  // Profile. With no record on file it did exactly that, so an admin could
+  // open a patient's profile on the default orthopaedic questions before any
+  // therapist had seen them. The condition-type route refuses the same case.
+  if (!profile.exists || !profile.specialtyChosen) {
+    return NextResponse.json(
+      {
+        error:
+          "This patient has not been onboarded yet. Their therapist fills in their health profile at the first session, and that is what opens it to them.",
+      },
+      { status: 400 }
+    );
+  }
   const specialtyKeys = questionKeysForSpecialty(profile.specialty);
   const allowedKeys = new Set(specialtyKeys);
   const invalidKeys = Object.keys(answers).filter((k) => !allowedKeys.has(k));
@@ -64,6 +81,10 @@ export async function POST(request: NextRequest) {
   // helping -- the honest route for that is the patient or their therapist
   // filling it, which is what this record is.
   const questions = await loadMergedIntakeQuestions(admin, profile.specialty);
+  const answerProblem = validateIntakeAnswers(questions, answers as Record<string, unknown>);
+  if (answerProblem) {
+    return NextResponse.json({ error: answerProblem }, { status: 400 });
+  }
   const missingKeys = findMissingRequiredKeys(questions, answers as Record<string, string>);
   if (missingKeys.length > 0) {
     return NextResponse.json(
@@ -82,11 +103,12 @@ export async function POST(request: NextRequest) {
   // approved (decide/route.ts upserts `data` from the *original* proposal,
   // with no idea this direct edit ever happened). Resolve the pending item
   // first instead of racing it.
-  const { count: pendingCount } = await admin
+  const { count: pendingCount, error: pendingError } = await admin
     .from("condition_change_requests")
     .select("id", { count: "exact", head: true })
     .eq("patient_id", patientId)
     .eq("status", "pending");
+  if (pendingError) return serverError("admin/condition-requests/direct-edit (pending)", pendingError);
   if (pendingCount && pendingCount > 0) {
     return NextResponse.json(
       { error: "This patient has a pending submission awaiting review -- approve or decline it before editing directly." },

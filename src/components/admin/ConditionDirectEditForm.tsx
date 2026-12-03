@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "@/lib/useRouter";
-import { visibleQuestions, type IntakeQuestion } from "@/lib/conditionIntake";
+import { INTAKE_ANSWER_MAX_LENGTH, visibleQuestions, type IntakeQuestion } from "@/lib/conditionIntake";
 import AreaPainPicker from "@/components/profile/AreaPainPicker";
 import { useConfirm } from "@/lib/useConfirm";
 import { useToast } from "@/lib/toast";
@@ -141,6 +141,7 @@ export default function ConditionDirectEditForm({
               value={values[q.key]}
               onChange={(e) => setValues((v) => ({ ...v, [q.key]: e.target.value }))}
               rows={2}
+              maxLength={INTAKE_ANSWER_MAX_LENGTH}
               disabled={disabled}
               className="w-full p-2 rounded-lg border border-slate-300 text-sm disabled:bg-slate-50 disabled:text-slate-500"
             />
@@ -149,6 +150,7 @@ export default function ConditionDirectEditForm({
               type={q.inputType === "scale_0_10" ? "number" : "text"}
               min={q.inputType === "scale_0_10" ? 0 : undefined}
               max={q.inputType === "scale_0_10" ? 10 : undefined}
+              maxLength={INTAKE_ANSWER_MAX_LENGTH}
               value={values[q.key]}
               onChange={(e) => setValues((v) => ({ ...v, [q.key]: e.target.value }))}
               disabled={disabled}

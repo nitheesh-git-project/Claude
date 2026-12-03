@@ -1039,3 +1039,218 @@ test("MIG-003: rows written before the column exists read as orthopaedic", async
   const row = await profileRow();
   expect(row?.specialty).toBe("ortho");
 });
+
+// ------------------------------------------------------ QA-HP: QA sheet fixes
+// Guards for the defects the Health Profile QA sheet (scenarios A-L) found.
+
+test("QA-HP-G3: an admin direct edit cannot be the first fill", async ({ request }) => {
+  // No record on file: the therapist has not triaged this patient yet.
+  const res = await post(request, "/api/admin/condition-requests/direct-edit", adminCookie, {
+    patientId,
+    data: ORTHO_ANSWERS,
+  });
+  expect(res.status()).toBe(400);
+  expect((await res.json()).error).toMatch(/not been onboarded/i);
+  // Nothing was written, so the patient is still locked out.
+  expect(await profileRow()).toBeNull();
+  expect(await countRequests("approved")).toBe(0);
+});
+
+test("QA-HP-D9/K5: an answer that is not text, or is far too long, is a 400 and never a 500", async ({
+  request,
+}) => {
+  const notText = await post(request, "/api/therapist/condition-profile/onboard", therapistCookie, {
+    patientId,
+    specialty: "ortho",
+    data: { ...ORTHO_ANSWERS, chief_complaint: 5 },
+  });
+  expect(notText.status()).toBe(400);
+
+  const tooLong = await post(request, "/api/therapist/condition-profile/onboard", therapistCookie, {
+    patientId,
+    specialty: "ortho",
+    data: { ...ORTHO_ANSWERS, chief_complaint: "a".repeat(2001) },
+  });
+  expect(tooLong.status()).toBe(400);
+  expect(await profileRow()).toBeNull();
+
+  // The same two on the patient's own routes, once a record exists.
+  await seedProfile("ortho", ORTHO_ANSWERS);
+  for (const path of ["/api/patient/condition-profile/submit", "/api/patient/condition-profile/save-draft"]) {
+    const bad = await post(request, path, patientCookie, { data: { ...ORTHO_ANSWERS, notes: { a: 1 } } });
+    expect(bad.status(), path).toBe(400);
+    const long = await post(request, path, patientCookie, {
+      data: { ...ORTHO_ANSWERS, notes: "a".repeat(2001) },
+    });
+    expect(long.status(), path).toBe(400);
+  }
+  expect(await countRequests("pending")).toBe(0);
+
+  // Ordinary text in any script, emoji and markup-looking text is stored as typed.
+  const fine = await post(request, "/api/therapist/condition-profile/onboard", therapistCookie, {
+    patientId,
+    specialty: "ortho",
+    data: { ...ORTHO_ANSWERS, chief_complaint: "दर्द 😣 <script>alert(1)</script> '; DROP TABLE x;--" },
+    triageData: { age_band: "18 to 64", presenting_problem: "Injury, strain or overuse" },
+  });
+  expect(fine.status()).toBe(200);
+});
+
+test("QA-HP-C8: 'None' beside another option is refused for an intake set, not only triage", async ({
+  request,
+}) => {
+  await seedProfile("ortho", ORTHO_ANSWERS);
+  await admin.from("patient_condition_profiles").update({ specialty: "geriatric" }).eq("patient_id", patientId);
+  const res = await post(request, "/api/patient/condition-profile/save-draft", patientCookie, {
+    data: { geri_daily_help: "None - I manage all of these on my own\nBathing" },
+  });
+  expect(res.status()).toBe(400);
+});
+
+test("QA-HP-F4b: a same-type re-fill is refused while a submission is waiting for review", async ({
+  request,
+}) => {
+  await seedProfile("ortho", ORTHO_ANSWERS);
+  await post(request, "/api/patient/condition-profile/submit", patientCookie, {
+    data: { ...ORTHO_ANSWERS, notes: "From the patient" },
+  });
+  expect(await countRequests("pending")).toBe(1);
+
+  const refill = await post(request, "/api/therapist/condition-profile/onboard", therapistCookie, {
+    patientId,
+    specialty: "ortho",
+    data: { ...ORTHO_ANSWERS, severity: "2" },
+    triageData: { age_band: "18 to 64", presenting_problem: "Injury, strain or overuse" },
+  });
+  expect(refill.status()).toBe(409);
+  // The record is still waiting for review, and the patient still cannot edit it.
+  const row = await profileRow();
+  expect(row?.status).toBe("pending_review");
+  expect((row?.data as Record<string, string>).severity).toBe("6");
+});
+
+test("QA-HP-A8: two therapists filling the same type with different answers - the loser is told", async ({
+  request,
+}) => {
+  const body = (severity: string) => ({
+    patientId,
+    specialty: "ortho" as const,
+    data: { ...ORTHO_ANSWERS, severity },
+    triageData: { age_band: "18 to 64", presenting_problem: "Injury, strain or overuse" },
+  });
+  // One therapist, two different fills at once: either order is fine, but
+  // they must not both be told "saved", and the history holds one entry.
+  const [a, b] = await Promise.all([
+    post(request, "/api/therapist/condition-profile/onboard", therapistCookie, body("2")),
+    post(request, "/api/therapist/condition-profile/onboard", therapistCookie, body("9")),
+  ]);
+  const statuses = [a.status(), b.status()].sort();
+  expect(statuses.every((s) => s < 500)).toBe(true);
+  // Exactly one of them may have been written; if both said 200 the second was
+  // either a genuine later correction (two history rows) or a silent loss.
+  const saved = (await profileRow())?.data as Record<string, string>;
+  const rows = await countRequests("approved");
+  if (statuses[0] === 200 && statuses[1] === 200) {
+    expect(rows).toBe(2);
+  } else {
+    expect(statuses).toEqual([200, 409]);
+    expect(rows).toBe(1);
+  }
+  expect(["2", "9"]).toContain(saved.severity);
+});
+
+test("QA-HP-D6: resubmitting exactly what is on file queues nothing and says so", async ({ request }) => {
+  await seedProfile("ortho", ORTHO_ANSWERS);
+  const res = await post(request, "/api/patient/condition-profile/submit", patientCookie, {
+    data: ORTHO_ANSWERS,
+  });
+  expect(res.status()).toBe(200);
+  const body = await res.json();
+  expect(body.unchanged).toBe(true);
+  expect(body.message).toMatch(/nothing has changed/i);
+  // No review spent on a no-op, and the patient is not locked behind one.
+  expect(await countRequests("pending")).toBe(0);
+  expect((await profileRow())?.status).toBe("active");
+});
+
+test("QA-HP-C10: a weeks-at-birth outside 22-44 is refused", async ({ request }) => {
+  const res = await post(request, "/api/therapist/condition-profile/onboard", therapistCookie, {
+    patientId,
+    specialty: "pediatrics",
+    data: { ...PEDS_ANSWERS, peds_weeks_at_birth: "50 weeks" },
+    triageData: { age_band: "Under 18" },
+  });
+  expect(res.status()).toBe(400);
+  expect(await profileRow()).toBeNull();
+});
+
+const HP_POST_ROUTES = [
+  { path: "/api/therapist/condition-profile/onboard", cookie: () => therapistCookie },
+  { path: "/api/therapist/condition-profile/submit", cookie: () => therapistCookie },
+  { path: "/api/therapist/condition-profile/save-draft", cookie: () => therapistCookie },
+  { path: "/api/patient/condition-profile/submit", cookie: () => patientCookie },
+  { path: "/api/patient/condition-profile/save-draft", cookie: () => patientCookie },
+  { path: "/api/admin/condition-requests/direct-edit", cookie: () => adminCookie },
+  { path: "/api/admin/condition-requests/decide", cookie: () => adminCookie },
+  { path: "/api/admin/set-patient-condition-type", cookie: () => adminCookie },
+];
+
+test("QA-HP-K1: no session is 401 on the Health Profile routes - never a 500, never a leak", async ({
+  request,
+}) => {
+  for (const { path } of HP_POST_ROUTES.filter((r) => !r.path.includes("/admin/"))) {
+    const res = await request.post(`${BASE}${path}`, { data: { patientId, data: ORTHO_ANSWERS } });
+    expect(res.status(), path).toBe(401);
+    expect(await res.text()).not.toMatch(/admin\/dashboard/);
+  }
+  const exportRes = await request.get(`${BASE}/api/patient/condition-profile/export`);
+  expect(exportRes.status()).toBe(401);
+  // The admin routes keep answering a stranger with a plain refusal that never
+  // names the back office.
+  for (const { path } of HP_POST_ROUTES.filter((r) => r.path.includes("/admin/"))) {
+    const res = await request.post(`${BASE}${path}`, { data: { patientId, data: ORTHO_ANSWERS } });
+    expect([401, 403], path).toContain(res.status());
+    expect(await res.text()).not.toMatch(/admin\/dashboard/);
+  }
+});
+
+test("QA-HP-K5: a malformed JSON body is a 400 on every Health Profile route, not a 500", async ({
+  request,
+}) => {
+  for (const { path, cookie } of HP_POST_ROUTES) {
+    const res = await request.post(`${BASE}${path}`, {
+      headers: { Cookie: cookie(), "Content-Type": "application/json" },
+      data: "{ this is not json",
+    });
+    expect(res.status(), path).toBe(400);
+  }
+});
+
+test("QA-HP-F5: an approved grant does not outlive the assignment - edits and drafts are refused", async ({
+  request,
+}) => {
+  await seedProfile("ortho", ORTHO_ANSWERS);
+  // A grant on file for a therapist with no live or delivered session with this
+  // patient (QA Therapist C has none): what is left after a session was
+  // cancelled or the patient moved on.
+  const otherCookie = await cookieHeaderFor(OTHER_THERAPIST);
+  await admin.from("condition_access_grants").insert({
+    patient_id: patientId,
+    therapist_id: otherTherapistId,
+    status: "approved",
+    decided_at: new Date().toISOString(),
+  });
+  const edit = await post(request, "/api/therapist/condition-profile/submit", otherCookie, {
+    patientId,
+    data: { ...ORTHO_ANSWERS, helps: "Ice" },
+  });
+  expect(edit.status()).toBe(403);
+  expect((await edit.json()).error).toMatch(/aren't assigned/i);
+  const draft = await post(request, "/api/therapist/condition-profile/save-draft", otherCookie, {
+    patientId,
+    data: { ...ORTHO_ANSWERS, helps: "Ice" },
+  });
+  expect(draft.status()).toBe(403);
+  expect(await countRequests("pending")).toBe(0);
+  expect((await profileRow())?.draft_data).toBeNull();
+});

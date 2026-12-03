@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PDFDocument } from "pdf-lib";
-import { buildHealthProfilePdf, type HealthProfilePdfInput } from "@/lib/healthProfilePdf";
+import { buildHealthProfilePdf, healthProfilePdfFilename, type HealthProfilePdfInput } from "@/lib/healthProfilePdf";
 
 const base: HealthProfilePdfInput = {
   siteName: "MoveRestore",
@@ -115,4 +115,65 @@ describe("the clinic's layout in the download", () => {
     });
     expect(pdf.byteLength).toBeGreaterThan(500);
   });
+});
+
+// QA sheet J4/J5: a name or an answer the standard fonts cannot encode degrades
+// to what they can print and never throws, so the export never 500s.
+describe("buildHealthProfilePdf with names and answers in any script", () => {
+  const awkward = [
+    "प्रिया शर्मा",
+    "José Ñandú Ångström – “quoted” … ₹500",
+    "pain 😣 worse 👩‍👩‍👧 family 🏳️‍🌈",
+    "tab\there, carriage\rreturn, nul\u0000 and zero-width​space",
+    "é combining and ‮right-to-left override",
+  ];
+
+  it("builds for each awkward name and answer, and names the file safely", async () => {
+    for (const text of awkward) {
+      const bytes = await buildHealthProfilePdf({
+        ...base,
+        patientName: text,
+        respondent: { name: text, relationship: text },
+        questions: [{ key: "chief_complaint", label: text, inputType: "textarea", required: false }],
+        answers: { chief_complaint: text.repeat(40) },
+        earlierProfiles: [{ specialtyLabel: "Neurological", entries: [{ label: text, value: text }] }],
+      });
+      expect((await PDFDocument.load(bytes)).getPageCount()).toBeGreaterThan(0);
+      const file = healthProfilePdfFilename(text, "PT0042");
+      expect(file).toMatch(/^[A-Za-z0-9_]+\.pdf$/);
+    }
+  });
+
+  it("a name with nothing printable still gets a usable file name", () => {
+    expect(healthProfilePdfFilename("प्रिया 😣", null)).toBe("Patient.pdf");
+    expect(healthProfilePdfFilename("प्रिया 😣", "PT0042")).toBe("Patient_PT0042.pdf");
+  });
+
+  it("pages a very large record, answers and history, and stays complete", async () => {
+    const questions = Array.from({ length: 3 }, (_, i) => ({
+      key: `q${i}`,
+      label: `Question ${i}`,
+      inputType: "textarea" as const,
+      required: false,
+    }));
+    const answers = Object.fromEntries(questions.map((q) => [q.key, "word ".repeat(400).trim()]));
+    // pdf-lib measures glyph by glyph: ~0.4 s per 2,000-character answer, which
+    // is why an answer is capped (INTAKE_ANSWER_MAX_LENGTH) rather than free.
+    const one = await PDFDocument.load(await buildHealthProfilePdf({ ...base, questions, answers }));
+    const many = await PDFDocument.load(
+      await buildHealthProfilePdf({
+        ...base,
+        questions,
+        answers,
+        documents: Array.from({ length: 120 }, (_, i) => ({
+          title: `Report ${i}`,
+          document_type: "Report",
+          taken_on: null,
+          created_at: "2026-10-01T00:00:00.000Z",
+        })),
+      })
+    );
+    expect(one.getPageCount()).toBeGreaterThan(1);
+    expect(many.getPageCount()).toBeGreaterThan(one.getPageCount());
+  }, 60_000);
 });

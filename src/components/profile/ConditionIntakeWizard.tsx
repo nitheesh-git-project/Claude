@@ -10,6 +10,7 @@ import {
   countAnswered,
   findMissingRequiredKeys,
   countedQuestions,
+  INTAKE_ANSWER_MAX_LENGTH,
   isAnswered,
   parseAreaPain,
   parseMultiSelect,
@@ -111,6 +112,8 @@ export default function ConditionIntakeWizard({
   useStepScroll(step, stepBodyRef);
   const [stepError, setStepError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Not a failure: the answers match what is already on file, so nothing was sent.
+  const [notice, setNotice] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const [draftSavedAt, setDraftSavedAt] = useState<Date | null>(null);
   const router = useRouter();
@@ -281,6 +284,7 @@ export default function ConditionIntakeWizard({
 
   function handleSubmit() {
     setError(null);
+    setNotice(null);
     const missing = findMissingRequiredKeys(questions, values);
     if (missing.length > 0) {
       // Can only happen via the review step's Edit links, so send them
@@ -300,6 +304,12 @@ export default function ConditionIntakeWizard({
           body: JSON.stringify({ ...extraPayload, ...(patientId ? { patientId } : {}), data: values }),
         });
         if (res.ok) {
+          const done = await res.json().catch(() => ({}));
+          if (done?.unchanged) {
+            // Stay open: the person can go back and change something, or close.
+            setNotice(typeof done.message === "string" ? done.message : "Nothing has changed, so there is nothing to send.");
+            return;
+          }
           onSubmitted?.();
           router.refresh();
           onClose();
@@ -566,6 +576,7 @@ export default function ConditionIntakeWizard({
                       placeholder={question.placeholder}
                       onChange={(e) => setValues((v) => ({ ...v, [question.key]: e.target.value }))}
                       rows={4}
+                      maxLength={INTAKE_ANSWER_MAX_LENGTH}
                       autoFocus
                       className="w-full rounded-xl border border-slate-300 p-3 text-sm focus:border-teal-500 focus:outline-none"
                     />
@@ -573,6 +584,7 @@ export default function ConditionIntakeWizard({
                     <input
                       id={`intake-${question.key}`}
                       type="text"
+                      maxLength={INTAKE_ANSWER_MAX_LENGTH}
                       value={values[question.key]}
                       placeholder={question.placeholder}
                       onChange={(e) => setValues((v) => ({ ...v, [question.key]: e.target.value }))}
@@ -624,6 +636,11 @@ export default function ConditionIntakeWizard({
                   </div>
                 ))}
                 {error && <p className="text-xs font-semibold text-red-600">{error}</p>}
+                {notice && (
+                  <p role="status" className="text-xs font-semibold text-slate-600">
+                    {notice}
+                  </p>
+                )}
               </div>
             )}
           </div>

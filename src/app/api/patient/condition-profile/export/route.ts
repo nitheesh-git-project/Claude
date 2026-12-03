@@ -71,7 +71,8 @@ export async function GET(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    // No session is 401; "not allowed" is 403 (CLAUDE.md, Routes).
+    return NextResponse.json({ error: "Not signed in" }, { status: 401 });
   }
 
   // One account carries one role, and this is the sharpest case of it: a

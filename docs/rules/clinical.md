@@ -20,6 +20,58 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
   a submission awaits review. Recorded as an approved
   `condition_change_requests` row (role `admin`) and in the activity log.
   Guard: `admin-type-changes` ATC-002/003.
+- **What a Health Profile write may carry, and what it may not (QA sheet
+  A-L, Dec 2026).** Every route that stores intake answers -- `/onboard`,
+  both `save-draft`s, both `submit`s and the admin's `direct-edit` -- runs the
+  values through `validateIntakeAnswers()` (`conditionIntake.ts`) before the
+  required-answer check: **text only** (a number in a required slot used to
+  make the check itself throw, a 500), **at most 2,000 characters** (8,000
+  for the body-map answer, whose notes the picker caps at 140 each), **no
+  "None" beside another option in any set** (it was only the triage answers
+  the server checked), a **0-10 rating that is 0-10**, and
+  `peds_weeks_at_birth` one of the 22-44 the list offers. `decide` applies the same rule at approval, because a pending row
+  can reach the table straight through PostgREST and skip the routes. The
+  wizard and the admin form carry the same `maxLength`, so a person is
+  stopped typing rather than refused after.
+  - **A direct edit is never the first fill.** `direct-edit` writes
+    `status: "active"`, which is what unlocks the patient, so with no record
+    on file it answers 400: the therapist triages first. (It used to open the
+    patient's profile on the default orthopaedic questions.)
+  - **A same-type re-fill waits for a pending submission**, as a type change
+    always did: `/onboard` refuses (409) while one is awaiting review. The
+    live write would have flipped the profile out of `pending_review` and the
+    later approval would have laid the older proposal over the newer fill.
+  - **A resubmission that changes nothing queues nothing.** Patient and
+    therapist `submit` answer `{ success, unchanged, message }` when every
+    answer matches the record on file (`matchesAnswersOnFile`); the wizard
+    says so and stays open. A no-change request still held the one-pending
+    slot and cost an admin a review.
+  - **A failed read is "we couldn't check", never "no".** An unreadable
+    profile (`loadConditionProfileCore().unreadable`), an assignment check
+    that could not run, a grant check that could not run
+    (`hasApprovedConditionAccess` now answers `null`) and an unreadable role
+    all answer 503. The onboard route used to answer "saved" to a caller whose
+    write never happened when the read had failed and the row already existed.
+  - **Two therapists filling the same type with different answers**: the
+    loser of the compare-and-set is told 409 rather than "saved" while only
+    the winner's answers are on the chart; an identical double-tap is still
+    success.
+  - **A grant does not outlive the assignment.** Reads end when the
+    assignment does (RLS), but nothing revokes `condition_access_grants`, so
+    `/submit` and the existing-record branch of `/save-draft` check current
+    assignment as well as the grant (403 "You aren't assigned").
+  - **A trend point is a clinic-calendar day.** `intakeTrendSeries` bucketed
+    by `at.slice(0, 10)` -- the UTC date -- so a submission at 1 AM IST on the
+    5th was plotted on the 4th; it now uses `clinicDateKey`
+    (`healthProfileSummary.test.ts`).
+  - **No session is 401 on these routes** (it was 403 -- the same word as
+    "not allowed"); a malformed body is 400 (`parseJsonBody`).
+  - **A suspended account cannot queue a change through PostgREST either**:
+    `condition_change_requests_insert_gated` (last block of `schema.sql`)
+    carries the patient's `active` flag and `is_active_therapist()`. Re-apply
+    the file to staging for it to take effect (STAGING.md).
+  Guards: `validateIntakeAnswers.test.ts`, `e2e/health-profile.spec.ts`
+  QA-HP-\*.
 - **An exam is never recorded on a guessed side** (owner's decision).
   `PainExamDialog` opened on the LEFT whenever its caller passed no side, and
   two of its three callers passed none: a patient who marked their right knee

@@ -184,6 +184,12 @@ export default async function TherapistPatientHealthProfilePage({
     isOrtho ? loadOrthoReads(supabase, patientId) : Promise.resolve(null),
   ]);
 
+  // The assignment check failing to run is not "this is not your patient":
+  // a 404 would tell a therapist with a live session that the record does not
+  // exist. Throwing lands on the error boundary, which says to try again.
+  if (isAssigned === null) {
+    throw new Error("Could not check whether this therapist is assigned to the patient");
+  }
   if (!patient || !isAssigned) {
     notFound();
   }

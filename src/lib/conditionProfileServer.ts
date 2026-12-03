@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { NextResponse } from "next/server";
 import {
   mergeIntakeQuestionOverrides,
   questionsForSpecialty,
@@ -33,7 +34,32 @@ export type ConditionProfileCore = {
   status: string;
   /** The version token for the compare-and-set in /onboard. */
   updatedAt: string | null;
+  /** The record itself could not be read. Not "there is no record": a
+   *  caller that writes must say "try again" (503) rather than treat an
+   *  unreadable record as an empty one -- which is how an outage became
+   *  "this patient was never onboarded" and, on the onboard route, a
+   *  success reply for a write that never happened. The `specialty` column
+   *  is read separately and its failure is deliberately tolerated (a
+   *  database that predates it), so only the base read counts here. */
+  unreadable: boolean;
 };
+
+/** The 503 a write route answers with when `unreadable` is set. */
+export function conditionProfileUnavailable(): NextResponse {
+  return NextResponse.json(
+    { error: "We couldn't read this health profile just now, so nothing was changed. Please try again." },
+    { status: 503 }
+  );
+}
+
+/** The 503 for an access check that could not be run -- a failed read is
+ *  "we couldn't check", never "you may not". */
+export function conditionAccessUnavailable(): NextResponse {
+  return NextResponse.json(
+    { error: "We couldn't check your access to this health profile just now. Please try again." },
+    { status: 503 }
+  );
+}
 
 /** Reads the profile plus its specialty. `specialty` and `triage_data` are
  *  new columns, so they go in their own call and are merged in -- a live
@@ -44,7 +70,7 @@ export async function loadConditionProfileCore(
   admin: AnyClient,
   patientId: string
 ): Promise<ConditionProfileCore> {
-  const [{ data: base }, { data: specialtyRow }] = await Promise.all([
+  const [{ data: base, error: baseError }, { data: specialtyRow }] = await Promise.all([
     admin
       .from("patient_condition_profiles")
       .select("data, draft_data, status, updated_at")
@@ -71,6 +97,7 @@ export async function loadConditionProfileCore(
     draftData: (base?.draft_data as Record<string, string> | null) ?? null,
     status: (base?.status as string | null) ?? "not_started",
     updatedAt: (base?.updated_at as string | null) ?? null,
+    unreadable: !!baseError,
   };
 }
 

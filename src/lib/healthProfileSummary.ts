@@ -15,6 +15,7 @@ import {
   parseMultiSelect,
   type IntakeQuestion,
 } from "@/lib/conditionIntake";
+import { clinicDateKey } from "@/lib/clinicWeek";
 import type { ConditionSpecialty } from "@/lib/conditionSpecialty";
 import { katzFromIntake } from "@/lib/geriatricRisk";
 import { mmrcGradeFromIntake } from "@/lib/cardioSafety";
@@ -327,13 +328,16 @@ export function intakeTrendSeries(
   for (const row of rows) {
     if (row.status !== "approved" || !row.proposed_data) continue;
     const at = row.reviewed_at ?? row.created_at;
-    if (!at) continue;
+    if (!at || Number.isNaN(Date.parse(at))) continue;
     const value = intakeTrendValue(specialty, row.proposed_data);
     // A submission that did not answer the headline question tells us
     // nothing about the trend, so it is skipped rather than plotted as a
     // zero -- which would read as a collapse.
     if (!Number.isFinite(value)) continue;
-    points.push({ date: at.slice(0, 10), value });
+    // The clinic's calendar day, not the UTC one: `at.slice(0, 10)` put a
+    // submission made at 1 AM on the 5th (IST) on the 4th, and the chart then
+    // printed the 4th. A point is a day a person would name in this clinic.
+    points.push({ date: clinicDateKey(at), value });
   }
   // One point per day, last submission of that day wins.
   const byDate = new Map<string, number>();

@@ -6,9 +6,11 @@ import {
   intakeVersionForSpecialty,
   mergeSpecialtyAnswers,
   questionKeysForSpecialty,
+  questionsForSpecialty,
+  validateIntakeAnswers,
 } from "@/lib/conditionIntake";
 import { parseConditionSpecialty } from "@/lib/conditionSpecialty";
-import { loadConditionProfileCore } from "@/lib/conditionProfileServer";
+import { conditionProfileUnavailable, loadConditionProfileCore } from "@/lib/conditionProfileServer";
 import { recordAdminActivity } from "@/lib/adminActivityLog";
 import { serverError } from "@/lib/apiError";
 
@@ -70,6 +72,9 @@ export async function POST(request: NextRequest) {
     .maybeSingle();
 
   const profile = await loadConditionProfileCore(admin, changeRequest.patient_id);
+  // Before the review is claimed: merging answers onto a record that could not
+  // be read would write the proposal over whatever was really there.
+  if (profile.unreadable) return conditionProfileUnavailable();
   // The submission was written against whichever set was current when it
   // was made; the profile's own specialty is the fallback for rows that
   // predate the column.
@@ -85,6 +90,17 @@ export async function POST(request: NextRequest) {
     if (invalidKeys.length > 0) {
       return NextResponse.json(
         { error: "This request contains fields that can't be applied." },
+        { status: 400 }
+      );
+    }
+    // The routes validate values before queueing, but a row can also reach
+    // this table straight through PostgREST (the insert policy lets a patient
+    // or a granted therapist), skipping them. Approving merges these answers
+    // into the live record, so they are held to the same rule here: text,
+    // within the limit. The admin declines it instead.
+    if (validateIntakeAnswers(questionsForSpecialty(targetSpecialty), proposedData) !== null) {
+      return NextResponse.json(
+        { error: "This request contains answers that can't be applied. Decline it and ask for a fresh submission." },
         { status: 400 }
       );
     }

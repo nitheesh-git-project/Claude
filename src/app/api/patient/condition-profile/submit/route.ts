@@ -4,8 +4,19 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseJsonBody } from "@/lib/parseJsonBody";
 import { isProfileActiveAndApproved, profileCheckUnavailable } from "@/lib/supabase/requireActiveProfile";
-import { findMissingRequiredKeys, patientIntakeGate, questionKeysForSpecialty } from "@/lib/conditionIntake";
-import { loadConditionProfileCore, loadMergedIntakeQuestions } from "@/lib/conditionProfileServer";
+import {
+  findMissingRequiredKeys,
+  INTAKE_UNCHANGED_MESSAGE,
+  matchesAnswersOnFile,
+  patientIntakeGate,
+  questionKeysForSpecialty,
+  validateIntakeAnswers,
+} from "@/lib/conditionIntake";
+import {
+  conditionProfileUnavailable,
+  loadConditionProfileCore,
+  loadMergedIntakeQuestions,
+} from "@/lib/conditionProfileServer";
 import { serverError } from "@/lib/apiError";
 
 // Patient edits their own Patient Care Intake. Every submission queues in
@@ -35,7 +46,8 @@ export async function POST(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    // No session is 401; "not allowed" is 403 (CLAUDE.md, Routes).
+    return NextResponse.json({ error: "Not signed in" }, { status: 401 });
   }
   const { data: body, error: parseError } = await parseJsonBody<{ data?: unknown }>(request);
   if (parseError) return parseError;
@@ -57,6 +69,9 @@ export async function POST(request: NextRequest) {
   const admin = createAdminClient();
 
   const profile = await loadConditionProfileCore(admin, user.id);
+  // An unreadable record must not read as "your therapist has not filled this
+  // in yet" -- that is a different answer, with different advice.
+  if (profile.unreadable) return conditionProfileUnavailable();
   const gate = patientIntakeGate(profile);
   if (!gate.canEdit) {
     return NextResponse.json(
@@ -84,6 +99,10 @@ export async function POST(request: NextRequest) {
   // question bank -- never trust the client-side check alone, same
   // posture as every other route.
   const questions = await loadMergedIntakeQuestions(admin, profile.specialty);
+  const answerProblem = validateIntakeAnswers(questions, answers as Record<string, unknown>);
+  if (answerProblem) {
+    return NextResponse.json({ error: answerProblem }, { status: 400 });
+  }
   const missingKeys = findMissingRequiredKeys(questions, answers as Record<string, string>);
   if (missingKeys.length > 0) {
     return NextResponse.json(
@@ -92,14 +111,25 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // Nothing to review: the same answers as the record on file. Queued, it
+  // would block the therapist, the admin's direct edit and the patient's own
+  // next change until somebody spent a review on it.
+  if (
+    profile.status === "active" &&
+    matchesAnswersOnFile(profile.data, answers as Record<string, string>, questionKeysForSpecialty(profile.specialty))
+  ) {
+    return NextResponse.json({ success: true, unchanged: true, message: INTAKE_UNCHANGED_MESSAGE });
+  }
+
   // One pending submission per patient at a time - a second submitter
   // (from either role) waits until the first is reviewed, so admin never
   // reviews two conflicting proposals for the same patient.
-  const { count: pendingCount } = await admin
+  const { count: pendingCount, error: pendingError } = await admin
     .from("condition_change_requests")
     .select("id", { count: "exact", head: true })
     .eq("patient_id", user.id)
     .eq("status", "pending");
+  if (pendingError) return serverError("patient/condition-profile/submit (pending)", pendingError);
   if (pendingCount && pendingCount > 0) {
     return NextResponse.json(
       { error: "Your last change to your health profile is still being checked by the clinic." },

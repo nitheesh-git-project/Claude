@@ -102,6 +102,9 @@ export default function AreaPainPicker({
                 </div>
                 <input
                   type="text"
+                  // 140 characters a region keeps the whole body map, every
+                  // region on both sides, inside the answer's size limit.
+                  maxLength={140}
                   value={e.note ?? ""}
                   disabled={disabled}
                   onChange={(ev) => updateNote(e.region, e.side, ev.target.value)}

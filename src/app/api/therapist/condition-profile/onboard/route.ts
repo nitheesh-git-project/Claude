@@ -11,8 +11,11 @@ import {
   isSameIntakeSubmission,
   mergeSpecialtyAnswers,
   questionKeysForSpecialty,
+  validateIntakeAnswers,
 } from "@/lib/conditionIntake";
 import {
+  conditionAccessUnavailable,
+  conditionProfileUnavailable,
   loadConditionProfileCore,
   loadMergedIntakeQuestions,
   readEnabledSpecialties,
@@ -60,7 +63,8 @@ export async function POST(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    // No session is 401; "not allowed" is 403 (CLAUDE.md, Routes).
+    return NextResponse.json({ error: "Not signed in" }, { status: 401 });
   }
 
   const { data: body, error: parseError } = await parseJsonBody<{
@@ -93,15 +97,26 @@ export async function POST(request: NextRequest) {
   }
 
   const admin = createAdminClient();
-  const { data: actor } = await admin.from("profiles").select("role").eq("id", user.id).single();
+  const { data: actor, error: actorError } = await admin
+    .from("profiles")
+    .select("role")
+    .eq("id", user.id)
+    .single();
+  // A role that could not be read is "we couldn't check", not "not a therapist".
+  if (actorError && actorError.code !== "PGRST116") return profileCheckUnavailable();
   if (actor?.role !== "therapist") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
-  if (!(await isTherapistAssignedToPatient(admin, user.id, patientId))) {
+  const assigned = await isTherapistAssignedToPatient(admin, user.id, patientId);
+  if (assigned === null) return conditionAccessUnavailable();
+  if (!assigned) {
     return NextResponse.json({ error: "You aren't assigned to this patient." }, { status: 403 });
   }
 
   const existing = await loadConditionProfileCore(admin, patientId);
+  // An unreadable record is not an empty one: writing on that footing is how
+  // an outage turned into a "saved" reply for a record nobody wrote.
+  if (existing.unreadable) return conditionProfileUnavailable();
 
   // Whether a specialty may be offered is a server-side question -- an
   // admin can switch one off between the dialog rendering and the submit
@@ -125,6 +140,12 @@ export async function POST(request: NextRequest) {
   }
 
   const questions = await loadMergedIntakeQuestions(admin, specialty);
+  // Values, not just keys: text only, within the length limit, no "None"
+  // beside another option. Before the required check, which assumes strings.
+  const answerProblem = validateIntakeAnswers(questions, answers as Record<string, unknown>);
+  if (answerProblem) {
+    return NextResponse.json({ error: answerProblem }, { status: 400 });
+  }
   const missingKeys = findMissingRequiredKeys(questions, answers as Record<string, string>);
   if (missingKeys.length > 0) {
     return NextResponse.json(
@@ -142,21 +163,30 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: TRIAGE_CONTRADICTION_ERROR }, { status: 400 });
   }
 
-  // A patient edit sitting in the review queue was written against the
-  // OLD question set. Approving it after a re-triage would write answers
-  // for a specialty the profile no longer has, so the pending request is
-  // refused rather than silently invalidated -- the admin clears it first.
-  if (existing.specialtyChosen && specialty !== existing.specialty) {
-    const { count: pendingCount } = await admin
+  // A submission sitting in the review queue was written against the record
+  // as it stood. Two ways a live write here would corrupt it, so both are
+  // refused rather than silently invalidated -- the admin clears it first:
+  //  - a different condition type: approving it afterwards would write
+  //    answers for a specialty the profile no longer has;
+  //  - the same type: the live write would flip the profile out of
+  //    `pending_review` (reopening the patient's own edit, which the one-
+  //    pending index then refuses), and the later approval would lay the
+  //    older proposal over this newer fill. The check used to run only for
+  //    a type change, so a same-type re-fill got both.
+  if (existing.specialtyChosen) {
+    const { count: pendingCount, error: pendingError } = await admin
       .from("condition_change_requests")
       .select("id", { count: "exact", head: true })
       .eq("patient_id", patientId)
       .eq("status", "pending");
+    if (pendingError) return serverError("therapist/condition-profile/onboard (pending)", pendingError);
     if (pendingCount && pendingCount > 0) {
       return NextResponse.json(
         {
           error:
-            "There is a health profile submission awaiting admin review for this patient. It has to be reviewed before the condition type can change.",
+            specialty !== existing.specialty
+              ? "There is a health profile submission awaiting admin review for this patient. It has to be reviewed before the condition type can change."
+              : "There is a health profile submission awaiting admin review for this patient. It has to be reviewed before their health profile can be filled in again.",
         },
         { status: 409 }
       );
@@ -265,10 +295,29 @@ export async function POST(request: NextRequest) {
     // Somebody else wrote this record between our read and our write. If
     // what landed is what this caller was asking for -- the ordinary
     // double-tap -- their intent is satisfied and there is nothing to
-    // report. If it differs, they picked a condition type that did not
-    // win, and must be told rather than left thinking theirs applied.
+    // report. If it differs, theirs did not win, and they must be told
+    // rather than left thinking it applied. "Differs" is the answers and the
+    // triage as well as the condition type: two therapists filling the same
+    // type with different answers used to see the loser told "saved" while
+    // only the winner's answers were on the chart.
     const now = await loadConditionProfileCore(admin, patientId);
-    if (now.specialty === specialty) {
+    if (now.unreadable) return conditionProfileUnavailable();
+    const { data: nowTriageRow } = await admin
+      .from("patient_condition_profiles")
+      .select("triage_data")
+      .eq("patient_id", patientId)
+      .maybeSingle();
+    if (
+      isSameIntakeSubmission(
+        {
+          specialty: now.specialty,
+          status: now.status,
+          data: now.data,
+          triageData: (nowTriageRow?.triage_data as Record<string, string> | null) ?? {},
+        },
+        { specialty, data: mergedData, triageData }
+      )
+    ) {
       return NextResponse.json({ success: true, specialty });
     }
     return NextResponse.json(

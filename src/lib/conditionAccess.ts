@@ -81,12 +81,16 @@ export async function hasApprovedConditionAccess(
   supabase: SupabaseClient,
   therapistId: string,
   patientId: string
-): Promise<boolean> {
-  const { count } = await supabase
+): Promise<boolean | null> {
+  const { count, error } = await supabase
     .from("condition_access_grants")
     .select("id", { count: "exact", head: true })
     .eq("patient_id", patientId)
     .eq("therapist_id", therapistId)
     .eq("status", "approved");
+  // Null when the read failed: "we couldn't check" is not "no grant", and a
+  // caller that folds the two together tells a therapist with a grant that
+  // they have none. Callers refuse on null with a 503, not a 403.
+  if (error) return null;
   return !!count && count > 0;
 }

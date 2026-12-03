@@ -2,8 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseJsonBody } from "@/lib/parseJsonBody";
-import { patientIntakeGate, questionKeysForSpecialty } from "@/lib/conditionIntake";
-import { loadConditionProfileCore } from "@/lib/conditionProfileServer";
+import {
+  patientIntakeGate,
+  questionKeysForSpecialty,
+  questionsForSpecialty,
+  validateIntakeAnswers,
+} from "@/lib/conditionIntake";
+import { conditionProfileUnavailable, loadConditionProfileCore } from "@/lib/conditionProfileServer";
 import {
   describeProfileStanding,
   getProfileStanding,
@@ -26,7 +31,8 @@ export async function POST(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    // No session is 401; "not allowed" is 403 (CLAUDE.md, Routes).
+    return NextResponse.json({ error: "Not signed in" }, { status: 401 });
   }
 
   // Autosave is still a write to the patient's own medical record, so it
@@ -54,6 +60,7 @@ export async function POST(request: NextRequest) {
 
   const admin = createAdminClient();
   const existing = await loadConditionProfileCore(admin, user.id);
+  if (existing.unreadable) return conditionProfileUnavailable();
   const gate = patientIntakeGate(existing);
   if (!gate.canEdit) {
     return NextResponse.json(
@@ -71,6 +78,14 @@ export async function POST(request: NextRequest) {
   const invalidKeys = Object.keys(answers).filter((k) => !allowedKeys.has(k));
   if (invalidKeys.length > 0) {
     return NextResponse.json({ error: "Submission contains unknown fields." }, { status: 400 });
+  }
+
+  const answerProblem = validateIntakeAnswers(
+    questionsForSpecialty(existing.specialty),
+    answers as Record<string, unknown>
+  );
+  if (answerProblem) {
+    return NextResponse.json({ error: answerProblem }, { status: 400 });
   }
 
   const { error } = await admin.from("patient_condition_profiles").upsert(

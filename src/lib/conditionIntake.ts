@@ -415,6 +415,94 @@ export function findContradictoryMultiSelects(
     .map((q) => q.key);
 }
 
+/** The longest a single intake answer may be. Matches the booking notes cap
+ *  (BOOKING_NOTES_MAX): generous for a paragraph in a patient's own words,
+ *  short enough that one request cannot park a megabyte in a medical record
+ *  that is then printed, exported and rendered on three roles' screens. */
+export const INTAKE_ANSWER_MAX_LENGTH = 2000;
+/** An `area_pain_list` answer is a JSON array of regions with a note each,
+ *  so it is allowed more room than a sentence. */
+export const INTAKE_AREA_PAIN_MAX_LENGTH = 8000;
+
+export const INTAKE_ANSWER_NOT_TEXT_ERROR = "Every answer has to be text.";
+export const INTAKE_ANSWER_TOO_LONG_ERROR =
+  "One of the answers is too long. Please shorten it and try again.";
+export const INTAKE_SCALE_ERROR = "A rating has to be a number from 0 to 10.";
+export const INTAKE_OPTION_ERROR = "One of the answers is not one of the choices offered. Please pick again.";
+
+/** Selects whose answer feeds a calculation, so a value outside the list is
+ *  refused rather than stored and silently ignored. Not every select: an
+ *  option reworded since a record was written would leave the stored answer
+ *  outside today's list, and the wizard resends the whole set on every save,
+ *  so a blanket rule would turn a patient's unrelated edit into a 400.
+ *  `peds_weeks_at_birth` is the one the corrected-age sum reads (22-44). */
+const STRICT_SELECT_KEYS: ReadonlySet<string> = new Set(["peds_weeks_at_birth"]);
+
+export const INTAKE_CONTRADICTION_ERROR =
+  "\"None\" can't be ticked alongside another answer to the same question. Untick one of them and try again.";
+
+/**
+ * Whether the answers a request carries are something a record can hold.
+ * Null when they are, otherwise the sentence to answer 400 with.
+ *
+ * The routes already refused unknown *keys*; nothing looked at the *values*.
+ * A value that was a number, an object or a very long string was stored as
+ * sent -- and a number in a required slot made the required-answer check
+ * itself throw (`.trim` is not a function), so a hand-built request got a
+ * 500 where the honest answer is a 400. Stored, it would sit in the flat
+ * `data` blob for every screen and the PDF to trip over. A "None" ticked
+ * beside other options was likewise only prevented by the browser; the
+ * server is the authority (the triage answers already do this).
+ *
+ * Run it before `findMissingRequiredKeys`, which assumes strings.
+ */
+export function validateIntakeAnswers(
+  questions: readonly IntakeQuestion[],
+  answers: Readonly<Record<string, unknown>>
+): string | null {
+  const byKey = new Map(questions.map((q) => [q.key, q]));
+  for (const [key, value] of Object.entries(answers)) {
+    if (typeof value !== "string") return INTAKE_ANSWER_NOT_TEXT_ERROR;
+    const limit =
+      byKey.get(key)?.inputType === "area_pain_list" ? INTAKE_AREA_PAIN_MAX_LENGTH : INTAKE_ANSWER_MAX_LENGTH;
+    if (value.length > limit) return INTAKE_ANSWER_TOO_LONG_ERROR;
+    if (byKey.get(key)?.inputType === "scale_0_10" && value.trim()) {
+      const n = /^\d+(\.\d+)?$/.test(value.trim()) ? Number(value.trim()) : Number.NaN;
+      if (!(n >= 0 && n <= 10)) return INTAKE_SCALE_ERROR;
+    }
+    const options = byKey.get(key)?.options;
+    if (STRICT_SELECT_KEYS.has(key) && value.trim() && options && !options.includes(value)) {
+      return INTAKE_OPTION_ERROR;
+    }
+  }
+  if (findContradictoryMultiSelects([...questions], answers as Record<string, string>).length > 0) {
+    return INTAKE_CONTRADICTION_ERROR;
+  }
+  return null;
+}
+
+/** What a submission that changes nothing says. */
+export const INTAKE_UNCHANGED_MESSAGE =
+  "Nothing has changed from what is already on your health profile, so there is nothing to send.";
+
+/**
+ * Whether a submission leaves the answers on file exactly as they are, over
+ * the keys the specialty owns. A blank and a missing answer are the same
+ * thing, and surrounding spaces are not a change.
+ *
+ * The routes that queue an edit for review answer an unchanged one with
+ * "nothing changed" and queue nothing: a request with no difference in it
+ * still blocked everybody else (the one-pending rule, the admin's direct
+ * edit, a therapist's re-fill) until an admin spent a review on it.
+ */
+export function matchesAnswersOnFile(
+  onFile: Readonly<Record<string, string>> | null | undefined,
+  proposed: Readonly<Record<string, string>>,
+  keys: readonly string[]
+): boolean {
+  return keys.every((k) => (onFile?.[k] ?? "").trim() === (proposed[k] ?? "").trim());
+}
+
 /** Spells an `area_pain` answer out as readable lines. Extracted so the
  *  admin's review card, the PDF and anything else printing this answer
  *  share one formatter rather than each growing their own -- the PDF used

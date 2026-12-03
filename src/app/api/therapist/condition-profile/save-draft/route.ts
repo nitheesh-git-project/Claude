@@ -3,8 +3,17 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseJsonBody } from "@/lib/parseJsonBody";
 import { hasApprovedConditionAccess, isTherapistAssignedToPatient } from "@/lib/conditionAccess";
-import { findContradictoryMultiSelects, questionKeysForSpecialty } from "@/lib/conditionIntake";
-import { loadConditionProfileCore } from "@/lib/conditionProfileServer";
+import {
+  findContradictoryMultiSelects,
+  questionKeysForSpecialty,
+  questionsForSpecialty,
+  validateIntakeAnswers,
+} from "@/lib/conditionIntake";
+import {
+  conditionAccessUnavailable,
+  conditionProfileUnavailable,
+  loadConditionProfileCore,
+} from "@/lib/conditionProfileServer";
 import {
   isConditionSpecialty,
   sanitiseTriageAnswers,
@@ -37,7 +46,8 @@ export async function POST(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    // No session is 401; "not allowed" is 403 (CLAUDE.md, Routes).
+    return NextResponse.json({ error: "Not signed in" }, { status: 401 });
   }
 
   const { data: body, error: parseError } = await parseJsonBody<{
@@ -69,19 +79,27 @@ export async function POST(request: NextRequest) {
   }
 
   const existing = await loadConditionProfileCore(admin, patientId);
+  if (existing.unreadable) return conditionProfileUnavailable();
 
-  const allowed = existing.specialtyChosen
-    ? await hasApprovedConditionAccess(admin, user.id, patientId)
-    : await isTherapistAssignedToPatient(admin, user.id, patientId);
-  if (!allowed) {
-    return NextResponse.json(
-      {
-        error: existing.specialtyChosen
-          ? "You don't have an approved access grant for this patient's health profile."
-          : "You aren't assigned to this patient.",
-      },
-      { status: 403 }
-    );
+  // Assignment first, for both: a first fill needs only that, and editing an
+  // existing record needs it as well as the grant -- the grant outlives the
+  // assignment (nothing revokes it), so on its own it let a therapist who had
+  // lost the patient keep writing into their draft.
+  const assigned = await isTherapistAssignedToPatient(admin, user.id, patientId);
+  // Null is "the check could not be run" -- told to retry, never "not assigned".
+  if (assigned === null) return conditionAccessUnavailable();
+  if (!assigned) {
+    return NextResponse.json({ error: "You aren't assigned to this patient." }, { status: 403 });
+  }
+  if (existing.specialtyChosen) {
+    const hasGrant = await hasApprovedConditionAccess(admin, user.id, patientId);
+    if (hasGrant === null) return conditionAccessUnavailable();
+    if (!hasGrant) {
+      return NextResponse.json(
+        { error: "You don't have an approved access grant for this patient's health profile." },
+        { status: 403 }
+      );
+    }
   }
 
   // A draft may be for a specialty the profile has not been switched to
@@ -92,6 +110,17 @@ export async function POST(request: NextRequest) {
   const invalidKeys = Object.keys(answers).filter((k) => !allowedKeys.has(k));
   if (invalidKeys.length > 0) {
     return NextResponse.json({ error: "Submission contains unknown fields." }, { status: 400 });
+  }
+
+  // Values too: text, within the length limit, no "None" beside another
+  // option. A draft is restored into the wizard, so a stored non-string
+  // would be read back as the therapist's starting answers.
+  const answerProblem = validateIntakeAnswers(
+    questionsForSpecialty(draftSpecialty),
+    answers as Record<string, unknown>
+  );
+  if (answerProblem) {
+    return NextResponse.json({ error: answerProblem }, { status: 400 });
   }
 
   // Known keys with string values only -- this used to store whatever

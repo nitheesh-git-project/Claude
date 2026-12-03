@@ -4,9 +4,19 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseJsonBody } from "@/lib/parseJsonBody";
 import { isProfileActiveAndApproved, profileCheckUnavailable } from "@/lib/supabase/requireActiveProfile";
-import { hasApprovedConditionAccess } from "@/lib/conditionAccess";
-import { findMissingRequiredKeys, questionKeysForSpecialty } from "@/lib/conditionIntake";
-import { loadConditionProfileCore, loadMergedIntakeQuestions } from "@/lib/conditionProfileServer";
+import { hasApprovedConditionAccess, isTherapistAssignedToPatient } from "@/lib/conditionAccess";
+import {
+  findMissingRequiredKeys,
+  matchesAnswersOnFile,
+  questionKeysForSpecialty,
+  validateIntakeAnswers,
+} from "@/lib/conditionIntake";
+import {
+  conditionAccessUnavailable,
+  conditionProfileUnavailable,
+  loadConditionProfileCore,
+  loadMergedIntakeQuestions,
+} from "@/lib/conditionProfileServer";
 import { serverError } from "@/lib/apiError";
 
 // Therapist EDITS an existing Patient Care Intake on a patient's behalf,
@@ -32,7 +42,8 @@ export async function POST(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    // No session is 401; "not allowed" is 403 (CLAUDE.md, Routes).
+    return NextResponse.json({ error: "Not signed in" }, { status: 401 });
   }
 
   const { data: body, error: parseError } = await parseJsonBody<{
@@ -62,7 +73,19 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  if (!(await hasApprovedConditionAccess(admin, user.id, patientId))) {
+  // The grant says an admin allowed this therapist to edit; it does not end
+  // when the therapist stops being the patient's therapist (nothing revokes
+  // it), while every read does end then. Editing needs both: a therapist
+  // whose only session was cancelled or reassigned away must not keep queueing
+  // changes to a record they can no longer even read.
+  const assigned = await isTherapistAssignedToPatient(admin, user.id, patientId);
+  if (assigned === null) return conditionAccessUnavailable();
+  if (!assigned) {
+    return NextResponse.json({ error: "You aren't assigned to this patient." }, { status: 403 });
+  }
+  const hasGrant = await hasApprovedConditionAccess(admin, user.id, patientId);
+  if (hasGrant === null) return conditionAccessUnavailable();
+  if (!hasGrant) {
     return NextResponse.json(
       { error: "You don't have an approved access grant for this patient's health profile." },
       { status: 403 }
@@ -70,6 +93,7 @@ export async function POST(request: NextRequest) {
   }
 
   const patientProfile = await loadConditionProfileCore(admin, patientId);
+  if (patientProfile.unreadable) return conditionProfileUnavailable();
   const allowedKeys = new Set(questionKeysForSpecialty(patientProfile.specialty));
   const invalidKeys = Object.keys(answers).filter((k) => !allowedKeys.has(k));
   if (invalidKeys.length > 0) {
@@ -79,6 +103,10 @@ export async function POST(request: NextRequest) {
   // Re-check required fields server-side against the current admin
   // question bank -- never trust the client-side check alone.
   const questions = await loadMergedIntakeQuestions(admin, patientProfile.specialty);
+  const answerProblem = validateIntakeAnswers(questions, answers as Record<string, unknown>);
+  if (answerProblem) {
+    return NextResponse.json({ error: answerProblem }, { status: 400 });
+  }
   const missingKeys = findMissingRequiredKeys(questions, answers as Record<string, string>);
   if (missingKeys.length > 0) {
     return NextResponse.json(
@@ -87,11 +115,24 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { count: pendingCount } = await admin
+  // The same answers as the record on file: nothing for an admin to review.
+  if (
+    patientProfile.status === "active" &&
+    matchesAnswersOnFile(patientProfile.data, answers as Record<string, string>, questionKeysForSpecialty(patientProfile.specialty))
+  ) {
+    return NextResponse.json({
+      success: true,
+      unchanged: true,
+      message: "Nothing has changed from what is already on this patient's health profile, so there is nothing to send for review.",
+    });
+  }
+
+  const { count: pendingCount, error: pendingError } = await admin
     .from("condition_change_requests")
     .select("id", { count: "exact", head: true })
     .eq("patient_id", patientId)
     .eq("status", "pending");
+  if (pendingError) return serverError("therapist/condition-profile/submit (pending)", pendingError);
   if (pendingCount && pendingCount > 0) {
     return NextResponse.json(
       { error: "A submission for this patient's health profile is already awaiting admin review." },
