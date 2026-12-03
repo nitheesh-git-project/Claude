@@ -113,6 +113,26 @@ for (const height of [700, 420]) {
       await page.waitForTimeout(700);
       expect(await bodyOverflow(page)).toBe("hidden");
 
+      // The dim is for the PAGE behind the menu, never the menu. It used to sit
+      // inside the bar, painted over the bar's own white, so the header and the
+      // whole menu came up grey like a disabled screen. It must be outside the
+      // bar, over the bottom Book bar and under the bar.
+      const layers = await page.evaluate(() => {
+        const nav = document.querySelector("nav");
+        const dim = document.querySelector<HTMLElement>("[data-menu-backdrop]");
+        const bar = document.querySelector<HTMLElement>("div.fixed.bottom-0.z-30");
+        const z = (e: Element | null) => (e ? Number(getComputedStyle(e).zIndex) : NaN);
+        return {
+          dimInsideBar: !!(nav && dim && nav.contains(dim)),
+          dimZ: z(dim),
+          barZ: z(nav),
+          bookBarZ: z(bar),
+        };
+      });
+      expect(layers.dimInsideBar, "the dim is not inside the bar").toBe(false);
+      expect(layers.dimZ, "the dim is under the bar").toBeLessThan(layers.barZ);
+      if (!Number.isNaN(layers.bookBarZ)) expect(layers.dimZ, "and over the bottom Book bar").toBeGreaterThan(layers.bookBarZ);
+
       const menu = page.locator("[data-menu-panel]");
       const box = await menu.boundingBox();
       expect(box, "the menu is on screen").not.toBeNull();

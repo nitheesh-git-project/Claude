@@ -167,12 +167,26 @@ export default function Navbar({
   const showSignedOut = isAuthCtaSignedOutRoute(pathname) || signedIn !== true;
 
   return (
-    // Solid, not frosted: a translucent blurred bar showed the page sliding
-    // under it as a smeared "glass" strip on phones.
+    <>
+    {/* The dimmed page behind the open menu: a tap closes it, and it catches
+        the swipe that used to scroll the home page. It is a SIBLING of the bar,
+        never inside it: inside, it paints over the bar's own white and greys
+        out the header and the menu itself. z-35 sits over the bottom Book bar
+        (z-30) and under this bar (z-40). */}
+    {open && (
+      <div
+        aria-hidden="true"
+        data-menu-backdrop
+        onClick={() => setOpen(false)}
+        className={`fixed inset-x-0 bottom-0 z-[35] bg-slate-900/40 lg:hidden ${offsetTop ? "top-[41px]" : "top-0"}`}
+      ></div>
+    )}
+    {/* Solid, not frosted: a translucent blurred bar showed the page sliding
+        under it as a smeared "glass" strip on phones. */}
     <nav
       className={`bg-white border-b sticky z-40 transition-shadow ${
         offsetTop ? "top-[41px]" : "top-0"
-      } ${scrolled ? "shadow-md border-slate-200" : "shadow-none border-transparent"}`}
+      } ${scrolled || open ? "shadow-md border-slate-200" : "shadow-none border-transparent"}`}
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 2xl:max-w-[1440px]">
         <div className="flex justify-between gap-3 h-16 items-center xl:gap-6">
@@ -390,15 +404,6 @@ export default function Navbar({
           </button>
         </div>
 
-        {/* The dimmed page beside the open menu: a tap closes it, and it
-            catches the swipe that used to scroll the home page. */}
-        {open && (
-          <div
-            aria-hidden="true"
-            onClick={() => setOpen(false)}
-            className={`fixed inset-x-0 bottom-0 z-[-1] bg-slate-900/40 lg:hidden ${offsetTop ? "top-[41px]" : "top-0"}`}
-          ></div>
-        )}
         <AnimatePresence>
           {open && (
             <motion.div
@@ -503,5 +508,6 @@ export default function Navbar({
         </AnimatePresence>
       </div>
     </nav>
+    </>
   );
 }
