@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  decideGoodwillOnPrepaid,
   applyFirstSessionOffer,
   applyGoodwillDiscount,
   resolveDiscount,
@@ -443,5 +444,29 @@ describe("discount precedence on a tie", () => {
     const ranks = DISCOUNT_SOURCES.map((s) => DISCOUNT_PRECEDENCE[s]);
     expect(ranks.every((r) => typeof r === "number")).toBe(true);
     expect(new Set(ranks).size).toBe(DISCOUNT_SOURCES.length);
+  });
+});
+
+describe("decideGoodwillOnPrepaid", () => {
+  it("accepts the first goodwill and a larger second one", () => {
+    expect(decideGoodwillOnPrepaid({ currentSource: null, currentDiscountPaise: 0, newDiscountPaise: 10_000 })).toEqual({ ok: true });
+    expect(decideGoodwillOnPrepaid({ currentSource: "goodwill", currentDiscountPaise: 10_000, newDiscountPaise: 10_001 })).toEqual({ ok: true });
+  });
+
+  it("refuses a second goodwill that is smaller or the same, naming what is already off", () => {
+    expect(decideGoodwillOnPrepaid({ currentSource: "goodwill", currentDiscountPaise: 20_000, newDiscountPaise: 5_000 })).toEqual({
+      ok: false,
+      currentDiscountPaise: 20_000,
+    });
+    expect(decideGoodwillOnPrepaid({ currentSource: "goodwill", currentDiscountPaise: 20_000, newDiscountPaise: 20_000 })).toEqual({
+      ok: false,
+      currentDiscountPaise: 20_000,
+    });
+  });
+
+  it("leaves a discount from an offer or a code alone: checkout takes the best", () => {
+    for (const source of ["first_session_offer", "promo_code", "invite_welcome", null]) {
+      expect(decideGoodwillOnPrepaid({ currentSource: source, currentDiscountPaise: 50_000, newDiscountPaise: 1_000 }), String(source)).toEqual({ ok: true });
+    }
   });
 });

@@ -305,8 +305,12 @@ The four acquisition discounts, promo codes, patient invites, and the one module
   form's `maxLength`); it had no upper bound and a 20,000-character reason
   was stored in the audit row. `e2e/bell-goodwill-edge-cases.spec.ts` NB-001
   to NB-003.
-- **A second goodwill on a prepaid booking replaces the first, even a
-  smaller one** (on pay-later terms it must lower the due, see above). That is
-  how it has always behaved and two admins acting together can therefore leave
-  the lower figure standing; the audit log shows both. It is recorded here as
-  an open question for the owner, not changed.
+- **A second goodwill on a prepaid booking must take off MORE than the first**
+  (`decideGoodwillOnPrepaid`, `src/lib/discounts.ts`), the same rule pay-later
+  terms already had. It used to replace the first, even with a smaller one,
+  so two admins acting together could leave the lower figure standing. A
+  figure no larger than the discount already there changes nothing and is a
+  409 `goodwill_not_higher` naming the current figure. The write is a
+  compare-and-set on `discount_paise` (what this request read), so a racing
+  goodwill that landed first fails the claim and the route re-reads rather
+  than overwriting it. `e2e/bell-goodwill-edge-cases.spec.ts` NB-007.
