@@ -34,6 +34,11 @@ async function swipeUp(cdp: CDPSession, x: number, y: number, distance: number) 
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 }
 
+/** A point inside the menu panel, well clear of its bottom edge and of anything
+ *  fixed to the bottom of the screen. */
+const inside = (box: { y: number; height: number }, height: number) =>
+  Math.min(box.y + 120, box.y + box.height - 30, height - 80);
+
 /** How far the page itself is scrolled: the window and any scroller that is
  *  not the menu's own panel. */
 const pageScroll = (page: Page) =>
@@ -78,9 +83,11 @@ async function openPhone(
     await ctx.addCookies(await browserCookiesFor(email));
   }
   const page = await ctx.newPage();
+  // An init script: it has to be in place BEFORE the page loads, or the cookie
+  // banner stays up at the bottom of a short screen and takes the swipes.
+  await answerCookieConsent(page);
   await page.goto(`${BASE}${path}`, { waitUntil: "domcontentloaded" });
   await waitForSplashToClear(page).catch(() => {});
-  await answerCookieConsent(page).catch(() => {});
   await page.waitForTimeout(2000);
   const cdp = await ctx.newCDPSession(page);
   return { ctx, page, cdp };
@@ -112,7 +119,7 @@ for (const height of [700, 420]) {
       expect(box!.y + box!.height, "the menu never runs past the bottom of the screen").toBeLessThanOrEqual(height + 1);
 
       // On the list, then on the dimmed page under it.
-      await swipeUp(cdp, 195, Math.min(box!.y + box!.height - 20, height - 40), 350);
+      await swipeUp(cdp, 195, inside(box!, height), 350);
       await page.waitForTimeout(500);
       expect(await pageScroll(page), "swiping the menu does not move the page").toBe(0);
       await swipeUp(cdp, 195, height - 20, 300);
@@ -121,7 +128,7 @@ for (const height of [700, 420]) {
 
       const panel = await panelScroll(page);
       if (panel?.scrollable) {
-        await swipeUp(cdp, 195, Math.min(box!.y + box!.height - 20, height - 40), 350);
+        await swipeUp(cdp, 195, inside(box!, height), 350);
         await page.waitForTimeout(500);
         expect((await panelScroll(page))!.top, "a menu taller than the screen scrolls by itself").toBeGreaterThan(0);
         expect(await pageScroll(page)).toBe(0);
@@ -205,7 +212,7 @@ for (const d of DASHBOARDS) {
           await page.waitForTimeout(400);
           expect(await pageScroll(page), "swiping the backdrop").toBe(before);
         }
-        await swipeUp(cdp, 195, Math.min(box.y + box.height - 20, height - 40), 350);
+        await swipeUp(cdp, 195, inside(box, height), 350);
         await page.waitForTimeout(500);
         expect(await pageScroll(page), "swiping the menu").toBe(before);
 
