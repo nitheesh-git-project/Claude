@@ -20,9 +20,10 @@ import {
   TERMS_METADATA,
   adminClient,
   browserCookiesFor,
+  clinicSlot,
   cookieHeaderFor,
+  openTherapistHour,
   profileIdFor,
-  wholeHourFromNow,
 } from "./helpers";
 import { currentTermsVersion } from "../src/lib/policyAcceptance";
 
@@ -100,6 +101,17 @@ test("TA-003 a booking for a child needs the guardian box, and records both cons
   const cookie = await cookieHeaderFor(QA_EMAILS.patientA);
   const { data: category } = await admin.from("treatment_categories").select("id").eq("active", true).limit(1).single();
   const child = { who: "family", name: "E2E Child", age: 9, relationship: "my son", someoneWithThem: "yes" };
+  // A fixed 2 PM clinic hour four days out, opened on the QA therapist's
+  // roster with the hour after it. "110 hours from now" run in the morning in
+  // India landed on 11 PM, the roster's last hour, which other specs in the
+  // job may have closed, and create answered 409 slot_not_open (local patient
+  // runner, Dec 3).
+  const slotTime = clinicSlot(4, 14);
+  const therapistId = await profileIdFor(admin, QA_EMAILS.therapistA);
+  const closeHours = [
+    await openTherapistHour(admin, therapistId, slotTime),
+    await openTherapistHour(admin, therapistId, clinicSlot(4, 15)),
+  ];
   const book = (bookingFor: Record<string, unknown>) =>
     fetch(`${BASE}/api/appointments/create`, {
       method: "POST",
@@ -107,7 +119,7 @@ test("TA-003 a booking for a child needs the guardian box, and records both cons
       body: JSON.stringify({
         categoryId: category!.id,
         timezone: "Asia/Kolkata",
-        slotTime: wholeHourFromNow(110),
+        slotTime,
         bookingFor,
         telehealthConsent: true,
       }),
@@ -134,6 +146,7 @@ test("TA-003 a booking for a child needs the guardian box, and records both cons
     ]);
   } finally {
     if (appointmentId) await admin.from("appointments").delete().eq("id", appointmentId);
+    for (const close of closeHours) await close();
   }
 });
 
