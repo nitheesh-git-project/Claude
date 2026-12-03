@@ -31,6 +31,7 @@ import { firstNonTextField, UNREADABLE_REQUEST_ERROR } from "@/lib/requestFields
 import { beyondBookingHorizon, bookingHorizonError } from "@/lib/bookingHorizon";
 import { requestTimeZoneOr } from "@/lib/timeZone";
 import { currentTermsVersion } from "@/lib/policyAcceptance";
+import { serverNowMs } from "@/lib/debugClock";
 
 // Creates the pre-payment appointment row for a single online session --
 // the row /api/razorpay/create-order then mints a Razorpay order against.
@@ -213,7 +214,8 @@ export async function POST(request: NextRequest) {
   // setting so the picker and this validator can't drift apart -- the whole
   // point of bookingSlots.ts. Unlike the admin route there is no override:
   // nobody is on the phone to arrange the exception.
-  if (slotMs < Date.now() + leadTimeMsFromHours(settings.onlineBookingLeadTimeHours)) {
+  const nowMs = serverNowMs(request);
+  if (slotMs < nowMs + leadTimeMsFromHours(settings.onlineBookingLeadTimeHours)) {
     return NextResponse.json(
       {
         error: `Please pick a slot at least ${settings.onlineBookingLeadTimeHours} hours from now.`,
@@ -224,7 +226,7 @@ export async function POST(request: NextRequest) {
 
   // Not further ahead than the clinic's booking window (bookingHorizon.ts);
   // the picker greys those days out, this is the copy that binds.
-  if (beyondBookingHorizon(slotMs, Date.now(), settings.bookingHorizonDays)) {
+  if (beyondBookingHorizon(slotMs, nowMs, settings.bookingHorizonDays)) {
     return NextResponse.json(
       { error: bookingHorizonError(settings.bookingHorizonDays), code: "beyond_booking_window" },
       { status: 409 }

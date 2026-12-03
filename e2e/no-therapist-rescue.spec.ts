@@ -10,6 +10,7 @@
 //   create-order refuses one
 // - an unpaid session paid up front cannot be joined, admin-booked or not
 // - Home lists a session waiting for payment, with Pay now and Cancel
+// - Assign & Confirm refuses a session already past with nobody on it
 //
 // Patient B. Sessions are unpaid, so nothing here moves money.
 import { test, expect, request, type APIRequestContext, type Page } from "@playwright/test";
@@ -166,4 +167,27 @@ test("NTR-006: Home lists a session waiting for payment, and cancelling it clear
   });
   const { data } = await db.from("appointments").select("status").eq("concern", concern).single();
   expect(data!.status).toBe("cancelled");
+});
+
+test("NTR-007: Assign & Confirm refuses a session whose time has passed with nobody on it", async () => {
+  // The admin queue hides the button, but a stale tab or a direct call must
+  // not confirm a session in the past (QA G5/C6): the route is the copy that
+  // binds. Paid, so that nothing else would have stopped it confirming.
+  const s = await seed(
+    { slot_time: at(Date.now() - 2 * HOUR), payment_status: "paid" },
+    `${MARKER} assign past`
+  );
+  const admin = await request.newContext({ extraHTTPHeaders: { Cookie: await cookieHeaderFor(QA_EMAILS.admin) } });
+  try {
+    const res = await admin.post(`${BASE}/api/admin/assign-appointment`, {
+      data: { appointmentId: s.id, therapistId },
+    });
+    expect(res.status()).toBe(409);
+    expect((await res.json()).code).toBe("slot_passed");
+    const { data } = await db.from("appointments").select("status, therapist_id").eq("id", s.id).single();
+    expect(data!.status).toBe("requested");
+    expect(data!.therapist_id).toBeNull();
+  } finally {
+    await admin.dispose();
+  }
 });

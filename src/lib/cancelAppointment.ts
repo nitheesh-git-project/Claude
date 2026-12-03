@@ -142,7 +142,7 @@ export async function cancelAppointmentAndRefund(
   // ever does there's no way to judge lateness - don't penalize for a data
   // gap that isn't the patient's fault.
   const hoursUntilSlot = appointment.slot_time
-    ? (new Date(appointment.slot_time).getTime() - Date.now()) / (1000 * 60 * 60)
+    ? (new Date(appointment.slot_time).getTime() - (nowMs ?? Date.now())) / (1000 * 60 * 60)
     : null;
   // Home-visit purchase-backed appointments are late-checked regardless of
   // payment mode: the operational problem ("the therapist's slot is

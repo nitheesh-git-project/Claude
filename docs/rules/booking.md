@@ -145,7 +145,8 @@ Lead time, the whole-hour rule, the one month grid, the service picker, and aski
   therapist" (`needsTherapist` now asks whether the slot is still ahead) for
   **Missed: no therapist was assigned** (`missedNeedsFollowUp`, admin Home and
   the All Sessions filter); the drawer no longer offers Assign & Confirm on a
-  past session. An abandoned unpaid checkout whose time passed is in neither
+  past session, and `/api/admin/assign-appointment` refuses one itself (409
+  `slot_passed`) -- the button being hidden is not the rule. An abandoned unpaid checkout whose time passed is in neither
   queue. **Every change tells people** (`sessionChangeNoticesServer.ts`,
   words in `sessionChangeEmails.ts`): a move emails and WhatsApps the patient
   (`mr_booking_moved_v1`, docs/whatsapp/TEMPLATES.md) and emails the

@@ -13,6 +13,8 @@ import {
 } from "@/lib/claimTherapistSlot";
 import { confirmsOnAssign } from "@/lib/sessionAssignQueue";
 import { readPayLaterApproval } from "@/lib/payLaterSettingsServer";
+import { serverNowMs } from "@/lib/debugClock";
+import { unassignedRescueState } from "@/lib/sessionPatientActions";
 
 export async function POST(request: NextRequest) {
   const adminUser = await requireAdminScope("sessions");
@@ -115,6 +117,22 @@ export async function POST(request: NextRequest) {
 
   if (!appointment) {
     return NextResponse.json({ error: "Appointment not found" }, { status: 404 });
+  }
+
+  // A live session nobody was put on whose time has passed is "Missed: no
+  // therapist" -- a follow-up (refund or a new time), never something to
+  // assign. The admin queue hides the button, but a stale tab or a direct
+  // call used to get through and confirm a session in the past, with a Meet
+  // link made for it and the patient told it was confirmed.
+  if (unassignedRescueState(appointment, serverNowMs(request)) === "lapsed") {
+    return NextResponse.json(
+      {
+        error:
+          "This session's time has already passed with no physiotherapist on it, so it can't be assigned. Offer the patient a refund or a new time instead.",
+        code: "slot_passed",
+      },
+      { status: 409 }
+    );
   }
 
   // Only flip to "confirmed" once the patient has actually paid - otherwise
