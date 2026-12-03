@@ -1,3 +1,4 @@
+import WithdrawChangeButton from "@/components/profile/WithdrawChangeButton";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -148,7 +149,7 @@ export default async function TherapistPatientHealthProfilePage({
       .maybeSingle(),
     supabase
       .from("condition_change_requests")
-      .select("status, admin_notes, proposed_data, created_at")
+      .select("status, admin_notes, proposed_data, created_at, submitted_by")
       .eq("patient_id", patientId)
       .order("created_at", { ascending: false })
       .limit(1)
@@ -430,6 +431,16 @@ export default async function TherapistPatientHealthProfilePage({
             </span>
           </div>
         </div>
+        {status === "pending_review" && lastRequest?.status === "pending" && (
+          <div className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            {lastRequest.submitted_by === user.id
+              ? "You sent a change that the clinic is still checking. Nobody can send another until it is reviewed - withdraw it to make a different one."
+              : "A change from the patient or the clinic is waiting to be reviewed. You can edit again once it has been."}
+            {lastRequest.submitted_by === user.id && (
+              <WithdrawChangeButton endpoint="/api/therapist/condition-profile/withdraw" patientId={patientId} />
+            )}
+          </div>
+        )}
         {status !== "pending_review" && lastRequest?.status === "declined" && (
           <p className="mb-3 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
             Your last submission was declined: {lastRequest.admin_notes}. You can edit and resubmit below.

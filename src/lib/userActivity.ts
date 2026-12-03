@@ -124,6 +124,7 @@ export const USER_ACTIVITY_META = {
   "care_plan.declined": { label: "Turned down a recommendation", group: "programme", verb: "turned down a recommendation" },
   // clinical
   "health_profile.submitted": { label: "Submitted a health profile", group: "clinical", verb: "submitted a health profile" },
+  "health_profile.withdrawn": { label: "Withdrew a health profile change", group: "clinical", verb: "withdrew a health profile change" },
   "session_note.written": { label: "Wrote a session note", group: "clinical", verb: "wrote a session note" },
   "session_summary.written": {
     label: "Wrote a session summary for the patient",

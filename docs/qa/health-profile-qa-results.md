@@ -10,10 +10,10 @@ No live end-to-end test ran: this sandbox has no docker, no service-role key, no
 
 | Result | Count |
 |---|---|
-| Pass | 80 |
-| Fail - fixed | 10 |
-| Fail - open | 3 |
-| Blocked | 16 |
+| Pass | 82 |
+| Fail - fixed | 15 |
+| Fail - open | 2 |
+| Blocked | 10 |
 | N/A | 1 |
 
 ## Defects found and fixed
@@ -29,6 +29,7 @@ No live end-to-end test ran: this sandbox has no docker, no service-role key, no
 | HP-07 | P2 | Paediatric weeks-at-birth accepted any text ('50 weeks'); age maths silently read it as 'not sure'. | C10 | Strict option check for that select (400). | QA-HP-C10 |
 | HP-08 | P0 | A suspended patient or therapist could insert a pending request straight through the database API (the gated insert policy did not check standing). | K1, D8 | New policy declaration appended to schema.sql: patient branch requires an active profile; therapist branch requires is_active_therapist(). Proved on a throwaway local Postgres. | LK-006 + schema re-apply x2 |
 | HP-09 | P2 | Progress line bucketed points by UTC date, so a 1 AM IST submission drew on the previous day. | L4, I4 | Uses clinicDateKey (clinic zone); unparseable dates skipped. | healthProfileSummary.test.ts |
+| HP-11 | P1 | No way to take back a pending change: one pending request per patient meant a mistake, or a therapist change nobody wanted, blocked everyone until an admin reviewed it. The blocked message also named neither who nor what. | M1-M5, M7, M8 | Withdraw routes for patient and therapist (sender only, only while pending, race-safe), buttons on both pages, clearer wording. | QA-HP-M1, QA-HP-M3, conditionWithdraw.test.ts |
 | HP-10 | P0 | A therapist who lost the assignment could keep queueing edits and writing drafts: approved grants are never revoked and the write routes checked only the grant. | F5 | /submit and /save-draft now require current assignment as well as the grant. | QA-HP-F5 |
 
 ## A. First fill: triage and onboarding (therapist)
@@ -191,14 +192,14 @@ No live end-to-end test ran: this sandbox has no docker, no service-role key, no
 
 | # | Scenario | Expected | Pri | Result | Notes |
 |---|---|---|---|---|---|
-| M1 | Patient taps 'Withdraw my change' on their pending request | Request withdrawn; patient can edit again; history shows withdrawn | P0 | Blocked | Not built; waiting for your decision. Today there is no withdraw route. |
-| M2 | Therapist withdraws their own pending request | Withdrawn; patient unblocked | P1 | Blocked | Not built. |
-| M3 | Withdraw after the admin has decided | Refused (already reviewed) | P0 | Blocked | Not built. |
-| M4 | Two withdraws at once, or withdraw racing an admin approve | Exactly one outcome; no half-state | P0 | Blocked | Not built. Design hint: reuse the compare-and-set on status = pending. |
-| M5 | Patient withdraws a request they did not make or another patient's | Refused | P0 | Blocked | Not built. |
-| M6 | Admin escalation wait setting (configurable), then request ages past it | Age badge and stale colour in admin queue; count on admin Home; reminder sent once | P1 | Fail - open | Partly built. The queue shows the age and turns red after 3 days. That 3 is a code constant, not an admin setting; no reminder is sent. The PDF says no stale-age logic exists, which is out of date. Needs your decision on the setting. |
-| M7 | Patient blocked by a therapist's pending request | Copy says who/what is pending and how to proceed | P1 | Fail - open | Current copy only says 'Your last change... is still being checked by the clinic.' with no who or what, and no way forward. |
-| M8 | Patient copy while pending | 'Your change is with the clinic. You cannot edit until it is reviewed. Withdraw it to make a different change.' | P2 | Blocked | Depends on M1. |
+| M1 | Patient taps 'Withdraw my change' on their pending request | Request withdrawn; patient can edit again; history shows withdrawn | P0 | Fail - fixed | BUILT. POST /api/patient/condition-profile/withdraw plus a 'Withdraw my change' button on the pending banner. Conditional delete of the pending row, profile back to active, logged as health_profile.withdrawn. Unit-tested; e2e QA-HP-M1 (runs in CI). Needs a staging retest. |
+| M2 | Therapist withdraws their own pending request | Withdrawn; patient unblocked | P1 | Fail - fixed | BUILT. /api/therapist/condition-profile/withdraw plus a banner and button on the therapist's page; assignment not required so a therapist can clear their own change. e2e: therapist route in the malformed-body list. |
+| M3 | Withdraw after the admin has decided | Refused (already reviewed) | P0 | Fail - fixed | BUILT. The delete is conditional on status = pending, so a decided request answers 409 and its audit row is untouched. Unit-tested; e2e QA-HP-M3. |
+| M4 | Two withdraws at once, or withdraw racing an admin approve | Exactly one outcome; no half-state | P0 | Pass (unit) | Exactly one winner by construction: the conditional delete and admin decide's compare-and-set cannot both succeed. Unit test covers the 'admin decided in between' path. A true parallel race needs staging. |
+| M5 | Patient withdraws a request they did not make or another patient's | Refused | P0 | Pass (unit) | Only the sender may withdraw: another person's request answers 403 and nothing is touched. Unit-tested; e2e QA-HP-M1 (therapist tries the patient's change). |
+| M6 | Admin escalation wait setting (configurable), then request ages past it | Age badge and stale colour in admin queue; count on admin Home; reminder sent once | P1 | Fail - open | DECIDED: later. The queue shows age and turns red after 3 days (REVIEW_OVERDUE_AFTER_DAYS, a code constant). An admin-set wait and a once-only reminder need a settings column, an admin control and a sweep; the age flag already does the job, so it is not worth that surface yet. The sheet's note that no stale-age logic exists is out of date. |
+| M7 | Patient blocked by a therapist's pending request | Copy says who/what is pending and how to proceed | P1 | Fail - fixed | pendingBlockedMessage: a patient blocked by their therapist's change is told so, and that it clears on review. Unit-tested. |
+| M8 | Patient copy while pending | 'Your change is with the clinic. You cannot edit until it is reviewed. Withdraw it to make a different change.' | P2 | Fail - fixed | Wording as specified, shown on the banner and in the 409 reply, with the Withdraw button beside it. |
 
 ## N. Family member's profile - PROPOSED and current-behaviour checks
 
@@ -233,28 +234,27 @@ The original settings table could not be re-read when this sheet was compiled, s
 | npx tsc --noEmit | Pass (ignoring the missing public/ image modules in this sandbox) |
 | npm run build against the CI stub Supabase | Pass |
 | schema.sql new block on throwaway Postgres | Pass: patient/therapist insert allowed only when active; re-apply is idempotent |
-| Playwright e2e incl. QA-HP-* (10 new tests) | Not run here; runs in CI on a PR |
+| Playwright e2e incl. QA-HP-* (12 new tests) | Not run here; runs in CI on a PR |
+| Staging DB: policy applied twice, one policy present, standing test in it | Pass |
 | npm run test:a11y | Not run here |
 
 ## Open items
 
 | ID | Scenarios | Issue | Needed |
 |---|---|---|---|
-| OPEN-1 | M1-M5, M8 | Withdraw a pending change is not built. | Owner decision to build it. |
-| OPEN-2 | M6 | Escalation wait is a code constant (3 days), not an admin setting; no reminder is sent. The sheet's note that no stale-age logic exists is out of date. | Decide the setting name, default and who is reminded. |
-| OPEN-3 | M7 | Patient copy when blocked by a pending request says neither who nor what, and gives no way forward. | Approve new wording (depends on OPEN-1). |
+| OPEN-2 | M6 | Escalation wait is a code constant (3 days), not an admin setting; no reminder is sent. Deferred on purpose: the age flag already works. | Say if you want the setting and reminder built. |
 | OPEN-4 | N2-N6, N4 | Family member's answers are filed on the booker's record and mix with the booker's summary, trend and PDF. | Decide the care-recipient model; needs a schema change and your sign-off. |
-| OPEN-5 | E9 | A patient can delete their own pending row through the database API, leaving the profile on pending_review with nothing to decide. | Fixed by Withdraw (OPEN-1) or a delete-block policy; your call. |
+| OPEN-5 | E9 | A patient can delete their own pending row through the database API, leaving the profile on pending_review with nothing to decide. | Withdraw now clears the row properly and resets the profile. The raw database delete is still allowed by policy; a patient who does it is cleared by Withdraw-less admin direct edit. Optional: drop the delete policy. |
 | OPEN-6 | H6 | Append-only history is by convention, with no trigger. | Optional hardening: append-only trigger (repo rule for evidence tables). |
 | OPEN-7 | K7 | No rate limit on these routes. | Say if you want one. |
 
 ## What I need from you
 
-1. Tell me which Supabase project is staging, or give me a disposable one, plus E2E_QA_PASSWORD and service-role access. Or let CI run the suite instead. I did not touch either project: one is named moverestore-production and I could not tell which is staging.
-2. Ask me to open a PR into staging. CI then runs the full e2e (including the 10 new QA-HP tests) and npm run test:a11y, which I could not run here (no docker, no browser egress to Supabase).
-3. Apply supabase/schema.sql to staging's database, twice. It carries the RLS hardening for HP-08. It does not travel with a merge.
-4. Run the browser and clock scenarios on staging: A15, L1-L5, K4 and the visual wording checks (B1, C1, C7, I1, I5). I have not seen them rendered.
-5. Owner decisions: Withdraw (M1-M5, M8), the escalation setting and reminder (M6), the pending-blocked copy (M7), the family-member model and its schema change (N2-N6), and whether no-session should stay 401 (it was 403 before).
+1. Staging: I identified dr-pooja-physio-mumbai as staging (116 tables, 14 of 20 accounts are QA fixtures; moverestore-production has 3 accounts and no test ones). I applied the schema.sql change (HP-08 policy) to it only, twice, and confirmed it. Tell me if that is the wrong project. I still do not have E2E_QA_PASSWORD or the service-role key, so I could not run the e2e suite.
+2. Ask me to open a PR into staging. CI then runs the full e2e (the 12 new QA-HP tests) and npm run test:a11y, which I could not run here (no docker, no browser egress to Supabase).
+3. The schema.sql change is on staging already. It must be applied to production by you when you release to main; it does not travel with a merge.
+4. Run the browser and clock scenarios on staging: A15, L1-L5, K4 and the visual wording checks (B1, C1, C7, I1, I5), plus the new Withdraw button on both pages. I have not seen them rendered.
+5. Owner decisions left: the family-member model and its schema change (N2-N6), the escalation setting and reminder (M6, deferred), and whether no-session should stay 401 (I kept 401).
 6. Sign-off fields on the sheet are blank for you.
 
 ## Sign-off

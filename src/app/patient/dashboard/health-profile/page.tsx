@@ -1,3 +1,4 @@
+import WithdrawChangeButton from "@/components/profile/WithdrawChangeButton";
 import TabSummary from "@/components/dashboard/TabSummary";
 import { progressHeadline, trendSentence } from "@/lib/tabSummaries";
 import type { Metadata } from "next";
@@ -167,7 +168,7 @@ export default async function PatientHealthProfilePage() {
       .maybeSingle(),
     supabase
       .from("condition_change_requests")
-      .select("status, admin_notes, proposed_data, created_at")
+      .select("status, admin_notes, proposed_data, created_at, submitted_by_role")
       .eq("patient_id", user.id)
       .order("created_at", { ascending: false })
       .limit(1)
@@ -443,9 +444,13 @@ export default async function PatientHealthProfilePage() {
             )}
             {isPending && lastRequest?.status === "pending" && (
               <p className="mt-1 text-xs font-normal">
-                Sent {formatClinicDateTime(lastRequest.created_at)}. Until it&apos;s checked, your therapist
-                still sees your previous answers - you can edit again once it clears.
+                {lastRequest.submitted_by_role === "therapist"
+                  ? `Your therapist sent in a change on ${formatClinicDateTime(lastRequest.created_at)}. The clinic is checking it - you can edit again once it has been reviewed.`
+                  : `Your change is with the clinic (sent ${formatClinicDateTime(lastRequest.created_at)}). You can't edit until it is reviewed. Until then your therapist still sees your previous answers. Withdraw it to make a different change.`}
               </p>
+            )}
+            {isPending && lastRequest?.status === "pending" && lastRequest.submitted_by_role === "patient" && (
+              <WithdrawChangeButton endpoint="/api/patient/condition-profile/withdraw" />
             )}
             {!isPending && lastRequest?.status === "declined" && (
               <p className="mt-1 text-xs font-normal">

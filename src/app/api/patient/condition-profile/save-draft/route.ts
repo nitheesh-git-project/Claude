@@ -14,6 +14,7 @@ import {
   getProfileStanding,
 } from "@/lib/supabase/requireActiveProfile";
 import { serverError } from "@/lib/apiError";
+import { pendingBlockedMessage } from "@/lib/conditionWithdraw";
 
 // Silent autosave while a patient is filling the intake form - not a
 // submission, doesn't touch condition_change_requests, doesn't need admin
@@ -68,7 +69,7 @@ export async function POST(request: NextRequest) {
         error:
           gate.reason === "awaiting_therapist"
             ? "Your therapist fills this in with you at your first session."
-            : "Your last change to your health profile is still being checked by the clinic.",
+            : await pendingBlockedMessage(admin, user.id),
       },
       { status: gate.reason === "awaiting_therapist" ? 403 : 409 }
     );

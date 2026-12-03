@@ -1188,6 +1188,7 @@ const HP_POST_ROUTES = [
   { path: "/api/therapist/condition-profile/onboard", cookie: () => therapistCookie },
   { path: "/api/therapist/condition-profile/submit", cookie: () => therapistCookie },
   { path: "/api/therapist/condition-profile/save-draft", cookie: () => therapistCookie },
+  { path: "/api/therapist/condition-profile/withdraw", cookie: () => therapistCookie },
   { path: "/api/patient/condition-profile/submit", cookie: () => patientCookie },
   { path: "/api/patient/condition-profile/save-draft", cookie: () => patientCookie },
   { path: "/api/admin/condition-requests/direct-edit", cookie: () => adminCookie },
@@ -1253,4 +1254,69 @@ test("QA-HP-F5: an approved grant does not outlive the assignment - edits and dr
   expect(draft.status()).toBe(403);
   expect(await countRequests("pending")).toBe(0);
   expect((await profileRow())?.draft_data).toBeNull();
+});
+
+test("QA-HP-M1: a patient can withdraw their own pending change, and only theirs", async ({ request }) => {
+  await seedProfile("ortho", ORTHO_ANSWERS);
+  const changed = { ...ORTHO_ANSWERS, helps: "Heat pack" };
+  const sent = await post(request, "/api/patient/condition-profile/submit", patientCookie, { data: changed });
+  expect(sent.status()).toBe(200);
+  expect(await countRequests("pending")).toBe(1);
+  expect((await profileRow())?.status).toBe("pending_review");
+
+  // While it waits, a second submit is refused and the wording names the way out.
+  const blocked = await post(request, "/api/patient/condition-profile/submit", patientCookie, {
+    data: { ...ORTHO_ANSWERS, helps: "Ice" },
+  });
+  expect(blocked.status()).toBe(409);
+  expect((await blocked.json()).error).toMatch(/Withdraw it/i);
+
+  // The therapist did not send it, so it is not theirs to take back.
+  const notTheirs = await post(request, "/api/therapist/condition-profile/withdraw", therapistCookie, { patientId });
+  expect(notTheirs.status()).toBe(403);
+  expect(await countRequests("pending")).toBe(1);
+
+  const withdrawn = await request.post(`${BASE}/api/patient/condition-profile/withdraw`, {
+    headers: { Cookie: patientCookie, "Content-Type": "application/json" },
+    data: {},
+  });
+  expect(withdrawn.status()).toBe(200);
+  expect(await countRequests("pending")).toBe(0);
+  expect((await profileRow())?.status).toBe("active");
+
+  // Nothing left to withdraw, and the patient can send a different change.
+  const again = await request.post(`${BASE}/api/patient/condition-profile/withdraw`, {
+    headers: { Cookie: patientCookie, "Content-Type": "application/json" },
+    data: {},
+  });
+  expect(again.status()).toBe(409);
+  const resent = await post(request, "/api/patient/condition-profile/submit", patientCookie, {
+    data: { ...ORTHO_ANSWERS, helps: "Ice" },
+  });
+  expect(resent.status()).toBe(200);
+});
+
+test("QA-HP-M3: a change an admin has already decided cannot be withdrawn", async ({ request }) => {
+  await seedProfile("ortho", ORTHO_ANSWERS);
+  await post(request, "/api/patient/condition-profile/submit", patientCookie, {
+    data: { ...ORTHO_ANSWERS, helps: "Heat pack" },
+  });
+  const { data: pending } = await admin
+    .from("condition_change_requests")
+    .select("id")
+    .eq("patient_id", patientId)
+    .eq("status", "pending")
+    .single();
+  const approved = await post(request, "/api/admin/condition-requests/decide", adminCookie, {
+    requestId: pending?.id,
+    action: "approve",
+  });
+  expect(approved.status()).toBe(200);
+  const late = await request.post(`${BASE}/api/patient/condition-profile/withdraw`, {
+    headers: { Cookie: patientCookie, "Content-Type": "application/json" },
+    data: {},
+  });
+  // Nothing is pending any more: the decided row and its audit trail are untouched.
+  expect(late.status()).toBe(409);
+  expect(await countRequests("approved")).toBe(1);
 });

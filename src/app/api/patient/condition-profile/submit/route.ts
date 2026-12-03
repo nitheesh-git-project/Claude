@@ -18,6 +18,7 @@ import {
   loadMergedIntakeQuestions,
 } from "@/lib/conditionProfileServer";
 import { serverError } from "@/lib/apiError";
+import { pendingBlockedMessage } from "@/lib/conditionWithdraw";
 
 // Patient edits their own Patient Care Intake. Every submission queues in
 // condition_change_requests and only becomes the live profile once an
@@ -79,7 +80,7 @@ export async function POST(request: NextRequest) {
         error:
           gate.reason === "awaiting_therapist"
             ? "Your therapist fills this in with you at your first session. You can add to it once they have."
-            : "Your last change to your health profile is still being checked by the clinic.",
+            : await pendingBlockedMessage(admin, user.id),
       },
       { status: gate.reason === "awaiting_therapist" ? 403 : 409 }
     );
@@ -132,7 +133,7 @@ export async function POST(request: NextRequest) {
   if (pendingError) return serverError("patient/condition-profile/submit (pending)", pendingError);
   if (pendingCount && pendingCount > 0) {
     return NextResponse.json(
-      { error: "Your last change to your health profile is still being checked by the clinic." },
+      { error: await pendingBlockedMessage(admin, user.id) },
       { status: 409 }
     );
   }
@@ -157,7 +158,7 @@ export async function POST(request: NextRequest) {
     // server error.
     if (insertError.code === "23505") {
       return NextResponse.json(
-        { error: "Your last change to your health profile is still being checked by the clinic." },
+        { error: await pendingBlockedMessage(admin, user.id) },
         { status: 409 }
       );
     }

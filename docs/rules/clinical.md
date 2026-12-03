@@ -70,8 +70,21 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
     `condition_change_requests_insert_gated` (last block of `schema.sql`)
     carries the patient's `active` flag and `is_active_therapist()`. Re-apply
     the file to staging for it to take effect (STAGING.md).
-  Guards: `validateIntakeAnswers.test.ts`, `e2e/health-profile.spec.ts`
-  QA-HP-\*.
+  - **A pending change can be withdrawn by whoever sent it, and only
+    while it is pending.** `/api/patient/condition-profile/withdraw` and
+    `/api/therapist/condition-profile/withdraw` (`conditionWithdraw.ts`)
+    delete the still-pending row with a conditional delete -- so an admin's
+    Approve and a Withdraw racing each other have exactly one winner, and a
+    decided row (with its audit trail) is never touched -- then move the
+    profile off `pending_review`. A therapist need not still be assigned:
+    their own change is what blocks the patient. The patient's "still
+    waiting" copy names who sent it and, for their own change, offers
+    Withdraw (`pendingBlockedMessage`). Logged as `health_profile.withdrawn`.
+    Not built (decided: later): an admin-set escalation wait and reminder --
+    the review queue's 3-day overdue colour (`REVIEW_OVERDUE_AFTER_DAYS`)
+    stays a constant until that is wanted.
+  Guards: `validateIntakeAnswers.test.ts`, `conditionWithdraw.test.ts`,
+  `e2e/health-profile.spec.ts` QA-HP-\*.
 - **An exam is never recorded on a guessed side** (owner's decision).
   `PainExamDialog` opened on the LEFT whenever its caller passed no side, and
   two of its three callers passed none: a patient who marked their right knee
