@@ -108,6 +108,11 @@ export type FirstSessionOffer = {
  * `/api/appointments/confirm-free`. `isGatewayPayable` is the test callers
  * use to choose between the two paths.
  */
+/** The longest reason an admin may give for a goodwill adjustment. The route
+ *  enforced only a minimum, so a 20,000-character reason was stored in the
+ *  audit trail. The form and the route read this one number. */
+export const GOODWILL_REASON_MAX_LENGTH = 500;
+
 export const MINIMUM_CHARGE_PAISE = 100;
 
 /** Whether an amount can be sent to Razorpay, as opposed to being free. */

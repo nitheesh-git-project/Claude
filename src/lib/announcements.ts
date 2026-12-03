@@ -658,6 +658,34 @@ export function isAnnouncementImageType(value: unknown): value is AnnouncementIm
   return ANNOUNCEMENT_IMAGE_TYPES.includes(value as AnnouncementImageType);
 }
 
+/**
+ * The picture type a file's own first bytes say it is, or null when they say
+ * none of ours. The upload used to believe the type the browser declared, so
+ * HTML, an SVG or plain text labelled "image/png" was stored at a public
+ * address under that name. Patients' reports are typed by their bytes
+ * (medicalDocuments.ts); an announcement picture is now too.
+ */
+export function sniffAnnouncementImageType(bytes: Uint8Array): AnnouncementImageType | null {
+  const at = (i: number) => bytes[i];
+  if (bytes.length >= 3 && at(0) === 0xff && at(1) === 0xd8 && at(2) === 0xff) return "image/jpeg";
+  if (
+    bytes.length >= 8 &&
+    at(0) === 0x89 && at(1) === 0x50 && at(2) === 0x4e && at(3) === 0x47 &&
+    at(4) === 0x0d && at(5) === 0x0a && at(6) === 0x1a && at(7) === 0x0a
+  ) {
+    return "image/png";
+  }
+  // RIFF....WEBP
+  if (
+    bytes.length >= 12 &&
+    at(0) === 0x52 && at(1) === 0x49 && at(2) === 0x46 && at(3) === 0x46 &&
+    at(8) === 0x57 && at(9) === 0x45 && at(10) === 0x42 && at(11) === 0x50
+  ) {
+    return "image/webp";
+  }
+  return null;
+}
+
 /** 4 MB: a 1800 x 300 banner is a few hundred KB; this leaves room for a
  *  pop-up photograph off a phone and no more. */
 export const ANNOUNCEMENT_IMAGE_MAX_BYTES = 4 * 1024 * 1024;

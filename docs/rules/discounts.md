@@ -294,3 +294,19 @@ The four acquisition discounts, promo codes, patient invites, and the one module
   write is guarded on the due it compared against. A prepaid booking needs
   none of this: create-order re-resolves and releases the loser itself.
   Guard: `e2e/admin-booking-flow.spec.ts` ABF-005, `payLaterDue.test.ts`.
+
+- **The goodwill route checks what it reads.** `appointmentId` and `reason`
+  are text and the id a uuid, or the answer is 400 (a number reached
+  `.trim()` and answered 500; a malformed id read as "that session no longer
+  exists"). `amountPaise` is a number or its text through `numberFromRequest`
+  (`requestFields.ts`): `Number(true)` is 1, so `true` took one paisa off the
+  booking. A read that failed is a 503 "couldn't load", not a 404. The reason
+  is 10 to 500 characters (`GOODWILL_REASON_MAX_LENGTH`, shared with the
+  form's `maxLength`); it had no upper bound and a 20,000-character reason
+  was stored in the audit row. `e2e/bell-goodwill-edge-cases.spec.ts` NB-001
+  to NB-003.
+- **A second goodwill on a prepaid booking replaces the first, even a
+  smaller one** (on pay-later terms it must lower the due, see above). That is
+  how it has always behaved and two admins acting together can therefore leave
+  the lower figure standing; the audit log shows both. It is recorded here as
+  an open question for the owner, not changed.
