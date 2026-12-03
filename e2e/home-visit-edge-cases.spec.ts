@@ -6,6 +6,7 @@
 //   HV-002  a price change aimed at a condition never lands on the clinic-wide price
 //   HV-003  a travel fee is rupees or nothing: true, "1e12" and Infinity are refused
 //   HV-004  an area's on/off is a real true or false, and an unknown area is a 404
+//   HV-005  a patient keeps at most five saved addresses, through the app or directly
 //
 // Uses the QA admin, therapist and patient read-only and its own fixture
 // patient and areas, removed after.
@@ -18,6 +19,7 @@ import {
   cookieHeaderFor,
   createFixtureAccount,
   deleteFixtureAccount,
+  rlsClientFor,
 } from "./helpers";
 
 const db = adminClient();
@@ -132,4 +134,30 @@ test("HV-004: an area's on/off is a real true or false, and an unknown area is a
 
   const res = await post(adminCookie, "/api/admin/update-home-visit-area", { id: SOME_ID, notes: "nobody" });
   expect(res.status, res.text).toBe(404);
+});
+
+test("HV-005: a patient keeps at most five saved addresses, through the app or directly", async () => {
+  const patient = await createFixtureAccount("hv address cap");
+  fixtures.push(patient.id);
+  const cookie = await cookieHeaderFor(patient.email);
+  const address = { city: "Chennai", state: "TN", pincode: "600017" };
+  for (let i = 1; i <= 5; i++) {
+    const res = await post(cookie, "/api/patient/addresses/save", { label: `Place ${i}`, line1: `${i} HV Road`, ...address });
+    expect(res.status, `address ${i}: ${res.text}`).toBe(200);
+  }
+  const sixth = await post(cookie, "/api/patient/addresses/save", { label: "Place 6", line1: "6 HV Road", ...address });
+  expect(sixth.status, sixth.text).toBe(409);
+  expect(JSON.parse(sixth.text).error).toBe("You can save up to 5 addresses. Remove one to add another.");
+
+  // Straight to the table with the patient's own key: the trigger refuses it too.
+  const rls = await rlsClientFor(patient.email);
+  const { error } = await rls.from("patient_addresses").insert({ patient_id: patient.id, line1: "7 HV Road", ...address });
+  expect(error?.message ?? "", "a direct sixth insert is refused").toMatch(/patient_addresses_limit/);
+  const { count } = await db.from("patient_addresses").select("id", { count: "exact", head: true }).eq("patient_id", patient.id);
+  expect(count).toBe(5);
+
+  // Editing one of the five is still fine.
+  const { data: first } = await db.from("patient_addresses").select("id").eq("patient_id", patient.id).limit(1).single();
+  const edit = await post(cookie, "/api/patient/addresses/save", { id: first!.id, label: "Home", line1: "1 HV Road", ...address });
+  expect(edit.status, edit.text).toBe(200);
 });

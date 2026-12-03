@@ -28,6 +28,7 @@ import { enforceRateLimit } from "@/lib/rateLimitServer";
 import { BOOKING_NOTES_MAX, composeBookingNotes, validateBookingFor } from "@/lib/bookingFor";
 import { recordPolicyAcceptances } from "@/lib/policyAcceptanceServer";
 import { firstNonTextField, UNREADABLE_REQUEST_ERROR } from "@/lib/requestFields";
+import { beyondBookingHorizon, bookingHorizonError } from "@/lib/bookingHorizon";
 import { requestTimeZoneOr } from "@/lib/timeZone";
 import { currentTermsVersion } from "@/lib/policyAcceptance";
 
@@ -217,6 +218,15 @@ export async function POST(request: NextRequest) {
       {
         error: `Please pick a slot at least ${settings.onlineBookingLeadTimeHours} hours from now.`,
       },
+      { status: 409 }
+    );
+  }
+
+  // Not further ahead than the clinic's booking window (bookingHorizon.ts);
+  // the picker greys those days out, this is the copy that binds.
+  if (beyondBookingHorizon(slotMs, Date.now(), settings.bookingHorizonDays)) {
+    return NextResponse.json(
+      { error: bookingHorizonError(settings.bookingHorizonDays), code: "beyond_booking_window" },
       { status: 409 }
     );
   }

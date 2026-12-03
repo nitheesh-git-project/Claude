@@ -16,8 +16,9 @@ export const SESSION_NOTE_EDIT_WINDOW_HOURS = 24;
  * and every save of a note is also kept for good in session_note_revisions
  * (append-only), so an oversized note could never be taken back out. Both
  * are generous for a real clinical note; the form shows the same limits.
+ * The owner set the answer limit to 7,500 (Dec 2026).
  */
-export const SESSION_NOTE_FIELD_MAX_CHARS = 5_000;
+export const SESSION_NOTE_FIELD_MAX_CHARS = 7_500;
 export const SESSION_NOTE_FREE_TEXT_MAX_CHARS = 20_000;
 
 export type SessionNoteFieldType = "textarea" | "text" | "select";

@@ -862,3 +862,12 @@ unknown one, and the caller must say so rather than publish it.
   always unapproved). The signup forms' name fields use `MAX_NAME_LENGTH` too,
   so a name the form takes is one a profile edit can save again.
   `e2e/getting-in-edge-cases.spec.ts` GI-001, GI-002.
+
+- **Two owner decisions live in the schema (Dec 2026).**
+  `site_settings.booking_horizon_days` (integer, default 15, 1-365) is how far
+  ahead a patient may book or move (`booking.md`), and
+  `trg_patient_addresses_enforce_limit` keeps a patient to five saved
+  addresses (`home-visit.md`). Both ship with PR #176 and reach staging's
+  database only when `schema.sql` is applied there; until then the pages read
+  the window's default (each reads the column in its own query) and nothing
+  stops a sixth address except the route.

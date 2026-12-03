@@ -8,6 +8,7 @@
 //   VS-004  no-show takes a real true or false; the text "false" marks nothing
 //   VS-005  cancelling a session already held or cancelled says why
 //   VS-006  the admin's booking and cancel routes refuse wrong-type fields with 400
+//   VS-007  a patient books and moves only inside the booking window, which the admin sets
 //
 // Uses the QA therapist and admin read-only and its own fixture patients
 // (one per route group, so the checkout rate limit never answers first),
@@ -127,13 +128,14 @@ test("VS-002: a malformed session id is a 400, not 'try again'", async () => {
 
 test("VS-003: a booking stores a real timezone, never whatever it was sent", async () => {
   const therapistId = await profileIdFor(db, QA_EMAILS.therapistA);
-  for (const [label, zone] of [
+  for (const [i, [label, zone]] of ([
     ["made-up zone", "Mars/Olympus_Mons"],
     ["abbreviation", "IST"],
     ["very long text", `Asia/${"x".repeat(500)}`],
-  ] as const) {
+  ] as const).entries()) {
     const p = await patient(`zone ${label}`);
-    const slot = clinicSlot(33 + slotIndex++, 15);
+    // Inside the 15-day booking window (bookingHorizon.ts).
+    const slot = clinicSlot(4 + i, 15);
     cleanups.push(await openTherapistHour(db, therapistId, slot));
     const res = await post(p.cookie, "/api/appointments/create", { slotTime: slot, timezone: zone, bookingFor: { who: "me" } });
     expect(res.status, `${label}: ${res.text}`).toBe(200);
@@ -195,5 +197,40 @@ test("VS-006: the admin's booking and cancel routes refuse wrong-type fields wit
     expect(res.status, `cancel-appointment reason=${JSON.stringify(wrong)}: ${res.text}`).toBe(400);
     const { data } = await db.from("appointments").select("status").eq("id", id).single();
     expect(data?.status).toBe("requested");
+  }
+});
+
+test("VS-007: a patient books and moves only inside the booking window, which the admin sets", async () => {
+  const adminCookie = await cookieHeaderFor(QA_EMAILS.admin);
+  const therapistId = await profileIdFor(db, QA_EMAILS.therapistA);
+  const { data: before } = await db.from("site_settings").select("booking_horizon_days").single();
+  try {
+    // The setting is a whole number of days from 1 to 365.
+    for (const bad of [0, 366, 2.5, "15", null]) {
+      const res = await post(adminCookie, "/api/admin/update-setting", { key: "booking_horizon_days", value: bad });
+      expect(res.status, `booking_horizon_days=${JSON.stringify(bad)}: ${res.text}`).toBe(400);
+    }
+    const set = await post(adminCookie, "/api/admin/update-setting", { key: "booking_horizon_days", value: 10 });
+    expect(set.status, set.text).toBe(200);
+
+    const p = await patient("window");
+    const inside = clinicSlot(9, 14);
+    const outside = clinicSlot(12, 14);
+    for (const slot of [inside, outside]) cleanups.push(await openTherapistHour(db, therapistId, slot));
+
+    const far = await post(p.cookie, "/api/appointments/create", { slotTime: outside, timezone: "Asia/Kolkata", bookingFor: { who: "me" } });
+    expect(far.status, far.text).toBe(409);
+    expect(JSON.parse(far.text)).toMatchObject({ code: "beyond_booking_window", error: "You can book up to 10 days ahead. Please pick an earlier date." });
+
+    const near = await post(p.cookie, "/api/appointments/create", { slotTime: inside, timezone: "Asia/Kolkata", bookingFor: { who: "me" } });
+    expect(near.status, near.text).toBe(200);
+
+    // A move is bound by the same window.
+    const booked = await session(p.id, { status: "confirmed", payment_status: "paid", slot_time: clinicSlot(5, 11) });
+    const move = await post(p.cookie, "/api/appointments/reschedule", { appointmentId: booked, slotTime: outside, timezone: "Asia/Kolkata" });
+    expect(move.status, move.text).toBe(409);
+    expect(JSON.parse(move.text).code).toBe("beyond_booking_window");
+  } finally {
+    await db.from("site_settings").update({ booking_horizon_days: before?.booking_horizon_days ?? 15 }).eq("id", true);
   }
 });

@@ -7,6 +7,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { parseJsonBody } from "@/lib/parseJsonBody";
 import { firstNonTextField, UNREADABLE_REQUEST_ERROR } from "@/lib/requestFields";
 import { requestTimeZoneOr } from "@/lib/timeZone";
+import { beyondBookingHorizon, bookingHorizonError } from "@/lib/bookingHorizon";
+import { readBookingHorizonDays } from "@/lib/bookingHorizonServer";
 import { pricingForRequest } from "@/lib/countryPricingServer";
 import { HOME_VISIT_OUTSIDE_INDIA_ERROR } from "@/lib/countryPricing";
 import { normalizePincode, isValidPincodeShape } from "@/lib/homeVisitAreas";
@@ -94,6 +96,16 @@ export async function POST(request: NextRequest) {
   }
   if (slotTimestamp <= Date.now()) {
     return NextResponse.json({ error: "The slot must be in the future" }, { status: 400 });
+  }
+  // Not further ahead than the clinic's booking window (bookingHorizon.ts).
+  {
+    const horizonDays = await readBookingHorizonDays(createAdminClient());
+    if (beyondBookingHorizon(slotTimestamp, Date.now(), horizonDays)) {
+      return NextResponse.json(
+        { error: bookingHorizonError(horizonDays), code: "beyond_booking_window" },
+        { status: 409 }
+      );
+    }
   }
   // Slots start on the hour, everywhere -- checked in the zone the visit is
   // being booked in, since 6 PM IST is 12:30 UTC.

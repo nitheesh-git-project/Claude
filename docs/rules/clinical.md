@@ -2146,8 +2146,8 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
   without the metadata, as TA-001 does.
 
 
-- **A session note is bounded: 5,000 characters an answer, 20,000 of free
-  text.** It had no limit, so a 300,000-character answer was stored, and
+- **A session note is bounded: 7,500 characters an answer (owner's decision,
+  Dec 2026), 20,000 of free text.** It had no limit, so a 300,000-character answer was stored, and
   every save of a note is also kept for good in the append-only
   `session_note_revisions`, so an oversized note could never be taken back
   out. `SESSION_NOTE_FIELD_MAX_CHARS` / `SESSION_NOTE_FREE_TEXT_MAX_CHARS`

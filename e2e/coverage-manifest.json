@@ -5581,7 +5581,7 @@
     {
       "id": "integrity.video-session-edge-cases",
       "runner": "integrity",
-      "title": "The video session flow at its edges: booking, payment, cancel and complete routes answer wrong-type fields and malformed ids with 400, a booking stores a real timezone, no-show takes a real true or false, and cancelling a held session says why",
+      "title": "The video session flow at its edges: booking, payment, cancel and complete routes answer wrong-type fields and malformed ids with 400, a booking stores a real timezone, no-show takes a real true or false, and cancelling a held session says why, and a patient books and moves only inside the admin-set booking window",
       "required": true,
       "status": "covered",
       "coverage": [
@@ -5593,7 +5593,8 @@
             "VS-003",
             "VS-004",
             "VS-005",
-            "VS-006"
+            "VS-006",
+            "VS-007"
           ],
           "level": "api"
         }
@@ -5607,7 +5608,7 @@
     {
       "id": "integrity.home-visit-edge-cases",
       "runner": "integrity",
-      "title": "The home visit flow at its edges: home-visit routes answer wrong-type fields and malformed ids with 400, a condition's price change never lands on the clinic-wide price, a travel fee is rupees or nothing, and an area's on/off is a real true or false",
+      "title": "The home visit flow at its edges: home-visit routes answer wrong-type fields and malformed ids with 400, a condition's price change never lands on the clinic-wide price, a travel fee is rupees or nothing, and an area's on/off is a real true or false, and a patient keeps at most five saved addresses",
       "required": true,
       "status": "covered",
       "coverage": [
@@ -5617,7 +5618,8 @@
             "HV-001",
             "HV-002",
             "HV-003",
-            "HV-004"
+            "HV-004",
+            "HV-005"
           ],
           "level": "api"
         }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { beyondBookingHorizon } from "@/lib/bookingHorizon";
 import { CLINIC_TIMEZONE, toDateKey, wallClockMs, type SlotOpenCheck } from "@/lib/bookingSlots";
 import { openSlotPredicate } from "@/lib/openHours";
 
@@ -45,6 +46,9 @@ export type OpenSlotOptions = {
    *  on someone's behalf) re-reads the open hours instead of showing that hour
    *  free until the page is reloaded. */
   reloadKey?: number;
+  /** A patient's picker: days after this window (bookingHorizon.ts) are never
+   *  open, whatever the roster says. Admin and programme pickers leave it out. */
+  horizonDays?: number | null;
 };
 
 function browserTimeZone(): string {
@@ -114,6 +118,15 @@ export function useOpenSlots(
   // that comparison always true -- a render loop that took the booking
   // wizard and the whole admin dashboard (which keeps Book a session
   // mounted) down the moment the hours arrived.
-  const isOpen = useMemo(() => openSlotPredicate(open), [open]);
+  const horizonDays = options.horizonDays ?? null;
+  const isOpen = useMemo(() => {
+    const base = openSlotPredicate(open);
+    if (horizonDays === null || nowMs === null) return base;
+    // Past the booking window is closed even when the roster could not be
+    // read -- the route refuses it either way.
+    return (ms: number) => !beyondBookingHorizon(ms, nowMs, horizonDays) && (base === null || base(ms));
+    // nowMs changes every tick on some screens; the day it falls on is what matters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, horizonDays, fromKey]);
   return { isOpen, checked: open !== null, loading: fromKey !== "" && state.key !== key };
 }

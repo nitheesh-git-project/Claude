@@ -374,6 +374,14 @@ A delivery mode rather than a parallel booking system: service areas, the travel
   `home-visit/verify` store `requestTimeZoneOr(body.timezone, clinic)`, the
   same rule as an online booking (`booking.md`).
 
-- **Saved addresses have no cap, on purpose so far.** Edge-case testing saved
-  25 for one patient without refusal. If a cap is wanted it is a setting read
-  in `patient/addresses/save` and the address picker together.
+- **A patient keeps at most five saved addresses (owner's decision, Dec
+  2026).** `MAX_SAVED_ADDRESSES` (`src/lib/savedAddresses.ts`) and
+  `trg_patient_addresses_enforce_limit` in `schema.sql` hold the same number;
+  change both together. The trigger binds every writer, including a patient
+  inserting their own row directly (`patient_addresses_insert_own`), under a
+  per-patient advisory lock so two saves fired together count each other.
+  `patient/addresses/save` checks first and answers 409 `address_limit` ("You
+  can save up to 5 addresses. Remove one to add another."), and maps the
+  trigger's message if a race reaches it. My Addresses shows that sentence in
+  place of "+ Add an address" at five. Editing a saved address is unaffected.
+  `e2e/home-visit-edge-cases.spec.ts` HV-005.

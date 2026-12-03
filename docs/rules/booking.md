@@ -645,9 +645,19 @@ Lead time, the whole-hour rule, the one month grid, the service picker, and aski
   can be cancelled." (400) first, the same words `cancelAppointmentAndRefund`
   uses. VS-005.
 
-- **Booking has no forward limit, on purpose.** A patient may book or move a
-  session as far ahead as they like (`BookingCalendar` says so); the server
-  enforces the lead time, the whole hour and an open roster hour, not a
-  horizon. Edge-case testing confirmed a move to 2099 is accepted. If a
-  horizon is ever wanted it is an admin setting read in the pickers and in
-  create, reschedule and check-slot together.
+- **A patient books and moves only inside the booking window (owner's
+  decision, Dec 2026).** `site_settings.booking_horizon_days`, default 15,
+  1-365, Settings -> Booking rules -> Booking window. Counted in the clinic's
+  calendar days (`src/lib/bookingHorizon.ts`): on 3 December with 15, the last
+  day a patient can choose is 18 December. The pickers grey later days out and
+  stop paging forward (`useOpenSlots({ horizonDays })` folds it into
+  `isSlotOpen`, so `BookingCalendar` needs no extra prop), and
+  `appointments/create`, `appointments/reschedule`, `home-visit/book-cash` and
+  `home-visit-time-request` refuse a later slot with 409
+  `beyond_booking_window` and the same sentence. `home-visit/verify` does not
+  re-check it: it runs after the money is taken, and its picker already
+  enforced it. Not bound by it: the admin's own bookings
+  (`admin/create-booking`), and sessions booked against a programme credit,
+  whose own expiry governs and whose sessions normally run past two weeks.
+  Booking used to have no forward limit; edge-case testing moved a session to
+  2099. `e2e/video-session-edge-cases.spec.ts` VS-007.

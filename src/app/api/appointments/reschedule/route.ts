@@ -8,6 +8,7 @@ import { serverNowMs } from "@/lib/debugClock";
 import { patientRescheduleBlock } from "@/lib/patientReschedule";
 import { CLINIC_TIMEZONE, isWholeHourSlot, leadTimeMsFromHours, NOT_WHOLE_HOUR_ERROR } from "@/lib/bookingSlots";
 import { requestTimeZoneOr } from "@/lib/timeZone";
+import { beyondBookingHorizon, bookingHorizonError } from "@/lib/bookingHorizon";
 import { isUuid } from "@/lib/uuid";
 import { readOpenSlotStarts, readTravelBufferMinutes } from "@/lib/openHoursServer";
 import { readUnassignedRescueHours } from "@/lib/rescueHoursServer";
@@ -131,6 +132,13 @@ export async function POST(request: NextRequest) {
   if (slotMs < nowMs + leadTimeMsFromHours(leadTimeHours)) {
     return NextResponse.json(
       { error: `Please pick a time at least ${leadTimeHours} hours from now.` },
+      { status: 409 }
+    );
+  }
+  // A move is bound by the same booking window as a new booking.
+  if (beyondBookingHorizon(slotMs, nowMs, settings.bookingHorizonDays)) {
+    return NextResponse.json(
+      { error: bookingHorizonError(settings.bookingHorizonDays), code: "beyond_booking_window" },
       { status: 409 }
     );
   }

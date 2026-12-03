@@ -1,3 +1,4 @@
+import { DEFAULT_BOOKING_HORIZON_DAYS } from "@/lib/bookingHorizon";
 import { Suspense } from "react";
 import ImpersonationExitIsland from "@/components/system/ImpersonationExitIsland";
 import BookingExitLink from "@/components/booking/BookingExitLink";
@@ -34,6 +35,7 @@ export default async function BookPage() {
     { data: promoRow },
     { data: cancelRow },
     { data: leadRow },
+    { data: horizonRow },
     { data: triesRow },
     { data: joinRow },
     defaultServiceRead,
@@ -91,6 +93,9 @@ export default async function BookPage() {
     // window was offered the old one by its own picker and had the booking
     // refused at the last step of checkout.
     supabase.from("site_settings").select("online_booking_lead_time_hours").maybeSingle(),
+    // How many days ahead a patient may book (bookingHorizon.ts). Its own
+    // query, so a database without the column yet keeps the default.
+    supabase.from("site_settings").select("booking_horizon_days").maybeSingle(),
 
     // How many unsuccessful payment tries open a new patient's dashboard.
     // Its own query like the rest, so a database without the column yet
@@ -159,6 +164,11 @@ export default async function BookPage() {
               typeof cancelRow?.online_cancellation_refund_hours === "number"
                 ? cancelRow.online_cancellation_refund_hours
                 : CANCELLATION_FULL_REFUND_HOURS
+            }
+            bookingHorizonDays={
+              typeof horizonRow?.booking_horizon_days === "number"
+                ? horizonRow.booking_horizon_days
+                : DEFAULT_BOOKING_HORIZON_DAYS
             }
             bookingLeadTimeHours={
               typeof leadRow?.online_booking_lead_time_hours === "number"

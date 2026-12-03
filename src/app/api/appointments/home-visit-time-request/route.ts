@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseJsonBody } from "@/lib/parseJsonBody";
 import { firstNonTextField, UNREADABLE_REQUEST_ERROR } from "@/lib/requestFields";
+import { beyondBookingHorizon, bookingHorizonError } from "@/lib/bookingHorizon";
 import { isUuid } from "@/lib/uuid";
 import { isProfileActiveAndApproved, profileCheckUnavailable } from "@/lib/supabase/requireActiveProfile";
 import { parseAdminSettings, SITE_SETTINGS_SELECT } from "@/lib/adminSettings";
@@ -142,6 +143,9 @@ export async function POST(request: NextRequest) {
     currentSlotTime: appointment.slot_time,
   });
   if ("error" in checked) return NextResponse.json({ error: checked.error }, { status: 400 });
+  if (checked.slots.some((slot) => beyondBookingHorizon(Date.parse(slot), nowMs, settings.bookingHorizonDays))) {
+    return NextResponse.json({ error: bookingHorizonError(settings.bookingHorizonDays) }, { status: 400 });
+  }
   const timezone =
     typeof body.timezone === "string" && body.timezone.trim() ? body.timezone.trim() : appointment.timezone;
   if (checked.slots.some((s) => !isWholeHourSlot(s, timezone))) {

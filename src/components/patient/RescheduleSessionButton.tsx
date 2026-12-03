@@ -15,6 +15,7 @@ import {
 } from "@/lib/bookingSlots";
 import { formatHourRange } from "@/lib/therapistAvailability";
 import { useOpenSlots } from "@/lib/useOpenSlots";
+import { DEFAULT_BOOKING_HORIZON_DAYS } from "@/lib/bookingHorizon";
 import { debugNow, debugNowHeaders } from "@/lib/debugNow";
 
 /**
@@ -34,6 +35,7 @@ export default function RescheduleSessionButton({
   appointmentId,
   categoryId,
   leadTimeHours,
+  horizonDays = DEFAULT_BOOKING_HORIZON_DAYS,
   visitMode = "online",
   rescue = false,
   ref,
@@ -44,6 +46,8 @@ export default function RescheduleSessionButton({
   appointmentId: string;
   categoryId: string | null;
   leadTimeHours: number;
+  /** booking_horizon_days: days after this are greyed out (bookingHorizon.ts). */
+  horizonDays?: number;
   /** A home visit's hours keep the travel time either side free. */
   visitMode?: "online" | "home_visit";
   /** Offered because nobody was confirmed in time: it does not count as the
@@ -65,6 +69,7 @@ export default function RescheduleSessionButton({
   const { isOpen, checked, loading } = useOpenSlots(open ? nowMs : null, categoryId, {
     excludeAppointmentId: appointmentId,
     visitMode,
+    horizonDays,
   });
   useUnloadWarning(saving);
 
