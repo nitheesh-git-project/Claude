@@ -62,7 +62,7 @@ Recovery is won by turning up. MoveRestore keeps a patient with **the same physi
 | **Patient dashboard** | Home feed, suggested programmes, sessions (upcoming / past), programmes, payments, health profile, profile; animated first-visit tutorial with (i) help on every page |
 | **Therapist dashboard** | Today's sessions, weekly roster with exceptions and time off, patients' charts, onboarding guide, recommendations, earnings and payout requests |
 | **Hospital dashboard** | Refer patients, track referral status, earn a configured revenue share |
-| **On every dashboard** | Announcements from the clinic (a banner with a pop-up: pictures, formatted text with tables, a button, a time limit, per-role targeting) and a private notebook that opens like a diary |
+| **On every dashboard** | Notifications from the clinic under a bell with an unread count (to a role or to named people; optionally a pop-up once and a Home banner; pictures, formatted text with tables, a button, a time limit, pinned or dismissible) and a private notebook that opens like a diary |
 | **Admin back office** | Today (inbox + recommendation pulse), Sessions (schedule, all sessions, roster, delivery), Programmes (pipeline, list, timeline drawer), People, Money (summary, business health, transactions, payouts, owed, costs), Catalog (conditions, home-visit prices, service areas, countries), Logs (everyone's actions), Settings, System Health |
 | **Access control** | Scoped admin desks (Master, Operations, Clinical, Finance), impersonation with an exit banner, approval and decline (with reasons) for new accounts |
 | **Operations** | Scheduled maintenance sweep, rate limiting, risk signals, realtime dashboards, CSV/PDF exports, debug clock and data reset for pre-launch testing |
@@ -310,7 +310,6 @@ Both branches refuse direct pushes. Hosted on Vercel: set every variable above i
 | [docs/LIFECYCLE-STATES.md](docs/LIFECYCLE-STATES.md) | Every state machine |
 | [docs/DATA-POLICY.md](docs/DATA-POLICY.md) | Schema changes, backups, retention, account deletion |
 | [docs/ci/](docs/ci/QUALITY-GATE.md) | The pre-merge quality gate and investigating a red run |
-| [docs/qa/src/](docs/qa/src) | The manual QA plan |
 | [CLAUDE.md](CLAUDE.md) / [AGENTS.md](AGENTS.md) | Non-negotiables for anyone (or any agent) changing the code |
 
 * * *

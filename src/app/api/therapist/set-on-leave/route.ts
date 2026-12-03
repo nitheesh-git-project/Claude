@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseJsonBody } from "@/lib/parseJsonBody";
+import { serverNowMs } from "@/lib/debugClock";
+import { clinicDateKey } from "@/lib/clinicWeek";
 import { parseLeaveDates, updateTherapistLeave } from "@/lib/leaveRequest";
 import {
   describeProfileStanding,
@@ -37,6 +39,7 @@ export async function POST(request: NextRequest) {
   // helper. The flag is still what makes somebody unavailable; the dates
   // are what let the roster say when they are back.
   const dates = parseLeaveDates({
+    todayKey: clinicDateKey(serverNowMs(request)),
     onLeave: body.onLeave,
     from: body.from,
     to: body.to,

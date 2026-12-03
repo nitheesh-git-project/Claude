@@ -1,8 +1,8 @@
 # Verifying a change
 
-The commands, the three schema checks, the two gears, the SQL check files, the e2e suite's rules, the QA plan, and keeping the docs current.
+The commands, the three schema checks, the two gears, the SQL check files, the e2e suite's rules, and keeping the docs current.
 
-**Mostly lives in:** package.json · e2e/README.md · scripts/*-sql-checks.sql · docs/qa/src/
+**Mostly lives in:** package.json · e2e/README.md · scripts/*-sql-checks.sql
 
 > Part of `docs/rules/`. `CLAUDE.md` says which file a task needs; this one
 > is the detail. Keep it current in the same change that makes it wrong --
@@ -349,36 +349,15 @@ Three environment notes for the browser specs:
   (`quality-gate.yml`, like `E2E_QA_PASSWORD`); locally, start `next dev`
   with a throwaway value and export the same one, or the spec skips itself.
 
-`docs/qa/` holds the **manual** E2E plan a human tester executes -- a feature
-guide plus a click-by-click regression suite covering every route, role,
-configuration and money rule. **`docs/qa/src/*.md` is the source and the only
-thing to edit.** It quotes real route paths, screen names, setting defaults and
-error strings, so it goes stale the same way the other docs do -- update it in
-the change that makes it wrong.
-
-**The PDF, DOCX and HTML beside it are built on request, not on every
-change.** `python3 scripts/build-test-plan.py` regenerates all of them, and
-they are never hand-edited -- but running it is **not** part of an ordinary
-fix. They are four large binaries (the plan's PDF alone is ~7.5MB), so
-rebuilding them per change writes megabytes of unreviewable diff into the
-history for a Markdown edit of two lines, and it drags the QA **audit
-report's** binaries along with it, whose own source did not change -- their
-diff is build-timestamp churn and has to be reverted by hand every time. So
-the source is allowed to lead the binaries: rebuild when somebody asks, or
-when a tester is about to be handed the document, and then in a commit of its
-own rather than buried in a fix. The script also needs `python-docx`, which
-is not in this repo's dependency set at all, so a rebuild is a deliberate act
-on a machine set up for it.
-
 `scripts/seed-qa-accounts.mjs` (`npm run seed:qa`) recreates every account
-the manual plan names -- four admins, four patients, three therapists, two
+the QA fixtures include -- four admins, four patients, three therapists, two
 hospitals -- with the fixture password, straight after a data reset. It
 also seeds `qa.admin.backup`, a second Master Admin the plan does not name:
 the schema refuses to narrow the last Master Admin, and the scope specs
 narrow `qa.admin` (through `setQaAdminScope`, which fails loudly when
 refused) -- on a database with no other Master Admin every narrowing was
 refused silently and the specs ran as a full admin. The
-fourth patient is `qa.patient.e`, which the manual plan does not name:
+fourth patient is `qa.patient.e`, which the other fixtures do not include:
 `e2e/pay-later.spec.ts` deletes its patient's appointments in its own
 `beforeAll`, so it needs one of its own rather than destroying the journey
 tests' fixtures. It was **named by that spec and created by nothing**, so the
@@ -583,6 +562,90 @@ one, suspect leftover state before suspecting the app.
   Access's back-office list now carry `aria-label`s they should have had anyway.
   `getByRole` also skips hidden elements, so a role query that finds *nothing*
   on this page usually means the wrong `?tab=` rather than a missing control.
+## Testing a flow fast, and the local mistakes not to repeat
+
+Learned testing "Getting in" and "Video session" end to end. Each item below
+cost real time once; none of them was a product bug.
+
+**The fast path.** A batch of fixes with **no schema change** is verified
+with `npm run lint && npm test`, the build, the new spec, and the 1-3 specs
+covering each touched route, on one local stack, then pushed as a PR so CI's
+parallel jobs run the whole suite in about seven minutes. Running all eight
+runners locally one after another takes about ninety minutes and is for a
+**schema change** (or a change the gate cannot reach), not for route-level
+fixes. Count the kinds of fix, not the routes: one rule applied to nine routes
+("check a text field is text") is one fix.
+
+**Before any local spec run** (`e2e.sh`-style, against the loopback stack):
+
+- **Start the fake gateway**: `node e2e/fake-razorpay.mjs --port 4010`, with
+  `RAZORPAY_API_BASE_URL=http://127.0.0.1:4010` in the app's env.
+  `run-runner.mjs` starts it in CI; a hand-run spec does not, and every
+  order-minting test then fails "Could not start payment" (RES-002).
+- **Start Docker detached** (`setsid nohup dockerd ... & disown`). A
+  background tool command is killed at its time limit and takes the daemon,
+  and the stack, with it.
+- **Start `next dev` detached and warm it**; Playwright's webServer times
+  out on the first compile.
+
+**Reading a red:**
+
+- **A red on a long-lived local stack is re-run on a fresh one before it is
+  debugged.** Specs from different runners share QA accounts and
+  find-or-create fixtures by title, and a failed spec leaves its rows behind.
+  This session's three "failures" were all that: residue blocking patient B's
+  slots, two fixtures colliding on one therapist's hour, and a programme
+  title shared by three specs (below).
+- **A fixture found or created by title gets a title no other spec uses.**
+  `session-scheduling.spec.ts`, `programme-scheduling-timezone.spec.ts` and
+  `layout-states.spec.ts` all used "QA Scheduling Programme"; only the first
+  set its 48-hour gap, so SCH-002 passed only when the others ran on another
+  database. CI's split into runners hid it.
+- **A fixture session at a fixed hour retries the next hour on 23505**
+  (`insertPastFixtureAppointment`, CC-001): another spec on the runner can
+  hold that therapist's hour.
+- **Locally, every runner reports FAILED with "the egress guard refused 2
+  outbound request(s)"** to `registry.npmjs.org/-/npm/v1/security/advisories/bulk`.
+  That is the sandbox's npm toolchain, not the app, and it does not happen in
+  CI. Read the runner's `Tests:` line (passed/failed/skipped), never its exit
+  code alone.
+
+**Probing routes for edge cases:**
+
+- **The checkout limiter (40 per 5 minutes per account) answers before the
+  route does.** A probe that sends many bodies as one patient gets 429s and
+  silently tests nothing; use a fresh fixture patient per field, and count a
+  429 as "not tested", never as "passed".
+- **Probe with wrong types as well as wrong values**: a number, an object,
+  an array and `true` for every text field, and a malformed id for every id.
+  That is how nine routes' 500s were found (`firstNonTextField`).
+- **Probe files are temporary.** A spec left in `e2e/` fails the runner
+  routing unit test (`scripts/ci/lib/runner.test.mjs`) until it is moved out
+  or registered.
+
+**Tooling traps:**
+
+- **Run nothing heavy beside a local runner.** A full `npm run lint` started
+  while the admin runner ran ran the sandbox out of memory; the kernel killed
+  the runner's `next dev`, and 46 admin tests failed with
+  `net::ERR_CONNECTION_REFUSED`. A red where every failure is a refused
+  connection is a dead server, not a regression. Lint, type-check and build
+  before or after the runners, never during.
+
+- **Delete `e2e-artifacts/` before `npm run lint` after a local runner.**
+  It is gitignored but not lint-ignored, and a failed run leaves Playwright's
+  minified trace viewer in it, which fails `no-this-alias` three times.
+- **Never run `prettier --write` on a file here.** The repo is not
+  Prettier-formatted; it rewrote 300 lines of a spec to change 20.
+- **`next build` and `next dev` share `.next`.** Stop the dev server, build
+  (with `scripts/ci-stub-supabase.mjs` on a spare port and CI's placeholder
+  env), delete `.next`, restart the dev server. A git worktree with a
+  symlinked `node_modules` fails Turbopack's root check, so it is not a way
+  round it.
+- **A red CI job that dies installing Playwright's browser deps** ("Unable to
+  locate package fonts-unifont") is the runner image, not the diff: one
+  re-run of the failed job, after the whole run finishes.
+
 ## The load test (staging only)
 
 **`npm run load:staging` is 50 simulated users for 60 seconds against
@@ -749,7 +812,8 @@ staging as the QA admin. Specs use `TEST_PASSWORD` from `e2e/helpers.ts`,
 
 `npm run check:context-budget` is the gate's first job: it fails when
 `CLAUDE.md` or `AGENTS.md` outgrows its byte budget, gains an `@`-import, or
-the project settings add a SessionStart hook. It measures the repository's
+the project settings add a SessionStart hook other than the plain `cat` of
+`HANDOFF.md` (`docs/rules/handoff.md`). It measures the repository's
 entry files, nothing more.
 
 ## The lint's schema and asset checks
@@ -811,16 +875,13 @@ without checking. Anything in this list means the docs need a look:
 change that genuinely needs no doc update can ignore it.
 
 **The suite is kept current the same way, and in the same commit.** Every
-trigger in the list above is also a trigger to look at `e2e/` and
-`docs/qa/src/` - a changed rule, a moved route or a reworded screen leaves a
+trigger in the list above is also a trigger to look at `e2e/` - a changed rule, a moved route or a reworded screen leaves a
 spec asserting a product that no longer exists, and a spec that goes stale
 silently is worse than a doc that does, because it keeps passing. Write or
 amend the spec beside the fix; do **not** run the whole browser suite to
 prove it (see the two gears earlier in this file - the new file is
 what the per-change gear runs, and the pre-merge run is where it first runs
-beside everything else). For the manual plan that means
-`docs/qa/src/*.md` and **nothing else**: do not rebuild its PDF, DOCX or
-HTML, which are built on request only - see the QA plan note above for why.
+beside everything else).
 
 **Security headers ship from `next.config.ts`.** `X-Frame-Options: DENY`,
 `X-Content-Type-Options`, `Referrer-Policy: strict-origin-when-cross-origin`,

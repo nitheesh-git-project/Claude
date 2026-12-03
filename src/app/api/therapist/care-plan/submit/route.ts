@@ -3,11 +3,14 @@ import { recordUserActivity } from "@/lib/userActivityLog";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseJsonBody } from "@/lib/parseJsonBody";
+import { firstNonTextField, UNREADABLE_REQUEST_ERROR } from "@/lib/requestFields";
+import { isUuid } from "@/lib/uuid";
 import { isTherapistAssignedToPatient } from "@/lib/conditionAccess";
 import {
   authorCarePlanVersion,
   readCarePlanRequiresApproval,
 } from "@/lib/carePlanAuthoring";
+import { tryFastTrackCarePlan } from "@/lib/carePlanFastTrackServer";
 
 // A therapist recommending treatment after a session they ran.
 //
@@ -54,6 +57,23 @@ export async function POST(request: NextRequest) {
     instructions?: string;
   }>(request);
   if (parseError) return parseError;
+  // Text where text is read, and ids shaped like ids: a number reached
+  // `.trim()`, and a malformed id made the read fail, each answering 500.
+  if (firstNonTextField(body, ["patientId", "appointmentId", "sessionNoteId", "categoryId", "clinicalRationale", "instructions"])) {
+    return NextResponse.json({ error: UNREADABLE_REQUEST_ERROR }, { status: 400 });
+  }
+  if (typeof body.patientId === "string" && body.patientId.trim() && !isUuid(body.patientId.trim())) {
+    return NextResponse.json({ error: "That patientId isn't a valid id." }, { status: 400 });
+  }
+  if (typeof body.appointmentId === "string" && body.appointmentId.trim() && !isUuid(body.appointmentId.trim())) {
+    return NextResponse.json({ error: "That appointmentId isn't a valid id." }, { status: 400 });
+  }
+  if (typeof body.sessionNoteId === "string" && body.sessionNoteId.trim() && !isUuid(body.sessionNoteId.trim())) {
+    return NextResponse.json({ error: "That sessionNoteId isn't a valid id." }, { status: 400 });
+  }
+  if (typeof body.categoryId === "string" && body.categoryId.trim() && !isUuid(body.categoryId.trim())) {
+    return NextResponse.json({ error: "That categoryId isn't a valid id." }, { status: 400 });
+  }
 
   const admin = createAdminClient();
   const { data: profile } = await admin
@@ -92,6 +112,7 @@ export async function POST(request: NextRequest) {
   // The rules themselves live in one place, shared with the admin's
   // author-on-behalf route, so the second door cannot grow weaker rules than
   // this one.
+  const requiresApproval = await readCarePlanRequiresApproval(admin);
   const result = await authorCarePlanVersion(admin, {
     patientId,
     appointmentId,
@@ -104,12 +125,24 @@ export async function POST(request: NextRequest) {
     instructions: body.instructions ?? "",
     authoredBy: user.id,
     actorRole: "therapist",
-    landsApproved: !(await readCarePlanRequiresApproval(admin)),
+    landsApproved: !requiresApproval,
   });
 
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: result.status });
   }
+
+  // With review on, a recommendation nothing about which needs a person --
+  // the programme unchanged, no sessions left unused -- can publish now when
+  // the owner has switched fast-tracking on (carePlanFastTrack.ts). Any doubt
+  // leaves it in the queue, where it already is.
+  const fastTrack = requiresApproval
+    ? await tryFastTrackCarePlan(admin, {
+        carePlanId: result.carePlanId,
+        versionId: result.versionId,
+        patientId,
+      })
+    : null;
 
   await recordUserActivity(admin, {
     action: "care_plan.recommended",
@@ -120,7 +153,7 @@ export async function POST(request: NextRequest) {
     therapistId: user.id,
     categoryId: categoryId ?? null,
     note: `${sessionCount} sessions`,
-    details: { versionNo: result.versionNo, sessionCount },
+    details: { versionNo: result.versionNo, sessionCount, fastTracked: fastTrack?.publish === true },
     dedupeKey: `care_plan_version:${result.versionId}`,
   });
 
@@ -129,5 +162,8 @@ export async function POST(request: NextRequest) {
     carePlanId: result.carePlanId,
     versionId: result.versionId,
     versionNo: result.versionNo,
+    // Whether the patient can already see it, so the therapist's screen can
+    // say "sent to the patient" rather than "waiting for the clinic".
+    published: !requiresApproval || fastTrack?.publish === true,
   });
 }

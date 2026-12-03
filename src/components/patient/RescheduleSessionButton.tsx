@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useImperativeHandle, useRef, useState, type Ref } from "react";
 import { useRouter } from "@/lib/useRouter";
 import { useToast } from "@/lib/toast";
 import { useUnloadWarning } from "@/lib/useUnloadWarning";
@@ -15,6 +15,7 @@ import {
 } from "@/lib/bookingSlots";
 import { formatHourRange } from "@/lib/therapistAvailability";
 import { useOpenSlots } from "@/lib/useOpenSlots";
+import { DEFAULT_BOOKING_HORIZON_DAYS } from "@/lib/bookingHorizon";
 import { debugNow, debugNowHeaders } from "@/lib/debugNow";
 
 /**
@@ -28,16 +29,25 @@ import { debugNow, debugNowHeaders } from "@/lib/debugNow";
  * that the clinic confirms the new time again, because it does: the session
  * goes back to Requested with nobody on it.
  */
+export type RescheduleSessionHandle = { open: () => void };
+
 export default function RescheduleSessionButton({
   appointmentId,
   categoryId,
   leadTimeHours,
+  horizonDays = DEFAULT_BOOKING_HORIZON_DAYS,
   visitMode = "online",
   rescue = false,
+  ref,
 }: {
+  /** Lets "Cancel Session" open this picker when the patient chooses
+   *  "Move it instead" (PatientMoveOrCancel). */
+  ref?: Ref<RescheduleSessionHandle>;
   appointmentId: string;
   categoryId: string | null;
   leadTimeHours: number;
+  /** booking_horizon_days: days after this are greyed out (bookingHorizon.ts). */
+  horizonDays?: number;
   /** A home visit's hours keep the travel time either side free. */
   visitMode?: "online" | "home_visit";
   /** Offered because nobody was confirmed in time: it does not count as the
@@ -59,12 +69,14 @@ export default function RescheduleSessionButton({
   const { isOpen, checked, loading } = useOpenSlots(open ? nowMs : null, categoryId, {
     excludeAppointmentId: appointmentId,
     visitMode,
+    horizonDays,
   });
   useUnloadWarning(saving);
 
   const leadTimeMs = leadTimeMsFromHours(leadTimeHours);
   const hours = nowMs !== null && dateKey ? bookableHoursForDate(dateKey, nowMs, leadTimeMs, isOpen) : [];
 
+  const headingRef = useRef<HTMLParagraphElement>(null);
   function openPicker() {
     const now = debugNow();
     setNowMs(now);
@@ -73,6 +85,18 @@ export default function RescheduleSessionButton({
     setError(null);
     setOpen(true);
   }
+
+  useImperativeHandle(ref, () => ({
+    open() {
+      openPicker();
+      // After the dialog that asked has handed focus back to its opener:
+      // the picker is where the patient is now, so focus and scroll go there.
+      setTimeout(() => {
+        headingRef.current?.focus();
+        headingRef.current?.scrollIntoView({ block: "nearest" });
+      }, 0);
+    },
+  }));
 
   async function save() {
     if (!dateKey || hour === "") return;
@@ -118,7 +142,9 @@ export default function RescheduleSessionButton({
 
   return (
     <div className="w-full space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-3">
-      <p className="text-sm font-semibold text-slate-900">Pick a new time</p>
+      <p ref={headingRef} tabIndex={-1} className="text-sm font-semibold text-slate-900 outline-none">
+        Pick a new time
+      </p>
       <p className="text-sm text-slate-600">
         {rescue
           ? "This doesn't count as your one change. The clinic confirms who will see you at the new time and lets you know."

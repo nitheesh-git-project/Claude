@@ -3,6 +3,7 @@ import { requireAdminScope } from "@/lib/supabase/requireAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { recordAdminActivity } from "@/lib/adminActivityLog";
 import { parseJsonBody } from "@/lib/parseJsonBody";
+import { firstNonTextField, UNREADABLE_REQUEST_ERROR } from "@/lib/requestFields";
 import { cancelAppointmentAndRefund } from "@/lib/cancelAppointment";
 import { queueAppointmentEmail } from "@/lib/appointmentEmailServer";
 import { queueSessionCancelledStaffNotices } from "@/lib/sessionChangeNoticesServer";
@@ -21,6 +22,10 @@ export async function POST(request: NextRequest) {
     overridePayoutSettled?: boolean;
   }>(request);
   if (parseError) return parseError;
+  // Text where text is read: a number here reached `.trim()` and answered 500.
+  if (firstNonTextField(body, ["appointmentId", "reason"])) {
+    return NextResponse.json({ error: UNREADABLE_REQUEST_ERROR }, { status: 400 });
+  }
   const { appointmentId, reason, overridePayoutSettled } = body;
   if (!appointmentId) {
     return NextResponse.json({ error: "Missing appointmentId" }, { status: 400 });

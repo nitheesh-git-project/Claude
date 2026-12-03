@@ -11,6 +11,12 @@
 import { useTherapistUnavailable } from "@/components/admin/TherapistUnavailableDialog";
 import { useState, useTransition } from "react";
 import { useRouter } from "@/lib/useRouter";
+import { formatClinicDateTime } from "@/lib/formatDateTime";
+import {
+  HOME_VISIT_TIME_REQUEST_REPLY_MIN,
+  HOME_VISIT_TIME_REQUEST_TEXT_MAX,
+  type HomeVisitTimeRequest,
+} from "@/lib/homeVisitTimeRequest";
 
 
 export type HomeVisitRow = {
@@ -50,7 +56,106 @@ export type HomeVisitRow = {
   patientName: string;
   patientCode: string | null;
   therapistName: string | null;
+  /** The patient's "Ask for a new time" (homeVisitTimeRequest.ts), read on
+   *  its own and merged on by the dashboard page. */
+  time_request?: HomeVisitTimeRequest | null;
 };
+
+/**
+ * What the patient asked for, and the clinic's second answer to it. The
+ * first answer is moving the visit with the session's own reschedule form
+ * above -- a trigger clears the request on any change of time, so nothing
+ * here needs to be pressed after a move. Replying closes it without a move,
+ * with a reason the patient reads on their card.
+ */
+export function HomeVisitTimeRequestCard({
+  visit,
+  canManage,
+}: {
+  visit: HomeVisitRow;
+  canManage: boolean;
+}) {
+  const request = visit.time_request;
+  const [replying, setReplying] = useState(false);
+  const [reply, setReply] = useState("");
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
+  if (!request || request.kind !== "pending") return null;
+
+  function handleReply() {
+    setError(null);
+    startTransition(async () => {
+      const res = await fetch("/api/admin/home-visit-time-request/reply", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ appointmentId: visit.id, reply }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error ?? "Could not send the reply. Please try again.");
+        if (res.status === 409) router.refresh();
+        return;
+      }
+      setReplying(false);
+      router.refresh();
+    });
+  }
+
+  return (
+    <div data-testid="admin-time-request" className="space-y-1.5 rounded-lg border border-amber-200 bg-amber-50 p-3 text-[12px] text-amber-900">
+      <p className="font-bold">The patient asked for a new time</p>
+      <p className="text-amber-800">Asked {formatClinicDateTime(request.requestedAt)}. Times that suit them:</p>
+      <ul className="list-disc pl-5">
+        {request.slots.map((s) => (
+          <li key={s}>{formatClinicDateTime(s)}</li>
+        ))}
+      </ul>
+      {request.note && <p>Their note: {request.note}</p>}
+      <p className="text-amber-800">
+        Move the visit to one of these with the session&apos;s time controls - the request closes itself. If none can work, reply instead.
+      </p>
+      {canManage && !replying && (
+        <button
+          type="button"
+          onClick={() => setReplying(true)}
+          className="text-[11px] font-semibold text-amber-900 hover:underline"
+        >
+          Reply without moving
+        </button>
+      )}
+      {canManage && replying && (
+        <div className="space-y-1.5">
+          <label className="block">
+            <span className="text-[11px] font-semibold">Reply to the patient (they read this)</span>
+            <textarea
+              value={reply}
+              onChange={(e) => setReply(e.target.value)}
+              rows={2}
+              maxLength={HOME_VISIT_TIME_REQUEST_TEXT_MAX}
+              className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-xs text-slate-800"
+              placeholder="e.g. None of those work for our therapists that week. Could you call us to find a time?"
+            />
+          </label>
+          {error && <p className="text-[11px] text-red-600">{error}</p>}
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={handleReply}
+              disabled={isPending || reply.trim().length < HOME_VISIT_TIME_REQUEST_REPLY_MIN}
+              className="rounded-lg bg-slate-800 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-slate-900 disabled:opacity-60"
+            >
+              Send reply
+            </button>
+            <button type="button" onClick={() => setReplying(false)} className="text-[11px] text-slate-600 hover:underline">
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 function inputCls() {
   return "w-full p-2 rounded-lg border border-slate-300 text-xs";

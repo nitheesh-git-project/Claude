@@ -14,6 +14,7 @@ import PasswordField from "./PasswordField";
 import PasswordInput from "./PasswordInput";
 import TermsCheckbox, { TERMS_REQUIRED_MESSAGE } from "@/components/legal/TermsCheckbox";
 import { signupTermsMetadata } from "@/lib/policyAcceptance";
+import { MAX_NAME_LENGTH } from "@/lib/profileChangeValidation";
 
 export default function PatientAuthCard({
   /** `?tab=register` on /patient/login, read by the page: the bare
@@ -400,7 +401,7 @@ export default function PatientAuthCard({
                 name="fullName"
                 autoComplete="name"
                 required
-                maxLength={120}
+                maxLength={MAX_NAME_LENGTH}
                 className="w-full p-3 rounded-xl border border-slate-300"
               />
             </label>

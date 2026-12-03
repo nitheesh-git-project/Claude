@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { recordUserActivity } from "@/lib/userActivityLog";
 import { parseJsonBody } from "@/lib/parseJsonBody";
+import { firstNonTextField, UNREADABLE_REQUEST_ERROR } from "@/lib/requestFields";
 import { cancelAppointmentAndRefund } from "@/lib/cancelAppointment";
 import { isProfileActiveAndApproved, profileCheckUnavailable } from "@/lib/supabase/requireActiveProfile";
 import { parseAdminSettings, SITE_SETTINGS_SELECT } from "@/lib/adminSettings";
@@ -34,6 +35,10 @@ export async function POST(request: NextRequest) {
     reason?: string;
   }>(request);
   if (parseError) return parseError;
+  // Text where text is read: a number here reached `.trim()` and answered 500.
+  if (firstNonTextField(body, ["appointmentId", "reason"])) {
+    return NextResponse.json({ error: UNREADABLE_REQUEST_ERROR }, { status: 400 });
+  }
   const { appointmentId, reason } = body;
   if (!appointmentId) {
     return NextResponse.json({ error: "Missing appointmentId" }, { status: 400 });
@@ -59,6 +64,13 @@ export async function POST(request: NextRequest) {
     .single();
   if (!appointment || appointment.patient_id !== user.id) {
     return NextResponse.json({ error: "Appointment not found" }, { status: 404 });
+  }
+  // The state first, as cancelAppointmentAndRefund decides it. A session
+  // already held or cancelled used to reach the cut-off check below and be
+  // told it "starts too soon to cancel online" -- true of its start time,
+  // and the wrong reason.
+  if (appointment.status !== "requested" && appointment.status !== "confirmed") {
+    return NextResponse.json({ error: "Only upcoming sessions can be cancelled." }, { status: 400 });
   }
 
   // Nobody was confirmed close to its start (owner's rule, default 4 hours):

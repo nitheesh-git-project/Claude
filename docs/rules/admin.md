@@ -1221,7 +1221,17 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   live announcement cannot be deleted -- End now first -- so there is always
   a row that says what was shown and when; an ended one is reused with
   **Use again**, which copies it into a new draft with its own picture
-  folder. The dashboards' half of the rule is in `docs/rules/dashboards.md`.
+  folder. The screen is labelled **Notifications** (they live under the bell
+  on every dashboard); its key and URL stay `announcements`. The form asks
+  who (whole groups, or **specific people** -- only offered with `people`
+  scope too, and `/api/admin/announcements` refuses a people notice without
+  it; the picker is `/api/admin/announcements/people`, `requireAdminScope
+  ("people")`, names and IDs only, active accounts only), how it arrives
+  (pop-up then the bell, or the bell only), whether it is also the Home
+  banner, and whether people may dismiss it. Each row shows its reach --
+  pop-up seen by, read by, dismissed by -- from `announcement_reach()`, and
+  says so when it could not be counted rather than printing zeroes. The
+  dashboards' half of the rule is in `docs/rules/dashboards.md`.
 - **The top search finds screens as well as people.** Every screen the
   viewer's scope can open is found by its label, section and description,
   and `ADMIN_SEARCH_TOPICS` (`src/lib/adminSearchTopics.ts`) lists the
@@ -1380,3 +1390,14 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   reopened. It takes a `refreshKey` built from the session's own fields,
   which every action changes through `router.refresh()`. Goodwill and Approve
   / Decline also say what they did in a toast.
+
+- **Onboarding a hospital checks each field for what it is.**
+  `/api/admin/onboard-hospital` used to test only truthiness and `Number(share)`,
+  so `""` became a 0% share, `true` 1%, an object the organisation's name, and a
+  malformed email reached GoTrue and came back as a 500. `parseHospitalOnboarding`
+  (`src/lib/hospitalOnboarding.ts`, tested) takes the email trimmed and
+  lower-cased with a real shape, names of 2 to 150 / 100 characters, and a share
+  that is a number or a numeric string from 0 to 100 (the form posts FormData);
+  anything else is a 400 naming the field, before any account exists. An address
+  GoTrue refuses as taken or invalid is 409/400 (`onboardingCreateErrorStatus`),
+  not 500. `e2e/getting-in-edge-cases.spec.ts` GI-007.

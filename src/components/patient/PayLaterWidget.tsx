@@ -14,6 +14,8 @@ import {
   type SettlementMethod,
 } from "@/lib/payLaterSettlement";
 import { formatRupees } from "@/lib/formatMoney";
+import { approvalWaitPhrase, paymentCheckLabel } from "@/lib/clinicPromises";
+import type { UpcomingPayLaterSession } from "@/lib/patientBalances";
 
 function formatInr(paise: number) {
   return `₹${formatRupees(paise)}`;
@@ -49,8 +51,14 @@ type OwedSession = {
 //      reason, because "not confirmed" says the claim is gone and only the
 //      reason says what to do next.
 //
-// Absent entirely when nothing is owed. A card reading ₹0 is a card telling
-// somebody about a thing that is not happening.
+// And beside them, never inside the total: **coming up** -- sessions booked on
+// terms and not yet delivered, each with the price agreed and whether the
+// clinic has approved it yet. Nothing is owed for these until they happen,
+// but a patient who had just booked on terms used to find nothing about it on
+// this screen at all and read the arrangement as missing.
+//
+// Absent entirely when nothing is owed, checked or coming up. A card reading
+// ₹0 is a card telling somebody about a thing that is not happening.
 export default function PayLaterWidget({
   owedPaise,
   sessions,
@@ -58,7 +66,14 @@ export default function PayLaterWidget({
   pendingDeclaration,
   lastRejection,
   razorpayKeyId,
+  upcoming = [],
+  paymentCheckDays,
 }: {
+  /** The clinic's promise for confirming a declared payment
+   *  (clinicPromises.ts paymentCheckWorkingDays), quoted beside the total. */
+  paymentCheckDays: number;
+  /** Booked on terms, not yet delivered. Listed, never added to the total. */
+  upcoming?: UpcomingPayLaterSession[];
   owedPaise: number;
   sessions: OwedSession[];
   /** Money the clinic has received that does not yet cover a whole session.
@@ -86,7 +101,8 @@ export default function PayLaterWidget({
   const router = useRouter();
   const { show } = useToast();
 
-  if (owedPaise <= 0 && !pendingDeclaration && !lastRejection) return null;
+  const hasSettling = owedPaise > 0 || !!pendingDeclaration || !!lastRejection;
+  if (!hasSettling && upcoming.length === 0) return null;
 
   async function payNow() {
     // A synchronous ref: a `disabled` attribute lands a render too late to
@@ -169,13 +185,32 @@ export default function PayLaterWidget({
   }
 
   return (
-    <div className="mb-6 rounded-2xl border border-teal-200 bg-teal-50 p-5">
+    <div id="pay-later" className="mb-6 scroll-mt-24 rounded-2xl border border-teal-200 bg-teal-50 p-5" data-testid="pay-later-widget">
+      {!hasSettling && (
+        <>
+          <p className="text-sm font-semibold uppercase tracking-wide text-teal-800">Pay later</p>
+          <p className="mt-1 text-sm text-slate-600">
+            Nothing to pay yet. Each session is added to what you owe once it has happened.
+          </p>
+        </>
+      )}
       {owedPaise > 0 && (
         <>
           <p className="text-sm font-semibold uppercase tracking-wide text-teal-800">
             You owe so far
           </p>
           <p className="mt-1 text-3xl font-bold text-teal-900">{formatInr(owedPaise)}</p>
+          {/* Beside the figure, not only further down: the total has not
+              moved on purpose, and a patient reading it alone paid twice. */}
+          {pendingDeclaration && (
+            <p
+              data-testid="pay-later-checking"
+              className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-[13px] font-semibold text-teal-900 ring-1 ring-teal-200"
+            >
+              <i className="fa-solid fa-hourglass-half" aria-hidden="true" />
+              {paymentCheckLabel(pendingDeclaration.amount_paise, paymentCheckDays)}
+            </p>
+          )}
           {/* One interpolated string, not text either side of a ternary: an
               expression that renders "" collapses the space beside it, and
               this line read "For 1 sessionyou've already had." on screen.
@@ -216,7 +251,35 @@ export default function PayLaterWidget({
         </ul>
       )}
 
-      {pendingDeclaration ? (
+      {upcoming.length > 0 && (
+        <div className="mt-3 border-t border-teal-200 pt-3" data-testid="pay-later-upcoming">
+          <p className="text-[13px] font-semibold text-teal-900">
+            {`Coming up on pay later (${upcoming.length})`}
+          </p>
+          <ul className="mt-1 space-y-1">
+            {upcoming.map((s) => (
+              <li key={s.id} className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
+                <span className="text-slate-700">
+                  {s.concern ?? "Session"}
+                  {s.slot_time ? ` - ${formatSlotTime(s.slot_time, s.timezone)}` : ""}
+                  <span className="block text-[13px] text-slate-500">
+                    {s.stage === "awaiting_approval"
+                      ? "Waiting for the clinic to approve pay later"
+                      : "Nothing to pay yet - added once it has happened"}
+                  </span>
+                </span>
+                {/* The price agreed at booking, the figure it will be added
+                    at. Shown, not owed. */}
+                {s.amount_due_paise !== null && (
+                  <span className="shrink-0 text-slate-600">{formatInr(Math.max(0, s.amount_due_paise))}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {!hasSettling ? null : pendingDeclaration ? (
         // State 2. Informational, never a to-do: there is nothing for them to
         // do, and the figure above has deliberately not moved.
         <p className="mt-4 rounded-xl bg-white p-3 text-sm text-slate-700">
@@ -225,7 +288,8 @@ export default function PayLaterWidget({
           {pendingDeclaration.declared_at
             ? ` on ${formatClinicDate(pendingDeclaration.declared_at)}`
             : ""}
-          . It still shows above until we&apos;ve found it - we&apos;ll confirm shortly.
+          . It still shows above until we&apos;ve found it - we confirm it{" "}
+          {approvalWaitPhrase(paymentCheckDays)}. There&apos;s no need to pay again.
         </p>
       ) : (
         <div className="mt-4">

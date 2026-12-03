@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { patientRescheduleBlock, type PatientRescheduleInput } from "./patientReschedule";
+import { moveInsteadMessage, patientRescheduleBlock, type PatientRescheduleInput } from "./patientReschedule";
 
 const NOW = Date.parse("2026-11-26T06:00:00Z");
 const inHours = (h: number) => new Date(NOW + h * 3_600_000).toISOString();
@@ -33,5 +33,17 @@ describe("patient reschedule", () => {
     expect(patientRescheduleBlock({ ...base, status: "cancelled" })).toContain("upcoming");
     expect(patientRescheduleBlock({ ...base, noShow: true })).toContain("upcoming");
     expect(patientRescheduleBlock({ ...base, slotTime: null })).toContain("no time");
+  });
+});
+
+describe("move instead of cancelling", () => {
+  it("names the cut-off and says the booking is kept", () => {
+    const text = moveInsteadMessage(24);
+    expect(text).toContain("up to 24 hours before");
+    expect(text).toContain("once");
+    expect(text).toContain("booking and payment stay");
+  });
+  it("says hour, not hours, for a one-hour cut-off", () => {
+    expect(moveInsteadMessage(1)).toContain("up to 1 hour before");
   });
 });

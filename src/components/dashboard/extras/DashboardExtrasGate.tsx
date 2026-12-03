@@ -2,6 +2,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { readDashboardViewer } from "@/lib/dashboardViewer";
 import {
   ANNOUNCEMENT_SELECT,
+  ANNOUNCEMENT_SELECT_BASE,
   announcementsForDashboard,
   type AnnouncementAudience,
   type AnnouncementReceipt,
@@ -32,6 +33,16 @@ import DashboardExtrasProvider, { type DashboardExtras } from "./DashboardExtras
  *
  * A wrong-role visit (the proxy redirects those before a page renders, but
  * a layout must not rely on it) gets no announcements and no notebook.
+ *
+ * **Notices sent to named people** are read through this person's own rows
+ * in `announcement_recipients`. If that read fails, no people notice is shown
+ * -- `announcementsForDashboard` is handed null and drops them -- because
+ * showing one patient's message to another is the failure that matters here.
+ *
+ * The notifications columns are newer than the table. A database that has
+ * not had them applied answers 42703 to the full select; the base columns
+ * are read instead, and every row behaves as it did before (role-wide,
+ * banner shown), so the bell lists them and nothing disappears.
  */
 export default function DashboardExtrasGate({
   role,
@@ -50,15 +61,19 @@ async function loadExtras(role: AnnouncementAudience): Promise<DashboardExtras |
     const admin = createAdminClient();
     // Started before the viewer is known: the announcements depend only on
     // the role this layout is for, so they need not wait for it.
-    const rowsRead = admin
-      .from("announcements")
-      .select(ANNOUNCEMENT_SELECT)
-      .not("published_at", "is", null)
-      .lte("starts_at", nowIso)
-      .gt("ends_at", nowIso)
-      .contains("audiences", [role])
-      .limit(50)
-      .then((r) => r);
+    const readRows = (select: string) =>
+      admin
+        .from("announcements")
+        .select(select)
+        .not("published_at", "is", null)
+        .lte("starts_at", nowIso)
+        .gt("ends_at", nowIso)
+        .contains("audiences", [role])
+        .limit(100)
+        .then((r) => r);
+    const rowsRead = readRows(ANNOUNCEMENT_SELECT).then((r) =>
+      r.error?.code === "42703" ? readRows(ANNOUNCEMENT_SELECT_BASE) : r
+    );
 
     const viewer = await readDashboardViewer();
     const mine = viewer.status === "ok" && viewer.role === role && viewer.active;
@@ -67,14 +82,35 @@ async function loadExtras(role: AnnouncementAudience): Promise<DashboardExtras |
       return null;
     }
 
-    const [{ data: rows, error }, { data: receipts, error: receiptError }] = await Promise.all([
-      rowsRead,
+    const readReceipts = (select: string) =>
       admin
         .from("announcement_receipts")
-        .select("announcement_id, dismissed_at, popup_seen_at")
+        .select(select)
         .eq("user_id", viewer.userId)
         .order("announcement_id")
-        .limit(1000),
+        .limit(1000)
+        .then((r) => r);
+    const [{ data: rows, error }, { data: receipts, error: receiptError }, recipientIds] = await Promise.all([
+      rowsRead,
+      readReceipts("announcement_id, dismissed_at, popup_seen_at, read_at").then((r) =>
+        r.error?.code === "42703" ? readReceipts("announcement_id, dismissed_at, popup_seen_at") : r
+      ),
+      admin
+        .from("announcement_recipients")
+        .select("announcement_id")
+        .eq("user_id", viewer.userId)
+        .limit(1000)
+        .then(({ data, error: recipientError }): ReadonlySet<string> | null => {
+          if (recipientError) {
+            // A missing table (no people notices can exist) and a failed
+            // read end the same way: none shown.
+            if (recipientError.code !== "42P01") {
+              console.error("[announcements] recipient read failed:", recipientError.message);
+            }
+            return null;
+          }
+          return new Set((data ?? []).map((r) => r.announcement_id as string));
+        }),
     ]);
 
     let announcements: DashboardAnnouncement[] = [];
@@ -87,10 +123,11 @@ async function loadExtras(role: AnnouncementAudience): Promise<DashboardExtras |
       console.error("[announcements] receipt read failed:", receiptError.message);
     } else {
       announcements = announcementsForDashboard(
-        (rows ?? []) as AnnouncementRow[],
-        (receipts ?? []) as AnnouncementReceipt[],
+        (rows ?? []) as unknown as AnnouncementRow[],
+        (receipts ?? []) as unknown as AnnouncementReceipt[],
         role,
-        nowMs
+        nowMs,
+        recipientIds
       );
     }
 

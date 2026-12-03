@@ -417,3 +417,20 @@ are the therapist's own. Admin Done / No-Show buttons render only once the
 session has started. An early Done made Therapist Home read "1 of 1 done"
 with a 6 PM session still ahead. A payout request only shows as open while the
 therapist is actually owed something.
+
+- **A leave that has already ended is refused.** `on_leave` is the switch;
+  the dates only describe it, and nothing turns the switch off when an end
+  date passes. So `{ onLeave: true, to: <yesterday> }` used to take the
+  therapist off the roster indefinitely while reading as a past absence.
+  `parseLeaveDates` (`leaveRequest.ts`, tested in `availabilityRequest.test.ts`)
+  now takes `todayKey` - `clinicDateKey(serverNowMs(request))`, so the debug
+  clock still steers it - and refuses an end date before today, for the
+  therapist's route and the admin's alike. A leave ending today, or one that
+  started in the past with no end, is still taken. `e2e/getting-in-edge-cases.spec.ts` GI-006.
+
+- **No-show is a real true or false.** `/api/appointments/complete-session`
+  read `noShow` with `!!`, so the text "false" (or 1, or an object) recorded
+  the patient as a no-show - which decides what the therapist is paid and what
+  the patient is told. It now reads `optionalBoolean(body.noShow)` and answers
+  anything else with 400; a missing flag is still an ordinary Done.
+  `e2e/video-session-edge-cases.spec.ts` VS-004.

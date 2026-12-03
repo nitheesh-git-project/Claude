@@ -5,12 +5,14 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { recordPaymentCapture } from "@/lib/recordPaymentCapture";
 import { mirrorEnsureEntitlement } from "@/lib/sessionCreditMirror";
 import { parseJsonBody } from "@/lib/parseJsonBody";
+import { firstNonTextField, UNREADABLE_REQUEST_ERROR } from "@/lib/requestFields";
+import { requestTimeZoneOr } from "@/lib/timeZone";
 import { DEFAULT_ADMIN_SETTINGS } from "@/lib/adminSettings";
 import { bookHomeVisitSession } from "@/lib/bookHomeVisitSession";
 import { resolveVisitCategory } from "@/lib/homeVisitRatesServer";
 import { normalizePincode } from "@/lib/homeVisitAreas";
 import type { HomeVisitAddressPayload } from "@/app/api/home-visit/create-order/route";
-import { isWholeHourSlot, NOT_WHOLE_HOUR_ERROR, resolveSlotInstant } from "@/lib/bookingSlots";
+import { CLINIC_TIMEZONE, isWholeHourSlot, NOT_WHOLE_HOUR_ERROR, resolveSlotInstant } from "@/lib/bookingSlots";
 import {
   approvePatientAfterPayment,
   isProfileActive,
@@ -82,17 +84,23 @@ export async function POST(request: NextRequest) {
     address?: HomeVisitAddressPayload & { id?: string | null };
   }>(request);
   if (parseError) return parseError;
+  // Text where text is read, and ids shaped like ids: a number reached
+  // `.trim()`, and a malformed id made the read fail, each answering 500/503.
+  if (firstNonTextField(body, ["timezone", "notes", "concern", "slotDateTime", "categoryId", "homeVisitPurchaseId", "razorpay_order_id", "razorpay_payment_id", "razorpay_signature"])) {
+    return NextResponse.json({ error: UNREADABLE_REQUEST_ERROR }, { status: 400 });
+  }
 
   const {
     homeVisitPurchaseId,
     razorpay_order_id,
     razorpay_payment_id,
     razorpay_signature,
-    timezone,
     notes,
     concern,
     address,
   } = body;
+  // A real zone or the clinic's, for the whole-hour check and the stored row.
+  const timezone = requestTimeZoneOr(body.timezone, CLINIC_TIMEZONE);
   // A zone-less wall time is read in the booking's zone, never the server's.
   const slotDateTime =
     body.slotDateTime === undefined
@@ -127,7 +135,7 @@ export async function POST(request: NextRequest) {
     }
     // Slots start on the hour, everywhere -- checked in the zone the visit
     // is being booked in, since 6 PM IST is 12:30 UTC.
-    if (!isWholeHourSlot(slotDateTime, body.timezone)) {
+    if (!isWholeHourSlot(slotDateTime, timezone)) {
       return NextResponse.json({ error: NOT_WHOLE_HOUR_ERROR }, { status: 400 });
     }
   }

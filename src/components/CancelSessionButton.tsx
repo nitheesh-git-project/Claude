@@ -9,6 +9,8 @@ import { patientRefundDelayedNotice } from "@/lib/refundState";
 import { debugNow, debugNowHeaders } from "@/lib/debugNow";
 import { msUntilCancelCloses, patientCancelClosed } from "@/lib/patientCancelCutoff";
 import { patientCancelMessage } from "@/lib/cancelOutcome";
+import { moveInsteadMessage } from "@/lib/patientReschedule";
+import MoveInsteadDialog from "@/components/patient/MoveInsteadDialog";
 
 export default function CancelSessionButton({
   appointmentId,
@@ -22,7 +24,15 @@ export default function CancelSessionButton({
   refundablePaise = 0,
   noTherapistInTime = false,
   label = "Cancel Session",
+  onMoveInstead,
+  moveInsteadCutoffHours = 24,
 }: {
+  /** Present only when the same session may be moved by the patient
+   *  (`patientRescheduleBlock` returned null). The button then asks
+   *  "Move it instead?" first and calls this when they choose to move. */
+  onMoveInstead?: () => void;
+  /** `patient_reschedule_cutoff_hours`, named in that question. */
+  moveInsteadCutoffHours?: number;
   /** Nobody was confirmed in time (sessionPatientActions.ts): no refund
    *  window applies, so the dialog promises the full refund the route gives. */
   noTherapistInTime?: boolean;
@@ -83,8 +93,20 @@ export default function CancelSessionButton({
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
   const { prompt, dialog } = usePrompt();
+  const [askingMove, setAskingMove] = useState(false);
 
-  async function handleCancel() {
+  function handleCancel() {
+    // A move keeps the booking and the money, so when one is open it is
+    // offered first (owner's decision) -- the cancel dialog follows only if
+    // they still want to cancel.
+    if (onMoveInstead) {
+      setAskingMove(true);
+      return;
+    }
+    void askReasonAndCancel();
+  }
+
+  async function askReasonAndCancel() {
     // What happens to the money, in every case, by the same branches the
     // route takes (cancelOutcome.ts) -- judged on the debug bar's clock, which
     // the route honours while the bar is on.
@@ -151,6 +173,20 @@ export default function CancelSessionButton({
       </button>
       {error && <span className="text-sm text-red-700">{error}</span>}
       {dialog}
+      {askingMove && onMoveInstead && (
+        <MoveInsteadDialog
+          message={moveInsteadMessage(moveInsteadCutoffHours)}
+          onMove={() => {
+            setAskingMove(false);
+            onMoveInstead();
+          }}
+          onCancelAnyway={() => {
+            setAskingMove(false);
+            void askReasonAndCancel();
+          }}
+          onKeep={() => setAskingMove(false)}
+        />
+      )}
     </div>
   );
 }

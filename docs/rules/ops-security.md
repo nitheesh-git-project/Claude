@@ -1115,3 +1115,30 @@ server already knows it is stale.
   but the large lever is Vercel -> Project Settings -> Functions -> Function
   Region -> Mumbai (`bom1`). It is a project setting shared by staging and
   production, so it is the owner's to change.
+
+- **An admin route answers a malformed id with 400, never 500.** A body id
+  that is not a uuid, passed to `.eq("id", ...)`, makes Postgres raise; seven
+  account routes (approve/decline account, set patient/therapist/hospital
+  active, approve profile change, set therapist on leave) answered that with a
+  500, and `set-therapist-on-leave` sent the raw "invalid input syntax for type
+  uuid" back. Each now checks `isUuid` (`src/lib/uuid.ts`) right after its
+  presence check. A new route that takes an id from a body does the same.
+  `e2e/getting-in-edge-cases.spec.ts` GI-008 walks all eleven account routes.
+
+- **A body field a route reads as text is checked to be text first.** Routes
+  type their bodies as `{ appointmentId?: string }`, but that annotation is a
+  promise about the caller, not a check: `{ "appointmentId": 42 }` reached
+  `.trim()` as a number and answered an empty 500. Nine Flow B routes did this
+  (create, quote, confirm-free, confirm-pay-later, resume, promo preview,
+  patient cancel's `reason`, admin create-booking and admin cancel's
+  `reason`). Each now calls `firstNonTextField` (`src/lib/requestFields.ts`)
+  after parsing and answers `UNREADABLE_REQUEST_ERROR` with 400. A yes/no flag
+  is read with `optionalBoolean`, never `!!` - `!!"false"` is true. A route
+  that reads a session id from the body checks `isUuid` before the read, so a
+  malformed id is a 400 rather than the read failing and the patient being
+  told "try again" (503) for a request no retry fixes.
+  `e2e/video-session-edge-cases.spec.ts` VS-001, VS-002 and VS-006.
+  The home-visit routes got the same two checks (cash booking and verify,
+  saved addresses, the admin's cash correction and address edit, the area
+  and waitlist routes, the time request and the therapist's cash
+  collection): `e2e/home-visit-edge-cases.spec.ts` HV-001.

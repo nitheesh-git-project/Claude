@@ -3,6 +3,7 @@ import { requireAdminScope } from "@/lib/supabase/requireAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { revokeAllSessions, SESSION_REVOKE_WARNING } from "@/lib/supabase/revokeSessions";
 import { parseJsonBody } from "@/lib/parseJsonBody";
+import { isUuid } from "@/lib/uuid";
 import { recordAdminActivity } from "@/lib/adminActivityLog";
 import { serverError } from "@/lib/apiError";
 
@@ -34,6 +35,10 @@ export async function POST(request: NextRequest) {
   const { hospitalId, active } = parsed.data;
   if (!hospitalId || typeof active !== "boolean") {
     return NextResponse.json({ error: "Missing hospitalId or active" }, { status: 400 });
+  }
+  // Anything but an id here made Postgres raise and this route answer 500.
+  if (!isUuid(hospitalId)) {
+    return NextResponse.json({ error: "That hospitalId isn't a valid id." }, { status: 400 });
   }
 
   const admin = createAdminClient();

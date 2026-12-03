@@ -5,6 +5,7 @@ import { revokeAllSessions, SESSION_REVOKE_WARNING } from "@/lib/supabase/revoke
 import { revalidatePath } from "next/cache";
 import { recordAdminActivity } from "@/lib/adminActivityLog";
 import { parseJsonBody } from "@/lib/parseJsonBody";
+import { isUuid } from "@/lib/uuid";
 import { serverError } from "@/lib/apiError";
 
 export async function POST(request: NextRequest) {
@@ -24,6 +25,10 @@ export async function POST(request: NextRequest) {
       { error: "Missing therapistId or active" },
       { status: 400 }
     );
+  }
+  // Anything but an id here made Postgres raise and this route answer 500.
+  if (!isUuid(therapistId)) {
+    return NextResponse.json({ error: "That therapistId isn't a valid id." }, { status: 400 });
   }
 
   const admin = createAdminClient();

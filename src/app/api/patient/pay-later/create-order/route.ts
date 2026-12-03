@@ -3,6 +3,7 @@ import { createRazorpayClient } from "@/lib/razorpayClient";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseJsonBody } from "@/lib/parseJsonBody";
+import { numberFromRequest } from "@/lib/requestFields";
 import { isProfileActive, isPatientProfile, profileCheckUnavailable } from "@/lib/supabase/requireActiveProfile";
 import { enforceRateLimit } from "@/lib/rateLimitServer";
 import { readPayLaterEnabled } from "@/lib/payLaterSettingsServer";
@@ -82,7 +83,8 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const asked = Number(body.amountPaise);
+  // A number or its text; Number(true) is 1, which opened a one-paisa order.
+  const asked = numberFromRequest(body.amountPaise) ?? Number.NaN;
   // An absent or unreadable figure means all of it, which is what the Pay
   // button offers and what a patient means by tapping it.
   const amountPaise = Number.isFinite(asked) && asked > 0 ? Math.floor(asked) : owed.owedPaise;

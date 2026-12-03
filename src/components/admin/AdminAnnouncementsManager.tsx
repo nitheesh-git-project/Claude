@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "@/lib/useRouter";
 import { useToast } from "@/lib/toast";
 import { useConfirm } from "@/lib/useConfirm";
@@ -18,6 +18,7 @@ import {
   ANNOUNCEMENT_IMAGE_TOO_LARGE,
   ANNOUNCEMENT_IMAGE_TYPES,
   ANNOUNCEMENT_IMAGE_WRONG_TYPE,
+  ANNOUNCEMENT_MAX_RECIPIENTS,
   ANNOUNCEMENT_TITLE_MAX,
   AUDIENCE_LABEL,
   BANNER_ASPECT,
@@ -29,9 +30,13 @@ import {
   durationToMinutes,
   isAnnouncementImageType,
   isoToClinicInput,
+  isAnnouncementAudience,
   readCtaTargets,
+  recipientModeOf,
   resolveCta,
   safeImageUrl,
+  scopeLabelFor,
+  showsBanner,
   type AnnouncementAudience,
   type AnnouncementImageSlot,
   type AnnouncementRow,
@@ -42,12 +47,20 @@ import {
 } from "@/lib/announcements";
 
 /**
- * Settings -> Announcements: the list, and the form.
+ * Settings -> Notifications: the list, and the form. (The rows are
+ * `announcements`; people see them under the bell on their dashboard.)
  *
  * One screen, two states. The list answers "what is on people's dashboards
- * right now, and what is coming"; the form builds one announcement with a
- * live preview beside it, so the admin sees the banner, the one-line strip
- * and the real pop-up before anybody else does.
+ * right now, what is coming, and how far it has reached"; the form builds
+ * one notification with a live preview beside it, so the admin sees the
+ * bell row, the optional Home banner and the real pop-up before anybody
+ * else does.
+ *
+ * The form asks four questions the old one did not: **who** (whole groups,
+ * or named people -- only offered with the `people` scope), **how it
+ * arrives** (a pop-up once and then the bell, or the bell only -- the
+ * stored `auto_open`), **whether it is also the Home banner** (opt-in), and
+ * whether people may dismiss it.
  *
  * Every rule about what may be saved lives in src/lib/announcements.ts and
  * is enforced by the route. This form only helps: it offers the three
@@ -57,6 +70,8 @@ import {
  */
 
 type StayMode = "24h" | "3d" | "7d" | "custom" | "until";
+type Person = { id: string; name: string; role: string; code: string | null };
+type Reach = { seen: number; read: number; dismissed: number };
 type TargetDraft = { mode: "screen" | "web"; key: string; url: string };
 
 type Draft = {
@@ -78,6 +93,9 @@ type Draft = {
   endsAt: string;
   dismissible: boolean;
   autoOpen: boolean;
+  showBanner: boolean;
+  recipientMode: "roles" | "people";
+  recipients: Person[];
 };
 
 const STATUS_STYLE: Record<AnnouncementStatus, { label: string; className: string }> = {
@@ -119,12 +137,20 @@ function emptyDraft(): Draft {
     endsAt: "",
     dismissible: true,
     autoOpen: false,
+    showBanner: false,
+    recipientMode: "roles",
+    recipients: [],
   };
+}
+
+/** The dashboards a people-notice reaches: its people's roles. */
+function rolesOf(people: Person[]): AnnouncementAudience[] {
+  return ANNOUNCEMENT_AUDIENCES.filter((a) => people.some((p) => p.role === a));
 }
 
 /** A stored row as the form's state. `asCopy` starts a new announcement
  *  from an old one ("Use again"): same words and pictures, fresh dates. */
-function draftFromRow(row: AnnouncementRow, nowMs: number, asCopy: boolean): Draft {
+function draftFromRow(row: AnnouncementRow, nowMs: number, asCopy: boolean, recipients: Person[] = []): Draft {
   const targets = emptyTargets();
   const stored = readCtaTargets(row.cta_targets);
   for (const audience of ANNOUNCEMENT_AUDIENCES) {
@@ -172,6 +198,9 @@ function draftFromRow(row: AnnouncementRow, nowMs: number, asCopy: boolean): Dra
     endsAt: keepWindow && !row.duration_minutes ? isoToClinicInput(row.ends_at) : "",
     dismissible: row.dismissible,
     autoOpen: row.auto_open,
+    showBanner: showsBanner(row),
+    recipientMode: recipientModeOf(row),
+    recipients: recipients.filter((p) => isAnnouncementAudience(p.role)),
   };
 }
 
@@ -216,11 +245,20 @@ const ghostButton =
 export default function AdminAnnouncementsManager({
   rows,
   serverNow,
+  recipientsById = {},
+  reachById = {},
+  canPickPeople = false,
 }: {
   rows: AnnouncementRow[];
   /** The server's clock when the list was read, so "live" here is the same
    *  "live" the dashboards were given. */
   serverNow: number;
+  /** Who each notice sent to named people names. */
+  recipientsById?: Record<string, Person[]>;
+  /** How far each one has reached; null when it could not be counted. */
+  reachById?: Record<string, Reach> | null;
+  /** `people` scope: may send to named people. The save route checks too. */
+  canPickPeople?: boolean;
 }) {
   const router = useRouter();
   const { show } = useToast();
@@ -262,7 +300,7 @@ export default function AdminAnnouncementsManager({
   }
 
   async function leaveForm() {
-    if (dirty && !(await confirm("Leave without saving this announcement?", { confirmLabel: "Leave", cancelLabel: "Keep editing" }))) {
+    if (dirty && !(await confirm("Leave without saving this notification?", { confirmLabel: "Leave", cancelLabel: "Keep editing" }))) {
       return;
     }
     setDraft(null);
@@ -314,8 +352,13 @@ export default function AdminAnnouncementsManager({
       fail("Pick the date and time it ends.");
       return;
     }
+    if (draft.recipientMode === "people" && draft.recipients.length === 0) {
+      fail("Choose at least one person to send it to.");
+      return;
+    }
+    const audiences = draft.recipientMode === "people" ? rolesOf(draft.recipients) : draft.audiences;
     const ctaTargets: Record<string, CtaTarget> = {};
-    for (const audience of draft.audiences) {
+    for (const audience of audiences) {
       const t = draft.targets[audience];
       ctaTargets[audience] = t.mode === "web" ? { kind: "web", url: t.url.trim() } : { kind: "screen", key: t.key };
     }
@@ -327,7 +370,9 @@ export default function AdminAnnouncementsManager({
       body: bodyJson ?? toEditorJson(parseRichText(draft.bodyStored, { tables: true })),
       bannerImageUrl: draft.bannerUrl,
       popupImageUrl: draft.popupUrl,
-      audiences: draft.audiences,
+      audiences,
+      recipientMode: draft.recipientMode,
+      recipientIds: draft.recipientMode === "people" ? draft.recipients.map((p) => p.id) : undefined,
       ctaLabel: draft.ctaLabel,
       ctaTargets,
       startsAt,
@@ -335,6 +380,7 @@ export default function AdminAnnouncementsManager({
       durationMinutes: stay,
       dismissible: draft.dismissible,
       autoOpen: draft.autoOpen,
+      showBanner: draft.showBanner,
       publish,
     });
     setPending(null);
@@ -345,10 +391,10 @@ export default function AdminAnnouncementsManager({
     show(
       publish
         ? draft.alreadyPublished
-          ? "Announcement updated."
+          ? "Notification updated."
           : draft.startMode === "at"
-            ? "Announcement scheduled."
-            : "Announcement published. It is on the dashboards now."
+            ? "Notification scheduled."
+            : "Notification sent. It is under the bell now."
         : "Draft saved.",
       "success"
     );
@@ -361,7 +407,7 @@ export default function AdminAnnouncementsManager({
     if (pending) return;
     const sure = await confirm(
       kind === "end"
-        ? `Take "${row.title}" off every dashboard now?`
+        ? `Take "${row.title}" out of everyone's notifications now?`
         : `Delete "${row.title}"? Its pictures are removed too.`,
       { confirmLabel: kind === "end" ? "End now" : "Delete", cancelLabel: "Cancel" }
     );
@@ -373,7 +419,7 @@ export default function AdminAnnouncementsManager({
       show(result.error, "error");
       return;
     }
-    show(kind === "end" ? "Announcement ended." : "Announcement deleted.", "success");
+    show(kind === "end" ? "Notification ended." : "Notification deleted.", "success");
     router.refresh();
   }
 
@@ -485,27 +531,54 @@ export default function AdminAnnouncementsManager({
                 <div className="min-w-0 flex-1 basis-56">
                   <p className="font-semibold text-slate-900 [overflow-wrap:anywhere]">{row.title}</p>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    {ANNOUNCEMENT_AUDIENCES.filter((a) => row.audiences.includes(a)).map((a) => (
-                      <span key={a} className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
-                        {AUDIENCE_LABEL[a]}
+                    {recipientModeOf(row) === "people" ? (
+                      <span className="rounded-full bg-teal-50 px-2 py-0.5 text-xs font-semibold text-teal-800" data-testid="announcement-row-people">
+                        {(() => {
+                          const people = recipientsById[row.id] ?? [];
+                          const names = people.slice(0, 2).map((p) => p.name).join(", ");
+                          return people.length === 0
+                            ? "Named people (none left)"
+                            : people.length > 2
+                              ? `To ${names} and ${people.length - 2} more`
+                              : `To ${names}`;
+                        })()}
                       </span>
-                    ))}
+                    ) : (
+                      ANNOUNCEMENT_AUDIENCES.filter((a) => row.audiences.includes(a)).map((a) => (
+                        <span key={a} className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
+                          {AUDIENCE_LABEL[a]}
+                        </span>
+                      ))
+                    )}
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
+                      {row.auto_open ? "Pop-up, then the bell" : "Bell only"}
+                    </span>
+                    {showsBanner(row) && (
+                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
+                        Banner on Home
+                      </span>
+                    )}
                     {row.cta_label && Object.keys(targets).length > 0 && (
                       <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
                         Button: {row.cta_label}
                       </span>
                     )}
                     {!row.dismissible && (
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
-                        Cannot be closed
-                      </span>
-                    )}
-                    {row.auto_open && (
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
-                        Opens once by itself
+                      <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800">
+                        Pinned
                       </span>
                     )}
                   </div>
+                  {status !== "draft" && status !== "scheduled" && (
+                    <p className="mt-1.5 text-xs text-slate-600" data-testid="announcement-reach">
+                      {reachById === null
+                        ? "Reach couldn't be counted just now."
+                        : (() => {
+                            const r = reachById[row.id] ?? { seen: 0, read: 0, dismissed: 0 };
+                            return `${row.auto_open ? `Pop-up seen by ${r.seen} · ` : ""}Read by ${r.read} · Dismissed by ${r.dismissed}`;
+                          })()}
+                    </p>
+                  )}
                 </div>
                 <div className="shrink-0">
                   <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${style.className}`}>
@@ -520,11 +593,11 @@ export default function AdminAnnouncementsManager({
                 </div>
                 <div className="flex shrink-0 flex-wrap gap-2">
                   {status === "ended" ? (
-                    <button type="button" className={ghostButton} onClick={() => openForm(draftFromRow(row, serverNow, true))}>
+                    <button type="button" className={ghostButton} onClick={() => openForm(draftFromRow(row, serverNow, true, recipientsById[row.id]))}>
                       Use again
                     </button>
                   ) : (
-                    <button type="button" className={ghostButton} onClick={() => openForm(draftFromRow(row, serverNow, false))}>
+                    <button type="button" className={ghostButton} onClick={() => openForm(draftFromRow(row, serverNow, false, recipientsById[row.id]))}>
                       Edit
                     </button>
                   )}
@@ -559,10 +632,11 @@ export default function AdminAnnouncementsManager({
       <div className="space-y-3" data-testid="announcements-manager">
         <div className={`${cardClass} flex flex-wrap items-center justify-between gap-3`}>
           <div className="min-w-0 flex-1 basis-64">
-            <h2 className="font-display text-lg font-bold text-slate-800">Announcements</h2>
+            <h2 className="font-display text-lg font-bold text-slate-800">Notifications</h2>
             <p className="mt-1 text-sm text-slate-600">
-              A banner on top of the patient, therapist and hospital dashboards. People tap it to read the full
-              message. When several are live they slide one after another, in the order shown here.
+              Messages under the bell on the patient, therapist and hospital dashboards -- to a whole group or to
+              named people. Each can pop up once first, and can also be the banner on Home. They are listed under
+              the bell in the order shown here, and each removes itself when it ends.
             </p>
           </div>
           <button
@@ -571,15 +645,15 @@ export default function AdminAnnouncementsManager({
             className="inline-flex min-h-12 items-center gap-2 rounded-2xl bg-teal-700 px-5 text-[15px] font-bold text-white transition hover:bg-teal-800"
           >
             <i aria-hidden="true" className="fa-solid fa-plus text-sm"></i>
-            New announcement
+            New notification
           </button>
         </div>
         {rows.length === 0 && (
           <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
-            <p className="font-semibold text-slate-800">No announcements yet</p>
+            <p className="font-semibold text-slate-800">No notifications yet</p>
             <p className="mt-1 text-sm text-slate-600">
-              Post a festival greeting, a change in clinic timings, or anything every patient, therapist or
-              hospital should see when they open their dashboard.
+              Send a holiday closure, a change in clinic timings, a festival greeting -- or ask one patient to
+              finish their health profile.
             </p>
           </div>
         )}
@@ -622,12 +696,13 @@ export default function AdminAnnouncementsManager({
               : formatClinicDateTime(endIso)
           }, India time. After that it removes itself.`;
 
+  const formAudiences = draft.recipientMode === "people" ? rolesOf(draft.recipients) : draft.audiences;
   const previewTargets: Record<string, CtaTarget> = {};
-  for (const a of draft.audiences) {
+  for (const a of formAudiences) {
     const t = draft.targets[a];
     previewTargets[a] = t.mode === "web" ? { kind: "web", url: t.url.trim() } : { kind: "screen", key: t.key };
   }
-  const role = draft.audiences.includes(previewRole) ? previewRole : draft.audiences[0] ?? "patient";
+  const role = formAudiences.includes(previewRole) ? previewRole : formAudiences[0] ?? "patient";
   const previewBody = bodyJson
     ? serializeRichText(sanitizeRichDoc(bodyJson, { tables: true }))
     : draft.bodyStored;
@@ -639,8 +714,13 @@ export default function AdminAnnouncementsManager({
     popupImageUrl: draft.popupUrl,
     cta: resolveCta(draft.ctaLabel, readCtaTargets(previewTargets), role),
     endsAt: endIso ?? new Date(serverNow + 7 * 24 * 3600_000).toISOString(),
+    startsAt: startIso ?? new Date(serverNow).toISOString(),
     dismissible: draft.dismissible,
     autoOpen: false,
+    showBanner: draft.showBanner,
+    scopeLabel: scopeLabelFor({ audiences: formAudiences, recipient_mode: draft.recipientMode }, role),
+    forYou: draft.recipientMode === "people",
+    read: false,
   };
 
   const picture = (slot: AnnouncementImageSlot) => {
@@ -686,10 +766,10 @@ export default function AdminAnnouncementsManager({
         <div>
           <button type="button" onClick={leaveForm} className="mb-1 inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-teal-700 hover:text-teal-800">
             <i aria-hidden="true" className="fa-solid fa-arrow-left text-xs"></i>
-            All announcements
+            All notifications
           </button>
           <h2 className="font-display text-xl font-bold text-slate-900">
-            {draft.id ? "Edit announcement" : "New announcement"}
+            {draft.id ? "Edit notification" : "New notification"}
           </h2>
         </div>
       </div>
@@ -698,7 +778,7 @@ export default function AdminAnnouncementsManager({
         <div className="min-w-0 flex-[999_1_32rem] space-y-4">
           {/* 1 */}
           <div className={`${cardClass} space-y-4`}>
-            <h3 className={stepTitle}>1. Title and who sees it</h3>
+            <h3 className={stepTitle}>Title and who gets it</h3>
             <div className="space-y-1.5">
               <label htmlFor="announcement-title" className={fieldLabel}>
                 Title
@@ -713,42 +793,134 @@ export default function AdminAnnouncementsManager({
                 className={inputClass}
               />
               <p className={hint}>
-                The heading of the pop-up. It is also what the banner says when there is no banner picture.
+                What people read under the bell and at the top of the pop-up. It is also what the banner says when
+                there is no banner picture.
               </p>
             </div>
             <fieldset>
-              <legend className={`${fieldLabel} mb-2`}>Show on these dashboards</legend>
-              <div className="grid gap-2.5 sm:grid-cols-3">
-                {ANNOUNCEMENT_AUDIENCES.map((a) => {
-                  const on = draft.audiences.includes(a);
-                  return (
-                    <label
-                      key={a}
-                      className={`flex min-h-14 cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
-                        on ? "border-2 border-teal-700 bg-teal-50 text-slate-900" : "border border-slate-300 bg-white text-slate-700"
-                      }`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={on}
-                        onChange={() =>
-                          patch({
-                            audiences: ANNOUNCEMENT_AUDIENCES.filter((x) => (x === a ? !on : draft.audiences.includes(x))),
-                          })
-                        }
-                        className="h-[18px] w-[18px] accent-teal-700"
-                      />
-                      {AUDIENCE_LABEL[a]}
-                    </label>
-                  );
-                })}
+              <legend className={`${fieldLabel} mb-2`}>Who gets it</legend>
+              <div className="flex flex-wrap gap-2.5">
+                {(
+                  [
+                    ["roles", "Whole groups"],
+                    ...(canPickPeople || draft.recipientMode === "people" ? ([["people", "Specific people"]] as const) : []),
+                  ] as readonly (readonly ["roles" | "people", string])[]
+                ).map(([value, label]) => (
+                  <label
+                    key={value}
+                    className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl px-3.5 text-sm font-semibold ${
+                      draft.recipientMode === value
+                        ? "border-2 border-teal-700 bg-teal-50 text-slate-900"
+                        : "border border-slate-300 bg-white text-slate-700"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="announcement-recipient-mode"
+                      checked={draft.recipientMode === value}
+                      onChange={() => patch({ recipientMode: value })}
+                      disabled={value === "people" && !canPickPeople}
+                      className="accent-teal-700"
+                    />
+                    {label}
+                  </label>
+                ))}
               </div>
+              {!canPickPeople && (
+                <p className={`${hint} mt-1.5`}>Sending to named people needs access to People.</p>
+              )}
             </fieldset>
+            {draft.recipientMode === "roles" ? (
+              <fieldset>
+                <legend className={`${fieldLabel} mb-2`}>Show on these dashboards</legend>
+                <div className="grid gap-2.5 sm:grid-cols-3">
+                  {ANNOUNCEMENT_AUDIENCES.map((a) => {
+                    const on = draft.audiences.includes(a);
+                    return (
+                      <label
+                        key={a}
+                        className={`flex min-h-14 cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
+                          on ? "border-2 border-teal-700 bg-teal-50 text-slate-900" : "border border-slate-300 bg-white text-slate-700"
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={on}
+                          onChange={() =>
+                            patch({
+                              audiences: ANNOUNCEMENT_AUDIENCES.filter((x) => (x === a ? !on : draft.audiences.includes(x))),
+                            })
+                          }
+                          className="h-[18px] w-[18px] accent-teal-700"
+                        />
+                        {AUDIENCE_LABEL[a]}
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            ) : (
+              <PeoplePicker
+                chosen={draft.recipients}
+                onChange={(recipients) => patch({ recipients })}
+                disabled={!canPickPeople}
+              />
+            )}
+          </div>
+
+          {/* How it arrives */}
+          <div className={`${cardClass} space-y-3`}>
+            <h3 className={stepTitle}>How it arrives</h3>
+            <div className="grid gap-2.5 sm:grid-cols-2" role="radiogroup" aria-label="How it arrives">
+              {(
+                [
+                  [true, "Pop-up, then the bell", "Opens once by itself when each person next opens their dashboard. Closed, it waits under the bell."],
+                  [false, "The bell only", "No pop-up. It adds to the count on the bell."],
+                ] as const
+              ).map(([value, label, help]) => (
+                <label
+                  key={label}
+                  className={`flex cursor-pointer items-start gap-2.5 rounded-xl px-3.5 py-3 ${
+                    draft.autoOpen === value
+                      ? "border-2 border-teal-700 bg-teal-50"
+                      : "border border-slate-300 bg-white"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="announcement-delivery"
+                    checked={draft.autoOpen === value}
+                    onChange={() => patch({ autoOpen: value })}
+                    className="mt-1 accent-teal-700"
+                  />
+                  <span>
+                    <span className="block text-sm font-bold text-slate-900">{label}</span>
+                    <span className={hint}>{help}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
           </div>
 
           {/* 2 */}
           <div className={`${cardClass} space-y-4`}>
-            <h3 className={stepTitle}>2. Pictures</h3>
+            <h3 className={stepTitle}>Pictures</h3>
+            <label className="flex min-h-11 cursor-pointer items-start gap-3">
+              <input
+                type="checkbox"
+                checked={draft.showBanner}
+                onChange={(e) => patch({ showBanner: e.target.checked })}
+                data-testid="announcement-show-banner"
+                className="mt-0.5 h-[18px] w-[18px] accent-teal-700"
+              />
+              <span>
+                <span className="block text-sm font-semibold text-slate-900">Also show as a banner on Home</span>
+                <span className={hint}>
+                  A wide picture at the top of the dashboard&apos;s home, for campaigns. It is under the bell either way.
+                </span>
+              </span>
+            </label>
+            {draft.showBanner && (
             <div className="space-y-2">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <span className={fieldLabel}>
@@ -769,6 +941,7 @@ export default function AdminAnnouncementsManager({
               {picture("banner")}
               <p className={hint}>A picture of another shape is cropped to the middle, so it always fits the dashboard.</p>
             </div>
+            )}
             <div className="h-px bg-slate-100"></div>
             <div className="flex flex-wrap gap-4">
               <div className="w-48 shrink-0 overflow-hidden rounded-xl border border-slate-200">
@@ -786,8 +959,8 @@ export default function AdminAnnouncementsManager({
                   Pop-up picture <span className="font-medium text-slate-600">(4 : 3, optional)</span>
                 </span>
                 <p className={hint}>
-                  The big picture inside the pop-up. Best size 1600 x 1200. Leave it empty and the pop-up shows only
-                  your text.
+                  The big picture when it pops up or is opened from the bell. Best size 1600 x 1200. Leave it empty
+                  and it shows only your text.
                 </p>
                 {picture("popup")}
               </div>
@@ -796,7 +969,7 @@ export default function AdminAnnouncementsManager({
 
           {/* 3 */}
           <div className={`${cardClass} space-y-3`}>
-            <h3 className={stepTitle}>3. Details shown in the pop-up</h3>
+            <h3 className={stepTitle}>The full message</h3>
             <RichTextEditor
               key={formKey}
               initialDoc={parseRichText(draft.bodyStored, { tables: true })}
@@ -804,7 +977,7 @@ export default function AdminAnnouncementsManager({
                 setBodyJson(json);
                 setDirty(true);
               }}
-              label="Announcement details"
+              label="Notification details"
               placeholder="Write the full message. Use Table for timings or a list of dates."
               testId="announcement-body-editor"
               tables
@@ -814,7 +987,7 @@ export default function AdminAnnouncementsManager({
           {/* 4 */}
           <div className={`${cardClass} space-y-3.5`}>
             <h3 className={stepTitle}>
-              4. Button in the pop-up <span className="font-sans text-[13px] font-medium text-slate-600">(optional)</span>
+              Button <span className="font-sans text-[13px] font-medium text-slate-600">(optional)</span>
             </h3>
             <div className="space-y-1.5">
               <label htmlFor="announcement-cta" className={fieldLabel}>
@@ -833,7 +1006,7 @@ export default function AdminAnnouncementsManager({
             {draft.ctaLabel.trim() && (
               <div className="space-y-2.5">
                 <p className={fieldLabel}>Where the button takes them</p>
-                {draft.audiences.map((a) => {
+                {formAudiences.map((a) => {
                   const t = draft.targets[a];
                   const setTarget = (next: Partial<TargetDraft>) =>
                     patch({ targets: { ...draft.targets, [a]: { ...t, ...next } } });
@@ -881,7 +1054,7 @@ export default function AdminAnnouncementsManager({
 
           {/* 5 + 6 */}
           <div className={`${cardClass} space-y-4`}>
-            <h3 className={stepTitle}>5. When it is live</h3>
+            <h3 className={stepTitle}>When it is live</h3>
             <fieldset>
               <legend className={`${fieldLabel} mb-2`}>Starts</legend>
               <div className="flex flex-wrap gap-2.5">
@@ -996,7 +1169,7 @@ export default function AdminAnnouncementsManager({
             </p>
 
             <div className="h-px bg-slate-100"></div>
-            <h3 className={stepTitle}>6. How it behaves</h3>
+            <h3 className={stepTitle}>Dismissing</h3>
             <label className="flex min-h-11 cursor-pointer items-start gap-3">
               <input
                 type="checkbox"
@@ -1005,22 +1178,10 @@ export default function AdminAnnouncementsManager({
                 className="mt-0.5 h-[18px] w-[18px] accent-teal-700"
               />
               <span>
-                <span className="block text-sm font-semibold text-slate-900">People can close this banner</span>
-                <span className={hint}>Good for wishes. Untick for a notice everyone must keep seeing until it ends.</span>
-              </span>
-            </label>
-            <label className="flex min-h-11 cursor-pointer items-start gap-3">
-              <input
-                type="checkbox"
-                checked={draft.autoOpen}
-                onChange={(e) => patch({ autoOpen: e.target.checked })}
-                className="mt-0.5 h-[18px] w-[18px] accent-teal-700"
-              />
-              <span>
-                <span className="block text-sm font-semibold text-slate-900">Open the pop-up once by itself</span>
+                <span className="block text-sm font-semibold text-slate-900">People can dismiss it</span>
                 <span className={hint}>
-                  Each person sees the pop-up one time when they open their dashboard. After that, only when they
-                  tap the banner.
+                  Untick to pin it: it stays under the bell, with a lock, until it ends. For something they must act
+                  on, like finishing a health profile.
                 </span>
               </span>
             </label>
@@ -1059,7 +1220,7 @@ export default function AdminAnnouncementsManager({
                   ? "Save changes"
                   : draft.startMode === "at"
                     ? "Schedule"
-                    : "Publish now"}
+                    : "Send now"}
             </button>
           </div>
         </div>
@@ -1068,9 +1229,9 @@ export default function AdminAnnouncementsManager({
         <div className={`${cardClass} min-w-0 flex-[1_1_20rem] space-y-3.5 lg:sticky lg:top-4 lg:max-w-sm`} data-testid="announcement-preview">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className={stepTitle}>Live preview</h3>
-            {draft.audiences.length > 1 && (
+            {formAudiences.length > 1 && (
               <div className="flex rounded-xl bg-slate-100 p-0.5">
-                {draft.audiences.map((a) => (
+                {formAudiences.map((a) => (
                   <button
                     key={a}
                     type="button"
@@ -1086,36 +1247,171 @@ export default function AdminAnnouncementsManager({
               </div>
             )}
           </div>
-          <p className="text-xs font-bold uppercase tracking-wider text-slate-600">Banner on the dashboard</p>
-          <div className="overflow-hidden rounded-xl">
-            {draft.bannerUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={draft.bannerUrl} alt="" className="block aspect-[6/1] w-full object-cover" />
-            ) : (
-              <span className="flex aspect-[6/1] w-full items-center gap-2.5 bg-teal-700 px-3 text-white">
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/15">
-                  <i aria-hidden="true" className="fa-solid fa-bullhorn text-[10px]"></i>
-                </span>
-                <span className="line-clamp-2 text-[13px] font-bold leading-tight">{preview.title}</span>
+          <p className="text-xs font-bold uppercase tracking-wider text-slate-600">Under the bell</p>
+          <div className="flex gap-3 rounded-xl border border-slate-200 p-3" data-testid="announcement-preview-bell">
+            <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
+              <i className={`fa-solid ${preview.forYou ? "fa-user" : preview.scopeLabel === "Everyone" ? "fa-bullhorn" : "fa-users"} text-sm`}></i>
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="flex flex-wrap items-center gap-1.5">
+                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700">{preview.scopeLabel}</span>
+                {!draft.dismissible && (
+                  <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800">Pinned by the clinic</span>
+                )}
+                <span className="ml-auto h-2 w-2 rounded-full bg-orange-700"></span>
               </span>
+              <span className="mt-1 block text-sm font-bold text-slate-900">{preview.title}</span>
+              {preview.cta && <span className="mt-0.5 block text-[13px] font-bold text-teal-700">{preview.cta.label} →</span>}
+            </span>
+            {draft.dismissible ? (
+              <i aria-hidden="true" className="fa-solid fa-xmark mt-1 text-xs text-slate-500"></i>
+            ) : (
+              <i aria-hidden="true" className="fa-solid fa-lock mt-1 text-xs text-amber-700"></i>
             )}
           </div>
-          <p className="text-xs font-bold uppercase tracking-wider text-slate-600">One line on other screens</p>
-          <div className="flex min-h-11 items-center gap-2 rounded-xl bg-teal-700 px-3 text-white">
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/15">
-              <i aria-hidden="true" className="fa-solid fa-bullhorn text-[10px]"></i>
-            </span>
-            <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">{preview.title}</span>
-            {draft.dismissible && <i aria-hidden="true" className="fa-solid fa-xmark text-xs"></i>}
-          </div>
+          {draft.showBanner && (
+            <>
+              <p className="text-xs font-bold uppercase tracking-wider text-slate-600">Banner on Home</p>
+              <div className="overflow-hidden rounded-xl">
+                {draft.bannerUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={draft.bannerUrl} alt="" className="block aspect-[6/1] w-full object-cover" />
+                ) : (
+                  <span className="flex aspect-[6/1] w-full items-center gap-2.5 bg-teal-700 px-3 text-white">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/15">
+                      <i aria-hidden="true" className="fa-solid fa-bullhorn text-[10px]"></i>
+                    </span>
+                    <span className="line-clamp-2 text-[13px] font-bold leading-tight">{preview.title}</span>
+                  </span>
+                )}
+              </div>
+            </>
+          )}
           <button type="button" onClick={() => setPreviewOpen(true)} className={`${ghostButton} min-h-11 w-full font-bold text-teal-700`}>
-            Open the pop-up as {AUDIENCE_LABEL[role].toLowerCase()} will see it
+            Open it as {AUDIENCE_LABEL[role].toLowerCase()} will see it
           </button>
         </div>
       </div>
 
       {previewOpen && <AnnouncementDialog announcement={preview} onClose={() => setPreviewOpen(false)} />}
       {confirmDialog}
+    </div>
+  );
+}
+
+/**
+ * Named people for a notification: search by name or ID, pick, remove.
+ * Names and IDs only (the route returns no contact details). The roles of
+ * the people chosen decide which dashboards it reaches; the save route works
+ * that out again from their profiles.
+ */
+function PeoplePicker({
+  chosen,
+  onChange,
+  disabled,
+}: {
+  chosen: Person[];
+  onChange: (next: Person[]) => void;
+  disabled: boolean;
+}) {
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<Person[]>([]);
+  const [state, setState] = useState<"idle" | "searching" | "error">("idle");
+  const [message, setMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    const q = query.trim();
+    // Too short to search: nothing to ask, and the render hides the last
+    // results rather than this clearing them.
+    if (q.length < 2) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setState("searching");
+      try {
+        const res = await fetch(`/api/admin/announcements/people?q=${encodeURIComponent(q)}`, { signal: controller.signal });
+        const data = (await res.json().catch(() => ({}))) as { people?: Person[]; error?: string };
+        if (!res.ok) {
+          setState("error");
+          setMessage(data.error ?? "We couldn't search just now. Please try again.");
+          return;
+        }
+        setResults(data.people ?? []);
+        setMessage((data.people ?? []).length === 0 ? "Nobody found by that name or ID." : null);
+        setState("idle");
+      } catch {
+        if (controller.signal.aborted) return;
+        setState("error");
+        setMessage("We couldn't reach the server. Check your connection and try again.");
+      }
+    }, 300);
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [query]);
+
+  const searching = query.trim().length >= 2;
+  const shownResults = searching ? results : [];
+  const chosenIds = new Set(chosen.map((p) => p.id));
+  const roleLabel = (role: string) => (isAnnouncementAudience(role) ? AUDIENCE_LABEL[role].replace(/s$/, "") : role);
+
+  return (
+    <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3" data-testid="announcement-people">
+      <label htmlFor="announcement-people-search" className={fieldLabel}>
+        Add people by name or ID
+      </label>
+      <input
+        id="announcement-people-search"
+        type="search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        disabled={disabled || chosen.length >= ANNOUNCEMENT_MAX_RECIPIENTS}
+        placeholder="Search patients, therapists and hospitals"
+        className={inputClass}
+        autoComplete="off"
+      />
+      <p aria-live="polite" className={hint}>
+        {!searching ? null : state === "searching" ? "Searching…" : message}
+      </p>
+      {shownResults.length > 0 && (
+        <ul className="flex flex-wrap gap-1.5">
+          {shownResults
+            .filter((p) => !chosenIds.has(p.id))
+            .map((p) => (
+              <li key={p.id}>
+                <button
+                  type="button"
+                  onClick={() => onChange([...chosen, p])}
+                  className="min-h-9 rounded-full border border-dashed border-slate-400 bg-white px-3 text-xs font-semibold text-slate-700 hover:border-teal-700 hover:text-teal-800"
+                >
+                  + {p.name} · {roleLabel(p.role)}
+                  {p.code ? ` · ${p.code}` : ""}
+                </button>
+              </li>
+            ))}
+        </ul>
+      )}
+      <div>
+        <p className={`${fieldLabel} mb-1.5`}>
+          {chosen.length === 0 ? "Nobody chosen yet" : `Sending to ${chosen.length} ${chosen.length === 1 ? "person" : "people"}`}
+        </p>
+        <ul className="flex flex-wrap gap-1.5" data-testid="announcement-people-chosen">
+          {chosen.map((p) => (
+            <li key={p.id} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-teal-700 pl-3 pr-1 text-xs font-bold text-white">
+              {p.name} · {roleLabel(p.role)}
+              {p.code ? ` · ${p.code}` : ""}
+              <button
+                type="button"
+                onClick={() => onChange(chosen.filter((x) => x.id !== p.id))}
+                aria-label={`Remove ${p.name}`}
+                className="flex h-7 w-7 items-center justify-center rounded-full hover:bg-white/20"
+              >
+                <i aria-hidden="true" className="fa-solid fa-xmark text-[11px]"></i>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
     </div>
   );
 }

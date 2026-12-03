@@ -18,6 +18,7 @@ import { pricingForRequest } from "@/lib/countryPricingServer";
 import { parseAdminSettings, SITE_SETTINGS_SELECT } from "@/lib/adminSettings";
 import { BASE_DURATION_MINUTES } from "@/lib/pricing";
 import {
+  CLINIC_TIMEZONE,
   leadTimeMsFromHours,
   isWholeHourSlot,
   NOT_WHOLE_HOUR_ERROR,
@@ -26,6 +27,9 @@ import { guardCommunication } from "@/lib/communicationFlags";
 import { enforceRateLimit } from "@/lib/rateLimitServer";
 import { BOOKING_NOTES_MAX, composeBookingNotes, validateBookingFor } from "@/lib/bookingFor";
 import { recordPolicyAcceptances } from "@/lib/policyAcceptanceServer";
+import { firstNonTextField, UNREADABLE_REQUEST_ERROR } from "@/lib/requestFields";
+import { beyondBookingHorizon, bookingHorizonError } from "@/lib/bookingHorizon";
+import { requestTimeZoneOr } from "@/lib/timeZone";
 import { currentTermsVersion } from "@/lib/policyAcceptance";
 
 // Creates the pre-payment appointment row for a single online session --
@@ -112,6 +116,15 @@ export async function POST(request: NextRequest) {
   const parsed = await parseJsonBody<Body>(request);
   if (parsed.error) return parsed.error;
   const body = parsed.data;
+  // Every field read as text below is text, or the request is malformed:
+  // `body.slotTime?.trim()` on a number threw, and the patient's last step
+  // of checkout came back as an empty 500.
+  if (firstNonTextField(body, ["slotTime", "categoryId", "timezone", "preferredTherapistId", "preferredLanguage", "replacesAppointmentId", "quotePromoCode"])) {
+    return NextResponse.json({ error: UNREADABLE_REQUEST_ERROR }, { status: 400 });
+  }
+  // A real zone or the clinic's, decided once: the whole-hour check and the
+  // stored row read the same one.
+  const timezone = requestTimeZoneOr(body.timezone, CLINIC_TIMEZONE);
 
   // isProfileActive, not isProfileActiveAndApproved: a patient who just
   // signed up in the wizard is unapproved by definition, and this row is
@@ -209,11 +222,20 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // Not further ahead than the clinic's booking window (bookingHorizon.ts);
+  // the picker greys those days out, this is the copy that binds.
+  if (beyondBookingHorizon(slotMs, Date.now(), settings.bookingHorizonDays)) {
+    return NextResponse.json(
+      { error: bookingHorizonError(settings.bookingHorizonDays), code: "beyond_booking_window" },
+      { status: 409 }
+    );
+  }
+
   // Slots start on the hour, everywhere. The pickers only offer whole hours,
   // so this is the same rule stated where a request cannot get round it --
   // checked in the booking's own timezone, since 6 PM IST is 12:30 UTC and
   // reading the minute off the instant would refuse every correct booking.
-  if (!isWholeHourSlot(new Date(slotMs).toISOString(), body.timezone)) {
+  if (!isWholeHourSlot(new Date(slotMs).toISOString(), timezone)) {
     return NextResponse.json({ error: NOT_WHOLE_HOUR_ERROR }, { status: 400 });
   }
 
@@ -371,7 +393,7 @@ export async function POST(request: NextRequest) {
     .insert({
       patient_id: user.id,
       slot_time: new Date(slotMs).toISOString(),
-      timezone: body.timezone?.trim() || "Asia/Kolkata",
+      timezone,
       concern,
       category_id: categoryId,
       duration_minutes: durationMinutes,

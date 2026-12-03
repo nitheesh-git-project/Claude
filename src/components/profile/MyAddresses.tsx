@@ -1,5 +1,6 @@
 "use client";
 
+import { ADDRESS_LIMIT_ERROR, canAddAddress } from "@/lib/savedAddresses";
 import { useState, useTransition } from "react";
 import { useRouter } from "@/lib/useRouter";
 import { useConfirm } from "@/lib/useConfirm";
@@ -289,6 +290,8 @@ export default function MyAddresses({ addresses }: { addresses: SavedAddress[] }
 
       {adding ? (
         <AddressForm isFirst={addresses.length === 0} onDone={() => setAdding(false)} />
+      ) : !canAddAddress(addresses.length) ? (
+        <p className="text-xs text-slate-600">{ADDRESS_LIMIT_ERROR}</p>
       ) : (
         <button
           onClick={() => setAdding(true)}

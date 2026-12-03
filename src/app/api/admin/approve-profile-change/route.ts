@@ -5,6 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { recordAdminActivity } from "@/lib/adminActivityLog";
 import { GATED_PROFILE_FIELDS } from "@/lib/gatedProfileFields";
 import { parseJsonBody } from "@/lib/parseJsonBody";
+import { isUuid } from "@/lib/uuid";
 import { serverError } from "@/lib/apiError";
 import { validateProfileChanges } from "@/lib/profileChangeValidation";
 
@@ -21,6 +22,10 @@ export async function POST(request: NextRequest) {
   const { requestId } = body;
   if (!requestId) {
     return NextResponse.json({ error: "Missing requestId" }, { status: 400 });
+  }
+  // Anything but an id here made Postgres raise and this route answer 500.
+  if (!isUuid(requestId)) {
+    return NextResponse.json({ error: "That requestId isn't a valid id." }, { status: 400 });
   }
 
   const admin = createAdminClient();

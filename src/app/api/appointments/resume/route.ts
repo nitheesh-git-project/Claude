@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseJsonBody } from "@/lib/parseJsonBody";
+import { firstNonTextField, UNREADABLE_REQUEST_ERROR } from "@/lib/requestFields";
+import { isUuid } from "@/lib/uuid";
 import {
   readPatientCheckoutStanding,
   profileCheckUnavailable,
@@ -40,9 +42,17 @@ export async function POST(request: NextRequest) {
 
   const { data: body, error: parseError } = await parseJsonBody<{ appointmentId?: string }>(request);
   if (parseError) return parseError;
+  // Text where text is read: a number here reached `.trim()` and answered 500.
+  if (firstNonTextField(body, ["appointmentId"])) {
+    return NextResponse.json({ error: UNREADABLE_REQUEST_ERROR }, { status: 400 });
+  }
   const appointmentId = body.appointmentId?.trim();
   if (!appointmentId) {
     return NextResponse.json({ error: "Missing appointmentId" }, { status: 400 });
+  }
+  // Malformed, the read below fails and the patient was told to try again.
+  if (!isUuid(appointmentId)) {
+    return NextResponse.json({ error: "Booking not found" }, { status: 400 });
   }
 
   // Unapproved is fine: a locked new patient finishing their first booking

@@ -4,6 +4,8 @@ import { requireAdminScope } from "@/lib/supabase/requireAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { recordAdminActivity } from "@/lib/adminActivityLog";
 import { parseJsonBody } from "@/lib/parseJsonBody";
+import { onboardingCreateErrorStatus, parseHospitalOnboarding } from "@/lib/hospitalOnboarding";
+import { isUuid } from "@/lib/uuid";
 import { serverError } from "@/lib/apiError";
 import { issueSetPasswordLink, unknowablePassword } from "@/lib/accessLink";
 
@@ -18,31 +20,24 @@ export async function POST(request: NextRequest) {
   }
 
   const { data: body, error: parseError } = await parseJsonBody<{
-    leadId?: string;
-    email?: string;
-    organizationName?: string;
-    fullName?: string;
-    revenueSharePercent?: number;
+    leadId?: unknown;
+    email?: unknown;
+    organizationName?: unknown;
+    fullName?: unknown;
+    revenueSharePercent?: unknown;
   }>(request);
   if (parseError) return parseError;
-  const { leadId, email, organizationName, fullName, revenueSharePercent } = body;
-  if (!email || !organizationName || !fullName || revenueSharePercent === undefined) {
-    return NextResponse.json(
-      {
-        error:
-          "Missing email, organizationName, fullName, or revenueSharePercent",
-      },
-      { status: 400 }
-    );
+  // The lead this came from, when it came from one: an id or nothing.
+  const leadId = typeof body.leadId === "string" && isUuid(body.leadId) ? body.leadId : null;
+  // Every field checked for what it is, not only for being truthy
+  // (hospitalOnboarding.ts): "" used to become a 0% share and an object the
+  // organisation's name.
+  const parsed = parseHospitalOnboarding(body);
+  if ("error" in parsed) {
+    return NextResponse.json({ error: parsed.error }, { status: 400 });
   }
-
-  const sharePercent = Number(revenueSharePercent);
-  if (Number.isNaN(sharePercent) || sharePercent < 0 || sharePercent > 100) {
-    return NextResponse.json(
-      { error: "Revenue share must be a number between 0 and 100" },
-      { status: 400 }
-    );
-  }
+  const { email, organizationName, fullName } = parsed;
+  const sharePercent = parsed.revenueSharePercent;
 
   const admin = createAdminClient();
   // No password for the partner is generated, stored or shown -- they set
@@ -60,7 +55,9 @@ export async function POST(request: NextRequest) {
   if (createError || !created.user) {
     return NextResponse.json(
       { error: createError?.message ?? "Could not create account" },
-      { status: 500 }
+      // An address already in use, or one the auth server will not take, is
+      // the caller's to fix -- not a server fault.
+      { status: onboardingCreateErrorStatus(createError?.message) }
     );
   }
 

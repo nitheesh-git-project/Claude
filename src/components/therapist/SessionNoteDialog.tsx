@@ -11,6 +11,8 @@ import { useRouter } from "@/lib/useRouter";
 import { AnimatePresence, motion } from "motion/react";
 import {
   SESSION_NOTE_FIELDS,
+  SESSION_NOTE_FIELD_MAX_CHARS,
+  SESSION_NOTE_FREE_TEXT_MAX_CHARS,
   missingRequiredNoteFields,
   type SessionNoteData,
   type SessionNoteRow,
@@ -346,6 +348,10 @@ export default function SessionNoteDialog({
       // separately: the note is already saved by this point, and telling a
       // therapist their note failed because the recommendation did would
       // send them back to rewrite work that is safely stored.
+      // Whether the patient can already see the recommendation: with review
+      // on it waits for the clinic, unless it was fast-tracked
+      // (carePlanFastTrack.ts). Said, so the therapist knows which.
+      let planPublished = false;
       if (plan) {
         setStage("plan");
         const planRes = await fetch("/api/therapist/care-plan/submit", {
@@ -370,7 +376,12 @@ export default function SessionNoteDialog({
           router.refresh();
           return;
         }
+        const planBody = await planRes.json().catch(() => ({}));
+        planPublished = planBody.published === true;
       }
+      const planSent = planPublished
+        ? "your recommendation is with the patient"
+        : "your recommendation is with the clinic to approve";
 
       // The plan half, when there was one, is named separately -- a
       // clinician who wrote both wants to know both landed.
@@ -378,10 +389,10 @@ export default function SessionNoteDialog({
       show(
         (completeOnSave
           ? plan
-            ? "Session finished, note saved and your recommendation sent."
+            ? `Session finished, note saved and ${planSent}.`
             : "Session finished and note saved. Rate it below."
           : plan
-            ? "Note saved and your recommendation sent."
+            ? `Note saved and ${planSent}.`
             : "Session note saved.") + shared
       );
       setStage(null);
@@ -487,6 +498,7 @@ export default function SessionNoteDialog({
                       <textarea
                         id={`note-${field.key}`}
                         value={values[field.key]}
+                        maxLength={SESSION_NOTE_FIELD_MAX_CHARS}
                         placeholder={field.placeholder}
                         disabled={locked}
                         rows={3}
@@ -498,6 +510,7 @@ export default function SessionNoteDialog({
                         id={`note-${field.key}`}
                         type="text"
                         value={values[field.key]}
+                        maxLength={SESSION_NOTE_FIELD_MAX_CHARS}
                         placeholder={field.placeholder}
                         disabled={locked}
                         onChange={(e) => setValues((v) => ({ ...v, [field.key]: e.target.value }))}
@@ -519,6 +532,7 @@ export default function SessionNoteDialog({
               <textarea
                 id="note-free"
                 value={freeText}
+                maxLength={SESSION_NOTE_FREE_TEXT_MAX_CHARS}
                 disabled={locked}
                 rows={3}
                 onChange={(e) => setFreeText(e.target.value)}

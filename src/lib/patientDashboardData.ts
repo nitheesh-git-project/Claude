@@ -1,3 +1,8 @@
+import {
+  readHomeVisitTimeRequest,
+  type HomeVisitTimeRequest,
+  type HomeVisitTimeRequestRow,
+} from "@/lib/homeVisitTimeRequest";
 import { pickHomeProgramme, pickSameAgain } from "@/lib/patientHomeCards";
 import { startEarly } from "@/lib/startEarly";
 import "server-only";
@@ -37,6 +42,7 @@ import { readInviteSettings } from "@/lib/acquisitionSettings";
 import { ensureInviteCode, readInviteSummary } from "@/lib/inviteRewardsServer";
 import type { InviteSettings } from "@/lib/inviteRewards";
 import { loadPatientPayLater } from "@/lib/payLaterSettlementServer";
+import type { UpcomingPayLaterSession } from "@/lib/patientBalances";
 import type { ReceiptSettlement } from "@/lib/receipts";
 import { loadConditionCovers } from "@/lib/catalogImageServer";
 import { programmeDisplay, type ProgrammeDisplay } from "@/lib/programmeDisplay";
@@ -176,6 +182,33 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
   // limit -- patientReschedule.ts). Its own read, started now: the column is
   // newer than the shared select, and absent it every count reads as zero,
   // which the reschedule route then re-checks before it moves anything.
+  // A home visit's "Ask for a new time" (homeVisitTimeRequest.ts). Its own
+  // read for the same reason as the counts below: the columns are newer than
+  // the shared select, and a database without them must cost this card its
+  // request line, never the session list.
+  const timeRequestsEarly = startEarly(
+    (async () => {
+      try {
+        const { data, error } = await supabase
+          .from("appointments")
+          .select(
+            "id, home_visit_time_request_slots, home_visit_time_request_note, home_visit_time_requested_at, home_visit_time_request_reply, home_visit_time_request_replied_at"
+          )
+          .eq("patient_id", user.id)
+          .eq("visit_mode", "home_visit")
+          .in("status", ["requested", "confirmed"]);
+        if (error) return new Map<string, HomeVisitTimeRequest>();
+        const out = new Map<string, HomeVisitTimeRequest>();
+        for (const row of data ?? []) {
+          const reading = readHomeVisitTimeRequest(row as HomeVisitTimeRequestRow);
+          if (reading) out.set(row.id as string, reading);
+        }
+        return out;
+      } catch {
+        return new Map<string, HomeVisitTimeRequest>();
+      }
+    })()
+  );
   const rescheduleCountsEarly = startEarly(
     (async () => {
       try {
@@ -545,6 +578,7 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
   );
 
   const rescheduleCountById = await rescheduleCountsEarly;
+  const timeRequestById = await timeRequestsEarly;
   const appointments = mergeMeetLinks(
     mergeSessionCodes(rawAppointments ?? [], sessionCodeLinks),
     meetLinkRows
@@ -570,6 +604,7 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
       // A pay-later booking still waiting for the clinic's approval, so the
       // feed and the card can say that rather than "waiting for a therapist".
       pay_later_approval: rescheduleCountById.get(a.id)?.approval ?? null,
+      home_visit_time_request: timeRequestById.get(a.id) ?? null,
     };
     return discount
       ? {
@@ -1066,7 +1101,11 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
     }
   }
 
+  // Started early above; awaited here so the feed can tell a delivered
+  // pay-later session that is owed from one settled or written off.
+  const payLaterForFeed = needFeed && payLaterEarly ? await payLaterEarly : null;
   const patientFeed = buildPatientFeed({
+    owedPayLaterIds: payLaterForFeed ? new Set(payLaterForFeed.sessions.map((s) => s.id)) : null,
     appointments: appointments.map((a) => ({
       id: a.id,
       slot_time: a.slot_time,
@@ -1286,6 +1325,7 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
     lastRejection: { amount_paise: number; rejection_reason: string | null; confirmed_at: string | null } | null;
     settlements: ReceiptSettlement[];
     settledBy: Record<string, string>;
+    upcoming: UpcomingPayLaterSession[];
   } | null = null;
   if (needFeed || needReceipts) {
     payLater = await (payLaterEarly as NonNullable<typeof payLaterEarly>);

@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isPatientProfile, isProfileActive, profileCheckUnavailable } from "@/lib/supabase/requireActiveProfile";
 import { parseJsonBody } from "@/lib/parseJsonBody";
+import { isUuid } from "@/lib/uuid";
 import { enforceRateLimit } from "@/lib/rateLimitServer";
 import { serverNowMs } from "@/lib/debugClock";
 import { prepWindowOpen } from "@/lib/sessionPrep";
@@ -41,6 +42,8 @@ export async function POST(request: NextRequest) {
   if (parseError) return parseError;
   const appointmentId = typeof body.appointmentId === "string" ? body.appointmentId.trim() : "";
   if (!appointmentId) return NextResponse.json({ error: "Which session is this for?" }, { status: 400 });
+  // Malformed, the read below failed and answered "try again" (503).
+  if (!isUuid(appointmentId)) return NextResponse.json({ error: "We couldn't find that session." }, { status: 400 });
 
   const limited = await enforceRateLimit(request, "sessionReady", { identifier: user.id });
   if (limited) return limited;

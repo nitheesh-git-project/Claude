@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { recordUserActivity } from "@/lib/userActivityLog";
 import { parseJsonBody } from "@/lib/parseJsonBody";
+import { firstNonTextField, UNREADABLE_REQUEST_ERROR } from "@/lib/requestFields";
+import { isUuid } from "@/lib/uuid";
 import { guardCommunication } from "@/lib/communicationFlags";
 import { serverNowMs } from "@/lib/debugClock";
 import { requireAssignedTherapist, requireSignedInUser, requireStartedSession } from "@/lib/therapistClinicalGate";
@@ -65,6 +67,20 @@ export async function POST(request: NextRequest) {
     stepId?: unknown;
   }>(request);
   if (parseError) return parseError;
+  // Text where text is read, and ids shaped like ids: a number reached
+  // `.trim()`, and a malformed id made the read fail, each answering 500/503.
+  if (firstNonTextField(body, ["patientId", "appointmentId", "runId", "stepId"])) {
+    return NextResponse.json({ error: UNREADABLE_REQUEST_ERROR }, { status: 400 });
+  }
+  if (typeof body.patientId === "string" && body.patientId.trim() && !isUuid(body.patientId.trim())) {
+    return NextResponse.json({ error: "That patientId isn't a valid id." }, { status: 400 });
+  }
+  if (typeof body.appointmentId === "string" && body.appointmentId.trim() && !isUuid(body.appointmentId.trim())) {
+    return NextResponse.json({ error: "That appointmentId isn't a valid id." }, { status: 400 });
+  }
+  if (typeof body.runId === "string" && body.runId.trim() && !isUuid(body.runId.trim())) {
+    return NextResponse.json({ error: "That runId isn't a valid id." }, { status: 400 });
+  }
   const patientId = typeof body.patientId === "string" ? body.patientId.trim() : "";
   if (!patientId) {
     return NextResponse.json({ error: "Missing patientId" }, { status: 400 });

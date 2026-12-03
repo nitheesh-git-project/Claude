@@ -324,3 +324,64 @@ A delivery mode rather than a parallel booking system: service areas, the travel
   country is read in the browser by `PricingProvider` and the server
   re-checks it at the point of sale. When allowed abroad, a home visit is
   still priced in rupees.
+
+- **A patient asks for a new visit time; the clinic moves it or replies.**
+  A home visit is moved by the clinic (the therapist's travel is planned
+  around it), and the card used to say "message us" and stop -- the one
+  place a patient was handed to a phone. Now an upcoming visit offers **Ask
+  for a new time** (`HomeVisitTimeRequestPanel`): one to three preferred
+  whole hours at least the home-visit lead time away, plus an optional note,
+  sent to `POST /api/appointments/home-visit-time-request` (`action:
+  "request" | "withdraw"`). Nothing moves: the visit keeps its time and
+  therapist and the card says so, with **Withdraw request**. The rules are
+  one module, `src/lib/homeVisitTimeRequest.ts` (tested), read by the card,
+  the route, the admin reply route and the admin queue.
+  The request lives on the appointment (`home_visit_time_request_slots`,
+  `_note`, `home_visit_time_requested_at`, `_reply`, `_replied_at`; CHECKed
+  shape and lengths), at most one open per visit. The clinic answers it one
+  of two ways. **Moving the visit** with the session's own time controls --
+  a trigger (`clear_home_visit_time_request_on_move`) clears the request on
+  any change of `slot_time`, whichever route made it, so no route has to
+  remember. **Replying** (`POST /api/admin/home-visit-time-request/reply`,
+  sessions scope, 10-500 characters) closes it with a sentence the patient
+  reads on the card, beside **Ask for another time**. It reaches the admin
+  as **Home visits asking for a new time** in Needs you (urgent within a day
+  of the visit) and the All Sessions view `time_request`, both through
+  `timeRequestAwaitsClinic`, and as an amber card in the session drawer.
+  Both routes write the activity log (`home_visit.time_requested`,
+  `home_visit.time_request_withdrawn`, `session.reply_time_request`).
+  `e2e/session-change-requests.spec.ts` SCR-004..008.
+
+- **An area's travel fee is rupees or nothing.** Both area routes read
+  `travelFeeInr` with `Number(raw)` and checked only NaN and below zero, so
+  `true` became ₹1, an array ₹0, and "Infinity" or 1e15 reached the integer
+  column as a 500. They now use `parseTravelFeeInr` (`src/lib/homeVisitAreas.ts`):
+  a number or numeric text, blank meaning ₹0, refused above what the column
+  holds. `e2e/home-visit-edge-cases.spec.ts` HV-003.
+
+- **An area's on/off is a real true or false, and an unknown area is a 404.**
+  `update-home-visit-area` set `active: Boolean(body.active)`, so the text
+  "false" switched an area on, and an id matching no area updated nothing and
+  answered "success". It now reads `optionalBoolean` (400 otherwise) and
+  answers 404 when the update touched no row. HV-004.
+
+- **A condition's price change never lands on the clinic-wide price.**
+  `set-home-visit-price` treated a `categoryId` that was not text as "no
+  condition", so `{ categoryId: 42, pricePaise }` changed the clinic-wide
+  one-visit price. A non-text or malformed `categoryId` is now a 400. HV-002.
+
+- **Cash bookings store a real timezone.** `home-visit/book-cash` and
+  `home-visit/verify` store `requestTimeZoneOr(body.timezone, clinic)`, the
+  same rule as an online booking (`booking.md`).
+
+- **A patient keeps at most five saved addresses (owner's decision, Dec
+  2026).** `MAX_SAVED_ADDRESSES` (`src/lib/savedAddresses.ts`) and
+  `trg_patient_addresses_enforce_limit` in `schema.sql` hold the same number;
+  change both together. The trigger binds every writer, including a patient
+  inserting their own row directly (`patient_addresses_insert_own`), under a
+  per-patient advisory lock so two saves fired together count each other.
+  `patient/addresses/save` checks first and answers 409 `address_limit` ("You
+  can save up to 5 addresses. Remove one to add another."), and maps the
+  trigger's message if a race reaches it. My Addresses shows that sentence in
+  place of "+ Add an address" at five. Editing a saved address is unaffected.
+  `e2e/home-visit-edge-cases.spec.ts` HV-005.

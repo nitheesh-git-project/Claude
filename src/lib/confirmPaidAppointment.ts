@@ -281,6 +281,11 @@ export async function confirmPayLaterAppointment(
     paymentFields: {
       payment_terms: "pay_later",
       amount_due_paise: args.amountDuePaise,
+      // Inside the same claim that puts the booking on terms. It used to be
+      // a best-effort second write after it, so a failure there left a
+      // pay-later booking with no approval gate at all -- confirmable by an
+      // ordinary assign, credit extended with nobody having said yes.
+      ...(args.holdForApproval ? { pay_later_approval: "pending" } : {}),
     },
     extraFields: args.extraFields,
     holdForApproval: args.holdForApproval,

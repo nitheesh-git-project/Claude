@@ -822,12 +822,17 @@ unknown one, and the caller must say so rather than publish it.
   written, not a requirement that every table has one: the notebook's single
   policy is `notebook_pages_select_own`, because its screen tells the person
   only they can read it. Do not add an admin policy, an export or a
-  reporting view over it. `announcements` and `announcement_receipts` (same
-  block, end of `schema.sql`) are ordinary: admin read, plus a
-  live-for-your-role read on announcements; all three are written only by
-  the service role from routes, so insert/update/delete are revoked from
-  the browser roles, and none is append-only. The data reset truncates the
-  receipts and the pages and leaves the announcements, like the FAQs.
+  reporting view over it. `announcements`, `announcement_receipts` and
+  `announcement_recipients` (end of `schema.sql`) are ordinary: admin read,
+  an own-rows read on receipts and recipients, plus a live-for-your-role
+  read on announcements that, for a notice sent to named people
+  (`recipient_mode = 'people'`), also requires a recipient row for the
+  reader; all are written only by the service role from routes, so
+  insert/update/delete are revoked from the browser roles, and none is
+  append-only. `announcement_reach(uuid[])` counts receipts for the admin's
+  list; it is an invoker function, revoked from public/anon/authenticated
+  and granted to `service_role`. The data reset truncates the receipts, the
+  recipients and the pages and leaves the announcements, like the FAQs.
 - **`account_deletions` is evidence; `debug_test_accounts` is the only
   licence to purge.** The first records who deleted a person with records
   kept, and why: append-only by trigger (`account_deletions_is_append_only`),
@@ -846,3 +851,23 @@ unknown one, and the caller must say so rather than publish it.
   truncates it. `payment_failure_log.patient_id` references profiles with no
   ON DELETE action -- anything that deletes an account removes that
   account's failed-payment rows first, as the abandoned-checkout purge does.
+
+- **Signup metadata is bounded before it becomes a profile.** `raw_user_meta_data`
+  is whatever the caller sent, and the publishable key is public, so a direct
+  `auth.signUp` stored a 5,000-character name and a 500-character phone. The
+  newest `handle_new_user()` trims and caps them to a profile edit's own limits
+  (name 100 from `MAX_NAME_LENGTH`, credentials 300, phone 30 like every other
+  phone column) and keeps credentials for therapists only, as it already did
+  for specialization; role and approval are unchanged (patient or therapist,
+  always unapproved). The signup forms' name fields use `MAX_NAME_LENGTH` too,
+  so a name the form takes is one a profile edit can save again.
+  `e2e/getting-in-edge-cases.spec.ts` GI-001, GI-002.
+
+- **Two owner decisions live in the schema (Dec 2026).**
+  `site_settings.booking_horizon_days` (integer, default 15, 1-365) is how far
+  ahead a patient may book or move (`booking.md`), and
+  `trg_patient_addresses_enforce_limit` keeps a patient to five saved
+  addresses (`home-visit.md`). Both ship with PR #176 and reach staging's
+  database only when `schema.sql` is applied there; until then the pages read
+  the window's default (each reads the column in its own query) and nothing
+  stops a sixth address except the route.

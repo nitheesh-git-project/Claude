@@ -25,6 +25,16 @@
 //    closed one back; publishing a new one does, because it is a new row.
 // 4. **The banner picture is optional.** Without one the banner is the
 //    title on a brand strip -- so an urgent notice needs no artwork.
+//
+// **Every announcement is also a notification**: it waits under the bell on
+// the dashboards it is for (NotificationBell), counted while unread. That
+// adds three things here. A notice goes to a whole role or to **named
+// people** (`recipient_mode`), and a people notice must reach nobody else --
+// `announcementsForDashboard` drops one whose recipient list could not be
+// read rather than guess. `auto_open` is the delivery choice: a pop-up once,
+// then the bell, or the bell only. And the Home banner is now **opt-in**
+// (`show_banner`): the bell replaced the one-line strip on every other
+// screen.
 
 import { parseRichTextInput } from "@/lib/richText";
 
@@ -36,6 +46,21 @@ export const AUDIENCE_LABEL: Record<AnnouncementAudience, string> = {
   therapist: "Therapists",
   hospital: "Hospitals",
 };
+
+/** Who a notice is for, as the person receiving it reads it. */
+export const AUDIENCE_GROUP_LABEL: Record<AnnouncementAudience, string> = {
+  patient: "All patients",
+  therapist: "All therapists",
+  hospital: "All hospital partners",
+};
+
+/** A whole role (`audiences`), or the people in `announcement_recipients`. */
+export const RECIPIENT_MODES = ["roles", "people"] as const;
+export type RecipientMode = (typeof RECIPIENT_MODES)[number];
+
+/** The most people one notice may name. Past this it is a role-wide notice
+ *  with extra steps, and the list is something nobody re-reads. */
+export const ANNOUNCEMENT_MAX_RECIPIENTS = 200;
 
 export function isAnnouncementAudience(value: unknown): value is AnnouncementAudience {
   return ANNOUNCEMENT_AUDIENCES.includes(value as AnnouncementAudience);
@@ -51,9 +76,12 @@ export const ANNOUNCEMENT_BODY_MAX = 40_000;
 export const ANNOUNCEMENT_MAX_DAYS = 366;
 /** The shortest, so "ends in 0 minutes" cannot be published. */
 export const ANNOUNCEMENT_MIN_MINUTES = 5;
-/** How many can be live for one dashboard at once. The carousel copes with
- *  more; a person does not. */
+/** How many banners the Home carousel shows at once. The carousel copes
+ *  with more; a person does not. */
 export const ANNOUNCEMENT_MAX_LIVE_PER_AUDIENCE = 8;
+/** How many live notices the bell lists. Each ends by itself, so this is a
+ *  ceiling for a clinic that posts a lot, never a backlog. */
+export const ANNOUNCEMENT_INBOX_MAX = 30;
 
 /** The banner is drawn at this shape everywhere. */
 export const BANNER_ASPECT = { width: 6, height: 1 } as const;
@@ -177,10 +205,28 @@ export type AnnouncementRow = {
   sort_order: number;
   created_at: string;
   updated_at: string;
+  /** Optional: absent on a database without the notifications columns,
+   *  where every row behaves as it did -- role-wide, banner shown. */
+  show_banner?: boolean | null;
+  recipient_mode?: string | null;
 };
 
-export const ANNOUNCEMENT_SELECT =
+/** The columns every database has. */
+export const ANNOUNCEMENT_SELECT_BASE =
   "id, title, body, banner_image_url, popup_image_url, audiences, cta_label, cta_targets, published_at, starts_at, ends_at, duration_minutes, dismissible, auto_open, sort_order, created_at, updated_at";
+export const ANNOUNCEMENT_SELECT = `${ANNOUNCEMENT_SELECT_BASE}, show_banner, recipient_mode`;
+
+/** A row's recipient mode. Anything unreadable is a whole role -- the shape
+ *  every row had before named people existed. */
+export function recipientModeOf(row: Pick<AnnouncementRow, "recipient_mode">): RecipientMode {
+  return row.recipient_mode === "people" ? "people" : "roles";
+}
+
+/** Whether the Home banner shows it. A row from before the column existed
+ *  (undefined) keeps the banner it always had; a stored false is opt-out. */
+export function showsBanner(row: Pick<AnnouncementRow, "show_banner">): boolean {
+  return row.show_banner !== false;
+}
 
 export type AnnouncementStatus = "draft" | "scheduled" | "live" | "ended";
 
@@ -223,33 +269,63 @@ export type DashboardAnnouncement = {
   popupImageUrl: string | null;
   cta: ResolvedCta | null;
   endsAt: string;
+  /** When it started showing -- the time the bell prints beside it. */
+  startsAt: string;
   dismissible: boolean;
   /** Open the pop-up by itself: asked for, and this person has not seen it. */
   autoOpen: boolean;
+  /** Also drawn as the banner on the dashboard's home. */
+  showBanner: boolean;
+  /** "Only you", "Everyone", "All patients" -- the chip in the bell. */
+  scopeLabel: string;
+  /** Sent to this person by name. */
+  forYou: boolean;
+  /** Opened, shown as a pop-up, or dismissed: no longer counted as new. */
+  read: boolean;
 };
 
 export type AnnouncementReceipt = {
   announcement_id: string;
   dismissed_at: string | null;
   popup_seen_at: string | null;
+  /** Optional: absent before the notifications column existed. */
+  read_at?: string | null;
 };
 
+/** The chip a person reads: who else this was sent to. */
+export function scopeLabelFor(
+  row: Pick<AnnouncementRow, "audiences" | "recipient_mode">,
+  audience: AnnouncementAudience
+): string {
+  if (recipientModeOf(row) === "people") return "Only you";
+  if (ANNOUNCEMENT_AUDIENCES.every((a) => row.audiences.includes(a))) return "Everyone";
+  return AUDIENCE_GROUP_LABEL[audience];
+}
+
 /**
- * The announcements one person's dashboard shows, in order.
+ * The announcements one person's dashboard shows, in order -- the bell's
+ * list, and the banner's once `bannerAnnouncements` has picked from it.
  *
  * Live, for their role, and not closed by them -- unless it cannot be
  * closed, in which case a receipt that says "dismissed" (written before the
  * admin unticked the box) is ignored: "everyone must keep seeing this" wins.
+ *
+ * A notice sent to named people is shown only when `recipientIds` (the ones
+ * naming this person) holds it. **Null means that list could not be read,
+ * and then no people notice is shown at all**: another patient's message on
+ * this person's dashboard is a privacy failure, a missing one is not.
  */
 export function announcementsForDashboard(
   rows: AnnouncementRow[],
   receipts: AnnouncementReceipt[],
   audience: AnnouncementAudience,
-  nowMs: number
+  nowMs: number,
+  recipientIds: ReadonlySet<string> | null = null
 ): DashboardAnnouncement[] {
   const receiptById = new Map(receipts.map((r) => [r.announcement_id, r]));
   return rows
     .filter((row) => isAnnouncementLive(row, nowMs) && row.audiences.includes(audience))
+    .filter((row) => recipientModeOf(row) === "roles" || (recipientIds?.has(row.id) ?? false))
     .filter((row) => !(row.dismissible && receiptById.get(row.id)?.dismissed_at))
     .sort(
       (a, b) =>
@@ -257,18 +333,87 @@ export function announcementsForDashboard(
         (ms(b.starts_at) ?? 0) - (ms(a.starts_at) ?? 0) ||
         a.id.localeCompare(b.id)
     )
-    .slice(0, ANNOUNCEMENT_MAX_LIVE_PER_AUDIENCE)
-    .map((row) => ({
-      id: row.id,
-      title: row.title,
-      body: row.body,
-      bannerImageUrl: safeImageUrl(row.banner_image_url),
-      popupImageUrl: safeImageUrl(row.popup_image_url),
-      cta: resolveCta(row.cta_label, readCtaTargets(row.cta_targets), audience),
-      endsAt: row.ends_at as string,
-      dismissible: row.dismissible,
-      autoOpen: row.auto_open && !receiptById.get(row.id)?.popup_seen_at,
-    }));
+    .slice(0, ANNOUNCEMENT_INBOX_MAX)
+    .map((row) => {
+      const receipt = receiptById.get(row.id);
+      return {
+        id: row.id,
+        title: row.title,
+        body: row.body,
+        bannerImageUrl: safeImageUrl(row.banner_image_url),
+        popupImageUrl: safeImageUrl(row.popup_image_url),
+        cta: resolveCta(row.cta_label, readCtaTargets(row.cta_targets), audience),
+        endsAt: row.ends_at as string,
+        startsAt: row.starts_at as string,
+        dismissible: row.dismissible,
+        // Not once it has been read some other way: opened from the bell,
+        // or dismissed (a pinned one's dismiss receipt predates the pin).
+        autoOpen: row.auto_open && !receipt?.popup_seen_at && !receipt?.read_at && !receipt?.dismissed_at,
+        showBanner: showsBanner(row),
+        scopeLabel: scopeLabelFor(row, audience),
+        forYou: recipientModeOf(row) === "people",
+        read: !!(receipt?.read_at || receipt?.popup_seen_at || receipt?.dismissed_at),
+      };
+    });
+}
+
+/** The ones the Home banner draws: opted in, at most a carousel's worth. */
+export function bannerAnnouncements(list: DashboardAnnouncement[]): DashboardAnnouncement[] {
+  return list.filter((a) => a.showBanner).slice(0, ANNOUNCEMENT_MAX_LIVE_PER_AUDIENCE);
+}
+
+/** What the bell counts. */
+export function unreadCount(list: DashboardAnnouncement[]): number {
+  return list.filter((a) => !a.read).length;
+}
+
+/** The count as the badge prints it. */
+export function badgeLabel(count: number): string {
+  return count > 99 ? "99+" : String(Math.max(0, count));
+}
+
+/**
+ * "Just now", "2 hours ago", "Yesterday", "3 days ago", then the date.
+ * Whole clinic days for the day-sized steps, like every other age on these
+ * dashboards; `clinicDate` formats anything older (formatDateTime.ts).
+ */
+export function describeAge(iso: string, nowMs: number, clinicDate: (iso: string) => string): string {
+  const at = ms(iso);
+  if (at === null) return "";
+  const minutes = Math.floor((nowMs - at) / 60_000);
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return minutes === 1 ? "1 minute ago" : `${minutes} minutes ago`;
+  const dayOf = (t: number) => Math.floor((t + CLINIC_OFFSET_MS) / 86_400_000);
+  const days = dayOf(nowMs) - dayOf(at);
+  if (days <= 0) {
+    const hours = Math.floor(minutes / 60);
+    return hours === 1 ? "1 hour ago" : `${hours} hours ago`;
+  }
+  if (days === 1) return "Yesterday";
+  if (days < 7) return `${days} days ago`;
+  return clinicDate(iso);
+}
+
+/**
+ * The people a notice names, as sent by the admin form: ids only, checked
+ * for shape and de-duplicated. Who they are (and so which dashboards read
+ * it) is resolved by the save route from their profiles, never taken from
+ * the browser.
+ */
+export function readRecipientIds(raw: unknown): { ok: true; ids: string[] } | { ok: false; error: string } {
+  if (!Array.isArray(raw)) return { ok: false, error: "Choose at least one person to send it to." };
+  const ids = [...new Set(raw.filter((v): v is string => typeof v === "string").map((v) => v.trim().toLowerCase()))];
+  if (ids.some((id) => !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id))) {
+    return { ok: false, error: "One of those people could not be found. Please pick them again." };
+  }
+  if (ids.length === 0) return { ok: false, error: "Choose at least one person to send it to." };
+  if (ids.length > ANNOUNCEMENT_MAX_RECIPIENTS) {
+    return {
+      ok: false,
+      error: `Send it to at most ${ANNOUNCEMENT_MAX_RECIPIENTS} people, or to a whole group instead.`,
+    };
+  }
+  return { ok: true, ids };
 }
 
 /** Drops the ones whose end has passed since the page rendered. */
@@ -317,6 +462,11 @@ export type AnnouncementInput = {
   durationMinutes?: unknown;
   dismissible?: unknown;
   autoOpen?: unknown;
+  /** True also draws it as the banner on the dashboard's home. */
+  showBanner?: unknown;
+  /** "people": `audiences` is the named people's roles, which the save
+   *  route resolves from their profiles before this is called. */
+  recipientMode?: unknown;
   /** False saves a draft. */
   publish?: unknown;
 };
@@ -335,6 +485,8 @@ export type AnnouncementWrite = {
   duration_minutes: number | null;
   dismissible: boolean;
   auto_open: boolean;
+  show_banner: boolean;
+  recipient_mode: RecipientMode;
 };
 
 function readTime(raw: unknown): number | null | "bad" {
@@ -366,8 +518,15 @@ export function parseAnnouncementInput(
   const audiences = Array.isArray(input.audiences)
     ? ANNOUNCEMENT_AUDIENCES.filter((a) => (input.audiences as unknown[]).includes(a))
     : [];
+  const recipientMode: RecipientMode = input.recipientMode === "people" ? "people" : "roles";
   if (audiences.length === 0) {
-    return { ok: false, error: "Choose at least one dashboard to show it on." };
+    return {
+      ok: false,
+      error:
+        recipientMode === "people"
+          ? "Choose at least one person to send it to."
+          : "Choose at least one dashboard to show it on.",
+    };
   }
 
   const body = parseRichTextInput(input.body, {
@@ -478,6 +637,8 @@ export function parseAnnouncementInput(
       duration_minutes: endRead === null ? duration : null,
       dismissible: input.dismissible !== false,
       auto_open: input.autoOpen === true,
+      show_banner: input.showBanner === true,
+      recipient_mode: recipientMode,
     },
   };
 }

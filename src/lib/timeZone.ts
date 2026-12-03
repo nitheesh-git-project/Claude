@@ -14,3 +14,15 @@ export function isValidTimeZone(value: string): boolean {
     return false;
   }
 }
+
+/**
+ * The zone a request named, when it names a real one, else `fallback`. For
+ * the routes that store a booking's timezone: every reader already falls
+ * back to the clinic's zone on an unknown name, so a bad one was harmless to
+ * read -- but it was still stored, up to any length, as the booking's zone.
+ */
+export function requestTimeZoneOr(raw: unknown, fallback: string): string {
+  if (typeof raw !== "string") return fallback;
+  const value = raw.trim();
+  return value && value.length <= 64 && isValidTimeZone(value) ? value : fallback;
+}

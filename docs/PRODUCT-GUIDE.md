@@ -95,7 +95,7 @@ patients.
 ### Seeding the QA accounts
 
 `npm run seed:qa` (`scripts/seed-qa-accounts.mjs`) creates every account the
-manual test plan names - four admins, three patients, three therapists, two
+QA fixtures name - four admins, three patients, three therapists, two
 hospitals - with the plan's fixture password. It exists because the debug
 **Reset data** button deletes every non-admin account, which is exactly what
 it is for and which leaves the plan's §8 fixtures as a list of logins that no
@@ -254,15 +254,6 @@ minutes re-proving cases the change could not have touched. Two gears:
   a file it does not name, and the only one whose known environment-specific
   failures are worth reading in full. Running it more often than this is how
   a red run becomes routine, and a suite nobody reads catches nothing.
-
-The manual plan under `docs/qa/` follows the same split: edit
-`docs/qa/src/*.md`, and leave its PDF, DOCX and HTML alone. Those are built by
-`python3 scripts/build-test-plan.py` **on request** - before handing the
-document to a tester, or when somebody asks - and in a commit of their own.
-They are four large binaries, so rebuilding them for a two-line Markdown edit
-writes megabytes of unreviewable diff per change, and it drags the QA audit
-report's binaries along with it although its source did not change. The source
-is allowed to lead them.
 
 **Updating the suite belongs in the change itself.** A fix that alters what a
 person sees, a rule, a route or a row writes or amends its spec in the same
@@ -589,7 +580,7 @@ scope wherever it sits in the menu.
 | **People** | Patients · Therapists · Hospitals · Requests (Data requests, Abandoned checkouts, Declined) | Who is this person, their whole history, and who asked for something or left half-way. |
 | **Money** | Overview (Where it went, By treatment & therapist) · Pay therapists · Patients owe · Payments & refunds (Payments, Refunds) · Costs & offers · For your accountant (Business health, Your numbers) | Overview opens on one sentence and a bar of where every rupee of net revenue went (therapists, partners, payment fees, running costs, kept), each part tappable for what it means, above the same figures as before. |
 | **Prices & areas** | Conditions & prices · Home-visit areas · Other countries | What we sell, at what price, where. |
-| **Settings** | Your website (Brand & contact, Public site, Cookie consent) · How the clinic runs (Booking rules, Offers & discounts, Programmes & home visits, Clinical questions, Health Profile layout, Announcements) · Who gets in (User access, Sign-in & security) · Technical (System health, Emails, WhatsApp, Advanced, Developer messages) · History (All activity, Signed in as, Archive & clear) | How the product behaves, and the record of who did what. Everything here is Master Admin only; History keeps the `logs` scope. |
+| **Settings** | Your website (Brand & contact, Public site, Cookie consent) · How the clinic runs (Booking rules, Offers & discounts, Programmes & home visits, Clinical questions, Health Profile layout, Notifications) · Who gets in (User access, Sign-in & security) · Technical (System health, Emails, WhatsApp, Advanced, Developer messages) · History (All activity, Signed in as, Archive & clear) | How the product behaves, and the record of who did what. Everything here is Master Admin only; History keeps the `logs` scope. |
 
 Three admin records have a route of their own as well as a place on that
 grid - `/admin/dashboard/patients/[id]`, `/therapists/[id]` and
@@ -865,6 +856,31 @@ and books with a separate patient account. This is enforced server-side too:
 `/api/appointments/create`, which is where the wizard's booking row is
 written.
 
+**Overview's next step.** The patient's Overview opens with **Your next
+step**: the single most urgent thing waiting on them (a call starting, a
+session to pay for, a payment the clinic could not find, a plan to answer,
+the get-ready list, the health profile, programme sessions to book, or a
+first booking), in a sentence with one button that goes to where it is done.
+Nothing waiting means no card. After a pay-later "I've paid", the total shows
+*Checking the ₹X you told us about - usually within 1 working day* until the
+clinic confirms. On a hospital referral whose registration link is out, the
+partner's card says how long ago it was sent; after 3 days unused it joins
+the admin's Needs you as **Referral links not used**, beside the Copy link
+button that sends it again.
+
+**Changing a booking.** A patient moves a video session themselves, once,
+up to 24 hours before (`/api/appointments/reschedule`; the cut-off is
+Settings -> Booking rules). While that move is still open, *Cancel Session*
+asks "Would you rather move it?" first, because a move keeps the booking and
+the payment. A home visit is moved by the clinic, so its card offers **Ask
+for a new time** instead: the patient picks up to three times and a note
+(`/api/appointments/home-visit-time-request`), the visit keeps its time, and
+the admin sees it under Needs you -> *Home visits asking for a new time*.
+Moving the visit clears the request; if none of the times can work, the
+admin replies from the session drawer
+(`/api/admin/home-visit-time-request/reply`) and the patient reads the reply
+on the card. Detail: `docs/rules/booking.md`, `docs/rules/home-visit.md`.
+
 **Payments.** The wizard's review step posts to `/api/appointments/create`,
 which writes the pre-payment appointment row server-side - concern,
 duration, lead time and therapist preference all re-derived from the
@@ -944,32 +960,39 @@ payment, package or cash behind them.
 Nothing there is repaired automatically - each finding is either a data
 problem or someone working outside the normal flow, and both want a person.
 
-### Announcements and the notebook
+### Notifications and the notebook
 
 Two things sit on every patient, therapist and hospital dashboard, whatever
 screen the person is on.
 
-**Announcements.** An admin posts one on **Settings → Announcements**: a
-title, which dashboards see it (tick Patients, Therapists, Hospitals), an
-optional wide banner picture (6 : 1, cropped to shape in the form) and an
-optional pop-up picture (4 : 3), formatted text for the pop-up -- the same
-editor as a therapist's bio, plus **tables** -- an optional button with a
-destination per dashboard (a real screen of that dashboard, or an https
-link), and how long it stays: 24 hours, 3 days, 7 days, a number of hours or
-days, or until a date and time; it can start now or be scheduled. Two
-switches decide behaviour: *People can close this banner*, and *Open the
-pop-up once by itself*. A live preview shows the banner, the one-line strip
-and the real pop-up before anything is published.
+**Notifications (the bell).** An admin sends one on **Settings → How the
+clinic runs → Notifications**: a title, **who gets it** -- whole groups
+(tick Patients, Therapists, Hospitals) or **specific people**, found by name
+or ID (needs People access as well) -- **how it arrives** (*Pop-up, then the
+bell*, or *The bell only*), formatted text -- the same editor as a
+therapist's bio, plus **tables** -- an optional pop-up picture (4 : 3), an
+optional button with a destination per dashboard (a real screen of that
+dashboard, or an https link), whether people can dismiss it (untick to
+**pin** it), and how long it stays: 24 hours, 3 days, 7 days, a number of
+hours or days, or until a date and time; it can start now or be scheduled.
+Tick *Also show as a banner on Home* to add a wide banner picture (6 : 1) on
+the dashboard's home. A live preview shows the bell row, the banner and the
+real pop-up before anything is sent, and each row in the list shows how
+many people saw the pop-up, read it and dismissed it.
 
-On the dashboard's home it is a banner above the page, aligned with the
-content; on every other screen it is one line, so it never pushes a booking
-down the page. Several live at once share one slot and slide (swipe, dots,
-arrows, a pause button); an admin orders them with the arrows in the list.
-Tapping one blurs the page and opens the pop-up. It leaves by itself when
-its time ends, or at once with **End now**; an ended one can be reused with
-**Use again**. Rules: `src/lib/announcements.ts`; tables `announcements`,
-`announcement_receipts`; routes `/api/admin/announcements` (+ `/end`,
-`/delete`, `/reorder`, `/upload-image`) and `/api/announcements/receipt`.
+On the dashboard the bell sits in the phone's top bar, and beside Refresh on
+wider screens, with an orange count of what is unread. It opens a list:
+who it was for ("Only you", "Everyone", "All patients"), when, the title,
+two lines of the message, its button or *Read more*, and a dismiss cross --
+or a lock for a pinned one. *Mark all read* clears the count. A pop-up opens
+once by itself on the first screen the person opens and, closed, waits under
+the bell. Banners on Home share one slot and slide (swipe, dots, arrows, a
+pause button); an admin orders them with the arrows in the list. Everything
+leaves by itself when its time ends, or at once with **End now**; an ended
+one can be reused with **Use again**. Rules: `src/lib/announcements.ts`;
+tables `announcements`, `announcement_receipts`, `announcement_recipients`;
+routes `/api/admin/announcements` (+ `/end`, `/delete`, `/reorder`,
+`/upload-image`, `/people`) and `/api/announcements/receipt`.
 
 **The notebook.** A small notebook floats at the bottom right of each
 dashboard. Tapping it opens it like a real diary -- the cover turns, or
@@ -1253,6 +1276,15 @@ Approve recommendations before the patient sees them**, on by default; with
 it off a submission publishes on save, as it did before. An admin writing a
 recommendation on a therapist's behalf publishes directly - they are the
 approver, so their own queue would decide nothing.
+
+**Fast-tracking.** A second switch under it, **Publish the ones that need no
+decision** (off by default), lets a recommendation skip the queue when a
+person would have nothing to decide: the programme is unchanged on the price
+list and the patient has no sessions or visits left unused. It is recorded as
+an automatic approval on the plan's review history, with the rule as the
+reason; anything the rule cannot confirm still waits for an admin. The
+therapist's confirmation says whether the recommendation went to the patient
+or to the clinic.
 
 Once a patient has **bought** a plan, that thread is closed. A later
 recommendation opens a new one marked as superseding it, because editing a
@@ -3244,8 +3276,7 @@ src/lib/supabase/        client / server / admin / public clients, proxy
 src/proxy.ts             Auth proxy; matches the four dashboard route trees
 supabase/schema.sql      Full database schema, RLS policies, views, triggers
 scripts/                 One-off tooling (Google refresh-token helper,
-                         build-test-plan.py, which builds the manual QA plan,
-                         and seed-qa-accounts.mjs, which recreates its
+                         seed-qa-accounts.mjs, which recreates the QA
                          fixture accounts after a data reset)
 e2e/                     The Playwright suite. e2e/README.md is its
                          inventory - all 61 spec files, what each covers,
@@ -3261,9 +3292,6 @@ docs/                    MONEY-MODEL.md (the money vocabulary),
                          DATA-POLICY.md (migrations, backup, retention,
                          deletion), and audit/ (what the audit found and
                          what was done about each item)
-docs/qa/                 The manual E2E test plan: Markdown sources under
-                         src/ - the only thing to edit - plus a PDF, DOCX
-                         and HTML rebuilt on request rather than per change
 public/                  Static assets
 public/photos/           The public pages' photography (licence-free stock)
 ```

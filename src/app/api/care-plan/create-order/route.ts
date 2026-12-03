@@ -5,6 +5,8 @@ import { createRazorpayClient } from "@/lib/razorpayClient";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseJsonBody } from "@/lib/parseJsonBody";
+import { firstNonTextField, UNREADABLE_REQUEST_ERROR } from "@/lib/requestFields";
+import { isUuid } from "@/lib/uuid";
 import { pricingForRequest } from "@/lib/countryPricingServer";
 import { HOME_VISIT_OUTSIDE_INDIA_ERROR } from "@/lib/countryPricing";
 import {
@@ -69,6 +71,17 @@ export async function POST(request: NextRequest) {
     promoCode?: string | null;
   }>(request);
   if (parseError) return parseError;
+  // Text where text is read, and ids shaped like ids: a number reached
+  // `.trim()`, and a malformed id made the read fail, each answering 500.
+  if (firstNonTextField(body, ["carePlanVersionId", "addressId", "promoCode"])) {
+    return NextResponse.json({ error: UNREADABLE_REQUEST_ERROR }, { status: 400 });
+  }
+  if (typeof body.carePlanVersionId === "string" && body.carePlanVersionId.trim() && !isUuid(body.carePlanVersionId.trim())) {
+    return NextResponse.json({ error: "That carePlanVersionId isn't a valid id." }, { status: 400 });
+  }
+  if (typeof body.addressId === "string" && body.addressId.trim() && !isUuid(body.addressId.trim())) {
+    return NextResponse.json({ error: "That addressId isn't a valid id." }, { status: 400 });
+  }
 
   const carePlanVersionId = body.carePlanVersionId?.trim();
   if (!carePlanVersionId) {

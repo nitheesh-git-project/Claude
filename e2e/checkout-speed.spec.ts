@@ -17,7 +17,8 @@ import { adminClient, BASE, clinicSlot, cookieHeaderFor, openTherapistHour, prof
  * not meet the last run's session.
  */
 async function openSlot(admin: ReturnType<typeof adminClient>) {
-  const slotTime = clinicSlot(3 + Math.floor(Math.random() * 25), 7 + Math.floor(Math.random() * 14));
+  // Inside the patient booking window (booking_horizon_days, default 15).
+  const slotTime = clinicSlot(3 + Math.floor(Math.random() * 11), 7 + Math.floor(Math.random() * 14));
   const therapistId = await profileIdFor(admin, QA_EMAILS.therapistA);
   const close = await openTherapistHour(admin, therapistId, slotTime);
   return { slotTime, close };

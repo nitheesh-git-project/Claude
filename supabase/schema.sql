@@ -10254,8 +10254,10 @@ begin
     whatsapp_consents,
     -- Who closed or has seen which announcement, and everybody's private
     -- notebook (both at the end of this file). The announcements themselves
-    -- are the admin's own writing, like the FAQs, and stay.
+    -- are the admin's own writing, like the FAQs, and stay. Who a notice
+    -- was sent to by name goes with the accounts it names.
     announcement_receipts,
+    announcement_recipients,
     notebook_pages,
     -- The mirror of Razorpay's refunds (end of this file).
     razorpay_refunds,
@@ -21861,3 +21863,444 @@ begin
   end loop;
 end $$;
 
+
+-- ---------------------------------------------------------------------------
+-- Notifications: the bell on every dashboard, built on announcements.
+--
+-- An announcement now also lives in a notification inbox (the bell) on the
+-- patient, therapist and hospital dashboards. Nothing about "live" changes --
+-- it is still worked out from starts_at / ends_at -- and the existing
+-- `auto_open` is the delivery choice: on, it pops up once and then waits
+-- under the bell; off, it goes straight under the bell. Three additions:
+--
+-- 1. **Who: a whole role, or named people.** `recipient_mode = 'people'`
+--    sends it to the rows in `announcement_recipients` only. `audiences`
+--    still holds their roles (derived by the save route from their profiles,
+--    never sent by the browser), so which dashboard reads it is unchanged.
+--    A people-mode notice must never reach anyone else: the dashboard read
+--    filters on the recipient rows, and the select policy below says the
+--    same thing, so the two cannot disagree.
+-- 2. **Read.** `announcement_receipts.read_at`, so the bell can count what is
+--    new. Opening one, the pop-up being shown, and dismissing all read it.
+-- 3. **The Home banner is opt-in** (`show_banner`, off by default). The bell
+--    replaced the one-line strip on every other screen; the picture banner
+--    stays for campaigns that want it.
+-- ---------------------------------------------------------------------------
+alter table announcements add column if not exists show_banner boolean not null default false;
+alter table announcements add column if not exists recipient_mode text not null default 'roles';
+alter table announcements drop constraint if exists announcements_recipient_mode_check;
+alter table announcements add constraint announcements_recipient_mode_check
+  check (recipient_mode in ('roles', 'people'));
+
+alter table announcement_receipts add column if not exists read_at timestamptz;
+
+create table if not exists announcement_recipients (
+  announcement_id uuid not null references announcements(id) on delete cascade,
+  user_id uuid not null references profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (announcement_id, user_id)
+);
+
+create index if not exists announcement_recipients_user_idx
+  on announcement_recipients (user_id);
+
+alter table announcement_recipients enable row level security;
+
+drop policy if exists "announcement_recipients_select_admin" on announcement_recipients;
+create policy "announcement_recipients_select_admin" on announcement_recipients
+  for select using (is_admin());
+
+drop policy if exists "announcement_recipients_select_own" on announcement_recipients;
+create policy "announcement_recipients_select_own" on announcement_recipients
+  for select using (user_id = (select auth.uid()));
+
+revoke insert, update, delete on announcement_recipients from anon, authenticated;
+
+-- The audience policy again, under its own name, now knowing about named
+-- people: a role-wide notice is for that role, a people notice is for the
+-- people on it and for nobody else of that role.
+drop policy if exists "announcements_select_live_audience" on announcements;
+create policy "announcements_select_live_audience" on announcements
+  for select using (
+    published_at is not null
+    and starts_at <= now()
+    and ends_at > now()
+    and exists (
+      select 1 from profiles p
+      where p.id = (select auth.uid())
+        and p.role = any (announcements.audiences)
+    )
+    and (
+      recipient_mode = 'roles'
+      or exists (
+        select 1 from announcement_recipients r
+        where r.announcement_id = announcements.id
+          and r.user_id = (select auth.uid())
+      )
+    )
+  );
+
+-- Reach on the admin's list: how many people saw the pop-up, read it, and
+-- dismissed it. Counted here rather than by reading every receipt into the
+-- route, which would grow with people x notices. Invoker rights (not a
+-- security definer): called with the service role it counts everything, and
+-- anyone else would only ever count their own receipts. Revoked from the
+-- three client roles anyway -- it is an admin figure.
+create or replace function public.announcement_reach(p_ids uuid[])
+returns table (announcement_id uuid, seen integer, read integer, dismissed integer)
+language sql
+stable
+set search_path = public
+as $$
+  select r.announcement_id,
+         count(r.popup_seen_at)::integer,
+         count(coalesce(r.read_at, r.popup_seen_at, r.dismissed_at))::integer,
+         count(r.dismissed_at)::integer
+    from announcement_receipts r
+   where r.announcement_id = any (p_ids)
+   group by r.announcement_id;
+$$;
+revoke all on function public.announcement_reach(uuid[]) from public;
+revoke all on function public.announcement_reach(uuid[]) from anon;
+revoke all on function public.announcement_reach(uuid[]) from authenticated;
+grant execute on function public.announcement_reach(uuid[]) to service_role;
+
+-- ---------------------------------------------------------------------------
+-- A home visit's "Ask for a new time" (src/lib/homeVisitTimeRequest.ts).
+--
+-- A patient cannot move a home visit themselves (the clinic plans the
+-- therapist's travel), so the card used to say "message us" and stop. Now
+-- they send one to three preferred times and a note; the visit appears in
+-- the admin's queue ("Home visits asking for a new time") until somebody
+-- either moves it or replies.
+--
+-- Held on the appointment, not in a table of its own: there is at most one
+-- open request per visit, it is written only by the service role through
+-- /api/appointments/home-visit-time-request and
+-- /api/admin/home-visit-time-request/reply (authenticated has no UPDATE on
+-- appointments), and its history is the activity log both routes write.
+--
+-- Moving the visit answers the request, whichever route moves it -- the
+-- admin's booking editor, a reassignment, the no-therapist rescue -- so the
+-- trigger below clears it on any change of slot_time rather than trusting
+-- every route to remember. A reply is the other answer: it closes the
+-- request with a sentence the patient reads (ten characters at least, the
+-- same floor as every decision here that takes something away).
+-- ---------------------------------------------------------------------------
+alter table appointments add column if not exists home_visit_time_request_slots timestamptz[];
+alter table appointments add column if not exists home_visit_time_request_note text;
+alter table appointments add column if not exists home_visit_time_requested_at timestamptz;
+alter table appointments add column if not exists home_visit_time_request_reply text;
+alter table appointments add column if not exists home_visit_time_request_replied_at timestamptz;
+
+alter table appointments drop constraint if exists appointments_home_visit_time_request_shape;
+alter table appointments add constraint appointments_home_visit_time_request_shape
+  check (
+    (home_visit_time_request_slots is null and home_visit_time_requested_at is null)
+    or (
+      home_visit_time_request_slots is not null
+      and home_visit_time_requested_at is not null
+      and cardinality(home_visit_time_request_slots) between 1 and 3
+    )
+  );
+alter table appointments drop constraint if exists appointments_home_visit_time_request_note_len;
+alter table appointments add constraint appointments_home_visit_time_request_note_len
+  check (home_visit_time_request_note is null or char_length(home_visit_time_request_note) <= 500);
+alter table appointments drop constraint if exists appointments_home_visit_time_request_reply_len;
+alter table appointments add constraint appointments_home_visit_time_request_reply_len
+  check (
+    home_visit_time_request_reply is null
+    or char_length(btrim(home_visit_time_request_reply)) between 10 and 500
+  );
+
+create or replace function public.clear_home_visit_time_request_on_move()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if new.slot_time is distinct from old.slot_time then
+    new.home_visit_time_request_slots := null;
+    new.home_visit_time_request_note := null;
+    new.home_visit_time_requested_at := null;
+    new.home_visit_time_request_reply := null;
+    new.home_visit_time_request_replied_at := null;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_clear_home_visit_time_request_on_move on appointments;
+create trigger trg_clear_home_visit_time_request_on_move
+  before update of slot_time on appointments
+  for each row execute function public.clear_home_visit_time_request_on_move();
+
+-- ---------------------------------------------------------------------------
+-- When a hospital referral's registration link was sent
+-- (src/lib/referralReminder.ts).
+--
+-- After the clinic sends the link (status -> invite_sent) the next move is
+-- the patient's, and nothing said how long they had been sitting on it: the
+-- partner saw "Registration link sent" forever and the clinic had no queue
+-- for links nobody used. invite_sent_at is that moment. The hospital reads
+-- the age on its referral card; after the reminder threshold the referral
+-- joins the admin's Needs you ("Referral links not used") beside the Copy
+-- link button that sends it again.
+--
+-- Stamped by trigger, not by the route, so it holds whichever path sets the
+-- status (claim_therapist_referral_slot today). A converted -> invite_sent
+-- rollback (register-via-referral undoing a failed signup) is the same link,
+-- so it keeps its original stamp. Referrals sent before this column existed
+-- stay null: their age is unknown, and the readers say so rather than
+-- inventing one.
+-- ---------------------------------------------------------------------------
+alter table patient_referrals add column if not exists invite_sent_at timestamptz;
+
+create or replace function public.stamp_referral_invite_sent_at()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if new.status = 'invite_sent'
+     and old.status is distinct from 'invite_sent'
+     and old.status is distinct from 'converted' then
+    new.invite_sent_at := now();
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_stamp_referral_invite_sent_at on patient_referrals;
+create trigger trg_stamp_referral_invite_sent_at
+  before update of status on patient_referrals
+  for each row execute function public.stamp_referral_invite_sent_at();
+
+-- ---------------------------------------------------------------------------
+-- Fast-tracking a recommendation that needs no decision
+-- (src/lib/carePlanFastTrack.ts).
+--
+-- With care_plan_requires_approval on, every therapist recommendation waits
+-- in Programmes -> Recommendations, including the ones nobody would turn
+-- down -- and the patient waits with it, right after a session. A therapist
+-- cannot set a price (the programme carries it), so what a review actually
+-- catches is two things: a programme that changed since it was written (the
+-- drift check approve_care_plan's caller already runs) and a patient who
+-- still has sessions unused (the commonest reason a plan is turned down).
+--
+-- care_plan_fast_track_enabled (default OFF -- the owner opts in) publishes
+-- a therapist's recommendation at submission when neither applies. It is
+-- still a review, and still evidence: fast_track_care_plan() is
+-- approve_care_plan() with no reviewer and automatic = true on the
+-- append-only care_plan_reviews row, in one transaction, with the rule that
+-- passed it written as the reason. Anything the rule cannot vouch for --
+-- including an unreadable setting or balance -- stays in the queue.
+-- ---------------------------------------------------------------------------
+alter table site_settings add column if not exists care_plan_fast_track_enabled boolean not null default false;
+
+alter table care_plan_reviews add column if not exists automatic boolean not null default false;
+-- An automatic decision is an approval, made by no person, with its rule
+-- recorded; a person's decision always names who made it at the time.
+alter table care_plan_reviews drop constraint if exists care_plan_reviews_automatic_shape;
+alter table care_plan_reviews add constraint care_plan_reviews_automatic_shape
+  check (
+    not automatic
+    or (decision = 'approved' and reviewer_id is null and char_length(btrim(coalesce(reason, ''))) >= 10)
+  );
+
+create or replace function public.fast_track_care_plan(
+  p_care_plan_id uuid,
+  p_expiry_days integer,
+  p_reason text
+) returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_status text;
+  v_version_id uuid;
+  v_expires timestamptz;
+begin
+  if char_length(btrim(coalesce(p_reason, ''))) < 10 then
+    return 'reason_required';
+  end if;
+
+  select status, current_version_id into v_status, v_version_id
+  from care_plans
+  where id = p_care_plan_id
+  for update;
+
+  if not found then
+    return 'not_found';
+  end if;
+  if v_status <> 'pending_review' then
+    return 'not_pending';
+  end if;
+
+  if v_version_id is not null then
+    select expires_at into v_expires
+    from care_plan_versions
+    where id = v_version_id
+    for update;
+
+    if v_expires is null then
+      update care_plan_versions
+         set expires_at = now() + make_interval(days => greatest(p_expiry_days, 1))
+       where id = v_version_id;
+    elsif v_expires <= now() then
+      return 'window_passed';
+    end if;
+  end if;
+
+  update care_plans
+     set status = 'active',
+         reviewed_by = null,
+         reviewed_at = now(),
+         updated_at = now()
+   where id = p_care_plan_id;
+
+  insert into care_plan_reviews (care_plan_id, version_id, reviewer_id, decision, reason, automatic)
+  values (p_care_plan_id, v_version_id, null, 'approved', btrim(p_reason), true);
+
+  return 'approved';
+end;
+$$;
+
+revoke all on function public.fast_track_care_plan(uuid, integer, text) from public;
+revoke all on function public.fast_track_care_plan(uuid, integer, text) from anon;
+revoke all on function public.fast_track_care_plan(uuid, integer, text) from authenticated;
+grant execute on function public.fast_track_care_plan(uuid, integer, text) to service_role;
+
+
+-- ---------------------------------------------------------------------------
+-- Signup metadata is bounded before it becomes a profile.
+--
+-- raw_user_meta_data is whatever the caller sent. The signup forms keep a
+-- name short, but a direct call to the auth API (the publishable key is
+-- public) stored a 5,000-character name and a 500-character phone on a new
+-- profile, and every queue and card that prints a name printed all of it.
+-- The trigger now trims and caps them to the same limits a profile edit
+-- enforces (profileChangeValidation.ts: name 100, credentials 300; phone 30
+-- like every other phone column), and keeps credentials for therapists only,
+-- as it already did for specialization. Nothing else changes: the role is
+-- still patient or therapist only, and every signup still starts unapproved.
+-- Newest declaration wins -- edit this one, not the ones above.
+-- ---------------------------------------------------------------------------
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer set search_path = public
+as $$
+declare
+  v_referred_by uuid;
+  v_role text;
+  v_years integer;
+begin
+  -- Unchanged: raw_user_meta_data is fully client-controlled, so it must
+  -- never be trusted to grant 'admin' or 'hospital'. 'therapist' is the only
+  -- self-serve role beyond the 'patient' default, and both start unapproved.
+  v_role := case
+    when new.raw_user_meta_data->>'role' = 'therapist' then 'therapist'
+    else 'patient'
+  end;
+
+  if new.raw_user_meta_data->>'referral_code' is not null then
+    select id into v_referred_by from public.profiles
+      where referral_code = new.raw_user_meta_data->>'referral_code'
+      and role = 'hospital';
+  end if;
+
+  -- A whole number in range, or nothing. `::integer` on "6.5" or "six" raises
+  -- and would take the whole signup down, so the shape is tested first --
+  -- a malformed figure must cost the figure, never the account.
+  if v_role = 'therapist'
+     and coalesce(new.raw_user_meta_data->>'years_experience', '') ~ '^[0-9]{1,3}$'
+  then
+    v_years := (new.raw_user_meta_data->>'years_experience')::integer;
+    if v_years > 60 then
+      v_years := null;
+    end if;
+  else
+    v_years := null;
+  end if;
+
+  insert into public.profiles (
+    id, role, full_name, email, phone, credentials, specialization,
+    years_experience, approved, referred_by_hospital_id
+  )
+  values (
+    new.id,
+    v_role,
+    -- Bounded here, because signup metadata is whatever the caller sent:
+    -- the forms cap these, a direct call to the auth API does not.
+    left(btrim(coalesce(new.raw_user_meta_data->>'full_name', '')), 100),
+    new.email,
+    left(nullif(btrim(coalesce(new.raw_user_meta_data->>'phone', '')), ''), 30),
+    case
+      when v_role = 'therapist'
+        then left(nullif(btrim(coalesce(new.raw_user_meta_data->>'credentials', '')), ''), 300)
+      else null
+    end,
+    -- Only a therapist has one; a patient signup carrying this key is
+    -- ignored rather than written, so the column cannot be used as free
+    -- storage on an account it means nothing for. Capped to match
+    -- MAX_SPECIALTY_LENGTH, since every public profile prints it.
+    case
+      when v_role = 'therapist'
+        then left(nullif(btrim(coalesce(new.raw_user_meta_data->>'specialization', '')), ''), 80)
+      else null
+    end,
+    v_years,
+    false,
+    v_referred_by
+  );
+  return new;
+end;
+$$;
+
+
+revoke all on function public.handle_new_user() from public;
+revoke all on function public.handle_new_user() from anon;
+revoke all on function public.handle_new_user() from authenticated;
+
+-- ---------------------------------------------------------------------------
+-- How far ahead a patient may book or move a session (owner's decision,
+-- Dec 2026): booking_horizon_days, default 15, 1-365, Settings -> Booking
+-- rules. Booking used to have no forward limit at all, so a session could be
+-- booked or moved to 2099. Applies to a patient's online and home-visit
+-- booking, their own move and a home visit's new-time request; the admin's
+-- own bookings and programme credits (which have their own expiry) are not
+-- bound by it. Read through site_settings' existing policies.
+-- ---------------------------------------------------------------------------
+alter table site_settings add column if not exists booking_horizon_days integer not null default 15
+  check (booking_horizon_days between 1 and 365);
+
+-- ---------------------------------------------------------------------------
+-- A patient keeps at most five saved addresses (owner's decision, Dec 2026).
+-- There was no limit; edge-case testing saved 25 for one patient. A trigger,
+-- not only the route: patients may insert their own rows directly
+-- (patient_addresses_insert_own), and every route writes with the service
+-- role, so only a trigger binds both. The per-patient advisory lock makes two
+-- inserts fired together count each other. /api/patient/addresses/save checks
+-- first for a friendly answer and maps this one's message if it races.
+-- ---------------------------------------------------------------------------
+create or replace function public.patient_addresses_enforce_limit()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $$
+begin
+  perform pg_advisory_xact_lock(hashtext('patient_addresses:' || new.patient_id::text));
+  if (select count(*) from public.patient_addresses where patient_id = new.patient_id) >= 5 then
+    raise exception 'patient_addresses_limit: a patient keeps at most 5 saved addresses'
+      using errcode = 'P0001';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_patient_addresses_enforce_limit on patient_addresses;
+create trigger trg_patient_addresses_enforce_limit
+  before insert on patient_addresses
+  for each row execute function public.patient_addresses_enforce_limit();

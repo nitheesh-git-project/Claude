@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdminScope } from "@/lib/supabase/requireAdmin";
 import { parseJsonBody } from "@/lib/parseJsonBody";
+import { firstNonTextField, UNREADABLE_REQUEST_ERROR } from "@/lib/requestFields";
+import { isUuid } from "@/lib/uuid";
 import { recordAdminActivity } from "@/lib/adminActivityLog";
 import {
   approveCarePlan,
@@ -33,6 +35,14 @@ export async function POST(request: NextRequest) {
     reason?: string;
   }>(request);
   if (parseError) return parseError;
+  // Text where text is read, and ids shaped like ids: a number reached
+  // `.trim()`, and a malformed id made the read fail, each answering 500.
+  if (firstNonTextField(body, ["carePlanId", "decision", "reason"])) {
+    return NextResponse.json({ error: UNREADABLE_REQUEST_ERROR }, { status: 400 });
+  }
+  if (typeof body.carePlanId === "string" && body.carePlanId.trim() && !isUuid(body.carePlanId.trim())) {
+    return NextResponse.json({ error: "That carePlanId isn't a valid id." }, { status: 400 });
+  }
 
   const carePlanId = body.carePlanId?.trim();
   const decision = body.decision;

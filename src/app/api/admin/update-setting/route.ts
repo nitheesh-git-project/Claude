@@ -37,6 +37,7 @@ const ALLOWED_COLUMNS = new Set([
   "contact_masking_enabled",
   "risk_signals_enabled",
   "care_plan_requires_approval",
+  "care_plan_fast_track_enabled",
   "first_session_offer_enabled",
   "first_session_offer_type",
   "first_session_offer_value",
@@ -129,6 +130,7 @@ const ALLOWED_COLUMNS = new Set([
   "patient_cancel_cutoff_minutes",
   // How close to an online session a patient may still move it themselves.
   "patient_reschedule_cutoff_hours",
+  "booking_horizon_days",
   // Under this many hours with nobody assigned: refund or a new time.
   "unassigned_rescue_hours",
   // Drives the automatic payment-fee cost line on the Money screens.
@@ -235,6 +237,7 @@ export async function POST(request: NextRequest) {
       key === "promo_codes_enabled" ||
       key === "invite_rewards_enabled" ||
       key === "care_plan_requires_approval" ||
+      key === "care_plan_fast_track_enabled" ||
       key === "google_meet_enabled" ||
       key === "package_therapist_lock_enabled" ||
       key === "home_visit_enabled" ||
@@ -398,6 +401,14 @@ export async function POST(request: NextRequest) {
     if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > 1440) {
       return NextResponse.json(
         { error: "Choose a whole number of minutes from 0 to 1440." },
+        { status: 400 }
+      );
+    }
+  }
+  if (key === "booking_horizon_days") {
+    if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > 365) {
+      return NextResponse.json(
+        { error: "Choose a whole number of days from 1 to 365." },
         { status: 400 }
       );
     }
@@ -856,10 +867,13 @@ export async function POST(request: NextRequest) {
     key === "online_booking_lead_time_hours" ||
     key === "online_cancellation_refund_hours" ||
     key === "payment_tries_before_access" ||
-    key === "promo_codes_enabled"
+    key === "promo_codes_enabled" ||
+    key === "booking_horizon_days"
   ) {
     revalidatePath("/book");
   }
+  // The home-visit booking page reads the booking window too.
+  if (key === "booking_horizon_days") revalidatePath("/book-home-visit");
 
   // /home-visit is ISR-cached the same way /book is, and both the master
   // switch and the hero copy change what it renders -- including whether it

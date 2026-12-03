@@ -35,6 +35,32 @@ export const DECLARABLE_METHODS = SETTLEMENT_METHODS.filter(
   (m) => m !== "online"
 ) as readonly Exclude<SettlementMethod, "online">[];
 
+/**
+ * Has the money on this payment actually reached the clinic?
+ *
+ * `status = 'confirmed'` alone does not say so. An online row is written
+ * `confirmed` when the patient taps **Pay now** -- the table's CHECK refuses a
+ * pending online row, because the gateway is the confirmation -- and only
+ * gains its `razorpay_payment_id` when `record_payment_capture` lands. A sheet
+ * the patient closed without paying leaves that row behind for ever, and every
+ * reader that took "confirmed" to mean "received" printed it as a receipt the
+ * patient never paid and counted it in Money in. Every reader of received
+ * money asks this instead (or, in a query, `RECEIVED_SETTLEMENT_OR`).
+ */
+export function isReceivedSettlement(p: {
+  status: string;
+  method?: string | null;
+  razorpay_payment_id?: string | null;
+}): boolean {
+  if (p.status !== "confirmed") return false;
+  if (p.method === "online") return !!p.razorpay_payment_id;
+  return true;
+}
+
+/** `isReceivedSettlement` as a PostgREST `.or()` filter, beside
+ *  `.eq("status", "confirmed")`. */
+export const RECEIVED_SETTLEMENT_OR = "method.neq.online,razorpay_payment_id.not.is.null";
+
 export function isSettlementMethod(value: unknown): value is SettlementMethod {
   return typeof value === "string" && (SETTLEMENT_METHODS as readonly string[]).includes(value);
 }

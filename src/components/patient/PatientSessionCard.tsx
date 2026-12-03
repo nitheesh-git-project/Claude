@@ -5,6 +5,9 @@ import Link from "next/link";
 import PayNowButton from "@/components/PayNowButton";
 import { canResumeInWizard, resumeCheckoutHref } from "@/lib/resumeCheckout";
 import CancelSessionButton from "@/components/CancelSessionButton";
+import PatientMoveOrCancel from "@/components/patient/PatientMoveOrCancel";
+import HomeVisitTimeRequestPanel from "@/components/patient/HomeVisitTimeRequestPanel";
+import { homeVisitTimeRequestBlock } from "@/lib/homeVisitTimeRequest";
 import SessionFeedbackForm from "@/components/SessionFeedbackForm";
 import ProgrammeIdChip from "@/components/dashboard/ProgrammeIdChip";
 import PackageChip from "@/components/packages/PackageChip";
@@ -86,6 +89,34 @@ export function renderPatientSessionCard(
     const paymentView = patientPaymentView(actionRow, data.nowMs, data.unassignedRescueHours);
     const joinHeld = joinHeldForPayment(actionRow);
     const isHomeVisit = visit?.visit_mode === "home_visit";
+    // Whether the patient may move this session themselves
+    // (patientReschedule.ts), judged on the page's request clock; the route
+    // re-checks on the debug-aware one. Null means movable.
+    const moveBlock = patientRescheduleBlock({
+      status: a.status,
+      visitMode: visit?.visit_mode ?? null,
+      slotTime: a.slot_time,
+      nowMs: data.nowMs,
+      cutoffHours: adminSettings.patientRescheduleCutoffHours,
+      rescheduleCount: a.patient_reschedule_count ?? 0,
+      noShow: a.no_show,
+    });
+    const cancelProps = {
+      appointmentId: a.id,
+      paid: a.payment_status === "paid",
+      slotTime: a.slot_time,
+      refundWindowHours: isHomeVisit
+        ? adminSettings.homeVisitCancellationRefundHours
+        : adminSettings.onlineCancellationRefundHours,
+      payLater: a.payment_terms === "pay_later",
+      viaProgramme: Boolean(a.package_purchase_id || visit?.home_visit_purchase_id),
+      refundablePaise:
+        a.payment_status === "paid"
+          ? Math.max(0, (a.amount_paid_paise ?? 0) - (a.refund_amount_paise ?? 0))
+          : 0,
+      cutoffMinutes: isHomeVisit ? null : adminSettings.patientCancelCutoffMinutes,
+      serverNowMs: data.nowMs,
+    };
     return (
       <div className="p-4 rounded-xl border border-slate-200 text-sm space-y-3">
         {visit?.visit_mode === "home_visit" && (
@@ -350,6 +381,7 @@ export function renderPatientSessionCard(
                   isHomeVisit ? adminSettings.homeVisitLeadTimeHours : adminSettings.onlineBookingLeadTimeHours
                 }
                 visitMode={isHomeVisit ? "home_visit" : "online"}
+                horizonDays={adminSettings.bookingHorizonDays}
                 rescue
               />
               <CancelSessionButton
@@ -425,21 +457,43 @@ export function renderPatientSessionCard(
               sessions only (patientReschedule.ts). Judged on the page's
               request clock; the route re-checks on the debug-aware one. */}
           {rescue === "none" && (() => {
-            const block = patientRescheduleBlock({
-              status: a.status,
-              visitMode: visit?.visit_mode ?? null,
-              slotTime: a.slot_time,
-              nowMs: data.nowMs,
-              cutoffHours: adminSettings.patientRescheduleCutoffHours,
-              rescheduleCount: a.patient_reschedule_count ?? 0,
-              noShow: a.no_show,
-            });
+            const block = moveBlock;
             if (!block) {
+              // Movable: Reschedule and Cancel together, so Cancel can offer
+              // "Move it instead" first (PatientMoveOrCancel).
               return (
-                <RescheduleSessionButton
+                <PatientMoveOrCancel
+                  reschedule={{
+                    appointmentId: a.id,
+                    categoryId: a.category_id,
+                    leadTimeHours: adminSettings.onlineBookingLeadTimeHours,
+                    horizonDays: adminSettings.bookingHorizonDays,
+                  }}
+                  cancel={cancelProps}
+                  cutoffHours={adminSettings.patientRescheduleCutoffHours}
+                />
+              );
+            }
+            // A home visit is moved by the clinic, so the patient asks for a
+            // new time instead (homeVisitTimeRequest.ts) -- never a bare
+            // "message us".
+            if (isHomeVisit) {
+              return (
+                <HomeVisitTimeRequestPanel
                   appointmentId={a.id}
                   categoryId={a.category_id}
-                  leadTimeHours={adminSettings.onlineBookingLeadTimeHours}
+                  leadTimeHours={adminSettings.homeVisitLeadTimeHours}
+                  horizonDays={adminSettings.bookingHorizonDays}
+                  request={a.home_visit_time_request ?? null}
+                  canAsk={
+                    homeVisitTimeRequestBlock({
+                      status: a.status,
+                      visitMode: visit?.visit_mode ?? null,
+                      slotTime: a.slot_time,
+                      nowMs: data.nowMs,
+                      noShow: a.no_show,
+                    }) === null
+                  }
                 />
               );
             }
@@ -453,28 +507,8 @@ export function renderPatientSessionCard(
               </p>
             ) : null;
           })()}
-          {rescue === "none" && (a.status === "requested" || a.status === "confirmed") && (
-            <CancelSessionButton
-              appointmentId={a.id}
-              paid={a.payment_status === "paid"}
-              slotTime={a.slot_time}
-              refundWindowHours={
-                visit?.visit_mode === "home_visit"
-                  ? adminSettings.homeVisitCancellationRefundHours
-                  : adminSettings.onlineCancellationRefundHours
-              }
-              payLater={a.payment_terms === "pay_later"}
-              viaProgramme={Boolean(a.package_purchase_id || visit?.home_visit_purchase_id)}
-              refundablePaise={
-                a.payment_status === "paid"
-                  ? Math.max(0, (a.amount_paid_paise ?? 0) - (a.refund_amount_paise ?? 0))
-                  : 0
-              }
-              cutoffMinutes={
-                visit?.visit_mode === "home_visit" ? null : adminSettings.patientCancelCutoffMinutes
-              }
-              serverNowMs={data.nowMs}
-            />
+          {rescue === "none" && moveBlock !== null && (a.status === "requested" || a.status === "confirmed") && (
+            <CancelSessionButton {...cancelProps} />
           )}
         </div>
         {/* What the therapist told them about this session -- never the

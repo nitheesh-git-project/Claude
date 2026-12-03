@@ -146,6 +146,11 @@ export const SETTING_MESSAGES: Record<string, SettingMessage> = {
     describe: (v) =>
       `Patients can now move an online session themselves up to ${plural(v, "hour", "hours")} before it starts, once per booking.`,
   },
+  booking_horizon_days: {
+    kind: "number",
+    describe: (v) =>
+      `Patients can now book or move a session up to ${plural(v, "day", "days")} ahead.`,
+  },
   unassigned_rescue_hours: {
     kind: "number",
     describe: (v) =>
@@ -196,6 +201,11 @@ export const SETTING_MESSAGES: Record<string, SettingMessage> = {
     kind: "boolean",
     on: "Recommendations now wait for your approval before the patient sees them.",
     off: "Recommendations now reach the patient as soon as a therapist writes one.",
+  },
+  care_plan_fast_track_enabled: {
+    kind: "boolean",
+    on: "Recommendations that need no decision now reach the patient straight away; the rest still wait for you.",
+    off: "Every recommendation now waits for your approval again.",
   },
   care_plan_default_expiry_days: {
     kind: "number",

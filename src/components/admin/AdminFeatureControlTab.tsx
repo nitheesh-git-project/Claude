@@ -442,6 +442,17 @@ export default function AdminFeatureControlTab({
       />
 
       <NumberSetting
+        settingKey="booking_horizon_days"
+        title="Booking window"
+        help="How far ahead a patient can book a session, move one, or ask for a new home-visit time. For example, 15 means a patient booking today can choose any open hour up to 15 days from today; later days are greyed out and the server refuses them. Your own bookings from the admin dashboard, and sessions booked against a programme, are not limited by this."
+        unit="days"
+        label="Days ahead a patient can book or move a session"
+        min={1}
+        max={365}
+        initial={settings.bookingHorizonDays}
+      />
+
+      <NumberSetting
         settingKey="unassigned_rescue_hours"
         title="No physiotherapist yet: refund or new time"
         help="When a booked session still has no physiotherapist with less than this many hours to go, the patient is offered a full refund or a new time on their session card. Neither counts against them: the refund window and the one-move limit do not apply, because the clinic missed its side. Both choices email the patient and the clinic. Once the time passes with nobody assigned, the session moves out of Sessions with no therapist into Missed: no therapist was assigned."

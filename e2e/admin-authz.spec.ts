@@ -38,6 +38,8 @@ const GET_ONLY = new Set([
   "/api/admin/cookie-consents",
   "/api/admin/data-requests",
   "/api/admin/session-ratings",
+  // The notification form's people search (requireAdminScope("people")).
+  "/api/admin/announcements/people",
 ]);
 
 // Routes that answer 404 rather than 401/403 to an unauthorised caller, on
