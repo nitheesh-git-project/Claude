@@ -4,6 +4,7 @@ import { useRef, useState, useTransition } from "react";
 import { useRouter } from "@/lib/useRouter";
 import { formatRupees } from "@/lib/formatMoney";
 import { useToast } from "@/lib/toast";
+import { GOODWILL_REASON_MAX_LENGTH } from "@/lib/discounts";
 
 const MIN_REASON_LENGTH = 10;
 
@@ -164,6 +165,7 @@ export default function GoodwillDiscountForm({
         id={`goodwill-reason-${appointmentId}`}
         rows={2}
         value={reason}
+        maxLength={GOODWILL_REASON_MAX_LENGTH}
         onChange={(e) => setReason(e.target.value)}
         placeholder="e.g. their first session was cut short by a connection problem"
         className="mt-1 w-full rounded-lg border border-slate-300 p-2 text-xs"
