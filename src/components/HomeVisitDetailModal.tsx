@@ -1,5 +1,6 @@
 "use client";
 
+import { lockPageScroll } from "@/lib/pageScrollLock";
 import { useCallback, useEffect, useRef, useState } from "react";
 import PopupLoading from "@/components/system/PopupLoading";
 import { formatClinicDate, formatClinicDateTime } from "@/lib/formatDateTime";
@@ -111,12 +112,11 @@ export default function HomeVisitDetailModal({
     };
     document.addEventListener("keydown", onKey);
 
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const unlockPageScroll = lockPageScroll();
 
     return () => {
       document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prevOverflow;
+      unlockPageScroll();
       lastFocused.current?.focus?.();
     };
   }, [close]);

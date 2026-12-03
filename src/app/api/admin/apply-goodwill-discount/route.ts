@@ -4,6 +4,7 @@ import { formatRupees } from "@/lib/formatMoney";
 import { releasePromoCode } from "@/lib/promoCodesServer";
 import {
   applyGoodwillDiscount,
+  decideGoodwillOnPrepaid,
   describeDiscount,
   GOODWILL_REASON_MAX_LENGTH,
   type DiscountSource,
@@ -204,6 +205,25 @@ export async function POST(request: NextRequest) {
     payLaterDue = decision.amountDuePaise;
   }
 
+  // On a booking paid for at checkout, a second goodwill must take off more
+  // than the goodwill already there (as it must on terms, above).
+  if (!onPayLater) {
+    const decision = decideGoodwillOnPrepaid({
+      currentSource: (appointment.discount_source ?? null) as string | null,
+      currentDiscountPaise: (appointment.discount_paise as number | null) ?? null,
+      newDiscountPaise: outcome.discountPaise,
+    });
+    if (!decision.ok) {
+      return NextResponse.json(
+        {
+          error: `This booking already has ₹${formatRupees(decision.currentDiscountPaise)} of goodwill taken off. A second goodwill can only take off more than that - enter an amount above ₹${formatRupees(decision.currentDiscountPaise)}.`,
+          code: "goodwill_not_higher",
+        },
+        { status: 409 }
+      );
+    }
+  }
+
   let claimQuery = admin
     .from("appointments")
     .update({
@@ -223,17 +243,30 @@ export async function POST(request: NextRequest) {
   if (onPayLater && appointment.amount_due_paise !== null && appointment.amount_due_paise !== undefined) {
     claimQuery = claimQuery.eq("amount_due_paise", appointment.amount_due_paise);
   }
+  // The same for a booking paid at checkout: the decision compared against
+  // the discount as read, so a goodwill (or a code) landing in between makes
+  // this one lose cleanly instead of overwriting a larger figure. This is the
+  // column's own value -- not null, default 0 -- so it is always comparable.
+  if (!onPayLater) {
+    claimQuery = claimQuery.eq("discount_paise", (appointment.discount_paise as number | null) ?? 0);
+  }
   const { data: claimed, error } = await claimQuery.select("id").maybeSingle();
 
   if (error) {
     return serverError("admin/apply-goodwill-discount", error);
   }
   if (!claimed) {
+    // Which of the two it was decides what the admin should do next.
+    let paidNow = false;
+    if (!onPayLater) {
+      const { data: again } = await admin.from("appointments").select("payment_status").eq("id", appointmentId).maybeSingle();
+      paidNow = again?.payment_status === "paid";
+    }
     return NextResponse.json(
       {
-        error: onPayLater
-          ? "This booking changed a moment ago. Reload it and try again."
-          : "This session was paid for a moment ago. Refund it instead.",
+        error: paidNow
+          ? "This session was paid for a moment ago. Refund it instead."
+          : "This booking changed a moment ago. Reload it and try again.",
       },
       { status: 409 }
     );

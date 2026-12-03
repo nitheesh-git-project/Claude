@@ -447,6 +447,25 @@ Dates in the clinic's zone, voice, no browser default ever speaking to a person,
   It takes an `active` flag because `Modal.tsx` stays mounted and toggles
   `open` -- a hook that locked body scroll while closed is the bug that flag
   exists to prevent.
+- **Anything that covers the page stops it scrolling through
+  `lockPageScroll` / `useScrollLock`** (`src/lib/pageScrollLock.ts`), never
+  `document.body.style.overflow = "hidden"` by hand. The hand-rolled copy
+  restored what *it* saw, so two overlays closed in the other order left the
+  page locked; one shared counter releases only when the last holder lets go.
+  A **phone menu** (public hamburger, dashboard sheet, admin menu) also passes
+  `guardTouch: true`: `overflow: hidden` on the body alone does not stop a
+  finger scrolling the page behind on a phone, so a swipe is cancelled unless
+  it lands on something that can still scroll that way (the menu's own list).
+  A dialog does **not** take the guard -- a slider or drawing surface inside
+  it is moved by touchmove. A menu panel is `overflow-y-auto
+  overscroll-contain` and bounded (`max-h-[calc(100dvh-...)]`), so a long list
+  scrolls itself. The public menu also closes on Escape, on a tap on its
+  backdrop, on a route change and when the screen grows to desktop width, so
+  the page is never left frozen behind a menu nobody can see.
+  `e2e/phone-menu-scroll.spec.ts` drives real touch events through CDP at two
+  phone heights on every menu; it runs in Chromium and **cannot stand in for
+  iOS Safari**, where this bug class is worst -- check a phone menu on a real
+  iPhone before calling it done.
 - **A dialog's open/close effect never depends on something that changes
   per keystroke.** The effect that records the opener, moves focus in and
   restores it on cleanup must run once per open: key it on a handler rebuilt

@@ -176,7 +176,7 @@ Hospital (B2B) referrals and tenant isolation
 | `hospital.referral-revenue` A referred patient's paid session accrues the hospital's revenue share and the figure matches the admin's | covered | no | browser | `hospital-referral-revenue.spec.ts` | - |
 | `hospital.org-isolation` A second partner hospital cannot read, enumerate, withdraw or see on its screen another partner's referral; the owning hospital can | covered | yes | browser | `hospital-isolation.spec.ts` | - |
 
-Specs owned (3): `hospital-isolation.spec.ts` (browser/api/db, desktop, local), `hospital-referral-revenue.spec.ts` (browser/api/db, desktop, mocked), `hospital-referrals.spec.ts` (browser/api/db, desktop, local)
+Specs owned (4): `hospital-isolation.spec.ts` (browser/api/db, desktop, local), `hospital-referral-revenue.spec.ts` (browser/api/db, desktop, mocked), `hospital-referrals.spec.ts` (browser/api/db, desktop, local), `phone-menu-scroll.spec.ts` (browser, desktop, local)
 
 ## platform
 
@@ -184,7 +184,7 @@ The public site and shared UI: navigation, splash, catalog, form controls, mobil
 
 | Flow | Status | Req. | Level(s) | Specs / scripts | Limitation |
 | --- | --- | --- | --- | --- | --- |
-| `platform.public-navigation` The public pages' section rail, scroll arrow, and a tap acknowledged on real navigation | covered | yes | browser | `section-nav.spec.ts`, `navigation-feedback.spec.ts`, `health-profile-showcase.spec.ts`, `treatment-goals.spec.ts` | - |
+| `platform.public-navigation` The public pages' section rail, scroll arrow, and a tap acknowledged on real navigation | covered | yes | browser | `section-nav.spec.ts`, `phone-menu-scroll.spec.ts`, `navigation-feedback.spec.ts`, `health-profile-showcase.spec.ts`, `treatment-goals.spec.ts` | - |
 | `platform.splash` The brand splash's cold-open, reload and long-absence rules and its admin settings | covered | yes | browser | `splash-screen.spec.ts` | - |
 | `platform.public-hydration` The public pages and /book hydrate without a server/client mismatch | covered | no | browser | `public-hydration.spec.ts` | Run against next dev, which reports hydration mismatches in full; the browser is en-GB, reduced-motion and on a simulated clock, the three conditions the known mismatches needed. A mismatch that needs some other browser difference is not provoked. |
 | `platform.catalog` The public catalog's dialogs and covers render the same on card, dialog and booking screen | covered | yes | browser | `catalog-detail.spec.ts`, `catalog-cover-image.spec.ts` | - |
@@ -227,7 +227,7 @@ Storage-layer and destructive checks: SQL check files, authorization and concurr
 | `integrity.health-profile-edge-cases` The health profile flow at its edges: clinical routes answer a malformed id or a wrong-type field with 400, and a session note's answers and free text are bounded so an oversized note saves nothing | covered | yes | api | `health-profile-edge-cases.spec.ts` | - |
 | `integrity.care-plan-edge-cases` Care plans and programmes at their edges: the suggestion, review, checkout, credit and suggested-session routes answer a malformed id or a wrong-type field with 400, never 500 | covered | yes | api | `care-plan-edge-cases.spec.ts` | - |
 | `integrity.money-referral-edge-cases` Money and hospital referrals at their edges: payout, pay-later, revenue-share and referral routes answer a malformed id or a wrong-type field with 400, a revenue share refuses true and anything but 0-100, an unknown therapist or referral is a 404, and a malformed invite token is refused plainly | covered | yes | api | `money-referral-edge-cases.spec.ts` | - |
-| `integrity.bell-goodwill-edge-cases` The notification bell and the goodwill adjustment at their edges: goodwill refuses wrong-type fields, a malformed id, an amount of true and an over-long reason and keeps its guards; a notice reaches only the people it is for and a draft reaches nobody; hostile links are dropped before storage; a notice's picture must be a picture by its bytes | covered | yes | api | `bell-goodwill-edge-cases.spec.ts` | - |
+| `integrity.bell-goodwill-edge-cases` The notification bell and the goodwill adjustment at their edges: goodwill refuses wrong-type fields, a malformed id, an amount of true and an over-long reason and keeps its guards; a notice reaches only the people it is for and a draft reaches nobody; hostile links are dropped before storage; a notice's picture must be a picture by its bytes, and a second goodwill on a prepaid booking must take off more | covered | yes | api | `bell-goodwill-edge-cases.spec.ts` | - |
 
 Specs owned (11): `account-rules.spec.ts` (api/db, desktop, local), `admin-debug-reset.spec.ts` (api/db, desktop, local), `admin-degraded-schema.spec.ts` (browser/api/db, desktop, local, destructive), `bell-goodwill-edge-cases.spec.ts` (api/db, desktop, local), `care-plan-edge-cases.spec.ts` (api, desktop, local), `concurrency.spec.ts` (api/db, desktop, mocked), `getting-in-edge-cases.spec.ts` (browser/api/db, desktop, local), `health-profile-edge-cases.spec.ts` (api/db, desktop, local), `home-visit-edge-cases.spec.ts` (api/db, desktop, local), `money-referral-edge-cases.spec.ts` (api/db, desktop, local), `video-session-edge-cases.spec.ts` (browser/api/db, desktop, local)
 
