@@ -146,6 +146,11 @@ export const SETTING_MESSAGES: Record<string, SettingMessage> = {
     describe: (v) =>
       `Patients can now move an online session themselves up to ${plural(v, "hour", "hours")} before it starts, once per booking.`,
   },
+  booking_horizon_days: {
+    kind: "number",
+    describe: (v) =>
+      `Patients can now book or move a session up to ${plural(v, "day", "days")} ahead.`,
+  },
   unassigned_rescue_hours: {
     kind: "number",
     describe: (v) =>

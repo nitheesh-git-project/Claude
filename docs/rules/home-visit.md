@@ -351,3 +351,37 @@ A delivery mode rather than a parallel booking system: service areas, the travel
   Both routes write the activity log (`home_visit.time_requested`,
   `home_visit.time_request_withdrawn`, `session.reply_time_request`).
   `e2e/session-change-requests.spec.ts` SCR-004..008.
+
+- **An area's travel fee is rupees or nothing.** Both area routes read
+  `travelFeeInr` with `Number(raw)` and checked only NaN and below zero, so
+  `true` became ₹1, an array ₹0, and "Infinity" or 1e15 reached the integer
+  column as a 500. They now use `parseTravelFeeInr` (`src/lib/homeVisitAreas.ts`):
+  a number or numeric text, blank meaning ₹0, refused above what the column
+  holds. `e2e/home-visit-edge-cases.spec.ts` HV-003.
+
+- **An area's on/off is a real true or false, and an unknown area is a 404.**
+  `update-home-visit-area` set `active: Boolean(body.active)`, so the text
+  "false" switched an area on, and an id matching no area updated nothing and
+  answered "success". It now reads `optionalBoolean` (400 otherwise) and
+  answers 404 when the update touched no row. HV-004.
+
+- **A condition's price change never lands on the clinic-wide price.**
+  `set-home-visit-price` treated a `categoryId` that was not text as "no
+  condition", so `{ categoryId: 42, pricePaise }` changed the clinic-wide
+  one-visit price. A non-text or malformed `categoryId` is now a 400. HV-002.
+
+- **Cash bookings store a real timezone.** `home-visit/book-cash` and
+  `home-visit/verify` store `requestTimeZoneOr(body.timezone, clinic)`, the
+  same rule as an online booking (`booking.md`).
+
+- **A patient keeps at most five saved addresses (owner's decision, Dec
+  2026).** `MAX_SAVED_ADDRESSES` (`src/lib/savedAddresses.ts`) and
+  `trg_patient_addresses_enforce_limit` in `schema.sql` hold the same number;
+  change both together. The trigger binds every writer, including a patient
+  inserting their own row directly (`patient_addresses_insert_own`), under a
+  per-patient advisory lock so two saves fired together count each other.
+  `patient/addresses/save` checks first and answers 409 `address_limit` ("You
+  can save up to 5 addresses. Remove one to add another."), and maps the
+  trigger's message if a race reaches it. My Addresses shows that sentence in
+  place of "+ Add an address" at five. Editing a saved address is unaffected.
+  `e2e/home-visit-edge-cases.spec.ts` HV-005.

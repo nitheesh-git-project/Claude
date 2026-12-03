@@ -54,3 +54,32 @@ export function isServiceable(
 export function isValidPincodeShape(raw: string | null | undefined): boolean {
   return /^[1-9]\d{5}$/.test(normalizePincode(raw));
 }
+
+/** The largest travel fee the column can hold, in paise (Postgres integer). */
+export const MAX_TRAVEL_FEE_PAISE = 2_147_483_647;
+
+/**
+ * An area's travel fee as the admin form sends it -- rupees, as a number or
+ * the text of one -- in integer paise, or the reason it is refused.
+ *
+ * Both area routes read it with `Number(raw)` and checked only NaN and < 0, so
+ * `true` became ₹1, an array ₹0, and "Infinity" or 1e15 reached the integer
+ * column and came back as a 500. Blank still means ₹0, as the form's empty box
+ * always has.
+ */
+export function parseTravelFeeInr(raw: unknown): number | { error: string } {
+  const error = { error: "Travel Fee must be zero or a positive number of rupees." };
+  if (raw === undefined || raw === null) return 0;
+  let rupees: number;
+  if (typeof raw === "number") rupees = raw;
+  else if (typeof raw === "string") {
+    const text = raw.trim();
+    if (text === "") return 0;
+    if (!/^\d+(\.\d+)?$/.test(text)) return error;
+    rupees = Number(text);
+  } else return error;
+  if (!Number.isFinite(rupees) || rupees < 0) return error;
+  const paise = Math.round(rupees * 100);
+  if (paise > MAX_TRAVEL_FEE_PAISE) return { error: "That travel fee is too large." };
+  return paise;
+}

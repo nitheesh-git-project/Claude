@@ -45,6 +45,7 @@ import {
   type SlotOpenCheck,
 } from "@/lib/bookingSlots";
 import { useOpenSlots } from "@/lib/useOpenSlots";
+import { DEFAULT_BOOKING_HORIZON_DAYS } from "@/lib/bookingHorizon";
 import { debugNow } from "@/lib/debugNow";
 import { describeCancellationWindow } from "@/lib/cancellationWindow";
 import SpecialtyChip from "@/components/SpecialtyChip";
@@ -122,6 +123,7 @@ export default function BookingWizard({
   promoCodesEnabled = false,
   cancellationRefundHours = CANCELLATION_FULL_REFUND_HOURS,
   bookingLeadTimeHours = BOOKING_LEAD_TIME_HOURS,
+  bookingHorizonDays = DEFAULT_BOOKING_HORIZON_DAYS,
   paymentTriesBeforeAccess = DEFAULT_ADMIN_SETTINGS.paymentTriesBeforeAccess,
   defaultServiceId,
   inviteDelivery = NO_INVITE_DELIVERY,
@@ -162,6 +164,8 @@ export default function BookingWizard({
    *  refuse, at the last step of checkout. Same correction, and the same
    *  shape, as `cancellationRefundHours` above. */
   bookingLeadTimeHours?: number;
+  /** booking_horizon_days: days after this are greyed out (bookingHorizon.ts). */
+  bookingHorizonDays?: number;
   /** `site_settings.payment_tries_before_access`: unsuccessful payment tries
    *  before a new patient's locked account opens (see paymentTries.ts). */
   paymentTriesBeforeAccess?: number;
@@ -515,7 +519,8 @@ export default function BookingWizard({
   // booking route re-checks the one the patient picks.
   const { isOpen: isSlotOpen, checked: openHoursChecked, loading: openHoursLoading } = useOpenSlots(
     nowMs,
-    categoryId || null
+    categoryId || null,
+    { horizonDays: bookingHorizonDays }
   );
   // Once the open hours are known, an automatically chosen date nobody can
   // take moves to the first one somebody can, and a chosen hour that is no

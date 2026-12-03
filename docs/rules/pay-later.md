@@ -557,3 +557,9 @@ A trusted patient treated first and settling afterwards: the grant, the booking 
   `clinicPromises.ts` beside the other two (`paymentCheckWorkingDays`, a
   default until a settings column exists; callers pass it as a prop).
   `e2e/pay-later.spec.ts` (the declared-and-checking step).
+
+- **A declared or paid amount is a number or its text.** `declare-payment`
+  and `pay-later/create-order` read `amountPaise` with `Number(raw)`, so
+  `true` declared, or opened a Razorpay order for, one paisa. They now use
+  `numberFromRequest`; anything else is treated as "no figure given", which
+  for an order means the whole amount owed, as the Pay button already sends.

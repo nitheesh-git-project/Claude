@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseJsonBody } from "@/lib/parseJsonBody";
+import { ADDRESS_LIMIT_ERROR, MAX_SAVED_ADDRESSES } from "@/lib/savedAddresses";
+import { firstNonTextField, UNREADABLE_REQUEST_ERROR } from "@/lib/requestFields";
+import { isUuid } from "@/lib/uuid";
 import { isProfileActive, profileCheckUnavailable } from "@/lib/supabase/requireActiveProfile";
 import { normalizePincode, isValidPincodeShape } from "@/lib/homeVisitAreas";
 import { serverError } from "@/lib/apiError";
@@ -51,6 +54,14 @@ export async function POST(request: NextRequest) {
     isDefault?: boolean;
   }>(request);
   if (parseError) return parseError;
+  // Text where text is read, and ids shaped like ids: a number reached
+  // `.trim()`, and a malformed id made the read fail, each answering 500/503.
+  if (firstNonTextField(body, ["id", "label", "line1", "line2", "landmark", "city", "state", "pincode", "contactPhone", "accessNotes"])) {
+    return NextResponse.json({ error: UNREADABLE_REQUEST_ERROR }, { status: 400 });
+  }
+  if (typeof body.id === "string" && body.id.trim() && !isUuid(body.id.trim())) {
+    return NextResponse.json({ error: "That id isn't a valid id." }, { status: 400 });
+  }
 
   const activeStanding = await isProfileActive(user.id);
   if (activeStanding === null) return profileCheckUnavailable();
@@ -129,11 +140,27 @@ export async function POST(request: NextRequest) {
     }
     addressId = updated.id;
   } else {
+    // At most MAX_SAVED_ADDRESSES (owner's decision); the database trigger
+    // binds it too, this answers first and in words.
+    const { count, error: countError } = await admin
+      .from("patient_addresses")
+      .select("id", { count: "exact", head: true })
+      .eq("patient_id", user.id);
+    if (countError) {
+      return NextResponse.json({ error: "We couldn't check your saved addresses just now. Please try again." }, { status: 503 });
+    }
+    if ((count ?? 0) >= MAX_SAVED_ADDRESSES) {
+      return NextResponse.json({ error: ADDRESS_LIMIT_ERROR, code: "address_limit" }, { status: 409 });
+    }
     const { data: created, error } = await admin
       .from("patient_addresses")
       .insert({ patient_id: user.id, ...columns, is_default: false })
       .select("id")
       .single();
+    // Two saves fired together: the trigger counted both.
+    if (error && /patient_addresses_limit/.test(error.message ?? "")) {
+      return NextResponse.json({ error: ADDRESS_LIMIT_ERROR, code: "address_limit" }, { status: 409 });
+    }
     if (error || !created) return serverError("patient/addresses/save", error);
     addressId = created.id;
   }

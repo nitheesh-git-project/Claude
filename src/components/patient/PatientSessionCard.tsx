@@ -381,6 +381,7 @@ export function renderPatientSessionCard(
                   isHomeVisit ? adminSettings.homeVisitLeadTimeHours : adminSettings.onlineBookingLeadTimeHours
                 }
                 visitMode={isHomeVisit ? "home_visit" : "online"}
+                horizonDays={adminSettings.bookingHorizonDays}
                 rescue
               />
               <CancelSessionButton
@@ -466,6 +467,7 @@ export function renderPatientSessionCard(
                     appointmentId: a.id,
                     categoryId: a.category_id,
                     leadTimeHours: adminSettings.onlineBookingLeadTimeHours,
+                    horizonDays: adminSettings.bookingHorizonDays,
                   }}
                   cancel={cancelProps}
                   cutoffHours={adminSettings.patientRescheduleCutoffHours}
@@ -481,6 +483,7 @@ export function renderPatientSessionCard(
                   appointmentId={a.id}
                   categoryId={a.category_id}
                   leadTimeHours={adminSettings.homeVisitLeadTimeHours}
+                  horizonDays={adminSettings.bookingHorizonDays}
                   request={a.home_visit_time_request ?? null}
                   canAsk={
                     homeVisitTimeRequestBlock({

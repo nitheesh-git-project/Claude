@@ -3,6 +3,7 @@ import { payLaterDuePaise } from "@/lib/payLaterDue";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseJsonBody } from "@/lib/parseJsonBody";
+import { firstNonTextField, UNREADABLE_REQUEST_ERROR } from "@/lib/requestFields";
 import { isProfileActive, isPatientProfile, profileCheckUnavailable } from "@/lib/supabase/requireActiveProfile";
 import { resolveCheckoutQuote } from "@/lib/checkoutQuote";
 import { pricingForRequest } from "@/lib/countryPricingServer";
@@ -83,6 +84,10 @@ export async function POST(request: NextRequest) {
     promoCode?: string | null;
   }>(request);
   if (parseError) return parseError;
+  // Text where text is read: a number here reached `.trim()` and answered 500.
+  if (firstNonTextField(body, ["appointmentId", "promoCode"])) {
+    return NextResponse.json({ error: UNREADABLE_REQUEST_ERROR }, { status: 400 });
+  }
 
   const appointmentId = body.appointmentId?.trim();
   if (!appointmentId) {

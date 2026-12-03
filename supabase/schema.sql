@@ -22263,3 +22263,44 @@ $$;
 revoke all on function public.handle_new_user() from public;
 revoke all on function public.handle_new_user() from anon;
 revoke all on function public.handle_new_user() from authenticated;
+
+-- ---------------------------------------------------------------------------
+-- How far ahead a patient may book or move a session (owner's decision,
+-- Dec 2026): booking_horizon_days, default 15, 1-365, Settings -> Booking
+-- rules. Booking used to have no forward limit at all, so a session could be
+-- booked or moved to 2099. Applies to a patient's online and home-visit
+-- booking, their own move and a home visit's new-time request; the admin's
+-- own bookings and programme credits (which have their own expiry) are not
+-- bound by it. Read through site_settings' existing policies.
+-- ---------------------------------------------------------------------------
+alter table site_settings add column if not exists booking_horizon_days integer not null default 15
+  check (booking_horizon_days between 1 and 365);
+
+-- ---------------------------------------------------------------------------
+-- A patient keeps at most five saved addresses (owner's decision, Dec 2026).
+-- There was no limit; edge-case testing saved 25 for one patient. A trigger,
+-- not only the route: patients may insert their own rows directly
+-- (patient_addresses_insert_own), and every route writes with the service
+-- role, so only a trigger binds both. The per-patient advisory lock makes two
+-- inserts fired together count each other. /api/patient/addresses/save checks
+-- first for a friendly answer and maps this one's message if it races.
+-- ---------------------------------------------------------------------------
+create or replace function public.patient_addresses_enforce_limit()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $$
+begin
+  perform pg_advisory_xact_lock(hashtext('patient_addresses:' || new.patient_id::text));
+  if (select count(*) from public.patient_addresses where patient_id = new.patient_id) >= 5 then
+    raise exception 'patient_addresses_limit: a patient keeps at most 5 saved addresses'
+      using errcode = 'P0001';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_patient_addresses_enforce_limit on patient_addresses;
+create trigger trg_patient_addresses_enforce_limit
+  before insert on patient_addresses
+  for each row execute function public.patient_addresses_enforce_limit();

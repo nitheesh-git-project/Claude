@@ -15,6 +15,7 @@ import {
 } from "@/lib/bookingSlots";
 import { formatHourRange } from "@/lib/therapistAvailability";
 import { useOpenSlots } from "@/lib/useOpenSlots";
+import { DEFAULT_BOOKING_HORIZON_DAYS } from "@/lib/bookingHorizon";
 import { debugNow, debugNowHeaders } from "@/lib/debugNow";
 import { formatClinicDateTime } from "@/lib/formatDateTime";
 import {
@@ -35,12 +36,15 @@ export default function HomeVisitTimeRequestPanel({
   appointmentId,
   categoryId,
   leadTimeHours,
+  horizonDays = DEFAULT_BOOKING_HORIZON_DAYS,
   request,
   canAsk,
 }: {
   appointmentId: string;
   categoryId: string | null;
   leadTimeHours: number;
+  /** booking_horizon_days: days after this are greyed out (bookingHorizon.ts). */
+  horizonDays?: number;
   request: HomeVisitTimeRequest | null;
   /** homeVisitTimeRequestBlock returned null for this visit. */
   canAsk: boolean;
@@ -58,6 +62,7 @@ export default function HomeVisitTimeRequestPanel({
   const { isOpen, checked, loading } = useOpenSlots(open ? nowMs : null, categoryId, {
     excludeAppointmentId: appointmentId,
     visitMode: "home_visit",
+    horizonDays,
   });
   useUnloadWarning(saving);
   const leadTimeMs = leadTimeMsFromHours(leadTimeHours);

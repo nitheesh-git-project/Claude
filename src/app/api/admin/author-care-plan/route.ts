@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdminScope } from "@/lib/supabase/requireAdmin";
 import { parseJsonBody } from "@/lib/parseJsonBody";
+import { firstNonTextField, UNREADABLE_REQUEST_ERROR } from "@/lib/requestFields";
+import { isUuid } from "@/lib/uuid";
 import { recordAdminActivity } from "@/lib/adminActivityLog";
 import { authorCarePlanVersion } from "@/lib/carePlanAuthoring";
 
@@ -44,6 +46,20 @@ export async function POST(request: NextRequest) {
     reason?: string;
   }>(request);
   if (parseError) return parseError;
+  // Text where text is read, and ids shaped like ids: a number reached
+  // `.trim()`, and a malformed id made the read fail, each answering 500.
+  if (firstNonTextField(body, ["patientId", "appointmentId", "categoryId", "clinicalRationale", "instructions", "reason"])) {
+    return NextResponse.json({ error: UNREADABLE_REQUEST_ERROR }, { status: 400 });
+  }
+  if (typeof body.patientId === "string" && body.patientId.trim() && !isUuid(body.patientId.trim())) {
+    return NextResponse.json({ error: "That patientId isn't a valid id." }, { status: 400 });
+  }
+  if (typeof body.appointmentId === "string" && body.appointmentId.trim() && !isUuid(body.appointmentId.trim())) {
+    return NextResponse.json({ error: "That appointmentId isn't a valid id." }, { status: 400 });
+  }
+  if (typeof body.categoryId === "string" && body.categoryId.trim() && !isUuid(body.categoryId.trim())) {
+    return NextResponse.json({ error: "That categoryId isn't a valid id." }, { status: 400 });
+  }
 
   const patientId = body.patientId?.trim();
   const appointmentId = body.appointmentId?.trim();

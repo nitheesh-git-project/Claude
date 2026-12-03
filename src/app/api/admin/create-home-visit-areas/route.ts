@@ -4,7 +4,8 @@ import { requireAdminScope } from "@/lib/supabase/requireAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { recordAdminActivity } from "@/lib/adminActivityLog";
 import { parseJsonBody } from "@/lib/parseJsonBody";
-import { normalizePincode, isValidPincodeShape } from "@/lib/homeVisitAreas";
+import { firstNonTextField, UNREADABLE_REQUEST_ERROR } from "@/lib/requestFields";
+import { normalizePincode, isValidPincodeShape, parseTravelFeeInr } from "@/lib/homeVisitAreas";
 import { serverError } from "@/lib/apiError";
 
 // Plural on purpose. A serviceable city is dozens of pincodes, and adding
@@ -31,6 +32,11 @@ export async function POST(request: NextRequest) {
     notes?: string | null;
   }>(request);
   if (parseError) return parseError;
+  // Text where text is read, and ids shaped like ids: a number reached
+  // `.trim()`, and a malformed id made the read fail, each answering 500/503.
+  if (firstNonTextField(body, ["areaName", "city", "notes"])) {
+    return NextResponse.json({ error: UNREADABLE_REQUEST_ERROR }, { status: 400 });
+  }
 
   const city = typeof body.city === "string" ? body.city.trim() : "";
   if (!city) {
@@ -45,12 +51,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Area name is too long." }, { status: 400 });
   }
 
-  const travelFee = Number(body.travelFeeInr ?? 0);
-  if (Number.isNaN(travelFee) || travelFee < 0) {
-    return NextResponse.json(
-      { error: "Travel Fee must be zero or a positive number." },
-      { status: 400 }
-    );
+  // Rupees as a number or its text, in integer paise (parseTravelFeeInr).
+  const travelFeePaise = parseTravelFeeInr(body.travelFeeInr);
+  if (typeof travelFeePaise !== "number") {
+    return NextResponse.json(travelFeePaise, { status: 400 });
   }
 
   // Accept either a real array or one pasted blob -- the admin form sends
@@ -122,7 +126,7 @@ export async function POST(request: NextRequest) {
       city,
       area_name: areaName || null,
       pincode,
-      travel_fee_paise: Math.round(travelFee * 100),
+      travel_fee_paise: travelFeePaise,
       notes: typeof body.notes === "string" ? body.notes.trim() || null : null,
     }))
   );

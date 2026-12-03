@@ -3,6 +3,8 @@ import { requireAdminScope } from "@/lib/supabase/requireAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { recordAdminActivity } from "@/lib/adminActivityLog";
 import { parseJsonBody } from "@/lib/parseJsonBody";
+import { isUuid } from "@/lib/uuid";
+import { firstNonTextField, numberFromRequest, UNREADABLE_REQUEST_ERROR } from "@/lib/requestFields";
 import { serverError } from "@/lib/apiError";
 
 export async function POST(request: NextRequest) {
@@ -16,6 +18,14 @@ export async function POST(request: NextRequest) {
     revenueSharePercent?: number;
   }>(request);
   if (parseError) return parseError;
+  // Text where text is read, and ids shaped like ids: a number reached
+  // `.trim()`, and a malformed id made the read fail, each answering 500.
+  if (firstNonTextField(body, ["therapistId"])) {
+    return NextResponse.json({ error: UNREADABLE_REQUEST_ERROR }, { status: 400 });
+  }
+  if (typeof body.therapistId === "string" && body.therapistId.trim() && !isUuid(body.therapistId.trim())) {
+    return NextResponse.json({ error: "That therapistId isn't a valid id." }, { status: 400 });
+  }
   const { therapistId, revenueSharePercent } = body;
   // Explicitly reject "" (and other non-numeric-looking input) before the
   // Number() conversion below - Number("") is 0, not NaN, so an emptied
@@ -33,8 +43,10 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const sharePercent = Number(revenueSharePercent);
-  if (Number.isNaN(sharePercent) || sharePercent < 0 || sharePercent > 100) {
+  // A number or its text, nothing else: Number(true) is 1, so `true` was
+  // stored as a 1% share.
+  const sharePercent = numberFromRequest(revenueSharePercent);
+  if (sharePercent === null || sharePercent < 0 || sharePercent > 100) {
     return NextResponse.json(
       { error: "Revenue share must be a number between 0 and 100" },
       { status: 400 }
@@ -51,14 +63,19 @@ export async function POST(request: NextRequest) {
     .eq("role", "therapist")
     .maybeSingle();
 
-  const { error } = await admin
+  const { data: updated, error } = await admin
     .from("profiles")
     .update({ revenue_share_percent: sharePercent })
     .eq("id", therapistId)
-    .eq("role", "therapist");
+    .eq("role", "therapist")
+    .select("id");
 
   if (error) {
     return serverError("admin/update-therapist-revenue-share", error);
+  }
+  // An id that is no therapist updated nothing, and used to say "success".
+  if (!updated || updated.length === 0) {
+    return NextResponse.json({ error: "That therapist couldn't be found." }, { status: 404 });
   }
 
   // Counted as a money action (see isMoneyAction): this percentage decides

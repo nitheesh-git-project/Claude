@@ -383,3 +383,24 @@ Consultation first, how a course of treatment is bought, the therapist lock, wha
   is beside the existing Copy link button. Every read of the column is
   isolated: unreadable costs the notes and the queue, never the list.
   `e2e/hospital-referrals.spec.ts` REF-006, REF-007.
+
+- **Care-plan and programme routes check ids and text before they read.**
+  Thirteen of them answered a malformed id or a wrong-type field with 500:
+  the therapist's submit and withdraw, the admin's author, edit-and-approve,
+  review, withdraw and reverse-credit, the patient's quote, order, decline
+  and suggestion answer, the therapist's withdraw-suggestion, and booking a
+  session with a programme credit. Each now checks `firstNonTextField` and
+  `isUuid` (`ops-security.md`) and answers 400; a programme booking also
+  stores a real timezone (`requestTimeZoneOr`). `e2e/care-plan-edge-cases.spec.ts`
+  CP-001. Declining a plan that is already answered, or not the patient's,
+  stays "success-shaped" with `alreadyAnswered: true` on purpose: there is
+  nothing for the patient to fix, and it reveals nothing about the plan.
+
+- **The referral pipeline checks ids before it reads.** The hospital's
+  withdraw and the admin's capacity note answered a malformed referral id
+  with 500, and the capacity note answered "success" for a referral that
+  does not exist. Both are 400 for a malformed id now, and the note is a 404
+  when no referral was updated. A registration link whose token is not a
+  uuid is refused with the same "invalid or already used" answer as an
+  unknown one, instead of "we couldn't check this invite, try again" (503).
+  `e2e/money-referral-edge-cases.spec.ts` MR-001 and MR-003.

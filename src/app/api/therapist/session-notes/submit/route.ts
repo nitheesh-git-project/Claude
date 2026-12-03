@@ -6,6 +6,8 @@ import { parseJsonBody } from "@/lib/parseJsonBody";
 import { isProfileActiveAndApproved, profileCheckUnavailable } from "@/lib/supabase/requireActiveProfile";
 import {
   SESSION_NOTE_FIELD_KEYS,
+  SESSION_NOTE_FIELD_MAX_CHARS,
+  SESSION_NOTE_FREE_TEXT_MAX_CHARS,
   isNoteEditable,
   missingRequiredNoteFields,
   type SessionNoteData,
@@ -74,7 +76,20 @@ export async function POST(request: NextRequest) {
     data[key] = value.trim();
   }
 
+  if (Object.values(data).some((value) => value.length > SESSION_NOTE_FIELD_MAX_CHARS)) {
+    return NextResponse.json(
+      { error: `Please keep each answer under ${SESSION_NOTE_FIELD_MAX_CHARS.toLocaleString("en-IN")} characters.` },
+      { status: 400 }
+    );
+  }
+
   const freeText = typeof body.freeText === "string" ? body.freeText.trim() : null;
+  if (freeText && freeText.length > SESSION_NOTE_FREE_TEXT_MAX_CHARS) {
+    return NextResponse.json(
+      { error: `Please keep the free-text note under ${SESSION_NOTE_FREE_TEXT_MAX_CHARS.toLocaleString("en-IN")} characters.` },
+      { status: 400 }
+    );
+  }
 
   const missing = missingRequiredNoteFields(data);
   if (missing.length > 0) {

@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdminScope } from "@/lib/supabase/requireAdmin";
 import { parseJsonBody } from "@/lib/parseJsonBody";
+import { firstNonTextField, UNREADABLE_REQUEST_ERROR } from "@/lib/requestFields";
+import { isUuid } from "@/lib/uuid";
 import { recordAdminActivity } from "@/lib/adminActivityLog";
 import { allocatePayLaterPayments } from "@/lib/payLaterSettlementServer";
 import { serverError } from "@/lib/apiError";
@@ -45,6 +47,14 @@ export async function POST(request: NextRequest) {
     paymentId?: string;
   }>(request);
   if (parseError) return parseError;
+  // Text where text is read, and ids shaped like ids: a number reached
+  // `.trim()`, and a malformed id made the read fail, each answering 500.
+  if (firstNonTextField(body, ["paymentId"])) {
+    return NextResponse.json({ error: UNREADABLE_REQUEST_ERROR }, { status: 400 });
+  }
+  if (typeof body.paymentId === "string" && body.paymentId.trim() && !isUuid(body.paymentId.trim())) {
+    return NextResponse.json({ error: "That paymentId isn't a valid id." }, { status: 400 });
+  }
 
   const paymentId = body.paymentId?.trim();
   if (!paymentId) {

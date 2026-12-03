@@ -2037,6 +2037,88 @@
       "integration": "local",
       "destructive": false
     },
+    "video-session-edge-cases.spec.ts": {
+      "runner": "integrity",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/ops-security.md",
+        "docs/rules/booking.md",
+        "docs/rules/roster.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "home-visit-edge-cases.spec.ts": {
+      "runner": "integrity",
+      "levels": [
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/home-visit.md",
+        "docs/rules/ops-security.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "health-profile-edge-cases.spec.ts": {
+      "runner": "integrity",
+      "levels": [
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/clinical.md",
+        "docs/rules/ops-security.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "care-plan-edge-cases.spec.ts": {
+      "runner": "integrity",
+      "levels": [
+        "api"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/programmes.md",
+        "docs/rules/ops-security.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "money-referral-edge-cases.spec.ts": {
+      "runner": "integrity",
+      "levels": [
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/money.md",
+        "docs/rules/pay-later.md",
+        "docs/rules/programmes.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
     "session-prep.spec.ts": {
       "runner": "patient",
       "levels": [
@@ -5494,6 +5576,121 @@
           ],
           "level": "api"
         }
+      ]
+    },
+    {
+      "id": "integrity.video-session-edge-cases",
+      "runner": "integrity",
+      "title": "The video session flow at its edges: booking, payment, cancel and complete routes answer wrong-type fields and malformed ids with 400, a booking stores a real timezone, no-show takes a real true or false, and cancelling a held session says why, and a patient books and moves only inside the admin-set booking window",
+      "required": true,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "video-session-edge-cases.spec.ts",
+          "tests": [
+            "VS-001",
+            "VS-002",
+            "VS-003",
+            "VS-004",
+            "VS-005",
+            "VS-006",
+            "VS-007"
+          ],
+          "level": "api"
+        }
+      ],
+      "rules": [
+        "docs/rules/ops-security.md",
+        "docs/rules/booking.md",
+        "docs/rules/roster.md"
+      ]
+    },
+    {
+      "id": "integrity.home-visit-edge-cases",
+      "runner": "integrity",
+      "title": "The home visit flow at its edges: home-visit routes answer wrong-type fields and malformed ids with 400, a condition's price change never lands on the clinic-wide price, a travel fee is rupees or nothing, and an area's on/off is a real true or false, and a patient keeps at most five saved addresses",
+      "required": true,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "home-visit-edge-cases.spec.ts",
+          "tests": [
+            "HV-001",
+            "HV-002",
+            "HV-003",
+            "HV-004",
+            "HV-005"
+          ],
+          "level": "api"
+        }
+      ],
+      "rules": [
+        "docs/rules/home-visit.md",
+        "docs/rules/ops-security.md"
+      ]
+    },
+    {
+      "id": "integrity.health-profile-edge-cases",
+      "runner": "integrity",
+      "title": "The health profile flow at its edges: clinical routes answer a malformed id or a wrong-type field with 400, and a session note's answers and free text are bounded so an oversized note saves nothing",
+      "required": true,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "health-profile-edge-cases.spec.ts",
+          "tests": [
+            "HP-001",
+            "HP-002"
+          ],
+          "level": "api"
+        }
+      ],
+      "rules": [
+        "docs/rules/clinical.md",
+        "docs/rules/ops-security.md"
+      ]
+    },
+    {
+      "id": "integrity.care-plan-edge-cases",
+      "runner": "integrity",
+      "title": "Care plans and programmes at their edges: the suggestion, review, checkout, credit and suggested-session routes answer a malformed id or a wrong-type field with 400, never 500",
+      "required": true,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "care-plan-edge-cases.spec.ts",
+          "tests": [
+            "CP-001"
+          ],
+          "level": "api"
+        }
+      ],
+      "rules": [
+        "docs/rules/programmes.md",
+        "docs/rules/ops-security.md"
+      ]
+    },
+    {
+      "id": "integrity.money-referral-edge-cases",
+      "runner": "integrity",
+      "title": "Money and hospital referrals at their edges: payout, pay-later, revenue-share and referral routes answer a malformed id or a wrong-type field with 400, a revenue share refuses true and anything but 0-100, an unknown therapist or referral is a 404, and a malformed invite token is refused plainly",
+      "required": true,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "money-referral-edge-cases.spec.ts",
+          "tests": [
+            "MR-001",
+            "MR-002",
+            "MR-003"
+          ],
+          "level": "api"
+        }
+      ],
+      "rules": [
+        "docs/rules/money.md",
+        "docs/rules/pay-later.md",
+        "docs/rules/programmes.md"
       ]
     },
     {

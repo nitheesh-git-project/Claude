@@ -626,3 +626,38 @@ Lead time, the whole-hour rule, the one month grid, the service picker, and aski
   Meet invite; the success message still waits for the invite outcome.
 - The activity log credits a clinic-made booking to the admin who made it
   (`bookedByAdminMap`), never to the patient.
+
+- **A booking stores a real timezone, or the clinic's.** The patient's create,
+  the patient's reschedule and the admin's create-booking used to store
+  whatever `timezone` the request carried, at any length. Every reader already
+  fell back to the clinic's zone on an unknown name (`formatSlotTime`, the
+  Calendar sync), so nothing displayed wrong, but the row kept the junk. They
+  now store `requestTimeZoneOr(body.timezone, fallback)`
+  (`src/lib/timeZone.ts`): a real IANA name up to 64 characters, else the
+  clinic's zone (a reschedule keeps the booking's own). The whole-hour check
+  reads the same value the row stores. `e2e/video-session-edge-cases.spec.ts`
+  VS-003.
+
+- **Cancel checks the session's state before its cut-off.** A session already
+  completed or cancelled reached the cut-off check first and was told it
+  "starts too soon to cancel online", which is true of its start time and the
+  wrong reason. `/api/appointments/cancel` now answers "Only upcoming sessions
+  can be cancelled." (400) first, the same words `cancelAppointmentAndRefund`
+  uses. VS-005.
+
+- **A patient books and moves only inside the booking window (owner's
+  decision, Dec 2026).** `site_settings.booking_horizon_days`, default 15,
+  1-365, Settings -> Booking rules -> Booking window. Counted in the clinic's
+  calendar days (`src/lib/bookingHorizon.ts`): on 3 December with 15, the last
+  day a patient can choose is 18 December. The pickers grey later days out and
+  stop paging forward (`useOpenSlots({ horizonDays })` folds it into
+  `isSlotOpen`, so `BookingCalendar` needs no extra prop), and
+  `appointments/create`, `appointments/reschedule`, `home-visit/book-cash` and
+  `home-visit-time-request` refuse a later slot with 409
+  `beyond_booking_window` and the same sentence. `home-visit/verify` does not
+  re-check it: it runs after the money is taken, and its picker already
+  enforced it. Not bound by it: the admin's own bookings
+  (`admin/create-booking`), and sessions booked against a programme credit,
+  whose own expiry governs and whose sessions normally run past two weeks.
+  Booking used to have no forward limit; edge-case testing moved a session to
+  2099. `e2e/video-session-edge-cases.spec.ts` VS-007.

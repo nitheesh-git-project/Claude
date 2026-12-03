@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAdminScope } from "@/lib/supabase/requireAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseJsonBody } from "@/lib/parseJsonBody";
+import { firstNonTextField, UNREADABLE_REQUEST_ERROR } from "@/lib/requestFields";
+import { requestTimeZoneOr } from "@/lib/timeZone";
 import { createMeetEventForConfirmedAppointment } from "@/lib/googleCalendarSync";
 import type { CalendarInviteOutcome } from "@/lib/calendarInviteOutcome";
 import { recordAdminActivity } from "@/lib/adminActivityLog";
@@ -13,6 +15,7 @@ import {
 } from "@/lib/claimTherapistSlot";
 import { checkTherapistAssignable, unassignableBody } from "@/lib/therapistAssignability";
 import {
+  CLINIC_TIMEZONE,
   leadTimeMsFromHours,
   isWholeHourSlot,
   NOT_WHOLE_HOUR_ERROR,
@@ -51,8 +54,14 @@ export async function POST(request: NextRequest) {
 
   const parsed = await parseJsonBody<Body>(request);
   if (parsed.error) return parsed.error;
+  // Text where text is read: a number here reached `.trim()` and answered 500.
+  if (firstNonTextField(parsed.data, ["patientId", "categoryId", "slotTime", "therapistId", "timezone", "notes"])) {
+    return NextResponse.json({ error: UNREADABLE_REQUEST_ERROR }, { status: 400 });
+  }
   const body = parsed.data;
 
+  // A real zone or the clinic's, decided once for the check and the rows.
+  const timezone = requestTimeZoneOr(body.timezone, CLINIC_TIMEZONE);
   const patientId = body.patientId?.trim();
   const categoryId = body.categoryId?.trim();
   const slotTime = body.slotTime?.trim();
@@ -70,7 +79,7 @@ export async function POST(request: NextRequest) {
   // Slots start on the hour, everywhere -- including the override lane. The
   // override is about the lead time, never about landing between hours.
   // Checked in the booking's own timezone, since 6 PM IST is 12:30 UTC.
-  if (!isWholeHourSlot(new Date(slotMs).toISOString(), body.timezone)) {
+  if (!isWholeHourSlot(new Date(slotMs).toISOString(), timezone)) {
     return NextResponse.json({ error: NOT_WHOLE_HOUR_ERROR }, { status: 400 });
   }
 
@@ -173,7 +182,7 @@ export async function POST(request: NextRequest) {
       category_id: categoryId,
       concern: category.title,
       slot_time: slotTime,
-      timezone: body.timezone || "Asia/Kolkata",
+      timezone: timezone,
       duration_minutes: durationMinutes,
       status: "requested",
       visit_mode: "online",
@@ -282,7 +291,7 @@ export async function POST(request: NextRequest) {
         therapistId,
         slotTime,
         durationMinutes,
-        timezone: body.timezone || "Asia/Kolkata",
+        timezone: timezone,
       })
     : Promise.resolve(null);
 

@@ -63,6 +63,7 @@ export function NumberSetting({
     | "abandoned_booking_account_days"
     | "patient_cancel_cutoff_minutes"
     | "patient_reschedule_cutoff_hours"
+    | "booking_horizon_days"
     | "unassigned_rescue_hours";
   title: string;
   help: string;

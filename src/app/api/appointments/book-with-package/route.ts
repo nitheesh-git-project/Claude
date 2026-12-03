@@ -2,8 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { DEFAULT_ADMIN_SETTINGS } from "@/lib/adminSettings";
-import { isWholeHourSlot, leadTimeMsFromHours, NOT_WHOLE_HOUR_ERROR, resolveSlotInstant } from "@/lib/bookingSlots";
+import { CLINIC_TIMEZONE, isWholeHourSlot, leadTimeMsFromHours, NOT_WHOLE_HOUR_ERROR, resolveSlotInstant } from "@/lib/bookingSlots";
 import { parseJsonBody } from "@/lib/parseJsonBody";
+import { firstNonTextField, UNREADABLE_REQUEST_ERROR } from "@/lib/requestFields";
+import { requestTimeZoneOr } from "@/lib/timeZone";
+import { isUuid } from "@/lib/uuid";
 import { isProfileActiveAndApproved, profileCheckUnavailable } from "@/lib/supabase/requireActiveProfile";
 import { bookPackageSession } from "@/lib/bookPackageSession";
 import { checkPackageSpacing, readPackageTerms } from "@/lib/packageTerms";
@@ -30,7 +33,17 @@ export async function POST(request: NextRequest) {
     notes?: string;
   }>(request);
   if (parseError) return parseError;
-  const { packagePurchaseId, slotDateTime, timezone, notes } = body;
+  // Text where text is read, and ids shaped like ids: a number reached
+  // `.trim()`, and a malformed id made the read fail, each answering 500.
+  if (firstNonTextField(body, ["packagePurchaseId", "slotDateTime", "timezone", "notes"])) {
+    return NextResponse.json({ error: UNREADABLE_REQUEST_ERROR }, { status: 400 });
+  }
+  if (typeof body.packagePurchaseId === "string" && body.packagePurchaseId.trim() && !isUuid(body.packagePurchaseId.trim())) {
+    return NextResponse.json({ error: "That packagePurchaseId isn't a valid id." }, { status: 400 });
+  }
+  const { packagePurchaseId, slotDateTime, notes } = body;
+  // A real zone or the clinic's, for the slot, the whole-hour check and the row.
+  const timezone = requestTimeZoneOr(body.timezone, CLINIC_TIMEZONE);
 
   if (!packagePurchaseId || !slotDateTime) {
     return NextResponse.json(

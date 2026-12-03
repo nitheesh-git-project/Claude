@@ -119,20 +119,22 @@ export default function BookingCalendar({
     isSlotOpen
   );
 
-  // Booking has no forward limit -- a patient may look as far ahead as they
-  // like. A bounded date picker does: walking past `maxDateKey` would show
-  // month after month with every cell disabled, which reads as broken.
+  // Forward stops at the last month with anything to choose. A bounded date
+  // picker ends at `maxDateKey`; a patient's booking picker ends at the
+  // booking window (booking_horizon_days, applied through isSlotOpen by
+  // useOpenSlots). Walking past either would show month after month with
+  // every cell disabled, which reads as broken. Where nothing bounds the
+  // picker (the roster could not be read and no window applies), every
+  // month stays reachable, as before.
   const nextMonth = new Date(view.year, view.month + 1, 1);
-  const canGoForward =
-    !bounds ||
-    !isMonthEntirelyUnbookable(
-      nextMonth.getFullYear(),
-      nextMonth.getMonth(),
-      nowMs,
-      leadTimeMs,
-      bounds,
-      isSlotOpen
-    );
+  const canGoForward = !isMonthEntirelyUnbookable(
+    nextMonth.getFullYear(),
+    nextMonth.getMonth(),
+    nowMs,
+    leadTimeMs,
+    bounds,
+    isSlotOpen
+  );
 
   return (
     <div className="relative" aria-busy={loading || undefined}>

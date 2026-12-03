@@ -3,6 +3,8 @@ import { recordUserActivity } from "@/lib/userActivityLog";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseJsonBody } from "@/lib/parseJsonBody";
+import { firstNonTextField, UNREADABLE_REQUEST_ERROR } from "@/lib/requestFields";
+import { isUuid } from "@/lib/uuid";
 import { isProfileActiveAndApproved, profileCheckUnavailable } from "@/lib/supabase/requireActiveProfile";
 import { hasStartedSessionWithPatient, isTherapistAssignedToPatient } from "@/lib/conditionAccess";
 import { parseAdminSettings, SITE_SETTINGS_SELECT } from "@/lib/adminSettings";
@@ -50,6 +52,14 @@ export async function POST(request: NextRequest) {
     findings?: unknown;
   }>(request);
   if (parseError) return parseError;
+  // Text where text is read, and ids shaped like ids: a number reached
+  // `.trim()`, and a malformed id made the read fail, each answering 500/503.
+  if (firstNonTextField(body, ["patientId"])) {
+    return NextResponse.json({ error: UNREADABLE_REQUEST_ERROR }, { status: 400 });
+  }
+  if (typeof body.patientId === "string" && body.patientId.trim() && !isUuid(body.patientId.trim())) {
+    return NextResponse.json({ error: "That patientId isn't a valid id." }, { status: 400 });
+  }
   const patientId = typeof body.patientId === "string" ? body.patientId.trim() : "";
   if (!patientId) {
     return NextResponse.json({ error: "Missing patientId" }, { status: 400 });

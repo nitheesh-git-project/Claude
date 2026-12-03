@@ -1,3 +1,4 @@
+import { DEFAULT_BOOKING_HORIZON_DAYS } from "@/lib/bookingHorizon";
 import { Suspense } from "react";
 import HomeVisitOnly, { HomeVisitUnavailable } from "@/components/pricing/HomeVisitOnly";
 import ImpersonationExitIsland from "@/components/system/ImpersonationExitIsland";
@@ -50,7 +51,7 @@ export default async function BookHomeVisitPage({
   // Google is configured (a home visit's invite is never gated by Meet).
   const inviteDelivery = await readInviteDelivery(supabase);
 
-  const [{ data: settingsRow }, { data: triesRow }, defaultServiceRead] = await Promise.all([
+  const [{ data: settingsRow }, { data: triesRow }, defaultServiceRead, { data: horizonRow }] = await Promise.all([
     supabase
       .from("site_settings")
       .select("home_visit_enabled, home_visit_lead_time_hours, home_visit_cash_enabled")
@@ -62,6 +63,9 @@ export default async function BookHomeVisitPage({
     // Conditions), in its own query so a database without the column falls
     // back to the general consultation rather than losing the page.
     supabase.from("treatment_categories").select("id").eq("active", true).eq("is_default", true).limit(1),
+    // How many days ahead a patient may book (bookingHorizon.ts), in its own
+    // query so a database without the column keeps the default.
+    supabase.from("site_settings").select("booking_horizon_days").maybeSingle(),
   ]);
   // undefined = could not be read; null = read, and none is switched on.
   const defaultServiceId: string | null | undefined = defaultServiceRead.error
@@ -129,6 +133,11 @@ export default async function BookHomeVisitPage({
             initialCategoryId={initialCategoryId}
             requestedIsProgramme={requestedIsProgramme}
             leadTimeHours={leadTimeHours}
+            horizonDays={
+              typeof horizonRow?.booking_horizon_days === "number"
+                ? horizonRow.booking_horizon_days
+                : DEFAULT_BOOKING_HORIZON_DAYS
+            }
             cashEnabled={cashEnabled}
             paymentTriesBeforeAccess={
               typeof triesRow?.payment_tries_before_access === "number"

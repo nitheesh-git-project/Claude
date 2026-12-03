@@ -11,6 +11,8 @@ import { useRouter } from "@/lib/useRouter";
 import { AnimatePresence, motion } from "motion/react";
 import {
   SESSION_NOTE_FIELDS,
+  SESSION_NOTE_FIELD_MAX_CHARS,
+  SESSION_NOTE_FREE_TEXT_MAX_CHARS,
   missingRequiredNoteFields,
   type SessionNoteData,
   type SessionNoteRow,
@@ -496,6 +498,7 @@ export default function SessionNoteDialog({
                       <textarea
                         id={`note-${field.key}`}
                         value={values[field.key]}
+                        maxLength={SESSION_NOTE_FIELD_MAX_CHARS}
                         placeholder={field.placeholder}
                         disabled={locked}
                         rows={3}
@@ -507,6 +510,7 @@ export default function SessionNoteDialog({
                         id={`note-${field.key}`}
                         type="text"
                         value={values[field.key]}
+                        maxLength={SESSION_NOTE_FIELD_MAX_CHARS}
                         placeholder={field.placeholder}
                         disabled={locked}
                         onChange={(e) => setValues((v) => ({ ...v, [field.key]: e.target.value }))}
@@ -528,6 +532,7 @@ export default function SessionNoteDialog({
               <textarea
                 id="note-free"
                 value={freeText}
+                maxLength={SESSION_NOTE_FREE_TEXT_MAX_CHARS}
                 disabled={locked}
                 rows={3}
                 onChange={(e) => setFreeText(e.target.value)}

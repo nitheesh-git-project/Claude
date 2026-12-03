@@ -544,7 +544,8 @@ async function deliverAnotherSession(): Promise<string> {
 
   // The hour is opened on the therapist's roster before booking: create
   // refuses an hour nobody can take (openHours.ts).
-  const slotTime = clinicSlot(2 + Math.floor(Math.random() * 30), 6 + Math.floor(Math.random() * 17));
+  // Inside the patient booking window (booking_horizon_days, default 15).
+  const slotTime = clinicSlot(2 + Math.floor(Math.random() * 12), 6 + Math.floor(Math.random() * 17));
   const closeHour = await openTherapistHour(db, therapistId, slotTime);
   const created = await post(
     "/api/appointments/create",

@@ -12,6 +12,8 @@ import {
   QA_EMAILS,
   BASE,
   wholeHourFromNow,
+  clinicSlot,
+  openTherapistHour,
   E2E_MARKERS,
   deleteHomeVisitFixturePurchases,
   browserCookiesFor,
@@ -186,6 +188,26 @@ test.describe("home-visit bulk scheduling limits", () => {
   });
 });
 
+/**
+ * A mid-afternoon clinic hour `daysAhead` days out, with the QA therapist's
+ * roster opened for it and the hour after (a long category runs past one
+ * hour). "72 hours from now" used to be the slot: run near midnight in India
+ * it landed on the roster's last hour, whose openness depended on which
+ * roster specs had run earlier in the same job, and the create route said
+ * 409 slot_not_open (CI patient-1of2, 23:44 IST). Returns the slot and the
+ * cleanup.
+ */
+async function openBookableSlot(daysAhead: number): Promise<{ slot: string; close: () => Promise<void> }> {
+  const admin = adminClient();
+  const therapistId = await profileIdFor(admin, QA_EMAILS.therapistA);
+  const slot = clinicSlot(daysAhead, 14);
+  const closers = [
+    await openTherapistHour(admin, therapistId, slot),
+    await openTherapistHour(admin, therapistId, clinicSlot(daysAhead, 15)),
+  ];
+  return { slot, close: async () => { for (const c of closers) await c(); } };
+}
+
 test.describe("online single-session booking (/api/appointments/create)", () => {
   // The wizard's pre-payment insert used to be a direct client-side insert
   // into appointments, validated only by the appointments_insert_own RLS
@@ -216,10 +238,11 @@ test.describe("online single-session booking (/api/appointments/create)", () => 
     // Exactly the state a patient who just signed up in the wizard is in.
     await admin.from("profiles").update({ approved: false }).eq("id", patientId);
     let createdId: string | undefined;
+    const bookable = await openBookableSlot(3);
     try {
       const res = await bookOnline(cookie, {
         categoryId: category!.id,
-        slotTime: wholeHourFromNow(72),
+        slotTime: bookable.slot,
         timezone: "Asia/Kolkata",
         notes: "e2e unapproved booking",
       });
@@ -247,6 +270,7 @@ test.describe("online single-session booking (/api/appointments/create)", () => 
     } finally {
       if (createdId) await admin.from("appointments").delete().eq("id", createdId);
       await admin.from("profiles").update({ approved: true }).eq("id", patientId);
+      await bookable.close();
     }
   });
 
@@ -294,10 +318,11 @@ test.describe("online single-session booking (/api/appointments/create)", () => 
       .single();
 
     let createdId: string | undefined;
+    const bookable = await openBookableSlot(4);
     try {
       const res = await bookOnline(cookie, {
         categoryId: category!.id,
-        slotTime: wholeHourFromNow(96),
+        slotTime: bookable.slot,
         timezone: "Asia/Kolkata",
         // None of these are fields the route reads -- an insert built from
         // the body would happily have taken them.
@@ -324,6 +349,7 @@ test.describe("online single-session booking (/api/appointments/create)", () => 
       expect(row!.visit_mode).toBe("online");
     } finally {
       if (createdId) await admin.from("appointments").delete().eq("id", createdId);
+      await bookable.close();
     }
   });
 });

@@ -30,6 +30,7 @@ import {
   type SlotOpenCheck,
 } from "@/lib/bookingSlots";
 import { useOpenSlots } from "@/lib/useOpenSlots";
+import { DEFAULT_BOOKING_HORIZON_DAYS } from "@/lib/bookingHorizon";
 import { formatSlotTime } from "@/lib/formatSlotTime";
 import { formatHourLabel } from "@/lib/therapistAvailability";
 import { debugNow } from "@/lib/debugNow";
@@ -79,6 +80,7 @@ export default function HomeVisitBookingWizard({
   initialCategoryId = "",
   requestedIsProgramme = false,
   leadTimeHours,
+  horizonDays = DEFAULT_BOOKING_HORIZON_DAYS,
   cashEnabled = false,
   paymentTriesBeforeAccess = DEFAULT_ADMIN_SETTINGS.paymentTriesBeforeAccess,
   inviteDelivery = NO_INVITE_DELIVERY,
@@ -96,6 +98,8 @@ export default function HomeVisitBookingWizard({
    *  bought here -- answered rather than swapped for one visit. */
   requestedIsProgramme?: boolean;
   leadTimeHours: number;
+  /** booking_horizon_days: days after this are greyed out (bookingHorizon.ts). */
+  horizonDays?: number;
   // site_settings.home_visit_cash_enabled. When false, the wizard never
   // offers "pay at the door" and behaves exactly as it did before this
   // option existed.
@@ -166,7 +170,7 @@ export default function HomeVisitBookingWizard({
   const { isOpen: isSlotOpen, checked: openHoursChecked, loading: openHoursLoading } = useOpenSlots(
     nowMs,
     categoryId || null,
-    { visitMode: "home_visit" }
+    { visitMode: "home_visit", horizonDays }
   );
   // Once they arrive, an automatically chosen date or hour nobody can take
   // moves to the first one somebody can; a date the visitor chose stays,

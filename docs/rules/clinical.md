@@ -2145,3 +2145,22 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
   stop at the gate. A spec that needs an un-agreed account creates one
   without the metadata, as TA-001 does.
 
+
+- **A session note is bounded: 7,500 characters an answer (owner's decision,
+  Dec 2026), 20,000 of free text.** It had no limit, so a 300,000-character answer was stored, and
+  every save of a note is also kept for good in the append-only
+  `session_note_revisions`, so an oversized note could never be taken back
+  out. `SESSION_NOTE_FIELD_MAX_CHARS` / `SESSION_NOTE_FREE_TEXT_MAX_CHARS`
+  (`src/lib/sessionNotes.ts`) are read by the route, which refuses with 400,
+  and by `SessionNoteDialog`'s `maxLength`. `e2e/health-profile-edge-cases.spec.ts`
+  HP-002.
+
+- **Clinical routes check ids and text before they read.** Reports delete,
+  assessment-run start, measurements and paediatric exams answered a
+  malformed id with 503 "try again", and the admin's Pain Map question edit
+  answered a non-text `questionText` with 500. They now check `isUuid` and
+  `firstNonTextField` (as in `ops-security.md`) and answer 400. HP-001.
+  Edge-case testing found the clinical-access rule holding everywhere it
+  was reached: an unassigned therapist, or one only on a cancelled session,
+  is refused exams, measurements, exercise plans, diary confirmation,
+  assessment runs and notes.
