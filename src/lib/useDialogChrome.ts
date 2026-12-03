@@ -1,5 +1,6 @@
 "use client";
 
+import { lockPageScroll } from "@/lib/pageScrollLock";
 import { useCallback, useEffect, useRef } from "react";
 
 /**
@@ -119,13 +120,12 @@ export function useDialogChrome({
     };
     document.addEventListener("keydown", onKey, true);
 
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const unlockPageScroll = lockPageScroll();
 
     return () => {
       cancelAnimationFrame(raf);
       document.removeEventListener("keydown", onKey, true);
-      document.body.style.overflow = prevOverflow;
+      unlockPageScroll();
       // Back to the control that opened this, so a keyboard user resumes
       // where they were rather than at the top of the page.
       lastFocused.current?.focus?.();

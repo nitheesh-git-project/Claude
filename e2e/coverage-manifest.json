@@ -1312,6 +1312,20 @@
       "integration": "local",
       "destructive": false
     },
+    "phone-menu-scroll.spec.ts": {
+      "runner": "hospital",
+      "levels": [
+        "browser"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/frontend.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
     "section-nav.spec.ts": {
       "runner": "platform",
       "levels": [
@@ -3990,6 +4004,15 @@
           "level": "browser"
         },
         {
+          "spec": "phone-menu-scroll.spec.ts",
+          "tests": [
+            "PM-001",
+            "PM-002",
+            "PM-003"
+          ],
+          "level": "browser"
+        },
+        {
           "spec": "navigation-feedback.spec.ts",
           "tests": [
             "NAV-001",
@@ -5712,7 +5735,7 @@
     {
       "id": "integrity.bell-goodwill-edge-cases",
       "runner": "integrity",
-      "title": "The notification bell and the goodwill adjustment at their edges: goodwill refuses wrong-type fields, a malformed id, an amount of true and an over-long reason and keeps its guards; a notice reaches only the people it is for and a draft reaches nobody; hostile links are dropped before storage; a notice's picture must be a picture by its bytes",
+      "title": "The notification bell and the goodwill adjustment at their edges: goodwill refuses wrong-type fields, a malformed id, an amount of true and an over-long reason and keeps its guards; a notice reaches only the people it is for and a draft reaches nobody; hostile links are dropped before storage; a notice's picture must be a picture by its bytes, and a second goodwill on a prepaid booking must take off more",
       "required": true,
       "status": "covered",
       "coverage": [
@@ -5724,7 +5747,8 @@
             "NB-003",
             "NB-004",
             "NB-005",
-            "NB-006"
+            "NB-006",
+            "NB-007"
           ],
           "level": "api"
         }

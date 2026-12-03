@@ -1,5 +1,6 @@
 "use client";
 
+import { lockPageScroll } from "@/lib/pageScrollLock";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { createClient } from "@/lib/supabase/client";
 import AvatarThumbnail from "@/components/profile/AvatarThumbnail";
@@ -462,8 +463,8 @@ export default function AdminShell({
     // back to the button that opened it, and the page under it stays put.
     if (!menuOpen) return;
     const opener = menuButtonRef.current;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    // The phone menu keeps the page behind it still, even under a swipe.
+    const unlockPageScroll = lockPageScroll({ guardTouch: true });
     menuRef.current?.querySelector<HTMLElement>("input, button")?.focus();
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") setMenuOpen(false);
@@ -471,7 +472,7 @@ export default function AdminShell({
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = previousOverflow;
+      unlockPageScroll();
       opener?.focus();
     };
   }, [menuOpen]);
@@ -808,7 +809,7 @@ export default function AdminShell({
             role="dialog"
             aria-modal="true"
             aria-label="Admin menu"
-            className="absolute inset-0 flex flex-col overflow-y-auto bg-white px-3 pb-[max(env(safe-area-inset-bottom),1rem)] pt-3 sm:inset-y-0 sm:left-0 sm:right-auto sm:w-96"
+            className="absolute inset-0 flex flex-col overflow-y-auto overscroll-contain bg-white px-3 pb-[max(env(safe-area-inset-bottom),1rem)] pt-3 sm:inset-y-0 sm:left-0 sm:right-auto sm:w-96"
           >
             <div className="mb-3 flex items-center justify-between">
               {renderBrand()}

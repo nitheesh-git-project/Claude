@@ -7,6 +7,7 @@
 import { usePricing } from "@/components/pricing/PricingProvider";
 import Link from "@/components/system/ProgressLink";
 import { useEffect, useState } from "react";
+import { useScrollLock } from "@/lib/pageScrollLock";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { useAccountDestination } from "@/lib/useAccountDestination";
@@ -61,8 +62,35 @@ export default function Navbar({
   const moreLinks = navLinks.filter((page) => !PRIMARY_KEYS.has(page.key));
   const laptopMoreLinks = navLinks.filter((page) => LAPTOP_MORE_KEYS.has(page.key));
   const pathname = usePathname();
-  const [open, setOpen] = useState(false);
+  // Open only for the page it was opened on, so a new page (a link, Back)
+  // closes it without an effect, and the lock with it.
+  const [openPath, setOpenPath] = useState<string | null>(null);
+  const open = openPath === pathname;
+  const setOpen = (value: boolean) => setOpenPath(value ? pathname : null);
   const [moreOpen, setMoreOpen] = useState(false);
+  // The phone menu holds the page still while it is open: a swipe over it, or
+  // over the dimmed page beside it, scrolls the menu if it can and nothing if
+  // it cannot -- never the home page underneath.
+  useScrollLock(open, { guardTouch: true });
+  useEffect(() => {
+    if (!open) return;
+    // The menu only exists below the laptop width (lg, 1024px). Turn a phone
+    // sideways or open the window wide with it open and it closes with the
+    // lock, instead of leaving a desktop page that cannot scroll.
+    const wide = window.matchMedia("(min-width: 1024px)");
+    const onWide = () => {
+      if (wide.matches) setOpenPath(null);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpenPath(null);
+    };
+    wide.addEventListener("change", onWide);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      wide.removeEventListener("change", onWide);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
   // Just a boolean -- every role's dashboard is now its own app shell with
   // its own profile card and Log Out control, so this nav no longer needs
   // to know WHO is logged in (name/avatar/role), only whether to hide the
@@ -356,11 +384,21 @@ export default function Navbar({
             onClick={() => setOpen(!open)}
             className="lg:hidden flex h-11 w-11 shrink-0 items-center justify-center text-slate-700 text-xl"
             aria-label="Toggle menu"
+            aria-expanded={open}
           >
             <i className={`fa-solid ${open ? "fa-xmark" : "fa-bars"}`}></i>
           </button>
         </div>
 
+        {/* The dimmed page beside the open menu: a tap closes it, and it
+            catches the swipe that used to scroll the home page. */}
+        {open && (
+          <div
+            aria-hidden="true"
+            onClick={() => setOpen(false)}
+            className={`fixed inset-x-0 bottom-0 z-[-1] bg-slate-900/40 lg:hidden ${offsetTop ? "top-[41px]" : "top-0"}`}
+          ></div>
+        )}
         <AnimatePresence>
           {open && (
             <motion.div
@@ -368,7 +406,13 @@ export default function Navbar({
               animate={{ height: "auto", opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
               transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-              className="lg:hidden overflow-hidden"
+              // Never taller than what is left of the screen under the bar
+              // (4rem), and scrolls by itself when the list is longer than a
+              // short phone: only this list moves, not the page.
+              data-menu-panel
+              className={`lg:hidden overflow-y-auto overscroll-contain ${
+                offsetTop ? "max-h-[calc(100dvh-4rem-41px)]" : "max-h-[calc(100dvh-4rem)]"
+              }`}
             >
               {/* Every row is a 44px target (the phone menu is thumb-driven)
                   and the one primary button is the mode-named Book. Get Started,

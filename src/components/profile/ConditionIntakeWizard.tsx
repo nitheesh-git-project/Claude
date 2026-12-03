@@ -1,5 +1,6 @@
 "use client";
 
+import { lockPageScroll } from "@/lib/pageScrollLock";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useStepScroll } from "@/lib/useStepScroll";
 import { useRouter } from "@/lib/useRouter";
@@ -251,11 +252,10 @@ export default function ConditionIntakeWizard({
       if (e.key === "Escape") close();
     };
     document.addEventListener("keydown", onKey);
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const unlockPageScroll = lockPageScroll();
     return () => {
       document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prevOverflow;
+      unlockPageScroll();
       lastFocused.current?.focus?.();
     };
   }, [close]);

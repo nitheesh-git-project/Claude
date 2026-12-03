@@ -1,5 +1,6 @@
 "use client";
 
+import { lockPageScroll } from "@/lib/pageScrollLock";
 import { homeExerciseInitialValue } from "@/lib/exercisePlan";
 import { fillEmptyOnly, type FinishProgress } from "@/lib/finishFromRun";
 import { revealField } from "@/lib/revealField";
@@ -200,11 +201,10 @@ export default function SessionNoteDialog({
       if (e.key === "Escape") requestCloseRef.current();
     };
     document.addEventListener("keydown", onKey);
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const unlockPageScroll = lockPageScroll();
     return () => {
       document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prevOverflow;
+      unlockPageScroll();
       lastFocused.current?.focus?.();
     };
   }, [close, inline]);

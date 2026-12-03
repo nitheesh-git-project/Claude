@@ -1,5 +1,6 @@
 "use client";
 
+import { lockPageScroll } from "@/lib/pageScrollLock";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { formatClinicDateTime } from "@/lib/formatDateTime";
 import { PROGRAMME_BOOKED_LABEL } from "@/lib/sessionRowStatus";
@@ -141,11 +142,10 @@ export default function PackageBulkScheduler({
       if (e.key === "Escape") close();
     };
     document.addEventListener("keydown", onKey);
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const unlockPageScroll = lockPageScroll();
     return () => {
       document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prevOverflow;
+      unlockPageScroll();
       lastFocused.current?.focus?.();
     };
   }, [close]);
