@@ -1,5 +1,6 @@
 "use client";
 
+import { lockPageScroll } from "@/lib/pageScrollLock";
 import { useEffect, useRef, useState, type ComponentProps, type MouseEvent, type ReactNode } from "react";
 import TutorialInfoButton from "@/components/tutorial/TutorialInfoButton";
 import { usePathname } from "next/navigation";
@@ -164,8 +165,8 @@ export default function DashboardShell({
     // back to the button that opened it, and the page under it stays put.
     if (!sheetOpen) return;
     const opener = moreButtonRef.current;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    // The phone menu keeps the page behind it still, even under a swipe.
+    const unlockPageScroll = lockPageScroll({ guardTouch: true });
     sheetRef.current?.querySelector<HTMLElement>("a, button")?.focus();
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") setSheetOpen(false);
@@ -173,7 +174,7 @@ export default function DashboardShell({
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = previousOverflow;
+      unlockPageScroll();
       opener?.focus();
     };
   }, [sheetOpen]);
@@ -551,7 +552,7 @@ export default function DashboardShell({
             role="dialog"
             aria-modal="true"
             aria-label="More"
-            className="absolute inset-x-0 bottom-0 max-h-[85vh] overflow-y-auto rounded-t-3xl bg-white px-4 pb-[max(env(safe-area-inset-bottom),1.25rem)] pt-2 shadow-2xl"
+            className="absolute inset-x-0 bottom-0 max-h-[85vh] overflow-y-auto overscroll-contain rounded-t-3xl bg-white px-4 pb-[max(env(safe-area-inset-bottom),1.25rem)] pt-2 shadow-2xl"
           >
             <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-slate-300" aria-hidden="true"></div>
             <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3">

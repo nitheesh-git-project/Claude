@@ -8,6 +8,7 @@
 //   NB-004  a notice reaches only the people it is for, and a draft reaches nobody
 //   NB-005  hostile links in a notice's text are dropped before it is stored
 //   NB-006  a notice's picture must be a picture by its bytes, not by its label
+//   NB-007  a second goodwill on a prepaid booking must take off more, and racing ones cannot lower it
 //
 // Uses the QA admin, therapist and its own fixture patients, removed after.
 // Every notice and uploaded picture it makes is deleted.
@@ -263,4 +264,35 @@ test("NB-006: a notice's picture must be a picture by its bytes, not by its labe
   const real = await upload(png, "image/png");
   expect(real.status, real.text).toBe(200);
   expect(JSON.parse(real.text).url).toMatch(/banner\.png\?v=\d+$/);
+});
+
+test("NB-007: a second goodwill on a prepaid booking must take off more, and racing ones cannot lower it", async () => {
+  const adminCookie = await cookieHeaderFor(QA_EMAILS.admin);
+  const patient = await createFixtureAccount("nb goodwill second");
+  fixtures.push(patient.id);
+  const discountOf = async (id: string) =>
+    (await db.from("appointments").select("discount_paise").eq("id", id).single()).data?.discount_paise as number;
+  const give = (id: string, amountPaise: number) =>
+    post(adminCookie, "/api/admin/apply-goodwill-discount", { appointmentId: id, amountPaise, reason: "Therapist ran late, goodwill." });
+
+  const id = await unpaidSession(patient.id);
+  expect((await give(id, 20_000)).status).toBe(200);
+  const smaller = await give(id, 5_000);
+  expect(smaller.status, smaller.text).toBe(409);
+  expect(JSON.parse(smaller.text)).toMatchObject({ code: "goodwill_not_higher" });
+  expect(JSON.parse(smaller.text).error).toContain("above ₹200");
+  expect((await give(id, 20_000)).status, "the same amount changes nothing").toBe(409);
+  expect(await discountOf(id), "the larger figure stands").toBe(20_000);
+  expect((await give(id, 30_000)).status, "a larger one is accepted").toBe(200);
+  expect(await discountOf(id)).toBe(30_000);
+
+  // Four admins at once: whoever lands, the figure can only go up, and what
+  // is stored is the largest that was accepted.
+  const race = await unpaidSession(patient.id);
+  const amounts = [20_000, 30_000, 40_000, 50_000];
+  const results = await Promise.all(amounts.map((amount) => give(race, amount)));
+  const accepted = amounts.filter((_, i) => results[i].status === 200);
+  expect(accepted.length, "at least one wins").toBeGreaterThan(0);
+  for (const r of results) expect([200, 409], r.text).toContain(r.status);
+  expect(await discountOf(race), "the stored figure is the largest accepted one").toBe(Math.max(...accepted));
 });

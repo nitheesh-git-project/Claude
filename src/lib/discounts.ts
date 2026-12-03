@@ -219,6 +219,31 @@ export function applyConfiguredAmountOff(
 }
 
 /**
+ * A second goodwill on a booking that is paid for at checkout.
+ *
+ * Goodwill replaces whatever discount the booking holds, so a second one
+ * smaller than the first quietly took money back from the patient who had
+ * already been promised the larger figure -- and two admins acting together
+ * could leave the lower one standing. On pay-later terms this was already
+ * refused (decideGoodwillOnPayLater); a prepaid booking now follows the same
+ * rule: a second goodwill has to take off MORE than the goodwill already
+ * there, and an equal one changes nothing. A booking whose discount came from
+ * something else (an offer, a code) is not touched: checkout takes the best of
+ * them at order time, so a goodwill below it does no harm.
+ */
+export function decideGoodwillOnPrepaid(args: {
+  currentSource: string | null;
+  currentDiscountPaise: number | null;
+  newDiscountPaise: number;
+}): { ok: true } | { ok: false; currentDiscountPaise: number } {
+  const current = args.currentDiscountPaise;
+  if (args.currentSource === "goodwill" && current !== null && Number.isFinite(current) && args.newDiscountPaise <= current) {
+    return { ok: false, currentDiscountPaise: current };
+  }
+  return { ok: true };
+}
+
+/**
  * An admin's own adjustment on one booking.
  *
  * Deliberately separate from the offer above rather than another `type` on
