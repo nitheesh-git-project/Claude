@@ -23,6 +23,7 @@ import { serverError } from "@/lib/apiError";
 import { recordSessionSettlement } from "@/lib/sessionSettlement";
 import { serverNowMs, serverNowOffsetMs } from "@/lib/debugClock";
 import { recordUserActivity } from "@/lib/userActivityLog";
+import { NO_SHOW_REASON_MAX, NO_SHOW_REASON_MIN } from "@/lib/noShowReason";
 
 // Marks a confirmed session as completed. Callable by the therapist who ran
 // the session, or an admin correcting the record - nobody else.
@@ -62,6 +63,7 @@ export async function POST(request: NextRequest) {
   const { data: body, error: parseError } = await parseJsonBody<{
     appointmentId?: string;
     noShow?: boolean;
+    noShowReason?: string;
   }>(request);
   if (parseError) return parseError;
   const { appointmentId } = body;
@@ -76,6 +78,24 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Say whether the patient was a no-show with true or false." }, { status: 400 });
   }
   const noShow = noShowFlag === true;
+  // A no-show is a decision about the patient's money and the clinic's
+  // record, so it carries the therapist's own words for it: that they waited
+  // and tried to reach the patient. Read once, here, so a bad one stops the
+  // request before anything is claimed (docs/rules/roster.md).
+  let noShowReason: string | null = null;
+  if (noShow) {
+    const rawReason = (body as { noShowReason?: unknown }).noShowReason;
+    noShowReason = typeof rawReason === "string" ? rawReason.trim() : "";
+    if (noShowReason.length < NO_SHOW_REASON_MIN || noShowReason.length > NO_SHOW_REASON_MAX) {
+      return NextResponse.json(
+        {
+          error: `Say briefly why this is a no-show (for example, that you waited and tried to call), ${NO_SHOW_REASON_MIN} to ${NO_SHOW_REASON_MAX} characters.`,
+          code: "no_show_reason_required",
+        },
+        { status: 400 }
+      );
+    }
+  }
 
 
   const admin = createAdminClient();
@@ -327,6 +347,7 @@ export async function POST(request: NextRequest) {
     .update({
       status: "completed",
       no_show: !!noShow,
+      no_show_reason: noShowReason,
       completed_at: new Date().toISOString(),
       // The revenue-split rates as they stand today, frozen onto the row in
       // the same write that makes them payable. Read before the claim (see
@@ -430,7 +451,7 @@ export async function POST(request: NextRequest) {
           event_type: purchaseEvent.eventType,
           actor_id: user.id,
           appointment_id: appointmentId,
-          detail: { noShow: !!noShow },
+          detail: { noShow: !!noShow, ...(noShow ? { noShowReason } : {}) },
         })
       ).then(({ error: eventError }) => {
         if (eventError) {
@@ -448,8 +469,8 @@ export async function POST(request: NextRequest) {
       actor: { id: user.id, role: "therapist" },
       appointmentId,
       therapistId: user.id,
-      note: noShow ? "marked as a no-show" : null,
-      details: { noShow: !!noShow },
+      note: noShow ? `marked as a no-show: ${noShowReason}` : null,
+      details: { noShow: !!noShow, ...(noShow ? { noShowReason } : {}) },
       dedupeKey: `completed:${appointmentId}`,
     }));
   }

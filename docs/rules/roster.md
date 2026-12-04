@@ -434,3 +434,14 @@ therapist is actually owed something.
   the patient is told. It now reads `optionalBoolean(body.noShow)` and answers
   anything else with 400; a missing flag is still an ordinary Done.
   `e2e/video-session-edge-cases.spec.ts` VS-004.
+
+- **A no-show carries the therapist's reason.** `complete-session` with
+  `noShow: true` needs `noShowReason`, 5-300 characters after trimming
+  (`src/lib/noShowReason.ts`), else 400 `no_show_reason_required` and nothing
+  changes. It is stored in `appointments.no_show_reason` and written into the
+  log line. The session still counts as delivered (paid stays paid, a
+  programme credit is used, pay-later is owed, the therapist's share is
+  payable); the patient sees "Missed session", never "Not charged". The
+  decision and what is deliberately not built (excuse, dispute, share
+  setting) are in `docs/audit/NO-SHOW-POLICY.md`.
+  `e2e/qa-session-scenarios.spec.ts` QSS-L1/L2/L4.

@@ -63,6 +63,7 @@
       "booking-rules.spec.ts": 12,
       "booking-back-button.spec.ts": 12,
       "booking-wizard-clarity.spec.ts": 4,
+      "qa-session-scenarios.spec.ts": 150,
       "catalog-cover-image.spec.ts": 18,
       "catalog-detail.spec.ts": 40,
       "public-section-visibility.spec.ts": 45,

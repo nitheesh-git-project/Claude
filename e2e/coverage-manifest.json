@@ -697,6 +697,19 @@
       "integration": "local",
       "destructive": false
     },
+    "qa-session-scenarios.spec.ts": {
+      "runner": "integrity",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
     "booking-wizard-clarity.spec.ts": {
       "runner": "patient",
       "levels": [
@@ -2350,6 +2363,40 @@
             "BWC-001",
             "BWC-002",
             "BWC-003"
+          ],
+          "level": "browser"
+        }
+      ],
+      "rules": [
+        "docs/rules/booking.md"
+      ]
+    },
+    {
+      "id": "integrity.qa-session-scenarios",
+      "runner": "integrity",
+      "title": "The online-session QA scenarios that need a browser zone, a phone, a slow or failing picker, a moved clock or the fake gateway: pickers, zones, funnel and payment, admin booking, rate limits, and the no-show reason",
+      "required": true,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "qa-session-scenarios.spec.ts",
+          "tests": [
+            "QSS-A2/A3",
+            "QSS-A7",
+            "QSS-A9",
+            "QSS-A10a",
+            "QSS-A10b",
+            "QSS-A11/K2",
+            "QSS-B1/C1/B5",
+            "QSS-B22",
+            "QSS-B23/K8",
+            "QSS-B24/B25",
+            "QSS-C2/C7",
+            "QSS-C9/C10/C11",
+            "QSS-D7",
+            "QSS-E6",
+            "QSS-K4",
+            "QSS-L1/L2/L4"
           ],
           "level": "browser"
         }

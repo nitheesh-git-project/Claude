@@ -22304,3 +22304,20 @@ drop trigger if exists trg_patient_addresses_enforce_limit on patient_addresses;
 create trigger trg_patient_addresses_enforce_limit
   before insert on patient_addresses
   for each row execute function public.patient_addresses_enforce_limit();
+
+-- ---------------------------------------------------------------------------
+-- Why a therapist marked a patient as a no-show (QA-Session-Scenarios L4).
+-- A no-show keeps the patient's session used and the therapist's share
+-- payable, so it is never recorded without the therapist's own short reason
+-- (src/lib/noShowReason.ts; the route refuses a missing or one-word answer).
+-- Null for every session that was not a no-show and for those that predate
+-- this column.
+-- ---------------------------------------------------------------------------
+alter table appointments add column if not exists no_show_reason text;
+
+do $$
+begin
+  alter table appointments add constraint appointments_no_show_reason_length
+    check (no_show_reason is null or char_length(no_show_reason) <= 300);
+exception when duplicate_object then null;
+end $$;

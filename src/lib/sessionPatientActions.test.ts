@@ -68,7 +68,7 @@ describe("patientPaymentView", () => {
   });
   it("still offers no Pay on a completed no-show, a cash home visit or a programme session", () => {
     const base = { ...unpaid, status: "completed", therapist_id: "t", slot_time: at(NOW - 2 * H) };
-    expect(patientPaymentView(row({ ...base, no_show: true }), NOW)).toMatchObject({ kind: "no_action", label: "Payment due" });
+    expect(patientPaymentView(row({ ...base, no_show: true }), NOW)).toMatchObject({ kind: "no_action", label: "Missed session" });
     expect(patientPaymentView(row({ ...base, visit_mode: "home_visit" }), NOW)).toMatchObject({ kind: "no_action", label: "Payment due" });
     expect(patientPaymentView(row({ ...base, package_purchase_id: "p" }), NOW)).toMatchObject({ kind: "no_action", label: "Payment due" });
   });
