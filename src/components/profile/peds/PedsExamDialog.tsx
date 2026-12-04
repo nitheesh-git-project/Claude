@@ -66,6 +66,7 @@ const SEGMENTS: {
 export default function PedsExamDialog({
   endpoint,
   patientId,
+  appointmentId,
   patientName,
   previous,
   onClose,
@@ -73,6 +74,8 @@ export default function PedsExamDialog({
 }: {
   endpoint: string;
   patientId: string;
+  /** The session this exam is recorded in (see PainExamDialog). */
+  appointmentId?: string | null;
   patientName?: string;
   previous: ParsedPedsAssessment | null;
   onClose: () => void;
@@ -133,7 +136,7 @@ export default function PedsExamDialog({
       const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json", ...debugNowHeaders() },
-        body: JSON.stringify({ patientId, findings: checked.findings }),
+        body: JSON.stringify({ patientId, findings: checked.findings, appointmentId: appointmentId ?? undefined }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => null);

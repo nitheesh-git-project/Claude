@@ -67,13 +67,21 @@ export async function preparePedsExam(
  *  says so, not a 500. */
 export async function insertPedsExam(
   admin: AdminClient,
-  row: { patientId: string; submittedBy: string; submittedByRole: "therapist" | "admin"; findings: PedsFindings },
+  row: {
+    patientId: string;
+    submittedBy: string;
+    submittedByRole: "therapist" | "admin";
+    findings: PedsFindings;
+    /** The person the session was for; null is the account holder. */
+    careRecipientId?: string | null;
+  },
   routeName: string
 ): Promise<NextResponse | null> {
   const { error } = await admin.from("peds_assessments").insert({
     patient_id: row.patientId,
     submitted_by: row.submittedBy,
     submitted_by_role: row.submittedByRole,
+    care_recipient_id: row.careRecipientId ?? null,
     schema_version: PEDS_EXAM_VERSION,
     findings: row.findings,
   });

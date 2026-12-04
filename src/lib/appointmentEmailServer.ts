@@ -1,5 +1,6 @@
-import { noShowPolicyShort } from "@/lib/noShowPolicy";
 import "server-only";
+import { whoIsThisForSummary } from "@/lib/careRecipient";
+import { noShowPolicyShort } from "@/lib/noShowPolicy";
 import { after } from "next/server";
 import { headers } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -143,7 +144,33 @@ export async function sendAppointmentEmailOnce(
   const { data: policyRow } = await admin.from("site_settings").select("no_show_dispute_hours").maybeSingle();
   const noShowPolicy =
     typeof policyRow?.no_show_dispute_hours === "number" ? noShowPolicyShort(policyRow.no_show_dispute_hours) : null;
+  // Who the session is for, when the booker booked for someone else (QA M14).
+  // Its own read, like the policy above: a database without the column simply
+  // sends the email as it always did.
+  let forWhom: string | null = null;
+  try {
+    const { data: who } = await admin
+      .from("appointments")
+      .select("care_recipient_id, someone_with_recipient")
+      .eq("id", appointmentId)
+      .maybeSingle();
+    if (who?.care_recipient_id) {
+      const { data: person } = await admin
+        .from("care_recipients")
+        .select("full_name, relationship")
+        .eq("id", who.care_recipient_id as string)
+        .maybeSingle();
+      forWhom = whoIsThisForSummary({
+        recipientName: person?.full_name as string | undefined,
+        relationship: person?.relationship as string | undefined,
+        someoneWithThem: (who.someone_with_recipient as boolean | null) ?? null,
+      });
+    }
+  } catch {
+    forWhom = null;
+  }
   const facts = {
+    forWhom,
     noShowPolicy,
     name,
     when,

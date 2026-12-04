@@ -2135,6 +2135,25 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
   `telehealth_consent` (when the wizard sends `telehealthConsent: true`) and
   `guardian_consent` against the new booking, best effort: a failed record is
   logged, never a failed booking. A resumed booking for a child asks again.
+- **A relative's record is not the booker's (QA M10-M13).** A booking made
+  for someone else stamps `care_recipient_id` (see `booking.md`); the
+  Pain Map, neurological and paediatric exams and the session note are
+  stamped with it when written (therapist routes from the session's
+  `appointmentId`, else the confirmed session nearest to now; admin routes only
+  when the admin names an `appointmentId`, otherwise the booker's own).
+  Every clinical read scopes through `withRecipientScope`: the recipient's
+  rows, or for the account holder only rows with no recipient, so *Done*'s
+  "an exam is required" count and the chart pages cannot mix two people's
+  findings. The booker's own RLS policies on the three exam tables require
+  `care_recipient_id is null`, which keeps a relative's findings out of the
+  patient dashboard and out of the booker's health-profile export. The
+  therapist and admin chart pages show a `RecipientRecordSwitcher`
+  (`?recipient=<id>`). **Known limits, owner sign-off needed:** a relative has
+  no condition profile of their own (intake, specialty) -- they share the
+  account's; care plans, measurements, goals and care-status events are not
+  stamped; an exam recorded from the chart page rather than a session guesses
+  the recipient from the nearest session; the admin activity timeline lists
+  both people's exams for the account.
 - **The admin's patient page shows them.** `PolicyAcceptancesCard` lists
   each agreement with its date and says whether the person has agreed to the
   current Terms; its own read, so a failure says "could not be loaded" rather

@@ -27,6 +27,16 @@ const facts: BookingFacts = {
 };
 
 describe("booking emails", () => {
+  it("say who the session is for when it was booked for someone else (QA M14), and only then", () => {
+    const forWhom = "This session is for Asha <Rao> (my mother); someone will be with them on the call.";
+    for (const make of [bookingConfirmedEmail, bookingReceivedEmail]) {
+      const withIt = make(brand, { ...facts, forWhom });
+      expect(withIt.text).toContain(forWhom);
+      expect(withIt.html).toContain("Asha &lt;Rao&gt; (my mother)");
+      expect(make(brand, facts).text).not.toContain("This session is for");
+    }
+  });
+
   it("tell a patient why pay-later was declined, keeping the date's case, and escape the reason", () => {
     const e = payLaterDeclinedEmail(brand, { ...facts, reason: "  Please settle the <two> sessions you owe first  " });
     expect(e.subject).toBe("About paying later for 24 Nov 2026, 6:00 pm IST");

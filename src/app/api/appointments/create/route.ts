@@ -8,7 +8,9 @@ import {
   profileCheckUnavailable,
 } from "@/lib/supabase/requireActiveProfile";
 import { mintAppointmentOrder } from "@/lib/appointmentOrderServer";
-import { OWN_SLOT_CONFLICT_ERROR, ownSlotConflict } from "@/lib/bookingDraft";
+import { OWN_SLOT_CONFLICT_ERROR, isReplaceableDraft, ownSlotConflict } from "@/lib/bookingDraft";
+import { sessionsForSameRecipient } from "@/lib/careRecipient";
+import { ensureCareRecipient, findCareRecipient } from "@/lib/careRecipientServer";
 import { readOpenSlotStarts } from "@/lib/openHoursServer";
 import { clinicDateKey } from "@/lib/clinicWeek";
 import { cancelAppointmentAndRefund } from "@/lib/cancelAppointment";
@@ -176,6 +178,22 @@ export async function POST(request: NextRequest) {
 
   const admin = createAdminClient();
 
+  // Whose session this is, for the overlap check below: the booker may hold
+  // the same hour for themselves and for a relative (M6), so only the SAME
+  // person's sessions can clash. null = the booker; undefined = a relative
+  // with no record yet, who has no earlier session to clash with.
+  let recipientScope: string | null | undefined = null;
+  if (bookingFor.value) {
+    const found = await findCareRecipient(admin, user.id, bookingFor.value);
+    if (!found.ok) {
+      return NextResponse.json(
+        { error: "We couldn't check your existing bookings just now. Please try again." },
+        { status: 503 }
+      );
+    }
+    recipientScope = found.recipient?.id;
+  }
+
   const categoryId = body.categoryId?.trim() || null;
   const requestedTherapistId = body.preferredTherapistId?.trim() || null;
 
@@ -196,7 +214,7 @@ export async function POST(request: NextRequest) {
     admin
       .from("appointments")
       .select(
-        "id, slot_time, duration_minutes, status, payment_status, therapist_id, visit_mode, payment_terms, package_purchase_id, home_visit_purchase_id, referral_id, pay_later_outcome, razorpay_order_id"
+        "id, slot_time, duration_minutes, status, payment_status, therapist_id, visit_mode, payment_terms, package_purchase_id, home_visit_purchase_id, referral_id, pay_later_outcome, razorpay_order_id, care_recipient_id"
       )
       .eq("patient_id", user.id)
       .in("status", ["requested", "confirmed"]),
@@ -301,13 +319,26 @@ export async function POST(request: NextRequest) {
       { status: 503 }
     );
   }
-  const { replaceable, conflict } = ownSlotConflict(
-    existing ?? [],
+  const allExisting = existing ?? [];
+  const sameRecipient = sessionsForSameRecipient(allExisting, recipientScope);
+  const scoped = ownSlotConflict(
+    sameRecipient,
     slotMs,
     durationMinutes,
     BASE_DURATION_MINUTES,
     body.replacesAppointmentId
   );
+  const { conflict } = scoped;
+  // A draft the wizard names to replace is replaced even when the patient has
+  // since changed who the session is for (me <-> a relative): it is theirs,
+  // unpaid, and left behind it would only sit in their list.
+  const replaceable = [...scoped.replaceable];
+  if (body.replacesAppointmentId) {
+    const named = allExisting.find(
+      (a) => a.id === body.replacesAppointmentId && isReplaceableDraft(a) && !replaceable.includes(a)
+    );
+    if (named) replaceable.push(named);
+  }
   if (conflict) {
     return NextResponse.json(
       {
@@ -390,10 +421,30 @@ export async function POST(request: NextRequest) {
     enforcement: "record_only",
   });
 
+  // The person this session is for, made on first use. Only now -- after
+  // every refusal above -- so a booking that fails validation leaves no
+  // recipient behind.
+  let careRecipientId: string | null = null;
+  if (bookingFor.value) {
+    const recipient = await ensureCareRecipient(admin, user.id, bookingFor.value);
+    if (!recipient.ok) {
+      return NextResponse.json(
+        { error: "We couldn't save who this session is for just now. Please try again." },
+        { status: 503 }
+      );
+    }
+    careRecipientId = recipient.id;
+  }
+
   const { data: created, error } = await admin
     .from("appointments")
     .insert({
       patient_id: user.id,
+      care_recipient_id: careRecipientId,
+      // Stored with the booking, for every age (M9); the database refuses a
+      // recipient booking without it.
+      booking_authority_confirmed_at: careRecipientId ? new Date().toISOString() : null,
+      someone_with_recipient: bookingFor.value ? bookingFor.value.someoneWithThem === "yes" : null,
       slot_time: new Date(slotMs).toISOString(),
       timezone,
       concern,

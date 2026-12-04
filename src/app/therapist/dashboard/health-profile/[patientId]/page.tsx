@@ -53,6 +53,9 @@ import { loadNeuroReads } from "@/lib/neuroProfileServer";
 import { shapeNeuroView } from "@/lib/neuroProfileView";
 import { filledInLine, type NeuroKind } from "@/lib/neuroProfile";
 import { loadPedsReads } from "@/lib/pedsProfileServer";
+import { loadRecipientView } from "@/lib/careRecipientServer";
+import { withRecipientScope } from "@/lib/careRecipient";
+import RecipientRecordSwitcher from "@/components/profile/RecipientRecordSwitcher";
 import { shapePedsView } from "@/lib/pedsProfileView";
 import { pedsEquipmentChips } from "@/lib/pedsProfile";
 import { profileKindFor } from "@/lib/profileKind";
@@ -71,10 +74,13 @@ function nowTimestamp() {
 
 export default async function TherapistPatientHealthProfilePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ patientId: string }>;
+  searchParams: Promise<{ recipient?: string }>;
 }) {
   const { patientId } = await params;
+  const { recipient: recipientParam } = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
@@ -94,6 +100,12 @@ export default async function TherapistPatientHealthProfilePage({
   // client), so that one lookup is admin-client + an explicit
   // isTherapistAssignedToPatient gate below instead of relying on RLS.
   const admin = createAdminClient();
+
+  // Whose chart: the account holder's own, or a family member's the account
+  // books for (M10-M11). The examinations and notes below are that person's
+  // alone -- never the two mixed.
+  const recipientView = await loadRecipientView(supabase, patientId, recipientParam);
+  const scopeId = recipientView.active?.id ?? null;
 
   // Two-phase read, for the same reason as the patient's own Health
   // Profile page: the specialty decides whether this chart has a Pain Map
@@ -154,10 +166,13 @@ export default async function TherapistPatientHealthProfilePage({
       .limit(1)
       .maybeSingle(),
     isOrtho
-      ? supabase
-          .from("pain_assessments")
-          .select("region, side, pain_percent, created_at, submitted_by_role")
-          .eq("patient_id", patientId)
+      ? withRecipientScope(
+          supabase
+            .from("pain_assessments")
+            .select("region, side, pain_percent, created_at, submitted_by_role")
+            .eq("patient_id", patientId),
+          scopeId
+        )
       : Promise.resolve({ data: [] as PainAssessmentRow[] }),
     supabase
       .from("patient_medical_documents")
@@ -201,10 +216,13 @@ export default async function TherapistPatientHealthProfilePage({
     isNeuro ? (profileKindFor("neuro", earlyData) === "neuro_parkinsons" ? "neuro_parkinsons" : "neuro") : null;
   const [neuroRead, neuroReads, pedsReads, geriReads, cardioReads] = await Promise.all([
     isNeuro
-      ? supabase
-          .from("neuro_assessments")
-          .select("id, created_at, submitted_by_role, schema_version, findings")
-          .eq("patient_id", patientId)
+      ? withRecipientScope(
+          supabase
+            .from("neuro_assessments")
+            .select("id, created_at, submitted_by_role, schema_version, findings")
+            .eq("patient_id", patientId),
+          scopeId
+        )
           .order("created_at", { ascending: false })
           .limit(200)
       : Promise.resolve({ data: [] as NeuroAssessmentRow[], error: null }),
@@ -217,7 +235,7 @@ export default async function TherapistPatientHealthProfilePage({
     // measurements, the goal and steps, the phase and status, the sessions),
     // each its own call, through the assigned-therapist policies. Paediatric
     // only, like the others.
-    isPeds ? loadPedsReads(supabase, patientId) : Promise.resolve(null),
+    isPeds ? loadPedsReads(supabase, patientId, scopeId) : Promise.resolve(null),
     // Strength and balance care and Heart and lung rehabilitation (phase
     // 6b): measurements, goal and steps, phase and status, the diary, the
     // intake history, the licence switch, the date of birth (and, for the
@@ -234,11 +252,13 @@ export default async function TherapistPatientHealthProfilePage({
   // This therapist's clinical notes for this patient. Own query --
   // session_notes is new/migration-dependent, and RLS already scopes it to
   // clinicians who may read it (see session_notes_select_clinician).
-  const { data: noteRows } = await supabase
-    .from("session_notes")
-    .select("id, appointment_id, patient_id, therapist_id, data, free_text, created_at, updated_at")
-    .eq("patient_id", patientId)
-    .order("created_at", { ascending: false });
+  const { data: noteRows } = await withRecipientScope(
+    supabase
+      .from("session_notes")
+      .select("id, appointment_id, patient_id, therapist_id, data, free_text, created_at, updated_at")
+      .eq("patient_id", patientId),
+    scopeId
+  ).order("created_at", { ascending: false });
   const notes = (noteRows ?? []) as SessionNoteRow[];
 
   const questions = mergeIntakeQuestionOverrides(
@@ -744,6 +764,14 @@ export default async function TherapistPatientHealthProfilePage({
         {/* The edit-access card used to sit here, three sections above the
             only thing it unlocks. It now lives inside the Pain Map card,
             beside the work it gates. */}
+
+        <RecipientRecordSwitcher
+          basePath={`/therapist/dashboard/health-profile/${patientId}`}
+          accountName={patient.full_name ?? "Account holder"}
+          recipients={recipientView.recipients}
+          activeId={scopeId}
+          unreadable={recipientView.unreadable}
+        />
 
         {startedSession && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-teal-200 bg-teal-50/60 p-4">

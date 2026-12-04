@@ -80,6 +80,8 @@ export default function ToolArea({
     patientId: string;
     patientName: string;
     runStartedAt: string;
+    /** The run's session: says whose record the exam belongs to (M10). */
+    appointmentId: string | null;
     onRecord: (recordId: string | null, missing: string | null) => void;
     onQuick: (save: QuickPainSave | null) => void;
     intakeAreas: AreaPainEntry[];
@@ -122,6 +124,7 @@ export default function ToolArea({
         patientId={layer.patientId}
         patientName={layer.patientName}
         runStartedAt={layer.runStartedAt}
+        appointmentId={layer.appointmentId}
         disabled={false}
         onRecord={layer.onRecord}
         onQuick={step.layer === "pain_map" ? layer.onQuick : undefined}

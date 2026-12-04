@@ -23,12 +23,17 @@ type Row = NeuroAssessmentRow & { submitted_by?: string | null };
  */
 export default function SessionNeuroExamStep({
   patientId,
+  appointmentId,
+  careRecipientId,
   patientName,
   sessionStartIso,
   required,
   onRecordedChange,
 }: {
   patientId: string;
+  appointmentId?: string | null;
+  /** Whose record this session is (null: the account holder). */
+  careRecipientId: string | null;
   patientName?: string;
   sessionStartIso: string | null;
   required: boolean;
@@ -43,12 +48,15 @@ export default function SessionNeuroExamStep({
     const supabase = createClient();
     const [{ data: session }, res] = await Promise.all([
       supabase.auth.getSession(),
-      supabase
-        .from("neuro_assessments")
-        .select("id, created_at, submitted_by_role, schema_version, findings, submitted_by")
-        .eq("patient_id", patientId)
-        .order("created_at", { ascending: false })
-        .limit(200),
+      (() => {
+        const q = supabase
+          .from("neuro_assessments")
+          .select("id, created_at, submitted_by_role, schema_version, findings, submitted_by")
+          .eq("patient_id", patientId);
+        return (careRecipientId ? q.eq("care_recipient_id", careRecipientId) : q.is("care_recipient_id", null))
+          .order("created_at", { ascending: false })
+          .limit(200);
+      })(),
     ]);
     if (res.error) {
       setFailed(true);
@@ -57,7 +65,7 @@ export default function SessionNeuroExamStep({
     setFailed(false);
     setUserId(session.session?.user.id ?? null);
     setRows((res.data ?? []) as Row[]);
-  }, [patientId]);
+  }, [patientId, careRecipientId]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -134,6 +142,7 @@ export default function SessionNeuroExamStep({
         <NeuroExamDialog
           endpoint="/api/therapist/neuro-assessments/submit"
           patientId={patientId}
+          appointmentId={appointmentId}
           patientName={patientName}
           previous={latest}
           onClose={() => {

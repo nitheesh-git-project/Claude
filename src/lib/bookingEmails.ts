@@ -33,6 +33,10 @@ export type BookingFacts = {
    *  off by a caller that has not read the setting -- then the email says
    *  nothing about it rather than something that may be wrong. */
   noShowPolicy?: string | null;
+  /** whoIsThisForSummary(): set only when the booker booked for someone
+   *  else (QA M14), so the email says who the session is for. Name and
+   *  relationship only -- an email can be forwarded. */
+  forWhom?: string | null;
 };
 
 const MODE_TEXT: Record<SessionMode, string> = { online: "video session", home_visit: "home visit" };
@@ -67,6 +71,7 @@ export function bookingConfirmedEmail(brand: EmailBrand, f: BookingFacts): Email
   const pay = paymentLine(f.payment);
   const text =
     `Hello ${f.name},\n\n${sessionLine(f)}${withWhom} is confirmed.\n\n` +
+    (f.forWhom ? `${f.forWhom}\n\n` : "") +
     (pay ? `${pay}\n\n` : "") +
     `${howItWorks(f.mode)}\n\n` +
     (f.mode === "online" && f.noShowPolicy ? `${f.noShowPolicy}\n\n` : "") +
@@ -77,6 +82,7 @@ export function bookingConfirmedEmail(brand: EmailBrand, f: BookingFacts): Email
     [
       `Hello ${escapeHtml(f.name)},`,
       `${escapeHtml(sessionLine(f))}${f.therapistName ? ` with <strong>${escapeHtml(f.therapistName)}</strong>` : ""} is confirmed.`,
+      ...(f.forWhom ? [`<strong>${escapeHtml(f.forWhom)}</strong>`] : []),
       ...(pay ? [escapeHtml(pay)] : []),
       escapeHtml(howItWorks(f.mode)),
       ...(f.mode === "online" && f.noShowPolicy ? [escapeHtml(f.noShowPolicy)] : []),
@@ -94,6 +100,7 @@ export function bookingReceivedEmail(brand: EmailBrand, f: BookingFacts): Email 
   const text =
     `Hello ${f.name},\n\nThank you. ${sessionLine(f)} is booked, and we are matching you with a physiotherapist now. ` +
     `We will email you again as soon as they are confirmed.\n\n` +
+    (f.forWhom ? `${f.forWhom}\n\n` : "") +
     (pay ? `${pay}\n\n` : "") +
     (f.mode === "online" && f.noShowPolicy ? `${f.noShowPolicy}\n\n` : "") +
     `Your dashboard: ${f.dashboardUrl}\n\n${brand.siteName}`;
@@ -103,6 +110,7 @@ export function bookingReceivedEmail(brand: EmailBrand, f: BookingFacts): Email 
     [
       `Hello ${escapeHtml(f.name)},`,
       `Thank you. ${escapeHtml(sessionLine(f))} is booked, and we are matching you with a physiotherapist now. We will email you again as soon as they are confirmed.`,
+      ...(f.forWhom ? [`<strong>${escapeHtml(f.forWhom)}</strong>`] : []),
       ...(pay ? [escapeHtml(pay)] : []),
       ...(f.mode === "online" && f.noShowPolicy ? [escapeHtml(f.noShowPolicy)] : []),
       button(f.dashboardUrl, "Open my dashboard"),

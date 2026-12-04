@@ -111,6 +111,8 @@ test.describe("booking wizard: honest Step 1, plain Step 2", () => {
     await expect(page.getByLabel("Their age")).toBeVisible();
     await expect(page.getByLabel("How are they related to you?")).toBeVisible();
     await expect(page.getByText("Will someone be with them on the call?")).toBeVisible();
+    // M9: booking on someone's behalf asks for the authority to do so.
+    await expect(page.getByLabel(/I am allowed to book this session for them/)).toBeVisible();
 
     // Incomplete family details stop the patient with words, not a failed payment.
     await page.getByLabel("Your name").fill("Priya Sharma");
@@ -155,6 +157,8 @@ test.describe("who the session is for reaches the notes only through the server"
       { who: "family", name: "Asha", age: 62, relationship: "x".repeat(500), someoneWithThem: "yes" },
       { who: "family", name: "Asha", age: 62, relationship: "my mother", someoneWithThem: "maybe" },
       "family",
+      // M9: a well-formed family booking without the authority box is refused.
+      { who: "family", name: "Asha", age: 62, relationship: "my mother", someoneWithThem: "yes" },
     ]) {
       const res = await bookOnline(cookie, { ...base, bookingFor: bad });
       expect(res.status).toBe(400);
@@ -176,6 +180,7 @@ test.describe("who the session is for reaches the notes only through the server"
           age: "62",
           relationship: "my mother",
           someoneWithThem: "yes",
+          authorityConfirmed: true,
         },
       });
       expect(res.status).toBe(200);

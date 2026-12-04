@@ -32,6 +32,7 @@ import WhoIsThisFor, {
   type WhoIsThisForState,
 } from "@/components/booking/WhoIsThisFor";
 import { validateBookingFor, splitBookingNotes } from "@/lib/bookingFor";
+import { whoIsThisForSummary } from "@/lib/careRecipient";
 import { initialLanguage } from "@/lib/bookingStepOne";
 import { DEFAULT_BOOKING_CONFIRMATION_HOURS, requestedTimeNotice, hoursPhrase } from "@/lib/clinicPromises";
 import { formatSessionWhen } from "@/lib/sessionWhenLabel";
@@ -707,7 +708,10 @@ export default function BookingWizard({
     // database.
     void (async () => {
       if (isLoggedIn) {
-        const clash = await checkOwnSlot();
+        // Step 1 cannot know yet whether this is for them or a relative, and
+        // the booker may hold the same hour for both -- the check is asked
+        // again, with the answer, when they leave Step 2.
+        const clash = await checkOwnSlot({ who: "unknown" });
         if (clash) {
           setError(clash);
           return;
@@ -720,7 +724,9 @@ export default function BookingWizard({
   /** The clash message when this time overlaps one of the signed-in
    *  patient's own sessions; null when it does not, or when the check could
    *  not be made (create checks again before anything is booked). */
-  async function checkOwnSlot(): Promise<string | null> {
+  async function checkOwnSlot(
+    forWhom?: { who: "unknown" }
+  ): Promise<string | null> {
     if (!slotDateTime) return null;
     setSlotChecking(true);
     try {
@@ -731,6 +737,11 @@ export default function BookingWizard({
           slotTime: new Date(slotDateTime).toISOString(),
           categoryId,
           replacesAppointmentId: replacedDraftRef.current,
+          bookingFor:
+            forWhom ??
+            (whoFor.who === "family"
+              ? { who: "family", name: whoFor.name, relationship: whoFor.relationship }
+              : { who: "me" }),
         }),
       });
       if (!res.ok) return null;
@@ -1017,6 +1028,7 @@ export default function BookingWizard({
                   relationship: whoFor.relationship,
                   someoneWithThem: whoFor.someoneWithThem,
                   guardianConfirmed: whoFor.guardianConfirmed,
+                  authorityConfirmed: whoFor.authorityConfirmed,
                 }
               : { who: "me" },
           // The telehealth consent ticked on Step 2; the server records it
@@ -1295,6 +1307,7 @@ export default function BookingWizard({
               relationship: split.bookingFor.relationship,
               someoneWithThem: split.bookingFor.someoneWithThem,
               guardianConfirmed: false,
+              authorityConfirmed: false,
             });
           }
         }
@@ -1585,6 +1598,15 @@ export default function BookingWizard({
     // time. Appending it to the whole line read "...with a physiotherapist IST".
     const bookedWhen = bookedStartIso ? `${formatSessionWhen(bookedStartIso, bookedMinutes, "")} IST, with a physiotherapist` : null;
     const bookedYours = bookedStartIso ? slotInZones(bookedStartIso, timezone).yours : null;
+    const bookedForWhom =
+      whoFor.who === "family"
+        ? whoIsThisForSummary({
+            recipientName: whoFor.name,
+            relationship: whoFor.relationship,
+            age: /^\d{1,3}$/.test(whoFor.age) ? Number(whoFor.age) : null,
+            someoneWithThem: whoFor.someoneWithThem === "" ? null : whoFor.someoneWithThem === "yes",
+          })
+        : null;
     return (
       <div className="bg-white rounded-3xl shadow-xl overflow-hidden border border-slate-200">
         {header}
@@ -1604,6 +1626,13 @@ export default function BookingWizard({
           {bookedWhen && (
             <p data-testid="booked-when" className="mt-3 text-lg font-bold text-teal-800">
               {bookedWhen}
+            </p>
+          )}
+          {/* Who the session is for, said back (QA M14), so a booker who
+              booked for a relative can see the right person was named. */}
+          {bookedForWhom && (
+            <p data-testid="booked-for-whom" className="mt-2 text-base font-semibold text-slate-800">
+              {bookedForWhom}
             </p>
           )}
           {/* The picker was on the visitor's own clock; the line above is the

@@ -1,4 +1,5 @@
 import { examSideRefusal } from "@/lib/examSideServer";
+import { careRecipientOfAppointment } from "@/lib/careRecipientServer";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminScope } from "@/lib/supabase/requireAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -35,6 +36,7 @@ export async function POST(request: NextRequest) {
     sideConfirmed?: boolean;
     answers?: AnswerInput[];
     painPercent?: number;
+    appointmentId?: unknown;
   }>(request);
   if (parseError) return parseError;
   const { patientId, region, side, answers, painPercent } = body;
@@ -105,12 +107,26 @@ export async function POST(request: NextRequest) {
   });
   if (sideRefusal) return NextResponse.json(sideRefusal, { status: 409 });
 
+
+  // An admin recording against a session says which (appointmentId), so the
+  // finding is filed under the person it was for, as the therapist's is
+  // (QA-Session-Scenarios M10). Without one it is the account holder's own.
+  let careRecipientId: string | null = null;
+  if (typeof body.appointmentId === "string" && body.appointmentId.trim()) {
+    const of = await careRecipientOfAppointment(admin, body.appointmentId.trim());
+    if (!of.ok || of.patientId !== patientId) {
+      return NextResponse.json({ error: "That session doesn't belong to this patient." }, { status: 400 });
+    }
+    careRecipientId = of.careRecipientId;
+  }
+
   const { error: insertError } = await admin.from("pain_assessments").insert({
     patient_id: patientId,
     region,
     side: resolvedSide,
     submitted_by: adminUser.id,
     submitted_by_role: "admin",
+    care_recipient_id: careRecipientId,
     answers: snapshot,
     pain_percent: Math.round(painPercent),
   });

@@ -18,6 +18,7 @@ import {
 import { guardCommunication } from "@/lib/communicationFlags";
 import { serverError } from "@/lib/apiError";
 import { serverNowMs } from "@/lib/debugClock";
+import { careRecipientForClinicalWrite } from "@/lib/careRecipientServer";
 
 type AnswerInput = { key: string; value: string };
 
@@ -54,6 +55,7 @@ export async function POST(request: NextRequest) {
     sideConfirmed?: boolean;
     answers?: AnswerInput[];
     painPercent?: number;
+    appointmentId?: unknown;
   }>(request);
   if (parseError) return parseError;
   const { patientId, region, side, answers, painPercent } = body;
@@ -145,6 +147,19 @@ export async function POST(request: NextRequest) {
     );
   }
 
+
+  // Filed under the person the session was for, not the account holder who
+  // booked it (QA-Session-Scenarios M10): a daughter's booking for her mother
+  // must not put the mother's findings in the daughter's own record.
+  const recipient = await careRecipientForClinicalWrite(admin, {
+    therapistId: user.id,
+    patientId,
+    appointmentId: typeof body.appointmentId === "string" ? body.appointmentId : null,
+    joinWindowMinutes: parseAdminSettings(settingsRow).joinWindowMinutes,
+    nowMs: serverNowMs(request),
+  });
+  if (!recipient.ok) return NextResponse.json({ error: recipient.error }, { status: recipient.status });
+
   // Build the region's current question set (code defaults + any admin
   // overrides) and snapshot the exact wording shown at submit time into
   // each answer row - see pain_assessments.answers' column comment in
@@ -201,6 +216,7 @@ export async function POST(request: NextRequest) {
     side: resolvedSide,
     submitted_by: user.id,
     submitted_by_role: "therapist",
+    care_recipient_id: recipient.careRecipientId,
     answers: snapshot,
     pain_percent: Math.round(painPercent),
   });

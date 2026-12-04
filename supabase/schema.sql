@@ -22537,3 +22537,168 @@ drop trigger if exists appointments_clear_reminders_on_slot_change on appointmen
 create trigger appointments_clear_reminders_on_slot_change
   after update of slot_time on appointments
   for each row execute function public.clear_reminders_on_slot_change();
+
+-- =====================================================================
+-- Care recipients: a family member a patient books for
+-- (QA-Session-Scenarios M6, M7, M9-M14).
+--
+-- "Someone in my family" used to be one line in appointments.notes. The
+-- clinical record the session produced -- a note, a Pain Map, a neuro or
+-- paediatric exam -- was then filed under the BOOKER's account, so a daughter
+-- booking for her mother had her mother's findings in her own history, and
+-- the two could not be told apart in an export. A care recipient is a named
+-- person under the booker's account: the booking, the payment and the video
+-- link stay the booker's, but the clinical rows the session writes carry the
+-- recipient's id and the booker's OWN record excludes them.
+--
+-- The booking says on its face that the booker confirmed they may book for
+-- this person (booking_authority_confirmed_at, for every age; a child also
+-- gets the guardian_consent policy acceptance), and the check below makes a
+-- recipient booking without it impossible rather than merely unlikely.
+-- =====================================================================
+create table if not exists care_recipients (
+  id uuid primary key default gen_random_uuid(),
+  account_id uuid not null references profiles(id) on delete cascade,
+  full_name text not null check (char_length(full_name) between 1 and 80),
+  relationship text not null check (char_length(relationship) between 1 and 40),
+  age_years integer check (age_years is null or age_years between 0 and 120),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz
+);
+
+-- One person per account per name and relationship, however the booker
+-- capitalised it, so a second booking for "Asha Rao, my mother" reaches the
+-- same record rather than starting a second history.
+create unique index if not exists care_recipients_identity_idx
+  on care_recipients (account_id, lower(full_name), lower(relationship));
+
+-- Added here (and again below) because the therapist policy reads it.
+alter table appointments add column if not exists care_recipient_id uuid references care_recipients(id);
+
+alter table care_recipients enable row level security;
+
+drop policy if exists "care_recipients_select_own" on care_recipients;
+create policy "care_recipients_select_own" on care_recipients
+  for select using ((select auth.uid()) = account_id);
+
+drop policy if exists "care_recipients_select_admin" on care_recipients;
+create policy "care_recipients_select_admin" on care_recipients
+  for select using (is_admin());
+
+-- The therapist who has a session for this person. Their appointment is what
+-- grants it, exactly as for the booker's own clinical rows.
+drop policy if exists "care_recipients_select_treating_therapist" on care_recipients;
+create policy "care_recipients_select_treating_therapist" on care_recipients
+  for select using (
+    exists (
+      select 1 from appointments a
+      where a.care_recipient_id = care_recipients.id
+        and a.therapist_id = (select auth.uid())
+    )
+  );
+
+-- Written by the server only (service role); no insert/update policy.
+revoke insert, update, delete on care_recipients from authenticated, anon;
+
+alter table appointments add column if not exists care_recipient_id uuid references care_recipients(id);
+alter table appointments add column if not exists booking_authority_confirmed_at timestamptz;
+alter table appointments add column if not exists someone_with_recipient boolean;
+
+do $$
+begin
+  alter table appointments add constraint appointments_recipient_needs_authority
+    check (care_recipient_id is null or booking_authority_confirmed_at is not null);
+exception when duplicate_object then null;
+end $$;
+
+create index if not exists appointments_care_recipient_idx
+  on appointments (care_recipient_id) where care_recipient_id is not null;
+
+-- The clinical rows a recipient's session writes. Null is the account
+-- holder's own record, which is every row that existed before this.
+alter table pain_assessments add column if not exists care_recipient_id uuid references care_recipients(id);
+alter table neuro_assessments add column if not exists care_recipient_id uuid references care_recipients(id);
+alter table peds_assessments add column if not exists care_recipient_id uuid references care_recipients(id);
+alter table session_notes add column if not exists care_recipient_id uuid references care_recipients(id);
+
+create index if not exists pain_assessments_recipient_idx on pain_assessments (care_recipient_id) where care_recipient_id is not null;
+create index if not exists neuro_assessments_recipient_idx on neuro_assessments (care_recipient_id) where care_recipient_id is not null;
+create index if not exists peds_assessments_recipient_idx on peds_assessments (care_recipient_id) where care_recipient_id is not null;
+create index if not exists session_notes_recipient_idx on session_notes (care_recipient_id) where care_recipient_id is not null;
+
+-- The booker's own view of their own exams excludes the relative's. (Last
+-- declaration of each policy wins; these supersede the ones above.)
+drop policy if exists "pain_assessments_select_own" on pain_assessments;
+create policy "pain_assessments_select_own" on pain_assessments
+  for select using (
+    (select auth.uid()) = patient_id
+    and care_recipient_id is null
+    and coalesce((select p.active from public.profiles p where p.id = (select auth.uid())), false)
+  );
+
+drop policy if exists "neuro_assessments_select_own" on neuro_assessments;
+create policy "neuro_assessments_select_own" on neuro_assessments
+  for select using (
+    (select auth.uid()) = patient_id
+    and care_recipient_id is null
+  );
+
+drop policy if exists "peds_assessments_select_own" on peds_assessments;
+create policy "peds_assessments_select_own" on peds_assessments
+  for select using (
+    (select auth.uid()) = patient_id
+    and care_recipient_id is null
+  );
+
+-- A patient may hold two sessions at the same hour when they are for two
+-- different people: the booker and a relative, or two relatives. Only the
+-- same person (the booker's own session counts as "no recipient") overlaps
+-- with themselves. The lock stays per account so two requests fired
+-- together still serialise.
+create or replace function public.appointments_patient_no_overlap()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_new_start timestamptz;
+  v_new_end timestamptz;
+begin
+  if new.patient_id is null
+     or new.slot_time is null
+     or new.status not in ('requested', 'confirmed') then
+    return new;
+  end if;
+
+  perform pg_advisory_xact_lock(hashtext('appointments_patient_overlap:' || new.patient_id::text));
+
+  v_new_start := new.slot_time;
+  v_new_end := new.slot_time + make_interval(mins => coalesce(new.duration_minutes, 60));
+
+  if exists (
+    select 1
+      from appointments a
+     where a.patient_id = new.patient_id
+       and a.id is distinct from new.id
+       and a.care_recipient_id is not distinct from new.care_recipient_id
+       and a.status in ('requested', 'confirmed')
+       and a.slot_time is not null
+       and a.slot_time < v_new_end
+       and v_new_start < a.slot_time + make_interval(mins => coalesce(a.duration_minutes, 60))
+       and not (
+         a.slot_time = new.slot_time
+         and (
+           (new.home_visit_purchase_id is not null and a.home_visit_purchase_id = new.home_visit_purchase_id)
+           or (new.package_purchase_id is not null and a.package_purchase_id = new.package_purchase_id)
+         )
+       )
+  ) then
+    raise exception 'patient already has a session overlapping this time'
+      using errcode = '23P01';
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.appointments_patient_no_overlap() from public, anon, authenticated;

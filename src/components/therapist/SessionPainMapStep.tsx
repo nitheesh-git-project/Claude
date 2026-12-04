@@ -21,11 +21,17 @@ import { sessionExamWindowStartMs } from "@/lib/sessionCompletion";
  */
 export default function SessionPainMapStep({
   patientId,
+  appointmentId,
+  careRecipientId,
   sessionStartIso,
   required,
   onRecordedChange,
 }: {
   patientId: string;
+  appointmentId?: string | null;
+  /** Whose record this session is: the person it was booked for, or null for
+   *  the account holder. The Pain Map read here is that person's alone. */
+  careRecipientId: string | null;
   sessionStartIso: string | null;
   required: boolean;
   onRecordedChange: (recorded: boolean) => void;
@@ -43,10 +49,13 @@ export default function SessionPainMapStep({
     const supabase = createClient();
     const [{ data: session }, painRes, templateRes] = await Promise.all([
       supabase.auth.getSession(),
-      supabase
-        .from("pain_assessments")
-        .select("region, side, pain_percent, created_at, submitted_by_role, submitted_by")
-        .eq("patient_id", patientId),
+      (() => {
+        const q = supabase
+          .from("pain_assessments")
+          .select("region, side, pain_percent, created_at, submitted_by_role, submitted_by")
+          .eq("patient_id", patientId);
+        return careRecipientId ? q.eq("care_recipient_id", careRecipientId) : q.is("care_recipient_id", null);
+      })(),
       supabase.from("pain_map_question_templates").select("region, question_key, question_text"),
     ]);
     if (painRes.error) {
@@ -61,7 +70,7 @@ export default function SessionPainMapStep({
       (byRegion[row.region] ??= []).push(row);
     }
     setOverrides(byRegion);
-  }, [patientId]);
+  }, [patientId, careRecipientId]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -128,6 +137,7 @@ export default function SessionPainMapStep({
         <PainExamDialog
           endpoint="/api/therapist/pain-assessments/submit"
           patientId={patientId}
+          appointmentId={appointmentId}
           assessments={assessments}
           overridesByRegion={overrides}
           onClose={() => {

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { withRecipientScope } from "@/lib/careRecipient";
 import { parseConditionSpecialty } from "@/lib/conditionSpecialty";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -103,7 +104,7 @@ export async function POST(request: NextRequest) {
   const { data: appointment } = await admin
     .from("appointments")
     .select(
-      "id, status, therapist_id, patient_id, package_purchase_id, home_visit_purchase_id, payment_status, payment_terms, cash_collected_at, slot_time, visit_mode"
+      "id, status, therapist_id, patient_id, package_purchase_id, home_visit_purchase_id, payment_status, payment_terms, cash_collected_at, slot_time, visit_mode, care_recipient_id"
     )
     .eq("id", appointmentId)
     .single();
@@ -260,6 +261,9 @@ export async function POST(request: NextRequest) {
       const sinceIso = new Date(
         sessionExamWindowStartMs(new Date(appointment.slot_time).getTime(), serverNowOffsetMs(request))
       ).toISOString();
+      // The exam must be this session's own PERSON's: a family booking is not
+      // satisfied by an examination of the account holder in the same window
+      // (QA-Session-Scenarios M10).
       const [
         { data: noteRow, error: noteError },
         { count: painCount, error: painError },
@@ -268,31 +272,40 @@ export async function POST(request: NextRequest) {
         { count: pedsCount, error: pedsError },
       ] = await Promise.all([
         admin.from("session_notes").select("id").eq("appointment_id", appointmentId).maybeSingle(),
-        admin
-          .from("pain_assessments")
-          .select("id", { count: "exact", head: true })
-          .eq("patient_id", appointment.patient_id)
-          .eq("submitted_by", user.id)
-          .gte("created_at", sinceIso),
+        withRecipientScope(
+          admin
+            .from("pain_assessments")
+            .select("id", { count: "exact", head: true })
+            .eq("patient_id", appointment.patient_id)
+            .eq("submitted_by", user.id)
+            .gte("created_at", sinceIso),
+          appointment.care_recipient_id
+        ),
         // Only an orthopaedic chart has a Pain Map; neuro and paediatric
         // patients are charted in their own terms, so requiring pain scores
         // of them would have a therapist invent numbers nobody ever reads.
         admin.from("patient_condition_profiles").select("specialty").eq("patient_id", appointment.patient_id).maybeSingle(),
         // The neurological chart, by the same window and the same author
         // rule as the Pain Map above.
-        admin
-          .from("neuro_assessments")
-          .select("id", { count: "exact", head: true })
-          .eq("patient_id", appointment.patient_id)
-          .eq("submitted_by", user.id)
-          .gte("created_at", sinceIso),
+        withRecipientScope(
+          admin
+            .from("neuro_assessments")
+            .select("id", { count: "exact", head: true })
+            .eq("patient_id", appointment.patient_id)
+            .eq("submitted_by", user.id)
+            .gte("created_at", sinceIso),
+          appointment.care_recipient_id
+        ),
         // The paediatric examination, by the same window and author rule.
-        admin
-          .from("peds_assessments")
-          .select("id", { count: "exact", head: true })
-          .eq("patient_id", appointment.patient_id)
-          .eq("submitted_by", user.id)
-          .gte("created_at", sinceIso),
+        withRecipientScope(
+          admin
+            .from("peds_assessments")
+            .select("id", { count: "exact", head: true })
+            .eq("patient_id", appointment.patient_id)
+            .eq("submitted_by", user.id)
+            .gte("created_at", sinceIso),
+          appointment.care_recipient_id
+        ),
       ]);
       const specialty = parseConditionSpecialty(specialtyRow?.specialty);
       // A failed exam read counts only for the layer this patient needs:

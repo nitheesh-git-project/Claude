@@ -11,6 +11,8 @@ export type WhoIsThisForState = {
   someoneWithThem: SomeoneWithThem | "";
   /** Asked only when the age is under GUARDIAN_AGE. */
   guardianConfirmed: boolean;
+  /** Asked of every family booking: "I may book this for them." */
+  authorityConfirmed: boolean;
 };
 
 export const EMPTY_WHO_IS_THIS_FOR: WhoIsThisForState = {
@@ -20,6 +22,7 @@ export const EMPTY_WHO_IS_THIS_FOR: WhoIsThisForState = {
   relationship: "",
   someoneWithThem: "",
   guardianConfirmed: false,
+  authorityConfirmed: false,
 };
 
 const INPUT = "w-full min-h-12 rounded-xl border border-slate-300 p-3 text-base";
@@ -174,6 +177,18 @@ export default function WhoIsThisFor({
               </span>
             </label>
           )}
+          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-white p-3">
+            <input
+              id="bw-for-authority"
+              type="checkbox"
+              checked={value.authorityConfirmed}
+              onChange={(e) => patch({ authorityConfirmed: e.target.checked })}
+              className="mt-0.5 h-5 w-5 flex-none accent-teal-700"
+            />
+            <span className="text-sm leading-relaxed text-slate-800">
+              I am allowed to book this session for them, and they know about it.
+            </span>
+          </label>
           <p className="text-sm leading-relaxed text-slate-600">
             Your physiotherapist will see this before the call. The booking, the payment and the
             video link stay on your account.

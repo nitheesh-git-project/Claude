@@ -82,6 +82,7 @@
       "debug-clock.spec.ts": 5,
       "dev-reachout.spec.ts": 44,
       "discounts.spec.ts": 4,
+      "family-bookings.spec.ts": 40,
       "finish-session.spec.ts": 15,
       "footer-social-links.spec.ts": 6,
       "invite-promise.spec.ts": 8,

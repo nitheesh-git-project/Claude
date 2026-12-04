@@ -34,12 +34,16 @@ export type SessionExamState = {
  */
 export default function SessionExamStep({
   patientId,
+  appointmentId,
   patientName,
   sessionStartIso,
   required,
   onStateChange,
 }: {
   patientId: string;
+  /** The session this note is for. Its booking says whose record the exam
+   *  belongs to: the account holder's, or a family member's (M10). */
+  appointmentId: string;
   patientName?: string;
   sessionStartIso: string | null;
   required: boolean;
@@ -49,6 +53,33 @@ export default function SessionExamStep({
   const [kind, setKind] = useState<SessionExamKind | null | undefined>(undefined);
   const [readFailed, setReadFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  // undefined while reading; null is the account holder.
+  const [recipientId, setRecipientId] = useState<string | null | undefined>(undefined);
+
+  useEffect(() => {
+    let cancelled = false;
+    void createClient()
+      .from("appointments")
+      .select("care_recipient_id")
+      .eq("id", appointmentId)
+      .maybeSingle()
+      .then(
+        ({ data, error }) => {
+          if (cancelled) return;
+          if (error || !data) {
+            setReadFailed(true);
+            return;
+          }
+          setRecipientId((data.care_recipient_id as string | null) ?? null);
+        },
+        () => {
+          if (!cancelled) setReadFailed(true);
+        }
+      );
+    return () => {
+      cancelled = true;
+    };
+  }, [appointmentId, attempt]);
 
   useEffect(() => {
     let cancelled = false;
@@ -84,7 +115,7 @@ export default function SessionExamStep({
   const onNeuro = useCallback((recorded: boolean) => onStateChange({ kind: "neuro_exam", recorded }), [onStateChange]);
   const onPeds = useCallback((recorded: boolean) => onStateChange({ kind: "peds_exam", recorded }), [onStateChange]);
 
-  if (kind === undefined && readFailed) {
+  if ((kind === undefined || recipientId === undefined) && readFailed) {
     return (
       <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
         We couldn&apos;t check which examination this session needs, so it is not counted as recorded.{" "}
@@ -102,10 +133,15 @@ export default function SessionExamStep({
     );
   }
 
+  // Whose record this is must be known before any exam is read or counted.
+  if (recipientId === undefined) return null;
+
   if (kind === "pain_map") {
     return (
       <SessionPainMapStep
         patientId={patientId}
+        appointmentId={appointmentId}
+        careRecipientId={recipientId}
         sessionStartIso={sessionStartIso}
         required={required}
         onRecordedChange={onPain}
@@ -116,6 +152,8 @@ export default function SessionExamStep({
     return (
       <SessionNeuroExamStep
         patientId={patientId}
+        appointmentId={appointmentId}
+        careRecipientId={recipientId}
         patientName={patientName}
         sessionStartIso={sessionStartIso}
         required={required}
@@ -127,6 +165,8 @@ export default function SessionExamStep({
     return (
       <SessionPedsExamStep
         patientId={patientId}
+        appointmentId={appointmentId}
+        careRecipientId={recipientId}
         patientName={patientName}
         sessionStartIso={sessionStartIso}
         required={required}

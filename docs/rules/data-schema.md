@@ -871,3 +871,15 @@ unknown one, and the caller must say so rather than publish it.
   database only when `schema.sql` is applied there; until then the pages read
   the window's default (each reads the column in its own query) and nothing
   stops a sixth address except the route.
+
+- **Care recipients (QA M6-M14).** `care_recipients` (a named person under a
+  booker's account, unique on account + lower-cased name + relationship) is
+  read by the owner, any admin and the treating therapist, and written only by
+  the service role. `appointments`, `pain_assessments`, `neuro_assessments`,
+  `peds_assessments` and `session_notes` gain a nullable `care_recipient_id`
+  (`null` = the account holder); the booker's own select policies on the three
+  exam tables were re-declared with `care_recipient_id is null`, and
+  `appointments_patient_no_overlap()` clashes only for the same recipient.
+  The relative's exam rows are append-only like every exam row, so a fixture
+  account that wrote one cannot be deleted: `e2e/family-bookings.spec.ts`
+  files its one finding under the shared QA patient B for that reason.

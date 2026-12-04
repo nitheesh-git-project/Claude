@@ -33,12 +33,17 @@ type Row = PedsAssessmentRow & { submitted_by?: string | null };
  */
 export default function SessionPedsExamStep({
   patientId,
+  appointmentId,
+  careRecipientId,
   patientName,
   sessionStartIso,
   required,
   onRecordedChange,
 }: {
   patientId: string;
+  appointmentId?: string | null;
+  /** Whose record this session is (null: the account holder). */
+  careRecipientId: string | null;
   patientName?: string;
   sessionStartIso: string | null;
   required: boolean;
@@ -54,12 +59,15 @@ export default function SessionPedsExamStep({
     try {
       const [{ data: session }, res] = await Promise.all([
         supabase.auth.getSession(),
-        supabase
-          .from("peds_assessments")
-          .select(`${PEDS_ASSESSMENT_SELECT}, submitted_by`)
-          .eq("patient_id", patientId)
-          .order("created_at", { ascending: false })
-          .limit(200),
+        (() => {
+          const q = supabase
+            .from("peds_assessments")
+            .select(`${PEDS_ASSESSMENT_SELECT}, submitted_by`)
+            .eq("patient_id", patientId);
+          return (careRecipientId ? q.eq("care_recipient_id", careRecipientId) : q.is("care_recipient_id", null))
+            .order("created_at", { ascending: false })
+            .limit(200);
+        })(),
       ]);
       if (res.error) {
         setFailed(true);
@@ -71,7 +79,7 @@ export default function SessionPedsExamStep({
     } catch {
       setFailed(true);
     }
-  }, [patientId]);
+  }, [patientId, careRecipientId]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -157,6 +165,7 @@ export default function SessionPedsExamStep({
         <PedsExamDialog
           endpoint="/api/therapist/peds-assessments/submit"
           patientId={patientId}
+          appointmentId={appointmentId}
           patientName={patientName}
           previous={latest}
           onClose={() => {

@@ -1,4 +1,5 @@
 import "server-only";
+import { withRecipientScope } from "@/lib/careRecipient";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadCareStatus, loadEnabledLicensedMeasures, loadGoalAndMilestones, loadMeasurements } from "@/lib/outcomeServer";
 import { loadSummaryAuthorName } from "@/lib/careStatusAuthor";
@@ -22,14 +23,20 @@ export const PEDS_EXAMS_MAX_ROWS = 1_000;
  * database without the table costs the exam card, which says it could not
  * load rather than "nothing recorded", and not the page.
  */
-export async function loadPedsExams(client: AnyClient, patientId: string): Promise<PedsReads["exams"]> {
+export async function loadPedsExams(
+  client: AnyClient,
+  patientId: string,
+  /** Whose record: a family member's id, or null for the account holder's own
+   *  (the default, so no caller can read the two mixed by forgetting it). */
+  careRecipientId: string | null = null
+): Promise<PedsReads["exams"]> {
   try {
     const { rows, error, truncated } = await readAllRows<PedsAssessmentRow>(
       () =>
-        client
-          .from("peds_assessments")
-          .select(PEDS_ASSESSMENT_SELECT)
-          .eq("patient_id", patientId)
+        withRecipientScope(
+          client.from("peds_assessments").select(PEDS_ASSESSMENT_SELECT).eq("patient_id", patientId),
+          careRecipientId
+        )
           .order("created_at", { ascending: false })
           .order("id", { ascending: true }),
       { maxRows: PEDS_EXAMS_MAX_ROWS }
@@ -100,10 +107,14 @@ export async function loadPedsSessions(admin: AnyClient, patientId: string, nowM
  * decision). Paediatric pages only -- another condition type makes none of
  * these calls, the same two-phase rule as the other exam layers.
  */
-export async function loadPedsReads(client: AnyClient, patientId: string): Promise<PedsReads> {
+export async function loadPedsReads(
+  client: AnyClient,
+  patientId: string,
+  careRecipientId: string | null = null
+): Promise<PedsReads> {
   const admin = createAdminClient();
   const [exams, birth, sessions, measurements, goals, careStatus, licence] = await Promise.all([
-    loadPedsExams(client, patientId),
+    loadPedsExams(client, patientId, careRecipientId),
     loadPedsBirth(admin, patientId),
     loadPedsSessions(admin, patientId, Date.now()),
     loadMeasurements(client, patientId),
