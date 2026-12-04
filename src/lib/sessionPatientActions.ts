@@ -28,6 +28,8 @@
 //
 // Dependency-free and unit-tested (sessionPatientActions.test.ts).
 
+import { PAY_AT_VISIT_LABEL } from "@/lib/payAtVisit";
+
 /** The owner's window: under this many hours to go with no physiotherapist. */
 export const DEFAULT_UNASSIGNED_RESCUE_HOURS = 4;
 
@@ -41,6 +43,9 @@ export type SessionActionRow = {
   package_purchase_id?: string | null;
   home_visit_purchase_id?: string | null;
   visit_mode?: string | null;
+  /** When the clinic offered the patient a new time or a refund because it
+   *  cannot serve this paid visit as booked (paidUnservableVisit.ts). */
+  new_time_offered_at?: string | null;
 };
 
 /**
@@ -65,7 +70,7 @@ export function normaliseRescueHours(value: unknown): number {
 }
 
 export function unassignedRescueState(
-  row: Pick<SessionActionRow, "status" | "no_show" | "therapist_id" | "slot_time">,
+  row: Pick<SessionActionRow, "status" | "no_show" | "therapist_id" | "slot_time" | "new_time_offered_at">,
   nowMs: number,
   rescueHours: number = DEFAULT_UNASSIGNED_RESCUE_HOURS
 ): RescueState {
@@ -74,6 +79,10 @@ export function unassignedRescueState(
   if (slotMs === null) return "none";
   if (slotMs <= nowMs) return "lapsed";
   if (slotMs - nowMs < normaliseRescueHours(rescueHours) * 3_600_000) return "at_risk";
+  // The clinic itself offered a new time or a refund (it cannot serve a paid
+  // visit as booked): the same way out as a session nobody was confirmed on,
+  // whatever the hours to go. Offered, never imposed -- the patient chooses.
+  if (row.new_time_offered_at) return "at_risk";
   return "none";
 }
 
@@ -113,7 +122,7 @@ export function patientPaymentView(
     if (row.status === "completed") {
       return { kind: "no_action", label: "Payment due", note: "The clinic will be in touch about paying for this visit.", tone: "warn" };
     }
-    return { kind: "no_action", label: "Pay at the visit", note: null, tone: "neutral" };
+    return { kind: "no_action", label: PAY_AT_VISIT_LABEL, note: null, tone: "neutral" };
   }
   if (row.status === "completed") {
     // Delivered and still unpaid -- an admin closed it, or the payment never

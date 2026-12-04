@@ -13,6 +13,7 @@ import { isUuid } from "@/lib/uuid";
 import { readOpenSlotStarts, readTravelBufferMinutes } from "@/lib/openHoursServer";
 import { readUnassignedRescueHours } from "@/lib/rescueHoursServer";
 import { unassignedRescueState } from "@/lib/sessionPatientActions";
+import { waitOffersNewTime } from "@/lib/programmeWait";
 import { queueSessionMovedNotices } from "@/lib/sessionChangeNoticesServer";
 import { clinicDateKey } from "@/lib/clinicWeek";
 import { BASE_DURATION_MINUTES } from "@/lib/pricing";
@@ -72,7 +73,7 @@ export async function POST(request: NextRequest) {
   const admin = createAdminClient();
   const { data: appointment, error: readError } = await admin
     .from("appointments")
-    .select("id, patient_id, status, slot_time, timezone, visit_mode, therapist_id, google_event_id, duration_minutes, no_show, session_code")
+    .select("id, patient_id, status, slot_time, timezone, visit_mode, therapist_id, google_event_id, duration_minutes, no_show, session_code, package_purchase_id, home_visit_purchase_id, created_at, new_time_offered_at")
     .eq("id", appointmentId)
     .maybeSingle();
   if (readError) {
@@ -108,7 +109,14 @@ export async function POST(request: NextRequest) {
   // before, and for a home visit too -- the clinic missed its side, so it
   // does not count as their one move.
   const rescueHours = await readUnassignedRescueHours(admin);
-  const noTherapistInTime = unassignedRescueState(appointment, nowMs, rescueHours) !== "none";
+  // Or a programme session that has waited past the clinic's offer point
+  // (programmeWait.ts): the same way out, a new time that is not the patient's
+  // one move. Only a move -- a refund is not opened by waiting.
+  const waitedTooLong = waitOffersNewTime(appointment, nowMs, {
+    confirmationHours: settings.programmeConfirmationHours,
+    offerAfterHours: settings.programmeOfferAfterHours,
+  });
+  const noTherapistInTime = unassignedRescueState(appointment, nowMs, rescueHours) !== "none" || waitedTooLong;
   const isHomeVisit = appointment.visit_mode === "home_visit";
 
   const blocked = noTherapistInTime ? null : patientRescheduleBlock({

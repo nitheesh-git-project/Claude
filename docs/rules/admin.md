@@ -1401,3 +1401,14 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   anything else is a 400 naming the field, before any account exists. An address
   GoTrue refuses as taken or invalid is 409/400 (`onboardingCreateErrorStatus`),
   not 500. `e2e/getting-in-edge-cases.spec.ts` GI-007.
+
+- **Four settings from the QA Booking follow-ups, none hardcoded.**
+  `paid_visit_response_hours` (24; 1-168), `programme_confirmation_hours`
+  (24; 1-168), `programme_offer_after_hours` (48; 1-336) and
+  `therapist_cash_limit_paise` (blank = no limit). They live in
+  `adminSettings.ts` with their defaults, are validated by
+  `update-setting` and by CHECK constraints in `schema.sql`, and sit on
+  Settings -> Home visits (response window, cash limit) and Settings ->
+  Programmes (the two waits). `/api/admin/offer-new-time` is guarded by
+  `requireAdminScope("sessions")` and logs `session.offer_new_time`. See
+  `home-visit.md` and `programmes.md`.

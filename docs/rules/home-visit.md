@@ -385,3 +385,51 @@ A delivery mode rather than a parallel booking system: service areas, the travel
   trigger's message if a race reaches it. My Addresses shows that sentence in
   place of "+ Add an address" at five. Editing a saved address is unaffected.
   `e2e/home-visit-edge-cases.spec.ts` HV-005.
+
+- **The home-visit lead time is the server's rule, not only the picker's
+  (QA Booking D2, Dec 2026).** `book-cash` and `book-visits` refuse a slot
+  inside `home_visit_lead_time_hours` with a 409, through
+  `src/lib/homeVisitLeadTime.ts`; before this, only the calendar hid the
+  slots, so a forced call booked a visit 22 hours out. `verify` still does
+  not re-check after payment (the visit is paid, so the answer is "flag it",
+  not "refuse it"). `e2e/booking-qa-home-visit.spec.ts` HVQ-004 and HVQ-007.
+
+- **A cash home visit cannot be closed before its cash is recorded (QA
+  Booking F4).** `paymentAllowsTherapistCompletion`
+  (`src/lib/completionPaymentRule.ts`) treated any home-visit purchase as "a
+  programme is behind it", so a therapist could close an unpaid cash visit.
+  Now a prepaid or programme-backed session passes, and a cash visit needs
+  `record-cash-collection` first; an admin correcting the record is not
+  stopped. `e2e/booking-qa-visit-ops.spec.ts` BQO-001.
+
+- **A paid visit the clinic cannot serve is a queue, not a silence (QA
+  Booking M1/M2).** Paid, `requested`, nobody on it, and the switch is off, the
+  area is gone or deactivated, the slot is closed or taken, or the time has
+  passed (`src/lib/paidUnservableVisit.ts`, read by
+  `paidUnservableVisitServer.ts`). Admin Home shows "Paid visits we cannot
+  serve", All Sessions filters and badges it with its age (amber past half the
+  response window, red past it), and the drawer's **Tell the patient** calls
+  `/api/admin/offer-new-time` (`sessions` scope), which re-derives the reasons
+  on the server, stamps `appointments.new_time_offered_at` once, logs
+  `session.offer_new_time` and emails both options. `unassignedRescueState`
+  reads the stamp, so the patient sees reschedule-or-full-refund at once. The
+  window is `paid_visit_response_hours` (default 24, 1-168). A read that
+  fails is "could not check" (503), never "not unservable". Nothing changes
+  until the patient answers; the existing admin Cancel still refunds a paid
+  visit in full. `e2e/booking-qa-followups.spec.ts` BQF-001.
+
+- **"Pay at the visit" is the one phrase for a cash visit.** The wizard, the
+  package widget, the detail modal and the session card read it from
+  `src/lib/payAtVisit.ts`; "cash" stays for the therapist and the ledger.
+
+- **Cash held above a limit is flagged (QA Booking M6).** `therapist_cash_limit_paise`
+  (null = no limit, 1 to 1,00,00,000 paise; `src/lib/cashHeldLimit.ts`). Over
+  or within 20 percent of it the admin Cash Ledger card shows a flag and the
+  therapist's Home shows what they hold and a prompt to hand it over. Nothing
+  is blocked.
+
+- **Referral home visits are priced like any other (QA Booking M8, owner
+  decision recorded in `docs/audit/BOOKING-QA.md`).** Quote and charge come
+  from the same `resolveCheckoutQuote`: the condition's session price plus
+  the area's travel fee, with the fee never discounted. There is no separate
+  referral rate; a negotiated partner rate is a follow-up.

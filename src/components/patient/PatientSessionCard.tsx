@@ -15,6 +15,7 @@ import JoinSessionButton from "@/components/JoinSessionButton";
 import { formatSlotTime } from "@/lib/formatSlotTime";
 import { formatClinicDate } from "@/lib/formatDateTime";
 import { patientSessionStatus } from "@/lib/sessionRowStatus";
+import { programmeOfferNotice, programmeWaitPhrase, programmeWaitState } from "@/lib/programmeWait";
 import {
   joinHeldForPayment,
   patientPaymentView,
@@ -55,6 +56,7 @@ export function sessionActionRowOf(
     package_purchase_id: a.package_purchase_id ?? null,
     home_visit_purchase_id: visit?.home_visit_purchase_id ?? null,
     visit_mode: visit?.visit_mode ?? "online",
+    new_time_offered_at: (a as { new_time_offered_at?: string | null }).new_time_offered_at ?? null,
   };
 }
 
@@ -88,6 +90,25 @@ export function renderPatientSessionCard(
     const rescue = unassignedRescueState(actionRow, data.nowMs, data.unassignedRescueHours);
     const paymentView = patientPaymentView(actionRow, data.nowMs, data.unassignedRescueHours);
     const joinHeld = joinHeldForPayment(actionRow);
+    // How long a programme session has waited for its physiotherapist: the
+    // usual wait is said beside the status, and past the clinic's offer point
+    // the patient is offered a new time (programmeWait.ts) -- a move only.
+    const waitState = programmeWaitState(
+      {
+        status: a.status,
+        no_show: a.no_show,
+        therapist_id: a.therapist_id,
+        package_purchase_id: a.package_purchase_id,
+        home_visit_purchase_id: visit?.home_visit_purchase_id ?? null,
+        slot_time: a.slot_time,
+        created_at: a.created_at,
+      },
+      data.nowMs,
+      {
+        confirmationHours: adminSettings.programmeConfirmationHours,
+        offerAfterHours: adminSettings.programmeOfferAfterHours,
+      }
+    );
     const isHomeVisit = visit?.visit_mode === "home_visit";
     // Whether the patient may move this session themselves
     // (patientReschedule.ts), judged on the page's request clock; the route
@@ -186,6 +207,11 @@ export function renderPatientSessionCard(
                 home_visit_purchase_id: visit?.home_visit_purchase_id ?? null,
               }).label}
             </span>
+            {waitState !== "none" && (
+              <span className="text-xs text-slate-500" data-testid="programme-wait-phrase">
+                {programmeWaitPhrase(adminSettings.programmeConfirmationHours)}
+              </span>
+            )}
             {/* "No refund" is a decision, and it only means anything on a
                 cancelled session -- so it stays here, with the window it
                 came from on hover. Every other refund state is a fact about
@@ -343,6 +369,23 @@ export function renderPatientSessionCard(
                 <span className="font-semibold text-slate-600">Why:</span> {patientRefund.reason}
               </p>
             )}
+          </div>
+        )}
+
+        {/* Waited past the clinic's offer point with nobody on it: a new time
+            is offered, unasked. Nothing is reassigned or refunded by waiting. */}
+        {waitState === "offer" && rescue === "none" && (
+          <div data-testid="programme-wait-offer" className="rounded-xl border border-amber-200 bg-amber-50 p-3 space-y-2">
+            <p className="font-semibold text-amber-900">{programmeOfferNotice(adminSettings.programmeOfferAfterHours).title}</p>
+            <p className="text-amber-900">{programmeOfferNotice(adminSettings.programmeOfferAfterHours).detail}</p>
+            <RescheduleSessionButton
+              appointmentId={a.id}
+              categoryId={a.category_id}
+              leadTimeHours={isHomeVisit ? adminSettings.homeVisitLeadTimeHours : adminSettings.onlineBookingLeadTimeHours}
+              visitMode={isHomeVisit ? "home_visit" : "online"}
+              horizonDays={adminSettings.bookingHorizonDays}
+              rescue
+            />
           </div>
         )}
 

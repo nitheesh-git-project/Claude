@@ -65,7 +65,7 @@ export async function cancelAppointmentAndRefund(
   const { data: appointment } = await admin
     .from("appointments")
     .select(
-      "id, status, slot_time, therapist_id, payment_status, amount_paid_paise, travel_fee_paise, razorpay_payment_id, therapist_payout_paid_at, package_purchase_id, google_event_id, visit_mode, home_visit_purchase_id, payment_method, cash_collected_at, cash_collected_amount_paise, refund_status, refund_amount_paise"
+      "id, status, slot_time, therapist_id, payment_status, amount_paid_paise, travel_fee_paise, razorpay_payment_id, therapist_payout_paid_at, package_purchase_id, google_event_id, visit_mode, home_visit_purchase_id, payment_method, cash_collected_at, cash_collected_amount_paise, refund_status, refund_amount_paise, new_time_offered_at"
     )
     .eq("id", appointmentId)
     .single();

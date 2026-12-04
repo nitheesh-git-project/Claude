@@ -9,6 +9,7 @@ import ProgrammeIdChip from "@/components/dashboard/ProgrammeIdChip";
 import type { ProgrammeTag } from "@/lib/programmeId";
 import ProgrammeCover from "@/components/packages/ProgrammeCover";
 import type { ProgrammeCoverImage } from "@/lib/programmeDisplay";
+import { PAY_AT_VISIT_LABEL } from "@/lib/payAtVisit";
 
 export type PatientHomeVisitCard = {
   id: string;
@@ -120,7 +121,7 @@ export default function HomeVisitPackageWidget({
                 {p.paymentMode === "cash_on_visit" && (
                   <p className="flex items-center gap-1.5 text-slate-500">
                     <i className="fa-solid fa-money-bill-wave text-teal-600" aria-hidden="true" />
-                    Pay at the door
+                    {PAY_AT_VISIT_LABEL}
                   </p>
                 )}
                 {expiryNotice && (

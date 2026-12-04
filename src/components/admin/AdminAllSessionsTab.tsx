@@ -1,5 +1,7 @@
 "use client";
 
+import { programmeWaitBadge, programmeWaitState } from "@/lib/programmeWait";
+import { PaidUnservableChip, type UnservableInfo } from "@/components/admin/PaidUnservableVisitPanel";
 import { describeSessionPayment } from "@/lib/sessionPaymentState";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import RefundChip from "@/components/admin/RefundChip";
@@ -123,6 +125,8 @@ export default function AdminAllSessionsTab({
   programmePicks = {},
   programmeTags = {},
   patientOptions,
+  unservable = {},
+  programmeWait = null,
 }: {
   appointments: SessionDetailAppointment[];
   // Keyed by appointment id on the way in. Only home-visit rows appear here,
@@ -156,6 +160,14 @@ export default function AdminAllSessionsTab({
   // be: it names therapists and patients on the rows), so offering it to the
   // patient filter listed therapists, hospitals and admins as patients.
   patientOptions?: Person[];
+  // Paid home visits the clinic cannot serve as booked, keyed by appointment
+  // id (paidUnservableVisitServer.ts). Drives the filter, the row chip and the
+  // drawer's "Tell the patient".
+  unservable?: Record<string, UnservableInfo>;
+  // The clinic's two programme-wait thresholds and the render time, from the
+  // server (programmeWait.ts). Lets a queued programme session say how long it
+  // has waited: amber past the usual wait, red once the patient is offered a new time.
+  programmeWait?: { confirmationHours: number; offerAfterHours: number; nowMs: number } | null;
 }) {
   const peopleMap = useMemo(
     () => new Map(people.map((p) => [p.id, p.full_name ?? "Unknown"])),
@@ -163,6 +175,26 @@ export default function AdminAllSessionsTab({
   );
   const categoryMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
   const homeVisitMap = useMemo(() => new Map(homeVisits.map((v) => [v.id, v])), [homeVisits]);
+  const waitChip = (a: SessionDetailAppointment) => {
+    if (!programmeWait) return null;
+    const badge = programmeWaitBadge(
+      programmeWaitState(a, programmeWait.nowMs, {
+        confirmationHours: programmeWait.confirmationHours,
+        offerAfterHours: programmeWait.offerAfterHours,
+      })
+    );
+    if (!badge) return null;
+    return (
+      <span
+        data-testid="programme-wait-chip"
+        className={`ml-1.5 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+          badge.tone === "bad" ? "bg-red-100 text-red-800" : "bg-amber-100 text-amber-800"
+        }`}
+      >
+        {badge.label}
+      </span>
+    );
+  };
 
   // Eight filters that an admin re-sets on every visit is eight small
   // annoyances a day. They are remembered in this browser and restored after
@@ -243,6 +275,7 @@ export default function AdminAllSessionsTab({
       else if (viewParam === "awaiting_payment") setStatusFilter("awaiting_payment");
       else if (viewParam === "missed_unassigned") setStatusFilter("missed_unassigned");
       else if (viewParam === "time_request") setStatusFilter("time_request");
+      else if (viewParam === "paid_unservable") setStatusFilter("paid_unservable");
       else if (viewParam === "needs_confirming") setStatusFilter("needs_confirming");
       else if (viewParam === "pay_later_approval") setStatusFilter("pay_later_approval");
       else if (viewParam === "cancelled") setStatusFilter("cancelled");
@@ -368,6 +401,7 @@ export default function AdminAllSessionsTab({
           return needsTherapist(a, homeVisitMap.has(a.id));
         }
         if (statusFilter === "missed_unassigned") return missedNeedsFollowUp(a, homeVisitMap.has(a.id));
+        if (statusFilter === "paid_unservable") return !!unservable[a.id];
         // A home visit whose patient asked for a new time
         // (homeVisitTimeRequest.ts) -- the same rule the Needs-you count uses.
         if (statusFilter === "time_request") {
@@ -457,6 +491,7 @@ export default function AdminAllSessionsTab({
   }, [
     appointments,
     homeVisitMap,
+    unservable,
     peopleMap,
     categoryMap,
     fromDate,
@@ -709,6 +744,7 @@ export default function AdminAllSessionsTab({
             <option value="all">Any status</option>
             <option value="unassigned">Needs a therapist</option>
             <option value="missed_unassigned">Missed: no therapist</option>
+            <option value="paid_unservable">Paid, cannot serve</option>
             <option value="time_request">Home visit: new time asked</option>
             <option value="awaiting_payment">Waiting on payment</option>
             <option value="needs_confirming">Assigned, not confirmed</option>
@@ -816,6 +852,8 @@ export default function AdminAllSessionsTab({
                       Missed - refund or move
                     </span>
                   )}
+                  {unservable[a.id] && <PaidUnservableChip info={unservable[a.id]} />}
+                  {waitChip(a)}
                   {awaitsPatientPayment(a, homeVisitMap.has(a.id)) && (
                     <span className="ml-1.5 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
                       Awaiting payment
@@ -959,6 +997,8 @@ export default function AdminAllSessionsTab({
                         Missed - refund or move
                       </span>
                     )}
+                    {unservable[a.id] && <PaidUnservableChip info={unservable[a.id]} />}
+                    {waitChip(a)}
                     {awaitsPatientPayment(a, homeVisitMap.has(a.id)) && (
                       // Not work yet: it assigns itself once paid.
                       <span className="ml-1.5 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
@@ -1061,6 +1101,7 @@ export default function AdminAllSessionsTab({
           homeVisit={homeVisitMap.get(selected.id) ?? null}
           programmePick={programmePicks[selected.id] ?? null}
           programmeTag={programmeTags[selected.id] ?? null}
+          unservable={unservable[selected.id] ?? null}
           onClose={() => setSelectedId(null)}
         />
       )}

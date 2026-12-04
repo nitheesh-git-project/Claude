@@ -1,5 +1,6 @@
 "use client";
 
+import CashLimitSetting from "@/components/admin/CashLimitSetting";
 import { useId, useOptimistic, useState, useTransition } from "react";
 import { useSaveSetting } from "@/lib/useSaveSetting";
 import { useConfirm } from "@/lib/useConfirm";
@@ -289,6 +290,7 @@ export default function HomeVisitSettingsForm({
             value={settings.homeVisitCashEnabled}
             settingKey="home_visit_cash_enabled"
           />
+          <CashLimitSetting limitPaise={settings.therapistCashLimitPaise} />
         </div>
       </div>
 
@@ -323,6 +325,14 @@ export default function HomeVisitSettingsForm({
             hint="Cancel at least this long before the visit for a full refund. Inside it, none."
             value={settings.homeVisitCancellationRefundHours}
             settingKey="home_visit_cancellation_refund_hours"
+            unit="hours"
+          />
+          <NumberSetting
+            label="Time a patient has to answer when a paid visit cannot go ahead"
+            hint="When the clinic tells a patient their paid visit cannot be served as booked, this is how long they have to choose a new time or a refund. Nothing changes without their answer."
+            value={settings.paidVisitResponseHours}
+            settingKey="paid_visit_response_hours"
+            min={1}
             unit="hours"
           />
         </div>

@@ -22304,3 +22304,68 @@ drop trigger if exists trg_patient_addresses_enforce_limit on patient_addresses;
 create trigger trg_patient_addresses_enforce_limit
   before insert on patient_addresses
   for each row execute function public.patient_addresses_enforce_limit();
+
+-- ---------------------------------------------------------------------------
+-- Booking follow-ups (QA Booking M2, M3/M4, M6): four admin settings behind
+-- the "paid, cannot be served" queue, the programme-confirmation wait and the
+-- therapist cash limit. All derived at render time -- no new table.
+--
+--   paid_visit_response_hours      how long a patient is given to choose a new
+--                                  time or a refund once the clinic tells them
+--                                  a paid home visit cannot go ahead (default 24)
+--   programme_confirmation_hours   what the clinic says is the usual wait for a
+--                                  programme session's physiotherapist (default
+--                                  24); an admin's queue row turns amber past it
+--   programme_offer_after_hours    the wait after which the patient is offered a
+--                                  new time of their own (default 48; never
+--                                  sooner than the usual wait, enforced in the
+--                                  reader as well)
+--   therapist_cash_limit_paise     the most cash a therapist may hold before it
+--                                  is flagged for remittance; null means no limit
+--
+-- Read through site_settings' existing policies.
+-- ---------------------------------------------------------------------------
+alter table site_settings add column if not exists paid_visit_response_hours integer not null default 24;
+alter table site_settings add column if not exists programme_confirmation_hours integer not null default 24;
+alter table site_settings add column if not exists programme_offer_after_hours integer not null default 48;
+alter table site_settings add column if not exists therapist_cash_limit_paise integer;
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'site_settings_paid_visit_response_hours_range') then
+    alter table site_settings
+      add constraint site_settings_paid_visit_response_hours_range
+      check (paid_visit_response_hours between 1 and 168);
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'site_settings_programme_confirmation_hours_range') then
+    alter table site_settings
+      add constraint site_settings_programme_confirmation_hours_range
+      check (programme_confirmation_hours between 1 and 168);
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'site_settings_programme_offer_after_hours_range') then
+    alter table site_settings
+      add constraint site_settings_programme_offer_after_hours_range
+      check (programme_offer_after_hours between 1 and 336);
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'site_settings_therapist_cash_limit_paise_range') then
+    alter table site_settings
+      add constraint site_settings_therapist_cash_limit_paise_range
+      check (therapist_cash_limit_paise is null or therapist_cash_limit_paise between 1 and 100000000);
+  end if;
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- The clinic has offered a patient a new time or a refund (QA Booking M2).
+--
+-- A paid home visit the clinic cannot serve as booked is not refunded or moved
+-- on the clinic's own say-so: the patient is told, given a window
+-- (site_settings.paid_visit_response_hours) and chooses. This is the moment
+-- they were told. While it is set and the visit is still `requested` with
+-- nobody on it, the patient's own move and cancel are treated as the clinic
+-- having missed its side -- a new time that is not their one move, or a full
+-- refund -- exactly as for a session nobody was confirmed on in time. Cleared
+-- by nothing: once a therapist is assigned or the visit is cancelled the rule
+-- no longer reads it.
+-- ---------------------------------------------------------------------------
+alter table appointments add column if not exists new_time_offered_at timestamptz;

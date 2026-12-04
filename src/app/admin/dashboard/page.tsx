@@ -34,6 +34,9 @@ import {
 } from "@/lib/referralReminder";
 import { readCarePlanFastTrackEnabled } from "@/lib/carePlanFastTrackServer";
 import AdminAllSessionsTab from "@/components/admin/AdminAllSessionsTab";
+import type { UnservableInfo } from "@/components/admin/PaidUnservableVisitPanel";
+import { listPaidUnservableVisits } from "@/lib/paidUnservableVisitServer";
+import { unservableAgeMs, unservableQueueHint } from "@/lib/paidUnservableVisit";
 import AdminRatingsTab from "@/components/admin/AdminRatingsTab";
 import AdminNewBookingTab from "@/components/admin/AdminNewBookingTab";
 import AdminUserAccessTab, { type AdminRow } from "@/components/admin/AdminUserAccessTab";
@@ -347,6 +350,9 @@ export default async function AdminDashboardPage({
   const admin = createAdminClient();
   // Isolated (rescueHoursServer): a database without the column keeps 4.
   const unassignedRescueHoursRead = readUnassignedRescueHours(admin);
+  // Paid home visits the clinic cannot serve as booked (paidUnservableVisit.ts).
+  // `null` is "could not be read", shown as no queue rather than a wrong one.
+  const paidUnservableRead = listPaidUnservableVisits(admin, nowTimestamp()).catch(() => null);
   // People deleted with their records kept, for the "Deleted user" tag on the
   // People lists. Started now, awaited where the lists are built.
   const accountDeletionsRead = readAccountDeletions(admin);
@@ -3423,8 +3429,30 @@ export default async function AdminDashboardPage({
     />
   );
 
+  const paidUnservableList = (await paidUnservableRead) ?? [];
+  const paidUnservableNowMs = nowTimestamp();
+  const paidUnservableById: Record<string, UnservableInfo> = {};
+  for (const v of paidUnservableList) {
+    paidUnservableById[v.id] = {
+      reasons: v.reasons,
+      offeredAt: v.offeredAt,
+      ageMs: unservableAgeMs({ paid_at: v.paidAt, created_at: v.createdAt }, paidUnservableNowMs),
+      responseHours: adminSettings.paidVisitResponseHours,
+    };
+  }
+  const paidUnservableOverdue = paidUnservableList.filter((v) => {
+    const age = paidUnservableById[v.id].ageMs;
+    return age !== null && age >= adminSettings.paidVisitResponseHours * 3_600_000;
+  }).length;
+
   const allSessionsTab = (
     <AdminAllSessionsTab
+      unservable={paidUnservableById}
+      programmeWait={{
+        confirmationHours: adminSettings.programmeConfirmationHours,
+        offerAfterHours: adminSettings.programmeOfferAfterHours,
+        nowMs: paidUnservableNowMs,
+      }}
       canSeeMoney={canSeeMoney}
       canManageSessions={canManageSessions}
       appointments={appointmentsWithSessionCode}
@@ -5585,6 +5613,20 @@ export default async function AdminDashboardPage({
           urgent: unassignedToday > 0 || unassignedAtRiskTotal > 0,
         },
         {
+          // Paid, and the clinic cannot send anyone as booked (switch off,
+          // area gone, slot taken or passed). Money is held, the patient is
+          // waiting: tell them, then they choose a new time or a refund.
+          label: "Paid visits we cannot serve",
+          count: paidUnservableList.length,
+          section: "sessions",
+          tab: "all",
+          view: "paid_unservable",
+          hint:
+            unservableQueueHint(paidUnservableList.length, paidUnservableOverdue, adminSettings.paidVisitResponseHours) ||
+            "Paid home visits the clinic cannot serve as booked appear here.",
+          urgent: paidUnservableList.length > 0,
+        },
+        {
           // A home visit is moved by the clinic; the patient asked for one
           // of their preferred times (homeVisitTimeRequest.ts). Moving the
           // visit or replying clears it.
@@ -6276,7 +6318,11 @@ export default async function AdminDashboardPage({
         {payoutRequestsOpenTab}
         {payoutsTab}
         {payoutRequestsCompletedTab}
-        <HomeVisitCashLedger visits={homeVisitRows} nowMs={nowTimestamp()} />
+        <HomeVisitCashLedger
+          visits={homeVisitRows}
+          nowMs={nowTimestamp()}
+          limitPaise={adminSettings.therapistCashLimitPaise}
+        />
         <MoneyGlossary />
       </div>
     ),

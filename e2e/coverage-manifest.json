@@ -2231,6 +2231,22 @@
       "integration": "local",
       "destructive": false
     },
+    "booking-qa-followups.spec.ts": {
+      "runner": "hospital",
+      "levels": [
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/home-visit.md",
+        "docs/rules/programmes.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
     "booking-qa-home-visit.spec.ts": {
       "runner": "hospital",
       "levels": [
@@ -5876,6 +5892,27 @@
       ],
       "rules": [
         "docs/rules/home-visit.md"
+      ]
+    },
+    {
+      "id": "hospital.booking-qa-followups",
+      "runner": "hospital",
+      "title": "A paid visit the clinic cannot serve is told to the patient once; the wait, response and cash-limit settings validate and round trip",
+      "required": true,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "booking-qa-followups.spec.ts",
+          "tests": [
+            "BQF-001",
+            "BQF-002"
+          ],
+          "level": "api"
+        }
+      ],
+      "rules": [
+        "docs/rules/home-visit.md",
+        "docs/rules/programmes.md"
       ]
     },
     {

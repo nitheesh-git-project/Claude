@@ -21,6 +21,7 @@ import ProgrammeTherapistAssign from "@/components/admin/ProgrammeTherapistAssig
 import { awaitsPayLaterApproval, confirmsOnAssign, needsConfirming, type ProgrammePick } from "@/lib/sessionAssignQueue";
 import type { ProgrammeTag } from "@/lib/programmeId";
 import ProgrammeIdChip from "@/components/dashboard/ProgrammeIdChip";
+import PaidUnservableVisitPanel, { type UnservableInfo } from "@/components/admin/PaidUnservableVisitPanel";
 import { adminScreenHref, adminScreenKey } from "@/lib/adminNav";
 import JoinSessionButton from "@/components/JoinSessionButton";
 import { formatSlotRange } from "@/lib/formatSlotRange";
@@ -157,6 +158,7 @@ export default function SessionDetailDrawer({
   canManageSessions = true,
   programmePick = null,
   programmeTag = null,
+  unservable = null,
   onClose,
 }: {
   appointment: SessionDetailAppointment;
@@ -186,6 +188,8 @@ export default function SessionDetailDrawer({
   // The programme this session was drawn from, when it was: "Part of
   // PED_PKG001-2/6", linking to that programme on Programmes.
   programmeTag?: ProgrammeTag | null;
+  // Paid home visit the clinic cannot serve as booked (paidUnservableVisit.ts).
+  unservable?: UnservableInfo | null;
   onClose: () => void;
 }) {
   // True from the moment an action is sent until the page has been re-read.
@@ -791,6 +795,9 @@ export default function SessionDetailDrawer({
                     has been offered a full refund or a new time on their dashboard. Move it to a new time below, or
                     cancel it to refund them in full.
                   </p>
+                )}
+                {unservable && isUnassigned && (
+                  <PaidUnservableVisitPanel appointmentId={a.id} info={unservable} />
                 )}
                 {therapists.length === 0 ? (
                   <p className="text-slate-500">

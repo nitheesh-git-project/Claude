@@ -9,6 +9,7 @@ import {
   describeClaimFailure,
 } from "@/lib/claimTherapistSlot";
 import { serverError } from "@/lib/apiError";
+import { queueProgrammeTherapistChangedNotice } from "@/lib/sessionChangeNoticesServer";
 
 // Moves an entire package purchase's remaining programme to a new
 // therapist in one action -- the answer to "the locked therapist went on
@@ -45,7 +46,7 @@ export async function POST(request: NextRequest) {
       .single(),
     admin
       .from("patient_package_purchases")
-      .select("id, patient_id, locked_therapist_id")
+      .select("id, patient_id, locked_therapist_id, package_id")
       .eq("id", purchaseId)
       .single(),
   ]);
@@ -154,6 +155,18 @@ export async function POST(request: NextRequest) {
     });
     if (eventError) {
       console.error("Failed to log therapist_reassigned event for purchase", purchaseId, eventError);
+    }
+    // Never silent: the patient hears who is on their programme now. A new
+    // therapist who is the same one (a no-op) is not a change.
+    if (purchase.locked_therapist_id !== therapistId) {
+      const { data: pkg } = purchase.package_id
+        ? await admin.from("treatment_category_packages").select("title").eq("id", purchase.package_id).maybeSingle()
+        : { data: null };
+      queueProgrammeTherapistChangedNotice({
+        patientId: purchase.patient_id,
+        newTherapistId: therapistId,
+        programmeTitle: (pkg as { title?: string | null } | null)?.title ?? null,
+      });
     }
   }
 

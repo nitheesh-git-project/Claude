@@ -111,6 +111,13 @@ const ALLOWED_COLUMNS = new Set([
   "home_visit_default_validity_days",
   "home_visit_bulk_schedule_max",
   "home_visit_travel_buffer_minutes",
+  // Booking follow-ups (paidUnservableVisit.ts, programmeWait.ts,
+  // cashHeldLimit.ts): the response window, the programme wait's two
+  // thresholds and the therapist cash limit. Each ranged by a CHECK as well.
+  "paid_visit_response_hours",
+  "programme_confirmation_hours",
+  "programme_offer_after_hours",
+  "therapist_cash_limit_paise",
   "home_visit_page_heading",
   "home_visit_page_subheading",
   // Why the practice exists, and what it looks like if it succeeds. Blank
@@ -417,6 +424,34 @@ export async function POST(request: NextRequest) {
     if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > 168) {
       return NextResponse.json(
         { error: "Choose a whole number of hours from 1 to 168." },
+        { status: 400 }
+      );
+    }
+  }
+  if (key === "paid_visit_response_hours" || key === "programme_confirmation_hours") {
+    if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > 168) {
+      return NextResponse.json(
+        { error: "Choose a whole number of hours from 1 to 168." },
+        { status: 400 }
+      );
+    }
+  }
+  if (key === "programme_offer_after_hours") {
+    if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > 336) {
+      return NextResponse.json(
+        { error: "Choose a whole number of hours from 1 to 336." },
+        { status: 400 }
+      );
+    }
+  }
+  // Null is the default and means no limit: blank, not zero, clears it.
+  if (key === "therapist_cash_limit_paise") {
+    const ok =
+      value === null ||
+      (typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 100_000_000);
+    if (!ok) {
+      return NextResponse.json(
+        { error: "Enter a whole number of rupees between 1 and 10,00,000, or leave it blank for no limit." },
         { status: 400 }
       );
     }

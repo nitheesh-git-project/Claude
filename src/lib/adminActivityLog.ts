@@ -164,6 +164,9 @@ export type AdminActivityAction =
   | "session.reply_time_request"
   | "session.open_meet_access"
   | "session.retry_meet_sync"
+  // A paid home visit the clinic cannot serve as booked: the patient was
+  // offered a new time or a refund (paidUnservableVisit.ts).
+  | "session.offer_new_time"
   | "home_visit.waitlist_status"
   | "lead.update_status"
   | "dev_reachout.update_status"
@@ -421,6 +424,7 @@ export const ADMIN_ACTIVITY_LABELS: Record<AdminActivityAction, string> = {
   "rating.exclude": "Excluded a session rating from the average",
   "session.update_visit_address": "Changed a home visit's address",
   "session.reply_time_request": "Replied to a home visit's request for a new time",
+  "session.offer_new_time": "Offered a patient a new time or a refund",
   "session.open_meet_access": "Reopened a meeting's access",
   "session.retry_meet_sync": "Retried a Meet sync",
   "home_visit.waitlist_status": "Moved a waitlist entry",

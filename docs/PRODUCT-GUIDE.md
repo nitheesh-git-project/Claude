@@ -881,6 +881,17 @@ admin replies from the session drawer
 (`/api/admin/home-visit-time-request/reply`) and the patient reads the reply
 on the card. Detail: `docs/rules/booking.md`, `docs/rules/home-visit.md`.
 
+**A paid visit the clinic cannot serve.** If a patient has paid and the
+switch is then turned off, the area is deactivated, or the time is taken or
+gone, the visit does not sit silently: it shows on Needs you as *Paid visits
+we cannot serve* with its age. The admin taps **Tell the patient**
+(`/api/admin/offer-new-time`); the patient is emailed, and their card offers
+a new time or a full refund, with a window the clinic sets (Settings -> Home
+visits, default 24 hours). A programme session still waiting for its
+physiotherapist says how long that usually takes, and past a second
+threshold the patient may move it themselves. Detail:
+`docs/rules/home-visit.md`, `docs/rules/programmes.md`.
+
 **Payments.** The wizard's review step posts to `/api/appointments/create`,
 which writes the pre-payment appointment row server-side - concern,
 duration, lead time and therapist preference all re-derived from the

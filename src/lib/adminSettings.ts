@@ -5,6 +5,12 @@ import {
   type ConditionSpecialty,
 } from "@/lib/conditionSpecialty";
 
+import { normaliseCashLimitPaise } from "@/lib/cashHeldLimit";
+import {
+  DEFAULT_PROGRAMME_CONFIRMATION_HOURS,
+  DEFAULT_PROGRAMME_OFFER_AFTER_HOURS,
+  programmeWaitSettings,
+} from "@/lib/programmeWait";
 import { DEFAULT_PAYMENT_GATEWAY_FEE_PERCENT } from "@/lib/operatingCosts";
 import {
   DEFAULT_SPLASH_HOLD_SECONDS,
@@ -76,6 +82,17 @@ export type AdminSettings = {
   homeVisitDefaultValidityDays: number;
   homeVisitBulkScheduleMax: number;
   homeVisitTravelBufferMinutes: number;
+  /** How long a patient has to choose a new time or a refund once the clinic
+   *  tells them a paid home visit cannot go ahead (paidUnservableVisit.ts). */
+  paidVisitResponseHours: number;
+  /** The usual wait for a programme session's physiotherapist, in hours --
+   *  said to the patient, and an admin's row turns amber past it. */
+  programmeConfirmationHours: number;
+  /** The wait after which the patient is offered a new time (programmeWait.ts). */
+  programmeOfferAfterHours: number;
+  /** Most cash a therapist may hold before it is flagged, in paise; null is
+   *  no limit (cashHeldLimit.ts). */
+  therapistCashLimitPaise: number | null;
   homeVisitPageHeading: string;
   homeVisitPageSubheading: string;
   // The online equivalents of the two home-visit rules above. They used to
@@ -202,6 +219,10 @@ export const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
   homeVisitDefaultValidityDays: 90,
   homeVisitBulkScheduleMax: 8,
   homeVisitTravelBufferMinutes: 45,
+  paidVisitResponseHours: 24,
+  programmeConfirmationHours: DEFAULT_PROGRAMME_CONFIRMATION_HOURS,
+  programmeOfferAfterHours: DEFAULT_PROGRAMME_OFFER_AFTER_HOURS,
+  therapistCashLimitPaise: null,
   homeVisitPageHeading: DEFAULT_HOME_VISIT_PAGE_HEADING,
   homeVisitPageSubheading: DEFAULT_HOME_VISIT_PAGE_SUBHEADING,
   // Must stay equal to BOOKING_LEAD_TIME_HOURS and
@@ -247,7 +268,7 @@ export const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
 // .select(SITE_SETTINGS_SELECT) call fall back to an unusable
 // GenericStringError result type instead of a real row shape.
 export const SITE_SETTINGS_SELECT =
-  "session_timeout_minutes, google_meet_enabled, meet_open_access_enabled, join_window_minutes, join_window_after_minutes, session_completed_after_minutes, booking_languages, package_default_validity_days, package_therapist_lock_enabled, package_bulk_schedule_max, package_expiry_reminder_days, site_name, site_tagline, site_description, contact_email, whatsapp_number, contact_phone, footer_copyright_text, dev_contact_enabled, dev_contact_email, home_visit_enabled, home_visit_cash_enabled, home_visit_lead_time_hours, home_visit_cancellation_refund_hours, home_visit_default_validity_days, home_visit_bulk_schedule_max, home_visit_travel_buffer_minutes, home_visit_page_heading, home_visit_page_subheading, online_booking_lead_time_hours, online_cancellation_refund_hours, patient_cancel_cutoff_minutes, patient_reschedule_cutoff_hours, booking_horizon_days, payment_tries_before_access, abandoned_booking_account_days, payment_gateway_fee_percent, farewell_banner_seconds, journey_step_seconds, splash_enabled, splash_brand_line, splash_phrase, splash_hold_seconds, splash_revisit_minutes, follow_device_theme, enabled_intake_specialties, entitlement_ledger_authoritative, care_plan_default_expiry_days, care_plan_max_frequency_per_week, contact_scan_mode, contact_masking_enabled, risk_signals_enabled, auto_assign_therapist_enabled";
+  "session_timeout_minutes, google_meet_enabled, meet_open_access_enabled, join_window_minutes, join_window_after_minutes, session_completed_after_minutes, booking_languages, package_default_validity_days, package_therapist_lock_enabled, package_bulk_schedule_max, package_expiry_reminder_days, site_name, site_tagline, site_description, contact_email, whatsapp_number, contact_phone, footer_copyright_text, dev_contact_enabled, dev_contact_email, home_visit_enabled, home_visit_cash_enabled, home_visit_lead_time_hours, home_visit_cancellation_refund_hours, home_visit_default_validity_days, home_visit_bulk_schedule_max, home_visit_travel_buffer_minutes, paid_visit_response_hours, programme_confirmation_hours, programme_offer_after_hours, therapist_cash_limit_paise, home_visit_page_heading, home_visit_page_subheading, online_booking_lead_time_hours, online_cancellation_refund_hours, patient_cancel_cutoff_minutes, patient_reschedule_cutoff_hours, booking_horizon_days, payment_tries_before_access, abandoned_booking_account_days, payment_gateway_fee_percent, farewell_banner_seconds, journey_step_seconds, splash_enabled, splash_brand_line, splash_phrase, splash_hold_seconds, splash_revisit_minutes, follow_device_theme, enabled_intake_specialties, entitlement_ledger_authoritative, care_plan_default_expiry_days, care_plan_max_frequency_per_week, contact_scan_mode, contact_masking_enabled, risk_signals_enabled, auto_assign_therapist_enabled";
 
 type SiteSettingsRow = {
   entitlement_ledger_authoritative?: boolean | null;
@@ -271,6 +292,10 @@ type SiteSettingsRow = {
   home_visit_enabled?: boolean | null;
   home_visit_cash_enabled?: boolean | null;
   home_visit_lead_time_hours?: number | null;
+  paid_visit_response_hours?: number | null;
+  programme_confirmation_hours?: number | null;
+  programme_offer_after_hours?: number | null;
+  therapist_cash_limit_paise?: number | null;
   home_visit_cancellation_refund_hours?: number | null;
   home_visit_default_validity_days?: number | null;
   home_visit_bulk_schedule_max?: number | null;
@@ -451,6 +476,19 @@ export function parseAdminSettings(row: SiteSettingsRow | null | undefined): Adm
       typeof row?.home_visit_cash_enabled === "boolean"
         ? row.home_visit_cash_enabled
         : DEFAULT_ADMIN_SETTINGS.homeVisitCashEnabled,
+    paidVisitResponseHours:
+      typeof row?.paid_visit_response_hours === "number" && row.paid_visit_response_hours >= 1
+        ? row.paid_visit_response_hours
+        : DEFAULT_ADMIN_SETTINGS.paidVisitResponseHours,
+    programmeConfirmationHours: programmeWaitSettings({
+      confirmationHours: row?.programme_confirmation_hours,
+      offerAfterHours: row?.programme_offer_after_hours,
+    }).confirmationHours,
+    programmeOfferAfterHours: programmeWaitSettings({
+      confirmationHours: row?.programme_confirmation_hours,
+      offerAfterHours: row?.programme_offer_after_hours,
+    }).offerAfterHours,
+    therapistCashLimitPaise: normaliseCashLimitPaise(row?.therapist_cash_limit_paise),
     homeVisitLeadTimeHours:
       typeof row?.home_visit_lead_time_hours === "number"
         ? row.home_visit_lead_time_hours

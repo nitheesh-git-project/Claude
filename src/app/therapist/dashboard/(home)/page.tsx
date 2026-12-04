@@ -6,6 +6,8 @@ import { loadTherapistDashboard } from "@/lib/therapistDashboardData";
 import OnboardingNeededBanner from "@/components/therapist/OnboardingNeededBanner";
 import { renderTherapistNextUp } from "@/components/therapist/TherapistSessionCards";
 import TherapistToday from "@/components/therapist/TherapistToday";
+import CashRemittancePrompt from "@/components/therapist/CashRemittancePrompt";
+import { readTherapistCashHeld } from "@/lib/cashHeldLimitServer";
 
 export const metadata: Metadata = {
   title: "Therapist Dashboard | MoveRestore",
@@ -17,6 +19,7 @@ export const metadata: Metadata = {
 // down one long page.
 export default async function TherapistDashboardPage() {
   const d = await loadTherapistDashboard();
+  const cashHeld = d.user?.id ? await readTherapistCashHeld(d.user.id).catch(() => null) : null;
 
   return (
     <TherapistDashboardShell
@@ -53,8 +56,11 @@ export default async function TherapistDashboardPage() {
         // Above the greeting while a patient waits on onboarding: their own
         // Health Profile is locked until it is done.
         banner={
-          d.onboardingBanner.length > 0 ? (
-            <OnboardingNeededBanner patients={d.onboardingBanner} />
+          d.onboardingBanner.length > 0 || cashHeld ? (
+            <div className="space-y-3">
+              {cashHeld && <CashRemittancePrompt heldPaise={cashHeld.heldPaise} limitPaise={cashHeld.limitPaise} />}
+              {d.onboardingBanner.length > 0 && <OnboardingNeededBanner patients={d.onboardingBanner} />}
+            </div>
           ) : undefined
         }
         greeting="Your practice today"

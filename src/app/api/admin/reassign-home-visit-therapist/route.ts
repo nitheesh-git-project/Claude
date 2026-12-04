@@ -10,6 +10,7 @@ import {
   describeClaimFailure,
 } from "@/lib/claimTherapistSlot";
 import { serverError } from "@/lib/apiError";
+import { queueProgrammeTherapistChangedNotice } from "@/lib/sessionChangeNoticesServer";
 
 // The home-visit twin of /api/admin/reassign-package-therapist. Only touches
 // visits still ahead of the patient -- completed visits keep whoever
@@ -145,6 +146,14 @@ export async function POST(request: NextRequest) {
     });
     if (eventError) {
       console.error("Failed to log therapist_reassigned event for home visit purchase", purchaseId, eventError);
+    }
+    // Never silent: the patient hears who is on their programme now.
+    if (purchase.locked_therapist_id !== therapistId) {
+      queueProgrammeTherapistChangedNotice({
+        patientId: purchase.patient_id,
+        newTherapistId: therapistId,
+        programmeTitle: "your home-visit programme",
+      });
     }
   }
 

@@ -7,6 +7,7 @@ import { formatClinicDate, formatClinicDateTime } from "@/lib/formatDateTime";
 import { AnimatePresence, motion } from "motion/react";
 import { computeHomeVisitCounts, HOME_VISIT_EVENT_LABELS } from "@/lib/homeVisitProgress";
 import { formatRupees } from "@/lib/formatMoney";
+import { PAY_AT_VISIT_LABEL } from "@/lib/payAtVisit";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
@@ -196,7 +197,7 @@ export default function HomeVisitDetailModal({
                 <div className="grid grid-cols-2 gap-3 text-xs text-slate-600">
                   <p>
                     <span className="text-slate-500">Payment:</span>{" "}
-                    {data.purchase.paymentMode === "cash_on_visit" ? "Cash on visit" : "Prepaid"}
+                    {data.purchase.paymentMode === "cash_on_visit" ? PAY_AT_VISIT_LABEL : "Prepaid"}
                   </p>
                   {data.viewerRole === "patient" && data.purchase.therapistName && (
                     <p>

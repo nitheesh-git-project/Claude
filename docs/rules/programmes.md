@@ -404,3 +404,17 @@ Consultation first, how a course of treatment is bought, the therapist lock, wha
   uuid is refused with the same "invalid or already used" answer as an
   unknown one, instead of "we couldn't check this invite, try again" (503).
   `e2e/money-referral-edge-cases.spec.ts` MR-001 and MR-003.
+
+- **A programme session's wait is said, and then offered a way out (QA
+  Booking M3-M5).** `src/lib/programmeWait.ts`, derived at render time (there
+  is no scheduler). The patient's status reads "Booked - confirming your
+  physiotherapist (usually within N hours)" with N =
+  `programme_confirmation_hours` (default 24). Past `programme_offer_after_hours`
+  (default 48, never sooner than the usual wait) the patient may move the
+  session themselves: a move only, never a refund, and nothing changes unless
+  they choose (`reschedule` accepts it through `waitOffersNewTime`). The admin
+  queue row shows an amber chip past the usual wait and a red one at the offer
+  point. When an admin reassigns a programme's therapist
+  (`reassign-package-therapist`, `reassign-home-visit-therapist`) the patient
+  is emailed; a locked therapist is never swapped silently. Unit tests:
+  `programmeWait.test.ts`, `visitOptionEmails.test.ts`.

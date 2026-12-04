@@ -1,4 +1,5 @@
 import { SOCIAL_LINKS } from "@/lib/socialLinks";
+import { cashLimitSettingMessage } from "@/lib/cashHeldLimit";
 import { formatRupees } from "@/lib/formatMoney";
 
 // What a saved setting says back to the owner.
@@ -92,6 +93,25 @@ export const SETTING_MESSAGES: Record<string, SettingMessage> = {
     kind: "number",
     describe: (v) =>
       `Therapists now get ${plural(v, "minute", "minutes")} either side of a home visit to travel.`,
+  },
+  paid_visit_response_hours: {
+    kind: "number",
+    describe: (v) =>
+      `A patient told their paid home visit cannot go ahead now has ${plural(v, "hour", "hours")} to choose a new time or a refund.`,
+  },
+  programme_confirmation_hours: {
+    kind: "number",
+    describe: (v) =>
+      `A programme session's physiotherapist is now said to be confirmed within ${plural(v, "hour", "hours")}.`,
+  },
+  programme_offer_after_hours: {
+    kind: "number",
+    describe: (v) =>
+      `A patient still waiting after ${plural(v, "hour", "hours")} is now offered a new time.`,
+  },
+  therapist_cash_limit_paise: {
+    kind: "number",
+    describe: (v) => cashLimitSettingMessage(typeof v === "number" ? v : null),
   },
   home_visit_page_heading: { kind: "text", describe: () => "The Home Visit page heading is updated." },
   home_visit_page_subheading: {

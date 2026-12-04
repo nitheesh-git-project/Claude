@@ -306,7 +306,7 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
       supabase
         .from("appointments")
         .select(
-          "id, slot_time, timezone, concern, status, payment_status, amount_paid_paise, paid_at, razorpay_payment_id, category_id, duration_minutes, therapist_id, patient_rating, patient_feedback, refund_status, package_purchase_id, no_show, therapist_payout_paid_at, created_at"
+          "id, slot_time, timezone, concern, status, payment_status, amount_paid_paise, paid_at, razorpay_payment_id, category_id, duration_minutes, therapist_id, patient_rating, patient_feedback, refund_status, package_purchase_id, no_show, therapist_payout_paid_at, created_at, new_time_offered_at"
         )
         .eq("patient_id", user.id)
         .order("created_at", { ascending: false })

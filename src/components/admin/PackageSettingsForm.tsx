@@ -310,6 +310,33 @@ export default function PackageSettingsForm({
       </div>
 
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+        <h3 className="font-bold text-sm text-slate-800">Waiting for a physiotherapist</h3>
+        <p className="text-xs text-slate-500 mt-1 max-w-md">
+          A programme session waits for an admin to assign its physiotherapist. The patient is told the usual wait; past it
+          the session is flagged on the Sessions list, and past the second figure the patient is offered a new time of their
+          own. Nobody is reassigned and nothing is refunded by this.
+        </p>
+        <div className="mt-2 divide-y divide-slate-100 border-t border-slate-100">
+          <NumberSetting
+            label="Usual wait"
+            hint="What the patient is told: confirmed usually within this many hours."
+            value={settings.programmeConfirmationHours}
+            settingKey="programme_confirmation_hours"
+            min={1}
+            unit="hours"
+          />
+          <NumberSetting
+            label="Offer a new time after"
+            hint="Past this wait the patient is offered a different time. Never sooner than the usual wait."
+            value={settings.programmeOfferAfterHours}
+            settingKey="programme_offer_after_hours"
+            min={1}
+            unit="hours"
+          />
+        </div>
+      </div>
+
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
         <h3 className="font-bold text-sm text-slate-800">Expiry Reminder Lead Time</h3>
         <p className="text-xs text-slate-500 mt-1 max-w-md">
           How many days before a purchase expires it&apos;s flagged in the Purchases table&apos;s

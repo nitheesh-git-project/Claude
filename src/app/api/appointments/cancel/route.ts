@@ -59,7 +59,7 @@ export async function POST(request: NextRequest) {
   const admin = createAdminClient();
   const { data: appointment } = await admin
     .from("appointments")
-    .select("id, patient_id, slot_time, visit_mode, therapist_id, status, no_show, session_code")
+    .select("id, patient_id, slot_time, visit_mode, therapist_id, status, no_show, session_code, new_time_offered_at")
     .eq("id", appointmentId)
     .single();
   if (!appointment || appointment.patient_id !== user.id) {

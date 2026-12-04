@@ -35,6 +35,7 @@ import { formatSlotTime } from "@/lib/formatSlotTime";
 import { formatHourLabel } from "@/lib/therapistAvailability";
 import { debugNow } from "@/lib/debugNow";
 import { isValidPincodeShape, normalizePincode } from "@/lib/homeVisitAreas";
+import { PAY_AT_VISIT_EXPLAINER, PAY_AT_VISIT_LABEL, payAtVisitButtonLabel } from "@/lib/payAtVisit";
 import { computeHomeVisitTotal } from "@/lib/homeVisitPricing";
 import {
   payForHomeVisit,
@@ -1240,10 +1241,8 @@ export default function HomeVisitBookingWizard({
                       : "border-slate-200 hover:border-slate-300"
                   }`}
                 >
-                  <span className="block font-bold text-slate-900">Pay at the door</span>
-                  <span className="mt-1 block text-slate-500">
-                    Nothing charged now. Your therapist collects cash at the visit.
-                  </span>
+                  <span className="block font-bold text-slate-900">{PAY_AT_VISIT_LABEL}</span>
+                  <span className="mt-1 block text-slate-500">{PAY_AT_VISIT_EXPLAINER}</span>
                 </button>
               </div>
             </div>
@@ -1290,7 +1289,7 @@ export default function HomeVisitBookingWizard({
                   ? "Booking..."
                   : "Opening payment..."
                 : paymentMode === "cash"
-                  ? `Book - pay ₹${formatRupees(total.totalPaise)} at the door`
+                  ? payAtVisitButtonLabel(formatRupees(total.totalPaise))
                   : `Pay ₹${formatRupees(total.totalPaise)}`}
             </button>
           </div>

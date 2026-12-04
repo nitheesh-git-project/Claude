@@ -1,5 +1,6 @@
 "use client";
 
+import { adminCashLimitFlag } from "@/lib/cashHeldLimit";
 import ListPager from "@/components/dashboard/ListPager";
 import { usePagedList } from "@/lib/usePagedList";
 import { useId, useState, useTransition } from "react";
@@ -206,10 +207,12 @@ function TherapistCashCard({
   therapistName,
   visits,
   nowMs,
+  limitPaise,
 }: {
   therapistName: string;
   visits: HomeVisitRow[];
   nowMs: number;
+  limitPaise: number | null;
 }) {
   const therapistId = visits[0]?.therapist_id ?? "";
   const cashAppointments: CashAppointment[] = visits.map((v) => ({
@@ -221,6 +224,7 @@ function TherapistCashCard({
   }));
   const summary = computeTherapistCashSummary(therapistId, cashAppointments);
   const ageDays = oldestUnremittedAgeDays(cashAppointments, nowMs);
+  const limitFlag = adminCashLimitFlag(summary.heldPaise, limitPaise);
   const outstanding = visits.filter((v) => v.cash_collected_at && !v.cash_remitted_at);
   // A short default: this list sits inside a per-therapist card, and the
   // point of the card is the total, not every visit behind it.
@@ -242,6 +246,16 @@ function TherapistCashCard({
           >
             Holding {formatInr(summary.heldPaise)}
           </span>
+          {limitFlag && (
+            <span
+              data-testid="cash-limit-flag"
+              className={`rounded-full px-2.5 py-1 font-semibold ${
+                limitFlag.tone === "bad" ? "bg-red-100 text-red-800" : "bg-amber-100 text-amber-800"
+              }`}
+            >
+              {limitFlag.label}
+            </span>
+          )}
           <span className="text-slate-500">Remitted {formatInr(summary.remittedPaise)}</span>
         </div>
       </div>
@@ -289,9 +303,13 @@ function TherapistCashCard({
 export default function HomeVisitCashLedger({
   visits,
   nowMs,
+  limitPaise = null,
 }: {
   visits: HomeVisitRow[];
   nowMs: number;
+  // The most cash one therapist should hold before remitting
+  // (cashHeldLimit.ts); null is no limit, so no flag.
+  limitPaise?: number | null;
 }) {
   const byTherapist = new Map<string, HomeVisitRow[]>();
   for (const v of visits) {
@@ -369,6 +387,7 @@ export default function HomeVisitCashLedger({
               therapistName={therapistVisits[0].therapistName ?? "Unknown"}
               visits={therapistVisits}
               nowMs={nowMs}
+              limitPaise={limitPaise}
             />
           ))}
           <ListPager pager={therapistPager} noun="therapist" />

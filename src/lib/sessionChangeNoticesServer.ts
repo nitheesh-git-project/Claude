@@ -14,6 +14,8 @@ import {
   therapistSessionReleasedEmail,
   type MoveReason,
 } from "@/lib/sessionChangeEmails";
+import { programmeTherapistChangedEmail, visitNeedsNewTimeEmail } from "@/lib/visitOptionEmails";
+import type { UnservableReason } from "@/lib/paidUnservableVisit";
 import type { SessionMode } from "@/lib/bookingEmails";
 import { adminScreenHref } from "@/lib/adminNav";
 
@@ -190,5 +192,69 @@ export function queueSessionCancelledStaffNotices(change: SessionChange): void {
       );
     }
     await Promise.all(work);
+  });
+}
+
+/**
+ * A programme's physiotherapist was changed by the clinic (QA Booking M5).
+ * The patient is told who it is now -- a change of therapist is never made
+ * silently. After the response, never throws; sent once per change the route
+ * actually made (its purchase update is a compare-and-set).
+ */
+export function queueProgrammeTherapistChangedNotice(change: {
+  patientId: string;
+  newTherapistId: string;
+  programmeTitle: string | null;
+}): void {
+  runAfter(async () => {
+    const admin = createAdminClient();
+    const { site } = await context();
+    const [patient, therapist] = await Promise.all([
+      person(admin, change.patientId),
+      person(admin, change.newTherapistId),
+    ]);
+    if (!patient?.email) return;
+    await deliverEmail(
+      patient.email,
+      programmeTherapistChangedEmail(site, {
+        name: patient.full_name?.trim() || "there",
+        programmeTitle: change.programmeTitle?.trim() || "your treatment programme",
+        newTherapistName: therapist?.full_name?.trim() || "a new physiotherapist",
+        dashboardUrl: `${site.siteUrl}/patient/dashboard`,
+      }),
+      { kind: "booking" }
+    );
+  });
+}
+
+/**
+ * A paid home visit the clinic cannot serve as booked (QA Booking M2): the
+ * patient is offered a new time or a refund, with the window to answer in.
+ * Sent when an admin presses "Tell the patient" on the queue row -- not
+ * automatically, because nothing here runs on a clock and an offer a person
+ * has not looked at is not one the clinic can stand behind.
+ */
+export function queueVisitNeedsNewTimeNotice(change: {
+  patientId: string;
+  slotTime: string;
+  reasons: UnservableReason[];
+  responseHours: number;
+}): void {
+  runAfter(async () => {
+    const admin = createAdminClient();
+    const { site } = await context();
+    const patient = await person(admin, change.patientId);
+    if (!patient?.email) return;
+    await deliverEmail(
+      patient.email,
+      visitNeedsNewTimeEmail(site, {
+        name: patient.full_name?.trim() || "there",
+        when: formatClinicDateTimeWithZone(change.slotTime),
+        reasons: change.reasons,
+        responseHours: change.responseHours,
+        dashboardUrl: `${site.siteUrl}/patient/dashboard/sessions`,
+      }),
+      { kind: "booking" }
+    );
   });
 }

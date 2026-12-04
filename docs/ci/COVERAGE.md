@@ -176,8 +176,9 @@ Hospital (B2B) referrals and tenant isolation
 | `hospital.referral-revenue` A referred patient's paid session accrues the hospital's revenue share and the figure matches the admin's | covered | no | browser | `hospital-referral-revenue.spec.ts` | - |
 | `hospital.org-isolation` A second partner hospital cannot read, enumerate, withdraw or see on its screen another partner's referral; the owning hospital can | covered | yes | browser | `hospital-isolation.spec.ts` | - |
 | `hospital.home-visit-booking-rules` The home-visit door's server rules: service area, a price only the server sets, slot rules for a cash visit, prepaid and cash visits end to end | covered | yes | api | `booking-qa-home-visit.spec.ts` | - |
+| `hospital.booking-qa-followups` A paid visit the clinic cannot serve is told to the patient once; the wait, response and cash-limit settings validate and round trip | covered | yes | api | `booking-qa-followups.spec.ts` | - |
 
-Specs owned (5): `booking-qa-home-visit.spec.ts` (api/db, desktop, local), `hospital-isolation.spec.ts` (browser/api/db, desktop, local), `hospital-referral-revenue.spec.ts` (browser/api/db, desktop, mocked), `hospital-referrals.spec.ts` (browser/api/db, desktop, local), `phone-menu-scroll.spec.ts` (browser, desktop, local)
+Specs owned (6): `booking-qa-followups.spec.ts` (api/db, desktop, local), `booking-qa-home-visit.spec.ts` (api/db, desktop, local), `hospital-isolation.spec.ts` (browser/api/db, desktop, local), `hospital-referral-revenue.spec.ts` (browser/api/db, desktop, mocked), `hospital-referrals.spec.ts` (browser/api/db, desktop, local), `phone-menu-scroll.spec.ts` (browser, desktop, local)
 
 ## platform
 
