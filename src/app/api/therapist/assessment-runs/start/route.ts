@@ -11,6 +11,7 @@ import { defaultProtocolFor, protocolsForProfileKind, redFlagStep } from "@/lib/
 import { ASSESSMENT_RUN_SELECT, buildLiveDisplay, parseRunRow } from "@/lib/assessmentRun";
 import { couldNotCheck, databaseNotReady, loadActiveRun, writeLiveDisplay } from "@/lib/assessmentRunServer";
 import { serverError } from "@/lib/apiError";
+import { mayStartUnderSignOff } from "@/lib/protocolSignOff";
 
 // A therapist starts a guided check for a patient (phase 7a,
 // docs/rules/clinical.md "The guided check").
@@ -67,7 +68,7 @@ export async function POST(request: NextRequest) {
   const gate = await requireAssignedTherapist(
     who.userId,
     patientId,
-    "You can only run an assessment for a patient you've been assigned to."
+    "You can only run a guided check for a patient you've been assigned to."
   );
   if (!gate.ok) return gate.response;
   const { admin, therapistId } = gate;
@@ -78,7 +79,8 @@ export async function POST(request: NextRequest) {
     therapistId,
     patientId,
     nowMs,
-    "A guided check runs inside a session you've started with this patient. Open it once your session begins."
+    "A guided check runs inside a video session you've started with this patient. Open it once your session begins.",
+    { videoOnly: true }
   );
   if (notStarted) return notStarted;
 
@@ -87,7 +89,7 @@ export async function POST(request: NextRequest) {
   if (kind.status === "no_profile") {
     return NextResponse.json(
       {
-        error: "This patient's condition type has not been recorded yet, so there is no assessment to run. Record it on their Health Profile first.",
+        error: "This patient's condition type has not been recorded yet, so there is no guided check to run. Record it on their Health Profile first.",
         code: "no_condition_profile",
       },
       { status: 409 }
@@ -99,7 +101,18 @@ export async function POST(request: NextRequest) {
       ? offered.find((p) => p.key === body.protocolKey) ?? null
       : defaultProtocolFor(kind.profileKind);
   if (!protocol) {
-    return NextResponse.json({ error: "That assessment is not one offered for this patient's condition type.", code: "unknown_protocol" }, { status: 400 });
+    return NextResponse.json({ error: "That guided check is not one offered for this patient's condition type.", code: "unknown_protocol" }, { status: 400 });
+  }
+
+  // The written clinical sign-off gate (QA L2). Off until the owner turns it
+  // on after the first sign-off (protocolSignOff.ts), so it never refuses a
+  // check today; when on, a protocol with no sign-off at its current version
+  // is not offered.
+  if (!mayStartUnderSignOff(protocol.key, protocol.version)) {
+    return NextResponse.json(
+      { error: "This guided check has not been signed off by the clinic's senior physiotherapist yet, so it is not available.", code: "not_signed_off" },
+      { status: 409 }
+    );
   }
 
   // The linked session: this patient's, this therapist's own, a video
@@ -115,7 +128,7 @@ export async function POST(request: NextRequest) {
     if (apptError && apptError.code !== "22P02") return couldNotCheck();
     if (!appt || appt.patient_id !== patientId) return NextResponse.json({ error: "No such session for this patient." }, { status: 400 });
     if (appt.therapist_id !== therapistId) {
-      return NextResponse.json({ error: "An assessment can only be filed against your own session." }, { status: 403 });
+      return NextResponse.json({ error: "A guided check can only be filed against your own session." }, { status: 403 });
     }
     if (appt.visit_mode === "home_visit") {
       return NextResponse.json({ error: "A guided check belongs to a video session, not a home visit.", code: "not_video" }, { status: 400 });
@@ -135,8 +148,8 @@ export async function POST(request: NextRequest) {
       {
         error:
           active.run.therapistId === therapistId
-            ? "An assessment is already in progress for this patient. Carry on with it, or end it first."
-            : "Another physiotherapist has an assessment in progress for this patient. If it was left open, you can end it.",
+            ? "A guided check is already in progress for this patient. Carry on with it, or end it first."
+            : "Another physiotherapist has a guided check in progress for this patient. If it was left open, you can end it.",
         code: "run_in_progress",
         runId: active.run.id,
         protocolKey: active.run.protocolKey,

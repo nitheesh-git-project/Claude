@@ -32,7 +32,10 @@ export async function requireSignedInUser(): Promise<{ ok: true; userId: string 
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return { ok: false, response: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
+  // No session is a 401, not a 403: the three answers are different (no
+  // session, could not check, not allowed), and a therapist whose sign-in ran
+  // out mid-call is told to sign in again, not that they are forbidden.
+  if (!user) return { ok: false, response: NextResponse.json({ error: "Please sign in again." }, { status: 401 }) };
   return { ok: true, userId: user.id };
 }
 
@@ -68,21 +71,28 @@ export async function requireAssignedTherapist(userId: string, patientId: string
  * A completed session with this patient, or a confirmed one inside its join
  * window, on the debug bar's clock (`nowMs` is serverNowMs(request), never
  * a Date.now() default). Null on success; the response to return otherwise.
+ * `videoOnly` (the guided check's routes) leaves a home visit out.
  */
 export async function requireStartedSession(
   admin: AdminClient,
   therapistId: string,
   patientId: string,
   nowMs: number,
-  refusal: string
+  refusal: string,
+  opts: { videoOnly?: boolean } = {}
 ): Promise<NextResponse | null> {
-  const { data: settingsRow } = await admin.from("site_settings").select(SITE_SETTINGS_SELECT).maybeSingle();
+  const { data: settingsRow, error: settingsError } = await admin.from("site_settings").select(SITE_SETTINGS_SELECT).maybeSingle();
+  // An unreadable join window is "we couldn't check", not a quiet fall back to
+  // the default window (which could open or shut a session the clinic set
+  // differently).
+  if (settingsError) return profileCheckUnavailable();
   const started = await hasStartedSessionWithPatient(
     admin,
     therapistId,
     patientId,
     parseAdminSettings(settingsRow).joinWindowMinutes,
-    nowMs
+    nowMs,
+    opts
   );
   if (started === null) return profileCheckUnavailable();
   if (!started) return NextResponse.json({ error: refusal, code: "session_not_started" }, { status: 409 });

@@ -1,5 +1,5 @@
 import { splitJointVariant } from "@/lib/jointLandmarks";
-import { preExerciseCheck, resolveOxygenStopLimit, type OxygenStopLimit } from "@/lib/cardioSafety";
+import { borderlineReadings, preExerciseCheck, resolveOxygenStopLimit, type OxygenStopLimit } from "@/lib/cardioSafety";
 import { outcomeMeasure } from "@/lib/outcomeMeasures";
 import type { MeasurementPoint } from "@/lib/outcomeSeries";
 import { formatReading } from "@/lib/progressChart";
@@ -212,6 +212,11 @@ export function patientControls(step: ProtocolStep): PatientControl[] {
   return controls;
 }
 
+/** The emergency hold (QA L7): shown after Stop test for symptoms or a
+ *  near-fall and after a safety "yes". Not one of a step's manual controls:
+ *  the cockpit pushes it itself. */
+export const HOLD_CONTROL: PatientControl = { key: "hold", label: "Hold", phase: "paused", startClock: false };
+
 /** How the last write to the patient's screen went (`useDisplaySender`). */
 export type ScreenSendStatus = "idle" | "sending" | "live" | "failed";
 /** Whether the patient's screen is open, from its heartbeat (E12). */
@@ -350,23 +355,23 @@ export type CockpitFailure = {
 
 const BY_RUN_CODE: Record<RunRefusalCode, { message: string; fix: string | null }> = {
   bad_request: { message: "That did not go through.", fix: "Reload the page and try again." },
-  run_not_found: { message: "That assessment could not be found.", fix: "Go back to the chart and start it again." },
-  run_not_yours: { message: "This assessment is being run by another physiotherapist.", fix: "Ask them to carry on, or ask the clinic." },
-  run_not_in_progress: { message: "This assessment has already ended.", fix: "Start a new one from the chart." },
-  run_patient_mismatch: { message: "That assessment is for a different patient.", fix: "Go back to the chart of the patient you are seeing." },
-  protocol_changed: { message: "The assessment steps have changed since this one started.", fix: "End it and start a new one." },
-  unknown_step: { message: "That step is not part of this assessment.", fix: "Reload the page." },
+  run_not_found: { message: "That guided check could not be found.", fix: "Go back to the chart and start it again." },
+  run_not_yours: { message: "This guided check is being run by another physiotherapist.", fix: "Ask them to carry on, or ask the clinic." },
+  run_not_in_progress: { message: "This guided check has already ended.", fix: "Start a new one from the chart." },
+  run_patient_mismatch: { message: "That guided check is for a different patient.", fix: "Go back to the chart of the patient you are seeing." },
+  protocol_changed: { message: "The guided check's steps have changed since this one started.", fix: "End it and start a new one." },
+  unknown_step: { message: "That step is not part of this guided check.", fix: "Reload the page." },
   red_flags_unanswered: { message: "The safety questions have not all been answered.", fix: "Go to the Safety step and answer every question." },
   red_flag_present: { message: "A safety question was answered yes, so no tests today.", fix: "Go to the summary." },
   red_flag_locked: {
-    message: "A safety question was already answered yes, and that answer stands for this assessment.",
+    message: "A safety question was already answered yes, and that answer stands for this guided check.",
     fix: "Go to the summary.",
   },
   setup_not_confirmed: { message: "The set-up for this step is not confirmed yet.", fix: "Tick every set-up item, then save again." },
   setup_incomplete: { message: "Part of the set-up is still unticked.", fix: "Tick every set-up item, then save again." },
   helper_not_confirmed: { message: "Nobody is confirmed as standing beside the patient.", fix: "Tick that another adult is beside the patient." },
   measure_not_in_step: { message: "That reading is not part of this step.", fix: "Record the test this step asks for." },
-  not_video: { message: "A reading in a video assessment has to be taken over video.", fix: "Record it as a video reading." },
+  not_video: { message: "A reading in a guided check has to be taken over video.", fix: "Record it as a video reading." },
   read_from_required: {
     message: "A vital sign has to say where it was read from.",
     fix: "Tick that you read it off the patient's own device on camera.",
@@ -376,7 +381,7 @@ const BY_RUN_CODE: Record<RunRefusalCode, { message: string; fix: string | null 
     fix: "Save the resting check before any exercise.",
   },
   cardio_red_flag: { message: "The resting check says not to exercise today.", fix: "Skip the exercise steps and contact the patient's doctor." },
-  not_skippable: { message: "This step cannot be skipped.", fix: "Finish it, or end the assessment." },
+  not_skippable: { message: "This step cannot be skipped.", fix: "Finish it, or end the guided check." },
   not_a_layer_step: { message: "This step is saved as a reading, not as an exam record.", fix: "Enter the reading and save again." },
   no_clock: { message: "This step has no clock.", fix: "Use Get ready or Go without the clock." },
   exercises_not_marked: {
@@ -402,13 +407,13 @@ export function cockpitFailure(failure: ProgressApiFailure): CockpitFailure {
     return { ...hit, kind: "refused" };
   }
   if (code === "run_in_progress") {
-    return { message: "An assessment is already in progress for this patient.", fix: "Carry on with it, or end it first.", kind: "refused" };
+    return { message: "A guided check is already in progress for this patient.", fix: "Carry on with it, or end it first.", kind: "refused" };
   }
   if (code === "unknown_protocol") {
-    return { message: "That assessment is not one offered for this patient's condition type.", fix: "Start the one offered.", kind: "refused" };
+    return { message: "That guided check is not one offered for this patient's condition type.", fix: "Start the one offered.", kind: "refused" };
   }
   if (code === "appointment_mismatch") {
-    return { message: "That reading belongs to the assessment's own session.", fix: "Reload the page and try again.", kind: "refused" };
+    return { message: "That reading belongs to the guided check's own session.", fix: "Reload the page and try again.", kind: "refused" };
   }
   if (failure.status === 503) {
     return { message: "We could not check that just now, so nothing was saved.", fix: "Try again in a moment.", kind: "unchecked" };
@@ -644,7 +649,11 @@ export function restingPreview(
   const limitNote = limit ? "" : " (oxygen limit: couldn't check the patient's own, the default is used)";
   if (check.status === "stop") return { status: "stop", text: `Looks like a stop: ${check.flags.map((f) => f.clinicianText).join(" ")}${limitNote}` };
   if (check.status === "incomplete") return { status: "incomplete", text: `Still to read: ${check.notChecked.join(", ")}.` };
-  return { status: "clear", text: `Looks clear to exercise${limitNote}.` };
+  // Clear, but a patient's own device can be a little out: close to a limit
+  // asks for one more reading (QA L6). It never blocks.
+  const close = borderlineReadings(readings, limit ?? resolveOxygenStopLimit({}));
+  const remeasure = close.length > 0 ? ` Close to a limit (${close.join("; ")}): take that reading again to be sure.` : "";
+  return { status: "clear", text: `Looks clear to exercise${limitNote}.${remeasure}` };
 }
 
 /** The blood pressure reading's two numbers from a recorder's items. */

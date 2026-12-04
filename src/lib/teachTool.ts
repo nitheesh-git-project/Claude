@@ -237,7 +237,7 @@ export function teachMissing(hasPlan: boolean, planKeys: readonly string[], mark
 const EXTRA: Record<string, { message: string; fix: string }> = {
   no_condition_profile: { message: "This patient's condition type has not been recorded yet.", fix: "Record it on their Health Profile first." },
   not_migrated: { message: "Home exercises are not set up on this database yet.", fix: "Ask the clinic to apply the latest schema." },
-  run_patient_mismatch: { message: "That assessment is for a different patient.", fix: "Go back to the chart of the patient you are seeing." },
+  run_patient_mismatch: { message: "That guided check is for a different patient.", fix: "Go back to the chart of the patient you are seeing." },
 };
 
 /**

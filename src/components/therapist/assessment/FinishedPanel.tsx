@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import CareStatusControls from "@/components/profile/progress/CareStatusControls";
 import SessionNoteDialog from "@/components/therapist/SessionNoteDialog";
 import type { EndReason } from "@/lib/assessmentRun";
@@ -9,6 +9,9 @@ import { END_REASONS } from "@/lib/assessmentRun";
 import type { FinishContext } from "@/lib/assessmentRunServer";
 import type { FinishProgress } from "@/lib/finishFromRun";
 import type { ProfileKind } from "@/lib/outcomeMeasures";
+import { browserWatchStorage, clearWatchLines, parseWatchSnapshot, subscribeWatchLines, watchLinesSnapshot, watchPrefill } from "@/lib/watchLines";
+
+const noSubscribe = () => () => {};
 
 /** Words the run already has, for the note's blank fields only. */
 export type FinishPrefill = {
@@ -28,6 +31,7 @@ export type FinishPrefill = {
  * the physiotherapist's own text through the care-status route.
  */
 export default function FinishedPanel({
+  runId,
   patientId,
   patientName,
   profileKind,
@@ -39,6 +43,9 @@ export default function FinishedPanel({
   finish,
   prefill,
 }: {
+  /** The run being wrapped up: its "Anything to watch" lines are kept in the
+   *  browser, so a refresh still starts the note from them (QA G9). */
+  runId?: string;
   patientId: string;
   patientName: string;
   profileKind: ProfileKind;
@@ -60,16 +67,26 @@ export default function FinishedPanel({
   const allDone = progress.noteSaved && progress.sessionClosed;
   // The wrap-up form is open in the page until it has saved and closed (T8).
   const [inlineOpen, setInlineOpen] = useState(!allDone);
+  // Lines kept in the browser for this run. The server draws this panel
+  // first, so the form waits for the browser (`hydrated`) and then starts
+  // from what was kept; both reads are external-store reads, never effects.
+  const hydrated = useSyncExternalStore(noSubscribe, () => true, () => false);
+  const keptSnapshot = useSyncExternalStore(subscribeWatchLines, () => (runId ? watchLinesSnapshot(runId) : "[]"), () => "[]");
+  const keptWatch = useMemo(() => watchPrefill(parseWatchSnapshot(keptSnapshot)), [keptSnapshot]);
+  const watchText = prefill.watch ?? keptWatch;
   const prefillFor = {
-    note: { treated: prefill.treated, home_exercise: prefill.homeExercise, red_flags: prefill.watch },
+    note: { treated: prefill.treated, home_exercise: prefill.homeExercise, red_flags: watchText },
     summary: { whatWeDid: prefill.whatWeDid },
   };
-  const onProgress = (p: FinishProgress) =>
+  const onProgress = (p: FinishProgress) => {
+    // The note is saved: the kept lines have done their job.
+    if (runId && p.noteSaved) clearWatchLines(browserWatchStorage(), runId);
     setProgress((prev) => ({
       noteSaved: prev.noteSaved || p.noteSaved,
       summarySaved: prev.summarySaved || p.summarySaved,
       sessionClosed: prev.sessionClosed || p.sessionClosed,
     }));
+  };
 
   return (
     <div data-testid="finished-panel" className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
@@ -104,6 +121,8 @@ export default function FinishedPanel({
             Open the note
           </button>
         </div>
+      ) : !hydrated ? (
+        <p role="status" className="text-sm text-slate-700">Getting the note ready...</p>
       ) : (
         <SessionNoteDialog
           inline

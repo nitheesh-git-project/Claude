@@ -369,14 +369,14 @@ export function checkRunOpen(
   run: AssessmentRun | null,
   ctx: { therapistId: string; patientId?: string; protocol: SessionProtocol | null }
 ): RunRefusal | null {
-  if (!run) return refuse(404, "run_not_found", "That assessment could not be found.");
-  if (run.therapistId !== ctx.therapistId) return refuse(403, "run_not_yours", "This assessment is being run by another physiotherapist.");
+  if (!run) return refuse(404, "run_not_found", "That guided check could not be found.");
+  if (run.therapistId !== ctx.therapistId) return refuse(403, "run_not_yours", "This guided check is being run by another physiotherapist.");
   if (ctx.patientId !== undefined && run.patientId !== ctx.patientId) {
-    return refuse(409, "run_patient_mismatch", "That assessment is for a different patient.");
+    return refuse(409, "run_patient_mismatch", "That guided check is for a different patient.");
   }
-  if (run.status !== "in_progress") return refuse(409, "run_not_in_progress", "This assessment has already ended. Start a new one.");
+  if (run.status !== "in_progress") return refuse(409, "run_not_in_progress", "This guided check has already ended. Start a new one.");
   if (!ctx.protocol || ctx.protocol.version !== run.protocolVersion) {
-    return refuse(409, "protocol_changed", "The assessment steps have changed since this one started. End it and start a new one.");
+    return refuse(409, "protocol_changed", "The guided check's steps have changed since this one started. End it and start a new one.");
   }
   return null;
 }
@@ -424,7 +424,7 @@ export function checkStepAction(input: {
       return refuse(
         409,
         "red_flag_locked",
-        "A safety question was already answered yes. That answer stands for this assessment; go to the summary."
+        "A safety question was already answered yes. That answer stands for this guided check; go to the summary."
       );
     }
   }
@@ -473,7 +473,7 @@ export function checkRunSave(input: {
   preExercise?: PreExerciseCheck | null;
 }): { ok: true; step: ProtocolStep } | { ok: false; refusal: RunRefusal } {
   const step = protocolStep(input.protocol, input.stepId);
-  if (!step) return { ok: false, refusal: refuse(400, "unknown_step", "That step is not part of this assessment.") };
+  if (!step) return { ok: false, refusal: refuse(400, "unknown_step", "That step is not part of this guided check.") };
   const m = input.measurement;
   if (step.layer) {
     return { ok: false, refusal: refuse(409, "measure_not_in_step", `${step.title} is saved in its own record, not as a measurement.`) };
@@ -612,11 +612,11 @@ export function checkRunAbandon(
   run: AssessmentRun | null,
   ctx: { therapistId: string; assignedToPatient: boolean }
 ): RunRefusal | null {
-  if (!run) return refuse(404, "run_not_found", "That assessment could not be found.");
+  if (!run) return refuse(404, "run_not_found", "That guided check could not be found.");
   if (run.therapistId !== ctx.therapistId && !ctx.assignedToPatient) {
-    return refuse(403, "run_not_yours", "This assessment is being run by another physiotherapist.");
+    return refuse(403, "run_not_yours", "This guided check is being run by another physiotherapist.");
   }
-  if (run.status !== "in_progress") return refuse(409, "run_not_in_progress", "This assessment has already ended. Start a new one.");
+  if (run.status !== "in_progress") return refuse(409, "run_not_in_progress", "This guided check has already ended. Start a new one.");
   return null;
 }
 
@@ -624,15 +624,15 @@ export function validateEndRequest(raw: unknown): { ok: true; outcome: "complete
   if (!isObject(raw)) return { ok: false, refusal: refuse(400, "bad_request", "Nothing to end.") };
   const outcome = raw.outcome;
   if (outcome !== "completed" && outcome !== "abandoned") {
-    return { ok: false, refusal: refuse(400, "bad_request", "Say whether the assessment was completed or abandoned.") };
+    return { ok: false, refusal: refuse(400, "bad_request", "Say whether the guided check was completed or abandoned.") };
   }
   const r = readReason(raw.reason, END_REASONS);
   if (!r.ok) return { ok: false, refusal: refuse(400, "bad_request", "Unknown reason for ending.") };
   if (outcome === "abandoned" && !r.reason) {
-    return { ok: false, refusal: refuse(400, "bad_request", "Say why the assessment ended early.") };
+    return { ok: false, refusal: refuse(400, "bad_request", "Say why the guided check ended early.") };
   }
   if (outcome === "completed" && r.reason) {
-    return { ok: false, refusal: refuse(400, "bad_request", "A completed assessment has no reason for ending early.") };
+    return { ok: false, refusal: refuse(400, "bad_request", "A completed guided check has no reason for ending early.") };
   }
   return { ok: true, outcome, reason: r.reason };
 }
@@ -654,7 +654,9 @@ export const PHASE_TEXT: Record<LivePhase, { line: string | null; sub: string | 
   go: { line: null, sub: null },
   done: { line: "Well done. You can rest now.", sub: "Take a slow breath. We will talk about it together." },
   rest: { line: "Have a rest.", sub: "We will carry on when you are ready." },
-  paused: { line: "Please wait a moment.", sub: "Your physiotherapist will be with you shortly." },
+  // The hold the patient sees after an emergency stop or a safety "yes" (QA
+  // L7): what to do now, in the fewest words, and never why.
+  paused: { line: "Please stop and stay where you are.", sub: "Sit down if you can. Your physiotherapist is with you." },
   demo: { line: "Watch how it is done.", sub: "Then you will try it while we watch." },
 };
 
@@ -921,7 +923,7 @@ export function validateDisplayRequest(
   const extra = Object.keys(raw).filter((k) => !["runId", "stepId", "phase", "startClock"].includes(k));
   if (extra.length) return { ok: false, refusal: refuse(400, "bad_request", `The display takes a step, a phase and the clock only (${extra.join(", ")}).`) };
   const step = typeof raw.stepId === "string" ? protocolStep(protocol, raw.stepId) : null;
-  if (!step) return { ok: false, refusal: refuse(400, "unknown_step", "That step is not part of this assessment.") };
+  if (!step) return { ok: false, refusal: refuse(400, "unknown_step", "That step is not part of this guided check.") };
   if (!(LIVE_PHASES as readonly unknown[]).includes(raw.phase)) return { ok: false, refusal: refuse(400, "bad_request", "Unknown phase.") };
   if (raw.phase === "demo") {
     return { ok: false, refusal: refuse(400, "bad_request", "An exercise demo is shown from the Home exercises step.") };

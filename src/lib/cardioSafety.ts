@@ -215,6 +215,41 @@ export function preExerciseCheck(vitals: Vitals, limit: OxygenStopLimit): PreExe
   };
 }
 
+// --- Close to a limit: ask for a second reading (QA L6) ----------------------------------
+//
+// Over video every vital sign is read off the patient's OWN device, which is
+// less reliable than the clinic's. A reading that clears the stop limit by a
+// hair can still be a stop on a second look, so the resting check prompts one
+// more measurement. It gates nothing: the stop limits above stay the only
+// refusal, the server still works out the check from what is saved, and these
+// margins are TO BE CONFIRMED BY A SENIOR PHYSIOTHERAPIST.
+export const BORDERLINE_HEART_RATE_MARGIN = 10;
+export const BORDERLINE_SYSTOLIC_MARGIN = 10;
+export const BORDERLINE_DIASTOLIC_MARGIN = 5;
+export const BORDERLINE_SPO2_MARGIN = 2;
+
+/** Which readings sit just inside a stop limit, in words, for the clinician. */
+export function borderlineReadings(vitals: Vitals, limit: OxygenStopLimit): string[] {
+  const out: string[] = [];
+  const hr = vitals.restingHeartRate;
+  if (finite(hr) && hr <= RESTING_HEART_RATE_MAX && hr > RESTING_HEART_RATE_MAX - BORDERLINE_HEART_RATE_MARGIN) {
+    out.push(`heart rate ${hr} is close to ${RESTING_HEART_RATE_MAX}`);
+  }
+  const sys = vitals.systolic;
+  if (finite(sys) && sys <= BP_SYSTOLIC_MAX && sys > BP_SYSTOLIC_MAX - BORDERLINE_SYSTOLIC_MARGIN) {
+    out.push(`top blood pressure number ${sys} is close to ${BP_SYSTOLIC_MAX}`);
+  }
+  const dia = vitals.diastolic;
+  if (finite(dia) && dia <= BP_DIASTOLIC_MAX && dia > BP_DIASTOLIC_MAX - BORDERLINE_DIASTOLIC_MARGIN) {
+    out.push(`bottom blood pressure number ${dia} is close to ${BP_DIASTOLIC_MAX}`);
+  }
+  const spo2 = vitals.spo2Rest;
+  if (finite(spo2) && spo2 >= limit.percent && spo2 < limit.percent + BORDERLINE_SPO2_MARGIN) {
+    out.push(`oxygen ${spo2}% is close to the stop limit of ${limit.percent}%`);
+  }
+  return out;
+}
+
 export type DuringExerciseCheck = {
   stop: boolean;
   reason: { patient: string; clinician: string } | null;

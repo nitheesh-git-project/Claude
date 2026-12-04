@@ -75,7 +75,7 @@ export async function POST(request: NextRequest) {
     .select(ASSESSMENT_RUN_SELECT);
   if (error) return serverError("therapist/assessment-runs/end", error);
   const run = data && data.length === 1 ? parseRunRow(data[0]) : null;
-  if (!run) return NextResponse.json({ error: "This assessment has already ended.", code: "run_not_in_progress" }, { status: 409 });
+  if (!run) return NextResponse.json({ error: "This guided check has already ended.", code: "run_not_in_progress" }, { status: 409 });
 
   // Costs the patient's "All done" screen if it fails, never the end.
   if (gate.displayProtocol) await writeLiveDisplay(gate.admin, run, endedLiveDisplay(gate.displayProtocol), { ended: true });

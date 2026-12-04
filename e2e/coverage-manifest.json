@@ -1824,6 +1824,22 @@
       "integration": "local",
       "destructive": true
     },
+    "assessment-qa-sweep.spec.ts": {
+      "runner": "therapist",
+      "levels": [
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/clinical.md",
+        "docs/rules/dashboards.md"
+      ],
+      "integration": "local",
+      "destructive": true
+    },
     "assessment-run.spec.ts": {
       "runner": "therapist",
       "levels": [
@@ -5182,6 +5198,39 @@
       ]
     },
     {
+      "id": "therapist.assessment-qa-sweep",
+      "runner": "therapist",
+      "title": "The guided check's QA sweep (the QA scenario document's sections A-J that an API can prove): no guided check for a session that has not started, a cancelled one or a home visit; a patient with no Health Profile is told so (409, not a crash); the protocol follows the condition type and a forged key is refused; another therapist's session cannot be linked, two starts at once make one run, and a colleague can end a run left open but not work inside it; a suspended or unapproved therapist is refused; a safety yes closes every test, stands for the run and opens the emergency steps (written to the log, with the held contact, never the number in the log) while the patient's screen holds on stay where you are; readings are held to the step, over video, in range, and a late link passes the same checks; the resting check uses the patient's own oxygen limit and only this run's readings; runs and events are never deleted or rewritten; the role matrix answers 401/403/404; the get-ready button keeps the first press",
+      "required": true,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "assessment-qa-sweep.spec.ts",
+          "tests": [
+            "AQ-001",
+            "AQ-002",
+            "AQ-003",
+            "AQ-004",
+            "AQ-005",
+            "AQ-006",
+            "AQ-007",
+            "AQ-008",
+            "AQ-009",
+            "AQ-010",
+            "AQ-011",
+            "AQ-012",
+            "AQ-013"
+          ],
+          "level": "api"
+        }
+      ],
+      "limitation": "Writes append-only run events and measurements, so it runs only with E2E_ALLOW_APPEND_ONLY_WRITES=1 or on the disposable local stack. The screens (the emergency panel, the wrap-up's kept lines) are not driven here: their words and maths are unit-tested in src/lib/emergencySteps.test.ts and watchLines.test.ts.",
+      "rules": [
+        "docs/rules/clinical.md",
+        "docs/rules/dashboards.md"
+      ]
+    },
+    {
       "id": "therapist.assessment-run",
       "runner": "therapist",
       "title": "The guided video assessment's server side: the assigned therapist starts one protocol per patient from the server-derived profile kind (a second start answers with the open run); every step after the safety check is refused until the red flags are answered, a save until the step's whole set-up (with its helper) is ticked, a measure the step does not record, a vital sign not marked as read off the patient's own device, and heart and lung exertion until the pre-exercise check from the run's own resting vitals is clear; Stop test saves nothing; the patient reads only the patient-safe live display, never the run or its results; an unassigned therapist is refused and reads nothing; the admin has no run door; a run ends once",
@@ -5225,7 +5274,8 @@
             "AC-004",
             "AC-005",
             "AC-006",
-            "AC-007"
+            "AC-007",
+            "AC-008"
           ],
           "level": "browser"
         }

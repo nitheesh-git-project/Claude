@@ -91,6 +91,7 @@ async function wrapUpBody(input: {
   return (
     <div className="mx-auto w-full max-w-3xl">
       <FinishedPanel
+        runId={run.id}
         patientId={input.patientId}
         patientName={input.patientName}
         profileKind={run.profileKind}
@@ -294,13 +295,13 @@ export default async function AssessmentCockpitPage({
   } else if (kind.status === "no_profile") {
     body = (
       <Notice title="Record the condition type first" back={chartHref}>
-        <p>{patientName}{"'"}s condition type has not been recorded yet, so there is no assessment to run. Record it on their Health Profile first.</p>
+        <p>{patientName}{"'"}s condition type has not been recorded yet, so there is no guided check to run. Record it on their Health Profile first.</p>
       </Notice>
     );
   } else {
     const adminSettings = parseAdminSettings(settingsRow);
     const [started, briefingReads, readiness] = await Promise.all([
-      hasStartedSessionWithPatient(admin, user.id, patientId, adminSettings.joinWindowMinutes, nowTimestamp()),
+      hasStartedSessionWithPatient(admin, user.id, patientId, adminSettings.joinWindowMinutes, nowTimestamp(), { videoOnly: true }),
       loadBriefingReads(admin, patientId, nowTimestamp()),
       loadPatientReadiness(admin, { therapistId: user.id, patientId, appointmentId: appointmentParam, nowMs: nowTimestamp() }),
     ]);

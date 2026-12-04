@@ -155,6 +155,11 @@ export const USER_ACTIVITY_META = {
     group: "clinical",
     verb: "ended a guided check",
   },
+  "assessment_run.emergency_shown": {
+    label: "Opened the emergency steps in a guided check",
+    group: "clinical",
+    verb: "opened the emergency steps in a guided check",
+  },
   "exercise_plan.published": {
     label: "Published a home exercise plan",
     group: "clinical",

@@ -23,7 +23,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 // failed write never changes this answer.
 //
 // Response: 200 { display: LiveDisplayView | null, serverNow: string }
-//           403 not a signed-in, active patient,
+//           401 not signed in, 403 not an active patient,
 //           429 rate limited (the screen keeps what it has and tries again),
 //           503 a check that could not be run (the screen says nothing new).
 export async function GET(request: NextRequest) {
@@ -31,7 +31,7 @@ export async function GET(request: NextRequest) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!user) return NextResponse.json({ error: "Please sign in again." }, { status: 401 });
 
   const active = await isProfileActive(user.id);
   if (active === null) return profileCheckUnavailable();

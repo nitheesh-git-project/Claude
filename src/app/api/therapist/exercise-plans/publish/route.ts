@@ -71,7 +71,7 @@ export async function POST(request: NextRequest) {
     if (!opened.ok) return opened.response;
     const { gate } = opened;
     if (typeof body.patientId === "string" && body.patientId.trim() && body.patientId.trim() !== gate.run.patientId) {
-      return NextResponse.json({ error: "That assessment is for a different patient.", code: "run_patient_mismatch" }, { status: 409 });
+      return NextResponse.json({ error: "That guided check is for a different patient.", code: "run_patient_mismatch" }, { status: 409 });
     }
     therapistId = gate.therapistId;
     patientId = gate.run.patientId;
@@ -150,7 +150,7 @@ export async function POST(request: NextRequest) {
     if (published.code === "not_migrated") return exercisesNotMigrated();
     if (published.code === "changed_elsewhere") {
       return NextResponse.json(
-        { error: "The assessment ended or the plan changed while you were saving. Nothing was changed - reload and try again.", code: "changed_elsewhere" },
+        { error: "The guided check ended or the plan changed while you were saving. Nothing was changed - reload and try again.", code: "changed_elsewhere" },
         { status: 409 }
       );
     }

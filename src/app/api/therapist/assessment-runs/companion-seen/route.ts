@@ -13,7 +13,7 @@ import { loadCompanionSeen } from "@/lib/assessmentRunServer";
 //
 // Request:  GET ?runId=<uuid>
 // Response: 200 { known: true, seenAt: string | null, serverNow: string } | { known: false }
-//           400 no runId, 403 not signed in, 429 rate limited.
+//           400 no runId, 401 not signed in, 429 rate limited.
 export async function GET(request: NextRequest) {
   const runId = request.nextUrl.searchParams.get("runId")?.trim() ?? "";
   if (!runId) return NextResponse.json({ error: "Missing runId" }, { status: 400 });
@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!user) return NextResponse.json({ error: "Please sign in again." }, { status: 401 });
   const limited = await enforceRateLimit(request, "assessmentCompanionSeen", { identifier: user.id });
   if (limited) return limited;
   const read = await loadCompanionSeen(supabase, runId);

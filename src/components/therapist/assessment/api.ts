@@ -108,3 +108,11 @@ export type TeachResponse = { success: true; display?: LiveDisplayView; event?: 
 export function postTeach(body: Record<string, unknown>): Promise<ApiResult<TeachResponse>> {
   return post<TeachResponse>("/api/therapist/assessment-runs/teach", body, teachFailure);
 }
+
+export type EmergencyResponse = { success: true; contact: import("@/lib/emergencySteps").EmergencyContact };
+
+/** Opens the emergency steps: written down by the server, and answered with
+ *  the emergency contact the clinic holds (QA L5). */
+export function postEmergency(input: { runId: string; trigger: import("@/lib/emergencySteps").EmergencyTrigger }): Promise<ApiResult<EmergencyResponse>> {
+  return post<EmergencyResponse>("/api/therapist/assessment-runs/emergency", input);
+}

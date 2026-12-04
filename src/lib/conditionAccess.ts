@@ -55,15 +55,22 @@ export async function hasStartedSessionWithPatient(
   // exam on the debug bar's simulated clock, so a default here judged the
   // same session by the real one and refused an exam the card had just
   // offered. Callers pass serverNowMs(request).
-  nowMs: number
+  nowMs: number,
+  // The guided video check belongs to a VIDEO session (QA A5): a patient whose
+  // only started session is a home visit has nothing for it to run inside, so
+  // its routes and doors ask for `videoOnly`. A recorded test, a note or a
+  // Pain Map exam is an observation made in person too and keeps the default.
+  opts: { videoOnly?: boolean } = {}
 ): Promise<boolean | null> {
   const opensBy = new Date(nowMs + Math.max(0, joinWindowMinutes) * 60_000).toISOString();
-  const { count, error } = await supabase
+  let query = supabase
     .from("appointments")
     .select("id", { count: "exact", head: true })
     .eq("patient_id", patientId)
     .eq("therapist_id", therapistId)
     .or(`status.eq.completed,and(status.eq.confirmed,slot_time.lte.${opensBy})`);
+  if (opts.videoOnly) query = query.neq("visit_mode", "home_visit");
+  const { count, error } = await query;
   if (error) return null;
   return (count ?? 0) > 0;
 }

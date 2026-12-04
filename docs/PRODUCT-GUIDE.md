@@ -2807,7 +2807,7 @@ everything else.
   saved, to edit and save as their own. Vital signs read off the patient's
   own device are labelled so on the graph, the table and the PDF. Every step
   is marked to be verified by a senior physiotherapist. Routes:
-  `/api/therapist/assessment-runs/{start,event,display,end}`, plus `runId` and
+  `/api/therapist/assessment-runs/{start,event,display,end,emergency}`, plus `runId` and
   `stepId` on `/api/therapist/measurements/submit`, and
   `/api/patient/assessment-display` (the companion's three-second fallback),
   and `/api/patient/session-ready` (the patient's *I'm ready*, below).

@@ -112,7 +112,7 @@ export async function POST(request: NextRequest) {
   if (limited) return limited;
 
   const step = typeof body.stepId === "string" ? protocolStep(gate.protocol, body.stepId) : null;
-  if (!step) return NextResponse.json({ error: "That step is not part of this assessment.", code: "unknown_step" }, { status: 400 });
+  if (!step) return NextResponse.json({ error: "That step is not part of this guided check.", code: "unknown_step" }, { status: 400 });
 
   // Worked out only where it can refuse: a set-up or a save on an exertion
   // step. A skip or a stop must never wait on it.
@@ -177,7 +177,7 @@ export async function POST(request: NextRequest) {
           record.submitted_by !== gate.therapistId ||
           Date.parse(record.created_at as string) < Date.parse(gate.run.startedAt)
         ) {
-          return NextResponse.json({ error: "That record is not one you saved in this assessment.", code: "bad_request" }, { status: 400 });
+          return NextResponse.json({ error: "That record is not one you saved in this guided check.", code: "bad_request" }, { status: 400 });
         }
         details = v.details;
       } else if (step.tool === "teach_exercises") {
@@ -265,7 +265,7 @@ export async function POST(request: NextRequest) {
   if (!written.ok) {
     if (written.code === "duplicate") return NextResponse.json({ success: true, duplicate: true });
     if (written.code === "run_not_in_progress") {
-      return NextResponse.json({ error: "This assessment has already ended.", code: "run_not_in_progress" }, { status: 409 });
+      return NextResponse.json({ error: "This guided check has already ended.", code: "run_not_in_progress" }, { status: 409 });
     }
     if (written.code === "not_migrated") return databaseNotReady();
     return serverError("therapist/assessment-runs/event", new Error("event insert failed"));

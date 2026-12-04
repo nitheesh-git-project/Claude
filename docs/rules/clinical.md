@@ -1769,6 +1769,41 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
   `e2e/assessment-run.spec.ts` and `e2e/assessment-cockpit.spec.ts` (written,
   not run); `scripts/append-only-sql-checks.sql`; QA `THR-HP-005q`,
   `THR-HP-005r`, `PAT-HP-006`.
+- **QA sweep hardening of the guided check (PDF "QA Test Scenarios: Guided
+  Assessment", sections A-L; results in `docs/qa/GUIDED-ASSESSMENT-QA-RESULTS.md`).**
+  1. **A home visit is not a video session.** The guided check starts only
+     against a *started video* session: `hasStartedSessionWithPatient(...,
+     { videoOnly: true })` filters `visit_mode <> 'home_visit'` on the start
+     route, `requireOpenRun`, the cockpit page and the chart entry. The
+     Health Profile's other clinical doors keep counting a home visit.
+  2. **401 / 503 / 403 on the companion doors.** An anonymous caller of
+     `/api/patient/assessment-display` or `companion-seen` gets 401, never a
+     403; a failed `site_settings` read on a clinical gate is 503
+     (`profileCheckUnavailable`), not "not allowed".
+  3. **A safety yes opens the emergency steps.** On a red-flag yes, a stop
+     for symptoms or a stop for a near fall, `SessionCockpit` shows
+     `EmergencyPanel` (steps in `src/lib/emergencySteps.ts`, wording is the
+     physiotherapist's to confirm) and the patient's screen holds on
+     *stay where you are* (`HOLD_CONTROL`, `PHASE_TEXT.paused`).
+     `/api/therapist/assessment-runs/emergency` records the shown steps as
+     `assessment_run.emergency_shown`; it never calls anyone.
+  4. **Borderline readings ask for a re-measure.** `borderlineReadings`
+     (`cardioSafety.ts`) is one step inside each hard limit; `restingPreview`
+     adds *measure again after a minute*. The server's pre-exercise check on
+     the saved readings stays the only gate.
+  5. **The watch lines are session-local.** `src/lib/watchLines.ts` keeps the
+     therapist's short observation lines per run in a `useSyncExternalStore`
+     store (300 characters a line); nothing is sent to the server.
+  6. **Protocol sign-off registry (off).** `src/lib/protocolSignOff.ts`
+     records which protocol version a named physiotherapist has signed off.
+     `PROTOCOL_SIGN_OFF_REQUIRED` is **false**: with it on, the start route
+     answers 409 `not_signed_off` for an unsigned protocol. Flip it only
+     after the sign-offs are entered.
+  7. **Wording.** User-visible sentences say *guided check*, not
+     *assessment* (the table and file names keep the old word).
+  Tests: `emergencySteps.test.ts`, `watchLines.test.ts`,
+  `protocolSignOff.test.ts`, `cockpit.test.ts`; `e2e/assessment-qa-sweep.spec.ts`
+  (AQ-001..AQ-013) and `e2e/assessment-cockpit.spec.ts` AC-008.
 - **Home exercises are taught live on video, watched, and only read by the
   patient (Health Profile redesign, phase 7d: the server side, then the
   screens: the cockpit's teach tool, the 36 pictures, the companion demo,

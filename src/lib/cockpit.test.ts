@@ -382,6 +382,18 @@ describe("the resting check preview (E14)", () => {
     expect(restingPreview({ restingHeartRate: 72, systolic: 130, diastolic: 80, spo2Rest: 85 }, limit)).toMatchObject({ status: "stop" });
     expect(restingPreview({ restingHeartRate: 72, systolic: 130, diastolic: 80, spo2Rest: 96 }, null).text).toMatch(/couldn't check/);
   });
+  it("asks for a second reading close to a limit, and never blocks on it (QA L6)", () => {
+    const close = restingPreview({ restingHeartRate: 118, systolic: 130, diastolic: 80, spo2Rest: 96 }, limit);
+    expect(close.status).toBe("clear");
+    expect(close.text).toMatch(/take that reading again/);
+    expect(close.text).toMatch(/heart rate 118/);
+    expect(restingPreview({ restingHeartRate: 72, systolic: 176, diastolic: 97, spo2Rest: 91 }, limit).text).toMatch(/blood pressure number 176.*blood pressure number 97.*oxygen 91%/);
+    // Comfortably inside every limit: no prompt. Over a limit: a stop, not a prompt.
+    expect(restingPreview({ restingHeartRate: 72, systolic: 130, diastolic: 80, spo2Rest: 96 }, limit).text).not.toMatch(/again/);
+    const over = restingPreview({ restingHeartRate: 130, systolic: 130, diastolic: 80, spo2Rest: 96 }, limit);
+    expect(over.status).toBe("stop");
+    expect(over.text).not.toMatch(/again/);
+  });
   it("reads the two blood pressure numbers", () => {
     expect(bloodPressureFromItems(JSON.stringify({ systolic: 130, diastolic: 80 }))).toEqual({ systolic: 130, diastolic: 80 });
     expect(bloodPressureFromItems(null)).toEqual({ systolic: null, diastolic: null });

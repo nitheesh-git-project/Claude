@@ -80,7 +80,7 @@ export async function POST(request: NextRequest) {
   if (limited) return limited;
 
   const step = teachExercisesStep(gate.protocol);
-  if (!step) return NextResponse.json({ error: "This assessment has no Home exercises step.", code: "no_teach_step" }, { status: 409 });
+  if (!step) return NextResponse.json({ error: "This guided check has no Home exercises step.", code: "no_teach_step" }, { status: 409 });
   const exercise = exerciseByKey(req.exerciseKey)!;
 
   const action = teachAction(req);
@@ -145,7 +145,7 @@ export async function POST(request: NextRequest) {
         if (now.kind === "same") return NextResponse.json({ success: true, event: now.event, duplicate: true });
       }
       return NextResponse.json(
-        { error: "The mark or the assessment changed while you were saving. Reload and try again.", code: "changed_elsewhere" },
+        { error: "The mark or the guided check changed while you were saving. Reload and try again.", code: "changed_elsewhere" },
         { status: 409 }
       );
     }
@@ -182,7 +182,7 @@ export async function POST(request: NextRequest) {
     }
     if (written.code === "changed_elsewhere") {
       return NextResponse.json(
-        { error: "The assessment ended or the plan changed while you were saving. Reload and try again.", code: "changed_elsewhere" },
+        { error: "The guided check ended or the plan changed while you were saving. Reload and try again.", code: "changed_elsewhere" },
         { status: 409 }
       );
     }

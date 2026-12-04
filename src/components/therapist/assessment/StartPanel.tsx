@@ -88,13 +88,13 @@ export default function StartPanel({
         <p className="text-[13px] font-bold uppercase tracking-wider text-teal-800">Guided check</p>
         <h1 className="mt-1 font-display text-2xl font-extrabold text-slate-900">{patientName}</h1>
         <p data-testid="start-protocol" className="mt-1 flex flex-wrap items-center gap-x-2 text-base text-slate-800">
-          <span>{chosen?.title ?? "No assessment for this condition"}</span>
+          <span>{chosen?.title ?? "No guided check for this condition"}</span>
           {protocols.length > 1 && (
             <button
               type="button"
               data-testid="change-protocol"
               aria-expanded={picking}
-              aria-label={picking ? "Done choosing the assessment" : "Change the assessment"}
+              aria-label={picking ? "Done choosing the guided check" : "Change the guided check"}
               onClick={() => setPicking((v) => !v)}
               className="min-h-[44px] rounded-lg px-1 font-semibold text-teal-800 underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
             >
@@ -122,7 +122,7 @@ export default function StartPanel({
       <BeforeYouStart briefing={briefing} compact />
       {protocols.length > 1 && picking && (
         <fieldset>
-          <legend className="text-sm font-semibold text-slate-900">Which assessment?</legend>
+          <legend className="text-sm font-semibold text-slate-900">Which guided check?</legend>
           <div className="mt-2 flex flex-col gap-2">
             {protocols.map((p) => (
               <label

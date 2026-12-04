@@ -298,3 +298,41 @@ test("AC-007: a therapist with no relationship to the patient gets a 404, never 
   await expect(page.getByTestId("session-cockpit")).toHaveCount(0);
   await context.close();
 });
+
+test("AC-008: a safety yes opens the emergency steps and holds the patient's screen on stay where you are (L5, L7)", async ({ page, browser }) => {
+  await cockpit(page);
+  await waitForSplashToClear(page);
+  const unticked = page.getByTestId("step-card").getByRole("checkbox", { checked: false });
+  while ((await unticked.count()) > 0) await unticked.first().click();
+  const questions = page.locator("[data-testid^=flag-]").filter({ has: page.getByRole("button", { name: "No" }) });
+  const count = await questions.count();
+  expect(count).toBeGreaterThan(1);
+  await questions.nth(0).getByRole("button", { name: "Yes" }).click();
+  for (let i = 1; i < count; i++) await questions.nth(i).getByRole("button", { name: "No" }).click();
+  await page.getByTestId("action-save").click();
+
+  // The clinic's emergency steps, at once: keep them where they are, call for
+  // help if they are unwell, where they are, the contact held, then record.
+  const panel = page.getByTestId("emergency-panel");
+  await expect(panel).toBeVisible(SEEN);
+  await expect(page.getByTestId("emergency-step-safe_now")).toContainText("stay where they are");
+  await expect(page.getByTestId("emergency-step-call")).toContainText("112");
+  await expect(page.getByTestId("emergency-step-where")).toContainText("address");
+  // The contact line settles on one of the three honest answers, never stays "checking".
+  await expect(page.getByTestId("emergency-step-contact")).toContainText(/emergency contact/i, SEEN);
+  await expect(page.getByTestId("emergency-step-contact")).not.toContainText("Checking", SEEN);
+  // Opening it was written down.
+  await expect
+    .poll(async () => ((await db.from("user_activity_log").select("id").eq("action", "assessment_run.emergency_shown").eq("patient_id", patient!.id)).data ?? []).length, SEEN)
+    .toBeGreaterThan(0);
+
+  // The patient's screen: what to do now, and never why.
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  await context.addCookies(await browserCookiesFor(patient!.email));
+  const companion = await context.newPage();
+  await companion.goto(`${BASE}/patient/dashboard/session`);
+  await expect(companion.getByTestId("companion")).toContainText(/stop and stay where you are/i, SEEN);
+  const text = (await companion.getByTestId("companion").innerText()).toLowerCase();
+  for (const word of ["swollen", "red flag", "emergency", "chest", "flag"]) expect(text).not.toContain(word);
+  await context.close();
+});

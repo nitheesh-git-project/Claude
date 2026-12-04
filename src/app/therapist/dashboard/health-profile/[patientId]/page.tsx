@@ -279,7 +279,7 @@ export default async function TherapistPatientHealthProfilePage({
   // session that has started or been delivered. A check that could not be run
   // offers nothing here (the cockpit page says so if it is opened).
   const startedSession =
-    isAssigned && (await hasStartedSessionWithPatient(admin, user.id, patientId, adminSettings.joinWindowMinutes, nowTimestamp())) === true;
+    isAssigned && (await hasStartedSessionWithPatient(admin, user.id, patientId, adminSettings.joinWindowMinutes, nowTimestamp(), { videoOnly: true })) === true;
   const orthoView =
     isOrtho && orthoReads
       ? shapeOrthoView({ ...orthoReads, assessments: assessments ?? [] }, "clinician", orthoReads.nowMs)

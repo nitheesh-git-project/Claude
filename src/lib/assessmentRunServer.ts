@@ -65,7 +65,7 @@ export function databaseNotReady(): NextResponse {
 }
 
 export function couldNotCheck(): NextResponse {
-  return NextResponse.json({ error: "We couldn't check this assessment just now. Please try again." }, { status: 503 });
+  return NextResponse.json({ error: "We couldn't check this guided check just now. Please try again." }, { status: 503 });
 }
 
 export function refusalResponse(refusal: RunRefusal): NextResponse {
@@ -268,7 +268,7 @@ export async function requireOpenRun(
   if (read.status === "not_migrated") return { ok: false, response: databaseNotReady() };
   if (read.status === "unreadable") return { ok: false, response: couldNotCheck() };
   if (read.status === "not_found") {
-    return { ok: false, response: NextResponse.json({ error: "That assessment could not be found.", code: "run_not_found" }, { status: 404 }) };
+    return { ok: false, response: NextResponse.json({ error: "That guided check could not be found.", code: "run_not_found" }, { status: 404 }) };
   }
   const { run, events } = read;
 
@@ -280,14 +280,15 @@ export async function requireOpenRun(
     requireAssignedTherapist(
       who.userId,
       run.patientId,
-      "You can only run an assessment for a patient you've been assigned to."
+      "You can only run a guided check for a patient you've been assigned to."
     ),
     requireStartedSession(
       createAdminClient(),
       who.userId,
       run.patientId,
       nowMs,
-      "A guided check runs inside a session you've started with this patient."
+      "A guided check runs inside a video session you've started with this patient.",
+      { videoOnly: true }
     ),
   ]);
   if (!gate.ok) return gate;
@@ -471,14 +472,14 @@ export async function checkMeasurementInRun(
   if (typeof input.runId !== "string" || !input.runId.trim() || typeof input.stepId !== "string" || !input.stepId.trim()) {
     return {
       ok: false,
-      response: NextResponse.json({ error: "A reading in an assessment names both runId and stepId.", code: "bad_request" }, { status: 400 }),
+      response: NextResponse.json({ error: "A reading in a guided check names both runId and stepId.", code: "bad_request" }, { status: 400 }),
     };
   }
   const read = await loadRun(admin, input.runId.trim());
   if (read.status === "not_migrated") return { ok: false, response: databaseNotReady() };
   if (read.status === "unreadable") return { ok: false, response: couldNotCheck() };
   if (read.status === "not_found") {
-    return { ok: false, response: NextResponse.json({ error: "That assessment could not be found.", code: "run_not_found" }, { status: 404 }) };
+    return { ok: false, response: NextResponse.json({ error: "That guided check could not be found.", code: "run_not_found" }, { status: 404 }) };
   }
   const protocol = sessionProtocol(read.run.protocolKey);
   const open = checkRunOpen(read.run, { therapistId: input.therapistId, patientId: input.patientId, protocol });

@@ -158,8 +158,8 @@ export const EXERCISE_REFUSAL_TEXT: Record<ExerciseRefusalCode, { message: strin
   already_marked: { message: "This exercise is already marked for this session.", fix: "If the mark is wrong, tap Fix this mark." },
   correction_needs_mark: { message: "There is no mark on this exercise yet to fix.", fix: "Mark it with one of the three buttons." },
   bad_correction_reason: { message: "A fix needs one of the three reasons.", fix: "Pick the reason, then the right mark." },
-  no_teach_step: { message: "This assessment has no Home exercises step.", fix: "End it and start a new one." },
-  changed_elsewhere: { message: "The plan or the assessment changed while you were saving.", fix: "Reload the page and try again." },
+  no_teach_step: { message: "This guided check has no Home exercises step.", fix: "End it and start a new one." },
+  changed_elsewhere: { message: "The plan or the guided check changed while you were saving.", fix: "Reload the page and try again." },
 };
 
 // --- Contraindications from the intake ---------------------------------------------------

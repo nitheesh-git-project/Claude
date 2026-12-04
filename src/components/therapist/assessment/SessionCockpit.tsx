@@ -2,7 +2,7 @@
 
 import { displayForTimerEvent, type TimerClockEvent } from "@/lib/timerClock";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
 import type { EmbeddedHandle, EmbeddedSaveResult, EmbeddedStatus } from "@/components/profile/progress/RecordTestDialog";
 import { useToast } from "@/lib/toast";
 import {
@@ -15,6 +15,7 @@ import {
   type RunEvent,
 } from "@/lib/assessmentRun";
 import {
+  HOLD_CONTROL,
   COCKPIT_KEY_HINT,
   OFFLINE_FAILURE,
   READY_NOTE,
@@ -56,6 +57,8 @@ import type { TeachingEvent } from "@/lib/exercisePlan";
 import { addTeachMark, teachMissing } from "@/lib/teachTool";
 import type { TeachPlan } from "@/components/therapist/assessment/teach/TeachTool";
 import ActionBar from "@/components/therapist/assessment/ActionBar";
+import EmergencyPanel from "@/components/therapist/assessment/EmergencyPanel";
+import { isEmergencyStopReason, type EmergencyTrigger } from "@/lib/emergencySteps";
 import FinishedPanel from "@/components/therapist/assessment/FinishedPanel";
 import PatientPreview from "@/components/therapist/assessment/PatientPreview";
 import ReasonDialog from "@/components/therapist/assessment/ReasonDialog";
@@ -70,6 +73,7 @@ import type { OxygenStopLimit } from "@/lib/cardioSafety";
 import { treatedLineFromRun } from "@/lib/finishFromRun";
 import { homeExerciseNotePrefill, type ExercisePlan } from "@/lib/exercisePlan";
 import { SESSION_SUMMARY_MAX_CHARS } from "@/lib/sessionSummary";
+import { addWatchLine as addWatchLineToStore, browserWatchStorage, parseWatchSnapshot, subscribeWatchLines, watchLinesSnapshot } from "@/lib/watchLines";
 import { postEnd, postEvent } from "@/components/therapist/assessment/api";
 import type { QuickPainSave } from "@/components/therapist/assessment/LayerTool";
 import { useDisplaySender } from "@/components/therapist/assessment/useDisplaySender";
@@ -272,9 +276,13 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
   const [notice, setNotice] = useState<string | null>(null);
   // Lines for the session note's "Anything to watch", added from the run
   // (a safety yes, a stop for symptoms or a near-fall) by the physiotherapist.
-  const [watchLines, setWatchLines] = useState<string[]>([]);
+  // Kept in the browser as they are added (QA G9 / L4), so a refresh in the
+  // middle of the run, or the page redraw after the note is saved, does not
+  // lose them before the wrap-up form starts from them.
+  const watchSnapshot = useSyncExternalStore(subscribeWatchLines, () => watchLinesSnapshot(run.id), () => "[]");
+  const watchLines = useMemo(() => parseWatchSnapshot(watchSnapshot), [watchSnapshot]);
   function addWatchLine(line: string) {
-    setWatchLines((prev) => (prev.includes(line) ? prev : [...prev, line]));
+    addWatchLineToStore(browserWatchStorage(), run.id, line);
   }
 
   // --- The patient's screen -------------------------------------------------------------------------
@@ -491,7 +499,9 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
         const targetStep = currentStep(protocol, target);
         setCurrentId(target);
         setTeachPreview(null);
-        pushDisplay(target, patientControls(targetStep)[0], true);
+        // A safety yes: the patient's screen holds on "stay where you are"
+        // rather than getting ready for the summary (QA L7).
+        pushDisplay(target, mode === "red_flags" && flaggedAfter ? HOLD_CONTROL : patientControls(targetStep)[0], true);
         void postEvent({ runId: run.id, stepId: target, kind: "step_opened" }).then((r) => {
           if (r.ok) addEvent(r.data.event);
         });
@@ -539,6 +549,8 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
     addEvent(r.data.event);
     const stopped = protocol.steps.find((s) => s.id === stepId);
     if (stopped && (reasonKey === "symptoms" || reasonKey === "near_fall")) {
+      // The patient is told what to do now, not "we will carry on" (QA L7).
+      pushDisplay(stepId, HOLD_CONTROL, true);
       setStopFollowUp({ stepId, line: `${stopped.title} stopped: ${STOP_REASONS[reasonKey].toLowerCase()}.` });
     }
     // Local state carries the stop; the page refreshes when the run ends.
@@ -662,6 +674,13 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
   }, []);
 
   const safetyState: SafetyState = !state.redFlags ? "not_asked" : redFlagsRaised(state) ? "flagged" : "clear";
+  // The emergency steps (QA L5): a safety yes, else a stop for symptoms or a
+  // near-fall, read from the run's own events so a refresh keeps them.
+  const emergencyTrigger: EmergencyTrigger | null = redFlagsRaised(state)
+    ? "red_flag"
+    : events.some((e) => e.kind === "stopped" && isEmergencyStopReason(e.details.reason))
+      ? "stop"
+      : null;
 
   return (
     <div className="flex flex-col gap-3.5" data-testid="session-cockpit">
@@ -704,10 +723,13 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
         />
       )}
 
+      {!ended && emergencyTrigger && <EmergencyPanel runId={run.id} trigger={emergencyTrigger} firstName={firstName} />}
+
       <div className="flex flex-col gap-3.5 lg:flex-row lg:items-start">
         <section className="flex min-w-0 flex-col gap-3.5 lg:flex-[3_1_30rem]" aria-label="Current step">
           {ended ? (
             <FinishedPanel
+              runId={run.id}
               patientId={patient.id}
               patientName={patient.name}
               profileKind={profileKind}
