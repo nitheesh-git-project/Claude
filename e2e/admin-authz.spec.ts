@@ -40,6 +40,9 @@ const GET_ONLY = new Set([
   "/api/admin/session-ratings",
   // The notification form's people search (requireAdminScope("people")).
   "/api/admin/announcements/people",
+  // The no-show policy's reads: the dispute queue and one session's excuse state.
+  "/api/admin/no-show-disputes",
+  "/api/admin/no-show-state",
 ]);
 
 // Routes that answer 404 rather than 401/403 to an unauthorised caller, on

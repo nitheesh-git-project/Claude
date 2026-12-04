@@ -287,6 +287,20 @@ test.describe("QA scenarios: routes and rows", () => {
     const p = await fixturePatient("e6");
     const mine = await seedSession(p.id, { status: "confirmed", payment_status: "paid", therapist_id: therapistId });
     undo.push(await openTherapistHour(db, therapistId, mine.slot));
+    // On a stack whose roster is empty (the quality gate's fresh database) the
+    // picker answers "not checked" for a named therapist, which would make this
+    // case assert on nothing. Give the therapist that one weekly hour for the
+    // case, and take it away again only if it was added here.
+    const ist = new Date(Date.parse(mine.slot) + 5.5 * 3_600_000);
+    const weekly = { therapist_id: therapistId, day_of_week: ist.getUTCDay(), hour: ist.getUTCHours() };
+    const { data: hadWeekly } = await db.from("therapist_availability_template").select("id").match(weekly).maybeSingle();
+    if (!hadWeekly) {
+      const { error: weeklyError } = await db.from("therapist_availability_template").insert(weekly);
+      if (weeklyError) throw new Error(`could not add the weekly hour: ${weeklyError.message}`);
+      undo.push(async () => {
+        await db.from("therapist_availability_template").delete().match(weekly);
+      });
+    }
     const from = new Date(mine.slot).toISOString().slice(0, 10);
     const without = await call(p.cookie, "GET", `/api/appointments/open-hours?from=${from}&days=2&therapistId=${therapistId}`);
     const withExclude = await call(p.cookie, "GET", `/api/appointments/open-hours?from=${from}&days=2&therapistId=${therapistId}&exclude=${mine.id}`);
