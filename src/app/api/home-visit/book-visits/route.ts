@@ -10,6 +10,7 @@ import {
 } from "@/lib/bookHomeVisitSession";
 import { DEFAULT_ADMIN_SETTINGS } from "@/lib/adminSettings";
 import { isWholeHourSlot, NOT_WHOLE_HOUR_ERROR, resolveSlotInstant } from "@/lib/bookingSlots";
+import { homeVisitLeadTimeError, homeVisitLeadTimeHoursOrDefault, insideHomeVisitLeadTime } from "@/lib/homeVisitLeadTime";
 import { clinicWeekKey } from "@/lib/clinicWeek";
 import { readHomeVisitPackageTerms } from "@/lib/packageTerms";
 import { isSlotClosed, readTravelBufferMinutes, SLOT_NOT_OPEN_ERROR } from "@/lib/openHoursServer";
@@ -133,7 +134,7 @@ export async function POST(request: NextRequest) {
       readHomeVisitPackageTerms(admin, purchase.id, purchase.package_id),
       admin
         .from("site_settings")
-        .select("home_visit_bulk_schedule_max")
+        .select("home_visit_bulk_schedule_max, home_visit_lead_time_hours")
         .maybeSingle(),
       admin
         .from("appointments")
@@ -160,6 +161,11 @@ export async function POST(request: NextRequest) {
 
   const bulkMax =
     settingsRow?.home_visit_bulk_schedule_max ?? DEFAULT_ADMIN_SETTINGS.homeVisitBulkScheduleMax;
+  // The lead time the picker applies, refused per slot like the online
+  // programme door does, so one too-soon pick does not throw away good ones.
+  const leadHours = homeVisitLeadTimeHoursOrDefault(
+    (settingsRow as { home_visit_lead_time_hours?: number | null } | null)?.home_visit_lead_time_hours
+  );
   const pendingCount = Math.max(purchase.visit_count - purchase.visits_used, 0);
   const allowedCount = Math.min(bulkMax, pendingCount);
 
@@ -195,6 +201,10 @@ export async function POST(request: NextRequest) {
   const travelBufferMinutes = await readTravelBufferMinutes(admin);
 
   for (const slot of parsedSlots) {
+    if (insideHomeVisitLeadTime(slot.ms, Date.now(), leadHours)) {
+      results.push({ slotDateTime: slot.slotDateTime, success: false, error: homeVisitLeadTimeError(leadHours) });
+      continue;
+    }
     if (purchase.expires_at && slot.ms > new Date(purchase.expires_at).getTime()) {
       results.push({ slotDateTime: slot.slotDateTime, success: false, error: "After this package's validity ends." });
       continue;

@@ -191,6 +191,22 @@ export async function bookHomeVisitSession(
     return { success: false, status: 500, error: claimError.message };
   }
   if (!claimed) {
+    // Losing the claim to the same request arriving twice at once (a
+    // double-tapped Pay, a resent browser callback) is not a failure: the
+    // winner booked this very slot, and telling a patient whose money has
+    // moved "could not reserve a visit" would be wrong. A visit already on
+    // this purchase at this time is the duplicate the slot index reports.
+    const { data: already } = await admin
+      .from("appointments")
+      .select("id")
+      .eq("home_visit_purchase_id", purchase.id)
+      .eq("slot_time", new Date(slotDateTime).toISOString())
+      .neq("status", "cancelled")
+      .limit(1)
+      .maybeSingle();
+    if (already) {
+      return { success: false, duplicate: true, status: 409, error: DUPLICATE_SLOT_ERROR };
+    }
     return {
       success: false,
       status: 409,

@@ -23,6 +23,7 @@ import { serverError } from "@/lib/apiError";
 import { recordSessionSettlement } from "@/lib/sessionSettlement";
 import { serverNowMs, serverNowOffsetMs } from "@/lib/debugClock";
 import { recordUserActivity } from "@/lib/userActivityLog";
+import { paymentAllowsTherapistCompletion } from "@/lib/completionPaymentRule";
 
 // Marks a confirmed session as completed. Callable by the therapist who ran
 // the session, or an admin correcting the record - nobody else.
@@ -82,7 +83,7 @@ export async function POST(request: NextRequest) {
   const { data: appointment } = await admin
     .from("appointments")
     .select(
-      "id, status, therapist_id, patient_id, package_purchase_id, home_visit_purchase_id, payment_status, payment_terms, cash_collected_at, slot_time, visit_mode"
+      "id, status, therapist_id, patient_id, package_purchase_id, home_visit_purchase_id, payment_status, payment_method, payment_terms, cash_collected_at, slot_time, visit_mode"
     )
     .eq("id", appointmentId)
     .single();
@@ -201,17 +202,15 @@ export async function POST(request: NextRequest) {
 
 
   if (!adminUser) {
-    const coveredByProgramme =
-      !!appointment.package_purchase_id || !!appointment.home_visit_purchase_id;
-    const paid = appointment.payment_status === "paid";
-    const cashInHand = !!appointment.cash_collected_at;
-    // The fourth allowance. A trusted patient's session is unpaid by design
-    // and stays that way until they settle -- completing it is precisely what
+    // A cash home visit is on a home-visit purchase too, but that purchase is
+    // unpaid by design: the cash recorded at the door is its payment, so the
+    // programme allowance does not cover it (completionPaymentRule.ts).
+    // The fourth allowance is a trusted patient's pay-later session: unpaid
+    // by design until they settle, and completing it is precisely what
     // creates the debt, the revenue and this therapist's own share, all at
-    // once. Refusing here would make the one session type that MUST be closed
+    // once. Refusing it would make the one session type that MUST be closed
     // the one that cannot be.
-    const onTerms = appointment.payment_terms === "pay_later";
-    if (!paid && !coveredByProgramme && !cashInHand && !onTerms) {
+    if (!paymentAllowsTherapistCompletion(appointment)) {
       return NextResponse.json(
         {
           error:

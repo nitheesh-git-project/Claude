@@ -23,6 +23,7 @@ import { bookHomeVisitSession } from "@/lib/bookHomeVisitSession";
 import type { HomeVisitAddressPayload } from "@/app/api/home-visit/create-order/route";
 import { mirrorEnsureEntitlement } from "@/lib/sessionCreditMirror";
 import { resolveHomeVisitSaleOnServer } from "@/lib/homeVisitRatesServer";
+import { homeVisitLeadTimeError, homeVisitLeadTimeHoursOrDefault, insideHomeVisitLeadTime } from "@/lib/homeVisitLeadTime";
 import { CLINIC_TIMEZONE, isWholeHourSlot, NOT_WHOLE_HOUR_ERROR, resolveSlotInstant } from "@/lib/bookingSlots";
 
 const MAX_LINE_LENGTH = 300;
@@ -98,6 +99,23 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "The slot must be in the future" }, { status: 400 });
   }
   // Not further ahead than the clinic's booking window (bookingHorizon.ts).
+  // The home-visit lead time. The picker never offers an hour inside it; a
+  // forced call must not book one (QA Booking D2). Read here, before the
+  // window, from the same setting the picker reads.
+  {
+    const { data: leadRow, error: leadError } = await createAdminClient()
+      .from("site_settings")
+      .select("home_visit_lead_time_hours")
+      .maybeSingle();
+    // An unreadable setting falls back to the default rather than waving the
+    // slot through: a check that could not be run is not a check that passed.
+    const leadHours = homeVisitLeadTimeHoursOrDefault(
+      leadError ? null : (leadRow as { home_visit_lead_time_hours?: number | null } | null)?.home_visit_lead_time_hours
+    );
+    if (insideHomeVisitLeadTime(slotTimestamp, Date.now(), leadHours)) {
+      return NextResponse.json({ error: homeVisitLeadTimeError(leadHours), code: "inside_lead_time" }, { status: 409 });
+    }
+  }
   {
     const horizonDays = await readBookingHorizonDays(createAdminClient());
     if (beyondBookingHorizon(slotTimestamp, Date.now(), horizonDays)) {

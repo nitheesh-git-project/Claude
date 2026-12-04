@@ -2230,6 +2230,54 @@
       ],
       "integration": "local",
       "destructive": false
+    },
+    "booking-qa-home-visit.spec.ts": {
+      "runner": "hospital",
+      "levels": [
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/home-visit.md",
+        "docs/rules/booking.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "booking-qa-programme.spec.ts": {
+      "runner": "integrity",
+      "levels": [
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/programmes.md",
+        "docs/rules/booking.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "booking-qa-visit-ops.spec.ts": {
+      "runner": "integrity",
+      "levels": [
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/home-visit.md",
+        "docs/rules/admin.md"
+      ],
+      "integration": "local",
+      "destructive": false
     }
   },
   "flows": [
@@ -5803,6 +5851,77 @@
       ],
       "rules": [
         "docs/rules/dashboards.md"
+      ]
+    },
+    {
+      "id": "hospital.home-visit-booking-rules",
+      "runner": "hospital",
+      "title": "The home-visit door's server rules: service area, a price only the server sets, slot rules for a cash visit, prepaid and cash visits end to end",
+      "required": true,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "booking-qa-home-visit.spec.ts",
+          "tests": [
+            "HVQ-001",
+            "HVQ-002",
+            "HVQ-003",
+            "HVQ-004",
+            "HVQ-005",
+            "HVQ-006",
+            "HVQ-007"
+          ],
+          "level": "api"
+        }
+      ],
+      "rules": [
+        "docs/rules/home-visit.md"
+      ]
+    },
+    {
+      "id": "integrity.programme-scheduling-rules",
+      "runner": "integrity",
+      "title": "A programme's sessions: bulk scheduling, the minimum gap and weekly cap at every door, expiry, reassigning the therapist",
+      "required": true,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "booking-qa-programme.spec.ts",
+          "tests": [
+            "BQP-001",
+            "BQP-002",
+            "BQP-003",
+            "BQP-004"
+          ],
+          "level": "api"
+        }
+      ],
+      "rules": [
+        "docs/rules/programmes.md"
+      ]
+    },
+    {
+      "id": "integrity.home-visit-operations",
+      "runner": "integrity",
+      "title": "Visit operations: closing a cash visit, assigning, calendar sync, area and price controls by scope, and the booking routes' refusals",
+      "required": true,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "booking-qa-visit-ops.spec.ts",
+          "tests": [
+            "BQO-001",
+            "BQO-002",
+            "BQO-003",
+            "BQO-004",
+            "BQO-005"
+          ],
+          "level": "api"
+        }
+      ],
+      "rules": [
+        "docs/rules/home-visit.md",
+        "docs/rules/admin.md"
       ]
     }
   ],
