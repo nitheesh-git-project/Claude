@@ -1,3 +1,4 @@
+import { noShowPolicyShort } from "@/lib/noShowPolicy";
 import { DEFAULT_BOOKING_HORIZON_DAYS } from "@/lib/bookingHorizon";
 import { Suspense } from "react";
 import ImpersonationExitIsland from "@/components/system/ImpersonationExitIsland";
@@ -38,6 +39,7 @@ export default async function BookPage() {
     { data: horizonRow },
     { data: triesRow },
     { data: joinRow },
+    { data: noShowRow },
     defaultServiceRead,
   ] = await Promise.all([
     // `description` and `points` are what the service picker's cards and
@@ -107,6 +109,10 @@ export default async function BookPage() {
     // before"). Its own query, like the rest: losing it costs the number
     // (the default stands), not the page.
     supabase.from("site_settings").select("join_window_minutes").maybeSingle(),
+
+    // The dispute window the missed-session sentence quotes (noShowPolicy.ts).
+    // Its own query like the rest: losing it costs the sentence its number.
+    supabase.from("site_settings").select("no_show_dispute_hours").maybeSingle(),
 
     // The service switched on as "Default on booking" (Catalog ->
     // Conditions). Its own query: on a database without `is_default` yet it
@@ -180,6 +186,11 @@ export default async function BookPage() {
                 ? triesRow.payment_tries_before_access
                 : DEFAULT_ADMIN_SETTINGS.paymentTriesBeforeAccess
             }
+            noShowPolicyText={noShowPolicyShort(
+              typeof noShowRow?.no_show_dispute_hours === "number"
+                ? noShowRow.no_show_dispute_hours
+                : DEFAULT_ADMIN_SETTINGS.noShowDisputeHours
+            )}
             inviteDelivery={inviteDelivery}
             joinWindowMinutes={
               typeof joinRow?.join_window_minutes === "number"

@@ -15,10 +15,13 @@ export const metadata: Metadata = {
 // plainer site. See AdminDetailDashboard.
 export default async function Page({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ recipient?: string }>;
 }) {
   const { id } = await params;
+  const { recipient } = await searchParams;
   // The proxy already guards this route tree. This is the session that
   // lapsed between the proxy and here: the dashboard answers a missing user
   // with an empty render, which would paint an overlay over nothing, so the
@@ -28,7 +31,7 @@ export default async function Page({
 
   return (
     <AdminDetailDashboard section="people" tab="patients">
-      <ConditionDetailContent id={id} />
+      <ConditionDetailContent id={id} recipientId={recipient} />
     </AdminDetailDashboard>
   );
 }

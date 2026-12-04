@@ -808,6 +808,7 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
                     patientId: patient.id,
                     patientName: patient.name,
                     runStartedAt: run.startedAt,
+                    appointmentId: run.appointmentId,
                     onRecord: recordLayer,
                     onQuick: onQuickPain,
                     intakeAreas: props.intakeAreas ?? [],

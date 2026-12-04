@@ -113,7 +113,37 @@ begin
     raise exception 'FAILED: a correct settlement was reported as disagreeing';
   end if;
 
-  raise notice 'OK: a settlement lands once, is frozen, and reconciles';
+  -- HALF FIVE (DEF-02): a reopened session supersedes its settlement, once and
+  -- one way, and the next completion may then record its own -- while two LIVE
+  -- rows for one session are still refused.
+  update session_settlements set superseded_at = now() where id = v_id;
+  v_raised := false;
+  begin
+    update session_settlements set superseded_at = null where id = v_id;
+  exception when others then
+    v_raised := true;
+  end;
+  if not v_raised then
+    raise exception 'FAILED: a superseded settlement could be revived';
+  end if;
+  insert into session_settlements
+    (source, source_id, appointment_id, therapist_id, gross_paise,
+     therapist_share_paise, partner_share_paise, clinic_share_paise, recognised_at)
+  values ('session_completion', v_appt, v_appt, v_therapist, 150000,
+          75000, 0, 75000, now());
+  v_raised := false;
+  begin
+    insert into session_settlements
+      (source, source_id, appointment_id, gross_paise, recognised_at)
+    values ('session_completion', v_appt, v_appt, 150000, now());
+  exception when unique_violation then
+    v_raised := true;
+  end;
+  if not v_raised then
+    raise exception 'FAILED: two live settlements for one session were allowed';
+  end if;
+
+  raise notice 'OK: a settlement lands once, is frozen, reconciles, and a reopen supersedes it';
 end $$;
 
 rollback;

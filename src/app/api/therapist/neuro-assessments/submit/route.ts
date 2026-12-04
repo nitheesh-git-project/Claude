@@ -11,6 +11,7 @@ import { NEURO_EXAM_VERSION, validateNeuroFindings } from "@/lib/neuroExam";
 import { guardCommunication } from "@/lib/communicationFlags";
 import { serverError } from "@/lib/apiError";
 import { serverNowMs } from "@/lib/debugClock";
+import { careRecipientForClinicalWrite } from "@/lib/careRecipientServer";
 
 // A therapist records one neurological examination: tone, power, reflexes,
 // sensation, coordination, balance and gait (src/lib/neuroExam.ts).
@@ -39,6 +40,7 @@ export async function POST(request: NextRequest) {
 
   const { data: body, error: parseError } = await parseJsonBody<{
     patientId?: unknown;
+    appointmentId?: unknown;
     findings?: unknown;
   }>(request);
   if (parseError) return parseError;
@@ -116,6 +118,19 @@ export async function POST(request: NextRequest) {
     );
   }
 
+
+  // Filed under the person the session was for, not the account holder who
+  // booked it (QA-Session-Scenarios M10): a daughter's booking for her mother
+  // must not put the mother's findings in the daughter's own record.
+  const recipient = await careRecipientForClinicalWrite(admin, {
+    therapistId: user.id,
+    patientId,
+    appointmentId: typeof body.appointmentId === "string" ? body.appointmentId : null,
+    joinWindowMinutes: parseAdminSettings(settingsRow).joinWindowMinutes,
+    nowMs: serverNowMs(request),
+  });
+  if (!recipient.ok) return NextResponse.json({ error: recipient.error }, { status: recipient.status });
+
   // The notes reach the patient (their Health Profile and their PDF), so
   // they are scanned at write time like a Pain Map answer.
   if (findings.notes) {
@@ -133,6 +148,7 @@ export async function POST(request: NextRequest) {
     patient_id: patientId,
     submitted_by: user.id,
     submitted_by_role: "therapist",
+    care_recipient_id: recipient.careRecipientId,
     schema_version: NEURO_EXAM_VERSION,
     findings,
   });

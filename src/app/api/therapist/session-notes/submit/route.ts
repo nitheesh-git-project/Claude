@@ -112,7 +112,7 @@ export async function POST(request: NextRequest) {
     // happened -- a note on a future session would be a plan, not a record.
     admin
       .from("appointments")
-      .select("id, patient_id, therapist_id, status, slot_time")
+      .select("id, patient_id, therapist_id, status, slot_time, care_recipient_id")
       .eq("id", appointmentId)
       .maybeSingle(),
     admin
@@ -231,6 +231,8 @@ export async function POST(request: NextRequest) {
   const { error } = await admin.from("session_notes").insert({
     appointment_id: appointmentId,
     patient_id: appointment.patient_id,
+    // The person the session was for (QA-Session-Scenarios M10).
+    care_recipient_id: (appointment as { care_recipient_id?: string | null }).care_recipient_id ?? null,
     therapist_id: user.id,
     data,
     free_text: freeText,

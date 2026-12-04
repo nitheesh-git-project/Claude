@@ -15,6 +15,7 @@ const family = {
   age: 62,
   relationship: "my mother",
   someoneWithThem: "yes",
+  authorityConfirmed: true,
 };
 
 describe("validateBookingFor", () => {
@@ -28,7 +29,7 @@ describe("validateBookingFor", () => {
     const result = validateBookingFor({ ...family, name: "  Asha   Rao ", age: "62" });
     expect(result).toEqual({
       ok: true,
-      value: { name: "Asha Rao", age: 62, relationship: "my mother", someoneWithThem: "yes", guardianConfirmed: false },
+      value: { name: "Asha Rao", age: 62, relationship: "my mother", someoneWithThem: "yes", guardianConfirmed: false, authorityConfirmed: true },
     });
   });
 
@@ -70,6 +71,19 @@ describe("validateBookingFor", () => {
     expect(adult.ok && adult.value?.guardianConfirmed).toBe(false);
   });
 
+  it("needs the booker to say they may book for them, at any age (M9)", () => {
+    for (const authorityConfirmed of [undefined, false, "yes", 1]) {
+      const r = validateBookingFor({ ...family, authorityConfirmed });
+      expect(r.ok).toBe(false);
+      expect(r.ok ? "" : r.error).toMatch(/allowed to book/);
+    }
+    // A child needs both boxes.
+    const child = { ...family, age: 9, relationship: "my son", guardianConfirmed: true };
+    expect(validateBookingFor({ ...child, authorityConfirmed: false }).ok).toBe(false);
+    const ok = validateBookingFor(child);
+    expect(ok.ok && ok.value?.authorityConfirmed).toBe(true);
+  });
+
   it("caps lengths", () => {
     expect(validateBookingFor({ ...family, name: "a".repeat(BOOKING_FOR_LIMITS.name + 1) }).ok).toBe(false);
     expect(validateBookingFor({ ...family, name: "a".repeat(BOOKING_FOR_LIMITS.name) }).ok).toBe(true);
@@ -90,7 +104,7 @@ describe("validateBookingFor", () => {
 });
 
 describe("composeBookingNotes / splitBookingNotes", () => {
-  const value: BookingFor = { name: "Asha Rao", age: 62, relationship: "my mother", someoneWithThem: "no", guardianConfirmed: false };
+  const value: BookingFor = { name: "Asha Rao", age: 62, relationship: "my mother", someoneWithThem: "no", guardianConfirmed: false, authorityConfirmed: false };
 
   it("leaves notes alone when the session is for the patient", () => {
     expect(composeBookingNotes(null, "  my knee  ")).toBe("my knee");

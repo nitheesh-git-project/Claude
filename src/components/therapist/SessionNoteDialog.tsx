@@ -449,6 +449,7 @@ export default function SessionNoteDialog({
             {!locked && (
               <SessionExamStep
                 patientId={patientId}
+                appointmentId={appointmentId}
                 patientName={patientName}
                 sessionStartIso={sessionStartIso}
                 required={completeOnSave}

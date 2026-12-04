@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { careRecipientOfAppointment } from "@/lib/careRecipientServer";
 import { requireAdminScope } from "@/lib/supabase/requireAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseJsonBody } from "@/lib/parseJsonBody";
@@ -22,6 +23,7 @@ export async function POST(request: NextRequest) {
   const { data: body, error: parseError } = await parseJsonBody<{
     patientId?: unknown;
     findings?: unknown;
+    appointmentId?: unknown;
   }>(request);
   if (parseError) return parseError;
   const patientId = typeof body.patientId === "string" ? body.patientId.trim() : "";
@@ -59,10 +61,24 @@ export async function POST(request: NextRequest) {
     );
   }
 
+
+  // An admin recording against a session says which (appointmentId), so the
+  // finding is filed under the person it was for, as the therapist's is
+  // (QA-Session-Scenarios M10). Without one it is the account holder's own.
+  let careRecipientId: string | null = null;
+  if (typeof body.appointmentId === "string" && body.appointmentId.trim()) {
+    const of = await careRecipientOfAppointment(admin, body.appointmentId.trim());
+    if (!of.ok || of.patientId !== patientId) {
+      return NextResponse.json({ error: "That session doesn't belong to this patient." }, { status: 400 });
+    }
+    careRecipientId = of.careRecipientId;
+  }
+
   const { error: insertError } = await admin.from("neuro_assessments").insert({
     patient_id: patientId,
     submitted_by: adminUser.id,
     submitted_by_role: "admin",
+    care_recipient_id: careRecipientId,
     schema_version: NEURO_EXAM_VERSION,
     findings: validated.findings,
   });

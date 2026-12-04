@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { withRecipientScope } from "@/lib/careRecipient";
 import { createClient } from "@/lib/supabase/client";
 import PainExamDialog from "@/components/profile/PainExamDialog";
 import PainMapView from "@/components/profile/PainMapView";
@@ -81,6 +82,7 @@ export default function LayerTool({
   patientId,
   patientName,
   runStartedAt,
+  appointmentId = null,
   disabled,
   onRecord,
   onQuick,
@@ -91,6 +93,9 @@ export default function LayerTool({
   patientId: string;
   patientName: string;
   runStartedAt: string;
+  /** The run's session. Its booking says whose record this exam is: the
+   *  account holder's, or a family member's (M10). */
+  appointmentId?: string | null;
   disabled: boolean;
   onRecord: (recordId: string | null, missing: string | null) => void;
   /** The pain step: hands the cockpit the quick score's save once a number
@@ -106,6 +111,8 @@ export default function LayerTool({
   const [userId, setUserId] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [recording, setRecording] = useState(false);
+  // undefined while the session's person is being read; null is the account holder.
+  const [recipientId, setRecipientId] = useState<string | null | undefined>(appointmentId ? undefined : null);
   const copy = COPY[layer];
   const scaleLabelId = useId();
 
@@ -115,14 +122,39 @@ export default function LayerTool({
   const [choosingArea, setChoosingArea] = useState(false);
   const [score, setScore] = useState<number | null>(null);
 
+  useEffect(() => {
+    if (!appointmentId) return;
+    let cancelled = false;
+    void createClient()
+      .from("appointments")
+      .select("care_recipient_id")
+      .eq("id", appointmentId)
+      .maybeSingle()
+      .then(
+        ({ data, error }) => {
+          if (cancelled) return;
+          if (error || !data) setFailed(true);
+          else setRecipientId((data.care_recipient_id as string | null) ?? null);
+        },
+        () => {
+          if (!cancelled) setFailed(true);
+        }
+      );
+    return () => {
+      cancelled = true;
+    };
+  }, [appointmentId]);
+
   const load = useCallback(async () => {
+    // Whose record this is must be known before any exam is read.
+    if (recipientId === undefined) return;
     try {
       const supabase = createClient();
       const { data: session } = await supabase.auth.getSession();
       setUserId(session.session?.user.id ?? null);
       if (layer === "pain_map") {
         const [painRes, templateRes] = await Promise.all([
-          supabase.from("pain_assessments").select("id, region, side, pain_percent, created_at, submitted_by_role, submitted_by").eq("patient_id", patientId),
+          withRecipientScope(supabase.from("pain_assessments").select("id, region, side, pain_percent, created_at, submitted_by_role, submitted_by").eq("patient_id", patientId), recipientId),
           supabase.from("pain_map_question_templates").select("region, question_key, question_text"),
         ]);
         if (painRes.error) throw painRes.error;
@@ -131,19 +163,22 @@ export default function LayerTool({
         setOverrides(byRegion);
         setRows((painRes.data ?? []) as unknown as (Mine & Record<string, unknown>)[]);
       } else if (layer === "neuro_exam") {
-        const res = await supabase
-          .from("neuro_assessments")
-          .select("id, created_at, submitted_by_role, schema_version, findings, submitted_by")
-          .eq("patient_id", patientId)
+        const res = await withRecipientScope(
+          supabase
+            .from("neuro_assessments")
+            .select("id, created_at, submitted_by_role, schema_version, findings, submitted_by")
+            .eq("patient_id", patientId),
+          recipientId
+        )
           .order("created_at", { ascending: false })
           .limit(200);
         if (res.error) throw res.error;
         setRows((res.data ?? []) as unknown as (Mine & Record<string, unknown>)[]);
       } else {
-        const res = await supabase
-          .from("peds_assessments")
-          .select(PEDS_ASSESSMENT_SELECT)
-          .eq("patient_id", patientId)
+        const res = await withRecipientScope(
+          supabase.from("peds_assessments").select(PEDS_ASSESSMENT_SELECT).eq("patient_id", patientId),
+          recipientId
+        )
           .order("created_at", { ascending: false })
           .limit(200);
         if (res.error) throw res.error;
@@ -153,7 +188,7 @@ export default function LayerTool({
     } catch {
       setFailed(true);
     }
-  }, [layer, patientId]);
+  }, [layer, patientId, recipientId]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the first read of the record
@@ -200,18 +235,17 @@ export default function LayerTool({
       const res = await fetch(ENDPOINT.pain_map, {
         method: "POST",
         headers: { "Content-Type": "application/json", ...debugNowHeaders() },
-        body: JSON.stringify({ patientId, region: shownArea.region, side: needsSide ? areaSide ?? undefined : undefined, answers: [], painPercent: percent }),
+        body: JSON.stringify({ patientId, region: shownArea.region, side: needsSide ? areaSide ?? undefined : undefined, answers: [], painPercent: percent, appointmentId: appointmentId ?? undefined }),
       });
       if (!res.ok) return { ok: false, failure: cockpitFailure(await readProgressFailure(res)) };
       // The route answers no id: read back this physiotherapist's newest reading.
       const supabase = createClient();
       const { data: session } = await supabase.auth.getSession();
       const me = session.session?.user.id ?? null;
-      const latest = await supabase
-        .from("pain_assessments")
-        .select("id, created_at")
-        .eq("patient_id", patientId)
-        .eq("submitted_by", me ?? "")
+      const latest = await withRecipientScope(
+        supabase.from("pain_assessments").select("id, created_at").eq("patient_id", patientId).eq("submitted_by", me ?? ""),
+        recipientId
+      )
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle();
@@ -225,7 +259,7 @@ export default function LayerTool({
     } catch {
       return { ok: false, failure: OFFLINE_FAILURE };
     }
-  }, [score, shownArea, needsSide, areaSide, patientId, runStartedAt, load]);
+  }, [score, shownArea, needsSide, areaSide, patientId, runStartedAt, load, appointmentId, recipientId]);
 
   // What Save and next is still waiting for, said in the order it is done.
   const missingNow =
@@ -367,6 +401,7 @@ export default function LayerTool({
         <PainExamDialog
           endpoint={ENDPOINT.pain_map}
           patientId={patientId}
+          appointmentId={appointmentId}
           initialRegion={(shownArea?.region as PainMapRegionKey | undefined) ?? null}
           initialSide={areaSide}
           reportedAreas={intakeAreas}
@@ -382,6 +417,7 @@ export default function LayerTool({
         <NeuroExamDialog
           endpoint={ENDPOINT.neuro_exam}
           patientId={patientId}
+          appointmentId={appointmentId}
           patientName={patientName}
           previous={neuroPrevious}
           onClose={() => {
@@ -394,6 +430,7 @@ export default function LayerTool({
         <PedsExamDialog
           endpoint={ENDPOINT.peds_exam}
           patientId={patientId}
+          appointmentId={appointmentId}
           patientName={patientName}
           previous={pedsPrevious}
           onClose={() => {

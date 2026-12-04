@@ -86,3 +86,6 @@ devserver.log
 
 # check:merge-ready logs
 /.merge-ready/
+
+# Personal Claude Code overrides
+.claude/settings.local.json

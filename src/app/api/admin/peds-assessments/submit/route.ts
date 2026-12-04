@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { careRecipientOfAppointment } from "@/lib/careRecipientServer";
 import { requireAdminScope } from "@/lib/supabase/requireAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseJsonBody } from "@/lib/parseJsonBody";
@@ -24,6 +25,7 @@ export async function POST(request: NextRequest) {
 
   const { data: body, error: parseError } = await parseJsonBody<{
     patientId?: unknown;
+    appointmentId?: unknown;
     findings?: unknown;
   }>(request);
   if (parseError) return parseError;
@@ -51,9 +53,22 @@ export async function POST(request: NextRequest) {
   const prepared = await preparePedsExam(admin, patientId, body.findings, serverNowMs(request));
   if (!prepared.ok) return prepared.response;
 
+
+  // An admin recording against a session says which (appointmentId), so the
+  // finding is filed under the person it was for, as the therapist's is
+  // (QA-Session-Scenarios M10). Without one it is the account holder's own.
+  let careRecipientId: string | null = null;
+  if (typeof body.appointmentId === "string" && body.appointmentId.trim()) {
+    const of = await careRecipientOfAppointment(admin, body.appointmentId.trim());
+    if (!of.ok || of.patientId !== patientId) {
+      return NextResponse.json({ error: "That session doesn't belong to this patient." }, { status: 400 });
+    }
+    careRecipientId = of.careRecipientId;
+  }
+
   const failed = await insertPedsExam(
     admin,
-    { patientId, submittedBy: adminUser.id, submittedByRole: "admin", findings: prepared.findings },
+    { patientId, submittedBy: adminUser.id, submittedByRole: "admin", findings: prepared.findings, careRecipientId },
     "admin/peds-assessments/submit"
   );
   if (failed) return failed;

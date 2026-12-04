@@ -491,6 +491,45 @@ export async function loadTherapistDashboard(screen: TherapistScreen = "overview
     if (tag) programmeTagByAppointment.set(v.id, tag);
   }
 
+  // Sessions booked for someone other than the account holder (QA-Session-
+  // Scenarios M7): the card says who the patient actually is. Its own read,
+  // like the other newer columns above, so a database without them costs the
+  // banner and not the dashboard -- the booking's notes line still names them.
+  const recipientByAppointmentId = new Map<
+    string,
+    { name: string; relationship: string; age: number | null; someoneWithThem: boolean | null }
+  >();
+  try {
+    const recipientAppts = await readAllRowsAsData(() =>
+      supabase
+        .from("appointments")
+        .select("id, care_recipient_id, someone_with_recipient")
+        .eq("therapist_id", user.id)
+        .not("care_recipient_id", "is", null)
+        .order("id")
+    );
+    const recipientIds = [...new Set((recipientAppts.data ?? []).map((r) => r.care_recipient_id as string))];
+    if (recipientIds.length > 0) {
+      const { data: recipientRows } = await supabase
+        .from("care_recipients")
+        .select("id, full_name, relationship, age_years")
+        .in("id", recipientIds);
+      const byId = new Map((recipientRows ?? []).map((r) => [r.id as string, r]));
+      for (const row of recipientAppts.data ?? []) {
+        const r = byId.get(row.care_recipient_id as string);
+        if (!r) continue;
+        recipientByAppointmentId.set(row.id as string, {
+          name: r.full_name as string,
+          relationship: r.relationship as string,
+          age: (r.age_years as number | null) ?? null,
+          someoneWithThem: (row.someone_with_recipient as boolean | null) ?? null,
+        });
+      }
+    }
+  } catch {
+    // Leave the map empty; see above.
+  }
+
   const maskContacts = await maskContactsEarly;
   const patientMap = new Map(
     (patients ?? []).map((p) => [
@@ -1015,6 +1054,7 @@ export async function loadTherapistDashboard(screen: TherapistScreen = "overview
     onlineAppointments,
     homeVisits,
     patientMap,
+    recipientByAppointmentId,
     patientNameById,
     categoryTitleById,
     visitDetailById,

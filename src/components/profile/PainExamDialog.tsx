@@ -58,10 +58,14 @@ export default function PainExamDialog({
   initialRegion,
   initialSide,
   reportedAreas = [],
+  appointmentId,
   onClose,
 }: {
   endpoint: string;
   patientId: string;
+  /** The session this exam is recorded in, so a family booking's findings
+   *  are filed under the person it was for (QA-Session-Scenarios M10). */
+  appointmentId?: string | null;
   assessments: PainAssessmentRow[];
   overridesByRegion: Record<string, QuestionOverrideRow[]>;
   initialRegion?: PainMapRegionKey | null;
@@ -168,6 +172,7 @@ export default function PainExamDialog({
           sideConfirmed,
           answers: Object.entries(answers).map(([key, value]) => ({ key, value })),
           painPercent,
+          appointmentId: appointmentId ?? undefined,
         }),
       });
       if (res.ok) {

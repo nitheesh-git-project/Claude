@@ -4,7 +4,10 @@
 // to know before the call: whose body it is, how old they are, and whether an
 // adult will be beside them. There is no column for it (and this change does
 // not touch schema.sql), so it travels in the booking's existing `notes`
-// field as ONE clearly prefixed line ahead of whatever the patient wrote.
+// field as ONE clearly prefixed line ahead of whatever the patient wrote. The
+// same answer ALSO becomes a care recipient (src/lib/careRecipientServer.ts)
+// so the clinical record is filed under the person, not the booker; the line
+// stays because it is what the clinic reads first and what old rows carry.
 //
 // Dependency-free so the wording, the validation and the round trip are
 // testable without a browser or a database.
@@ -45,6 +48,10 @@ export type BookingFor = {
    *  guardian. Always false for an adult. Recorded in policy_acceptances,
    *  not in the notes line. */
   guardianConfirmed: boolean;
+  /** The booker confirmed they are allowed to book this session for them and
+   *  the person knows about it (QA-Session-Scenarios M9). Required for every
+   *  age; stored on the booking as `booking_authority_confirmed_at`. */
+  authorityConfirmed: boolean;
 };
 
 /** The age below which a parent or guardian must confirm the booking. */
@@ -116,6 +123,15 @@ export function validateBookingFor(raw: unknown): BookingForResult {
     return { ok: false, error: "Please say whether someone will be with them on the call." };
   }
 
+  // Anyone booking on someone else's behalf says they may. Not a substitute
+  // for the guardian box below -- a child needs both.
+  if (input.authorityConfirmed !== true) {
+    return {
+      ok: false,
+      error: "Please confirm you are allowed to book this session for them and that they know about it.",
+    };
+  }
+
   // A child's data needs a parent's or guardian's consent (DPDP Act, s.9).
   const minor = ageNumber < GUARDIAN_AGE;
   if (minor && input.guardianConfirmed !== true) {
@@ -130,6 +146,7 @@ export function validateBookingFor(raw: unknown): BookingForResult {
       relationship,
       someoneWithThem: input.someoneWithThem,
       guardianConfirmed: minor,
+      authorityConfirmed: true,
     },
   };
 }
@@ -179,6 +196,7 @@ export function splitBookingNotes(stored: string | null | undefined): {
       someoneWithThem: match[4] as SomeoneWithThem,
       // Not kept in the line: a resumed booking for a child asks again.
       guardianConfirmed: false,
+      authorityConfirmed: false,
     },
     notes: text.slice(match[0].length).trim(),
   };

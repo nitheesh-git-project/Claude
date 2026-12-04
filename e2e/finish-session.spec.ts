@@ -281,6 +281,12 @@ test("FS-006: a completed session sits under Past even while its slot is ahead",
       await expect(page.getByRole("button", { name: /^Upcoming/ }).first()).toBeVisible();
       expect(await countAcrossPages(page, "sessions", card)).toBe(0);
       await page.getByRole("button", { name: /^Past/ }).first().click();
+      // The pager keeps its page across tabs: counting Upcoming left it on the
+      // last page, so Past is read from its first page, not wherever that was.
+      const previous = page.getByRole("button", { name: "Previous page of sessions" }).first();
+      while ((await previous.count()) > 0 && (await previous.isEnabled().catch(() => false))) {
+        await previous.click();
+      }
       expect(await pageUntilVisible(page, "sessions", card)).toBe(true);
       await context.close();
     }

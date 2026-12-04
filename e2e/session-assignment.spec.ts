@@ -180,7 +180,7 @@ test("AS-001: an admin assigns, reassigns and is refused a therapist already boo
 test("AS-002: the therapist records a no-show only after the late grace, only on their own session, and only once", async () => {
   test.setTimeout(90_000);
   const noShow = (ctx: APIRequestContext, appointmentId: string) =>
-    ctx.post("/api/appointments/complete-session", { data: { appointmentId, noShow: true } });
+    ctx.post("/api/appointments/complete-session", { data: { appointmentId, noShow: true, noShowReason: "Waited 15 minutes and called twice" } });
   const therapistCtx = await as(QA_EMAILS.therapistA);
 
   // Started five minutes ago: the patient may still turn up.
@@ -245,7 +245,7 @@ test("AS-003: an admin records a no-show through the same route, on any therapis
   test.setTimeout(90_000);
   test.skip(!appendOnlyAllowed, "a no-show writes an append-only settlement row; disposable project only");
   const noShow = (ctx: APIRequestContext, appointmentId: string) =>
-    ctx.post("/api/appointments/complete-session", { data: { appointmentId, noShow: true } });
+    ctx.post("/api/appointments/complete-session", { data: { appointmentId, noShow: true, noShowReason: "Waited 15 minutes and called twice" } });
 
   // Therapist B's session, on the shared QA patient for the same reason as
   // AS-002: the settlement row keeps it for good.

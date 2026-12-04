@@ -3,7 +3,8 @@
 import { useOptimistic, useState, useTransition } from "react";
 import { useToast } from "@/lib/toast";
 import { useRouter } from "@/lib/useRouter";
-import { useConfirm } from "@/lib/useConfirm";
+import { usePrompt } from "@/lib/usePrompt";
+import { NO_SHOW_REASON_PROMPT, noShowReasonProblem } from "@/lib/noShowReason";
 import { debugNow, debugNowHeaders } from "@/lib/debugNow";
 
 export default function MarkNoShowButton({
@@ -26,26 +27,34 @@ export default function MarkNoShowButton({
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
-  const { confirm, dialog } = useConfirm();
+  const { prompt, dialog } = usePrompt();
 
   async function handleMarkNoShow() {
     if (slotTime && Date.parse(slotTime) > debugNow()) {
       setError("A no-show can only be marked once the session's time has passed.");
       return;
     }
-    if (
-      !(await confirm(
-        "Mark this session as a no-show? The patient didn't attend. This won't change payout eligibility - the therapist still held the slot, same as a completed session."
-      ))
-    )
-      return;
+    // Asked for in words, not a tap: see noShowReason.ts. A blank or too
+    // short answer asks again rather than marking anything.
+    let reason: string | null = null;
+    let question = NO_SHOW_REASON_PROMPT;
+    for (;;) {
+      const answer = await prompt(question, "", "What happened?");
+      if (answer === null) return; // dismissed
+      const problem = noShowReasonProblem(answer);
+      if (!problem) {
+        reason = answer.trim();
+        break;
+      }
+      question = `${problem} ${NO_SHOW_REASON_PROMPT}`;
+    }
     setError(null);
     startTransition(async () => {
       setOptimisticDone(true);
       const res = await fetch("/api/appointments/complete-session", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...debugNowHeaders() },
-        body: JSON.stringify({ appointmentId, noShow: true }),
+        body: JSON.stringify({ appointmentId, noShow: true, noShowReason: reason }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));

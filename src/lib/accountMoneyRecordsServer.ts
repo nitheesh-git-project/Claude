@@ -75,6 +75,7 @@ export async function readAccountMoneyRecords(
       .from("session_settlements")
       .select("therapist_id, hospital_id, therapist_share_paise, partner_share_paise, external_reference, recognised_at")
       .or(`therapist_id.eq.${userId},hospital_id.eq.${userId}`)
+      .is("superseded_at", null)
       .order("recognised_at", { ascending: false })
       .limit(CAP),
   ]);

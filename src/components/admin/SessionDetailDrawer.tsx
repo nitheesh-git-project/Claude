@@ -1,5 +1,6 @@
 "use client";
 
+import NoShowPanel from "@/components/admin/NoShowPanel";
 import ActivityTimeline from "@/components/admin/ActivityTimeline";
 import CopyText from "@/components/system/CopyText";
 import AdminSessionSummary from "@/components/admin/AdminSessionSummary";
@@ -8,6 +9,8 @@ import { useSearchParams } from "next/navigation";
 import RefundChip from "@/components/admin/RefundChip";
 import { describeCancellationRefund, describeRefundPosition, hasRefund } from "@/lib/refundState";
 import OverlayPortal from "@/components/system/OverlayPortal";
+import FamilySessionBanner from "@/components/session/FamilySessionBanner";
+import { createClient } from "@/lib/supabase/client";
 import { FeedbackBody, StarRow } from "@/components/feedback/RatingDisplay";
 import { useDialogChrome } from "@/lib/useDialogChrome";
 import { clinicDayParts, formatClinicDate, formatClinicDateTime } from "@/lib/formatDateTime";
@@ -432,6 +435,53 @@ export default function SessionDetailDrawer({
     if (screenKey !== openedOn) onClose();
   }, [screenKey, openedOn, onClose]);
 
+  // Who the session is really for (QA M7). Read here, not threaded through
+  // every screen that opens the drawer: a family booking's patient is a named
+  // person under the booker's account, and a drawer that names only the
+  // account holder would mislead whoever reassigns or refunds it.
+  const [recipientRead, setRecipientRead] = useState<{
+    forAppointmentId: string;
+    name: string;
+    relationship: string | null;
+    age: number | null;
+    someoneWithThem: boolean | null;
+  } | null>(null);
+  const appointmentIdForRecipient = a.id;
+  // Keyed by the session it was read for, so a drawer reused for another
+  // session never shows the last one's relative while the next read runs.
+  const recipient = recipientRead?.forAppointmentId === a.id ? recipientRead : null;
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const supabase = createClient();
+      const { data: appt } = await supabase
+        .from("appointments")
+        .select("care_recipient_id, someone_with_recipient")
+        .eq("id", appointmentIdForRecipient)
+        .maybeSingle();
+      const recipientId = (appt?.care_recipient_id as string | null | undefined) ?? null;
+      if (!recipientId) return;
+      const { data: person } = await supabase
+        .from("care_recipients")
+        .select("full_name, relationship, age_years")
+        .eq("id", recipientId)
+        .maybeSingle();
+      if (cancelled || !person) return;
+      setRecipientRead({
+        forAppointmentId: appointmentIdForRecipient,
+        name: person.full_name as string,
+        relationship: (person.relationship as string | null) ?? null,
+        age: (person.age_years as number | null) ?? null,
+        someoneWithThem: (appt?.someone_with_recipient as boolean | null) ?? null,
+      });
+    })().catch(() => {
+      /* The banner is an aid; the drawer works without it. */
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [appointmentIdForRecipient]);
+
 
   // One side's rating: who gave it, the stars and the number, the picks and
   // the note (FeedbackBody splits them back out of the saved text), and the
@@ -706,6 +756,15 @@ export default function SessionDetailDrawer({
               )}
             </div>
 
+            {recipient && (
+              <FamilySessionBanner
+                recipientName={recipient.name}
+                relationship={recipient.relationship}
+                age={recipient.age}
+                bookerName={patientName}
+                someoneWithThem={recipient.someoneWithThem}
+              />
+            )}
             {a.notes && (
               <div>
                 <p className="text-slate-500">Notes</p>
@@ -954,6 +1013,8 @@ export default function SessionDetailDrawer({
                 )}
               </div>
             )}
+
+            {a.status === "completed" && a.no_show && <NoShowPanel appointmentId={a.id} />}
 
             {canManageSessions && a.status === "completed" && (
               <div className="pt-3 border-t border-slate-100">

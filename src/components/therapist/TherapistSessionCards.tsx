@@ -20,6 +20,7 @@ import OnboardingGuideButton from "@/components/therapist/OnboardingGuideButton"
 import StartGuidedAssessmentLink from "@/components/therapist/StartGuidedAssessmentLink";
 import { formatClinicDateTime } from "@/lib/formatDateTime";
 import { pickNextUp } from "@/lib/therapistNextUp";
+import FamilySessionBanner from "@/components/session/FamilySessionBanner";
 
 // "Onboarding needed" on the card of a patient nobody has onboarded yet --
 // the card is what a therapist has open when the first session starts, and
@@ -194,6 +195,18 @@ export function renderTherapistSessionCard(
           {formatSlotTime(a.slot_time, a.timezone)}
           {a.duration_minutes && ` • ${a.duration_minutes} min`}
         </p>
+        {(() => {
+          const r = d.recipientByAppointmentId.get(a.id);
+          return r ? (
+            <FamilySessionBanner
+              recipientName={r.name}
+              relationship={r.relationship}
+              age={r.age}
+              bookerName={patientMap.get(a.patient_id)?.full_name}
+              someoneWithThem={r.someoneWithThem}
+            />
+          ) : null;
+        })()}
         {a.notes && (
           <p className="text-slate-500">
             <span className="font-semibold text-slate-500">Notes:</span> {a.notes}
@@ -431,6 +444,18 @@ export function renderTherapistHomeVisitCard(
           </div>
         )}
 
+        {(() => {
+          const r = d.recipientByAppointmentId.get(a.id);
+          return r ? (
+            <FamilySessionBanner
+              recipientName={r.name}
+              relationship={r.relationship}
+              age={r.age}
+              bookerName={patientMap.get(a.patient_id)?.full_name}
+              someoneWithThem={r.someoneWithThem}
+            />
+          ) : null;
+        })()}
         {a.notes && (
           <p className="text-slate-500">
             <span className="font-semibold text-slate-500">Notes:</span> {a.notes}

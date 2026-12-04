@@ -27,6 +27,16 @@ const facts: BookingFacts = {
 };
 
 describe("booking emails", () => {
+  it("say who the session is for when it was booked for someone else (QA M14), and only then", () => {
+    const forWhom = "This session is for Asha <Rao> (my mother); someone will be with them on the call.";
+    for (const make of [bookingConfirmedEmail, bookingReceivedEmail]) {
+      const withIt = make(brand, { ...facts, forWhom });
+      expect(withIt.text).toContain(forWhom);
+      expect(withIt.html).toContain("Asha &lt;Rao&gt; (my mother)");
+      expect(make(brand, facts).text).not.toContain("This session is for");
+    }
+  });
+
   it("tell a patient why pay-later was declined, keeping the date's case, and escape the reason", () => {
     const e = payLaterDeclinedEmail(brand, { ...facts, reason: "  Please settle the <two> sessions you owe first  " });
     expect(e.subject).toBe("About paying later for 24 Nov 2026, 6:00 pm IST");
@@ -45,6 +55,18 @@ describe("booking emails", () => {
     expect(e.html).toContain("Asha &lt;Rao&gt;");
     expect(e.html).not.toContain("<Rao>");
     expect(e.html).toContain('href="https://moverestorephysio.com/patient/dashboard"');
+  });
+
+  it("quote the clinic's no-show sentence on an online booking only, from the facts it is given", () => {
+    const sentence = "Missing a session without cancelling in time counts it as used (no refund).";
+    for (const make of [bookingConfirmedEmail, bookingReceivedEmail]) {
+      const online = make(brand, { ...facts, noShowPolicy: sentence });
+      expect(online.text).toContain(sentence);
+      expect(online.html).toContain(sentence);
+      // A home visit is not an online no-show, and a caller that did not read the setting says nothing.
+      expect(make(brand, { ...facts, mode: "home_visit", noShowPolicy: sentence }).text).not.toContain(sentence);
+      expect(make(brand, facts).text).not.toContain("no refund");
+    }
   });
 
   it("say what a home visit and pay later mean", () => {

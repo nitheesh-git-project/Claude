@@ -11,6 +11,7 @@ import { parseAdminSettings, SITE_SETTINGS_SELECT } from "@/lib/adminSettings";
 import { insertPedsExam, pedsExamScannedText, preparePedsExam } from "@/lib/pedsExamRoute";
 import { guardCommunication } from "@/lib/communicationFlags";
 import { serverNowMs } from "@/lib/debugClock";
+import { careRecipientForClinicalWrite } from "@/lib/careRecipientServer";
 
 // A therapist records one paediatric examination: the six WHO motor
 // milestones (not yet / emerging / achieved, the date first seen, seen or
@@ -49,6 +50,7 @@ export async function POST(request: NextRequest) {
 
   const { data: body, error: parseError } = await parseJsonBody<{
     patientId?: unknown;
+    appointmentId?: unknown;
     findings?: unknown;
   }>(request);
   if (parseError) return parseError;
@@ -122,6 +124,19 @@ export async function POST(request: NextRequest) {
     );
   }
 
+
+  // Filed under the person the session was for, not the account holder who
+  // booked it (QA-Session-Scenarios M10): a daughter's booking for her mother
+  // must not put the mother's findings in the daughter's own record.
+  const recipient = await careRecipientForClinicalWrite(admin, {
+    therapistId: user.id,
+    patientId,
+    appointmentId: typeof body.appointmentId === "string" ? body.appointmentId : null,
+    joinWindowMinutes: parseAdminSettings(settingsRow).joinWindowMinutes,
+    nowMs: nowMs,
+  });
+  if (!recipient.ok) return NextResponse.json({ error: recipient.error }, { status: recipient.status });
+
   // The note and the equipment note reach the family (their Health Profile
   // and their PDF), so they are scanned at write time.
   const texts = pedsExamScannedText(findings);
@@ -138,7 +153,7 @@ export async function POST(request: NextRequest) {
 
   const failed = await insertPedsExam(
     admin,
-    { patientId, submittedBy: user.id, submittedByRole: "therapist", findings },
+    { patientId, submittedBy: user.id, submittedByRole: "therapist", findings, careRecipientId: recipient.careRecipientId },
     "therapist/peds-assessments/submit"
   );
   if (failed) return failed;

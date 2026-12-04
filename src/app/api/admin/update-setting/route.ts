@@ -131,6 +131,11 @@ const ALLOWED_COLUMNS = new Set([
   // How close to an online session a patient may still move it themselves.
   "patient_reschedule_cutoff_hours",
   "booking_horizon_days",
+  // What a missed session pays the therapist, before and after an excuse, and
+  // how long a patient may dispute one (src/lib/noShowPolicy.ts).
+  "no_show_therapist_share_percent",
+  "no_show_excused_therapist_share_percent",
+  "no_show_dispute_hours",
   // Under this many hours with nobody assigned: refund or a new time.
   "unassigned_rescue_hours",
   // Drives the automatic payment-fee cost line on the Money screens.
@@ -417,6 +422,22 @@ export async function POST(request: NextRequest) {
     if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > 168) {
       return NextResponse.json(
         { error: "Choose a whole number of hours from 1 to 168." },
+        { status: 400 }
+      );
+    }
+  }
+  if (key === "no_show_therapist_share_percent" || key === "no_show_excused_therapist_share_percent") {
+    if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > 100) {
+      return NextResponse.json(
+        { error: "Choose a whole percentage from 0 to 100." },
+        { status: 400 }
+      );
+    }
+  }
+  if (key === "no_show_dispute_hours") {
+    if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > 720) {
+      return NextResponse.json(
+        { error: "Choose a whole number of hours from 0 to 720." },
         { status: 400 }
       );
     }

@@ -22304,3 +22304,401 @@ drop trigger if exists trg_patient_addresses_enforce_limit on patient_addresses;
 create trigger trg_patient_addresses_enforce_limit
   before insert on patient_addresses
   for each row execute function public.patient_addresses_enforce_limit();
+
+-- ---------------------------------------------------------------------------
+-- Why a therapist marked a patient as a no-show (QA-Session-Scenarios L4).
+-- A no-show keeps the patient's session used and the therapist's share
+-- payable, so it is never recorded without the therapist's own short reason
+-- (src/lib/noShowReason.ts; the route refuses a missing or one-word answer).
+-- Null for every session that was not a no-show and for those that predate
+-- this column.
+-- ---------------------------------------------------------------------------
+alter table appointments add column if not exists no_show_reason text;
+
+do $$
+begin
+  alter table appointments add constraint appointments_no_show_reason_length
+    check (no_show_reason is null or char_length(no_show_reason) <= 300);
+exception when duplicate_object then null;
+end $$;
+
+-- ---------------------------------------------------------------------------
+-- A reopened session supersedes its settlement (QA-Session-Scenarios DEF-02).
+--
+-- One immutable row per delivered session used to be enforced by a unique
+-- index on appointment_id. Reopening a session undoes its delivery, and a
+-- second completion then hit that index and was dropped, leaving the FIRST
+-- completion's amounts standing for a session delivered again at different
+-- ones. The record is still never edited or deleted: reopening marks the live
+-- row `superseded_at` (once, one way), and the next completion writes a new
+-- row. At most one live (not superseded) row exists per session.
+-- ---------------------------------------------------------------------------
+alter table session_settlements add column if not exists superseded_at timestamptz;
+
+alter table session_settlements drop constraint if exists session_settlements_appointment_id_key;
+
+create unique index if not exists session_settlements_one_live_per_appointment
+  on session_settlements (appointment_id) where superseded_at is null;
+
+create or replace function public.session_settlements_append_only()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if tg_op = 'DELETE' then
+    raise exception 'session_settlements is append-only: a settlement cannot be deleted';
+  end if;
+  if tg_op = 'UPDATE' then
+    if new.id is distinct from old.id
+      or new.settlement_event_id is distinct from old.settlement_event_id
+      or new.source is distinct from old.source
+      or new.source_id is distinct from old.source_id
+      or new.appointment_id is distinct from old.appointment_id
+      or new.therapist_id is distinct from old.therapist_id
+      or new.hospital_id is distinct from old.hospital_id
+      or new.gross_paise is distinct from old.gross_paise
+      or new.travel_paise is distinct from old.travel_paise
+      or new.therapist_share_paise is distinct from old.therapist_share_paise
+      or new.partner_share_paise is distinct from old.partner_share_paise
+      or new.clinic_share_paise is distinct from old.clinic_share_paise
+      or new.therapist_share_percent is distinct from old.therapist_share_percent
+      or new.hospital_share_percent is distinct from old.hospital_share_percent
+      or new.recognised_at is distinct from old.recognised_at
+      or new.created_at is distinct from old.created_at
+    then
+      raise exception 'session_settlements is append-only: only external_reference and superseded_at may be set';
+    end if;
+    if old.external_reference is not null
+       and new.external_reference is distinct from old.external_reference then
+      raise exception 'session_settlements.external_reference is already set';
+    end if;
+    -- Superseded once, and never un-superseded.
+    if old.superseded_at is not null
+       and new.superseded_at is distinct from old.superseded_at then
+      raise exception 'session_settlements.superseded_at is already set';
+    end if;
+    return new;
+  end if;
+  return new;
+end $$;
+
+revoke all on function public.session_settlements_append_only() from public, anon, authenticated;
+
+create or replace function public.verify_settlement_agreement()
+returns table (
+  appointment_id uuid,
+  problem text,
+  settlement_paise integer,
+  derived_paise integer
+)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select s.appointment_id,
+         'gross_disagrees_with_appointment' as problem,
+         s.gross_paise,
+         coalesce(a.amount_paid_paise, a.amount_due_paise, 0) as derived_paise
+    from session_settlements s
+    join appointments a on a.id = s.appointment_id
+   where s.superseded_at is null
+     and s.gross_paise is distinct from coalesce(a.amount_paid_paise, a.amount_due_paise, 0)
+  union all
+  select s.appointment_id,
+         'shares_do_not_sum_to_gross',
+         s.gross_paise,
+         s.therapist_share_paise + s.partner_share_paise + s.clinic_share_paise
+    from session_settlements s
+   where s.superseded_at is null
+     and s.therapist_share_paise + s.partner_share_paise + s.clinic_share_paise
+         is distinct from s.gross_paise
+  union all
+  select a.id,
+         'completed_session_has_no_settlement',
+         coalesce(a.amount_paid_paise, a.amount_due_paise, 0),
+         null::integer
+    from appointments a
+    left join session_settlements s on s.appointment_id = a.id and s.superseded_at is null
+   where a.status = 'completed'
+     and s.id is null
+     and a.completed_at is not null
+     and a.completed_at >= (
+       select coalesce(min(recognised_at), now()) from session_settlements
+     );
+$$;
+
+revoke all on function public.verify_settlement_agreement() from public, anon, authenticated;
+grant execute on function public.verify_settlement_agreement() to service_role;
+grant execute on function public.session_settlements_append_only() to service_role;
+
+-- ---------------------------------------------------------------------------
+-- No-show policy (QA-Session-Scenarios L5-L11, L13, L14; decision record in
+-- docs/audit/NO-SHOW-POLICY.md).
+--
+-- A no-show keeps the session used and the therapist's share payable, scaled
+-- by an admin setting; an admin may EXCUSE one (credit back, refund or
+-- write-off, with a reason and an audit row); a patient may DISPUTE one for a
+-- limited time. Settings are read through src/lib/adminSettings.ts.
+-- ---------------------------------------------------------------------------
+alter table site_settings add column if not exists no_show_therapist_share_percent integer not null default 100;
+alter table site_settings add column if not exists no_show_excused_therapist_share_percent integer not null default 100;
+alter table site_settings add column if not exists no_show_dispute_hours integer not null default 48;
+
+do $$
+begin
+  alter table site_settings add constraint site_settings_no_show_therapist_share_percent_range
+    check (no_show_therapist_share_percent between 0 and 100);
+exception when duplicate_object then null;
+end $$;
+
+do $$
+begin
+  alter table site_settings add constraint site_settings_no_show_excused_therapist_share_percent_range
+    check (no_show_excused_therapist_share_percent between 0 and 100);
+exception when duplicate_object then null;
+end $$;
+
+do $$
+begin
+  alter table site_settings add constraint site_settings_no_show_dispute_hours_range
+    check (no_show_dispute_hours between 0 and 720);
+exception when duplicate_object then null;
+end $$;
+
+-- The therapist's ordinary frozen rate on the day of the no-show, kept so an
+-- excuse can re-derive the share from it (the frozen
+-- therapist_share_percent_at_completion already carries the no-show scaling).
+alter table appointments add column if not exists no_show_base_share_percent numeric;
+alter table appointments add column if not exists no_show_excused_at timestamptz;
+alter table appointments add column if not exists no_show_excused_by uuid references profiles(id) on delete set null;
+alter table appointments add column if not exists no_show_excuse_reason text;
+alter table appointments add column if not exists no_show_excuse_outcome text;
+alter table appointments add column if not exists no_show_disputed_at timestamptz;
+alter table appointments add column if not exists no_show_dispute_reason text;
+alter table appointments add column if not exists no_show_dispute_resolved_at timestamptz;
+
+do $$
+begin
+  alter table appointments add constraint appointments_no_show_excuse_outcome_check
+    check (no_show_excuse_outcome is null or no_show_excuse_outcome in
+      ('credit_restored', 'refunded', 'written_off', 'nothing_owed'));
+exception when duplicate_object then null;
+end $$;
+
+do $$
+begin
+  alter table appointments add constraint appointments_no_show_excuse_needs_no_show
+    check (no_show_excused_at is null or no_show);
+exception when duplicate_object then null;
+end $$;
+
+do $$
+begin
+  alter table appointments add constraint appointments_no_show_texts_length
+    check (char_length(coalesce(no_show_excuse_reason, '')) <= 500
+       and char_length(coalesce(no_show_dispute_reason, '')) <= 500);
+exception when duplicate_object then null;
+end $$;
+
+create index if not exists appointments_no_show_disputed_idx
+  on appointments (no_show_disputed_at) where no_show_disputed_at is not null and no_show_dispute_resolved_at is null;
+
+-- A session that moves gets its own reminders (QA-Session-Scenarios L11).
+-- appointment_emails holds one row per (appointment, event) so a reminder is
+-- sent once; but a session rescheduled after its 24 h reminder went out would
+-- then never be reminded of its NEW time. Clearing the two reminder rows when
+-- the slot changes -- whoever changes it: the patient, an admin, a reassign --
+-- is a trigger rather than a line in each route, so a path added later cannot
+-- forget it. 'confirmed' / 'received' / 'cancelled' rows stay: those are
+-- statements about the booking, not about a time.
+create or replace function public.clear_reminders_on_slot_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if new.slot_time is distinct from old.slot_time then
+    delete from appointment_emails
+     where appointment_id = new.id
+       and event in ('reminder_24h', 'reminder_1h');
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function public.clear_reminders_on_slot_change() from public, anon, authenticated;
+grant execute on function public.clear_reminders_on_slot_change() to service_role;
+
+drop trigger if exists appointments_clear_reminders_on_slot_change on appointments;
+create trigger appointments_clear_reminders_on_slot_change
+  after update of slot_time on appointments
+  for each row execute function public.clear_reminders_on_slot_change();
+
+-- =====================================================================
+-- Care recipients: a family member a patient books for
+-- (QA-Session-Scenarios M6, M7, M9-M14).
+--
+-- "Someone in my family" used to be one line in appointments.notes. The
+-- clinical record the session produced -- a note, a Pain Map, a neuro or
+-- paediatric exam -- was then filed under the BOOKER's account, so a daughter
+-- booking for her mother had her mother's findings in her own history, and
+-- the two could not be told apart in an export. A care recipient is a named
+-- person under the booker's account: the booking, the payment and the video
+-- link stay the booker's, but the clinical rows the session writes carry the
+-- recipient's id and the booker's OWN record excludes them.
+--
+-- The booking says on its face that the booker confirmed they may book for
+-- this person (booking_authority_confirmed_at, for every age; a child also
+-- gets the guardian_consent policy acceptance), and the check below makes a
+-- recipient booking without it impossible rather than merely unlikely.
+-- =====================================================================
+create table if not exists care_recipients (
+  id uuid primary key default gen_random_uuid(),
+  account_id uuid not null references profiles(id) on delete cascade,
+  full_name text not null check (char_length(full_name) between 1 and 80),
+  relationship text not null check (char_length(relationship) between 1 and 40),
+  age_years integer check (age_years is null or age_years between 0 and 120),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz
+);
+
+-- One person per account per name and relationship, however the booker
+-- capitalised it, so a second booking for "Asha Rao, my mother" reaches the
+-- same record rather than starting a second history.
+create unique index if not exists care_recipients_identity_idx
+  on care_recipients (account_id, lower(full_name), lower(relationship));
+
+-- Added here (and again below) because the therapist policy reads it.
+alter table appointments add column if not exists care_recipient_id uuid references care_recipients(id);
+
+alter table care_recipients enable row level security;
+
+drop policy if exists "care_recipients_select_own" on care_recipients;
+create policy "care_recipients_select_own" on care_recipients
+  for select using ((select auth.uid()) = account_id);
+
+drop policy if exists "care_recipients_select_admin" on care_recipients;
+create policy "care_recipients_select_admin" on care_recipients
+  for select using (is_admin());
+
+-- The therapist who has a session for this person. Their appointment is what
+-- grants it, exactly as for the booker's own clinical rows.
+drop policy if exists "care_recipients_select_treating_therapist" on care_recipients;
+create policy "care_recipients_select_treating_therapist" on care_recipients
+  for select using (
+    exists (
+      select 1 from appointments a
+      where a.care_recipient_id = care_recipients.id
+        and a.therapist_id = (select auth.uid())
+    )
+  );
+
+-- Written by the server only (service role); no insert/update policy.
+revoke insert, update, delete on care_recipients from authenticated, anon;
+
+alter table appointments add column if not exists care_recipient_id uuid references care_recipients(id);
+alter table appointments add column if not exists booking_authority_confirmed_at timestamptz;
+alter table appointments add column if not exists someone_with_recipient boolean;
+
+do $$
+begin
+  alter table appointments add constraint appointments_recipient_needs_authority
+    check (care_recipient_id is null or booking_authority_confirmed_at is not null);
+exception when duplicate_object then null;
+end $$;
+
+create index if not exists appointments_care_recipient_idx
+  on appointments (care_recipient_id) where care_recipient_id is not null;
+
+-- The clinical rows a recipient's session writes. Null is the account
+-- holder's own record, which is every row that existed before this.
+alter table pain_assessments add column if not exists care_recipient_id uuid references care_recipients(id);
+alter table neuro_assessments add column if not exists care_recipient_id uuid references care_recipients(id);
+alter table peds_assessments add column if not exists care_recipient_id uuid references care_recipients(id);
+alter table session_notes add column if not exists care_recipient_id uuid references care_recipients(id);
+
+create index if not exists pain_assessments_recipient_idx on pain_assessments (care_recipient_id) where care_recipient_id is not null;
+create index if not exists neuro_assessments_recipient_idx on neuro_assessments (care_recipient_id) where care_recipient_id is not null;
+create index if not exists peds_assessments_recipient_idx on peds_assessments (care_recipient_id) where care_recipient_id is not null;
+create index if not exists session_notes_recipient_idx on session_notes (care_recipient_id) where care_recipient_id is not null;
+
+-- The booker's own view of their own exams excludes the relative's. (Last
+-- declaration of each policy wins; these supersede the ones above.)
+drop policy if exists "pain_assessments_select_own" on pain_assessments;
+create policy "pain_assessments_select_own" on pain_assessments
+  for select using (
+    (select auth.uid()) = patient_id
+    and care_recipient_id is null
+    and coalesce((select p.active from public.profiles p where p.id = (select auth.uid())), false)
+  );
+
+drop policy if exists "neuro_assessments_select_own" on neuro_assessments;
+create policy "neuro_assessments_select_own" on neuro_assessments
+  for select using (
+    (select auth.uid()) = patient_id
+    and care_recipient_id is null
+  );
+
+drop policy if exists "peds_assessments_select_own" on peds_assessments;
+create policy "peds_assessments_select_own" on peds_assessments
+  for select using (
+    (select auth.uid()) = patient_id
+    and care_recipient_id is null
+  );
+
+-- A patient may hold two sessions at the same hour when they are for two
+-- different people: the booker and a relative, or two relatives. Only the
+-- same person (the booker's own session counts as "no recipient") overlaps
+-- with themselves. The lock stays per account so two requests fired
+-- together still serialise.
+create or replace function public.appointments_patient_no_overlap()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_new_start timestamptz;
+  v_new_end timestamptz;
+begin
+  if new.patient_id is null
+     or new.slot_time is null
+     or new.status not in ('requested', 'confirmed') then
+    return new;
+  end if;
+
+  perform pg_advisory_xact_lock(hashtext('appointments_patient_overlap:' || new.patient_id::text));
+
+  v_new_start := new.slot_time;
+  v_new_end := new.slot_time + make_interval(mins => coalesce(new.duration_minutes, 60));
+
+  if exists (
+    select 1
+      from appointments a
+     where a.patient_id = new.patient_id
+       and a.id is distinct from new.id
+       and a.care_recipient_id is not distinct from new.care_recipient_id
+       and a.status in ('requested', 'confirmed')
+       and a.slot_time is not null
+       and a.slot_time < v_new_end
+       and v_new_start < a.slot_time + make_interval(mins => coalesce(a.duration_minutes, 60))
+       and not (
+         a.slot_time = new.slot_time
+         and (
+           (new.home_visit_purchase_id is not null and a.home_visit_purchase_id = new.home_visit_purchase_id)
+           or (new.package_purchase_id is not null and a.package_purchase_id = new.package_purchase_id)
+         )
+       )
+  ) then
+    raise exception 'patient already has a session overlapping this time'
+      using errcode = '23P01';
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.appointments_patient_no_overlap() from public, anon, authenticated;

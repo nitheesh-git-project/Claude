@@ -68,7 +68,7 @@ describe("patientSessionStatus", () => {
   it("leaves cancelled, completed and no-show alone", () => {
     expect(patientSessionStatus({ status: "cancelled", package_purchase_id: "p1" }).label).toBe("Cancelled");
     expect(patientSessionStatus({ status: "completed", no_show: true, package_purchase_id: "p1" }).label).toBe(
-      "No-show"
+      "Missed session"
     );
   });
 

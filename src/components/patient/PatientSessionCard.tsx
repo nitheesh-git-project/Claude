@@ -27,6 +27,7 @@ import { SESSION_FEE_PAISE, CANCELLATION_FULL_REFUND_HOURS } from "@/lib/pricing
 import { visitAddressFromAppointment, formatAddressBlock, mapsSearchUrl } from "@/lib/formatAddress";
 import type { PatientDashboardData } from "@/lib/patientDashboardData";
 import { formatRupees } from "@/lib/formatMoney";
+import NoShowDispute from "@/components/patient/NoShowDispute";
 import PatientSessionSummary from "@/components/patient/PatientSessionSummary";
 import { patientSummaryState, summaryPlanHref } from "@/lib/sessionSummary";
 
@@ -528,6 +529,7 @@ export function renderPatientSessionCard(
           })}
         />
         )}
+        {a.status === "completed" && a.no_show && <NoShowDispute appointmentId={a.id} />}
         {a.status === "completed" && !a.no_show && (
           <SessionFeedbackForm
             appointmentId={a.id}

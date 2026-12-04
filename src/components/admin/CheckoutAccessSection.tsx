@@ -64,6 +64,9 @@ export function NumberSetting({
     | "patient_cancel_cutoff_minutes"
     | "patient_reschedule_cutoff_hours"
     | "booking_horizon_days"
+    | "no_show_therapist_share_percent"
+    | "no_show_excused_therapist_share_percent"
+    | "no_show_dispute_hours"
     | "unassigned_rescue_hours";
   title: string;
   help: string;

@@ -1,5 +1,6 @@
 "use client";
 
+import { noShowPolicyShort } from "@/lib/noShowPolicy";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useStepScroll } from "@/lib/useStepScroll";
 import { formatClinicDateTime } from "@/lib/formatDateTime";
@@ -31,6 +32,7 @@ import WhoIsThisFor, {
   type WhoIsThisForState,
 } from "@/components/booking/WhoIsThisFor";
 import { validateBookingFor, splitBookingNotes } from "@/lib/bookingFor";
+import { whoIsThisForSummary } from "@/lib/careRecipient";
 import { initialLanguage } from "@/lib/bookingStepOne";
 import { DEFAULT_BOOKING_CONFIRMATION_HOURS, requestedTimeNotice, hoursPhrase } from "@/lib/clinicPromises";
 import { formatSessionWhen } from "@/lib/sessionWhenLabel";
@@ -124,6 +126,7 @@ export default function BookingWizard({
   cancellationRefundHours = CANCELLATION_FULL_REFUND_HOURS,
   bookingLeadTimeHours = BOOKING_LEAD_TIME_HOURS,
   bookingHorizonDays = DEFAULT_BOOKING_HORIZON_DAYS,
+  noShowPolicyText = noShowPolicyShort(DEFAULT_ADMIN_SETTINGS.noShowDisputeHours),
   paymentTriesBeforeAccess = DEFAULT_ADMIN_SETTINGS.paymentTriesBeforeAccess,
   defaultServiceId,
   inviteDelivery = NO_INVITE_DELIVERY,
@@ -166,6 +169,10 @@ export default function BookingWizard({
   bookingLeadTimeHours?: number;
   /** booking_horizon_days: days after this are greyed out (bookingHorizon.ts). */
   bookingHorizonDays?: number;
+  /** What happens to a session the patient misses -- the one sentence from
+   *  noShowPolicy.ts, so this screen, the confirmation and the booking email
+   *  quote the same words (the dispute window comes from Settings). */
+  noShowPolicyText?: string;
   /** `site_settings.payment_tries_before_access`: unsuccessful payment tries
    *  before a new patient's locked account opens (see paymentTries.ts). */
   paymentTriesBeforeAccess?: number;
@@ -701,7 +708,10 @@ export default function BookingWizard({
     // database.
     void (async () => {
       if (isLoggedIn) {
-        const clash = await checkOwnSlot();
+        // Step 1 cannot know yet whether this is for them or a relative, and
+        // the booker may hold the same hour for both -- the check is asked
+        // again, with the answer, when they leave Step 2.
+        const clash = await checkOwnSlot({ who: "unknown" });
         if (clash) {
           setError(clash);
           return;
@@ -714,7 +724,9 @@ export default function BookingWizard({
   /** The clash message when this time overlaps one of the signed-in
    *  patient's own sessions; null when it does not, or when the check could
    *  not be made (create checks again before anything is booked). */
-  async function checkOwnSlot(): Promise<string | null> {
+  async function checkOwnSlot(
+    forWhom?: { who: "unknown" }
+  ): Promise<string | null> {
     if (!slotDateTime) return null;
     setSlotChecking(true);
     try {
@@ -725,6 +737,11 @@ export default function BookingWizard({
           slotTime: new Date(slotDateTime).toISOString(),
           categoryId,
           replacesAppointmentId: replacedDraftRef.current,
+          bookingFor:
+            forWhom ??
+            (whoFor.who === "family"
+              ? { who: "family", name: whoFor.name, relationship: whoFor.relationship }
+              : { who: "me" }),
         }),
       });
       if (!res.ok) return null;
@@ -1011,6 +1028,7 @@ export default function BookingWizard({
                   relationship: whoFor.relationship,
                   someoneWithThem: whoFor.someoneWithThem,
                   guardianConfirmed: whoFor.guardianConfirmed,
+                  authorityConfirmed: whoFor.authorityConfirmed,
                 }
               : { who: "me" },
           // The telehealth consent ticked on Step 2; the server records it
@@ -1289,6 +1307,7 @@ export default function BookingWizard({
               relationship: split.bookingFor.relationship,
               someoneWithThem: split.bookingFor.someoneWithThem,
               guardianConfirmed: false,
+              authorityConfirmed: false,
             });
           }
         }
@@ -1579,6 +1598,15 @@ export default function BookingWizard({
     // time. Appending it to the whole line read "...with a physiotherapist IST".
     const bookedWhen = bookedStartIso ? `${formatSessionWhen(bookedStartIso, bookedMinutes, "")} IST, with a physiotherapist` : null;
     const bookedYours = bookedStartIso ? slotInZones(bookedStartIso, timezone).yours : null;
+    const bookedForWhom =
+      whoFor.who === "family"
+        ? whoIsThisForSummary({
+            recipientName: whoFor.name,
+            relationship: whoFor.relationship,
+            age: /^\d{1,3}$/.test(whoFor.age) ? Number(whoFor.age) : null,
+            someoneWithThem: whoFor.someoneWithThem === "" ? null : whoFor.someoneWithThem === "yes",
+          })
+        : null;
     return (
       <div className="bg-white rounded-3xl shadow-xl overflow-hidden border border-slate-200">
         {header}
@@ -1598,6 +1626,13 @@ export default function BookingWizard({
           {bookedWhen && (
             <p data-testid="booked-when" className="mt-3 text-lg font-bold text-teal-800">
               {bookedWhen}
+            </p>
+          )}
+          {/* Who the session is for, said back (QA M14), so a booker who
+              booked for a relative can see the right person was named. */}
+          {bookedForWhom && (
+            <p data-testid="booked-for-whom" className="mt-2 text-base font-semibold text-slate-800">
+              {bookedForWhom}
             </p>
           )}
           {/* The picker was on the visitor's own clock; the line above is the
@@ -1646,6 +1681,9 @@ export default function BookingWizard({
                 {patientInviteLine("online_booked", inviteDelivery)}
               </p>
             )}
+            <p data-testid="no-show-policy-confirmation" className="mt-3 text-sm leading-relaxed text-slate-600">
+              {noShowPolicyText}
+            </p>
           </div>
 
           {/* The price was frozen at this moment and any discount was
@@ -2234,6 +2272,10 @@ export default function BookingWizard({
                   : cancellationWindow.kind === "already_inside"
                     ? `This slot is less than ${cancellationWindow.hours} hours away, so cancelling it isn't refunded. Pick a later slot if you would rather keep that option.`
                     : `Free cancellation up to ${cancellationWindow.hours} hours before your slot. After that, cancelling isn't refunded.`}
+          </p>
+          <p data-testid="no-show-policy" className="text-sm text-slate-600">
+            <i className="fa-solid fa-circle-info text-teal-600 mr-1" aria-hidden="true"></i>
+            {noShowPolicyText}
           </p>
           {/* Pinned on a phone, so the amount and Pay are in view while the
               summary above is read. */}

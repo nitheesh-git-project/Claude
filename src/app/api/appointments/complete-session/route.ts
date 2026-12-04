@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { withRecipientScope } from "@/lib/careRecipient";
 import { parseConditionSpecialty } from "@/lib/conditionSpecialty";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -23,6 +24,8 @@ import { serverError } from "@/lib/apiError";
 import { recordSessionSettlement } from "@/lib/sessionSettlement";
 import { serverNowMs, serverNowOffsetMs } from "@/lib/debugClock";
 import { recordUserActivity } from "@/lib/userActivityLog";
+import { NO_SHOW_REASON_MAX, NO_SHOW_REASON_MIN } from "@/lib/noShowReason";
+import { scaledNoShowSharePercent } from "@/lib/noShowPolicy";
 
 // Marks a confirmed session as completed. Callable by the therapist who ran
 // the session, or an admin correcting the record - nobody else.
@@ -62,6 +65,7 @@ export async function POST(request: NextRequest) {
   const { data: body, error: parseError } = await parseJsonBody<{
     appointmentId?: string;
     noShow?: boolean;
+    noShowReason?: string;
   }>(request);
   if (parseError) return parseError;
   const { appointmentId } = body;
@@ -76,13 +80,31 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Say whether the patient was a no-show with true or false." }, { status: 400 });
   }
   const noShow = noShowFlag === true;
+  // A no-show is a decision about the patient's money and the clinic's
+  // record, so it carries the therapist's own words for it: that they waited
+  // and tried to reach the patient. Read once, here, so a bad one stops the
+  // request before anything is claimed (docs/rules/roster.md).
+  let noShowReason: string | null = null;
+  if (noShow) {
+    const rawReason = (body as { noShowReason?: unknown }).noShowReason;
+    noShowReason = typeof rawReason === "string" ? rawReason.trim() : "";
+    if (noShowReason.length < NO_SHOW_REASON_MIN || noShowReason.length > NO_SHOW_REASON_MAX) {
+      return NextResponse.json(
+        {
+          error: `Say briefly why this is a no-show (for example, that you waited and tried to call), ${NO_SHOW_REASON_MIN} to ${NO_SHOW_REASON_MAX} characters.`,
+          code: "no_show_reason_required",
+        },
+        { status: 400 }
+      );
+    }
+  }
 
 
   const admin = createAdminClient();
   const { data: appointment } = await admin
     .from("appointments")
     .select(
-      "id, status, therapist_id, patient_id, package_purchase_id, home_visit_purchase_id, payment_status, payment_terms, cash_collected_at, slot_time, visit_mode"
+      "id, status, therapist_id, patient_id, package_purchase_id, home_visit_purchase_id, payment_status, payment_terms, cash_collected_at, slot_time, visit_mode, care_recipient_id"
     )
     .eq("id", appointmentId)
     .single();
@@ -239,6 +261,9 @@ export async function POST(request: NextRequest) {
       const sinceIso = new Date(
         sessionExamWindowStartMs(new Date(appointment.slot_time).getTime(), serverNowOffsetMs(request))
       ).toISOString();
+      // The exam must be this session's own PERSON's: a family booking is not
+      // satisfied by an examination of the account holder in the same window
+      // (QA-Session-Scenarios M10).
       const [
         { data: noteRow, error: noteError },
         { count: painCount, error: painError },
@@ -247,31 +272,40 @@ export async function POST(request: NextRequest) {
         { count: pedsCount, error: pedsError },
       ] = await Promise.all([
         admin.from("session_notes").select("id").eq("appointment_id", appointmentId).maybeSingle(),
-        admin
-          .from("pain_assessments")
-          .select("id", { count: "exact", head: true })
-          .eq("patient_id", appointment.patient_id)
-          .eq("submitted_by", user.id)
-          .gte("created_at", sinceIso),
+        withRecipientScope(
+          admin
+            .from("pain_assessments")
+            .select("id", { count: "exact", head: true })
+            .eq("patient_id", appointment.patient_id)
+            .eq("submitted_by", user.id)
+            .gte("created_at", sinceIso),
+          appointment.care_recipient_id
+        ),
         // Only an orthopaedic chart has a Pain Map; neuro and paediatric
         // patients are charted in their own terms, so requiring pain scores
         // of them would have a therapist invent numbers nobody ever reads.
         admin.from("patient_condition_profiles").select("specialty").eq("patient_id", appointment.patient_id).maybeSingle(),
         // The neurological chart, by the same window and the same author
         // rule as the Pain Map above.
-        admin
-          .from("neuro_assessments")
-          .select("id", { count: "exact", head: true })
-          .eq("patient_id", appointment.patient_id)
-          .eq("submitted_by", user.id)
-          .gte("created_at", sinceIso),
+        withRecipientScope(
+          admin
+            .from("neuro_assessments")
+            .select("id", { count: "exact", head: true })
+            .eq("patient_id", appointment.patient_id)
+            .eq("submitted_by", user.id)
+            .gte("created_at", sinceIso),
+          appointment.care_recipient_id
+        ),
         // The paediatric examination, by the same window and author rule.
-        admin
-          .from("peds_assessments")
-          .select("id", { count: "exact", head: true })
-          .eq("patient_id", appointment.patient_id)
-          .eq("submitted_by", user.id)
-          .gte("created_at", sinceIso),
+        withRecipientScope(
+          admin
+            .from("peds_assessments")
+            .select("id", { count: "exact", head: true })
+            .eq("patient_id", appointment.patient_id)
+            .eq("submitted_by", user.id)
+            .gte("created_at", sinceIso),
+          appointment.care_recipient_id
+        ),
       ]);
       const specialty = parseConditionSpecialty(specialtyRow?.specialty);
       // A failed exam read counts only for the layer this patient needs:
@@ -311,6 +345,27 @@ export async function POST(request: NextRequest) {
   // what creates the debt, the revenue and their own pay.
   const rates = await ratesRead;
 
+  // A no-show pays the therapist their ordinary rate scaled by the clinic's
+  // no-show policy (default 100 = unchanged). The scaled percentage is what
+  // gets frozen below -- every money screen already reads that column -- and
+  // the ordinary rate is kept beside it so an excuse can re-derive from it.
+  // Read in its own call, per the migration-dependent-column rule: a database
+  // without the column keeps paying the full rate, as before.
+  let therapistSharePercent = rates.therapistSharePercent;
+  let noShowBaseSharePercent: number | null = null;
+  if (noShow) {
+    const { data: policyRow } = await admin
+      .from("site_settings")
+      .select("no_show_therapist_share_percent")
+      .maybeSingle();
+    const policyPercent =
+      typeof policyRow?.no_show_therapist_share_percent === "number"
+        ? policyRow.no_show_therapist_share_percent
+        : DEFAULT_ADMIN_SETTINGS.noShowTherapistSharePercent;
+    noShowBaseSharePercent = rates.therapistSharePercent;
+    therapistSharePercent = scaledNoShowSharePercent(rates.therapistSharePercent, policyPercent);
+  }
+
   // Atomic claim, same pattern as cancelAppointmentAndRefund's - the plain
   // read-then-write this used to be let two concurrent requests (e.g. a
   // therapist clicking Done while an admin clicks No-Show, or a patient
@@ -327,13 +382,15 @@ export async function POST(request: NextRequest) {
     .update({
       status: "completed",
       no_show: !!noShow,
+      no_show_reason: noShowReason,
+      no_show_base_share_percent: noShowBaseSharePercent,
       completed_at: new Date().toISOString(),
       // The revenue-split rates as they stand today, frozen onto the row in
       // the same write that makes them payable. Read before the claim (see
       // above) so a failed lookup costs nothing here; a null simply falls
       // back to the live percentage, as every row predating these columns
       // does.
-      therapist_share_percent_at_completion: rates.therapistSharePercent,
+      therapist_share_percent_at_completion: therapistSharePercent,
       hospital_share_percent_at_completion: rates.hospitalSharePercent,
       hospital_id_at_completion: rates.hospitalId,
     })
@@ -369,7 +426,7 @@ export async function POST(request: NextRequest) {
     appointmentId,
     therapistId: appointment.therapist_id ?? null,
     hospitalId: rates.hospitalId,
-    therapistSharePercent: rates.therapistSharePercent,
+    therapistSharePercent,
     hospitalSharePercent: rates.hospitalSharePercent,
   }));
 
@@ -430,7 +487,7 @@ export async function POST(request: NextRequest) {
           event_type: purchaseEvent.eventType,
           actor_id: user.id,
           appointment_id: appointmentId,
-          detail: { noShow: !!noShow },
+          detail: { noShow: !!noShow, ...(noShow ? { noShowReason } : {}) },
         })
       ).then(({ error: eventError }) => {
         if (eventError) {
@@ -448,8 +505,8 @@ export async function POST(request: NextRequest) {
       actor: { id: user.id, role: "therapist" },
       appointmentId,
       therapistId: user.id,
-      note: noShow ? "marked as a no-show" : null,
-      details: { noShow: !!noShow },
+      note: noShow ? `marked as a no-show: ${noShowReason}` : null,
+      details: { noShow: !!noShow, ...(noShow ? { noShowReason } : {}) },
       dedupeKey: `completed:${appointmentId}`,
     }));
   }

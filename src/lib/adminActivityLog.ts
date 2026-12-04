@@ -48,6 +48,8 @@ export type AdminActivityAction =
   | "session.update"
   | "session.cancel"
   | "session.reopen"
+  | "session.no_show_excused"
+  | "session.no_show_dispute_upheld"
   // A recommendation is the only route to a programme, so withdrawing one
   // stops a purchase from happening -- worth the same trail as cancelling
   // a session.
@@ -360,6 +362,8 @@ export const ADMIN_ACTIVITY_LABELS: Record<AdminActivityAction, string> = {
   "care_plan.withdraw": "Withdrew a recommendation",
   "care_plan.author_on_behalf": "Wrote a recommendation on a therapist's behalf",
   "session.reopen": "Reopened session",
+  "session.no_show_excused": "Excused a no-show",
+  "session.no_show_dispute_upheld": "Kept a disputed no-show",
   "session.restore": "Restored session",
   "session.mark_paid_cash": "Marked paid by cash",
   "credits.grant": "Granted sessions",
@@ -483,6 +487,9 @@ export function isMoneyAction(action: string): boolean {
     // they had otherwise lost, and the clinic's recognised revenue moves
     // with it.
     action === "session.restore" ||
+    // An excuse moves a credit, a refund or a write-off, and re-prices what
+    // the therapist earns.
+    action === "session.no_show_excused" ||
     action.startsWith("credits.")
   );
 }

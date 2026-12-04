@@ -82,5 +82,8 @@ export function patientSessionStatus(a: PatientSessionStatusInput): { label: str
   ) {
     return { label: ASSIGNED_CONFIRMING_LABEL, tone: "info" };
   }
+  // The patient is told it was a missed session, in a neutral tone; staff
+  // keep the plain "No-show".
+  if (a.no_show && a.status === "completed") return { label: "Missed session", tone: "warn" };
   return sessionRowStatus(a.status, a.no_show ?? false);
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import AdminNoShowDisputes from "@/components/admin/AdminNoShowDisputes";
 import { describeSessionPayment } from "@/lib/sessionPaymentState";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import RefundChip from "@/components/admin/RefundChip";
@@ -586,6 +587,7 @@ export default function AdminAllSessionsTab({
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+      <AdminNoShowDisputes />
       <div className="flex items-start justify-between flex-wrap gap-3 mb-4">
         <div>
           <h2 className="font-display font-bold text-lg text-slate-800">

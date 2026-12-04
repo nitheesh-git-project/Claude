@@ -100,7 +100,7 @@ test("TA-003 a booking for a child needs the guardian box, and records both cons
   const patientId = await profileIdFor(admin, QA_EMAILS.patientA);
   const cookie = await cookieHeaderFor(QA_EMAILS.patientA);
   const { data: category } = await admin.from("treatment_categories").select("id").eq("active", true).limit(1).single();
-  const child = { who: "family", name: "E2E Child", age: 9, relationship: "my son", someoneWithThem: "yes" };
+  const child = { who: "family", name: "E2E Child", age: 9, relationship: "my son", someoneWithThem: "yes", authorityConfirmed: true };
   // A fixed 2 PM clinic hour four days out, opened on the QA therapist's
   // roster with the hour after it. "110 hours from now" run in the morning in
   // India landed on 11 PM, the roster's last hour, which other specs in the

@@ -50,6 +50,9 @@ import { loadNeuroReads } from "@/lib/neuroProfileServer";
 import { shapeNeuroView } from "@/lib/neuroProfileView";
 import { filledInLine, type NeuroKind } from "@/lib/neuroProfile";
 import { loadPedsReads } from "@/lib/pedsProfileServer";
+import { loadRecipientView } from "@/lib/careRecipientServer";
+import { withRecipientScope } from "@/lib/careRecipient";
+import RecipientRecordSwitcher from "@/components/profile/RecipientRecordSwitcher";
 import { shapePedsView } from "@/lib/pedsProfileView";
 import { pedsEquipmentChips } from "@/lib/pedsProfile";
 import { profileKindFor } from "@/lib/profileKind";
@@ -127,8 +130,20 @@ function daysSince(iso: string): number {
 // Shared body for both the standalone /admin/dashboard/conditions/[id]
 // page and its @modal intercepted overlay - same split as
 // PatientDetailContent for the same reason (Bug 10).
-export default async function ConditionDetailContent({ id }: { id: string }) {
+export default async function ConditionDetailContent({
+  id,
+  recipientId,
+}: {
+  id: string;
+  /** `?recipient=`: one family member's record instead of the account holder's (M10-M11). */
+  recipientId?: string | null;
+}) {
   const admin = createAdminClient();
+  // The chart is ONE person's record. An account that books for a relative
+  // keeps the relative's examinations and notes apart from the account
+  // holder's, so they are never read together.
+  const recipientView = await loadRecipientView(admin, id, recipientId);
+  const scopeId = recipientView.active?.id ?? null;
 
   // `specialty`, `triage_data` and `proposed_specialty` are newer columns.
   // They go in their own calls and are merged in: this component's main
@@ -170,10 +185,13 @@ export default async function ConditionDetailContent({ id }: { id: string }) {
   // not offered.
   const [neuroRead, adminContext, orthoReads] = await Promise.all([
     isNeuroProfile
-      ? admin
-          .from("neuro_assessments")
-          .select("id, created_at, submitted_by_role, schema_version, findings")
-          .eq("patient_id", id)
+      ? withRecipientScope(
+          admin
+            .from("neuro_assessments")
+            .select("id, created_at, submitted_by_role, schema_version, findings")
+            .eq("patient_id", id),
+          scopeId
+        )
           .order("created_at", { ascending: false })
           .limit(200)
       : Promise.resolve({ data: [] as NeuroAssessmentRow[], error: null }),
@@ -232,10 +250,13 @@ export default async function ConditionDetailContent({ id }: { id: string }) {
     // to as well, or a stroke patient's admin chart carries a permanently
     // empty body map. Not fetched at all for the other two, same rule.
     isOrthoProfile
-      ? admin
-          .from("pain_assessments")
-          .select("id, region, side, pain_percent, submitted_by_role, created_at")
-          .eq("patient_id", id)
+      ? withRecipientScope(
+          admin
+            .from("pain_assessments")
+            .select("id, region, side, pain_percent, submitted_by_role, created_at")
+            .eq("patient_id", id),
+          scopeId
+        )
           .order("created_at", { ascending: false })
       : Promise.resolve({ data: [] as PainAssessmentRow[], error: null }),
     admin.from("intake_question_templates").select("question_key, question_text, required"),
@@ -244,11 +265,13 @@ export default async function ConditionDetailContent({ id }: { id: string }) {
     // these (the first being the treating therapist) -- it is how the
     // clinic can see whether care is actually being delivered and
     // documented. Never rendered on a patient-facing surface.
-    admin
-      .from("session_notes")
-      .select("id, appointment_id, patient_id, therapist_id, data, free_text, created_at, updated_at")
-      .eq("patient_id", id)
-      .order("created_at", { ascending: false }),
+    withRecipientScope(
+      admin
+        .from("session_notes")
+        .select("id, appointment_id, patient_id, therapist_id, data, free_text, created_at, updated_at")
+        .eq("patient_id", id),
+      scopeId
+    ).order("created_at", { ascending: false }),
     admin
       .from("patient_medical_documents")
       .select("id, title, document_type, taken_on, mime_type, size_bytes, created_at")
@@ -369,7 +392,7 @@ export default async function ConditionDetailContent({ id }: { id: string }) {
   // examination, a test, the phase and status and a milestone reopen need the
   // People scope; there is no diary, and the goal planner is the treating
   // physiotherapist's.
-  const pedsReads = isPedsProfile ? await loadPedsReads(admin, id) : null;
+  const pedsReads = isPedsProfile ? await loadPedsReads(admin, id, scopeId) : null;
   const pedsView =
     isPedsProfile && pedsReads
       ? shapePedsView(pedsReads, {
@@ -623,6 +646,13 @@ export default async function ConditionDetailContent({ id }: { id: string }) {
 
   return (
     <div className="space-y-6">
+      <RecipientRecordSwitcher
+        basePath={`/admin/dashboard/conditions/${id}`}
+        accountName={patient.full_name ?? "Account holder"}
+        recipients={recipientView.recipients}
+        activeId={scopeId}
+        unreadable={recipientView.unreadable}
+      />
       <div>
         <h1 className="text-xl font-bold text-slate-800">{patient.full_name}</h1>
         <p className="text-xs text-slate-500">{patient.email}</p>

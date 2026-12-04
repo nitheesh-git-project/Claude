@@ -123,6 +123,16 @@ export function patientPaymentView(
     // stays a follow-up rather than a button; a session paid on a programme
     // is not paid here.
     if (!row.no_show && !paidElsewhere(row)) return { kind: "pay" };
+    // A missed session still counts: say so, rather than the old "Not
+    // charged" (which this branch made unreachable for a completed row).
+    if (row.no_show) {
+      return {
+        kind: "no_action",
+        label: "Missed session",
+        note: "This session was missed, so it still counts and is owed. The clinic will be in touch about paying for it.",
+        tone: "warn",
+      };
+    }
     return {
       kind: "no_action",
       label: "Payment due",
@@ -130,7 +140,6 @@ export function patientPaymentView(
       tone: "warn",
     };
   }
-  if (row.no_show) return { kind: "no_action", label: "Not charged", note: null, tone: "neutral" };
   if (!isLive(row)) return { kind: "no_action", label: "Not paid", note: null, tone: "neutral" };
 
   // Nobody can run it in time: taking money now would be taking it for a

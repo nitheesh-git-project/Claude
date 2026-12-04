@@ -145,7 +145,8 @@ Lead time, the whole-hour rule, the one month grid, the service picker, and aski
   therapist" (`needsTherapist` now asks whether the slot is still ahead) for
   **Missed: no therapist was assigned** (`missedNeedsFollowUp`, admin Home and
   the All Sessions filter); the drawer no longer offers Assign & Confirm on a
-  past session. An abandoned unpaid checkout whose time passed is in neither
+  past session, and `/api/admin/assign-appointment` refuses one itself (409
+  `slot_passed`) -- the button being hidden is not the rule. An abandoned unpaid checkout whose time passed is in neither
   queue. **Every change tells people** (`sessionChangeNoticesServer.ts`,
   words in `sessionChangeEmails.ts`): a move emails and WhatsApps the patient
   (`mr_booking_moved_v1`, docs/whatsapp/TEMPLATES.md) and emails the
@@ -570,6 +571,35 @@ Lead time, the whole-hour rule, the one month grid, the service picker, and aski
   sentence under the form. There is no retype-password box: `PasswordInput`
   already has the show/hide eye, which is what prevents a mistyped password.
   The placeholder name is local (Priya Sharma).
+- **A family booking is a named person, and a clash is per person (QA
+  M6-M14).** *Someone in my family* creates (or reuses, by lower-cased name and
+  relationship) one `care_recipients` row under the booker's account and
+  stamps `appointments.care_recipient_id`; `null` means the account holder.
+  The booker pays and owns the video link; the *recipient* is who the clinical
+  record is about. Consequences, each one place (`src/lib/careRecipient.ts`,
+  `careRecipientServer.ts`):
+  - **Same hour, two people is allowed.** The route's clash check
+    (`sessionsForSameRecipient`) and `appointments_patient_no_overlap()` only
+    clash for the *same* recipient, so a daughter can hold her own session and
+    her mother's at one hour; the same person twice is still a 409. A draft
+    the booking names in `replacesAppointmentId` is still replaced.
+    Step 1's early `check-slot` call cannot know who yet (it is asked before
+    Step 2), so it answers `deferred: true`; the 2-to-3 check passes the real
+    `bookingFor` and is the one that binds.
+  - **Authority is required and stored (M9).** The wizard asks "I am allowed
+    to book this session for them, and they know about it" for every family
+    booking; `validateBookingFor` refuses without `authorityConfirmed: true`
+    (400) and the booking stores `booking_authority_confirmed_at`, with the
+    check constraint `appointments_recipient_needs_authority` behind the
+    route. `someone_with_recipient` is stored too.
+  - **The clinician is told who the patient is (M7).** The therapist's session
+    cards and the admin session drawer show `FamilySessionBanner`: "Patient is
+    Asha Rao (age 62, my mother), booked by Priya Sharma."
+  - **The booker is shown who it is for (M14).** The wizard's done screen and
+    the received/confirmed emails repeat `whoIsThisForSummary` (name,
+    relationship and company; the email omits the age, because an email can be
+    forwarded).
+  The old notes line (below) is still written, for back-compatibility.
 - **"Who is this for?" is stored without a schema change.** *Me* or *Someone in
   my family* (name, age, relationship, *Will someone be with them on the
   call?*). The browser sends a small `bookingFor` object; `/api/appointments/create`
