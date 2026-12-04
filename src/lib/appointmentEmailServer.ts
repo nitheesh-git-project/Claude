@@ -1,3 +1,4 @@
+import { noShowPolicyShort } from "@/lib/noShowPolicy";
 import "server-only";
 import { after } from "next/server";
 import { headers } from "next/headers";
@@ -137,7 +138,13 @@ export async function sendAppointmentEmailOnce(
     ]);
     return;
   }
+  // The same sentence the booking screens quote, from the same setting. Its
+  // own read: a database without the column simply has no sentence in the email.
+  const { data: policyRow } = await admin.from("site_settings").select("no_show_dispute_hours").maybeSingle();
+  const noShowPolicy =
+    typeof policyRow?.no_show_dispute_hours === "number" ? noShowPolicyShort(policyRow.no_show_dispute_hours) : null;
   const facts = {
+    noShowPolicy,
     name,
     when,
     durationMinutes: appointment.duration_minutes,

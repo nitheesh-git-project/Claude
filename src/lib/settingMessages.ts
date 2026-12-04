@@ -151,6 +151,31 @@ export const SETTING_MESSAGES: Record<string, SettingMessage> = {
     describe: (v) =>
       `Patients can now book or move a session up to ${plural(v, "day", "days")} ahead.`,
   },
+  no_show_therapist_share_percent: {
+    kind: "number",
+    describe: (v) =>
+      v === 100
+        ? "A session the patient misses now pays the physiotherapist their full rate."
+        : v === 0
+          ? "A session the patient misses now pays the physiotherapist nothing."
+          : `A session the patient misses now pays the physiotherapist ${v}% of their usual rate.`,
+  },
+  no_show_excused_therapist_share_percent: {
+    kind: "number",
+    describe: (v) =>
+      v === 100
+        ? "A no-show you excuse still pays the physiotherapist their full rate."
+        : v === 0
+          ? "A no-show you excuse now pays the physiotherapist nothing."
+          : `A no-show you excuse now pays the physiotherapist ${v}% of their usual rate.`,
+  },
+  no_show_dispute_hours: {
+    kind: "number",
+    describe: (v) =>
+      v === 0
+        ? "Patients can no longer dispute a no-show."
+        : `Patients can now dispute a no-show for ${plural(v, "hour", "hours")} after it is marked.`,
+  },
   unassigned_rescue_hours: {
     kind: "number",
     describe: (v) =>

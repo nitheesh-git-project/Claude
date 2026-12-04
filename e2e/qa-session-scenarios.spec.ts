@@ -237,7 +237,8 @@ async function fixturePatient(label: string) {
 
 /** A session at its own hour, far enough ahead for every rule. */
 async function seedSession(patientId: string, extra: Record<string, unknown> = {}) {
-  const slot = new Date(Date.parse(clinicSlot(50, 0)) + (7 + (hourCursor++ % 14)) * 3_600_000 + Math.floor(hourCursor / 14) * 86_400_000).toISOString();
+  // A random day and hour: sessions that were completed leave append-only rows behind, so a fixed sequence would collide with an earlier run.
+  const slot = clinicSlot(60 + Math.floor(Math.random() * 300), 7 + (hourCursor++ % 14));
   const { data, error } = await db
     .from("appointments")
     .insert({
@@ -265,7 +266,7 @@ async function call(cookie: string | null, method: "GET" | "POST", path: string,
     redirect: "manual",
   });
   const text = await res.text();
-  let json: Record<string, any> | null = null; // eslint-disable-line @typescript-eslint/no-explicit-any
+  let json: any = null; // eslint-disable-line @typescript-eslint/no-explicit-any
   try {
     json = JSON.parse(text);
   } catch {}
@@ -567,10 +568,13 @@ test.describe("QA scenarios: the funnel", () => {
     try {
       await db.from("site_settings").update({ promo_codes_enabled: true }).not("id", "is", null);
       const { data: category } = await db.from("treatment_categories").select("id").eq("active", true).gt("price_paise", 0).limit(1).single();
+      // 80 hours from now can land outside the roster's 06:00-23:00 whenever the suite runs late, so book a clinic hour four days out and open it for a QA therapist.
+      const slot = clinicSlot(4, 11);
+      undo.push(await openTherapistHour(db, await profileIdFor(db, QA_EMAILS.therapistA), slot));
       const created = await call(p.cookie, "POST", "/api/appointments/create", {
         categoryId: category!.id,
         timezone: "Asia/Kolkata",
-        slotTime: wholeHourFromNow(80),
+        slotTime: slot,
         bookingFor: { who: "me" },
       });
       expect(created.status, created.text).toBe(200);
@@ -712,5 +716,82 @@ test.describe("QA scenarios: no-show", () => {
     // L1: the therapist's share is payable like any completed session (a settlement row exists).
     const { data: settlement } = await db.from("session_settlements").select("appointment_id").eq("appointment_id", s.id);
     expect(settlement).toHaveLength(1);
+  });
+
+  test("QSS-DEF02 a reopened session supersedes its settlement and the next completion records its own", async () => {
+    test.setTimeout(150_000);
+    const therapistId = await profileIdFor(db, QA_EMAILS.therapistA);
+    const therapistCookie = await cookieHeaderFor(QA_EMAILS.therapistA);
+    const adminCookie = await cookieHeaderFor(QA_EMAILS.admin);
+    const p = await fixturePatient("def02");
+    const s = await seedSession(p.id, { status: "confirmed", payment_status: "paid", amount_paid_paise: 50000, therapist_id: therapistId });
+    const headers = { "x-debug-now-offset-ms": String(Date.parse(s.slot) - Date.now() + 60 * 60_000) };
+    const body = { appointmentId: s.id, noShow: true, noShowReason: "Waited and called twice" };
+    expect((await call(therapistCookie, "POST", "/api/appointments/complete-session", body, headers)).status).toBe(200);
+    const rows = async () =>
+      (await db.from("session_settlements").select("id, superseded_at").eq("appointment_id", s.id).order("created_at")).data ?? [];
+    expect(await rows()).toHaveLength(1);
+    const reopen = await call(adminCookie, "POST", "/api/admin/reopen-session", { appointmentId: s.id });
+    expect(reopen.status, reopen.text).toBe(200);
+    const afterReopen = await rows();
+    expect(afterReopen).toHaveLength(1);
+    expect(afterReopen[0].superseded_at).not.toBeNull();
+    expect((await call(therapistCookie, "POST", "/api/appointments/complete-session", body, headers)).status).toBe(200);
+    const afterSecond = await rows();
+    expect(afterSecond).toHaveLength(2);
+    expect(afterSecond.filter((r) => r.superseded_at === null)).toHaveLength(1);
+  });
+
+  test("QSS-B10 the same home visit booked twice, one after another or at once, is 'already booked', never an overlap", async () => {
+    test.setTimeout(150_000);
+    const p = await fixturePatient("b10");
+    const { data: pkg } = await db.from("home_visit_packages").select("id").eq("title", "4-Visit Home Recovery Programme").single();
+    const { data: area } = await db.from("home_visit_areas").select("id, travel_fee_paise").eq("pincode", "600017").single();
+    const { data: addr } = await db
+      .from("patient_addresses")
+      .insert({ patient_id: p.id, label: "Home", line1: "1 QA Road", city: "Chennai", state: "Tamil Nadu", pincode: "600017", area_id: area!.id })
+      .select("id")
+      .single();
+    const { data: purchase } = await db
+      .from("home_visit_package_purchases")
+      .insert({
+        patient_id: p.id,
+        package_id: pkg!.id,
+        visit_count: 4,
+        travel_fee_paise: area!.travel_fee_paise,
+        payment_mode: "prepaid",
+        payment_status: "paid",
+        status: "active",
+        default_address_id: addr!.id,
+        expires_at: new Date(Date.now() + 90 * 86_400_000).toISOString(),
+      })
+      .select("id")
+      .single();
+    undo.push(async () => {
+      await db.from("appointments").delete().eq("patient_id", p.id);
+      await db.from("home_visit_package_purchases").delete().eq("id", purchase!.id);
+      await db.from("patient_addresses").delete().eq("id", addr!.id);
+    });
+    const slot = clinicSlot(20 + Math.floor(Math.random() * 100), 10);
+    const book = async () => {
+      const r = await call(p.cookie, "POST", "/api/home-visit/book-visits", {
+        homeVisitPurchaseId: purchase!.id,
+        slots: [{ slotDateTime: slot, timezone: "Asia/Kolkata" }],
+      });
+      return r.json!.results[0] as { success: boolean; error?: string };
+    };
+    expect((await book()).success).toBe(true);
+    const again = await book();
+    expect(again.success).toBe(false);
+    expect(again.error).toBe("This visit is already booked for that time.");
+    const [x, y] = await Promise.all([book(), book()]);
+    for (const r of [x, y]) {
+      expect(r.success).toBe(false);
+      expect(r.error ?? "").not.toMatch(/already have a session/i);
+    }
+    const { count } = await db.from("appointments").select("id", { count: "exact", head: true }).eq("home_visit_purchase_id", purchase!.id);
+    expect(count).toBe(1);
+    const { data: used } = await db.from("home_visit_package_purchases").select("visits_used").eq("id", purchase!.id).single();
+    expect(used!.visits_used).toBe(1);
   });
 });

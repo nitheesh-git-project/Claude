@@ -22321,3 +22321,219 @@ begin
     check (no_show_reason is null or char_length(no_show_reason) <= 300);
 exception when duplicate_object then null;
 end $$;
+
+-- ---------------------------------------------------------------------------
+-- A reopened session supersedes its settlement (QA-Session-Scenarios DEF-02).
+--
+-- One immutable row per delivered session used to be enforced by a unique
+-- index on appointment_id. Reopening a session undoes its delivery, and a
+-- second completion then hit that index and was dropped, leaving the FIRST
+-- completion's amounts standing for a session delivered again at different
+-- ones. The record is still never edited or deleted: reopening marks the live
+-- row `superseded_at` (once, one way), and the next completion writes a new
+-- row. At most one live (not superseded) row exists per session.
+-- ---------------------------------------------------------------------------
+alter table session_settlements add column if not exists superseded_at timestamptz;
+
+alter table session_settlements drop constraint if exists session_settlements_appointment_id_key;
+
+create unique index if not exists session_settlements_one_live_per_appointment
+  on session_settlements (appointment_id) where superseded_at is null;
+
+create or replace function public.session_settlements_append_only()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if tg_op = 'DELETE' then
+    raise exception 'session_settlements is append-only: a settlement cannot be deleted';
+  end if;
+  if tg_op = 'UPDATE' then
+    if new.id is distinct from old.id
+      or new.settlement_event_id is distinct from old.settlement_event_id
+      or new.source is distinct from old.source
+      or new.source_id is distinct from old.source_id
+      or new.appointment_id is distinct from old.appointment_id
+      or new.therapist_id is distinct from old.therapist_id
+      or new.hospital_id is distinct from old.hospital_id
+      or new.gross_paise is distinct from old.gross_paise
+      or new.travel_paise is distinct from old.travel_paise
+      or new.therapist_share_paise is distinct from old.therapist_share_paise
+      or new.partner_share_paise is distinct from old.partner_share_paise
+      or new.clinic_share_paise is distinct from old.clinic_share_paise
+      or new.therapist_share_percent is distinct from old.therapist_share_percent
+      or new.hospital_share_percent is distinct from old.hospital_share_percent
+      or new.recognised_at is distinct from old.recognised_at
+      or new.created_at is distinct from old.created_at
+    then
+      raise exception 'session_settlements is append-only: only external_reference and superseded_at may be set';
+    end if;
+    if old.external_reference is not null
+       and new.external_reference is distinct from old.external_reference then
+      raise exception 'session_settlements.external_reference is already set';
+    end if;
+    -- Superseded once, and never un-superseded.
+    if old.superseded_at is not null
+       and new.superseded_at is distinct from old.superseded_at then
+      raise exception 'session_settlements.superseded_at is already set';
+    end if;
+    return new;
+  end if;
+  return new;
+end $$;
+
+revoke all on function public.session_settlements_append_only() from public, anon, authenticated;
+
+create or replace function public.verify_settlement_agreement()
+returns table (
+  appointment_id uuid,
+  problem text,
+  settlement_paise integer,
+  derived_paise integer
+)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select s.appointment_id,
+         'gross_disagrees_with_appointment' as problem,
+         s.gross_paise,
+         coalesce(a.amount_paid_paise, a.amount_due_paise, 0) as derived_paise
+    from session_settlements s
+    join appointments a on a.id = s.appointment_id
+   where s.superseded_at is null
+     and s.gross_paise is distinct from coalesce(a.amount_paid_paise, a.amount_due_paise, 0)
+  union all
+  select s.appointment_id,
+         'shares_do_not_sum_to_gross',
+         s.gross_paise,
+         s.therapist_share_paise + s.partner_share_paise + s.clinic_share_paise
+    from session_settlements s
+   where s.superseded_at is null
+     and s.therapist_share_paise + s.partner_share_paise + s.clinic_share_paise
+         is distinct from s.gross_paise
+  union all
+  select a.id,
+         'completed_session_has_no_settlement',
+         coalesce(a.amount_paid_paise, a.amount_due_paise, 0),
+         null::integer
+    from appointments a
+    left join session_settlements s on s.appointment_id = a.id and s.superseded_at is null
+   where a.status = 'completed'
+     and s.id is null
+     and a.completed_at is not null
+     and a.completed_at >= (
+       select coalesce(min(recognised_at), now()) from session_settlements
+     );
+$$;
+
+revoke all on function public.verify_settlement_agreement() from public, anon, authenticated;
+grant execute on function public.verify_settlement_agreement() to service_role;
+grant execute on function public.session_settlements_append_only() to service_role;
+
+-- ---------------------------------------------------------------------------
+-- No-show policy (QA-Session-Scenarios L5-L11, L13, L14; decision record in
+-- docs/audit/NO-SHOW-POLICY.md).
+--
+-- A no-show keeps the session used and the therapist's share payable, scaled
+-- by an admin setting; an admin may EXCUSE one (credit back, refund or
+-- write-off, with a reason and an audit row); a patient may DISPUTE one for a
+-- limited time. Settings are read through src/lib/adminSettings.ts.
+-- ---------------------------------------------------------------------------
+alter table site_settings add column if not exists no_show_therapist_share_percent integer not null default 100;
+alter table site_settings add column if not exists no_show_excused_therapist_share_percent integer not null default 100;
+alter table site_settings add column if not exists no_show_dispute_hours integer not null default 48;
+
+do $$
+begin
+  alter table site_settings add constraint site_settings_no_show_therapist_share_percent_range
+    check (no_show_therapist_share_percent between 0 and 100);
+exception when duplicate_object then null;
+end $$;
+
+do $$
+begin
+  alter table site_settings add constraint site_settings_no_show_excused_therapist_share_percent_range
+    check (no_show_excused_therapist_share_percent between 0 and 100);
+exception when duplicate_object then null;
+end $$;
+
+do $$
+begin
+  alter table site_settings add constraint site_settings_no_show_dispute_hours_range
+    check (no_show_dispute_hours between 0 and 720);
+exception when duplicate_object then null;
+end $$;
+
+-- The therapist's ordinary frozen rate on the day of the no-show, kept so an
+-- excuse can re-derive the share from it (the frozen
+-- therapist_share_percent_at_completion already carries the no-show scaling).
+alter table appointments add column if not exists no_show_base_share_percent numeric;
+alter table appointments add column if not exists no_show_excused_at timestamptz;
+alter table appointments add column if not exists no_show_excused_by uuid references profiles(id) on delete set null;
+alter table appointments add column if not exists no_show_excuse_reason text;
+alter table appointments add column if not exists no_show_excuse_outcome text;
+alter table appointments add column if not exists no_show_disputed_at timestamptz;
+alter table appointments add column if not exists no_show_dispute_reason text;
+alter table appointments add column if not exists no_show_dispute_resolved_at timestamptz;
+
+do $$
+begin
+  alter table appointments add constraint appointments_no_show_excuse_outcome_check
+    check (no_show_excuse_outcome is null or no_show_excuse_outcome in
+      ('credit_restored', 'refunded', 'written_off', 'nothing_owed'));
+exception when duplicate_object then null;
+end $$;
+
+do $$
+begin
+  alter table appointments add constraint appointments_no_show_excuse_needs_no_show
+    check (no_show_excused_at is null or no_show);
+exception when duplicate_object then null;
+end $$;
+
+do $$
+begin
+  alter table appointments add constraint appointments_no_show_texts_length
+    check (char_length(coalesce(no_show_excuse_reason, '')) <= 500
+       and char_length(coalesce(no_show_dispute_reason, '')) <= 500);
+exception when duplicate_object then null;
+end $$;
+
+create index if not exists appointments_no_show_disputed_idx
+  on appointments (no_show_disputed_at) where no_show_disputed_at is not null and no_show_dispute_resolved_at is null;
+
+-- A session that moves gets its own reminders (QA-Session-Scenarios L11).
+-- appointment_emails holds one row per (appointment, event) so a reminder is
+-- sent once; but a session rescheduled after its 24 h reminder went out would
+-- then never be reminded of its NEW time. Clearing the two reminder rows when
+-- the slot changes -- whoever changes it: the patient, an admin, a reassign --
+-- is a trigger rather than a line in each route, so a path added later cannot
+-- forget it. 'confirmed' / 'received' / 'cancelled' rows stay: those are
+-- statements about the booking, not about a time.
+create or replace function public.clear_reminders_on_slot_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if new.slot_time is distinct from old.slot_time then
+    delete from appointment_emails
+     where appointment_id = new.id
+       and event in ('reminder_24h', 'reminder_1h');
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function public.clear_reminders_on_slot_change() from public, anon, authenticated;
+grant execute on function public.clear_reminders_on_slot_change() to service_role;
+
+drop trigger if exists appointments_clear_reminders_on_slot_change on appointments;
+create trigger appointments_clear_reminders_on_slot_change
+  after update of slot_time on appointments
+  for each row execute function public.clear_reminders_on_slot_change();

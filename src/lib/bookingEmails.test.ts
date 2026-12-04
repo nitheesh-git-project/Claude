@@ -47,6 +47,18 @@ describe("booking emails", () => {
     expect(e.html).toContain('href="https://moverestorephysio.com/patient/dashboard"');
   });
 
+  it("quote the clinic's no-show sentence on an online booking only, from the facts it is given", () => {
+    const sentence = "Missing a session without cancelling in time counts it as used (no refund).";
+    for (const make of [bookingConfirmedEmail, bookingReceivedEmail]) {
+      const online = make(brand, { ...facts, noShowPolicy: sentence });
+      expect(online.text).toContain(sentence);
+      expect(online.html).toContain(sentence);
+      // A home visit is not an online no-show, and a caller that did not read the setting says nothing.
+      expect(make(brand, { ...facts, mode: "home_visit", noShowPolicy: sentence }).text).not.toContain(sentence);
+      expect(make(brand, facts).text).not.toContain("no refund");
+    }
+  });
+
   it("say what a home visit and pay later mean", () => {
     const e = bookingConfirmedEmail(brand, { ...facts, mode: "home_visit", payment: { kind: "pay_later", amountPaise: 120000 } });
     expect(e.text).toContain("come to the address you gave");

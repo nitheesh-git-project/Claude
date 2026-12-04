@@ -12,7 +12,7 @@ export const NO_SHOW_REASON_MAX = 300;
 
 /** The question the therapist is asked, in the words the route enforces. */
 export const NO_SHOW_REASON_PROMPT =
-  "Mark this session as a no-show? The patient didn't attend, so the session still counts: a paid one stays paid, a programme session is used, and your share is unchanged. Say briefly what happened - for example, that you waited and tried to call.";
+  "Mark this session as a no-show? The patient didn't attend, so the session still counts: a paid one stays paid, a programme session is used, and your share follows the clinic's no-show policy. Say briefly what happened - for example, that you waited and tried to call.";
 
 export function noShowReasonProblem(raw: unknown): string | null {
   if (typeof raw !== "string") return "Say briefly why this is a no-show.";

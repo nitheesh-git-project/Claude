@@ -94,6 +94,17 @@ export async function POST(request: NextRequest) {
     .update({
       status: "confirmed",
       no_show: false,
+      no_show_reason: null,
+      // A reopened session is no longer a no-show, so nothing about one
+      // survives on it: the excuse, the dispute and the rate it was scaled from.
+      no_show_base_share_percent: null,
+      no_show_excused_at: null,
+      no_show_excused_by: null,
+      no_show_excuse_reason: null,
+      no_show_excuse_outcome: null,
+      no_show_disputed_at: null,
+      no_show_dispute_reason: null,
+      no_show_dispute_resolved_at: null,
       // Stamped by complete-session and cleared nowhere, so a reopened
       // session went on carrying the time of the completion that was just
       // undone -- a row reading 'confirmed' with a completion time on it.
@@ -136,6 +147,19 @@ export async function POST(request: NextRequest) {
       { error: "This session was already updated - please refresh and try again." },
       { status: 409 }
     );
+  }
+
+  // The settlement the completion wrote describes a delivery that has just
+  // been undone: mark it superseded (it is never edited or deleted) so the
+  // next completion writes its own, at whatever amounts it then has. Best
+  // effort like the write it mirrors -- a shadow record never blocks a reopen.
+  const { error: supersedeError } = await admin
+    .from("session_settlements")
+    .update({ superseded_at: new Date().toISOString() })
+    .eq("appointment_id", appointmentId)
+    .is("superseded_at", null);
+  if (supersedeError) {
+    console.error("admin/reopen-session: could not supersede the settlement", appointmentId, supersedeError.message);
   }
 
   // Reopening undoes a completion, which is what makes a session

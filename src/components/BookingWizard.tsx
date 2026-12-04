@@ -1,5 +1,6 @@
 "use client";
 
+import { noShowPolicyShort } from "@/lib/noShowPolicy";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useStepScroll } from "@/lib/useStepScroll";
 import { formatClinicDateTime } from "@/lib/formatDateTime";
@@ -124,6 +125,7 @@ export default function BookingWizard({
   cancellationRefundHours = CANCELLATION_FULL_REFUND_HOURS,
   bookingLeadTimeHours = BOOKING_LEAD_TIME_HOURS,
   bookingHorizonDays = DEFAULT_BOOKING_HORIZON_DAYS,
+  noShowPolicyText = noShowPolicyShort(DEFAULT_ADMIN_SETTINGS.noShowDisputeHours),
   paymentTriesBeforeAccess = DEFAULT_ADMIN_SETTINGS.paymentTriesBeforeAccess,
   defaultServiceId,
   inviteDelivery = NO_INVITE_DELIVERY,
@@ -166,6 +168,10 @@ export default function BookingWizard({
   bookingLeadTimeHours?: number;
   /** booking_horizon_days: days after this are greyed out (bookingHorizon.ts). */
   bookingHorizonDays?: number;
+  /** What happens to a session the patient misses -- the one sentence from
+   *  noShowPolicy.ts, so this screen, the confirmation and the booking email
+   *  quote the same words (the dispute window comes from Settings). */
+  noShowPolicyText?: string;
   /** `site_settings.payment_tries_before_access`: unsuccessful payment tries
    *  before a new patient's locked account opens (see paymentTries.ts). */
   paymentTriesBeforeAccess?: number;
@@ -1646,6 +1652,9 @@ export default function BookingWizard({
                 {patientInviteLine("online_booked", inviteDelivery)}
               </p>
             )}
+            <p data-testid="no-show-policy-confirmation" className="mt-3 text-sm leading-relaxed text-slate-600">
+              {noShowPolicyText}
+            </p>
           </div>
 
           {/* The price was frozen at this moment and any discount was
@@ -2234,6 +2243,10 @@ export default function BookingWizard({
                   : cancellationWindow.kind === "already_inside"
                     ? `This slot is less than ${cancellationWindow.hours} hours away, so cancelling it isn't refunded. Pick a later slot if you would rather keep that option.`
                     : `Free cancellation up to ${cancellationWindow.hours} hours before your slot. After that, cancelling isn't refunded.`}
+          </p>
+          <p data-testid="no-show-policy" className="text-sm text-slate-600">
+            <i className="fa-solid fa-circle-info text-teal-600 mr-1" aria-hidden="true"></i>
+            {noShowPolicyText}
           </p>
           {/* Pinned on a phone, so the amount and Pay are in view while the
               summary above is read. */}

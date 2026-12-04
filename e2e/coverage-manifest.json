@@ -458,6 +458,21 @@
       "integration": "local",
       "destructive": false
     },
+    "no-show-policy.spec.ts": {
+      "runner": "admin",
+      "levels": [
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/roster.md"
+      ],
+      "integration": "mocked",
+      "destructive": false
+    },
     "gateway-admin-refund.spec.ts": {
       "runner": "admin",
       "levels": [
@@ -2403,6 +2418,30 @@
       ],
       "rules": [
         "docs/rules/booking.md"
+      ]
+    },
+    {
+      "id": "admin.no-show-policy",
+      "runner": "admin",
+      "title": "A no-show pays the therapist a frozen, scaled share; an admin can excuse one (credit, refund or write-off, once, with a reason, only in a scope that may), a settled payout is never made negative, a patient can dispute within the window, and a moved session gets fresh reminders",
+      "required": true,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "no-show-policy.spec.ts",
+          "tests": [
+            "NSP-1",
+            "NSP-2",
+            "NSP-3",
+            "NSP-4",
+            "NSP-5",
+            "NSP-6"
+          ],
+          "level": "api"
+        }
+      ],
+      "rules": [
+        "docs/rules/roster.md"
       ]
     },
     {

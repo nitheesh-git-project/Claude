@@ -76,6 +76,8 @@ export const ACTION_DOMAIN: Record<string, ActionDomain> = {
   "session.update": "sessions",
   "session.cancel": "sessions",
   "session.reopen": "sessions",
+  "session.no_show_excused": "sessions",
+  "session.no_show_dispute_upheld": "sessions",
   "session.update_visit_address": "sessions",
   "session.reply_time_request": "sessions",
   "therapist.set_weekly_schedule": "sessions",

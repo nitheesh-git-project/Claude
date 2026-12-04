@@ -442,6 +442,39 @@ export default function AdminFeatureControlTab({
       />
 
       <NumberSetting
+        settingKey="no_show_therapist_share_percent"
+        title="No-show: physiotherapist's share"
+        help="When a patient misses an online session without a good reason, the session still counts as used and the physiotherapist still earns their rate - scaled by this percentage. 100 pays the full rate; 50 pays half; 0 pays nothing. The percentage is frozen on the session the day it is marked, so changing it later never rewrites an old one."
+        unit="%"
+        label="Percent of their usual rate the physiotherapist earns on a no-show"
+        min={0}
+        max={100}
+        initial={settings.noShowTherapistSharePercent}
+      />
+
+      <NumberSetting
+        settingKey="no_show_excused_therapist_share_percent"
+        title="Excused no-show: physiotherapist's share"
+        help="When you excuse a no-show (Sessions > the session > Excuse no-show), the physiotherapist earns this percentage of their usual rate instead. 100 means an excuse costs the physiotherapist nothing - it only gives the patient their session or money back."
+        unit="%"
+        label="Percent of their usual rate the physiotherapist earns on an excused no-show"
+        min={0}
+        max={100}
+        initial={settings.noShowExcusedTherapistSharePercent}
+      />
+
+      <NumberSetting
+        settingKey="no_show_dispute_hours"
+        title="No-show dispute window"
+        help="How long after a no-show is marked the patient can tell you it was wrong ('I was there', 'the link did not work'). A dispute lands in front of you with their reason; nothing is reversed until you decide. 0 switches disputes off."
+        unit="hours"
+        label="Hours after a no-show when the patient can still dispute it"
+        min={0}
+        max={720}
+        initial={settings.noShowDisputeHours}
+      />
+
+      <NumberSetting
         settingKey="booking_horizon_days"
         title="Booking window"
         help="How far ahead a patient can book a session, move one, or ask for a new home-visit time. For example, 15 means a patient booking today can choose any open hour up to 15 days from today; later days are greyed out and the server refuses them. Your own bookings from the admin dashboard, and sessions booked against a programme, are not limited by this."

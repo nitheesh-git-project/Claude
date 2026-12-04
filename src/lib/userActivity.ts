@@ -108,6 +108,7 @@ export const USER_ACTIVITY_META = {
   },
   "home_visit.booked": { label: "Booked a home visit", group: "booking", verb: "booked a home visit" },
   "session.completed": { label: "Completed a session", group: "booking", verb: "completed a session" },
+  "no_show.disputed": { label: "Disputed a no-show", group: "booking", verb: "disputed a missed session" },
   "suggestion.sent": { label: "Suggested a session", group: "booking", verb: "suggested a session" },
   "suggestion.withdrawn": { label: "Withdrew a suggested session", group: "booking", verb: "withdrew a suggested session" },
   "suggestion.accepted": { label: "Accepted a suggested session", group: "booking", verb: "accepted a suggested session" },

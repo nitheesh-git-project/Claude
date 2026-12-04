@@ -24,6 +24,7 @@ import { recordSessionSettlement } from "@/lib/sessionSettlement";
 import { serverNowMs, serverNowOffsetMs } from "@/lib/debugClock";
 import { recordUserActivity } from "@/lib/userActivityLog";
 import { NO_SHOW_REASON_MAX, NO_SHOW_REASON_MIN } from "@/lib/noShowReason";
+import { scaledNoShowSharePercent } from "@/lib/noShowPolicy";
 
 // Marks a confirmed session as completed. Callable by the therapist who ran
 // the session, or an admin correcting the record - nobody else.
@@ -331,6 +332,27 @@ export async function POST(request: NextRequest) {
   // what creates the debt, the revenue and their own pay.
   const rates = await ratesRead;
 
+  // A no-show pays the therapist their ordinary rate scaled by the clinic's
+  // no-show policy (default 100 = unchanged). The scaled percentage is what
+  // gets frozen below -- every money screen already reads that column -- and
+  // the ordinary rate is kept beside it so an excuse can re-derive from it.
+  // Read in its own call, per the migration-dependent-column rule: a database
+  // without the column keeps paying the full rate, as before.
+  let therapistSharePercent = rates.therapistSharePercent;
+  let noShowBaseSharePercent: number | null = null;
+  if (noShow) {
+    const { data: policyRow } = await admin
+      .from("site_settings")
+      .select("no_show_therapist_share_percent")
+      .maybeSingle();
+    const policyPercent =
+      typeof policyRow?.no_show_therapist_share_percent === "number"
+        ? policyRow.no_show_therapist_share_percent
+        : DEFAULT_ADMIN_SETTINGS.noShowTherapistSharePercent;
+    noShowBaseSharePercent = rates.therapistSharePercent;
+    therapistSharePercent = scaledNoShowSharePercent(rates.therapistSharePercent, policyPercent);
+  }
+
   // Atomic claim, same pattern as cancelAppointmentAndRefund's - the plain
   // read-then-write this used to be let two concurrent requests (e.g. a
   // therapist clicking Done while an admin clicks No-Show, or a patient
@@ -348,13 +370,14 @@ export async function POST(request: NextRequest) {
       status: "completed",
       no_show: !!noShow,
       no_show_reason: noShowReason,
+      no_show_base_share_percent: noShowBaseSharePercent,
       completed_at: new Date().toISOString(),
       // The revenue-split rates as they stand today, frozen onto the row in
       // the same write that makes them payable. Read before the claim (see
       // above) so a failed lookup costs nothing here; a null simply falls
       // back to the live percentage, as every row predating these columns
       // does.
-      therapist_share_percent_at_completion: rates.therapistSharePercent,
+      therapist_share_percent_at_completion: therapistSharePercent,
       hospital_share_percent_at_completion: rates.hospitalSharePercent,
       hospital_id_at_completion: rates.hospitalId,
     })
@@ -390,7 +413,7 @@ export async function POST(request: NextRequest) {
     appointmentId,
     therapistId: appointment.therapist_id ?? null,
     hospitalId: rates.hospitalId,
-    therapistSharePercent: rates.therapistSharePercent,
+    therapistSharePercent,
     hospitalSharePercent: rates.hospitalSharePercent,
   }));
 

@@ -1,5 +1,6 @@
 "use client";
 
+import NoShowPanel from "@/components/admin/NoShowPanel";
 import ActivityTimeline from "@/components/admin/ActivityTimeline";
 import CopyText from "@/components/system/CopyText";
 import AdminSessionSummary from "@/components/admin/AdminSessionSummary";
@@ -954,6 +955,8 @@ export default function SessionDetailDrawer({
                 )}
               </div>
             )}
+
+            {a.status === "completed" && a.no_show && <NoShowPanel appointmentId={a.id} />}
 
             {canManageSessions && a.status === "completed" && (
               <div className="pt-3 border-t border-slate-100">

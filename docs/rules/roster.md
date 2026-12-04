@@ -442,6 +442,27 @@ therapist is actually owed something.
   log line. The session still counts as delivered (paid stays paid, a
   programme credit is used, pay-later is owed, the therapist's share is
   payable); the patient sees "Missed session", never "Not charged". The
-  decision and what is deliberately not built (excuse, dispute, share
-  setting) are in `docs/audit/NO-SHOW-POLICY.md`.
+  decision record is `docs/audit/NO-SHOW-POLICY.md`.
   `e2e/qa-session-scenarios.spec.ts` QSS-L1/L2/L4.
+
+- **A no-show pays the therapist a scaled, frozen share, and an admin can
+  excuse it.** The share is the ordinary rate x `no_show_therapist_share_percent`
+  (Settings, 0-100, default 100), frozen into `therapist_share_percent_at_completion`
+  when it is marked; the ordinary rate is kept in `no_show_base_share_percent`.
+  Changing the setting never moves a past row. **Excuse this no-show**
+  (`/api/admin/excuse-no-show`, `src/lib/adminExcuseNoShow.ts`) is claimed once
+  (`no_show_excused_at is null`), then runs the existing lane for how it was
+  paid - `restoreProgrammeCredit`, `refundSessionPartial`, `writeOffPayLaterSession`
+  - and **needs the scope that lane needs** (Programmes or Money) on top of
+  Sessions; the drawer's `NoShowPanel` renders the button only when
+  `/api/admin/no-show-state` says `canExcuse`. If the lane refuses, the claim is
+  put back. The therapist is re-priced under `no_show_excused_therapist_share_percent`
+  (the settlement row is superseded, never edited); if that would pay them less
+  than a payout already settled, the excuse is refused (409 `payoutSettled`).
+  A patient may dispute inside `no_show_dispute_hours` (once; 0 = off) via
+  `/api/patient/dispute-no-show`; it waits in All Sessions > Disputed no-shows
+  until an admin excuses it or keeps it (`/api/admin/resolve-no-show-dispute`).
+  Reopening a session clears all of it. A change of a session's time clears its
+  two reminder claims (trigger `appointments_clear_reminders_on_slot_change`).
+  Business maths: `src/lib/noShowPolicy.ts`.
+  `e2e/no-show-policy.spec.ts` NSP-1..5.

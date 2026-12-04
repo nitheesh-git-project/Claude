@@ -87,6 +87,7 @@
       "invite-promise.spec.ts": 8,
       "form-validation-chrome.spec.ts": 15,
       "gateway-admin-refund.spec.ts": 55,
+      "no-show-policy.spec.ts": 175,
       "gateway-cancellation-refund.spec.ts": 25,
       "gateway-payment-capture.spec.ts": 45,
       "gateway-webhook-recovery.spec.ts": 45,
