@@ -56,8 +56,14 @@ Each was reproduced with a failing test first.
   BQO-004 asserts finance, clinical, patient and signed-out callers are refused.
 - The patient CI runners are saturated (about 297 s of the 300 s budget), so the
   new specs sit on the hospital and integrity runners.
+- Two older reds surfaced while running the neighbouring specs, both present on
+  the baseline commit, both fixed here: `A11Y-002` (the country picker on
+  `/book` had no visible keyboard focus) and `K-004` (the Money summary's
+  Category select was as wide as its longest condition name and pushed the page
+  6 px past a 360 px phone).
 - A manual device pass for mobile targets and a human screen-reader pass were
-  not done; the automated axe and keyboard walk was.
+  not done; the automated axe and keyboard walk was. Signed-in wizard steps and
+  the scheduler are not in the axe scan.
 
 ## What was not run
 

@@ -623,12 +623,14 @@ export default function AdminMetricsTab({
               </button>
             ))}
           </div>
-          <label className="flex flex-col gap-1 block">
+          <label className="flex min-w-0 max-w-full flex-col gap-1 block">
             <span className="font-semibold text-slate-500">Category</span>
+            {/* A select is as wide as its longest option; a long condition
+                name pushed the page past a 360px phone. */}
             <select
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
-              className="border border-slate-300 rounded-lg px-2.5 py-1.5"
+              className="w-full min-w-0 max-w-full border border-slate-300 rounded-lg px-2.5 py-1.5"
             >
               <option value="all">All Categories</option>
               {categories.map((c) => (
