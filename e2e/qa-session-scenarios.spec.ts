@@ -290,25 +290,28 @@ test.describe("QA scenarios: routes and rows", () => {
     // On a stack whose roster is empty (the quality gate's fresh database) the
     // picker answers "not checked" for a named therapist, which would make this
     // case assert on nothing. Give the therapist that one weekly hour for the
-    // case, and take it away again only if it was added here.
+    // case and take it away straight afterwards, only if it was added here: a
+    // roster with any weekly hour is "in use", which would close every other
+    // hour for the cases that follow.
     const ist = new Date(Date.parse(mine.slot) + 5.5 * 3_600_000);
     const weekly = { therapist_id: therapistId, day_of_week: ist.getUTCDay(), hour: ist.getUTCHours() };
     const { data: hadWeekly } = await db.from("therapist_availability_template").select("id").match(weekly).maybeSingle();
     if (!hadWeekly) {
       const { error: weeklyError } = await db.from("therapist_availability_template").insert(weekly);
       if (weeklyError) throw new Error(`could not add the weekly hour: ${weeklyError.message}`);
-      undo.push(async () => {
-        await db.from("therapist_availability_template").delete().match(weekly);
-      });
     }
-    const from = new Date(mine.slot).toISOString().slice(0, 10);
-    const without = await call(p.cookie, "GET", `/api/appointments/open-hours?from=${from}&days=2&therapistId=${therapistId}`);
-    const withExclude = await call(p.cookie, "GET", `/api/appointments/open-hours?from=${from}&days=2&therapistId=${therapistId}&exclude=${mine.id}`);
-    expect(without.status).toBe(200);
-    expect(withExclude.status).toBe(200);
-    const at = Date.parse(mine.slot);
-    expect(without.json.open ?? []).not.toContain(at);
-    expect(withExclude.json.open).toContain(at);
+    try {
+      const from = new Date(mine.slot).toISOString().slice(0, 10);
+      const without = await call(p.cookie, "GET", `/api/appointments/open-hours?from=${from}&days=2&therapistId=${therapistId}`);
+      const withExclude = await call(p.cookie, "GET", `/api/appointments/open-hours?from=${from}&days=2&therapistId=${therapistId}&exclude=${mine.id}`);
+      expect(without.status).toBe(200);
+      expect(withExclude.status).toBe(200);
+      const at = Date.parse(mine.slot);
+      expect(without.json.open ?? []).not.toContain(at);
+      expect(withExclude.json.open).toContain(at);
+    } finally {
+      if (!hadWeekly) await db.from("therapist_availability_template").delete().match(weekly);
+    }
   });
 
   test("QSS-D7 another person's session cannot be cancelled, moved, resumed or paid, and no link leaks", async () => {
