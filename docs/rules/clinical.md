@@ -1796,7 +1796,7 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
      store (300 characters a line); nothing is sent to the server.
   6. **Protocol sign-off registry (off).** `src/lib/protocolSignOff.ts`
      records which protocol version a named physiotherapist has signed off.
-     `PROTOCOL_SIGN_OFF_REQUIRED` is **false**: with it on, the start route
+     `GUIDED_CHECK_REQUIRES_SIGN_OFF` is **false**: with it on, the start route
      answers 409 `not_signed_off` for an unsigned protocol. Flip it only
      after the sign-offs are entered.
   7. **Wording.** User-visible sentences say *guided check*, not

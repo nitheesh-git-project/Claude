@@ -12,8 +12,10 @@
 
 export type EmergencyTrigger = "red_flag" | "stop";
 
-/** India's single national emergency number; the clinic's reviewer may change it. */
+/** India's national emergency number; the clinic's reviewer may change it. */
 export const EMERGENCY_NUMBER = "112";
+/** India's ambulance number, the one the consent text already names. */
+export const AMBULANCE_NUMBER = "108";
 
 /** Stop reasons that mean the patient may be unwell or hurt, not a technical
  *  or personal stop. Mirrors the cockpit's follow-up (symptoms, near-fall). */
@@ -53,7 +55,7 @@ export function emergencySteps(input: { firstName: string; trigger: EmergencyTri
     },
     {
       id: "call",
-      text: `If ${who} is unwell right now (chest pain, struggling to breathe, faint, a fall with injury, cannot answer), call the emergency number ${EMERGENCY_NUMBER} straight away. Do not wait for the end of the check.`,
+      text: `If ${who} is unwell right now (chest pain, struggling to breathe, faint, a fall with injury, cannot answer), call the emergency number for where ${who} is right now (in India: ${EMERGENCY_NUMBER}, or ${AMBULANCE_NUMBER} for an ambulance) straight away. Do not wait for the end of the check.`,
     },
     { id: "where", text: `Confirm exactly where ${who} is: the full address, and whether anyone is with them.` },
   ];

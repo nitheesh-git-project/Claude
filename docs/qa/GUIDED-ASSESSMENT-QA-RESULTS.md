@@ -220,7 +220,7 @@ No schema change. No new environment variable.
 | Row | Result | Notes |
 | --- | --- | --- |
 | L1 | Proposed -> Built | `protocolSignOff.ts` records reviewer, date, version. **Entries are empty: a senior physiotherapist must supply them.** |
-| L2 | Proposed -> Built (gate off) | 409 `not_signed_off` on start when `PROTOCOL_SIGN_OFF_REQUIRED` is true. |
+| L2 | Proposed -> Built (gate off) | 409 `not_signed_off` on start when `GUIDED_CHECK_REQUIRES_SIGN_OFF` is true. |
 | L3 | Done | `assessment-run`, `assessment-cockpit` and new `assessment-qa-sweep` specs are routed to a CI runner (`runner-shards.json`, manifest, `docs/ci/COVERAGE.md`). |
 | L4 | Built | D-3. |
 | L5 | Built | D-4 (emergency steps + audit event). |
@@ -229,7 +229,10 @@ No schema change. No new environment variable.
 
 ## Needed from your end
 
-1. **Physiotherapist sign-off (L1/L2).** A senior physio reviews each of the 7 protocols (v4) and the wording, then enter the sign-offs in `src/lib/protocolSignOff.ts` and set `PROTOCOL_SIGN_OFF_REQUIRED = true`. Until then the gate is off.
+The physiotherapist's review pack, in plain words with examples and a sign-off sheet, is `docs/qa/PHYSIO-REVIEW-GUIDE.md` (also as `.docx`).
+
+
+1. **Physiotherapist sign-off (L1/L2).** A senior physio reviews each of the 7 protocols (v4) and the wording, then enter the sign-offs in `src/lib/protocolSignOff.ts` and set `GUIDED_CHECK_REQUIRES_SIGN_OFF = true`. Until then the gate is off.
 2. **Emergency wording, number and thresholds (L5/L6/L7).** Confirm or replace the steps in `src/lib/emergencySteps.ts` (including any local emergency number) and the borderline margins in `src/lib/cardioSafety.ts`. The app never calls anyone.
 3. **Manual checks that need a person or a device:** E12 (speed on a live call), E13 (640-800 px beside Meet), F6 (realtime cut), K1 (keyboard walk in the cockpit), K2 (phone/tablet), K3 (drop the network mid-run), K6 (five tabs, rapid taps), I2 (clinical walk-through per protocol).
 4. **QA passwords.** The QA fixture passwords were reset by `scripts/seed-qa-accounts.mjs` during this run; rotate or re-seed to your own value (`E2E_QA_PASSWORD` in `.env.local`).
