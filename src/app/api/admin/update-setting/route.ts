@@ -72,6 +72,7 @@ const ALLOWED_COLUMNS = new Set([
   "meet_open_access_enabled",
   "join_window_minutes",
   "join_window_after_minutes",
+  "health_profile_review_wait_days",
   "session_completed_after_minutes",
   "booking_languages",
   "enabled_intake_specialties",
@@ -347,6 +348,15 @@ export async function POST(request: NextRequest) {
   if (key === "payment_gateway_fee_percent" && !isValidGatewayFeePercent(value)) {
     return NextResponse.json(
       { error: "Enter a percentage between 0 and 100." },
+      { status: 400 }
+    );
+  }
+  if (
+    key === "health_profile_review_wait_days" &&
+    (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > 30)
+  ) {
+    return NextResponse.json(
+      { error: "Enter a whole number of days between 1 and 30." },
       { status: 400 }
     );
   }

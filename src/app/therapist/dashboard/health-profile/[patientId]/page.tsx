@@ -1,4 +1,5 @@
 import WithdrawChangeButton from "@/components/profile/WithdrawChangeButton";
+import { minorNote, subjectHeading, subjectMismatchNote } from "@/lib/profileSubject";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -32,7 +33,7 @@ import {
   questionsForSpecialty,
   type ConditionProfileStatus,
 } from "@/lib/conditionIntake";
-import { readEnabledSpecialties } from "@/lib/conditionProfileServer";
+import { loadProfileSubject, loadSubjectOptions, readEnabledSpecialties } from "@/lib/conditionProfileServer";
 import {
   CONDITION_SPECIALTIES,
   parseConditionSpecialty,
@@ -280,6 +281,30 @@ export default async function TherapistPatientHealthProfilePage({
   // not "the specialty column is null": the column defaults to ortho, and
   // an autosaved draft creates the row before anyone has decided anything.
   const needsOnboarding = !questions.some((q) => currentData[q.key]?.trim());
+
+  // Whose record this is, and which family members this therapist could be
+  // seeing (profileSubject.ts). Each read is its own call: a failure is "we
+  // couldn't check", shown as no heading and no prompt rather than as a
+  // wrong one. Only an assigned therapist reaches here.
+  const [recordSubject, subjectOpts, nextSessionRead] = await Promise.all([
+    loadProfileSubject(admin, patientId),
+    loadSubjectOptions(admin, user.id, patientId),
+    admin
+      .from("appointments")
+      .select("notes, slot_time")
+      .eq("patient_id", patientId)
+      .eq("therapist_id", user.id)
+      .in("status", ["requested", "confirmed"])
+      .gte("slot_time", new Date(nowTimestamp()).toISOString())
+      .order("slot_time", { ascending: true })
+      .limit(1)
+      .maybeSingle(),
+  ]);
+  const subjectHeadingText = recordSubject ? subjectHeading(recordSubject, patient.full_name) : null;
+  const subjectMismatch =
+    recordSubject && !needsOnboarding && !nextSessionRead.error && nextSessionRead.data
+      ? subjectMismatchNote(recordSubject, nextSessionRead.data.notes as string | null)
+      : null;
   const specialtyDef = CONDITION_SPECIALTIES.find((s) => s.key === specialty);
   const adminSettings = parseAdminSettings(settingsRow);
   // The guided check's door: for the assigned therapist with a
@@ -431,6 +456,22 @@ export default async function TherapistPatientHealthProfilePage({
             </span>
           </div>
         </div>
+        {subjectHeadingText && (
+          <p
+            data-testid="profile-subject"
+            className="mb-3 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-900"
+          >
+            {subjectHeadingText}
+            {recordSubject && minorNote(recordSubject) && (
+              <span className="mt-0.5 block font-normal">{minorNote(recordSubject)}</span>
+            )}
+          </p>
+        )}
+        {subjectMismatch && (
+          <p role="alert" className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
+            {subjectMismatch}
+          </p>
+        )}
         {status === "pending_review" && lastRequest?.status === "pending" && (
           <div className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
             {lastRequest.submitted_by === user.id
@@ -456,6 +497,10 @@ export default async function TherapistPatientHealthProfilePage({
             patientId={patientId}
             patientName={patient.full_name}
             currentSpecialty={null}
+            subjectOptions={(subjectOpts ?? []).map((o) => ({
+              appointmentId: o.appointmentId,
+              label: `${o.subject.name} (${o.subject.relationship.toLowerCase()}, ${o.subject.age})`,
+            }))}
             enabledSpecialties={enabledSpecialties}
             overrideRows={intakeOverrideRows ?? []}
             initialTriage={(specialtyRow?.draft_triage_data ?? undefined) as Record<string, string> | undefined}

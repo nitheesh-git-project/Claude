@@ -35,6 +35,7 @@ export default function PatientOnboardingCard({
   patientId,
   patientName,
   currentSpecialty,
+  subjectOptions = [],
   enabledSpecialties,
   overrideRows,
   initialTriage,
@@ -46,6 +47,9 @@ export default function PatientOnboardingCard({
   patientName: string;
   /** Null until a therapist has onboarded this patient. */
   currentSpecialty: ConditionSpecialty | null;
+  /** Family members this therapist has a session for. Empty: every session
+   *  is the account holder's own and nobody needs asking. First fill only. */
+  subjectOptions?: { appointmentId: string; label: string }[];
   enabledSpecialties: ConditionSpecialty[];
   overrideRows: IntakeQuestionOverrideRow[];
   initialTriage?: Record<string, string>;
@@ -58,13 +62,19 @@ export default function PatientOnboardingCard({
 }) {
   const isRetriage = !!currentSpecialty;
 
+  // Whose profile this is: "self" or the id of the session booked for a
+  // family member. Asked only when such a session exists; the server works
+  // the name out from that session, never from this browser.
+  const askWho = !isRetriage && subjectOptions.length > 0;
+  const [who, setWho] = useState<string | null>(null);
   // "Start onboarding" on Home and on the session card links here with
   // `?start=onboarding`, and means it: the triage opens on arrival instead
   // of leaving the therapist to find a second "Start onboarding" button.
   // Only for a first fill -- a re-triage is never started from a link.
+  // (When a family-booked session exists the link waits for the choice above.)
   const startRequested = useSearchParams().get("start") === "onboarding" && !isRetriage;
   const [step, setStep] = useState<"idle" | "triage" | "questions">(
-    startRequested ? "triage" : "idle"
+    startRequested && !askWho ? "triage" : "idle"
   );
   // Consumed once: a reload after closing the dialog should not reopen it.
   useEffect(() => {
@@ -111,7 +121,13 @@ export default function PatientOnboardingCard({
           onStart={() => setStep("triage")}
         />
       ) : (
-        <FirstFillPrompt patientName={patientName} onStart={() => setStep("triage")} />
+        <FirstFillPrompt
+          patientName={patientName}
+          options={askWho ? subjectOptions : []}
+          who={who}
+          onWho={setWho}
+          onStart={() => setStep("triage")}
+        />
       )}
 
       {step === "triage" && (
@@ -134,7 +150,11 @@ export default function PatientOnboardingCard({
           endpoint="/api/therapist/condition-profile/onboard"
           draftEndpoint="/api/therapist/condition-profile/save-draft"
           patientId={patientId}
-          extraPayload={{ specialty: chosen, triageData }}
+          extraPayload={{
+            specialty: chosen,
+            triageData,
+            ...(askWho && who ? { subjectAppointmentId: who } : {}),
+          }}
           voice="clinician"
           initialData={prefill}
           onClose={close}
@@ -146,11 +166,18 @@ export default function PatientOnboardingCard({
 
 function FirstFillPrompt({
   patientName,
+  options,
+  who,
+  onWho,
   onStart,
 }: {
   patientName: string;
+  options: { appointmentId: string; label: string }[];
+  who: string | null;
+  onWho: (value: string) => void;
   onStart: () => void;
 }) {
+  const mustChoose = options.length > 0 && !who;
   return (
     <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-5">
       <div className="flex items-start gap-3">
@@ -168,11 +195,36 @@ function FirstFillPrompt({
           </p>
         </div>
       </div>
+      {options.length > 0 && (
+        <fieldset className="mt-4 rounded-xl border border-amber-200 bg-white px-4 py-3">
+          <legend className="px-1 text-sm font-bold text-slate-800">Whose profile is this?</legend>
+          <p className="mb-2 text-xs text-slate-600">
+            A session with this account was booked for someone else. One profile is one person, so
+            choose before you start.
+          </p>
+          <label className="flex items-center gap-2 py-1 text-sm text-slate-700">
+            <input type="radio" name="profile-subject" checked={who === "self"} onChange={() => onWho("self")} />
+            {patientName} (the person who booked)
+          </label>
+          {options.map((o) => (
+            <label key={o.appointmentId} className="flex items-center gap-2 py-1 text-sm text-slate-700">
+              <input
+                type="radio"
+                name="profile-subject"
+                checked={who === o.appointmentId}
+                onChange={() => onWho(o.appointmentId)}
+              />
+              {o.label}
+            </label>
+          ))}
+        </fieldset>
+      )}
       <div className="mt-4 flex flex-wrap items-center gap-4">
         <button
           type="button"
           onClick={onStart}
-          className="rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800"
+          disabled={mustChoose}
+          className="rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-50"
         >
           Start onboarding
         </button>

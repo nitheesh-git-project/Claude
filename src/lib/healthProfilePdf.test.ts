@@ -177,3 +177,23 @@ describe("buildHealthProfilePdf with names and answers in any script", () => {
     expect(many.getPageCount()).toBeGreaterThan(one.getPageCount());
   }, 60_000);
 });
+
+describe("a family member's record", () => {
+  it("builds, and names the person and the booker on the page", async () => {
+    const bytes = await buildHealthProfilePdf({
+      ...base,
+      subject: { name: "Asha Rao", relationship: "My Mother", age: 62 },
+    });
+    const doc = await PDFDocument.load(bytes);
+    expect(doc.getPageCount()).toBe(1);
+    expect(doc.getTitle()).toBe("Health profile - Asha Rao");
+  });
+
+  it("copes with a child and a name the fonts cannot encode", async () => {
+    const bytes = await buildHealthProfilePdf({
+      ...base,
+      subject: { name: "आशा", relationship: "my daughter", age: 9 },
+    });
+    expect((await PDFDocument.load(bytes)).getPageCount()).toBe(1);
+  });
+});

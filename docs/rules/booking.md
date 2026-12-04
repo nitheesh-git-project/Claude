@@ -583,9 +583,10 @@ Lead time, the whole-hour rule, the one month grid, the service picker, and aski
   any draft is replaced. A resumed booking splits the line back out
   (`splitBookingNotes`) so a second save does not stack a second one. The
   booking, payment and video link stay on the booker's account; the family
-  member has no account and no health profile of their own - a senior
-  physiotherapist should decide whether that is acceptable or whether a
-  family booking needs a patient record of its own (needs schema).
+  member has no account. Their Health Profile is the booker's one record,
+  but it now says whose it is (`profileSubject.ts`, clinical.md): the
+  therapist is asked at the first fill, and the record is that one person's.
+  A second person under the same account has no record of their own yet.
 - **The confirmation restates the time and says what happens next.** In the
   clinic's zone and in words (`formatSessionWhen`, `src/lib/sessionWhenLabel.ts`:
   *Wed 28 Oct, 6-7 pm, with a physiotherapist*), three numbered steps (the

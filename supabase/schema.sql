@@ -22349,3 +22349,64 @@ create policy "condition_change_requests_insert_gated" on condition_change_reque
       )
     )
   );
+
+-- ---------------------------------------------------------------------------
+-- How long a Health Profile review may wait before it is escalated (QA Health
+-- Profile sheet, M6).
+--
+-- The review queue already showed how long each row had waited and turned red
+-- after three days, but the three was a constant in the code: an admin could
+-- not change it, and nothing happened when a row crossed it. The wait is now a
+-- clinic setting (1-30 whole days, 3 until someone changes it), and the
+-- maintenance sweep stamps escalated_at on each pending change or access
+-- request the first time it crosses the wait. The stamp is what makes the
+-- reminder go out once: the sweep claims a row with "escalated_at is null", so
+-- two overlapping runs cannot both announce it. Nothing reads escalated_at to
+-- decide whether a row is still waiting -- status does that.
+-- ---------------------------------------------------------------------------
+alter table site_settings
+  add column if not exists health_profile_review_wait_days integer not null default 3
+  check (health_profile_review_wait_days between 1 and 30);
+
+alter table condition_change_requests add column if not exists escalated_at timestamptz;
+alter table condition_access_grants add column if not exists escalated_at timestamptz;
+
+-- ---------------------------------------------------------------------------
+-- Whose Health Profile it is (QA Health Profile sheet, N2-N5).
+--
+-- A patient can book a session for a parent or a child. The booking, the
+-- payment and the video link stay on the booker's account and the relative has
+-- no account of their own, so the one Health Profile attached to that account
+-- silently became the relative's -- and a later session the booker had for
+-- themselves would have been written onto the same record. Nothing on the
+-- record said which person it described.
+--
+-- It now says. subject_kind is 'self' (the account holder, which is every
+-- existing row) or 'family'; for a family member the name, relationship and age
+-- are copied, by the server, from the family-booking line on the session the
+-- therapist chose at the first fill (bookingFor.ts) -- never from the browser.
+-- Set once, when the record is first filled in; later fills must be for the
+-- same person. One record is one person. A second person under the same
+-- account needs a record of their own, which this does not provide.
+--
+-- No new table, so no new policy: the columns ride on the row's existing ones.
+-- ---------------------------------------------------------------------------
+alter table patient_condition_profiles
+  add column if not exists subject_kind text not null default 'self'
+  check (subject_kind in ('self', 'family'));
+alter table patient_condition_profiles add column if not exists subject_name text;
+alter table patient_condition_profiles add column if not exists subject_relationship text;
+alter table patient_condition_profiles add column if not exists subject_age integer;
+
+alter table patient_condition_profiles
+  drop constraint if exists patient_condition_profiles_subject_check;
+alter table patient_condition_profiles
+  add constraint patient_condition_profiles_subject_check check (
+    (subject_kind = 'self' and subject_name is null and subject_relationship is null and subject_age is null)
+    or (
+      subject_kind = 'family'
+      and length(btrim(coalesce(subject_name, ''))) between 1 and 80
+      and length(btrim(coalesce(subject_relationship, ''))) between 1 and 40
+      and subject_age between 0 and 120
+    )
+  );

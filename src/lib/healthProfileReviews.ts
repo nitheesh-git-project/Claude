@@ -26,8 +26,17 @@ export type ReviewAccessRequest = {
   requestedAt: string;
 };
 
-/** Waiting longer than this many whole days is marked as overdue. */
+/** The wait before a review is marked overdue when no setting has been read.
+ *  A constant is the fallback, never the answer: the clinic sets it on
+ *  Settings -> Clinical Questions (`health_profile_review_wait_days`). */
 export const REVIEW_OVERDUE_AFTER_DAYS = 3;
+
+/** A usable wait from a setting that may be missing or malformed. */
+export function reviewWaitDays(raw?: unknown): number {
+  return typeof raw === "number" && Number.isInteger(raw) && raw >= 1 && raw <= 30
+    ? raw
+    : REVIEW_OVERDUE_AFTER_DAYS;
+}
 
 export function daysWaiting(sinceIso: string, nowMs: number): number {
   const t = new Date(sinceIso).getTime();
@@ -42,8 +51,16 @@ export function waitingLabel(sinceIso: string, nowMs: number): string {
   return `Waiting ${days} day${days === 1 ? "" : "s"}`;
 }
 
-export function isOverdue(sinceIso: string, nowMs: number): boolean {
-  return daysWaiting(sinceIso, nowMs) > REVIEW_OVERDUE_AFTER_DAYS;
+/** Waiting longer than `waitDays` whole days. */
+export function isOverdue(sinceIso: string, nowMs: number, waitDays: number = REVIEW_OVERDUE_AFTER_DAYS): boolean {
+  return daysWaiting(sinceIso, nowMs) > waitDays;
+}
+
+/** Rows created at or before this instant are overdue: the same test as
+ *  `isOverdue`, written for a database filter (more than `waitDays` whole
+ *  days old is at least `waitDays + 1` days old). */
+export function overdueCutoffIso(nowMs: number, waitDays: number): string {
+  return new Date(nowMs - (waitDays + 1) * 86_400_000).toISOString();
 }
 
 /** Longest-waiting first: the queue's oldest row is the one to do next. A row

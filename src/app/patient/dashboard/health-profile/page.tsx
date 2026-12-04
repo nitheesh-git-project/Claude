@@ -1,4 +1,6 @@
 import WithdrawChangeButton from "@/components/profile/WithdrawChangeButton";
+import { loadProfileSubject } from "@/lib/conditionProfileServer";
+import { minorNote, subjectHeadingForBooker } from "@/lib/profileSubject";
 import TabSummary from "@/components/dashboard/TabSummary";
 import { progressHeadline, trendSentence } from "@/lib/tabSummaries";
 import type { Metadata } from "next";
@@ -234,6 +236,10 @@ export default async function PatientHealthProfilePage() {
   const status = (conditionProfile?.status ?? "not_started") as ConditionProfileStatus;
   const currentData = (conditionProfile?.data ?? {}) as Record<string, string>;
   const isPending = status === "pending_review";
+  // Whose record this is. A family member's record says so here, so a page
+  // about a parent or a child never reads as being about the account holder.
+  // A read that failed shows no heading rather than a wrong one.
+  const recordSubject = await loadProfileSubject(supabase, user.id);
   const gate = patientIntakeGate({ data: currentData, status });
   // Only when the newer set asks something required that this record has
   // not answered (intakeNeedsAnotherLook): a newer version alone would send
@@ -640,6 +646,17 @@ export default async function PatientHealthProfilePage() {
       ]}
     >
       <div className={`mx-auto space-y-5 ${onNewLayout ? "max-w-6xl" : "max-w-5xl"}`}>
+        {recordSubject && subjectHeadingForBooker(recordSubject) && (
+          <p
+            data-testid="profile-subject"
+            className="rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm font-semibold text-sky-900"
+          >
+            {subjectHeadingForBooker(recordSubject)}
+            {minorNote(recordSubject) && (
+              <span className="mt-0.5 block text-xs font-normal">{minorNote(recordSubject)}</span>
+            )}
+          </p>
+        )}
         <TabSummary
           testId="progress-summary"
           eyebrow={isPeds ? "Is my child getting better?" : "Am I getting better?"}

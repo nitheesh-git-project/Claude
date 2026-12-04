@@ -26,10 +26,13 @@ export default function HealthProfileReviewsTab({
   reviews,
   canManage,
   nowMs,
+  waitDays,
 }: {
   reviews: HealthProfileReviews;
   canManage: boolean;
   nowMs: number;
+  /** The clinic's own limit (Settings -> Clinical Questions). */
+  waitDays: number;
 }) {
   const { submissions, access } = reviews;
   return (
@@ -74,7 +77,7 @@ export default function HealthProfileReviewsTab({
                   <p className="text-slate-600">Filled in by {r.submitterName}</p>
                   <p className="text-slate-500">
                     {formatClinicDateTime(r.submittedAt)} -{" "}
-                    <span className={isOverdue(r.submittedAt, nowMs) ? "font-bold text-red-700" : ""}>
+                    <span className={isOverdue(r.submittedAt, nowMs, waitDays) ? "font-bold text-red-700" : ""}>
                       {waitingLabel(r.submittedAt, nowMs)}
                     </span>
                   </p>
@@ -130,7 +133,7 @@ export default function HealthProfileReviewsTab({
                   </p>
                   <p className="text-slate-500">
                     Asked {formatClinicDateTime(g.requestedAt)} -{" "}
-                    <span className={isOverdue(g.requestedAt, nowMs) ? "font-bold text-red-700" : ""}>
+                    <span className={isOverdue(g.requestedAt, nowMs, waitDays) ? "font-bold text-red-700" : ""}>
                       {waitingLabel(g.requestedAt, nowMs)}
                     </span>
                   </p>

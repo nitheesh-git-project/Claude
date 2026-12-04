@@ -8,6 +8,12 @@ import {
   type IntakeQuestionOverrideRow,
 } from "@/lib/conditionIntake";
 import {
+  subjectFromRow,
+  subjectOptions,
+  type ProfileSubject,
+  type SubjectOption,
+} from "@/lib/profileSubject";
+import {
   DEFAULT_CONDITION_SPECIALTY,
   DEFAULT_ENABLED_INTAKE_SPECIALTIES,
   isConditionSpecialty,
@@ -136,4 +142,38 @@ export async function readEnabledSpecialties(admin: AnyClient): Promise<Conditio
   // Never empty, and ortho is always available: an admin cannot switch off
   // every specialty and leave triage with nothing to pick.
   return parsed.length > 0 ? Array.from(new Set(["ortho" as const, ...parsed])) : [...DEFAULT_ENABLED_INTAKE_SPECIALTIES];
+}
+
+/** Whose record this is. Its own read for the usual reason -- the columns are
+ *  new, and a database that predates them must not blank the answers -- so a
+ *  missing column (42703) is the account holder, which is what every record
+ *  without one is. Any other failure is `null`: "we couldn't check", never
+ *  "it is the account holder's". */
+export async function loadProfileSubject(admin: AnyClient, patientId: string): Promise<ProfileSubject | null> {
+  const { data, error } = await admin
+    .from("patient_condition_profiles")
+    .select("subject_kind, subject_name, subject_relationship, subject_age")
+    .eq("patient_id", patientId)
+    .maybeSingle();
+  if (error) return error.code === "42703" ? subjectFromRow(null) : null;
+  return subjectFromRow(data);
+}
+
+/** The family members this therapist has a live or delivered session for.
+ *  `null` when the sessions could not be read. */
+export async function loadSubjectOptions(
+  admin: AnyClient,
+  therapistId: string,
+  patientId: string
+): Promise<SubjectOption[] | null> {
+  const { data, error } = await admin
+    .from("appointments")
+    .select("id, notes, slot_time")
+    .eq("patient_id", patientId)
+    .eq("therapist_id", therapistId)
+    .in("status", ["requested", "confirmed", "completed"])
+    .order("slot_time", { ascending: false })
+    .limit(100);
+  if (error) return null;
+  return subjectOptions((data ?? []) as { id: string; notes: string | null; slot_time: string }[]);
 }

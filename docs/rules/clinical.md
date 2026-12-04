@@ -83,6 +83,31 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
     Not built (decided: later): an admin-set escalation wait and reminder --
     the review queue's 3-day overdue colour (`REVIEW_OVERDUE_AFTER_DAYS`)
     stays a constant until that is wanted.
+  - **The review wait is a clinic setting, and crossing it is announced once.**
+    `site_settings.health_profile_review_wait_days` (1-30, default 3; Settings
+    -> Clinical Questions, `ReviewWaitSetting`) drives the red "waiting" text in
+    the queue, the "Health Profile reviews waiting too long" count on admin
+    Home and the reminder. The maintenance sweep
+    (`healthProfileEscalation.ts`) stamps `escalated_at` on a pending change or
+    access request the first time it crosses the limit -- one conditional
+    UPDATE, so two overlapping runs cannot both announce a row -- and sends
+    ONE email per batch to the clinic's contact address (email kind `staff`,
+    counts only, never a patient). A skipped or failed email keeps the stamp.
+    An unreadable setting skips the run rather than escalating on the default.
+  - **One Health Profile is one person.** A family-booked session used to
+    leave the relative's answers on the booker's record with nothing saying so.
+    `patient_condition_profiles.subject_*` (`profileSubject.ts`) names the
+    person: set once at the first fill, and only when this therapist has a
+    family-booked session for the patient they must say whose it is (400
+    otherwise) -- the name, relationship and age are copied by the server from
+    that session's booking line, never from the browser. A later fill for
+    somebody else is a 409. The heading ("Health Profile for NAME (relation,
+    age) - booked by BOOKER", plus the under-18 guardian line) is on the
+    therapist's page, the patient's page, the admin record and the PDF, and the
+    therapist is warned when their next session names a different person than
+    the record. **Not built:** a second person under the same account has no
+    record of their own -- that needs the dependent-account model, which
+    reaches every clinical table, payments and the dashboards.
   Guards: `validateIntakeAnswers.test.ts`, `conditionWithdraw.test.ts`,
   `e2e/health-profile.spec.ts` QA-HP-\*.
 - **An exam is never recorded on a guessed side** (owner's decision).

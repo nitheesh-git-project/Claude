@@ -1,6 +1,8 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import IntakeQuestionBank from "@/components/admin/IntakeQuestionBank";
 import IntakeSpecialtyToggles from "@/components/admin/IntakeSpecialtyToggles";
+import ReviewWaitSetting from "@/components/admin/ReviewWaitSetting";
+import { reviewWaitDays } from "@/lib/healthProfileReviews";
 import PainMapQuestionEditor from "@/components/admin/PainMapQuestionEditor";
 import { readEnabledSpecialties } from "@/lib/conditionProfileServer";
 import type { IntakeQuestionOverrideRow } from "@/lib/conditionIntake";
@@ -18,13 +20,14 @@ import {
 // admin/dashboard/page.tsx doesn't grow for something this page-local.
 export default async function QuestionBankManager() {
   const admin = createAdminClient();
-  const [{ data: intakeOverrideRows }, { data: painMapOverrideRows }, enabledSpecialties] =
+  const [{ data: intakeOverrideRows }, { data: painMapOverrideRows }, enabledSpecialties, { data: waitRow }] =
     await Promise.all([
       admin
         .from("intake_question_templates")
         .select("question_key, question_text, required, specialty"),
       admin.from("pain_map_question_templates").select("region, question_key, question_text"),
       readEnabledSpecialties(admin),
+      admin.from("site_settings").select("health_profile_review_wait_days").eq("id", true).maybeSingle(),
     ]);
 
   const overridesByRegion: Record<string, QuestionOverrideRow[]> = {};
@@ -49,6 +52,7 @@ export default async function QuestionBankManager() {
           screen is about booking and session behaviour, this one already
           owns the clinical question sets. */}
       <IntakeSpecialtyToggles enabled={enabledSpecialties} />
+      <ReviewWaitSetting days={reviewWaitDays(waitRow?.health_profile_review_wait_days)} />
 
       <div>
         <h3 className="text-sm font-bold text-slate-700 mb-1">Health Profile questions</h3>

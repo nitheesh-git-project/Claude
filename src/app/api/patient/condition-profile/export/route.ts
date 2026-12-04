@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { readAllRows } from "@/lib/supabase/readAllRows";
 import { createClient } from "@/lib/supabase/server";
+import { loadProfileSubject } from "@/lib/conditionProfileServer";
 import { isPatientProfile, profileCheckUnavailable } from "@/lib/supabase/requireActiveProfile";
 import { buildHealthProfilePdf, healthProfilePdfFilename } from "@/lib/healthProfilePdf";
 import { parseAdminSettings, SITE_SETTINGS_SELECT } from "@/lib/adminSettings";
@@ -276,6 +277,12 @@ export async function GET(request: NextRequest) {
     (painMapOverridesByRegion[row.region] ??= []).push(row);
   }
 
+  // Whose record this is: a family member's record says so in its header, so
+  // a document handed to a clinician never reads as the account holder's own.
+  // A read that failed refuses the export, like every other read here.
+  const recordSubject = await loadProfileSubject(supabase, user.id);
+  if (recordSubject === null) return exportUnavailable();
+
   const patientName = profile?.full_name ?? "Patient";
   const status = (conditionProfile?.status ?? "not_started") as ConditionProfileStatus;
   const answers = (conditionProfile?.data ?? {}) as Record<string, string>;
@@ -404,6 +411,7 @@ export async function GET(request: NextRequest) {
     status: CONDITION_STATUS_LABEL[status],
     specialtyLabel: specialtyLabel(specialty),
     respondent,
+    subject: recordSubject.kind === "family" ? recordSubject : null,
     progress,
     diary: diaryRead && plan.diary ? buildDiaryExport(diaryRead.entries, { profileKind, nowMs: Date.now() }) : null,
     layoutNote: plan.note,

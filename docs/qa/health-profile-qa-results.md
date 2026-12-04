@@ -11,9 +11,8 @@ No live end-to-end test ran: this sandbox has no docker, no service-role key, no
 | Result | Count |
 |---|---|
 | Pass | 82 |
-| Fail - fixed | 15 |
-| Fail - open | 2 |
-| Blocked | 10 |
+| Fail - fixed | 20 |
+| Blocked | 7 |
 | N/A | 1 |
 
 ## Defects found and fixed
@@ -30,6 +29,7 @@ No live end-to-end test ran: this sandbox has no docker, no service-role key, no
 | HP-08 | P0 | A suspended patient or therapist could insert a pending request straight through the database API (the gated insert policy did not check standing). | K1, D8 | New policy declaration appended to schema.sql: patient branch requires an active profile; therapist branch requires is_active_therapist(). Proved on a throwaway local Postgres. | LK-006 + schema re-apply x2 |
 | HP-09 | P2 | Progress line bucketed points by UTC date, so a 1 AM IST submission drew on the previous day. | L4, I4 | Uses clinicDateKey (clinic zone); unparseable dates skipped. | healthProfileSummary.test.ts |
 | HP-11 | P1 | No way to take back a pending change: one pending request per patient meant a mistake, or a therapist change nobody wanted, blocked everyone until an admin reviewed it. The blocked message also named neither who nor what. | M1-M5, M7, M8 | Withdraw routes for patient and therapist (sender only, only while pending, race-safe), buttons on both pages, clearer wording. | QA-HP-M1, QA-HP-M3, conditionWithdraw.test.ts |
+| HP-12 | P1 | A family member's health answers sat on the booker's one record with nothing saying whose it was, and the review escalation wait was a hard-coded 3 days with no reminder. | M6, N2-N5 | Record names its person (set once, server-derived); heading on all views and the PDF; mismatch warning; wait is a clinic setting with a once-only reminder and an admin Home count. | QA-HP-N2, QA-HP-N1, QA-HP-M6, profileSubject.test.ts |
 | HP-10 | P0 | A therapist who lost the assignment could keep queueing edits and writing drafts: approved grants are never revoked and the write routes checked only the grant. | F5 | /submit and /save-draft now require current assignment as well as the grant. | QA-HP-F5 |
 
 ## A. First fill: triage and onboarding (therapist)
@@ -197,7 +197,7 @@ No live end-to-end test ran: this sandbox has no docker, no service-role key, no
 | M3 | Withdraw after the admin has decided | Refused (already reviewed) | P0 | Fail - fixed | BUILT. The delete is conditional on status = pending, so a decided request answers 409 and its audit row is untouched. Unit-tested; e2e QA-HP-M3. |
 | M4 | Two withdraws at once, or withdraw racing an admin approve | Exactly one outcome; no half-state | P0 | Pass (unit) | Exactly one winner by construction: the conditional delete and admin decide's compare-and-set cannot both succeed. Unit test covers the 'admin decided in between' path. A true parallel race needs staging. |
 | M5 | Patient withdraws a request they did not make or another patient's | Refused | P0 | Pass (unit) | Only the sender may withdraw: another person's request answers 403 and nothing is touched. Unit-tested; e2e QA-HP-M1 (therapist tries the patient's change). |
-| M6 | Admin escalation wait setting (configurable), then request ages past it | Age badge and stale colour in admin queue; count on admin Home; reminder sent once | P1 | Fail - open | DECIDED: later. The queue shows age and turns red after 3 days (REVIEW_OVERDUE_AFTER_DAYS, a code constant). An admin-set wait and a once-only reminder need a settings column, an admin control and a sweep; the age flag already does the job, so it is not worth that surface yet. The sheet's note that no stale-age logic exists is out of date. |
+| M6 | Admin escalation wait setting (configurable), then request ages past it | Age badge and stale colour in admin queue; count on admin Home; reminder sent once | P1 | Fail - fixed | BUILT. The wait is a clinic setting (Settings > Clinical Questions, 1-30 days, default 3). It drives the red 'waiting' text in the queue, a new 'Health Profile reviews waiting too long' count on admin Home, and a once-only reminder: the maintenance sweep stamps escalated_at with one conditional update and emails the clinic contact address once per batch (counts only, never a patient). Unit-tested; e2e QA-HP-M6 covers the setting. The email itself needs staging to see. |
 | M7 | Patient blocked by a therapist's pending request | Copy says who/what is pending and how to proceed | P1 | Fail - fixed | pendingBlockedMessage: a patient blocked by their therapist's change is told so, and that it clears on review. Unit-tested. |
 | M8 | Patient copy while pending | 'Your change is with the clinic. You cannot edit until it is reviewed. Withdraw it to make a different change.' | P2 | Fail - fixed | Wording as specified, shown on the banner and in the 409 reply, with the Withdraw button beside it. |
 
@@ -205,12 +205,12 @@ No live end-to-end test ran: this sandbox has no docker, no service-role key, no
 
 | # | Scenario | Expected | Pri | Result | Notes |
 |---|---|---|---|---|---|
-| N1 | Current: therapist first-fills a profile for a family-booked session | Record where it is filed (today the booker's account); mismatch with intent is a defect | P0 | Pass (code) | Confirmed filed on the booker's account (the family member has no account; their details are one line in the booking notes). Whether that is acceptable is your decision (docs/rules/booking.md flags it). |
-| N2 | Proposed: therapist asked at first fill whose profile this is | Question shown only for family-booked sessions; answer stored | P1 | Blocked | Not built; owner decision. |
-| N3 | Proposed: profile header names the real person | 'Health Profile for NAME (booked by ACCOUNT HOLDER)' on all views and the PDF | P0 | Blocked | Not built; owner decision. |
-| N4 | Booker and relative answers do not mix | Relative's answers never appear in the booker's summary, trend or PDF | P0 | Fail - open | They do mix: there is one record per account, so a relative's answers sit on the booker's record, summary, trend and PDF. This is the documented risk behind N6. |
-| N5 | Relative under 18 | Guardian status is visible to the therapist | P1 | Blocked | Only the booking-notes line (age and relationship) exists. Owner decision. |
-| N6 | Care-recipient model (schema change, owner sign-off) | Own profile per recipient under an account; existing profiles not auto-migrated | P1 | Blocked | Needs a schema change and your sign-off. Not started. |
+| N1 | Current: therapist first-fills a profile for a family-booked session | Record where it is filed (today the booker's account); mismatch with intent is a defect | P0 | Pass (code) | Today: the record is the booker's account. Now it says so: the first fill records whose profile it is. Unchanged for a booker's own sessions (subject 'self'). |
+| N2 | Proposed: therapist asked at first fill whose profile this is | Question shown only for family-booked sessions; answer stored | P1 | Fail - fixed | BUILT. When this therapist has a family-booked session for the patient, 'Whose profile is this?' is asked before onboarding starts (a session link cannot skip it) and the server refuses 400 without an answer. Name, relationship and age are copied from the booking line server-side, never from the browser. e2e QA-HP-N2. |
+| N3 | Proposed: profile header names the real person | 'Health Profile for NAME (booked by ACCOUNT HOLDER)' on all views and the PDF | P0 | Fail - fixed | BUILT. 'Health Profile for NAME (relation, age) - booked by BOOKER' on the therapist's page and the admin record; the patient's page says it is not about them; the PDF is headed with the person's name and names the booker. Unit-tested (profileSubject, PDF). Visual check on staging. |
+| N4 | Booker and relative answers do not mix | Relative's answers never appear in the booker's summary, trend or PDF | P0 | Fail - fixed | One record is one person: set once at the first fill; a re-fill for somebody else is a 409, and the therapist gets a red warning when their next session names a different person than the record. So a relative's answers no longer mix with the booker's. Limit: a second person under the same account still has no record (N6). |
+| N5 | Relative under 18 | Guardian status is visible to the therapist | P1 | Fail - fixed | BUILT. A child's record (under 18) shows 'Under 18. The booker confirmed they are the parent or legal guardian when they booked' on the therapist, patient and admin views and the PDF. The guardian confirmation itself was already required at booking. |
+| N6 | Care-recipient model (schema change, owner sign-off) | Own profile per recipient under an account; existing profiles not auto-migrated | P1 | Blocked | NOT BUILT, on purpose. A separate record for each relative means a dependent-account model that reaches every clinical table, payments, payouts and the dashboards. Too large to do safely without staging end-to-end. N2-N5 remove the risk of mixing in the meantime. Needs its own plan and your go-ahead. |
 
 ## Settings
 
@@ -234,7 +234,7 @@ The original settings table could not be re-read when this sheet was compiled, s
 | npx tsc --noEmit | Pass (ignoring the missing public/ image modules in this sandbox) |
 | npm run build against the CI stub Supabase | Pass |
 | schema.sql new block on throwaway Postgres | Pass: patient/therapist insert allowed only when active; re-apply is idempotent |
-| Playwright e2e incl. QA-HP-* (12 new tests) | Not run here; runs in CI on a PR |
+| Playwright e2e incl. QA-HP-* (15 new tests) | Not run here; runs in CI on a PR |
 | Staging DB: policy applied twice, one policy present, standing test in it | Pass |
 | npm run test:a11y | Not run here |
 
@@ -242,19 +242,18 @@ The original settings table could not be re-read when this sheet was compiled, s
 
 | ID | Scenarios | Issue | Needed |
 |---|---|---|---|
-| OPEN-2 | M6 | Escalation wait is a code constant (3 days), not an admin setting; no reminder is sent. Deferred on purpose: the age flag already works. | Say if you want the setting and reminder built. |
-| OPEN-4 | N2-N6, N4 | Family member's answers are filed on the booker's record and mix with the booker's summary, trend and PDF. | Decide the care-recipient model; needs a schema change and your sign-off. |
+| OPEN-4 | N6 | A second person under the same account has no Health Profile of their own. One record is now one person and says whose, but a relative booked after the first still has nowhere to go. | Decide whether to build the dependent-account model; large, touches money and every clinical table. |
 | OPEN-5 | E9 | A patient can delete their own pending row through the database API, leaving the profile on pending_review with nothing to decide. | Withdraw now clears the row properly and resets the profile. The raw database delete is still allowed by policy; a patient who does it is cleared by Withdraw-less admin direct edit. Optional: drop the delete policy. |
 | OPEN-6 | H6 | Append-only history is by convention, with no trigger. | Optional hardening: append-only trigger (repo rule for evidence tables). |
 | OPEN-7 | K7 | No rate limit on these routes. | Say if you want one. |
 
 ## What I need from you
 
-1. Staging: I identified dr-pooja-physio-mumbai as staging (116 tables, 14 of 20 accounts are QA fixtures; moverestore-production has 3 accounts and no test ones). I applied the schema.sql change (HP-08 policy) to it only, twice, and confirmed it. Tell me if that is the wrong project. I still do not have E2E_QA_PASSWORD or the service-role key, so I could not run the e2e suite.
-2. Ask me to open a PR into staging. CI then runs the full e2e (the 12 new QA-HP tests) and npm run test:a11y, which I could not run here (no docker, no browser egress to Supabase).
-3. The schema.sql change is on staging already. It must be applied to production by you when you release to main; it does not travel with a merge.
-4. Run the browser and clock scenarios on staging: A15, L1-L5, K4 and the visual wording checks (B1, C1, C7, I1, I5), plus the new Withdraw button on both pages. I have not seen them rendered.
-5. Owner decisions left: the family-member model and its schema change (N2-N6), the escalation setting and reminder (M6, deferred), and whether no-session should stay 401 (I kept 401).
+1. Staging: dr-pooja-physio-mumbai. I applied every schema.sql change since the sheet (the standing policy, the review wait setting, escalated_at, and the profile-subject columns) to it, twice, and checked. I still have no E2E_QA_PASSWORD or service-role key, so I could not run the e2e suite.
+2. Ask me to open a PR into staging. CI then runs the full e2e (the 15 new QA-HP tests) and npm run test:a11y, which I could not run here.
+3. Production: the same schema.sql changes must be applied before the code goes live, because every dashboard page now reads the new setting column. You do that when you release to main.
+4. Check on staging, in a browser: the Withdraw button, the 'Whose profile is this?' choice and headings, the new Settings control and Home count, and the reminder email (needs RESEND_API_KEY and EMAIL_FROM set, and a contact email on Settings).
+5. Decide on N6, a separate record for each relative. I did not build it (see open items).
 6. Sign-off fields on the sheet are blank for you.
 
 ## Sign-off

@@ -1320,3 +1320,117 @@ test("QA-HP-M3: a change an admin has already decided cannot be withdrawn", asyn
   expect(late.status()).toBe(409);
   expect(await countRequests("approved")).toBe(1);
 });
+
+// ------------------------------------------- QA-HP-N: whose profile it is
+
+const FAMILY_NOTES = "Booked for a family member: Asha Rao | age 62 | my mother | someone with them on the call: yes\nknee pain";
+
+async function insertFamilySession() {
+  const { data } = await admin
+    .from("appointments")
+    .insert({
+      patient_id: patientId,
+      therapist_id: therapistId,
+      slot_time: new Date(Date.now() - 3_600_000).toISOString(),
+      status: "completed",
+      payment_status: "paid",
+      visit_mode: "online",
+      notes: FAMILY_NOTES,
+    })
+    .select("id")
+    .single();
+  return data!.id as string;
+}
+
+test("QA-HP-N2/N3/N5: a family-booked session means the therapist says whose profile it is, and the server names them", async ({
+  request,
+}) => {
+  const apptId = await insertFamilySession();
+  try {
+    const body = { patientId, specialty: "ortho", data: ORTHO_ANSWERS, triageData: {} };
+
+    // No answer to "whose?" is a 400 and writes nothing: guessing would file a
+    // relative's answers under the account holder.
+    const unanswered = await post(request, "/api/therapist/condition-profile/onboard", therapistCookie, body);
+    expect(unanswered.status()).toBe(400);
+    expect((await unanswered.json()).error).toMatch(/whose profile/i);
+    expect(await profileRow()).toBeNull();
+
+    // A session id that is not this therapist's for this patient is refused.
+    const bogus = await post(request, "/api/therapist/condition-profile/onboard", therapistCookie, {
+      ...body,
+      subjectAppointmentId: "00000000-0000-0000-0000-000000000000",
+    });
+    expect(bogus.status()).toBe(400);
+
+    // The name, relationship and age come from the booking line, never from
+    // the browser -- extra fields are ignored.
+    const ok = await post(request, "/api/therapist/condition-profile/onboard", therapistCookie, {
+      ...body,
+      subjectAppointmentId: apptId,
+      subject: { name: "Someone Else", age: 3 },
+    });
+    expect(ok.status()).toBe(200);
+    const { data: row } = await admin
+      .from("patient_condition_profiles")
+      .select("subject_kind, subject_name, subject_relationship, subject_age")
+      .eq("patient_id", patientId)
+      .single();
+    expect(row).toEqual({ subject_kind: "family", subject_name: "Asha Rao", subject_relationship: "my mother", subject_age: 62 });
+
+    // N4: one record is one person. Re-filling it as the account holder is refused.
+    const other = await post(request, "/api/therapist/condition-profile/onboard", therapistCookie, {
+      ...body,
+      data: { ...ORTHO_ANSWERS, helps: "Ice" },
+      subjectAppointmentId: "self",
+    });
+    expect(other.status()).toBe(409);
+    expect((await other.json()).error).toMatch(/Asha Rao/);
+  } finally {
+    await admin.from("appointments").delete().eq("id", apptId);
+  }
+});
+
+test("QA-HP-N1: with no family-booked session, the first fill needs no answer and is the account holder's", async ({
+  request,
+}) => {
+  const res = await post(request, "/api/therapist/condition-profile/onboard", therapistCookie, {
+    patientId,
+    specialty: "ortho",
+    data: ORTHO_ANSWERS,
+    triageData: {},
+  });
+  expect(res.status()).toBe(200);
+  const { data: row } = await admin
+    .from("patient_condition_profiles")
+    .select("subject_kind, subject_name")
+    .eq("patient_id", patientId)
+    .single();
+  expect(row).toEqual({ subject_kind: "self", subject_name: null });
+});
+
+test("QA-HP-M6: the review wait is a clinic setting of 1-30 whole days", async ({ request }) => {
+  for (const value of [0, 31, 2.5, "5", null]) {
+    const bad = await post(request, "/api/admin/update-setting", adminCookie, {
+      key: "health_profile_review_wait_days",
+      value,
+    });
+    expect(bad.status(), String(value)).toBe(400);
+  }
+  const { data: before } = await admin.from("site_settings").select("health_profile_review_wait_days").eq("id", true).single();
+  try {
+    const ok = await post(request, "/api/admin/update-setting", adminCookie, {
+      key: "health_profile_review_wait_days",
+      value: 5,
+    });
+    expect(ok.status()).toBe(200);
+    const { data: after } = await admin.from("site_settings").select("health_profile_review_wait_days").eq("id", true).single();
+    expect(after?.health_profile_review_wait_days).toBe(5);
+  } finally {
+    await admin
+      .from("site_settings")
+      .update({ health_profile_review_wait_days: before?.health_profile_review_wait_days ?? 3 })
+      .eq("id", true);
+  }
+});
+

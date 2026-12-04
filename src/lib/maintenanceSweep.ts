@@ -7,12 +7,14 @@ import { expireDueHomeVisitPurchases } from "@/lib/expireHomeVisitPurchases";
 import { parseAdminSettings, SITE_SETTINGS_SELECT } from "@/lib/adminSettings";
 import { sendDueBookingReminders } from "@/lib/bookingReminders";
 import { refreshExchangeRatesIfDue } from "@/lib/exchangeRateRefresh";
+import { escalateStaleHealthProfileReviews } from "@/lib/healthProfileEscalation";
 
 /**
  * The housekeeping this deployment runs: programme expiry, Calendar/Meet retries, opening
  * Meet waiting rooms, the risk scan, the credential purge, removing abandoned
  * booking accounts, the session reminder emails and the daily exchange-rate
- * refresh.
+ * refresh and the once-only reminder for Health Profile reviews that have
+ * waited too long.
  *
  * It used to run only from the admin dashboard's `after()`, so a failed
  * Meet link waited for somebody to open the back office -- overnight, at a
@@ -72,6 +74,9 @@ export async function runMaintenanceSweep(
     // new one waits on admin Home, so nothing here can move a charge far
     // without a person looking.
     ["exchangeRates", () => refreshExchangeRatesIfDue(admin, Date.now())],
+    // A Health Profile change or access request waiting longer than the
+    // clinic's own limit is stamped and announced once (healthProfileEscalation.ts).
+    ["healthProfileEscalation", () => escalateStaleHealthProfileReviews(admin)],
   ];
   const result: Record<string, "ok" | "failed"> = {};
   for (const [name, run] of steps) {

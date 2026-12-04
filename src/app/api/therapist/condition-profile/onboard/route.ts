@@ -13,10 +13,13 @@ import {
   questionKeysForSpecialty,
   validateIntakeAnswers,
 } from "@/lib/conditionIntake";
+import { SELF_SUBJECT, sameSubject, subjectColumns, type ProfileSubject } from "@/lib/profileSubject";
 import {
   conditionAccessUnavailable,
   conditionProfileUnavailable,
   loadConditionProfileCore,
+  loadProfileSubject,
+  loadSubjectOptions,
   loadMergedIntakeQuestions,
   readEnabledSpecialties,
 } from "@/lib/conditionProfileServer";
@@ -72,6 +75,7 @@ export async function POST(request: NextRequest) {
     specialty?: unknown;
     data?: unknown;
     triageData?: unknown;
+    subjectAppointmentId?: unknown;
   }>(request);
   if (parseError) return parseError;
 
@@ -117,6 +121,61 @@ export async function POST(request: NextRequest) {
   // An unreadable record is not an empty one: writing on that footing is how
   // an outage turned into a "saved" reply for a record nobody wrote.
   if (existing.unreadable) return conditionProfileUnavailable();
+
+  // Whose record this is. Set once, at the first fill, from the family-booking
+  // line on a session this therapist chose -- the browser sends only which
+  // session, never a name. Later fills are for the same person: one record is
+  // one person (profileSubject.ts).
+  const recordSubject = await loadProfileSubject(admin, patientId);
+  if (recordSubject === null) return conditionProfileUnavailable();
+  const subjectOptionsRead = await loadSubjectOptions(admin, user.id, patientId);
+  if (subjectOptionsRead === null) return conditionAccessUnavailable();
+  const askedSubject = body.subjectAppointmentId;
+  if (askedSubject !== undefined && typeof askedSubject !== "string") {
+    return NextResponse.json({ error: "We couldn't read whose profile this is." }, { status: 400 });
+  }
+  let writeSubject: ProfileSubject | null = null;
+  const subjectLocked = existing.specialtyChosen;
+  if (!subjectLocked) {
+    if (askedSubject === "self") {
+      writeSubject = SELF_SUBJECT;
+    } else if (askedSubject !== undefined) {
+      const picked = subjectOptionsRead.find((o) => o.appointmentId === askedSubject);
+      if (!picked) {
+        return NextResponse.json(
+          { error: "That session is not one of yours for this patient, so we can't tell whose profile this is." },
+          { status: 400 }
+        );
+      }
+      writeSubject = picked.subject;
+    } else if (subjectOptionsRead.length > 0) {
+      // A session here was booked for somebody else. Guessing would file a
+      // relative's answers under the account holder, or the reverse.
+      return NextResponse.json(
+        { error: "Say whose profile this is: the person who booked, or the family member the session was booked for." },
+        { status: 400 }
+      );
+    } else {
+      writeSubject = SELF_SUBJECT;
+    }
+  } else if (askedSubject !== undefined) {
+    // Re-triage of a record that already has its person. A different person
+    // needs a record of their own, so this is refused rather than merged.
+    const asked: ProfileSubject | null =
+      askedSubject === "self"
+        ? SELF_SUBJECT
+        : (subjectOptionsRead.find((o) => o.appointmentId === askedSubject)?.subject ?? null);
+    if (!asked || !sameSubject(asked, recordSubject)) {
+      return NextResponse.json(
+        {
+          error: `This Health Profile is for ${
+            recordSubject.kind === "family" ? recordSubject.name : "the account holder"
+          }. Somebody else needs a record of their own, so it can't be filled in here.`,
+        },
+        { status: 409 }
+      );
+    }
+  }
 
   // Whether a specialty may be offered is a server-side question -- an
   // admin can switch one off between the dialog rendering and the submit
@@ -215,6 +274,8 @@ export async function POST(request: NextRequest) {
     draft_data: null,
     draft_specialty: null,
     draft_triage_data: null,
+    // Only the first fill names the person; a re-fill never rewrites it.
+    ...(writeSubject ? subjectColumns(writeSubject) : {}),
   };
 
   // Compare-and-set, not a bare upsert. Ten taps on Save used to run ten

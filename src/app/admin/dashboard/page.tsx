@@ -192,6 +192,7 @@ import ReadOnlyDeskNote from "@/components/admin/ReadOnlyDeskNote";
 import AdminScreenLink from "@/components/admin/AdminScreenLink";
 import HealthProfileReviewsTab from "@/components/admin/HealthProfileReviewsTab";
 import { loadHealthProfileReviews } from "@/lib/healthProfileReviewsServer";
+import { isOverdue as isReviewOverdue } from "@/lib/healthProfileReviews";
 import AdminCalendarTab from "@/components/admin/AdminCalendarTab";
 import AdminMetricsTab from "@/components/admin/AdminMetricsTab";
 import QuestionBankManager from "@/components/admin/QuestionBankManager";
@@ -2603,7 +2604,12 @@ export default async function AdminDashboardPage({
 
   const healthReviews = await healthReviewsPromise;
   const healthReviewsTab = (
-    <HealthProfileReviewsTab reviews={healthReviews} canManage={canManagePeople} nowMs={nowTimestamp()} />
+    <HealthProfileReviewsTab
+      reviews={healthReviews}
+      canManage={canManagePeople}
+      nowMs={nowTimestamp()}
+      waitDays={adminSettings.healthProfileReviewWaitDays}
+    />
   );
 
   const b2bPartners = (
@@ -5719,6 +5725,31 @@ export default async function AdminDashboardPage({
           tab: "health-reviews",
           workSection: "people",
           hint: "Patient answers waiting to go live on their Health Profile.",
+        },
+        {
+          // The same limit as the red "waiting" text in the queue and the
+          // reminder email: Settings -> Clinical Questions. Urgent, since it
+          // only counts once a person has been kept waiting past it. An
+          // unreadable list counts as none here -- the queue itself says so.
+          label: "Health Profile reviews waiting too long",
+          count:
+            (healthReviews.submissions.status === "ok"
+              ? healthReviews.submissions.rows.filter((r) =>
+                  isReviewOverdue(r.submittedAt, nowTimestamp(), adminSettings.healthProfileReviewWaitDays)
+                ).length
+              : 0) +
+            (healthReviews.access.status === "ok"
+              ? healthReviews.access.rows.filter((g) =>
+                  isReviewOverdue(g.requestedAt, nowTimestamp(), adminSettings.healthProfileReviewWaitDays)
+                ).length
+              : 0),
+          section: "today",
+          tab: "health-reviews",
+          workSection: "people",
+          hint: `A patient's change or a therapist's request has waited more than ${adminSettings.healthProfileReviewWaitDays} ${
+            adminSettings.healthProfileReviewWaitDays === 1 ? "day" : "days"
+          } for a decision.`,
+          urgent: true,
         },
         {
           label: "Therapist access requests",

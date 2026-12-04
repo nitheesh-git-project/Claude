@@ -1,4 +1,6 @@
 import { notFound } from "next/navigation";
+import { loadProfileSubject } from "@/lib/conditionProfileServer";
+import { minorNote, subjectHeading } from "@/lib/profileSubject";
 import { formatClinicDateTime } from "@/lib/formatDateTime";
 import { createAdminClient } from "@/lib/supabase/admin";
 import ConditionRequestActions from "@/components/admin/ConditionRequestActions";
@@ -417,6 +419,9 @@ export default async function ConditionDetailContent({ id }: { id: string }) {
   const canEditAnswers =
     canManagePeople && !specialtyReadFailed && !profileError && !changeRequestsError;
   const patientName = patient.full_name ?? "this patient";
+  // Whose record this is (profileSubject.ts). A failed read shows no heading.
+  const recordSubject = await loadProfileSubject(admin, id);
+  const subjectHeadingText = recordSubject ? subjectHeading(recordSubject, patient.full_name) : null;
   const pendingSubmitter = pendingRequest
     ? nameOf(pendingRequest.submitted_by, pendingRequest.submitted_by_role === "patient" ? "the patient" : "A therapist")
     : null;
@@ -626,6 +631,14 @@ export default async function ConditionDetailContent({ id }: { id: string }) {
       <div>
         <h1 className="text-xl font-bold text-slate-800">{patient.full_name}</h1>
         <p className="text-xs text-slate-500">{patient.email}</p>
+        {subjectHeadingText && (
+          <p data-testid="profile-subject" className="mt-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-900">
+            {subjectHeadingText}
+            {recordSubject && minorNote(recordSubject) && (
+              <span className="mt-0.5 block font-normal">{minorNote(recordSubject)}</span>
+            )}
+          </p>
+        )}
       </div>
 
       {/* 1. The summary: what this record is, where it stands, and whether

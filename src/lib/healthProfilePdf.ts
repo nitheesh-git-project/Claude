@@ -74,6 +74,10 @@ export type HealthProfilePdfInput = {
    *  provenance. Derived in the export route so this module never learns
    *  question key names. */
   respondent?: { name: string; relationship: string } | null;
+  /** The record is a family member's, booked by the account holder
+   *  (profileSubject.ts). Printed as the person's name, with the account
+   *  holder named as the booker. */
+  subject?: { name: string; relationship: string; age: number } | null;
   questions: IntakeQuestion[];
   answers: Record<string, string>;
   /** Answers from a specialty this patient used to be recorded under.
@@ -329,7 +333,11 @@ export async function buildHealthProfilePdf(input: HealthProfilePdfInput): Promi
   // spaces around whatever Latin part survives, so it is tidied once here
   // rather than every text run being whitespace-collapsed -- some of them
   // use double spaces as separators on purpose.
-  const patientName = toWinAnsiTidy(input.patientName, "Patient");
+  const bookerName = toWinAnsiTidy(input.patientName, "Patient");
+  // The person the record describes. For a family member that is not the
+  // account holder: their name heads the document and the holder is the booker.
+  const subjectName = input.subject ? toWinAnsiTidy(input.subject.name, "Family member") : null;
+  const patientName = subjectName ?? bookerName;
 
   doc.setTitle(`Health profile - ${patientName}`);
   doc.setCreator(input.siteName);
@@ -346,20 +354,36 @@ export async function buildHealthProfilePdf(input: HealthProfilePdfInput): Promi
     // keep their places from one patient to the next.
     facts: [
       { label: "Name", value: patientName },
-      { label: "Age / Gender", value: [age, gender].filter(Boolean).join(" / ") || "-" },
-      { label: "DOB", value: input.patientDob ? formatDate(input.patientDob) : "-" },
+      // The account holder's age and date of birth are not the relative's.
+      input.subject
+        ? { label: "Age", value: `${input.subject.age}` }
+        : { label: "Age / Gender", value: [age, gender].filter(Boolean).join(" / ") || "-" },
+      { label: "DOB", value: input.subject ? "-" : input.patientDob ? formatDate(input.patientDob) : "-" },
       { label: "Patient ID", value: input.patientCode ?? "-" },
     ],
     createdLabel: "RECORD CREATED ON :",
     createdOn: formatDate(input.exportedAt),
     reportLabel: "DOCUMENT :",
     title: `${input.specialtyLabel} health profile`,
-    subtitle: [patientName, input.patientEmail, `Intake status: ${input.status}`].filter(Boolean).join("  \u00B7  "),
+    subtitle: [patientName, input.subject ? null : input.patientEmail, `Intake status: ${input.status}`].filter(Boolean).join("  \u00B7  "),
     watermark: watermarkWord("Health profile"),
     notice: "Confidential medical information, shared at the patient's request. Not a diagnosis.",
   };
   const cur = new Cursor(doc, kit, spec);
 
+  if (input.subject) {
+    cur.text(
+      `Health profile for ${patientName} (${toWinAnsiTidy(input.subject.relationship, "family member").toLowerCase()}, ${input.subject.age}). Booked by ${bookerName}, who holds the account.`,
+      { size: 10, color: MUTED, gap: 1 }
+    );
+    if (input.subject.age < 18) {
+      cur.text("Under 18. The booker confirmed they are the parent or legal guardian when they booked.", {
+        size: 10,
+        color: MUTED,
+        gap: 1,
+      });
+    }
+  }
   if (input.respondent) {
     cur.text(
       `Answered by ${toWinAnsiTidy(input.respondent.name, "a caregiver")}${
