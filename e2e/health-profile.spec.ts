@@ -348,6 +348,13 @@ test("LK-007: the therapist's fill unlocks the patient with no admin step", asyn
 
 test("SP-004: a Pain Map exam is refused on a non-orthopaedic record", async ({ request }) => {
   await seedProfile("neuro", NEURO_ANSWERS);
+  // Compared with before, not with zero: pain_assessments is append-only, so a
+  // finding another spec filed for this patient's relative (family-bookings
+  // FB-003) is permanent and is not this test's to count.
+  const { count: before } = await admin
+    .from("pain_assessments")
+    .select("id", { count: "exact", head: true })
+    .eq("patient_id", patientId);
   const body = {
     patientId,
     region: "knee",
@@ -372,7 +379,7 @@ test("SP-004: a Pain Map exam is refused on a non-orthopaedic record", async ({ 
     .from("pain_assessments")
     .select("id", { count: "exact", head: true })
     .eq("patient_id", patientId);
-  expect(count).toBe(0);
+  expect(count).toBe(before);
 });
 
 test("SP-002/006: a paediatric profile shows milestones, no body map, and says 7", async ({
