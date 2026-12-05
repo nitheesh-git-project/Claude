@@ -189,9 +189,11 @@ test("PQ-F5 (F11): a cancel racing a completion has one outcome, and a refunded 
   test.setTimeout(240_000);
   for (let round = 0; round < 2; round++) {
     const booking = await paidBooking(86 + round);
-    const { data: therapist } = await db.from("profiles").select("id").eq("email", QA_EMAILS.therapistA).single();
+    // A physiotherapist of its own: a shared QA therapist keeps the completed
+    // session of an earlier run, and a therapist holds one session per slot.
+    const therapist = await createFixtureAccount(db, "therapist", "pqrace");
     // Confirmed, with a physiotherapist, as it is once paid and staffed.
-    const claim = await db.from("appointments").update({ therapist_id: therapist!.id, status: "confirmed" }).eq("id", booking.id);
+    const claim = await db.from("appointments").update({ therapist_id: therapist.id, status: "confirmed" }).eq("id", booking.id);
     expect(claim.error?.message ?? null).toBeNull();
     const since = await gateway.seq();
 
