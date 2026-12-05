@@ -78,6 +78,18 @@ describe("activity timeline", () => {
     expect(events.map((e) => e.title)).toEqual(["Assigned to Dr Arun", "Reassigned to Dr Meera", "Rescheduled"]);
   });
 
+  it("says when the machine made the assignment, never as a person's choice", () => {
+    const [auto, manual] = eventsFromReassignments(
+      [
+        { id: "r1", appointment_id: "s1", changed_by: null, changed_at: "2026-10-02T05:00:00Z", old_therapist_id: null, new_therapist_id: "t1", old_slot_time: "x", new_slot_time: "x", source: "auto" },
+        { id: "r2", appointment_id: "s1", changed_by: "a1", changed_at: "2026-10-02T06:00:00Z", old_therapist_id: "t1", new_therapist_id: "t2", old_slot_time: "x", new_slot_time: "x", source: "admin" },
+      ],
+      lookup
+    );
+    expect(auto.title).toBe("Assigned automatically to Dr Arun");
+    expect(manual.title).toBe("Reassigned to Dr Meera");
+  });
+
   it("labels admin actions the way the activity log does", () => {
     const [e] = eventsFromAdminLog(
       [{ id: "l1", actor_id: "a1", action: "appointment.cancel", target_id: "s1", created_at: "2026-10-05T09:00:00Z" }],

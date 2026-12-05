@@ -434,3 +434,83 @@ therapist is actually owed something.
   the patient is told. It now reads `optionalBoolean(body.noShow)` and answers
   anything else with 400; a missing flag is still an ordinary Done.
   `e2e/video-session-edge-cases.spec.ts` VS-004.
+
+## Assigning and changing a therapist (QA Therapist Assign and Change)
+
+One rule, behind every door that puts a therapist on a session: the admin's
+Assign, "Change time & assign", the editor, Confirm, a pay-later approval, a
+programme's reassign, and the automatic assign after payment.
+
+- **One atomic claim.** Every door calls `claim_therapist_slot` (13 arguments,
+  `src/lib/claimTherapistSlot.ts`): it locks the session row, tests the
+  therapist for overlap (home visits with the travel buffer either side),
+  compare-and-sets the row as it was read, and **writes the
+  `appointment_reassignment_log` row in the same transaction**. So a change can
+  never lack its history: if the log cannot be written, nothing is assigned and
+  the caller is told (fail closed; QA L1). Outcomes are `ok | conflict |
+  reassigned | moved | not_open | no_appointment | no_therapist | bad_request
+  | unavailable`, with `changed` / `therapist_changed` so a double-clicked
+  Assign is a no-op that sends nothing.
+- **Assignable means** approved, active, not on leave, working that hour
+  (weekly hours plus the date's exception), and not already booked
+  (`checkTherapistAssignable`). It answers `ok: true`, `ok: false` with
+  reasons (`on_leave`, `no_schedule`, `not_working_that_hour`,
+  `already_booked`), or `ok: null` - "we could not check", which every route
+  turns into a 503, never a refusal or a pass.
+- **A suspended or on-leave therapist keeps the sessions they hold.** Nothing
+  is reassigned behind anyone's back (owner's decision, G1/G11). But each such
+  session is now *affected*: `refreshAffectedSessions`
+  (`src/lib/affectedSessions.ts`) re-judges every future requested/confirmed
+  session a therapist holds by the same rule an assign is held to, stamps
+  `appointments.affected_since` the first time it is seen, and clears it (and
+  `affected_notified_at`, `new_time_requested_at`) when the session is fine
+  again. A roster that cannot be read leaves the stamp where it was. It runs
+  after leave, suspend, weekly-hours and exception writes (admin and
+  therapist), whose admin responses carry `affectedCount` and
+  `affectedSummary` so the toast says how many sessions need somebody.
+- **What an admin does with an affected session:** change the therapist
+  (the drawer, as ever), or **Ask patient to pick a new time**
+  (`POST /api/admin/ask-patient-new-time`, sessions scope). Asking re-judges the
+  session (409 `not_affected` if it is fine), stamps `new_time_requested_at`
+  once, logs `session.ask_new_time` and emails the patient. From then on the
+  patient may move it past the cut-off, past the one-move limit and, for a home
+  visit, without the clinic's own move rule - and **that move is not counted as
+  theirs**; cancelling it is refunded in full (or the session returns to the
+  programme), exactly as when nobody was confirmed in time. The list itself is
+  `GET /api/admin/sessions-affected?therapistId=` and the Sessions screen's
+  "Therapist can't take it" filter.
+- **If nobody acts** the maintenance sweep's `affectedSessionNotices` step asks
+  the patient on the clinic's behalf once a session has stayed affected for
+  `site_settings.affected_session_notice_hours` (default 24, 1-720, Settings ->
+  Booking). It re-judges first, so a session that became fine is cleared, not
+  emailed; it claims `affected_notified_at` with a compare-and-set, so two
+  sweeps send one email; and a session the admin already asked about is not
+  asked twice. An unreadable setting skips the step - it does not email on a
+  default.
+- **Every change tells everyone** (QA L8): the new therapist, the old one, and
+  - when the patient had been told of somebody - the patient
+  (`queueTherapistChangedNotices`); the Calendar event is updated in place.
+- **Automatic assignment is marked as such.** The log row's `source` is
+  `admin | auto | patient | programme | ...`; a trigger copies it to
+  `appointments.last_assignment_source`, so the drawer shows "Assigned
+  automatically" and the timeline says "Assigned automatically to X". The sweep's
+  `autoAssignDigest` step emails the clinic inbox, once per clinic day
+  (`site_settings.auto_assign_digest_last_sent_on`, claimed first), what the
+  machine assigned the day before; a day with none sends nothing.
+- **A patient can ask for someone else** (`POST
+  /api/patient/request-different-therapist`): it stamps
+  `therapist_change_requested_at` (once), emails the clinic inbox, and the
+  session shows "Patient asked for someone else" and a Sessions filter. It
+  changes nothing by itself - who takes the session is the clinic's decision.
+- **System Health** carries "Therapist changes recorded": a session whose
+  `therapist_changed_at` (stamped by trigger) in the last 14 days has no log row
+  beside it is flagged; an unreadable history is "unknown", not healthy.
+- **A programme's therapist** goes through the same claim for each future
+  session (`reassignProgrammeTherapist`, shared by the online and home-visit
+  routes); a refunded or expired programme refuses.
+
+Specs: `e2e/therapist-assign-single.spec.ts` (A-D),
+`therapist-assign-programme.spec.ts` (E), `therapist-assign-auto.spec.ts` (F),
+`therapist-assign-roster.spec.ts` (G, K), `therapist-assign-part2.spec.ts`
+(L). The row-by-row results and the decisions behind them are in
+`docs/audit/therapist-assign.md`.

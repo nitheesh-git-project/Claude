@@ -384,12 +384,14 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   advance). Offers carries a note saying where promo codes and goodwill
   live, because "where did the promo screen go" is the question a split
   otherwise creates.
-- **System Health is thirteen checks in one shape, and every unhealthy one
+- **System Health is fourteen checks in one shape, and every unhealthy one
   says how to fix it.** They are, in the order the screen draws them:
   **Payment Confirmations**, **Google Connection**, **Session Links**,
   **Waiting Room**, **Books & Sessions Agree**, **Public doors**, **Partner
   attribution**, **Settlement record**, **Refunds**, **Patient files**,
-  **Pay Later**, **Activity log**, **Checkout speed** - the `HealthCheckId` union in `src/lib/systemHealth.ts` is
+  **Pay Later**, **Activity log**, **Checkout speed**, **Therapist changes
+  recorded** (a change of therapist in the last 14 days with no history line;
+  `docs/rules/roster.md`) - the `HealthCheckId` union in `src/lib/systemHealth.ts` is
   the list. Do **not** number them by ordinal in prose: four passages here
   and in `CLAUDE.md` said "the sixth check", "the seventh", "the ninth",
   "the tenth", and every one of them was wrong within two additions, because

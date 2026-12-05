@@ -455,7 +455,7 @@ export default function AdminFeatureControlTab({
       <NumberSetting
         settingKey="affected_session_notice_hours"
         title="Therapist unavailable: tell the patient after"
-        help="When a therapist goes on leave, is suspended, or loses the hours a booked session sits in, that session stays with them as booked and shows under Sessions affected on the Roster. If nobody has given it to another therapist, or asked the patient to pick a new time, within this many hours, the patient is emailed and offered a new time or a full refund. Neither counts against them."
+        help="When a therapist goes on leave, is suspended, or loses the hours a booked session sits in, that session stays with them as booked and shows in Sessions under the Therapist can't take it filter. If nobody has given it to another therapist, or asked the patient to pick a new time, within this many hours, the patient is emailed and offered a new time or a full refund. Neither counts against them."
         unit="hours"
         label="Hours an affected session may wait before the patient is told"
         min={1}

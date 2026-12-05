@@ -108,18 +108,18 @@ export async function sendAutoAssignDigestIfDue(admin: AdminClient, nowMs: numbe
   const from = new Date(nowMs - 48 * 3_600_000).toISOString();
   const { data: rows, error } = await admin
     .from("appointment_reassignment_log")
-    .select("appointment_id, new_therapist_id, created_at")
+    .select("appointment_id, new_therapist_id, changed_at")
     .eq("source", "auto")
     .not("new_therapist_id", "is", null)
-    .gte("created_at", from)
-    .order("created_at", { ascending: true })
+    .gte("changed_at", from)
+    .order("changed_at", { ascending: true })
     .limit(MAX_DIGEST_ROWS);
   if (error) {
     // Put the claim back: a failed read is "we could not check", not "nothing to say".
     await admin.from("site_settings").update({ auto_assign_digest_last_sent_on: null }).eq("id", true);
     throw error;
   }
-  const yesterday = (rows ?? []).filter((r) => clinicDateKey(String(r.created_at)) === yesterdayKey);
+  const yesterday = (rows ?? []).filter((r) => clinicDateKey(String(r.changed_at)) === yesterdayKey);
   if (!yesterday.length) return 0;
 
   const apptIds = [...new Set(yesterday.map((r) => String(r.appointment_id)))];

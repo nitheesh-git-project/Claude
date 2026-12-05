@@ -26,7 +26,7 @@ rg -i "<the thing you are seeing>" docs/rules/
 - User Access is where the access model is read, and it is derived
 - Settings is five tabs, and each old screen is a chip inside one
 - A settings screen says what it is and gives an example
-- System Health is thirteen checks in one shape, and every unhealthy one says how to fix it
+- System Health is fourteen checks in one shape, and every unhealthy one says how to fix it
 - A count links to the rows it counted, never to the whole table
 - "Sessions with no therapist" is committed sessions only
 - A session is listed once
