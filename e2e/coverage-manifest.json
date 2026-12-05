@@ -2232,7 +2232,7 @@
       "destructive": false
     },
     "payment-qa-orders.spec.ts": {
-      "runner": "therapist",
+      "runner": "admin",
       "levels": [
         "api",
         "db"
@@ -2247,7 +2247,7 @@
       "destructive": false
     },
     "payment-qa-watch.spec.ts": {
-      "runner": "therapist",
+      "runner": "admin",
       "levels": [
         "api",
         "db"
