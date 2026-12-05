@@ -41,6 +41,8 @@ the PDF cannot: the decisions, their reasons, the defects and what changed.
 | D-4 | F3 | The refund window was judged with the real clock in `cancelAppointment` while the screen and the debug clock used the simulated one, so a cancel a minute either side of the window could be decided differently from what was shown. | One pure rule, `isInsideRefundWindow`, used by the route, the screen text and the admin cancel (which now honours the debug clock). | PQ-F1, `cancellationWindow.test.ts` |
 | D-5 | J1 | `log-payment-failure` answered a signed-out caller 403. | 401, like every other payment route. | PQ-E2 |
 | D-6 | J6 | The checkout rate-limit message was a bare refusal. | "We couldn't start that payment just now. Please wait a few minutes and try again." | PQ-J3 |
+| D-8 | J8 | The country picker on /book removed its focus outline and only changed its border colour, so a keyboard user could not see where focus was (A11Y-002). | `focus-visible` ring in `CountryPicker.tsx`. | A11Y-002 Pass |
+| D-9 | F11 | (Spec) PQ-F5 used the shared QA therapist, whose completed session from an earlier run held the slot. | PQ-F5 creates its own therapist. | PQ-F5 Pass |
 | D-7 | K3 | (found while building) A recorded stuck refund was mirrored but not written onto its session, because the webhook mirror treats an app-started refund as already recorded. | The resolve route writes the session or purchase itself, only where it carries no refund id. | PQ-K3 |
 
 ## Observations (no change made)
@@ -72,3 +74,19 @@ to 60 minutes if it is missing, so nothing breaks before then.
   (`isBalanceFailure`).
 - A refund released as "never received" is final for that attempt; the session
   is refunded again from its own screen.
+
+## Totals (results PDF: `docs/audit/PAYMENT-QA-Results.pdf`)
+
+122 rows: 73 Pass, 30 Pass* (code plus unit test, not driven live), 7 Fail
+(defects D-1 to D-6 and D-8, all fixed and retested), 0 Blocked, 12 Not run
+(each says why: destructive specs that run on CI's database only, or no test
+forces the condition).
+
+Whole-suite sweep on staging: 811 passed, 23 failed across eight runners; none
+of the failures is in payment code (slow admin pages, rows left on shared
+staging accounts, one unseeded QA account, long fixture names tripping the
+phone-width layout check). They need CI's fresh database to confirm.
+
+The gateway watch adds about 3 s to an admin dashboard load in dev against
+staging (the watch itself takes about 1.2 s, in four reads); the rest of the
+gap was not isolated.
