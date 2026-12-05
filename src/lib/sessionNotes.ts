@@ -188,3 +188,102 @@ export function prepSummary(patientId: string, notes: SessionNoteRow[]): Patient
     notesCount: mine.length,
   };
 }
+
+/**
+ * Whether two saves of a note carry the same words. A retry of a save whose
+ * answer was lost on a weak connection arrives with exactly what is already
+ * stored: that is the same save landing twice, and the route answers it as
+ * done rather than as a clash with "another window" or a second revision.
+ * Compared after trimming, as the route stores it; blank and missing match.
+ */
+export function sameNoteContent(
+  a: { data: SessionNoteData | null | undefined; freeText: string | null | undefined },
+  b: { data: SessionNoteData | null | undefined; freeText: string | null | undefined }
+): boolean {
+  const norm = (d: SessionNoteData | null | undefined) => {
+    const out: Record<string, string> = {};
+    for (const [k, v] of Object.entries(d ?? {})) {
+      const t = typeof v === "string" ? v.trim() : "";
+      if (t) out[k] = t;
+    }
+    return out;
+  };
+  const da = norm(a.data);
+  const db = norm(b.data);
+  const keys = new Set([...Object.keys(da), ...Object.keys(db)]);
+  for (const k of keys) if (da[k] !== db[k]) return false;
+  return (a.freeText ?? "").trim() === (b.freeText ?? "").trim();
+}
+
+/** The version a saved note answers with, for the editor's next save. */
+export function noteVersion(row: { created_at: string; updated_at?: string | null }): string {
+  return row.updated_at ?? row.created_at;
+}
+
+// --- The draft kept on this device as the note is typed ----------------------
+
+/** A note is typed between patients, often on a phone on a weak signal. Every
+ *  keystroke is kept on the device, so a save that fails, a reload, or a tab
+ *  the phone threw away never costs the words. Cleared once the save lands. */
+export const NOTE_DRAFT_KEY_PREFIX = "mr.sessionNoteDraft.";
+/** A draft older than the edit window is of no use to anyone. */
+export const NOTE_DRAFT_MAX_AGE_MS = SESSION_NOTE_EDIT_WINDOW_HOURS * 60 * 60 * 1000;
+
+export type NoteDraft = {
+  savedAt: number;
+  values: SessionNoteData;
+  freeText: string;
+  summary: { whatWeDid: string | null; beforeNextTime: string | null };
+};
+
+export function noteDraftKey(appointmentId: string): string {
+  return `${NOTE_DRAFT_KEY_PREFIX}${appointmentId}`;
+}
+
+/** Reads a stored draft, or null for anything missing, stale or malformed. */
+export function parseNoteDraft(raw: string | null, nowMs: number): NoteDraft | null {
+  if (!raw) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!parsed || typeof parsed !== "object") return null;
+  const d = parsed as Partial<NoteDraft>;
+  if (typeof d.savedAt !== "number" || nowMs - d.savedAt > NOTE_DRAFT_MAX_AGE_MS) return null;
+  if (!d.values || typeof d.values !== "object") return null;
+  const values: SessionNoteData = {};
+  for (const [k, v] of Object.entries(d.values)) {
+    if (SESSION_NOTE_FIELD_KEYS.has(k) && typeof v === "string") values[k] = v.slice(0, SESSION_NOTE_FIELD_MAX_CHARS);
+  }
+  const str = (v: unknown) => (typeof v === "string" ? v : null);
+  return {
+    savedAt: d.savedAt,
+    values,
+    freeText: typeof d.freeText === "string" ? d.freeText.slice(0, SESSION_NOTE_FREE_TEXT_MAX_CHARS) : "",
+    summary: { whatWeDid: str(d.summary?.whatWeDid), beforeNextTime: str(d.summary?.beforeNextTime) },
+  };
+}
+
+/**
+ * Whether a stored draft should be offered over what the dialog opened with:
+ * only when it was typed after the saved note's last version (a draft older
+ * than the saved note is what that save already sent) and only when it
+ * actually differs from it.
+ */
+export function draftIsNewer(
+  draft: NoteDraft,
+  saved: {
+    versionMs: number | null;
+    data: SessionNoteData;
+    freeText: string;
+    summary: { whatWeDid: string | null; beforeNextTime: string | null };
+  }
+): boolean {
+  if (saved.versionMs !== null && draft.savedAt <= saved.versionMs) return false;
+  const sameSummary =
+    (draft.summary.whatWeDid ?? "").trim() === (saved.summary.whatWeDid ?? "").trim() &&
+    (draft.summary.beforeNextTime ?? "").trim() === (saved.summary.beforeNextTime ?? "").trim();
+  return !sameNoteContent({ data: draft.values, freeText: draft.freeText }, { data: saved.data, freeText: saved.freeText }) || !sameSummary;
+}

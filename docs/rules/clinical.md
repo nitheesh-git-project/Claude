@@ -1434,8 +1434,24 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
   1. **One ordered protocol per profile kind, checked at load.**
      `src/lib/sessionProtocols.ts`: `ortho_knee` (the approved cockpit's
      Safety, Pain, Everyday tasks, Knee bend, Straightening the knee, Sit to
-     stand for 30 seconds, Walking speed, Home exercises, Summary - the
-     orthopaedic default) and `ortho_general`,
+     stand for 30 seconds, Walking speed, Summary, Home exercises),
+     **one orthopaedic protocol per area since version 5** - `ortho_neck`,
+     `ortho_back`, `ortho_arm`, `ortho_hip`, `ortho_ankle` - and
+     `ortho_general` for anywhere else. **The area that hurts chooses it**
+     (`protocolForPatient`, `loadPatientAreaHints`): the latest Pain Map
+     exam's region, else the worst intake area, else the intake's own words
+     (`pain_location`), else the booking's concern; nothing to go on is the
+     general check, **never the knee's** (a neck was run on the knee protocol:
+     "how bad is the pain in your knee", then twenty leg questions). The
+     start panel lists the patient's own first; Change offers the rest. Each
+     area asks only what belongs to it: the leg questionnaire (LEFS) only for
+     knee, hip and ankle; the licensed area scales (NDI, Oswestry, QuickDASH)
+     cannot sit in a protocol, so neck, back and arm have no questionnaire
+     step and are recorded from the Health Profile when switched on. The pain
+     step names the area and opens on its region (`protocolFallbackRegion`);
+     the patient's Get-ready list is the area's own (`prepListFor`). A score
+     sheet names every item (`itemLabels`), never "Item 3"; one without names
+     on file says "Question 3 of 14". Then
      `neuro`, `neuro_parkinsons`, `pediatrics`, `geriatric`,
      `cardiopulmonary`. Each step has a title, a tab label, a script of at most
      two short sentences, one patient line, a picture from a fixed set, a
@@ -1653,7 +1669,19 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
      added, *What we did today* from the draft - and never over their own text
      (`fillEmptyOnly`), saved by one **Save and close session** (the note, then
      the summary, then the session closed, in that order; a refusal part-way
-     says what was kept). The overall *Where things stand* is optional and
+     says what was kept). **The wrap-up offers the recommendation** (the
+     programmes the clinic allows, from `loadFinishContext().recommend`), as
+     Done on a card does - it was passed an empty list and the section never
+     showed. **A note is never lost to the network**: every keystroke is kept
+     on the device (`noteDraftKey`, restored on reopen when newer than the
+     saved note and different from it, cleared once the save lands or on
+     Discard); a dropped connection is a sentence, never the error page; a
+     retry of a save that already landed is answered as done - the note route
+     and the summary route compare the words before the version
+     (`sameNoteContent`), the note route answers with its new `version` for
+     the next save, and complete-session answers a session already finished
+     the same way as done (`alreadyCompleted`). The Pain Map the pain step
+     just recorded is one line in the wrap-up, not the map again. The overall *Where things stand* is optional and
      folded under it (`CareStatusControls summaryOnly`, the draft its starting
      point). **The wrap-up survives a refresh:** ending a run puts
      `?wrapup=<runId>` in the address without a reload, and the page draws the

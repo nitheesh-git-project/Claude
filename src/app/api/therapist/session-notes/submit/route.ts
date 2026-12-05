@@ -10,6 +10,8 @@ import {
   SESSION_NOTE_FREE_TEXT_MAX_CHARS,
   isNoteEditable,
   missingRequiredNoteFields,
+  noteVersion,
+  sameNoteContent,
   type SessionNoteData,
 } from "@/lib/sessionNotes";
 import { serverError } from "@/lib/apiError";
@@ -172,6 +174,13 @@ export async function POST(request: NextRequest) {
     // version is refused so the second editor reloads instead of erasing
     // the first's changes.
     const currentVersion = existing.updated_at ?? existing.created_at;
+    // The same words as are already stored: a retry of a save whose answer
+    // was lost on a weak connection, or a second tap. It already landed, so
+    // it is answered as done - never as "changed in another window", and
+    // never as a second revision of an unchanged note.
+    if (sameNoteContent({ data, freeText }, { data: existing.data as SessionNoteData, freeText: existing.free_text })) {
+      return NextResponse.json({ success: true, updated: true, unchanged: true, version: currentVersion });
+    }
     if (
       typeof body.baseUpdatedAt === "string" &&
       Date.parse(body.baseUpdatedAt) !== Date.parse(currentVersion)
@@ -206,7 +215,7 @@ export async function POST(request: NextRequest) {
       ? versionGuard.eq("updated_at", existing.updated_at)
       : versionGuard.is("updated_at", null)
     )
-      .select("id")
+      .select("id, created_at, updated_at")
       .maybeSingle();
     if (error) {
       return serverError("therapist/session-notes/submit", error);
@@ -225,17 +234,37 @@ export async function POST(request: NextRequest) {
       note: "edited",
       details: { updated: true },
     });
-    return NextResponse.json({ success: true, updated: true });
+    return NextResponse.json({ success: true, updated: true, version: noteVersion(saved as { created_at: string; updated_at: string | null }) });
   }
 
-  const { error } = await admin.from("session_notes").insert({
-    appointment_id: appointmentId,
-    patient_id: appointment.patient_id,
-    therapist_id: user.id,
-    data,
-    free_text: freeText,
-  });
+  const { data: inserted, error } = await admin
+    .from("session_notes")
+    .insert({
+      appointment_id: appointmentId,
+      patient_id: appointment.patient_id,
+      therapist_id: user.id,
+      data,
+      free_text: freeText,
+    })
+    .select("created_at, updated_at")
+    .maybeSingle();
   if (error) {
+    // Two taps, or a retry racing the first save: the note exists now (one
+    // per session, the unique constraint). The same words are the same save.
+    if ((error as { code?: string }).code === "23505") {
+      const { data: raced } = await admin
+        .from("session_notes")
+        .select("created_at, updated_at, data, free_text")
+        .eq("appointment_id", appointmentId)
+        .maybeSingle();
+      if (raced && sameNoteContent({ data, freeText }, { data: raced.data as SessionNoteData, freeText: raced.free_text })) {
+        return NextResponse.json({ success: true, updated: false, unchanged: true, version: noteVersion(raced) });
+      }
+      return NextResponse.json(
+        { error: "This note was just saved from another window. Close this one and reopen the note to see the latest version." },
+        { status: 409 }
+      );
+    }
     return serverError("therapist/session-notes/submit", error);
   }
 
@@ -246,5 +275,5 @@ export async function POST(request: NextRequest) {
     therapistId: user.id,
     details: { updated: false },
   });
-  return NextResponse.json({ success: true, updated: false });
+  return NextResponse.json({ success: true, updated: false, version: inserted ? noteVersion(inserted) : null });
 }

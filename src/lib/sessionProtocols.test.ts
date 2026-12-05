@@ -7,6 +7,9 @@ import {
   safetyScript,
   containsClinicWord,
   defaultProtocolFor,
+  protocolChoicesFor,
+  protocolFallbackRegion,
+  protocolForPatient,
   needsPreExerciseCheck,
   protocolProblems,
   protocolStep,
@@ -28,8 +31,8 @@ describe("session protocols", () => {
     for (const kind of PROFILE_KINDS) expect(protocolsForProfileKind(kind).length).toBeGreaterThan(0);
   });
 
-  it("the knee protocol is the orthopaedic default and follows the approved cockpit", () => {
-    expect(defaultProtocolFor("ortho")?.key).toBe("ortho_knee");
+  it("the knee protocol is the knee's, and follows the approved cockpit", () => {
+    expect(defaultProtocolFor("ortho", { intakeAreas: [{ region: "knee", pain: 6 }] })?.key).toBe("ortho_knee");
     expect(knee.steps.map((s) => s.short)).toEqual([
       "Safety",
       "Pain",
@@ -156,7 +159,56 @@ describe("version 3: one name per step and a safety script that counts (C3, E14)
     }
     expect(safetyScript(5)).toBe("I'll ask five quick safety questions. Just answer yes or no.");
     expect(protocolStep(sessionProtocol("cardiopulmonary")!, "resting_check")!.setup.map((i) => i.id)).toContain("devices_ready");
-    expect(SESSION_PROTOCOLS_VERSION).toBe(4);
+    expect(SESSION_PROTOCOLS_VERSION).toBe(5);
+  });
+});
+
+describe("version 5: the orthopaedic check follows the area that hurts", () => {
+  it("a neck is checked as a neck - never the knee's pain question or the leg questions", () => {
+    const neck = defaultProtocolFor("ortho", { intakeAreas: [{ region: "neck", pain: 7 }] })!;
+    expect(neck.key).toBe("ortho_neck");
+    expect(protocolStep(neck, "pain")!.script).toContain("neck");
+    const text = neck.steps.map((s) => `${s.title} ${s.script} ${s.patientLine}`).join(" ").toLowerCase();
+    expect(text).not.toContain("knee");
+    expect(neck.steps.flatMap((s) => s.measures.map((m) => m.measureKey))).not.toContain("lefs");
+    expect(neck.steps.flatMap((s) => s.measures.map((m) => m.measureKey))).not.toContain("koos12");
+  });
+
+  it("picks by the latest exam, then the worst intake area, then the booking's words", () => {
+    expect(protocolForPatient({ examRegion: "shoulder", intakeAreas: [{ region: "knee", pain: 9 }] })?.key).toBe("ortho_arm");
+    expect(protocolForPatient({ intakeAreas: [{ region: "knee", pain: 2 }, { region: "lower_back", pain: 8 }] })?.key).toBe("ortho_back");
+    expect(protocolForPatient({ concern: "Neck pain after a long drive" })?.key).toBe("ortho_neck");
+    expect(protocolForPatient({ painLocation: "Right knee", concern: "Neck pain" })?.key).toBe("ortho_knee");
+    expect(protocolForPatient({ concern: "Ankle sprain" })?.key).toBe("ortho_ankle");
+    expect(protocolForPatient({ concern: "Feeling stiff" })).toBeNull();
+    // Nothing to go on: the general joint check, never the knee's.
+    expect(defaultProtocolFor("ortho")?.key).toBe("ortho_general");
+  });
+
+  it("offers the patient's own check first, the rest behind Change", () => {
+    const choices = protocolChoicesFor("ortho", { concern: "hip pain" });
+    expect(choices[0].key).toBe("ortho_hip");
+    expect(new Set(choices.map((p) => p.key)).size).toBe(choices.length);
+  });
+
+  it("asks only what belongs to the area: the leg questions only for a leg, no step twice", () => {
+    for (const p of SESSION_PROTOCOLS.filter((x) => x.profileKind === "ortho")) {
+      const legs = p.regions?.some((r) => ["knee", "hip", "ankle_foot", "quads", "hamstrings", "calves"].includes(r)) ?? false;
+      const asksLegs = p.steps.some((s) => s.measures.some((m) => m.measureKey === "lefs"));
+      expect(asksLegs, p.key).toBe(legs);
+      const ids = p.steps.map((s) => s.id);
+      expect(new Set(ids).size, p.key).toBe(ids.length);
+      const questions = p.steps[0].redFlags!.map((q) => q.question);
+      expect(new Set(questions).size, p.key).toBe(questions.length);
+    }
+  });
+
+  it("every Pain Map area a patient can mark has a protocol or falls to the general one", () => {
+    for (const region of ["neck", "shoulder", "upper_back", "lower_back", "elbow", "wrist_hand", "hip", "knee", "ankle_foot", "chest"]) {
+      const p = defaultProtocolFor("ortho", { examRegion: region })!;
+      expect(p.profileKind).toBe("ortho");
+      if (p.key !== "ortho_general") expect(protocolFallbackRegion(p)).not.toBeNull();
+    }
   });
 });
 

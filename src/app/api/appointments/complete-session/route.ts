@@ -82,7 +82,7 @@ export async function POST(request: NextRequest) {
   const { data: appointment } = await admin
     .from("appointments")
     .select(
-      "id, status, therapist_id, patient_id, package_purchase_id, home_visit_purchase_id, payment_status, payment_terms, cash_collected_at, slot_time, visit_mode"
+      "id, status, therapist_id, patient_id, package_purchase_id, home_visit_purchase_id, payment_status, payment_terms, cash_collected_at, slot_time, visit_mode, no_show"
     )
     .eq("id", appointmentId)
     .single();
@@ -119,6 +119,17 @@ export async function POST(request: NextRequest) {
     if (!standing) {
       return NextResponse.json({ error: "Your account is not active - it is either awaiting admin approval or has been suspended." }, { status: 403 });
     }
+  }
+
+  // The same Done arriving twice: the first landed but its answer was lost on
+  // a weak connection, and the therapist tapped again. The session is
+  // finished exactly as asked, so it is answered as done - a refusal here
+  // left the finish form saying "isn't finished yet" over a session that was.
+  if (
+    appointment.status === "completed" &&
+    !!(appointment as { no_show?: boolean | null }).no_show === noShow
+  ) {
+    return NextResponse.json({ success: true, alreadyCompleted: true });
   }
 
   if (appointment.status !== "confirmed") {

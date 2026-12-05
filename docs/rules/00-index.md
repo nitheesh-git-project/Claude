@@ -114,7 +114,7 @@ rg -i "<the thing you are seeing>" docs/rules/
 
 ## The clinical record
 
-`docs/rules/clinical.md` -- 41 rules
+`docs/rules/clinical.md` -- 43 rules
 
 - A Master Admin can change a patient's condition type, and only the type
 - An exam is never recorded on a guessed side
@@ -156,6 +156,8 @@ rg -i "<the thing you are seeing>" docs/rules/
 - The admin's patient page shows them
 - Tests
 - A session note is bounded: 7,500 characters an answer (owner's decision, Dec 2026), 20,000 of free text
+- The guided check follows the area that hurts, and asks only what belongs to that area
+- A session note is kept on the device as it is typed, and a retried save is answered as done
 - Clinical routes check ids and text before they read
 
 ## The four dashboards, and moving between screens
@@ -166,6 +168,7 @@ rg -i "<the thing you are seeing>" docs/rules/
 - A dashboard read that can pass 1,000 rows is paged, and the one every screen is built from says when it failed
 - A partner sees what was delivered and what it earned them - never the session
 - The therapist's headline is a "Next up" card
+- A session finished on this device never stays on Next up
 - Every dashboard opens on the same Overview
 - Recommendations are on the admin's Today, every state of them
 - A programme is named by its ID everywhere it appears
@@ -294,6 +297,7 @@ rg -i "<the thing you are seeing>" docs/rules/
 - A pinned bar is solid, and the debug bar is one 41px row at every width
 - A pop-up that waits shows one loader, filling it
 - An in-app link keeps its loader until the address changes
+- The page loader is never a lock: every hold expires, and it offers Stay or Reload
 - Never navigate just to drop the query from the current path
 - An empty phone field opens on the visitor's country
 - A long value in a two-column summary wraps inside its box

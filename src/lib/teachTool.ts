@@ -298,20 +298,28 @@ const KIND_AREA: Partial<Record<ProfileKind, BodyArea>> = {
 
 /**
  * The body area the exercise picker opens on: the orthopaedic patient's area
- * (the knee assessment's knee, else the worst intake or last-exam area), else
+ * (the area the check was for, else the worst intake or last-exam area), else
  * what the kind works on first. Null - "All" - when nothing names one, or the
  * library has nothing for it for this kind. A suggestion only: every area
  * stays one tap away.
  */
+/** The area each orthopaedic protocol is for (version 5): the check the
+ *  therapist ran names the area before anything else does. */
+const PROTOCOL_AREA: Record<string, BodyArea> = {
+  ortho_knee: "knee",
+  ortho_neck: "back",
+  ortho_back: "back",
+  ortho_hip: "hip",
+  ortho_ankle: "ankle",
+  ortho_arm: "shoulder",
+};
+
 export function suggestedArea(kind: ProfileKind, input: { protocolKey?: string | null; painRegion?: string | null }): BodyArea | null {
   const available = new Set(bodyAreasFor(kind));
   const candidate =
     kind === "ortho"
-      ? input.protocolKey === "ortho_knee"
-        ? "knee"
-        : input.painRegion
-          ? REGION_AREA[input.painRegion] ?? null
-          : null
+      ? (input.protocolKey ? PROTOCOL_AREA[input.protocolKey] : undefined) ??
+        (input.painRegion ? REGION_AREA[input.painRegion] ?? null : null)
       : KIND_AREA[kind] ?? null;
   return candidate && available.has(candidate) ? candidate : null;
 }

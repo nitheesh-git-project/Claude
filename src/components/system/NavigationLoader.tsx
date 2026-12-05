@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { usePendingWork } from "@/lib/pendingWork";
 import { isDashboardShellRoute } from "@/lib/dashboardShellRoutes";
 import WordRollLoader from "@/components/system/WordRollLoader";
+import { LOADER_ESCAPE_AFTER_MS } from "@/lib/navigationHold";
 
 /** Below this a page change reads as instant, and a loader would only flash. */
 // Short: on a phone a tap that shows nothing for a third of a second already
@@ -26,11 +27,26 @@ const APPEAR_AFTER_MS = 150;
  * Only for moving to another page (`begin("navigation")`). A refresh after a
  * button press keeps the person where they are and gets the teal bar alone.
  * The previous page stays faintly visible behind it, so nothing jumps.
+ *
+ * It is never a lock (navigationHold.ts): every hold behind it expires, the
+ * URL changing clears them all, and after a few seconds it offers "Stay on
+ * this page" and "Reload", so a navigation that never lands cannot leave a
+ * phone staring at a page it can see but not touch.
  */
 export default function NavigationLoader({ offsetTop = false }: { offsetTop?: boolean }) {
-  const { navigating } = usePendingWork();
+  const { navigating, endNavigation } = usePendingWork();
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const [shown, setShown] = useState(false);
+  const [escape, setEscape] = useState(false);
+
+  // Arriving is arriving, whichever reporter raised the loader: a hold whose
+  // owner never calls back (a link unmounted mid-flight, a status hook that
+  // never settles) must not outlive the page it was waiting for.
+  const search = searchParams?.toString() ?? "";
+  useEffect(() => {
+    endNavigation();
+  }, [pathname, search, endNavigation]);
 
   // Adjust-state-while-rendering, as RouteProgress does: the navigation
   // ending must hide the loader in the same render, not one frame later.
@@ -38,12 +54,17 @@ export default function NavigationLoader({ offsetTop = false }: { offsetTop?: bo
   if (navigating !== wasNavigating) {
     setWasNavigating(navigating);
     if (!navigating && shown) setShown(false);
+    if (!navigating && escape) setEscape(false);
   }
 
   useEffect(() => {
     if (!navigating) return;
     const timer = setTimeout(() => setShown(true), APPEAR_AFTER_MS);
-    return () => clearTimeout(timer);
+    const way = setTimeout(() => setEscape(true), LOADER_ESCAPE_AFTER_MS);
+    return () => {
+      clearTimeout(timer);
+      clearTimeout(way);
+    };
   }, [navigating]);
 
   if (!shown) return null;
@@ -59,7 +80,32 @@ export default function NavigationLoader({ offsetTop = false }: { offsetTop?: bo
       data-testid="navigation-loader"
       className={`navigation-loader fixed inset-0 z-20 flex items-center justify-center bg-slate-50/90 backdrop-blur-sm ${top} ${side}`}
     >
-      <WordRollLoader label="Loading the next page…" />
+      <div className="flex flex-col items-center gap-5">
+        <WordRollLoader label="Loading the next page…" />
+        {escape && (
+          <div data-testid="navigation-loader-escape" className="flex flex-col items-center gap-3 text-center">
+            <p className="text-sm font-semibold text-slate-700">This is taking longer than usual.</p>
+            <div className="flex flex-wrap justify-center gap-2">
+              <button
+                type="button"
+                data-testid="navigation-loader-stay"
+                onClick={() => endNavigation()}
+                className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-900 hover:border-teal-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+              >
+                Stay on this page
+              </button>
+              <button
+                type="button"
+                data-testid="navigation-loader-reload"
+                onClick={() => window.location.reload()}
+                className="min-h-[44px] rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+              >
+                Reload
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

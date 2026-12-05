@@ -262,7 +262,11 @@ export default async function RootLayout({
           <RouteProgress />
           {/* The word-roll loader over the content while the next page loads;
               under every nav and sidebar, so they stay in place. */}
-          <NavigationLoader offsetTop={showDebugNav} />
+          {/* Suspense: it reads the search params to know a navigation has
+              landed, which opts its subtree into client rendering. */}
+          <Suspense fallback={null}>
+            <NavigationLoader offsetTop={showDebugNav} />
+          </Suspense>
           {/* Every link reports itself, not only the ones written through
               ProgressLink or useRouter. useSearchParams inside it makes this
               subtree opt into client rendering, hence the Suspense -- the

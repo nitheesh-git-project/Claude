@@ -4,10 +4,12 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
+import { HoldRegistry, holdCeilingMs, type HoldKind } from "@/lib/navigationHold";
 
 /**
  * One count of "the app is doing something the person is waiting for".
@@ -33,43 +35,81 @@ type PendingWorkValue = {
   /** Marks work as started; the returned function marks it finished. Safe to
    *  call twice -- the second call is ignored, so a `finally` that runs after
    *  an early return cannot drive the count negative. Pass "navigation" when
-   *  the work is going to another page. */
+   *  the work is going to another page. Every hold also ends on its own at
+   *  its ceiling (navigationHold.ts), so a reporter that never calls back
+   *  cannot hold the loader over the page for ever. */
   begin: (kind?: WorkKind) => () => void;
+  /** Ends every navigation hold at once: the URL changed, the page came back
+   *  from the back/forward cache, or the person chose to stay. */
+  endNavigation: () => void;
 };
 
-export type WorkKind = "work" | "navigation";
+export type WorkKind = HoldKind;
 
 const PendingWorkContext = createContext<PendingWorkValue | null>(null);
 
 export function PendingWorkProvider({ children }: { children: React.ReactNode }) {
+  const registry = useRef<HoldRegistry | null>(null);
+  if (registry.current === null) registry.current = new HoldRegistry();
+  const timers = useRef(new Map<number, number>());
   const [count, setCount] = useState(0);
-  const countRef = useRef(0);
   const [navCount, setNavCount] = useState(0);
-  const navCountRef = useRef(0);
 
-  const begin = useCallback((kind: WorkKind = "work") => {
-    countRef.current += 1;
-    setCount(countRef.current);
-    if (kind === "navigation") {
-      navCountRef.current += 1;
-      setNavCount(navCountRef.current);
-    }
-    let released = false;
-    return () => {
-      if (released) return;
-      released = true;
-      countRef.current = Math.max(0, countRef.current - 1);
-      setCount(countRef.current);
-      if (kind === "navigation") {
-        navCountRef.current = Math.max(0, navCountRef.current - 1);
-        setNavCount(navCountRef.current);
-      }
-    };
+  const sync = useCallback(() => {
+    const r = registry.current!;
+    setCount(r.count());
+    setNavCount(r.count("navigation"));
   }, []);
 
+  const drop = useCallback((ids: number[]) => {
+    ids.forEach((id) => {
+      const t = timers.current.get(id);
+      if (t !== undefined) window.clearTimeout(t);
+      timers.current.delete(id);
+    });
+  }, []);
+
+  const begin = useCallback(
+    (kind: WorkKind = "work") => {
+      const r = registry.current!;
+      const id = r.add(kind);
+      const release = () => {
+        if (!r.release(id)) return;
+        drop([id]);
+        sync();
+      };
+      if (typeof window !== "undefined") {
+        timers.current.set(id, window.setTimeout(release, holdCeilingMs(kind)));
+      }
+      sync();
+      return release;
+    },
+    [drop, sync]
+  );
+
+  const endNavigation = useCallback(() => {
+    const gone = registry.current!.releaseAll("navigation");
+    if (gone.length === 0) return;
+    drop(gone);
+    sync();
+  }, [drop, sync]);
+
+  // A page restored from the back/forward cache was frozen mid-navigation,
+  // loader and all. Whatever it was waiting for finished long ago.
+  useEffect(() => {
+    function onPageShow(event: PageTransitionEvent) {
+      if (!event.persisted) return;
+      const gone = registry.current!.releaseAll();
+      drop(gone);
+      sync();
+    }
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, [drop, sync]);
+
   const value = useMemo(
-    () => ({ pending: count > 0, navigating: navCount > 0, begin }),
-    [count, navCount, begin]
+    () => ({ pending: count > 0, navigating: navCount > 0, begin, endNavigation }),
+    [count, navCount, begin, endNavigation]
   );
 
   return (
@@ -91,6 +131,7 @@ export function usePendingWork(): PendingWorkValue {
       pending: false,
       navigating: false,
       begin: () => () => {},
+      endNavigation: () => {},
     }
   );
 }

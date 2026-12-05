@@ -307,7 +307,15 @@ Dates in the clinic's zone, voice, no browser default ever speaking to a person,
   (`z-30`+), with the old page faintly behind it. A refresh after a button
   press is `begin()` and gets the teal bar only: the page is staying put.
   `RouteLoading` is the same loader without the frame, for the boundary
-  with no chrome to keep (the `/dashboard` role hop). **The admin `@modal`
+  with no chrome to keep (the `/dashboard` role hop). **The loader is never
+  a lock** (`src/lib/navigationHold.ts`): a reporter that never calls back
+  (a `useLinkStatus` that never settles - the phone "Get started" stuck on
+  the word roll over a page it could see but not touch) cannot hold it.
+  Every hold expires at its ceiling (navigation 8 s, work 30 s), the URL
+  changing ends every navigation hold (`endNavigation`, called by
+  `NavigationLoader`), a back/forward-cache restore ends them all, and after
+  4 s the loader offers **Stay on this page** and **Reload**. A new
+  full-screen overlay follows the same rules. Guard: CHROME-006b. **The admin `@modal`
   slot keeps its own `loading.tsx`**, and it is the case both loading signals miss: tapping a
   patient name is a `<Link>` into a parallel-route slot, which is not a
   `useRouter` transition (so no bar) and is not covered by an ancestor

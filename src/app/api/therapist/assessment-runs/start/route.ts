@@ -9,7 +9,7 @@ import { loadPatientProfileKind } from "@/lib/outcomeServer";
 import { requireAssignedTherapist, requireSignedInUser, requireStartedSession } from "@/lib/therapistClinicalGate";
 import { defaultProtocolFor, protocolsForProfileKind, redFlagStep } from "@/lib/sessionProtocols";
 import { ASSESSMENT_RUN_SELECT, buildLiveDisplay, parseRunRow } from "@/lib/assessmentRun";
-import { couldNotCheck, databaseNotReady, loadActiveRun, writeLiveDisplay } from "@/lib/assessmentRunServer";
+import { couldNotCheck, databaseNotReady, loadActiveRun, loadPatientAreaHints, writeLiveDisplay } from "@/lib/assessmentRunServer";
 import { serverError } from "@/lib/apiError";
 
 // A therapist starts a guided check for a patient (phase 7a,
@@ -94,10 +94,20 @@ export async function POST(request: NextRequest) {
     );
   }
   const offered = protocolsForProfileKind(kind.profileKind);
+  // With no choice sent, the area that hurts decides (a neck is never run on
+  // the knee's protocol); the hints are read only when they are needed.
   const protocol =
     typeof body.protocolKey === "string" && body.protocolKey
       ? offered.find((p) => p.key === body.protocolKey) ?? null
-      : defaultProtocolFor(kind.profileKind);
+      : defaultProtocolFor(
+          kind.profileKind,
+          kind.profileKind === "ortho"
+            ? await loadPatientAreaHints(admin, {
+                patientId,
+                appointmentId: typeof body.appointmentId === "string" && body.appointmentId ? body.appointmentId : null,
+              })
+            : {}
+        );
   if (!protocol) {
     return NextResponse.json({ error: "That assessment is not one offered for this patient's condition type.", code: "unknown_protocol" }, { status: 400 });
   }

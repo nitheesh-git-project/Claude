@@ -88,7 +88,14 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   check, Done and Chart - each only when it can be used (Join and the
   guided check decide on the debug clock in the browser, Done once a
   confirmed session has started) - its time through `formatDateTime`.
-  Availability is the last quick action, not the primary one.
+  Availability is the last quick action, not the primary one. **A finished
+  session never stays on Next up**: the copy of Home the browser kept (Back
+  from the guided check, the router cache, a restored tab) was drawn before
+  it closed, so every Done, no-show and wrap-up records the session on the
+  device (`recordFinishedSession`, `sessionChangeSignal.ts`) and
+  `FinishedSessionSync` in the therapist shell re-reads a page still showing
+  one of those as open - on mount, on a back/forward restore, on return to
+  the tab and when another tab finishes one. By id, never by clock.
 - **Every dashboard opens on the same Overview.** Patient, therapist,
   hospital and admin all render `DashboardOverview.tsx` - a strip of four
   figures (`StatStrip`), the notification feed (`ActivityFeed`), and a

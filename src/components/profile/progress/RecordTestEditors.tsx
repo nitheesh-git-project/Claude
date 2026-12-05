@@ -172,7 +172,9 @@ export function ScoreSheetEditor({
           <ul className="divide-y divide-slate-100">
             {Array.from({ length: section.itemCount }, (_, k) => start + k).map((index) => {
               const options = itemOptions(sheet, index);
-              const name = sheet.itemLabels?.[index] ?? `Item ${index + 1}`;
+              // A scale without item names on file still says which question
+              // this is out of how many, never a bare "Item".
+              const name = sheet.itemLabels?.[index] ?? `Question ${index + 1} of ${sheet.itemCount}`;
               const value = answers[index] ?? null;
               const set = (next: number | null) => onChange(answers.map((a, i) => (i === index ? next : a)));
               return (
