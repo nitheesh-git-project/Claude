@@ -1677,6 +1677,30 @@ Therapist Automatically** (`auto_assign_therapist_enabled`), off for its first r
 and read failing-closed. **It does not change what times a patient is
 offered:** the roster still deliberately does not filter the booking picker.
 
+### When a therapist can no longer take a booked session
+
+A therapist who goes on leave, is suspended, or has their hours changed keeps
+the sessions already booked with them - nothing is moved behind anyone's back -
+but those sessions are now **affected**. Whoever made the change is told how
+many (a message after the save), the Sessions screen has a **Therapist can't
+take it** filter, and each such session's drawer says so and offers
+**Ask patient to pick a new time** (or just change the therapist, as always).
+Asking emails the patient and lets them choose a new time from their dashboard:
+it is not counted as their one free change, and cancelling instead is refunded in
+full. If nobody acts, the clinic's own timer does it: after
+**Settings -> Booking -> Hours an affected session may wait before the patient is told** (default 24, 1-720) the
+patient is asked once, automatically.
+
+Other things the admin now sees: an **Assigned automatically** chip on a session
+the machine placed, with a daily email listing what it placed the day before; a
+**Patient asked for someone else** chip (a patient can ask from their session
+card, which only tells the clinic - the clinic still decides who); and a System
+Health check, **Therapist changes recorded**, that flags any change of therapist
+with no history line. Every change of therapist tells the new therapist, the old
+one and (if they had been told of somebody) the patient, and the calendar event is
+updated in place. Detail: `docs/rules/roster.md`; results:
+`docs/audit/therapist-assign.md`.
+
 ## How a course of treatment is bought
 
 The first purchase is **one session**. A programme of six is a clinical

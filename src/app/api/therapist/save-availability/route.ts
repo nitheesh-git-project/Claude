@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { noteAvailabilityChanged } from "@/lib/affectedSessions";
+import { serverNowMs } from "@/lib/debugClock";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseJsonBody } from "@/lib/parseJsonBody";
@@ -95,6 +97,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  await noteAvailabilityChanged(admin, user.id, serverNowMs(request));
   return NextResponse.json({
     success: true,
     count: parsed.slots.length,

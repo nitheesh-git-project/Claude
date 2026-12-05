@@ -14,6 +14,7 @@ import {
 import { confirmsOnAssign } from "@/lib/sessionAssignQueue";
 import { readPayLaterApproval } from "@/lib/payLaterSettingsServer";
 import { announceConfirmedSession, VISIT_COLUMNS, type VisitRow } from "@/lib/announceConfirmedSession";
+import { queueTherapistChangedNotices } from "@/lib/sessionChangeNoticesServer";
 
 export async function POST(request: NextRequest) {
   const adminUser = await requireAdminScope("sessions");
@@ -54,7 +55,7 @@ export async function POST(request: NextRequest) {
   const { data: appointment } = await admin
     .from("appointments")
     .select(
-      "patient_id, status, payment_status, slot_time, duration_minutes, timezone, category_id, therapist_id, therapist_payout_paid_at, google_event_id"
+      "patient_id, status, payment_status, slot_time, duration_minutes, timezone, category_id, therapist_id, therapist_payout_paid_at, google_event_id, visit_mode, session_code"
     )
     .eq("id", appointmentId)
     .single();
@@ -209,6 +210,12 @@ export async function POST(request: NextRequest) {
     newSlotTime: newSlotIso,
     newDurationMinutes: durationMinutes,
     newCategoryId: resolvedCategoryId,
+    // The roster was checked for the time the editor loaded; refused if the
+    // patient moved it first. The audit row is written in the claim's own
+    // transaction, so there is no separate best-effort insert below.
+    expectedSlotTime: appointment.slot_time,
+    changedBy: adminUser.id,
+    source: "admin",
   });
 
   if (!claim.ok) {
@@ -216,27 +223,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error }, { status });
   }
 
-  // Best-effort audit trail - logged only when something actually changed,
-  // so a no-op "save" (e.g. picking the same therapist/time again) doesn't
-  // clutter the session's history with an empty entry.
+  // Who changed what is in appointment_reassignment_log, written by the
+  // claim itself in the same transaction. These flags say what to announce.
   const therapistChanged = appointment.therapist_id !== therapistId;
   const slotChanged = appointment.slot_time !== newSlotIso;
   const categoryChanged = appointment.category_id !== resolvedCategoryId;
-  if (therapistChanged || slotChanged || categoryChanged) {
-    const { error: logError } = await admin.from("appointment_reassignment_log").insert({
-      appointment_id: appointmentId,
-      changed_by: adminUser.id,
-      old_therapist_id: appointment.therapist_id,
-      new_therapist_id: therapistId,
-      old_slot_time: appointment.slot_time,
-      new_slot_time: newSlotIso,
-      old_category_id: appointment.category_id,
-      new_category_id: resolvedCategoryId,
-    });
-    if (logError) {
-      console.error("Failed to record appointment_reassignment_log entry:", logError);
-    }
-  }
 
   // Past the post-write conflict re-check above -- the change is confirmed
   // to have actually stuck. Only patches the Calendar event (attendees +
@@ -269,6 +260,19 @@ export async function POST(request: NextRequest) {
       slotTime: newSlotIso,
       durationMinutes,
       timezone: appointment.timezone,
+    });
+  }
+
+  if (claim.therapistChanged) {
+    queueTherapistChangedNotices({
+      appointmentId,
+      patientId: appointment.patient_id,
+      previousTherapistId: appointment.therapist_id,
+      newTherapistId: therapistId,
+      slotTime: newSlotIso,
+      sessionRef: appointment.session_code ?? null,
+      mode: appointment.visit_mode === "home_visit" ? "home_visit" : "online",
+      notifyPatient: appointment.status === "confirmed" && appointment.therapist_id !== null,
     });
   }
 

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { noteAvailabilityChanged } from "@/lib/affectedSessions";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseJsonBody } from "@/lib/parseJsonBody";
@@ -73,6 +74,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: result.error }, { status: 500 });
   }
 
+  await noteAvailabilityChanged(admin, user.id, serverNowMs(request));
   return NextResponse.json({
     success: true,
     onLeave: body.onLeave,

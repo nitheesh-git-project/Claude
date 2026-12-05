@@ -75,6 +75,7 @@ export default function TherapistActiveToggle({
         // worse than not returning it.
         const data = await res.json().catch(() => ({}));
         if (data.warning) show(data.warning, "error");
+        if (data.affectedSummary) show(data.affectedSummary, "info");
         router.refresh();
       } else {
         const data = await res.json().catch(() => ({}));

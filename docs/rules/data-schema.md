@@ -871,3 +871,26 @@ unknown one, and the caller must say so rather than publish it.
   database only when `schema.sql` is applied there; until then the pages read
   the window's default (each reads the column in its own query) and nothing
   stops a sixth address except the route.
+
+- **Therapist assign and change (QA Therapist Assign and Change).** All at the
+  end of `schema.sql`, re-runnable, applied twice to staging.
+  - `claim_therapist_slot` is the 13-argument `security definer` function
+    behind every assign door: row lock, overlap test (travel buffer for home
+    visits), compare-and-set, and the `appointment_reassignment_log` insert **in
+    the same transaction**. Revoked from `public`, `anon` and `authenticated`,
+    safe `search_path`; `service_role` is granted back in the last block. The
+    log's `source` column says who made the change (`admin`, `auto`,
+    `patient`, `programme`); `appointments.therapist_changed_at` is stamped by
+    trigger and is what System Health compares the log against.
+  - `appointment_reassignment_log` is append-only (a trigger raises on update
+    or delete); its foreign keys are `restrict`, so a fixture that makes log rows
+    deletes the appointment through `scripts/clean-e2e-residue.mjs`.
+  - Part 2 columns on `appointments`: `last_assignment_source` (copied from the
+    log by `trg_reassignment_log_stamp_source`), `affected_since`,
+    `affected_notified_at`, `new_time_requested_at`, `therapist_change_requested_at`
+    and index `appointments_affected_since_idx`. On `site_settings`:
+    `affected_session_notice_hours` (integer, default 24, CHECK 1-720) and
+    `auto_assign_digest_last_sent_on` (date, the once-a-clinic-day marker). The
+    admin dashboard reads the appointment flags in one isolated query
+    (`therapistAssignFlagsServer.ts`), so a database without them loses the chips
+    and the health check and nothing else.

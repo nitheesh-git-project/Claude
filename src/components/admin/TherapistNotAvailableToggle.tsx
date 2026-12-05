@@ -3,6 +3,7 @@
 import { useOptimistic, useState, useTransition } from "react";
 import { useRouter } from "@/lib/useRouter";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import { useToast } from "@/lib/toast";
 
 export default function TherapistNotAvailableToggle({
   therapistId,
@@ -19,6 +20,7 @@ export default function TherapistNotAvailableToggle({
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
+  const { show } = useToast();
 
   function handleToggle() {
     const next = !optimisticOnLeave;
@@ -32,6 +34,10 @@ export default function TherapistNotAvailableToggle({
         body: JSON.stringify({ therapistId, onLeave: next }),
       });
       if (res.ok) {
+        // Booked sessions stay with a therapist who is away (nothing is
+        // reassigned behind anyone's back); say how many need somebody.
+        const data = (await res.json().catch(() => ({}))) as { affectedSummary?: string };
+        if (data.affectedSummary) show(data.affectedSummary, "info");
         router.refresh();
       } else {
         const data = await res.json().catch(() => ({}));

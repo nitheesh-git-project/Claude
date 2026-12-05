@@ -348,6 +348,7 @@ Three environment notes for the browser specs:
   and the spec's environment. The gate generates one per run
   (`quality-gate.yml`, like `E2E_QA_PASSWORD`); locally, start `next dev`
   with a throwaway value and export the same one, or the spec skips itself.
+  `therapist-assign-part2.spec.ts` skips its sweep cases the same way.
 
 `scripts/seed-qa-accounts.mjs` (`npm run seed:qa`) recreates every account
 the QA fixtures include -- four admins, four patients, three therapists, two

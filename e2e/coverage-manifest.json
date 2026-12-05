@@ -12,10 +12,33 @@
     "integrity": "Storage-layer and destructive checks: SQL check files, authorization and concurrency scripts, live grants, refund ledger, degraded schema"
   },
   "specs": {
+    "accessibility.spec.ts": {
+      "runner": "platform",
+      "levels": [
+        "browser"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
     "account-created-stamp.spec.ts": {
       "runner": "admin",
       "levels": [
         "browser",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "account-rules.spec.ts": {
+      "runner": "integrity",
+      "levels": [
+        "api",
         "db"
       ],
       "projects": [
@@ -36,6 +59,31 @@
       "integration": "mocked",
       "destructive": false
     },
+    "activity-timeline.spec.ts": {
+      "runner": "admin",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "admin-account-delete.spec.ts": {
+      "runner": "admin",
+      "levels": [
+        "browser",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
     "admin-all-logs.spec.ts": {
       "runner": "admin",
       "levels": [
@@ -51,43 +99,6 @@
       ],
       "integration": "local",
       "destructive": true
-    },
-    "admin-account-delete.spec.ts": {
-      "runner": "admin",
-      "levels": [
-        "browser",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "admin-decline-application.spec.ts": {
-      "runner": "admin",
-      "levels": [
-        "browser",
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "admin-health-profile-reviews.spec.ts": {
-      "runner": "admin",
-      "levels": [
-        "browser",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": false
     },
     "admin-approve-therapist.spec.ts": {
       "runner": "admin",
@@ -111,6 +122,23 @@
       ],
       "projects": [
         "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "admin-booking-flow.spec.ts": {
+      "runner": "patient",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/booking.md",
+        "docs/rules/pay-later.md"
       ],
       "integration": "local",
       "destructive": false
@@ -152,6 +180,19 @@
       "integration": "local",
       "destructive": false
     },
+    "admin-decline-application.spec.ts": {
+      "runner": "admin",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
     "admin-degraded-schema.spec.ts": {
       "runner": "integrity",
       "levels": [
@@ -177,6 +218,19 @@
       "integration": "local",
       "destructive": false
     },
+    "admin-email-controls.spec.ts": {
+      "runner": "admin",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
     "admin-exposure.spec.ts": {
       "runner": "admin",
       "levels": [
@@ -194,6 +248,45 @@
         }
       ]
     },
+    "admin-find-and-money.spec.ts": {
+      "runner": "admin",
+      "levels": [
+        "browser"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "admin-health-profile-reviews.spec.ts": {
+      "runner": "admin",
+      "levels": [
+        "browser",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "admin-impersonation.spec.ts": {
+      "runner": "admin",
+      "levels": [
+        "api",
+        "db",
+        "browser"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/ops-security.md"
+      ],
+      "integration": "local",
+      "destructive": true
+    },
     "admin-login.spec.ts": {
       "runner": "admin",
       "levels": [
@@ -205,8 +298,8 @@
       "integration": "local",
       "destructive": false
     },
-    "admin-money.spec.ts": {
-      "runner": "money",
+    "admin-maintenance-sweep.spec.ts": {
+      "runner": "admin",
       "levels": [
         "api",
         "db"
@@ -214,13 +307,16 @@
       "projects": [
         "desktop"
       ],
+      "rules": [
+        "docs/rules/ops-security.md"
+      ],
       "integration": "local",
       "destructive": false
     },
-    "admin-session-drawer-money.spec.ts": {
+    "admin-money.spec.ts": {
       "runner": "money",
       "levels": [
-        "browser",
+        "api",
         "db"
       ],
       "projects": [
@@ -332,37 +428,10 @@
       "integration": "local",
       "destructive": false
     },
-    "admin-email-controls.spec.ts": {
-      "runner": "admin",
+    "admin-session-drawer-money.spec.ts": {
+      "runner": "money",
       "levels": [
         "browser",
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "whatsapp.spec.ts": {
-      "runner": "admin",
-      "levels": [
-        "browser",
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "phone-login.spec.ts": {
-      "runner": "admin",
-      "levels": [
-        "browser",
-        "api",
         "db"
       ],
       "projects": [
@@ -384,7 +453,7 @@
       "integration": "local",
       "destructive": false
     },
-    "activity-timeline.spec.ts": {
+    "admin-type-changes.spec.ts": {
       "runner": "admin",
       "levels": [
         "browser",
@@ -409,10 +478,331 @@
       "integration": "local",
       "destructive": false
     },
+    "analytics-consent.spec.ts": {
+      "runner": "platform",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": true
+    },
+    "angle-tool.spec.ts": {
+      "runner": "therapist",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/clinical.md"
+      ],
+      "integration": "local",
+      "destructive": true
+    },
+    "announcements-notebook.spec.ts": {
+      "runner": "platform",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "assessment-cockpit.spec.ts": {
+      "runner": "therapist",
+      "levels": [
+        "browser",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/clinical.md",
+        "docs/rules/dashboards.md"
+      ],
+      "integration": "local",
+      "destructive": true
+    },
+    "assessment-run.spec.ts": {
+      "runner": "therapist",
+      "levels": [
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/clinical.md",
+        "docs/rules/dashboards.md"
+      ],
+      "integration": "local",
+      "destructive": true
+    },
+    "assign-availability.spec.ts": {
+      "runner": "therapist",
+      "levels": [
+        "api",
+        "browser",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "bell-goodwill-edge-cases.spec.ts": {
+      "runner": "integrity",
+      "levels": [
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/discounts.md",
+        "docs/rules/dashboards.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "booking-account-role.spec.ts": {
+      "runner": "patient",
+      "levels": [
+        "browser",
+        "api"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "booking-back-button.spec.ts": {
+      "runner": "patient",
+      "levels": [
+        "browser"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "booking-exit-link.spec.ts": {
+      "runner": "patient",
+      "levels": [
+        "browser",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "booking-pay-button-live.spec.ts": {
+      "runner": "money",
+      "levels": [
+        "browser"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "booking-retry-after-cancel.spec.ts": {
+      "runner": "patient",
+      "levels": [
+        "browser",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "mocked",
+      "destructive": false
+    },
+    "booking-rules.spec.ts": {
+      "runner": "patient",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "booking-wizard-clarity.spec.ts": {
+      "runner": "patient",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "care-plan-edge-cases.spec.ts": {
+      "runner": "integrity",
+      "levels": [
+        "api"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/programmes.md",
+        "docs/rules/ops-security.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "care-plan-fast-track.spec.ts": {
+      "runner": "session",
+      "levels": [
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/clinical.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "catalog-cover-image.spec.ts": {
+      "runner": "platform",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "catalog-detail.spec.ts": {
+      "runner": "platform",
+      "levels": [
+        "browser",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "catalog-home-visit-prices.spec.ts": {
+      "runner": "money",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/admin.md",
+        "docs/rules/home-visit.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "checkout-resume.spec.ts": {
+      "runner": "money",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "mocked",
+      "destructive": false
+    },
+    "checkout-speed.spec.ts": {
+      "runner": "patient",
+      "levels": [
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "mocked",
+      "destructive": false
+    },
     "chrome-and-loader.spec.ts": {
       "runner": "platform",
       "levels": [
         "browser"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "clinical-continuity.spec.ts": {
+      "runner": "session",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "concurrency.spec.ts": {
+      "runner": "integrity",
+      "levels": [
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "mocked",
+      "destructive": false
+    },
+    "consultation-first.spec.ts": {
+      "runner": "patient",
+      "levels": [
+        "browser",
+        "api"
       ],
       "projects": [
         "desktop"
@@ -433,8 +823,72 @@
       "integration": "local",
       "destructive": false
     },
-    "patient-stories.spec.ts": {
+    "dark-mode.spec.ts": {
+      "runner": "platform",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "dashboard-home-shortcuts.spec.ts": {
+      "runner": "therapist",
+      "levels": [
+        "browser",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/dashboards.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "dashboard-tutorial.spec.ts": {
       "runner": "admin",
+      "levels": [
+        "browser",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "data-requests.spec.ts": {
+      "runner": "patient",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "date-field.spec.ts": {
+      "runner": "platform",
+      "levels": [
+        "browser"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "debug-clock.spec.ts": {
+      "runner": "session",
       "levels": [
         "api",
         "db"
@@ -445,12 +899,110 @@
       "integration": "local",
       "destructive": false
     },
-    "dark-mode.spec.ts": {
+    "debug-test-accounts.spec.ts": {
+      "runner": "admin",
+      "levels": [
+        "api",
+        "db",
+        "browser"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "dev-reachout.spec.ts": {
       "runner": "platform",
       "levels": [
         "browser",
         "api",
         "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "discounts.spec.ts": {
+      "runner": "money",
+      "levels": [
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "mocked",
+      "destructive": false
+    },
+    "exercise-screens.spec.ts": {
+      "runner": "therapist",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/clinical.md",
+        "docs/rules/dashboards.md"
+      ],
+      "integration": "local",
+      "destructive": true,
+      "limitation": "Written, not run, in phase 7d-2 (no test project reachable). Writes append-only plans and run events, so it runs only with E2E_ALLOW_APPEND_ONLY_WRITES=1 or on the disposable local stack. The cockpit's teach tool (pick, dose, demo, your turn, marks) is not clicked here: its readiness, steppers, request bodies and every refusal sentence are the pure module src/lib/teachTool.ts (teachTool.test.ts), and it is checked by hand (THR-HP-005t) and by screenshot at 390, 834 and 1280 in the phase's review. The 36 pictures are tested as data and rendered (exercisePictureLabels.test.ts)."
+    },
+    "exercise-teaching.spec.ts": {
+      "runner": "therapist",
+      "levels": [
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/clinical.md",
+        "docs/rules/dashboards.md"
+      ],
+      "integration": "local",
+      "destructive": true
+    },
+    "finish-session.spec.ts": {
+      "runner": "session",
+      "levels": [
+        "api",
+        "browser"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/roster.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "footer-social-links.spec.ts": {
+      "runner": "platform",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "form-validation-chrome.spec.ts": {
+      "runner": "platform",
+      "levels": [
+        "browser"
       ],
       "projects": [
         "desktop"
@@ -518,6 +1070,157 @@
       "integration": "mocked",
       "destructive": false
     },
+    "geriatric-cardio-intake.spec.ts": {
+      "runner": "therapist",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/clinical.md",
+        "docs/rules/admin.md"
+      ],
+      "integration": "local",
+      "destructive": true
+    },
+    "geriatric-cardio-profile.spec.ts": {
+      "runner": "therapist",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/clinical.md",
+        "docs/rules/dashboards.md"
+      ],
+      "integration": "local",
+      "destructive": true
+    },
+    "getting-in-edge-cases.spec.ts": {
+      "runner": "integrity",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/ops-security.md",
+        "docs/rules/roster.md",
+        "docs/rules/data-schema.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "health-profile-edge-cases.spec.ts": {
+      "runner": "integrity",
+      "levels": [
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/clinical.md",
+        "docs/rules/ops-security.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "health-profile-layout.spec.ts": {
+      "runner": "therapist",
+      "levels": [
+        "browser",
+        "api"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/clinical.md",
+        "docs/rules/admin.md",
+        "docs/rules/dashboards.md"
+      ],
+      "integration": "local",
+      "destructive": true
+    },
+    "health-profile-showcase.spec.ts": {
+      "runner": "platform",
+      "levels": [
+        "browser"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "health-profile.spec.ts": {
+      "runner": "patient",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "home-visit-disabled.spec.ts": {
+      "runner": "patient",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "home-visit-edge-cases.spec.ts": {
+      "runner": "integrity",
+      "levels": [
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/home-visit.md",
+        "docs/rules/ops-security.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "hospital-isolation.spec.ts": {
+      "runner": "hospital",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
     "hospital-referral-revenue.spec.ts": {
       "runner": "hospital",
       "levels": [
@@ -535,6 +1238,19 @@
       "integration": "mocked",
       "destructive": false
     },
+    "hospital-referrals.spec.ts": {
+      "runner": "hospital",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
     "impersonation-exit.spec.ts": {
       "runner": "admin",
       "levels": [
@@ -547,38 +1263,31 @@
       "integration": "local",
       "destructive": false
     },
-    "admin-impersonation.spec.ts": {
-      "runner": "admin",
+    "invite-promise.spec.ts": {
+      "runner": "platform",
       "levels": [
-        "api",
-        "db",
         "browser"
       ],
       "projects": [
         "desktop"
       ],
-      "rules": [
-        "docs/rules/ops-security.md"
-      ],
       "integration": "local",
-      "destructive": true
+      "destructive": false
     },
-    "admin-maintenance-sweep.spec.ts": {
-      "runner": "admin",
+    "journey-pace.spec.ts": {
+      "runner": "platform",
       "levels": [
+        "browser",
         "api",
         "db"
       ],
       "projects": [
         "desktop"
       ],
-      "rules": [
-        "docs/rules/ops-security.md"
-      ],
       "integration": "local",
       "destructive": false
     },
-    "realtime-reconnect.spec.ts": {
+    "layout-audit.spec.ts": {
       "runner": "admin",
       "levels": [
         "browser"
@@ -586,13 +1295,29 @@
       "projects": [
         "desktop"
       ],
+      "rules": [
+        "docs/rules/frontend.md"
+      ],
       "integration": "local",
       "destructive": false
     },
-    "assign-availability.spec.ts": {
-      "runner": "therapist",
+    "layout-states.spec.ts": {
+      "runner": "admin",
       "levels": [
-        "api",
+        "browser"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/frontend.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "legal-pages.spec.ts": {
+      "runner": "platform",
+      "levels": [
         "browser",
         "db"
       ],
@@ -602,8 +1327,105 @@
       "integration": "local",
       "destructive": false
     },
-    "booking-account-role.spec.ts": {
-      "runner": "patient",
+    "logs-subject-timeline.spec.ts": {
+      "runner": "admin",
+      "levels": [
+        "browser"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "measurements.spec.ts": {
+      "runner": "therapist",
+      "levels": [
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/clinical.md",
+        "docs/rules/admin.md"
+      ],
+      "integration": "local",
+      "destructive": true
+    },
+    "meet-link-note.spec.ts": {
+      "runner": "session",
+      "levels": [
+        "browser"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/dashboards.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "mobile-smoke.spec.ts": {
+      "runner": "platform",
+      "levels": [
+        "browser"
+      ],
+      "projects": [
+        "mobile"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "money-referral-edge-cases.spec.ts": {
+      "runner": "integrity",
+      "levels": [
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/money.md",
+        "docs/rules/pay-later.md",
+        "docs/rules/programmes.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "navigation-feedback.spec.ts": {
+      "runner": "platform",
+      "levels": [
+        "browser"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "neuro-exam.spec.ts": {
+      "runner": "therapist",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/clinical.md",
+        "docs/rules/frontend.md"
+      ],
+      "integration": "local",
+      "destructive": true
+    },
+    "neuro-health-profile.spec.ts": {
+      "runner": "therapist",
       "levels": [
         "browser",
         "api"
@@ -611,46 +1433,15 @@
       "projects": [
         "desktop"
       ],
+      "rules": [
+        "docs/rules/clinical.md",
+        "docs/rules/dashboards.md"
+      ],
       "integration": "local",
-      "destructive": false
+      "destructive": true
     },
-    "booking-exit-link.spec.ts": {
+    "no-therapist-rescue.spec.ts": {
       "runner": "patient",
-      "levels": [
-        "browser",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "booking-pay-button-live.spec.ts": {
-      "runner": "money",
-      "levels": [
-        "browser"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "booking-retry-after-cancel.spec.ts": {
-      "runner": "patient",
-      "levels": [
-        "browser",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "mocked",
-      "destructive": false
-    },
-    "checkout-resume.spec.ts": {
-      "runner": "money",
       "levels": [
         "browser",
         "api",
@@ -659,7 +1450,21 @@
       "projects": [
         "desktop"
       ],
-      "integration": "mocked",
+      "rules": [
+        "docs/rules/booking.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "numeric-input.spec.ts": {
+      "runner": "platform",
+      "levels": [
+        "browser"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
       "destructive": false
     },
     "open-hours.spec.ts": {
@@ -673,122 +1478,8 @@
       "integration": "local",
       "destructive": false
     },
-    "booking-rules.spec.ts": {
-      "runner": "patient",
-      "levels": [
-        "browser",
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "booking-back-button.spec.ts": {
-      "runner": "patient",
-      "levels": [
-        "browser"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "booking-wizard-clarity.spec.ts": {
-      "runner": "patient",
-      "levels": [
-        "browser",
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "catalog-cover-image.spec.ts": {
-      "runner": "platform",
-      "levels": [
-        "browser",
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "public-hydration.spec.ts": {
-      "runner": "platform",
-      "levels": [
-        "browser"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "catalog-detail.spec.ts": {
-      "runner": "platform",
-      "levels": [
-        "browser",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "catalog-home-visit-prices.spec.ts": {
-      "runner": "money",
-      "levels": [
-        "browser",
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "rules": [
-        "docs/rules/admin.md",
-        "docs/rules/home-visit.md"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "checkout-speed.spec.ts": {
-      "runner": "patient",
-      "levels": [
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "mocked",
-      "destructive": false
-    },
-    "concurrency.spec.ts": {
-      "runner": "integrity",
-      "levels": [
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "mocked",
-      "destructive": false
-    },
-    "consultation-first.spec.ts": {
-      "runner": "patient",
+    "ortho-health-profile.spec.ts": {
+      "runner": "therapist",
       "levels": [
         "browser",
         "api"
@@ -796,73 +1487,53 @@
       "projects": [
         "desktop"
       ],
+      "rules": [
+        "docs/rules/clinical.md",
+        "docs/rules/dashboards.md"
+      ],
       "integration": "local",
-      "destructive": false
+      "destructive": true
     },
-    "dashboard-tutorial.spec.ts": {
-      "runner": "admin",
+    "pain-trend.spec.ts": {
+      "runner": "patient",
       "levels": [
-        "browser",
+        "db",
+        "browser"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/clinical.md"
+      ],
+      "integration": "local",
+      "destructive": true
+    },
+    "parkinsons-profile.spec.ts": {
+      "runner": "therapist",
+      "levels": [
+        "api",
         "db"
       ],
       "projects": [
         "desktop"
       ],
+      "rules": [
+        "docs/rules/clinical.md",
+        "docs/rules/data-schema.md"
+      ],
       "integration": "local",
-      "destructive": false
+      "destructive": true
     },
-    "date-field.spec.ts": {
+    "password-flows.spec.ts": {
       "runner": "platform",
       "levels": [
-        "browser"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "finish-session.spec.ts": {
-      "runner": "session",
-      "levels": [
-        "api",
-        "browser"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "rules": [
-        "docs/rules/roster.md"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "therapist-cash-and-payouts.spec.ts": {
-      "runner": "therapist",
-      "levels": [
         "browser",
         "api",
         "db"
       ],
       "projects": [
         "desktop"
-      ],
-      "rules": [
-        "docs/rules/money.md"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "therapist-patient-chart.spec.ts": {
-      "runner": "therapist",
-      "levels": [
-        "browser"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "rules": [
-        "docs/rules/dashboards.md"
       ],
       "integration": "local",
       "destructive": false
@@ -882,22 +1553,8 @@
       "integration": "local",
       "destructive": false
     },
-    "meet-link-note.spec.ts": {
-      "runner": "session",
-      "levels": [
-        "browser"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "rules": [
-        "docs/rules/dashboards.md"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "recommendation-course.spec.ts": {
-      "runner": "money",
+    "patient-feedback-ratings.spec.ts": {
+      "runner": "patient",
       "levels": [
         "api",
         "db",
@@ -908,10 +1565,169 @@
       ],
       "rules": [
         "docs/rules/clinical.md",
-        "docs/rules/programmes.md"
+        "docs/rules/admin.md"
       ],
-      "integration": "mocked",
+      "integration": "local",
       "destructive": true
+    },
+    "patient-isolation.spec.ts": {
+      "runner": "patient",
+      "levels": [
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "patient-meet-join.spec.ts": {
+      "runner": "patient",
+      "levels": [
+        "browser",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/home-visit.md",
+        "docs/rules/dashboards.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "patient-registration.spec.ts": {
+      "runner": "patient",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "patient-saved-addresses.spec.ts": {
+      "runner": "patient",
+      "levels": [
+        "api",
+        "db",
+        "browser"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/home-visit.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "patient-session-summary.spec.ts": {
+      "runner": "session",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/clinical.md",
+        "docs/rules/dashboards.md",
+        "docs/rules/public-site.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "patient-stories.spec.ts": {
+      "runner": "admin",
+      "levels": [
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "patient-upcoming-rule.spec.ts": {
+      "runner": "patient",
+      "levels": [
+        "browser",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/dashboards.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "pay-later.spec.ts": {
+      "runner": "money",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "peds-exam.spec.ts": {
+      "runner": "therapist",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/clinical.md",
+        "docs/rules/roster.md"
+      ],
+      "integration": "local",
+      "destructive": true
+    },
+    "phone-login.spec.ts": {
+      "runner": "admin",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "phone-menu-scroll.spec.ts": {
+      "runner": "hospital",
+      "levels": [
+        "browser"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/frontend.md"
+      ],
+      "integration": "local",
+      "destructive": false
     },
     "programme-checkout.spec.ts": {
       "runner": "money",
@@ -929,21 +1745,6 @@
         "docs/rules/payments.md"
       ],
       "integration": "mocked",
-      "destructive": true
-    },
-    "pain-trend.spec.ts": {
-      "runner": "patient",
-      "levels": [
-        "db",
-        "browser"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "rules": [
-        "docs/rules/clinical.md"
-      ],
-      "integration": "local",
       "destructive": true
     },
     "programme-scheduling-timezone.spec.ts": {
@@ -980,47 +1781,18 @@
       "integration": "local",
       "destructive": false
     },
-    "layout-audit.spec.ts": {
-      "runner": "admin",
+    "public-hydration.spec.ts": {
+      "runner": "platform",
       "levels": [
         "browser"
       ],
       "projects": [
         "desktop"
       ],
-      "rules": [
-        "docs/rules/frontend.md"
-      ],
       "integration": "local",
       "destructive": false
     },
-    "layout-states.spec.ts": {
-      "runner": "admin",
-      "levels": [
-        "browser"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "rules": [
-        "docs/rules/frontend.md"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "debug-clock.spec.ts": {
-      "runner": "session",
-      "levels": [
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "dev-reachout.spec.ts": {
+    "public-section-visibility.spec.ts": {
       "runner": "platform",
       "levels": [
         "browser",
@@ -1033,7 +1805,7 @@
       "integration": "local",
       "destructive": false
     },
-    "discounts.spec.ts": {
+    "razorpay-refund-webhook.spec.ts": {
       "runner": "money",
       "levels": [
         "api",
@@ -1041,226 +1813,37 @@
       ],
       "projects": [
         "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "realtime-reconnect.spec.ts": {
+      "runner": "admin",
+      "levels": [
+        "browser"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "recommendation-course.spec.ts": {
+      "runner": "money",
+      "levels": [
+        "api",
+        "db",
+        "browser"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/clinical.md",
+        "docs/rules/programmes.md"
       ],
       "integration": "mocked",
-      "destructive": false
-    },
-    "footer-social-links.spec.ts": {
-      "runner": "platform",
-      "levels": [
-        "browser",
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "data-requests.spec.ts": {
-      "runner": "patient",
-      "levels": [
-        "browser",
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "terms-acceptance.spec.ts": {
-      "runner": "patient",
-      "levels": [
-        "browser",
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "accessibility.spec.ts": {
-      "runner": "platform",
-      "levels": [
-        "browser"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "legal-pages.spec.ts": {
-      "runner": "platform",
-      "levels": [
-        "browser",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "invite-promise.spec.ts": {
-      "runner": "platform",
-      "levels": [
-        "browser"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "form-validation-chrome.spec.ts": {
-      "runner": "platform",
-      "levels": [
-        "browser"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "health-profile.spec.ts": {
-      "runner": "patient",
-      "levels": [
-        "browser",
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "therapist-onboarding.spec.ts": {
-      "runner": "therapist",
-      "levels": [
-        "browser"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "home-visit-disabled.spec.ts": {
-      "runner": "patient",
-      "levels": [
-        "browser",
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "hospital-referrals.spec.ts": {
-      "runner": "hospital",
-      "levels": [
-        "browser",
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "journey-pace.spec.ts": {
-      "runner": "platform",
-      "levels": [
-        "browser",
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "logs-subject-timeline.spec.ts": {
-      "runner": "admin",
-      "levels": [
-        "browser"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "mobile-smoke.spec.ts": {
-      "runner": "platform",
-      "levels": [
-        "browser"
-      ],
-      "projects": [
-        "mobile"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "navigation-feedback.spec.ts": {
-      "runner": "platform",
-      "levels": [
-        "browser"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "numeric-input.spec.ts": {
-      "runner": "platform",
-      "levels": [
-        "browser"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "patient-registration.spec.ts": {
-      "runner": "patient",
-      "levels": [
-        "browser",
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "pay-later.spec.ts": {
-      "runner": "money",
-      "levels": [
-        "browser",
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": false
+      "destructive": true
     },
     "refund-attempts.spec.ts": {
       "runner": "money",
@@ -1312,20 +1895,6 @@
       "integration": "local",
       "destructive": false
     },
-    "phone-menu-scroll.spec.ts": {
-      "runner": "hospital",
-      "levels": [
-        "browser"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "rules": [
-        "docs/rules/frontend.md"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
     "section-nav.spec.ts": {
       "runner": "platform",
       "levels": [
@@ -1349,6 +1918,38 @@
       "integration": "local",
       "destructive": false
     },
+    "session-assignment.spec.ts": {
+      "runner": "therapist",
+      "levels": [
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/roster.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "session-change-requests.spec.ts": {
+      "runner": "session",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/booking.md",
+        "docs/rules/home-visit.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
     "session-completed-cutoff.spec.ts": {
       "runner": "session",
       "levels": [
@@ -1358,6 +1959,38 @@
       ],
       "projects": [
         "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "session-feedback.spec.ts": {
+      "runner": "session",
+      "levels": [
+        "db",
+        "browser"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/dashboards.md"
+      ],
+      "integration": "local",
+      "destructive": true
+    },
+    "session-prep.spec.ts": {
+      "runner": "patient",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/clinical.md",
+        "docs/rules/dashboards.md"
       ],
       "integration": "local",
       "destructive": false
@@ -1397,6 +2030,171 @@
       ],
       "projects": [
         "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "terms-acceptance.spec.ts": {
+      "runner": "patient",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "therapist-assign-auto.spec.ts": {
+      "runner": "integrity",
+      "levels": [
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/roster.md",
+        "docs/rules/payments.md"
+      ],
+      "integration": "mocked",
+      "destructive": false
+    },
+    "therapist-assign-part2.spec.ts": {
+      "runner": "admin",
+      "levels": [
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/roster.md",
+        "docs/rules/ops-security.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "therapist-assign-programme.spec.ts": {
+      "runner": "integrity",
+      "levels": [
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/roster.md",
+        "docs/rules/programmes.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "therapist-assign-referral.spec.ts": {
+      "runner": "session",
+      "levels": [
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/roster.md",
+        "docs/rules/programmes.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "therapist-assign-roster.spec.ts": {
+      "runner": "integrity",
+      "levels": [
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/roster.md",
+        "docs/rules/data-schema.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "therapist-assign-single.spec.ts": {
+      "runner": "hospital",
+      "levels": [
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/roster.md",
+        "docs/rules/data-schema.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "therapist-cash-and-payouts.spec.ts": {
+      "runner": "therapist",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/money.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "therapist-leave.spec.ts": {
+      "runner": "therapist",
+      "levels": [
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/roster.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "therapist-onboarding.spec.ts": {
+      "runner": "therapist",
+      "levels": [
+        "browser"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "therapist-patient-chart.spec.ts": {
+      "runner": "therapist",
+      "levels": [
+        "browser"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/dashboards.md"
       ],
       "integration": "local",
       "destructive": false
@@ -1450,557 +2248,10 @@
       "integration": "local",
       "destructive": false
     },
-    "unscheduled-purchases.spec.ts": {
-      "runner": "money",
-      "levels": [
-        "browser",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "waitlist-serve-area.spec.ts": {
-      "runner": "patient",
-      "levels": [
-        "browser",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "patient-isolation.spec.ts": {
-      "runner": "patient",
-      "levels": [
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "patient-session-summary.spec.ts": {
-      "runner": "session",
-      "levels": [
-        "browser",
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "rules": [
-        "docs/rules/clinical.md",
-        "docs/rules/dashboards.md",
-        "docs/rules/public-site.md"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "hospital-isolation.spec.ts": {
-      "runner": "hospital",
-      "levels": [
-        "browser",
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "clinical-continuity.spec.ts": {
-      "runner": "session",
-      "levels": [
-        "browser",
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "care-plan-fast-track.spec.ts": {
-      "runner": "session",
-      "levels": [
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "rules": [
-        "docs/rules/clinical.md"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
     "treatment-goals.spec.ts": {
       "runner": "platform",
       "levels": [
         "browser"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "health-profile-showcase.spec.ts": {
-      "runner": "platform",
-      "levels": [
-        "browser"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "patient-feedback-ratings.spec.ts": {
-      "runner": "patient",
-      "levels": [
-        "api",
-        "db",
-        "browser"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "rules": [
-        "docs/rules/clinical.md",
-        "docs/rules/admin.md"
-      ],
-      "integration": "local",
-      "destructive": true
-    },
-    "patient-upcoming-rule.spec.ts": {
-      "runner": "patient",
-      "levels": [
-        "browser",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "rules": [
-        "docs/rules/dashboards.md"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "patient-meet-join.spec.ts": {
-      "runner": "patient",
-      "levels": [
-        "browser",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "rules": [
-        "docs/rules/home-visit.md",
-        "docs/rules/dashboards.md"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "patient-saved-addresses.spec.ts": {
-      "runner": "patient",
-      "levels": [
-        "api",
-        "db",
-        "browser"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "rules": [
-        "docs/rules/home-visit.md"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "session-assignment.spec.ts": {
-      "runner": "therapist",
-      "levels": [
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "rules": [
-        "docs/rules/roster.md"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "session-feedback.spec.ts": {
-      "runner": "session",
-      "levels": [
-        "db",
-        "browser"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "rules": [
-        "docs/rules/dashboards.md"
-      ],
-      "integration": "local",
-      "destructive": true
-    },
-    "therapist-leave.spec.ts": {
-      "runner": "therapist",
-      "levels": [
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "rules": [
-        "docs/rules/roster.md"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "neuro-exam.spec.ts": {
-      "runner": "therapist",
-      "levels": [
-        "browser",
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "rules": [
-        "docs/rules/clinical.md",
-        "docs/rules/frontend.md"
-      ],
-      "integration": "local",
-      "destructive": true
-    },
-    "ortho-health-profile.spec.ts": {
-      "runner": "therapist",
-      "levels": [
-        "browser",
-        "api"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "rules": [
-        "docs/rules/clinical.md",
-        "docs/rules/dashboards.md"
-      ],
-      "integration": "local",
-      "destructive": true
-    },
-    "measurements.spec.ts": {
-      "runner": "therapist",
-      "levels": [
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "rules": [
-        "docs/rules/clinical.md",
-        "docs/rules/admin.md"
-      ],
-      "integration": "local",
-      "destructive": true
-    },
-    "parkinsons-profile.spec.ts": {
-      "runner": "therapist",
-      "levels": [
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "rules": [
-        "docs/rules/clinical.md",
-        "docs/rules/data-schema.md"
-      ],
-      "integration": "local",
-      "destructive": true
-    },
-    "neuro-health-profile.spec.ts": {
-      "runner": "therapist",
-      "levels": [
-        "browser",
-        "api"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "rules": [
-        "docs/rules/clinical.md",
-        "docs/rules/dashboards.md"
-      ],
-      "integration": "local",
-      "destructive": true
-    },
-    "peds-exam.spec.ts": {
-      "runner": "therapist",
-      "levels": [
-        "browser",
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "rules": [
-        "docs/rules/clinical.md",
-        "docs/rules/roster.md"
-      ],
-      "integration": "local",
-      "destructive": true
-    },
-    "geriatric-cardio-intake.spec.ts": {
-      "runner": "therapist",
-      "levels": [
-        "browser",
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "rules": [
-        "docs/rules/clinical.md",
-        "docs/rules/admin.md"
-      ],
-      "integration": "local",
-      "destructive": true
-    },
-    "geriatric-cardio-profile.spec.ts": {
-      "runner": "therapist",
-      "levels": [
-        "browser",
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "rules": [
-        "docs/rules/clinical.md",
-        "docs/rules/dashboards.md"
-      ],
-      "integration": "local",
-      "destructive": true
-    },
-    "angle-tool.spec.ts": {
-      "runner": "therapist",
-      "levels": [
-        "browser",
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "rules": [
-        "docs/rules/clinical.md"
-      ],
-      "integration": "local",
-      "destructive": true
-    },
-    "assessment-run.spec.ts": {
-      "runner": "therapist",
-      "levels": [
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "rules": [
-        "docs/rules/clinical.md",
-        "docs/rules/dashboards.md"
-      ],
-      "integration": "local",
-      "destructive": true
-    },
-    "assessment-cockpit.spec.ts": {
-      "runner": "therapist",
-      "levels": [
-        "browser",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "rules": [
-        "docs/rules/clinical.md",
-        "docs/rules/dashboards.md"
-      ],
-      "integration": "local",
-      "destructive": true
-    },
-    "exercise-teaching.spec.ts": {
-      "runner": "therapist",
-      "levels": [
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "rules": [
-        "docs/rules/clinical.md",
-        "docs/rules/dashboards.md"
-      ],
-      "integration": "local",
-      "destructive": true
-    },
-    "exercise-screens.spec.ts": {
-      "runner": "therapist",
-      "levels": [
-        "browser",
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "rules": [
-        "docs/rules/clinical.md",
-        "docs/rules/dashboards.md"
-      ],
-      "integration": "local",
-      "destructive": true,
-      "limitation": "Written, not run, in phase 7d-2 (no test project reachable). Writes append-only plans and run events, so it runs only with E2E_ALLOW_APPEND_ONLY_WRITES=1 or on the disposable local stack. The cockpit's teach tool (pick, dose, demo, your turn, marks) is not clicked here: its readiness, steppers, request bodies and every refusal sentence are the pure module src/lib/teachTool.ts (teachTool.test.ts), and it is checked by hand (THR-HP-005t) and by screenshot at 390, 834 and 1280 in the phase's review. The 36 pictures are tested as data and rendered (exercisePictureLabels.test.ts)."
-    },
-    "health-profile-layout.spec.ts": {
-      "runner": "therapist",
-      "levels": [
-        "browser",
-        "api"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "rules": [
-        "docs/rules/clinical.md",
-        "docs/rules/admin.md",
-        "docs/rules/dashboards.md"
-      ],
-      "integration": "local",
-      "destructive": true
-    },
-    "analytics-consent.spec.ts": {
-      "runner": "platform",
-      "levels": [
-        "browser",
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": true
-    },
-    "announcements-notebook.spec.ts": {
-      "runner": "platform",
-      "levels": [
-        "browser",
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "razorpay-refund-webhook.spec.ts": {
-      "runner": "money",
-      "levels": [
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "admin-find-and-money.spec.ts": {
-      "runner": "admin",
-      "levels": [
-        "browser"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "debug-test-accounts.spec.ts": {
-      "runner": "admin",
-      "levels": [
-        "api",
-        "db",
-        "browser"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "password-flows.spec.ts": {
-      "runner": "platform",
-      "levels": [
-        "browser",
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "public-section-visibility.spec.ts": {
-      "runner": "platform",
-      "levels": [
-        "browser",
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "admin-type-changes.spec.ts": {
-      "runner": "admin",
-      "levels": [
-        "browser",
-        "api",
-        "db"
       ],
       "projects": [
         "desktop"
@@ -2021,32 +2272,14 @@
       "integration": "local",
       "destructive": false
     },
-    "account-rules.spec.ts": {
-      "runner": "integrity",
-      "levels": [
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "getting-in-edge-cases.spec.ts": {
-      "runner": "integrity",
+    "unscheduled-purchases.spec.ts": {
+      "runner": "money",
       "levels": [
         "browser",
-        "api",
         "db"
       ],
       "projects": [
         "desktop"
-      ],
-      "rules": [
-        "docs/rules/ops-security.md",
-        "docs/rules/roster.md",
-        "docs/rules/data-schema.md"
       ],
       "integration": "local",
       "destructive": false
@@ -2069,120 +2302,20 @@
       "integration": "local",
       "destructive": false
     },
-    "home-visit-edge-cases.spec.ts": {
-      "runner": "integrity",
-      "levels": [
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "rules": [
-        "docs/rules/home-visit.md",
-        "docs/rules/ops-security.md"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "health-profile-edge-cases.spec.ts": {
-      "runner": "integrity",
-      "levels": [
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "rules": [
-        "docs/rules/clinical.md",
-        "docs/rules/ops-security.md"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "care-plan-edge-cases.spec.ts": {
-      "runner": "integrity",
-      "levels": [
-        "api"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "rules": [
-        "docs/rules/programmes.md",
-        "docs/rules/ops-security.md"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "money-referral-edge-cases.spec.ts": {
-      "runner": "integrity",
-      "levels": [
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "rules": [
-        "docs/rules/money.md",
-        "docs/rules/pay-later.md",
-        "docs/rules/programmes.md"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "bell-goodwill-edge-cases.spec.ts": {
-      "runner": "integrity",
-      "levels": [
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "rules": [
-        "docs/rules/discounts.md",
-        "docs/rules/dashboards.md"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "session-prep.spec.ts": {
+    "waitlist-serve-area.spec.ts": {
       "runner": "patient",
       "levels": [
         "browser",
-        "api",
         "db"
       ],
       "projects": [
         "desktop"
       ],
-      "rules": [
-        "docs/rules/clinical.md",
-        "docs/rules/dashboards.md"
-      ],
       "integration": "local",
       "destructive": false
     },
-    "dashboard-home-shortcuts.spec.ts": {
-      "runner": "therapist",
-      "levels": [
-        "browser",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "rules": [
-        "docs/rules/dashboards.md"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "no-therapist-rescue.spec.ts": {
-      "runner": "patient",
+    "whatsapp.spec.ts": {
+      "runner": "admin",
       "levels": [
         "browser",
         "api",
@@ -2190,43 +2323,6 @@
       ],
       "projects": [
         "desktop"
-      ],
-      "rules": [
-        "docs/rules/booking.md"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "session-change-requests.spec.ts": {
-      "runner": "session",
-      "levels": [
-        "browser",
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "rules": [
-        "docs/rules/booking.md",
-        "docs/rules/home-visit.md"
-      ],
-      "integration": "local",
-      "destructive": false
-    },
-    "admin-booking-flow.spec.ts": {
-      "runner": "patient",
-      "levels": [
-        "browser",
-        "api",
-        "db"
-      ],
-      "projects": [
-        "desktop"
-      ],
-      "rules": [
-        "docs/rules/booking.md",
-        "docs/rules/pay-later.md"
       ],
       "integration": "local",
       "destructive": false
@@ -5803,6 +5899,144 @@
       ],
       "rules": [
         "docs/rules/dashboards.md"
+      ]
+    },
+    {
+      "id": "therapist.assign-single",
+      "runner": "hospital",
+      "title": "Assigning and changing the therapist on one session: atomic claim, assignability reasons, concurrency, audit row in the same transaction, notices to the new, old and patient",
+      "required": false,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "therapist-assign-single.spec.ts",
+          "tests": [
+            "A1",
+            "B3",
+            "C6",
+            "D1",
+            "D3",
+            "D5"
+          ],
+          "level": "api"
+        }
+      ],
+      "rules": [
+        "docs/rules/roster.md",
+        "docs/rules/data-schema.md"
+      ]
+    },
+    {
+      "id": "therapist.assign-programme",
+      "runner": "integrity",
+      "title": "Reassigning a programme's therapist (online and home visit): lock, future sessions, refused states",
+      "required": false,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "therapist-assign-programme.spec.ts",
+          "tests": [
+            "E1",
+            "E5",
+            "E10"
+          ],
+          "level": "api"
+        }
+      ],
+      "rules": [
+        "docs/rules/roster.md",
+        "docs/rules/programmes.md"
+      ]
+    },
+    {
+      "id": "therapist.assign-referral",
+      "runner": "session",
+      "title": "Assigning a therapist to a hospital referral: free and working, lead time from the setting, one holder per hour, refused once invited",
+      "required": false,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "therapist-assign-referral.spec.ts",
+          "tests": [
+            "I1",
+            "I3",
+            "I4",
+            "I5"
+          ],
+          "level": "api"
+        }
+      ],
+      "rules": [
+        "docs/rules/roster.md",
+        "docs/rules/programmes.md"
+      ]
+    },
+    {
+      "id": "therapist.auto-assign",
+      "runner": "integrity",
+      "title": "Auto-assign after payment (verify and webhook): exactly one free therapist, fail-closed switch, preferred therapist, audit marks it automatic",
+      "required": false,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "therapist-assign-auto.spec.ts",
+          "tests": [
+            "F1",
+            "F2",
+            "F3",
+            "F13"
+          ],
+          "level": "api"
+        }
+      ],
+      "rules": [
+        "docs/rules/roster.md",
+        "docs/rules/payments.md"
+      ]
+    },
+    {
+      "id": "therapist.roster-changes",
+      "runner": "integrity",
+      "title": "Leave, suspension, weekly-hours and exception changes with booked sessions: they stay as booked and are named; stale and first saves; the assign routes refuse every other role",
+      "required": false,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "therapist-assign-roster.spec.ts",
+          "tests": [
+            "G1",
+            "G3 / G4 / G5",
+            "G11 / G12",
+            "K1 / K2"
+          ],
+          "level": "api"
+        }
+      ],
+      "rules": [
+        "docs/rules/roster.md"
+      ]
+    },
+    {
+      "id": "therapist.affected-sessions",
+      "runner": "admin",
+      "title": "Sessions a therapist can no longer take: the affected list, ask the patient for a new time, the sweep's one notice, the daily auto-assign digest, the patient's request for someone else",
+      "required": false,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "therapist-assign-part2.spec.ts",
+          "tests": [
+            "L3",
+            "L4",
+            "L6",
+            "L7"
+          ],
+          "level": "api"
+        }
+      ],
+      "rules": [
+        "docs/rules/roster.md",
+        "docs/rules/ops-security.md"
       ]
     }
   ],

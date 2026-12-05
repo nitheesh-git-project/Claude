@@ -48,7 +48,8 @@ export type HealthCheckId =
   | "settlements"
   | "patient_files"
   | "activity_log"
-  | "checkout_speed";
+  | "checkout_speed"
+  | "therapist_changes";
 
 export type HealthCheck = {
   id: HealthCheckId;
@@ -189,6 +190,16 @@ export type SystemHealthInput = {
   /** How long Pay taps took to open the Razorpay sheet in the last seven
    *  days (checkout_timings). `null` when the table could not be read. */
   checkoutSpeed?: CheckoutSpeedHealth | null;
+  /** Therapist changes in the last 14 days with no reassignment-log row
+   *  (therapistChangeAudit.ts). `null` when it could not be read. */
+  therapistChanges?: TherapistChangeHealth | null;
+};
+
+export type TherapistChangeHealth = {
+  /** Sessions whose therapist changed with no log row beside the change. */
+  unloggedCount: number;
+  /** Session codes (or ids) of the first few, so the owner can find them. */
+  examples: string[];
 };
 
 export type CheckoutSpeedHealth = {
@@ -1077,6 +1088,48 @@ function activityLogCheck(health: ActivityLogHealth | null): HealthCheck {
   };
 }
 
+function therapistChangesCheck(health: TherapistChangeHealth | null): HealthCheck {
+  const base = {
+    id: "therapist_changes" as const,
+    label: "Therapist changes recorded",
+    icon: "fa-user-clock",
+    what: "Whether every change of therapist on a session in the last 14 days has a line in the session's history (who moved it, from whom, to whom, when).",
+    example:
+      "A session's therapist is changed by a route that skips the history. The session now names somebody else, but nothing says who did it or why - so a patient who asks 'why was my therapist changed?' cannot be answered. This counts those.",
+  };
+  if (!health) {
+    return {
+      ...base,
+      status: "unknown",
+      headline: "Cannot be checked right now - the session history could not be read.",
+      fix: ["Reload this page. If it persists, tell your developer: the latest database update may not have been applied to this project."],
+      count: 0,
+      evidence: [],
+    };
+  }
+  if (health.unloggedCount === 0) {
+    return {
+      ...base,
+      status: "healthy",
+      headline: "Every therapist change in the last 14 days is in the session history.",
+      fix: [],
+      count: 0,
+      evidence: [],
+    };
+  }
+  return {
+    ...base,
+    status: "attention",
+    headline: `${plural(health.unloggedCount, "session", "sessions")} changed therapist in the last 14 days with no history line.`,
+    fix: [
+      "Open each session below and check who it is with now. Add a note on the session saying who changed it and why.",
+      "Tell your developer: a change was made outside the assign screens, which always write the history.",
+    ],
+    count: health.unloggedCount,
+    evidence: health.examples.length ? [`Sessions: ${health.examples.join(", ")}`] : [],
+  };
+}
+
 function seconds(ms: number): string {
   return `${(ms / 1000).toFixed(1)}s`;
 }
@@ -1478,6 +1531,7 @@ export function buildSystemHealth(input: SystemHealthInput): HealthCheck[] {
     patientFilesCheck(input.storage ?? null),
     activityLogCheck(input.activityLog ?? null),
     checkoutSpeedCheck(input.checkoutSpeed ?? null),
+    therapistChangesCheck(input.therapistChanges ?? null),
   ];
 }
 

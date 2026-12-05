@@ -274,6 +274,7 @@ import { readStorageReconciliation } from "@/lib/storageReconciliation";
 import { countAwaitingFirstBooking } from "@/lib/unscheduledPurchases";
 import { readUnassignedRescueHours } from "@/lib/rescueHoursServer";
 import { readForgivenPaise } from "@/lib/payLaterForgivenServer";
+import { readTherapistAssignFlags } from "@/lib/therapistAssignFlagsServer";
 import { referralIsAssignable, referralNotAssignableMessage } from "@/lib/referralAssignable";
 import {
   readHomeVisitAreaCommitments,
@@ -2024,6 +2025,10 @@ export default async function AdminDashboardPage({
   // Paise forgiven on pay-later sessions that closed under a rupee short, in
   // their own read (the column is the newest on the table).
   const forgivenPaiseById = await readForgivenPaise(admin);
+  // Who is on each session and why (auto-assigned, asked-for-someone-else,
+  // therapist can no longer take it), and the history-completeness health
+  // check -- one isolated read, newer columns (therapistAssignFlagsServer.ts).
+  const { flags: assignFlagsById, health: therapistChangeHealth } = await readTherapistAssignFlags(admin, nowTimestamp());
   const appointmentsWithSessionCode = mergeMeetLinks(
     mergeSessionCodes(
       appointments ?? [],
@@ -2088,7 +2093,17 @@ export default async function AdminDashboardPage({
       : withRefund;
     // Paise forgiven when this pay-later session closed under a rupee short.
     const forgiven = forgivenPaiseById.get(a.id);
-    return forgiven ? { ...withDiscount, pay_later_forgiven_paise: forgiven } : withDiscount;
+    const withForgiven = forgiven ? { ...withDiscount, pay_later_forgiven_paise: forgiven } : withDiscount;
+    const assign = assignFlagsById.get(a.id);
+    return assign
+      ? {
+          ...withForgiven,
+          assigned_automatically: assign.assignedAutomatically,
+          different_therapist_requested_at: assign.differentTherapistRequestedAt,
+          affected_since: assign.affectedSince,
+          new_time_requested_at: assign.newTimeRequestedAt,
+        }
+      : withForgiven;
   });
 
   const settlementsForMoneyIn = await settlementsForMoneyInRead;
@@ -6016,6 +6031,7 @@ export default async function AdminDashboardPage({
   // sidebar badge, and the red line Today carries. Three copies of this
   // would be three answers to "is the clinic healthy".
   const systemHealthChecks = buildSystemHealth({
+    therapistChanges: therapistChangeHealth,
     webhookSecretConfigured: !!process.env.RAZORPAY_WEBHOOK_SECRET,
     google: googleConnection,
     syncIssues: googleMeetSyncIssues,

@@ -280,6 +280,43 @@ begin
     raise exception 'CHECK 16 failed: an assign-only claim changed the duration';
   end if;
 
+  -- ---- 17. the claim writes its own history, in the same transaction ---
+  -- (QA Therapist Assign L1). A claim that changes the therapist leaves exactly
+  -- one reassignment-log row naming who, from whom, to whom and where it came
+  -- from, and the session remembers the source for the "Assigned automatically"
+  -- marker.
+  delete from appointment_reassignment_log where appointment_id = v_appt_3;
+  update appointments set therapist_id = null, status = 'requested' where id = v_appt_3;
+  v_res := claim_therapist_slot(v_appt_3, v_therapist_b, null, true, 0, false, null, null, null, null, null, null, 'auto');
+  if not (v_res->>'ok')::boolean then
+    raise exception 'CHECK 17 failed: an automatic claim was refused (%)', v_res;
+  end if;
+  if (select count(*) from appointment_reassignment_log where appointment_id = v_appt_3) <> 1 then
+    raise exception 'CHECK 17 failed: the claim did not leave exactly one log row';
+  end if;
+  if not exists (
+    select 1 from appointment_reassignment_log
+    where appointment_id = v_appt_3 and new_therapist_id = v_therapist_b
+      and old_therapist_id is null and source = 'auto' and changed_by is null
+  ) then
+    raise exception 'CHECK 17 failed: the log row does not say who, from whom, to whom and from where';
+  end if;
+  if (select last_assignment_source from appointments where id = v_appt_3) is distinct from 'auto' then
+    raise exception 'CHECK 17 failed: the session did not remember that it was assigned automatically';
+  end if;
+
+  -- ---- 18. a repeated identical claim is a no-op: no second log row ----
+  v_res := claim_therapist_slot(v_appt_3, v_therapist_b, v_therapist_b, false, 0, false, null, null, null, null, null, null, 'auto');
+  if (select count(*) from appointment_reassignment_log where appointment_id = v_appt_3) <> 1 then
+    raise exception 'CHECK 18 failed: a repeated claim wrote a second log row (%)', v_res;
+  end if;
+
+  -- ---- 19. the log's guard: a refused claim leaves no row --------------
+  if (select count(*) from appointment_reassignment_log where appointment_id = v_appt_1
+        and new_therapist_id = v_therapist_b) <> 0 then
+    raise exception 'CHECK 19 failed: a log row names a therapist who never got the session';
+  end if;
+
   raise notice 'All claim_therapist_slot checks passed.';
 end $$;
 

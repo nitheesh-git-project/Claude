@@ -112,6 +112,13 @@ export type PatientScreen =
   | "health-profile"
   | "profile";
 
+type RescheduleFacts = {
+  count: number;
+  approval: string | null;
+  newTimeRequestedAt: string | null;
+  differentTherapistRequestedAt: string | null;
+};
+
 export async function loadPatientDashboard(screen: PatientScreen = "overview") {
   const needHub = screen === "book" || screen === "chat";
   const needReceipts = screen === "receipts";
@@ -214,21 +221,23 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
       try {
         const { data, error } = await supabase
           .from("appointments")
-          .select("id, patient_reschedule_count, pay_later_approval")
+          .select("id, patient_reschedule_count, pay_later_approval, new_time_requested_at, therapist_change_requested_at")
           .eq("patient_id", user.id)
           .in("status", ["requested", "confirmed"]);
-        if (error) return new Map<string, { count: number; approval: string | null }>();
+        if (error) return new Map<string, RescheduleFacts>();
         return new Map(
           (data ?? []).map((r) => [
             r.id as string,
             {
               count: (r.patient_reschedule_count as number | null) ?? 0,
               approval: (r.pay_later_approval as string | null) ?? null,
+              newTimeRequestedAt: (r.new_time_requested_at as string | null) ?? null,
+              differentTherapistRequestedAt: (r.therapist_change_requested_at as string | null) ?? null,
             },
           ])
         );
       } catch {
-        return new Map<string, { count: number; approval: string | null }>();
+        return new Map<string, RescheduleFacts>();
       }
     })()
   );
@@ -604,6 +613,10 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
       // A pay-later booking still waiting for the clinic's approval, so the
       // feed and the card can say that rather than "waiting for a therapist".
       pay_later_approval: rescheduleCountById.get(a.id)?.approval ?? null,
+      // The clinic asked the patient to pick a new time (the therapist on it
+      // can no longer take it), and whether the patient asked for another one.
+      new_time_requested_at: rescheduleCountById.get(a.id)?.newTimeRequestedAt ?? null,
+      therapist_change_requested_at: rescheduleCountById.get(a.id)?.differentTherapistRequestedAt ?? null,
       home_visit_time_request: timeRequestById.get(a.id) ?? null,
     };
     return discount

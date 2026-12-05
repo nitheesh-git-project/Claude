@@ -73,6 +73,7 @@ export const ACTION_DOMAIN: Record<string, ActionDomain> = {
   // sessions
   "session.create": "sessions",
   "session.assign": "sessions",
+  "session.ask_new_time": "sessions",
   "session.update": "sessions",
   "session.cancel": "sessions",
   "session.reopen": "sessions",

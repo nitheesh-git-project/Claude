@@ -30,11 +30,27 @@ export type ClaimSlotOutcome =
       previousTherapistId: string | null;
       previousStatus: string | null;
       previousSlotTime: string | null;
+      /** False when nothing was written: the therapist was already on the
+       *  session and nothing else moved (a double-clicked Assign). Callers
+       *  skip the invite, the email and the notices on false. */
+      changed: boolean;
+      /** True when the person on the session is different from before. */
+      therapistChanged: boolean;
     }
   | {
       ok: false;
-      reason: "conflict" | "reassigned" | "no_appointment" | "no_therapist" | "bad_request" | "unavailable";
+      reason:
+        | "conflict"
+        | "reassigned"
+        | "moved"
+        | "not_open"
+        | "no_appointment"
+        | "no_therapist"
+        | "bad_request"
+        | "unavailable";
       currentTherapistId?: string | null;
+      /** For `not_open`: the status that closed it. */
+      status?: string | null;
     };
 
 export type ClaimSlotInput = {
@@ -66,6 +82,17 @@ export type ClaimSlotInput = {
   newSlotTime?: string | null;
   newDurationMinutes?: number | null;
   newCategoryId?: string | null;
+  /**
+   * The time the roster was checked for. If the session has been moved since
+   * (a patient rescheduling while an admin had the drawer open) the claim is
+   * refused with `moved`, never written onto a time nobody checked.
+   */
+  expectedSlotTime?: string | null;
+  /** Who made the change, written to the reassignment log in the same
+   *  transaction. Null for the automatic assigner. */
+  changedBy?: string | null;
+  /** Where the change came from, for the log. */
+  source?: "admin" | "auto" | "programme" | "patient";
 };
 
 export async function claimTherapistSlot(
@@ -83,6 +110,9 @@ export async function claimTherapistSlot(
     p_new_slot_time: input.newSlotTime ?? null,
     p_new_duration_minutes: input.newDurationMinutes ?? null,
     p_new_category_id: input.newCategoryId ?? null,
+    p_expected_slot_time: input.expectedSlotTime ?? null,
+    p_changed_by: input.changedBy ?? null,
+    p_source: input.source ?? "admin",
   });
 
   if (error) {
@@ -98,6 +128,9 @@ export async function claimTherapistSlot(
     ok?: boolean;
     reason?: string;
     current_therapist_id?: string | null;
+    status?: string | null;
+    changed?: boolean;
+    therapist_changed?: boolean;
     previous_therapist_id?: string | null;
     previous_status?: string | null;
     previous_slot_time?: string | null;
@@ -111,6 +144,8 @@ export async function claimTherapistSlot(
       previousTherapistId: result.previous_therapist_id ?? null,
       previousStatus: result.previous_status ?? null,
       previousSlotTime: result.previous_slot_time ?? null,
+      changed: result.changed !== false,
+      therapistChanged: result.therapist_changed === true,
     };
   }
 
@@ -118,11 +153,18 @@ export async function claimTherapistSlot(
   if (
     reason === "conflict" ||
     reason === "reassigned" ||
+    reason === "moved" ||
+    reason === "not_open" ||
     reason === "no_appointment" ||
     reason === "no_therapist" ||
     reason === "bad_request"
   ) {
-    return { ok: false, reason, currentTherapistId: result.current_therapist_id ?? null };
+    return {
+      ok: false,
+      reason,
+      currentTherapistId: result.current_therapist_id ?? null,
+      status: result.status ?? null,
+    };
   }
   return { ok: false, reason: "unavailable" };
 }
@@ -148,6 +190,20 @@ export function describeClaimFailure(
         status: 409,
         error:
           "Someone else changed who is on this session a moment ago. Refresh to see who has it before reassigning.",
+      };
+    case "moved":
+      return {
+        status: 409,
+        error:
+          "This session was moved to a different time a moment ago, so that therapist was not checked for it. Refresh and assign again.",
+      };
+    case "not_open":
+      return {
+        status: 409,
+        error:
+          outcome.status === "completed"
+            ? "This session is already completed and keeps the therapist who ran it."
+            : "This session is cancelled and can't be assigned.",
       };
     case "no_appointment":
       return { status: 404, error: "That session no longer exists." };

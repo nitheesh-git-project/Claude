@@ -7,6 +7,9 @@ import { recordAdminActivity } from "@/lib/adminActivityLog";
 import { parseJsonBody } from "@/lib/parseJsonBody";
 import { isUuid } from "@/lib/uuid";
 import { serverError } from "@/lib/apiError";
+import { noteAvailabilityChanged } from "@/lib/affectedSessions";
+import { serverNowMs } from "@/lib/debugClock";
+import { affectedSummary } from "@/lib/affectedSessionsRules";
 
 export async function POST(request: NextRequest) {
   const adminUser = await requireAdminScope("people");
@@ -71,9 +74,12 @@ export async function POST(request: NextRequest) {
     details: { role: "therapist", active, sessionsRevoked },
   });
 
+  const affected = await noteAvailabilityChanged(admin, therapistId, serverNowMs(request));
   return NextResponse.json({
     success: true,
     active,
+    affectedCount: affected.affected.length,
+    affectedSummary: affectedSummary(affected.affected.length),
     ...(sessionsRevoked ? {} : { warning: SESSION_REVOKE_WARNING }),
   });
 }

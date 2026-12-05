@@ -122,6 +122,8 @@ async function runConfirmation(
         therapistId: picked.therapistId,
         expectUnassigned: true,
         bufferMinutes: settings.travelBufferMinutes,
+        // Nobody made this change: the log says the machine did.
+        source: "auto",
       });
       if (claim.ok) {
         assignedTherapistId = picked.therapistId;

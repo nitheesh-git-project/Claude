@@ -453,6 +453,17 @@ export default function AdminFeatureControlTab({
       />
 
       <NumberSetting
+        settingKey="affected_session_notice_hours"
+        title="Therapist unavailable: tell the patient after"
+        help="When a therapist goes on leave, is suspended, or loses the hours a booked session sits in, that session stays with them as booked and shows in Sessions under the Therapist can't take it filter. If nobody has given it to another therapist, or asked the patient to pick a new time, within this many hours, the patient is emailed and offered a new time or a full refund. Neither counts against them."
+        unit="hours"
+        label="Hours an affected session may wait before the patient is told"
+        min={1}
+        max={720}
+        initial={settings.affectedSessionNoticeHours}
+      />
+
+      <NumberSetting
         settingKey="unassigned_rescue_hours"
         title="No physiotherapist yet: refund or new time"
         help="When a booked session still has no physiotherapist with less than this many hours to go, the patient is offered a full refund or a new time on their session card. Neither counts against them: the refund window and the one-move limit do not apply, because the clinic missed its side. Both choices email the patient and the clinic. Once the time passes with nobody assigned, the session moves out of Sessions with no therapist into Missed: no therapist was assigned."

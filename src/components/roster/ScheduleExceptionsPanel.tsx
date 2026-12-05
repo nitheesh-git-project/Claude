@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "@/lib/useRouter";
+import { useToast } from "@/lib/toast";
 import { EmptyState, StatusPill } from "@/components/dashboard/SurfaceCard";
 import {
   DAY_END_HOUR,
@@ -64,6 +65,7 @@ export default function ScheduleExceptionsPanel({
 }) {
   const self = voice === "self";
   const router = useRouter();
+  const { show } = useToast();
   const [adding, setAdding] = useState(false);
   const [date, setDate] = useState(todayKey);
   const [mode, setMode] = useState<"unavailable" | "custom_hours">("unavailable");
@@ -96,6 +98,8 @@ export default function ScheduleExceptionsPanel({
       }
       setAdding(false);
       setNote("");
+      const done = (await res.json().catch(() => ({}))) as { affectedSummary?: string };
+      if (done.affectedSummary) show(done.affectedSummary, "info");
       router.refresh();
     } catch {
       setError("Couldn't reach the server. Nothing was changed.");

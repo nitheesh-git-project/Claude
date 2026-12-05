@@ -151,6 +151,11 @@ export const SETTING_MESSAGES: Record<string, SettingMessage> = {
     describe: (v) =>
       `Patients can now book or move a session up to ${plural(v, "day", "days")} ahead.`,
   },
+  affected_session_notice_hours: {
+    kind: "number",
+    describe: (v) =>
+      `A session whose therapist can no longer take it now tells the patient, and offers a new time or a refund, if it is still unresolved ${plural(v, "hour", "hours")} after it was noticed.`,
+  },
   unassigned_rescue_hours: {
     kind: "number",
     describe: (v) =>
