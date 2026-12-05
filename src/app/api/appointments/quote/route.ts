@@ -131,7 +131,7 @@ export async function POST(request: NextRequest) {
   }
 
   const admin = createAdminClient();
-  const { pricing } = await pricingForRequest(admin, request, { patientId: user?.id ?? null });
+  const { pricing, country } = await pricingForRequest(admin, request, { patientId: user?.id ?? null });
 
   // Built by the same function `/api/appointments/create` uses to hand back
   // the quote for the booking it just made, so the two cannot disagree.
@@ -142,6 +142,7 @@ export async function POST(request: NextRequest) {
       hasProgramme,
       promoCode: typeof body.promoCode === "string" ? body.promoCode : null,
       pricing,
+      country,
     })
   );
 }

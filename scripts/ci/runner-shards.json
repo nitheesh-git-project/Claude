@@ -169,7 +169,12 @@
       "razorpay-refund-webhook.spec.ts": 35,
       "admin-find-and-money.spec.ts": 90,
       "debug-test-accounts.spec.ts": 60,
-      "dashboard-home-shortcuts.spec.ts": 110
+      "dashboard-home-shortcuts.spec.ts": 110,
+      "payment-qa-orders.spec.ts": 100,
+      "payment-qa-watch.spec.ts": 100,
+      "payment-qa-webhook.spec.ts": 60,
+      "payment-qa-security.spec.ts": 70,
+      "payment-qa-cancellation.spec.ts": 100
     }
   }
 }

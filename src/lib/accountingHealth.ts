@@ -2,6 +2,7 @@ import type { createAdminClient } from "@/lib/supabase/admin";
 import { readAllRows, readAllRowsByIds } from "@/lib/supabase/readAllRows";
 import { pricingFindings, type PricedBookingRow, type PricingMismatch } from "@/lib/pricingHealth";
 import { countryFromStoredPhone } from "@/lib/accountCountry";
+import { findSurplusCaptures, type DuplicatePayment } from "@/lib/duplicatePayments";
 
 type AdminClient = ReturnType<typeof createAdminClient>;
 
@@ -34,6 +35,8 @@ export type UnmatchedPayment = {
   capturedAt: string | null;
 };
 
+export type { DuplicatePayment };
+
 export type SessionWithoutBacking = {
   id: string;
   sessionCode: string | null;
@@ -46,6 +49,9 @@ export type AccountingHealth = {
   available: boolean;
   balanceMismatches: BalanceMismatch[];
   unmatchedPayments: UnmatchedPayment[];
+  /** Captured payments the gateway reported that nothing recorded: a second
+   *  payment on an order already paid (duplicatePayments.ts). Money to refund. */
+  duplicatePayments: DuplicatePayment[];
   sessionsWithoutBacking: SessionWithoutBacking[];
   /** Bookings priced abroad whose charge does not follow from their own
    *  Indian price and markup, or whose patient's account is Indian
@@ -59,6 +65,7 @@ export const EMPTY_ACCOUNTING_HEALTH: AccountingHealth = {
   available: false,
   balanceMismatches: [],
   unmatchedPayments: [],
+  duplicatePayments: [],
   sessionsWithoutBacking: [],
   pricingMismatches: [],
   entitlementCount: 0,
@@ -71,18 +78,20 @@ export const EMPTY_ACCOUNTING_HEALTH: AccountingHealth = {
 const ROW_LIMIT = 50;
 
 export async function loadAccountingHealth(admin: AdminClient): Promise<AccountingHealth> {
-  const [mismatches, unmatched, unbacked, count, pricing] = await Promise.all([
+  const [mismatches, unmatched, unbacked, count, pricing, duplicates] = await Promise.all([
     readBalanceMismatches(admin),
     readUnmatchedPayments(admin),
     readSessionsWithoutBacking(admin),
     readEntitlementCount(admin),
     readPricingMismatches(admin),
+    readDuplicatePayments(admin),
   ]);
 
   return {
     available: mismatches !== null && count !== null,
     balanceMismatches: mismatches ?? [],
     unmatchedPayments: unmatched ?? [],
+    duplicatePayments: duplicates ?? [],
     sessionsWithoutBacking: unbacked ?? [],
     pricingMismatches: pricing ?? [],
     entitlementCount: count ?? 0,
@@ -156,6 +165,70 @@ async function readUnmatchedPayments(admin: AdminClient): Promise<UnmatchedPayme
         amountPaise: p.amount_paise ?? 0,
         capturedAt: p.captured_at,
       }));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Payments the gateway captured that the app never recorded -- the second
+ * payment on an order that was already paid (see duplicatePayments.ts for why
+ * the order-keyed capture cannot record it). Read from the webhook events,
+ * which are kept for ever, over the most recent two hundred captures: a
+ * duplicate older than that is long since a refund conversation, and a page
+ * load must stay bounded. Null when it could not be read.
+ */
+async function readDuplicatePayments(admin: AdminClient): Promise<DuplicatePayment[] | null> {
+  try {
+    const { data: events, error } = await admin
+      .from("payment_webhook_events")
+      .select("razorpay_payment_id, razorpay_order_id, received_at, amount:payload->payload->payment->entity->>amount")
+      .eq("event_type", "payment.captured")
+      // Only an event that was applied or deliberately set aside: one still
+      // waiting on a retry has no payments row yet for a reason that is not
+      // a second payment.
+      .not("processed_at", "is", null)
+      .is("processing_error", null)
+      .not("razorpay_payment_id", "is", null)
+      .order("received_at", { ascending: false })
+      .limit(200);
+    if (error) return null;
+    const rows = (events ?? []) as unknown as {
+      razorpay_payment_id: string | null;
+      razorpay_order_id: string | null;
+      received_at: string;
+      amount: string | number | null;
+    }[];
+    const ids = [...new Set(rows.map((r) => r.razorpay_payment_id).filter((id): id is string => !!id))];
+    if (ids.length === 0) return [];
+
+    const [recorded, refunds] = await Promise.all([
+      readAllRowsByIds<{ razorpay_payment_id: string }>(ids, (chunk) =>
+        admin.from("payments").select("razorpay_payment_id").in("razorpay_payment_id", chunk).order("razorpay_payment_id", { ascending: true })
+      ),
+      readAllRowsByIds<{ razorpay_payment_id: string; amount_paise: number; status: string; razorpay_refund_id: string }>(ids, (chunk) =>
+        admin
+          .from("razorpay_refunds")
+          .select("razorpay_refund_id, razorpay_payment_id, amount_paise, status")
+          .in("razorpay_payment_id", chunk)
+          .order("razorpay_refund_id", { ascending: true })
+      ),
+    ]);
+    if (recorded.error) return null;
+    const recordedIds = new Set(recorded.rows.map((r) => r.razorpay_payment_id));
+    // A refund mirror that cannot be read leaves the finding standing: a
+    // person looks at the payment rather than being told it is resolved.
+    const refundRows = refunds.error ? [] : refunds.rows;
+    return findSurplusCaptures(
+      rows.map((r) => ({
+        paymentId: r.razorpay_payment_id,
+        orderId: r.razorpay_order_id,
+        amountPaise: r.amount === null || r.amount === undefined || Number.isNaN(Number(r.amount)) ? null : Number(r.amount),
+        receivedAt: r.received_at,
+      })),
+      recordedIds,
+      refundRows.map((r) => ({ paymentId: r.razorpay_payment_id, amountPaise: r.amount_paise, status: r.status }))
+    ).slice(0, ROW_LIMIT);
   } catch {
     return null;
   }
@@ -244,6 +317,7 @@ export function accountingProblemCount(health: AccountingHealth): number {
   return (
     health.balanceMismatches.length +
     health.unmatchedPayments.length +
+    health.duplicatePayments.length +
     health.sessionsWithoutBacking.length +
     health.pricingMismatches.length
   );

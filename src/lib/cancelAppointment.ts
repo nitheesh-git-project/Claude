@@ -12,6 +12,7 @@ import {
 } from "@/lib/refundAttempt";
 import { decrementUsedCounter } from "@/lib/purchaseCounter";
 import { describeRefundPosition } from "@/lib/refundState";
+import { isInsideRefundWindow } from "@/lib/cancellationWindow";
 import {
   DEFAULT_UNASSIGNED_RESCUE_HOURS,
   normaliseRescueHours,
@@ -141,9 +142,11 @@ export async function cancelAppointmentAndRefund(
   // Missing slot_time shouldn't happen for a real, paid booking, but if it
   // ever does there's no way to judge lateness - don't penalize for a data
   // gap that isn't the patient's fault.
-  const hoursUntilSlot = appointment.slot_time
-    ? (new Date(appointment.slot_time).getTime() - Date.now()) / (1000 * 60 * 60)
-    : null;
+  const slotMs = appointment.slot_time ? new Date(appointment.slot_time).getTime() : null;
+  // The request's clock, not the machine's: the payment screen judged the
+  // window by the simulated clock and this by the real one, so the two
+  // disagreed wherever the debug clock is on (cancellationWindow.ts).
+  const decisionNowMs = nowMs ?? Date.now();
   // Home-visit purchase-backed appointments are late-checked regardless of
   // payment mode: the operational problem ("the therapist's slot is
   // essentially unfillable") is about the slot being claimed, not about
@@ -166,8 +169,7 @@ export async function cancelAppointmentAndRefund(
   const isLateCancellation =
     !clinicMissedIt &&
     (isDirectPayment || isPackagePayment || isHomeVisitPurchaseBacked) &&
-    hoursUntilSlot !== null &&
-    hoursUntilSlot < refundWindowHours;
+    isInsideRefundWindow({ slotMs, refundWindowHours, nowMs: decisionNowMs });
 
   const willRefund = isDirectPayment && !isLateCancellation;
   const willRestorePackageSession = isPackagePayment && !isLateCancellation;

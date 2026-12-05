@@ -1,12 +1,15 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import AdminRefundsTab, { type RefundListRow } from "@/components/admin/AdminRefundsTab";
+import StuckRefundsPanel from "@/components/admin/StuckRefundsPanel";
+import { loadMoneyWatch } from "@/lib/moneyWatchServer";
 
 // Money -> Refunds. Self-fetching like the other single-screen readers;
 // Money scope (the route behind its one button is requireAdminScope("money")).
 // Every refund Razorpay has reported, newest first, with the names and the
 // session codes it touches. An unreadable table says so.
-export default async function RefundsSettings({ canManage }: { canManage: boolean }) {
+export default async function RefundsSettings({ canManage, canEditSettings = false }: { canManage: boolean; canEditSettings?: boolean }) {
   const admin = createAdminClient();
+  const watch = await loadMoneyWatch(admin);
   const { data, error } = await admin
     .from("razorpay_refunds")
     .select(
@@ -46,5 +49,25 @@ export default async function RefundsSettings({ canManage }: { canManage: boolea
     at: r.processed_at ?? r.failed_at ?? r.gateway_created_at ?? r.first_seen_at,
     reviewedAt: r.reviewed_at,
   }));
-  return <AdminRefundsTab rows={list} canManage={canManage} />;
+  return (
+    <div className="space-y-4">
+      {watch.available && (
+        <StuckRefundsPanel
+          rows={watch.stuckRefunds.map((r) => ({
+            id: r.id,
+            purpose: r.purpose,
+            paymentId: r.razorpayPaymentId,
+            amountPaise: r.amountPaise,
+            ageMinutes: r.ageMinutes,
+            overLimit: r.overLimit,
+          }))}
+          limitMinutes={watch.stuckLimitMinutes}
+          balance={watch.balance.short ? { refusals: watch.balance.waiting.length, neededPaise: watch.balance.neededPaise } : null}
+          canManage={canManage}
+          canEditSettings={canEditSettings}
+        />
+      )}
+      <AdminRefundsTab rows={list} canManage={canManage} />
+    </div>
+  );
 }

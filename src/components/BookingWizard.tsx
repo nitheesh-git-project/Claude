@@ -59,6 +59,7 @@ import { categoryServiceOption, defaultCategoryId } from "@/lib/serviceOptions";
 import { specialtyLabel } from "@/lib/therapistSpecialties";
 import { formatRupees } from "@/lib/formatMoney";
 import { usePricing } from "@/components/pricing/PricingProvider";
+import { priceCountryLabel, WRONG_COUNTRY_HREF } from "@/lib/priceCountryLabel";
 import { formatPaiseForCountry, type CountryPricing } from "@/lib/countryPricing";
 import { wizardSlotParts } from "@/lib/resumeCheckout";
 import PasswordInput from "@/components/auth/PasswordInput";
@@ -111,6 +112,8 @@ type CheckoutQuoteResponse = {
    *  figure above is the rupee amount Razorpay takes; this is how they are
    *  printed, so the screen shows what the server charged. */
   pricing?: CountryPricing | null;
+  /** The country that row was chosen for, so the screen can say it. */
+  country?: string;
 };
 
 type SignupOutcome =
@@ -2223,6 +2226,22 @@ export default function BookingWizard({
               between an expression and the text after it, which is how this
               rendered as "within 24hours of the slot" on the one screen where
               a number and a unit have to read as a number and a unit. */}
+          {quote && quote.settlement !== "free" && (
+            // QA Payment K7/K8: which country and currency this price was
+            // made for. A signed-in patient is priced by their account's
+            // country (their phone's calling code), not their IP, so a
+            // traveller is charged the home price on purpose -- the label says
+            // so, and the link is the way out for an account that is wrong.
+            <p data-testid="price-country-label" className="text-sm text-slate-600">
+              <span className="font-semibold">
+                {priceCountryLabel(quote.country, quote.pricing?.currency).text}
+              </span>
+              {" · "}
+              <Link href={WRONG_COUNTRY_HREF} className="font-semibold text-teal-700 underline underline-offset-2">
+                Wrong country?
+              </Link>
+            </p>
+          )}
           <p className="text-sm text-slate-600">
             <i className="fa-solid fa-circle-info text-teal-600 mr-1"></i>
             {quote?.settlement === "free"

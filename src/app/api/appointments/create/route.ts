@@ -455,9 +455,9 @@ export async function POST(request: NextRequest) {
   // The visitor's country, from the request -- both the quote and the order
   // below price with it, so they cannot disagree.
   const needsPricing = body.withQuote === true || Boolean(body.startPayment);
-  const { pricing } = needsPricing
+  const { pricing, country } = needsPricing
     ? await pricingForRequest(admin, request, { patientId: user.id })
-    : { pricing: null };
+    : { pricing: null, country: "IN" };
   let quote = null;
   if (body.withQuote === true) {
     try {
@@ -473,6 +473,7 @@ export async function POST(request: NextRequest) {
         hasProgramme: false,
         promoCode: typeof body.quotePromoCode === "string" ? body.quotePromoCode : null,
         pricing,
+        country,
       });
     } catch (err) {
       console.error("Quote after booking create failed", created.id, err);

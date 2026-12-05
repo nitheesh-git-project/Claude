@@ -22,6 +22,10 @@ import {
   MIN_PAY_LATER_AGED_AFTER_DAYS,
   MAX_PAY_LATER_AGED_AFTER_DAYS,
 } from "@/lib/patientBalances";
+import {
+  MIN_STUCK_REFUND_ALERT_MINUTES,
+  MAX_STUCK_REFUND_ALERT_MINUTES,
+} from "@/lib/moneyWatch";
 import { EMAIL_RE, MAX_DEV_REACHOUT_EMAIL_LENGTH } from "@/lib/devReachout";
 import { parseJsonBody } from "@/lib/parseJsonBody";
 import { SOCIAL_LINK_COLUMNS, normaliseSocialUrl, socialLinkForColumn } from "@/lib/socialLinks";
@@ -53,6 +57,8 @@ const ALLOWED_COLUMNS = new Set([
   // decision, on by default). Its control sits beside the master switch.
   "pay_later_approval_required",
   "pay_later_aged_after_days",
+  // How long a refund may sit unanswered before Money alerts (QA Payment K4).
+  "stuck_refund_alert_minutes",
   "pay_later_max_owed_paise",
   // Whether that ageing warning runs at all. A switch rather than a zero in
   // the number above, because zero there reads as "chase everything" to one
@@ -307,6 +313,24 @@ export async function POST(request: NextRequest) {
   // non-negative-integer branch below: zero is legitimate for every key there
   // and is exactly what must not be accepted here -- see the constants' own
   // comment for why a zero threshold is ambiguous rather than merely small.
+  // Same shape as the check above and for the same reason: there is no zero
+  // (it would read as "alert on every refund" or "never alert" depending on
+  // who typed it), and the ceiling is a week so a typo cannot switch it off.
+  if (key === "stuck_refund_alert_minutes") {
+    if (
+      typeof value !== "number" ||
+      !Number.isInteger(value) ||
+      value < MIN_STUCK_REFUND_ALERT_MINUTES ||
+      value > MAX_STUCK_REFUND_ALERT_MINUTES
+    ) {
+      return NextResponse.json(
+        {
+          error: `Enter a whole number of minutes between ${MIN_STUCK_REFUND_ALERT_MINUTES} and ${MAX_STUCK_REFUND_ALERT_MINUTES}.`,
+        },
+        { status: 400 }
+      );
+    }
+  }
   if (key === "pay_later_aged_after_days") {
     if (
       typeof value !== "number" ||

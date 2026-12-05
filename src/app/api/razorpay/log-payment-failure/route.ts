@@ -30,8 +30,10 @@ export async function POST(request: NextRequest) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
+  // 401, not 403: nobody is signed in, which is a different answer from "you
+  // may not" (a client that sees 401 knows to sign in again).
   if (!user) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: "Not signed in" }, { status: 401 });
   }
 
   // `approved` / `active` are enforced in two places, and both have to

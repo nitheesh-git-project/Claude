@@ -306,7 +306,13 @@ export async function mintAppointmentOrder({
     };
   }
 
-  const { error: updateError } = await admin
+  // Compare-and-set on the order id this request read at the start. Two Pay
+  // taps in the same instant both read "no order", both create one at the
+  // gateway, and the second write used to win silently -- leaving the first
+  // order live at Razorpay with nothing pointing at it, so a patient who
+  // completed the sheet for it paid and was never confirmed (QA Payment C5).
+  // The loser of the swap hands back the winner's order instead.
+  let swap = admin
     .from("appointments")
     .update({
       razorpay_order_id: order.id,
@@ -319,6 +325,36 @@ export async function mintAppointmentOrder({
       ...(discount.source ? { discount_source: discount.source } : {}),
     })
     .eq("id", appointmentId);
+  swap = appointment.razorpay_order_id
+    ? swap.eq("razorpay_order_id", appointment.razorpay_order_id)
+    : swap.is("razorpay_order_id", null);
+  const { data: swapped, error: updateError } = await swap.select("id");
+
+  if (!updateError && (swapped ?? []).length === 0) {
+    // Another request put its order on this booking first. Use that one, if
+    // it is for the same money; otherwise ask the patient to try again --
+    // never hand out an order the booking no longer points at.
+    const { data: current } = await admin
+      .from("appointments")
+      .select("razorpay_order_id")
+      .eq("id", appointmentId)
+      .maybeSingle();
+    const winnerId = current?.razorpay_order_id ?? null;
+    if (winnerId && winnerId !== order.id) {
+      try {
+        const winner = await razorpay.orders.fetch(winnerId);
+        if (Number(winner.amount) === amountPaise + travelFeePaise && winner.status !== "paid") {
+          return { status: 200, body: { orderId: winner.id, amount: Number(winner.amount), currency: winner.currency } };
+        }
+      } catch (err) {
+        console.error("Failed to read the order that won a checkout race", winnerId, err);
+      }
+    }
+    return {
+      status: 409,
+      body: { error: "Your payment is already being set up. Wait a moment, then try again." },
+    };
+  }
 
   if (updateError) {
     // If this doesn't save, /api/razorpay/verify's order-id match check

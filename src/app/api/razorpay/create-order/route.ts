@@ -74,7 +74,7 @@ export async function POST(request: NextRequest) {
     supabase
       .from("appointments")
       .select(
-        "id, patient_id, payment_status, payment_terms, category_id, razorpay_order_id, therapist_id, status, slot_time, duration_minutes, timezone, visit_mode, travel_fee_paise"
+        "id, patient_id, payment_status, payment_terms, category_id, razorpay_order_id, therapist_id, status, no_show, package_purchase_id, home_visit_purchase_id, slot_time, duration_minutes, timezone, visit_mode, travel_fee_paise"
       )
       .eq("id", appointmentId)
       .eq("patient_id", user.id)
@@ -123,7 +123,13 @@ export async function POST(request: NextRequest) {
   const view = patientPaymentView(
     {
       status: appointment.status,
-      no_show: null,
+      // The whole row, not a guess at it: a delivered session the patient
+      // did not attend is the clinic's call, and one paid on a programme is
+      // paid on the purchase. Both are refused here exactly as the card
+      // stops offering Pay (QA Payment A6).
+      no_show: appointment.no_show,
+      package_purchase_id: appointment.package_purchase_id,
+      home_visit_purchase_id: appointment.home_visit_purchase_id,
       therapist_id: appointment.therapist_id,
       slot_time: appointment.slot_time,
       payment_status: appointment.payment_status,

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { describeCancellationWindow } from "./cancellationWindow";
+import { describeCancellationWindow, isInsideRefundWindow } from "./cancellationWindow";
 
 const HOUR = 3_600_000;
 const NOW = new Date("2026-09-22T09:00:00+05:30").getTime();
@@ -90,5 +90,40 @@ describe("describeCancellationWindow", () => {
     if (w.kind !== "deadline") throw new Error("unreachable");
     expect(w.deadlineMs).toBe(slotMs);
     expect(w.hours).toBe(0);
+  });
+});
+
+describe("isInsideRefundWindow (the rule the cancel route and the screen share)", () => {
+  const H = 3_600_000;
+  const NOW_MS = Date.UTC(2026, 11, 5, 10, 0, 0);
+
+  it("is not inside at exactly the window: that is the last moment a refund is owed", () => {
+    expect(isInsideRefundWindow({ slotMs: NOW_MS + 24 * H, refundWindowHours: 24, nowMs: NOW_MS })).toBe(false);
+  });
+
+  it("is inside one millisecond under it, and outside one millisecond over", () => {
+    expect(isInsideRefundWindow({ slotMs: NOW_MS + 24 * H - 1, refundWindowHours: 24, nowMs: NOW_MS })).toBe(true);
+    expect(isInsideRefundWindow({ slotMs: NOW_MS + 24 * H + 1, refundWindowHours: 24, nowMs: NOW_MS })).toBe(false);
+  });
+
+  it("agrees with the payment screen on every side of the boundary", () => {
+    for (const offset of [-H, -60_000, -1, 0, 1, 60_000, H]) {
+      const slotMs = NOW_MS + 24 * H + offset;
+      const inside = isInsideRefundWindow({ slotMs, refundWindowHours: 24, nowMs: NOW_MS });
+      const shown = describeCancellationWindow({ slotMs, refundWindowHours: 24, nowMs: NOW_MS });
+      expect(shown.kind === "already_inside", `offset ${offset}`).toBe(inside);
+    }
+  });
+
+  it("uses the clinic's own window, fractions of an hour included", () => {
+    expect(isInsideRefundWindow({ slotMs: NOW_MS + 90 * 60_000 - 1, refundWindowHours: 1.5, nowMs: NOW_MS })).toBe(true);
+    expect(isInsideRefundWindow({ slotMs: NOW_MS + 90 * 60_000, refundWindowHours: 1.5, nowMs: NOW_MS })).toBe(false);
+  });
+
+  it("never judges a booking with no slot, or a nonsense window", () => {
+    expect(isInsideRefundWindow({ slotMs: null, refundWindowHours: 24, nowMs: NOW_MS })).toBe(false);
+    expect(isInsideRefundWindow({ slotMs: Number.NaN, refundWindowHours: 24, nowMs: NOW_MS })).toBe(false);
+    expect(isInsideRefundWindow({ slotMs: NOW_MS + H, refundWindowHours: Number.NaN, nowMs: NOW_MS })).toBe(false);
+    expect(isInsideRefundWindow({ slotMs: NOW_MS + H, refundWindowHours: -5, nowMs: NOW_MS })).toBe(false);
   });
 });

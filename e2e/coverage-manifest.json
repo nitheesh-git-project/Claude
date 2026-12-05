@@ -2230,6 +2230,81 @@
       ],
       "integration": "local",
       "destructive": false
+    },
+    "payment-qa-orders.spec.ts": {
+      "runner": "admin",
+      "levels": [
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/payments.md"
+      ],
+      "integration": "mocked",
+      "destructive": false
+    },
+    "payment-qa-watch.spec.ts": {
+      "runner": "admin",
+      "levels": [
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/payments.md"
+      ],
+      "integration": "mocked",
+      "destructive": false
+    },
+    "payment-qa-webhook.spec.ts": {
+      "runner": "integrity",
+      "levels": [
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/payments.md"
+      ],
+      "integration": "mocked",
+      "destructive": false
+    },
+    "payment-qa-security.spec.ts": {
+      "runner": "integrity",
+      "levels": [
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/payments.md"
+      ],
+      "integration": "mocked",
+      "destructive": false
+    },
+    "payment-qa-cancellation.spec.ts": {
+      "runner": "hospital",
+      "levels": [
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/payments.md"
+      ],
+      "integration": "mocked",
+      "destructive": false
     }
   },
   "flows": [
@@ -5803,6 +5878,124 @@
       ],
       "rules": [
         "docs/rules/dashboards.md"
+      ]
+    },
+    {
+      "id": "payment.qa-orders-and-captures",
+      "runner": "therapist",
+      "title": "The order is priced by the server, who may open one, and what a bad signature, a cancelled booking, a different amount, a reused payment id or a second payment does (QA Payment A, C, E6)",
+      "required": false,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "payment-qa-orders.spec.ts",
+          "tests": [
+            "PQ-A1",
+            "PQ-A2",
+            "PQ-A3",
+            "PQ-C1",
+            "PQ-C2",
+            "PQ-C3",
+            "PQ-C4",
+            "PQ-C5",
+            "PQ-E1"
+          ],
+          "level": "api"
+        }
+      ],
+      "rules": [
+        "docs/rules/payments.md"
+      ]
+    },
+    {
+      "id": "payment.qa-gateway-watch",
+      "runner": "therapist",
+      "title": "Payments held and never captured, refunds with no answer, refunds refused for balance, and the price naming its country are noticed and can be settled (QA Payment K)",
+      "required": false,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "payment-qa-watch.spec.ts",
+          "tests": [
+            "PQ-K1/K2",
+            "PQ-K3/K4",
+            "PQ-K3",
+            "PQ-K5/K6",
+            "PQ-K7/K8"
+          ],
+          "level": "api"
+        }
+      ],
+      "rules": [
+        "docs/rules/payments.md"
+      ]
+    },
+    {
+      "id": "payment.qa-webhook-rules",
+      "runner": "integrity",
+      "title": "The webhook's raw-byte signature, unknown events, in-flight and retryable deliveries, unmatched captures and the Pay double-tap and verify/webhook races (QA Payment D, C5, C6)",
+      "required": false,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "payment-qa-webhook.spec.ts",
+          "tests": [
+            "PQ-D1",
+            "PQ-D2",
+            "PQ-D3",
+            "PQ-D4",
+            "PQ-C6"
+          ],
+          "level": "api"
+        }
+      ],
+      "rules": [
+        "docs/rules/payments.md"
+      ]
+    },
+    {
+      "id": "payment.qa-failures-and-security",
+      "runner": "integrity",
+      "title": "A declined payment, tries, who may call each payment route, the gateway secret staying server-side and the checkout rate limit (QA Payment E, J)",
+      "required": false,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "payment-qa-security.spec.ts",
+          "tests": [
+            "PQ-E2",
+            "PQ-J1",
+            "PQ-J2",
+            "PQ-J3"
+          ],
+          "level": "api"
+        }
+      ],
+      "rules": [
+        "docs/rules/payments.md"
+      ]
+    },
+    {
+      "id": "payment.qa-cancellation-refunds",
+      "runner": "hospital",
+      "title": "The refund window to the minute, admin cancel of an unstaffed session, forfeiture after partial refunds, a double-clicked Cancel, a gateway refusal and a cancel racing a completion (QA Payment F)",
+      "required": false,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "payment-qa-cancellation.spec.ts",
+          "tests": [
+            "PQ-F1",
+            "PQ-F2",
+            "PQ-F3",
+            "PQ-F4",
+            "PQ-F5"
+          ],
+          "level": "api"
+        }
+      ],
+      "rules": [
+        "docs/rules/payments.md"
       ]
     }
   ],

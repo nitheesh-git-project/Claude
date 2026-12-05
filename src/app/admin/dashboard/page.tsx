@@ -270,6 +270,7 @@ import { CancellationWindowProvider } from "@/lib/cancellationWindowContext";
 import { isDebugNavVisible } from "@/lib/debugNavVisible";
 import { readReferralAttributionHealth } from "@/lib/referralAttribution";
 import { readRefundHealth } from "@/lib/refundHealthServer";
+import { loadMoneyWatch } from "@/lib/moneyWatchServer";
 import { readStorageReconciliation } from "@/lib/storageReconciliation";
 import { countAwaitingFirstBooking } from "@/lib/unscheduledPurchases";
 import { readUnassignedRescueHours } from "@/lib/rescueHoursServer";
@@ -1338,6 +1339,7 @@ export default async function AdminDashboardPage({
     payLaterWriteOffReconciliation,
     referralAttributionHealth,
     refundHealth,
+    moneyWatch,
     areaCommitments,
     homeVisitCommitmentTotal,
     payLaterCeilingPaise,
@@ -1681,6 +1683,9 @@ export default async function AdminDashboardPage({
     // read, and null when it could not be asked -- a database without
     // `refund_attempts` reports "not applied yet" rather than agreement.
     readRefundHealth(admin),
+    // Payments held and never captured, refunds with no answer, and refunds
+    // the gateway balance could not cover (QA Payment K1-K6).
+    loadMoneyWatch(admin),
     // Visits already paid for that the clinic still has to drive to, per
     // area. A purchase is honoured whatever happens to the catchment, so
     // deactivating an area cancels nothing -- and an admin was doing it with
@@ -6000,7 +6005,10 @@ export default async function AdminDashboardPage({
         manualRefundsPending,
         payLaterRefundsPending,
         refundsFailed,
-        unmatchedPayments: accountingHealth.unmatchedPayments.length,
+        unmatchedPayments: accountingHealth.unmatchedPayments.length + accountingHealth.duplicatePayments.length,
+        stuckRefunds: moneyWatch.stuckRefunds.filter((r) => r.overLimit).length,
+        refundsBalanceShort: moneyWatch.balance.waiting.length,
+        authorizedNotCaptured: moneyWatch.staleAuthorizations.length,
         patientsOwingAged,
         settlementsWaiting: payLaterSettlementRows?.length ?? 0,
       }}
@@ -6026,6 +6034,17 @@ export default async function AdminDashboardPage({
     payLater: payLaterHealth,
     referralAttribution: referralAttributionHealth,
     refunds: refundHealth,
+    gatewayWatch: moneyWatch.available
+      ? {
+          captureStatus: moneyWatch.captureMode.status,
+          captureDetail: moneyWatch.captureMode.detail,
+          waitingAuthorizations: moneyWatch.staleAuthorizations.length,
+          oldestAuthorizationMinutes: moneyWatch.staleAuthorizations[0]?.ageMinutes ?? null,
+          balanceShort: moneyWatch.balance.short,
+          balanceRefusals: moneyWatch.balance.waiting.length,
+          balanceNeededPaise: moneyWatch.balance.neededPaise,
+        }
+      : null,
     settlementDisagreements: settlementDisagreements,
     settlementsRecorded: settlementsRecorded,
     storage: storageHealth,
@@ -6260,7 +6279,7 @@ export default async function AdminDashboardPage({
       </>
     ),
     // Self-fetching; Money scope.
-    "money:transactions/refunds": <RefundsSettings canManage={scopeCanManage(viewerScope, "money")} />,
+    "money:transactions/refunds": <RefundsSettings canManage={scopeCanManage(viewerScope, "money")} canEditSettings={scopeCanManage(viewerScope, "settings")} />,
     "money:transactions/transactions": (
       <>
         {moneyAlerts}

@@ -22304,3 +22304,21 @@ drop trigger if exists trg_patient_addresses_enforce_limit on patient_addresses;
 create trigger trg_patient_addresses_enforce_limit
   before insert on patient_addresses
   for each row execute function public.patient_addresses_enforce_limit();
+
+-- ---------------------------------------------------------------------------
+-- How long a refund may sit at `processing` before an admin is alerted (QA
+-- Payment K4, owner decision recorded in docs/audit/PAYMENT-QA.md): the clinic
+-- chooses, in minutes, on Settings -> Refunds. Null -- the default, and what
+-- every existing database reads -- means 60. Bounded 5 minutes to a week so a
+-- mistyped figure is refused rather than silently switching the alert off or
+-- making it fire on a refund still in flight; there is no zero, for the same
+-- reason pay_later_aged_after_days has none.
+-- ---------------------------------------------------------------------------
+alter table site_settings add column if not exists stuck_refund_alert_minutes integer;
+do $$
+begin
+  alter table site_settings add constraint site_settings_stuck_refund_alert_minutes_check
+    check (stuck_refund_alert_minutes is null
+           or (stuck_refund_alert_minutes >= 5 and stuck_refund_alert_minutes <= 10080));
+exception when duplicate_object then null;
+end $$;

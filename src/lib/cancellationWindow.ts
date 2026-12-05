@@ -21,6 +21,27 @@ export type CancellationWindow =
   /** No slot chosen yet, so state the rule and nothing more. */
   | { kind: "rule_only"; hours: number };
 
+/**
+ * Whether cancelling now is inside the refund window: the one rule the cancel
+ * route and the payment screen both judge by, so they cannot disagree at the
+ * boundary. A slot exactly `refundWindowHours` away is **not** inside --
+ * that is the last moment a refund is still owed. No slot to judge by is
+ * never "inside": a data gap is not the patient's fault.
+ *
+ * `nowMs` is the request's clock (debug-aware), never `Date.now()` read here:
+ * the route used to read the real clock while the screen read the simulated
+ * one, so on a site with the debug clock the two disagreed (QA Payment F3).
+ */
+export function isInsideRefundWindow(args: {
+  slotMs: number | null | undefined;
+  refundWindowHours: number;
+  nowMs: number;
+}): boolean {
+  if (args.slotMs === null || args.slotMs === undefined || !Number.isFinite(args.slotMs)) return false;
+  const hours = Number.isFinite(args.refundWindowHours) ? Math.max(0, args.refundWindowHours) : 0;
+  return args.slotMs - hours * 3_600_000 < args.nowMs;
+}
+
 export function describeCancellationWindow(args: {
   /** The chosen slot as an instant, or null when nothing is chosen yet. */
   slotMs: number | null | undefined;
@@ -46,7 +67,9 @@ export function describeCancellationWindow(args: {
   // Saying "no refund" one millisecond early would be the screen promising
   // less than the route delivers, which is the wrong direction to be wrong
   // in on the one line a patient reads as a promise.
-  if (deadlineMs < args.nowMs) return { kind: "already_inside", hours };
+  if (isInsideRefundWindow({ slotMs: args.slotMs, refundWindowHours: hours, nowMs: args.nowMs })) {
+    return { kind: "already_inside", hours };
+  }
 
   return { kind: "deadline", hours, deadlineMs };
 }

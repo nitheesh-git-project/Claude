@@ -7,6 +7,7 @@ import { firstNonTextField, UNREADABLE_REQUEST_ERROR } from "@/lib/requestFields
 import { cancelAppointmentAndRefund } from "@/lib/cancelAppointment";
 import { queueAppointmentEmail } from "@/lib/appointmentEmailServer";
 import { queueSessionCancelledStaffNotices } from "@/lib/sessionChangeNoticesServer";
+import { serverNowMs } from "@/lib/debugClock";
 
 const MAX_REASON_LENGTH = 500;
 
@@ -49,6 +50,8 @@ export async function POST(request: NextRequest) {
     cancelledBy: adminUser.id,
     reason,
     overridePayoutSettled,
+    // The request's clock, as the patient's own cancel route reads it.
+    nowMs: serverNowMs(request),
   });
   if ("error" in result) {
     return NextResponse.json(

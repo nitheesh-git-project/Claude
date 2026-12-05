@@ -273,7 +273,7 @@ export async function paymentsForOrder(db: SupabaseClient, orderId: string) {
 export async function refundAttemptsFor(db: SupabaseClient, column: "appointment_id" | "package_purchase_id", id: string) {
   const { data, error } = await db
     .from("refund_attempts")
-    .select("status, amount_paise, razorpay_payment_id, razorpay_refund_id, failure_detail, created_at")
+    .select("id, status, amount_paise, razorpay_payment_id, razorpay_refund_id, failure_detail, created_at")
     .eq(column, id)
     .order("created_at", { ascending: true });
   expect(error, error?.message).toBeNull();
