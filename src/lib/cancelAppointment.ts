@@ -12,6 +12,7 @@ import {
 } from "@/lib/refundAttempt";
 import { decrementUsedCounter } from "@/lib/purchaseCounter";
 import { describeRefundPosition } from "@/lib/refundState";
+import { clinicAskedForNewTime } from "@/lib/affectedSessions";
 import {
   DEFAULT_UNASSIGNED_RESCUE_HOURS,
   normaliseRescueHours,
@@ -162,7 +163,10 @@ export async function cancelAppointmentAndRefund(
       rescueHours = normaliseRescueHours((rescueRow as { unassigned_rescue_hours?: unknown } | null)?.unassigned_rescue_hours);
     }
   }
-  const clinicMissedIt = unassignedRescueState(appointment, nowMs ?? Date.now(), rescueHours) !== "none";
+  // The clinic asked the patient to pick a new time because the therapist
+  // on it can no longer take it (affectedSessions.ts): its side failed too.
+  const clinicAsked = appointment.therapist_id ? await clinicAskedForNewTime(admin, appointmentId) : false;
+  const clinicMissedIt = clinicAsked || unassignedRescueState(appointment, nowMs ?? Date.now(), rescueHours) !== "none";
   const isLateCancellation =
     !clinicMissedIt &&
     (isDirectPayment || isPackagePayment || isHomeVisitPurchaseBacked) &&

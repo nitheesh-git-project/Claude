@@ -244,6 +244,8 @@ export default function AdminAllSessionsTab({
       else if (viewParam === "missed_unassigned") setStatusFilter("missed_unassigned");
       else if (viewParam === "time_request") setStatusFilter("time_request");
       else if (viewParam === "needs_confirming") setStatusFilter("needs_confirming");
+      else if (viewParam === "affected") setStatusFilter("affected");
+      else if (viewParam === "different_therapist") setStatusFilter("different_therapist");
       else if (viewParam === "pay_later_approval") setStatusFilter("pay_later_approval");
       else if (viewParam === "cancelled") setStatusFilter("cancelled");
       else if (viewParam === "no_show") setStatusFilter("no_show");
@@ -377,6 +379,16 @@ export default function AdminAllSessionsTab({
           return awaitsPatientPayment(a, homeVisitMap.has(a.id));
         }
         if (statusFilter === "needs_confirming") return needsConfirming(a);
+        // Their therapist can no longer take it / the patient asked for
+        // someone else (QA Therapist Assign L3, L7): live sessions only.
+        if (statusFilter === "affected") {
+          return !!a.affected_since && !!a.therapist_id && (a.status === "requested" || a.status === "confirmed");
+        }
+        if (statusFilter === "different_therapist") {
+          return (
+            !!a.different_therapist_requested_at && !!a.therapist_id && (a.status === "requested" || a.status === "confirmed")
+          );
+        }
         if (statusFilter === "pay_later_approval") return awaitsPayLaterApproval(a);
         if (statusFilter === "no_show") return a.no_show;
         return a.status === statusFilter;
@@ -712,6 +724,8 @@ export default function AdminAllSessionsTab({
             <option value="time_request">Home visit: new time asked</option>
             <option value="awaiting_payment">Waiting on payment</option>
             <option value="needs_confirming">Assigned, not confirmed</option>
+            <option value="affected">Therapist can&apos;t take it</option>
+            <option value="different_therapist">Patient asked for someone else</option>
             <option value="pay_later_approval">Pay later to approve</option>
             <option value="requested">Requested</option>
             <option value="confirmed">Confirmed</option>

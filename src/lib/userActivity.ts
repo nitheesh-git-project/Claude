@@ -96,6 +96,11 @@ export const USER_ACTIVITY_META = {
   },
   "appointment.cancelled": { label: "Cancelled a session", group: "booking", verb: "cancelled a session" },
   "appointment.rescheduled": { label: "Moved a session", group: "booking", verb: "moved a session to a new time" },
+  "appointment.different_therapist_requested": {
+    label: "Asked for a different physiotherapist",
+    group: "booking",
+    verb: "asked the clinic for a different physiotherapist",
+  },
   "home_visit.time_requested": {
     label: "Asked for a new visit time",
     group: "booking",

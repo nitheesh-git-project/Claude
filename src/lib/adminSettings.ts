@@ -99,6 +99,10 @@ export type AdminSettings = {
   /** How many hours before an online session a patient may still move it
    *  themselves (patient_reschedule_cutoff_hours, 1-168). */
   patientRescheduleCutoffHours: number;
+  /** Hours a session may stay affected by its therapist becoming unavailable
+   *  before the patient is told and offered a new time or a refund
+   *  (affected_session_notice_hours, 1-720). */
+  affectedSessionNoticeHours: number;
   /** How many days ahead a patient may book or move a session
    *  (booking_horizon_days, 1-365, default 15). */
   bookingHorizonDays: number;
@@ -215,6 +219,7 @@ export const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
   abandonedBookingAccountDays: 3,
   patientCancelCutoffMinutes: 15,
   patientRescheduleCutoffHours: 24,
+  affectedSessionNoticeHours: 24,
   bookingHorizonDays: 15,
   paymentGatewayFeePercent: DEFAULT_PAYMENT_GATEWAY_FEE_PERCENT,
   // The three original types; Strength and balance care and Heart and lung
@@ -247,7 +252,7 @@ export const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
 // .select(SITE_SETTINGS_SELECT) call fall back to an unusable
 // GenericStringError result type instead of a real row shape.
 export const SITE_SETTINGS_SELECT =
-  "session_timeout_minutes, google_meet_enabled, meet_open_access_enabled, join_window_minutes, join_window_after_minutes, session_completed_after_minutes, booking_languages, package_default_validity_days, package_therapist_lock_enabled, package_bulk_schedule_max, package_expiry_reminder_days, site_name, site_tagline, site_description, contact_email, whatsapp_number, contact_phone, footer_copyright_text, dev_contact_enabled, dev_contact_email, home_visit_enabled, home_visit_cash_enabled, home_visit_lead_time_hours, home_visit_cancellation_refund_hours, home_visit_default_validity_days, home_visit_bulk_schedule_max, home_visit_travel_buffer_minutes, home_visit_page_heading, home_visit_page_subheading, online_booking_lead_time_hours, online_cancellation_refund_hours, patient_cancel_cutoff_minutes, patient_reschedule_cutoff_hours, booking_horizon_days, payment_tries_before_access, abandoned_booking_account_days, payment_gateway_fee_percent, farewell_banner_seconds, journey_step_seconds, splash_enabled, splash_brand_line, splash_phrase, splash_hold_seconds, splash_revisit_minutes, follow_device_theme, enabled_intake_specialties, entitlement_ledger_authoritative, care_plan_default_expiry_days, care_plan_max_frequency_per_week, contact_scan_mode, contact_masking_enabled, risk_signals_enabled, auto_assign_therapist_enabled";
+  "session_timeout_minutes, google_meet_enabled, meet_open_access_enabled, join_window_minutes, join_window_after_minutes, session_completed_after_minutes, booking_languages, package_default_validity_days, package_therapist_lock_enabled, package_bulk_schedule_max, package_expiry_reminder_days, site_name, site_tagline, site_description, contact_email, whatsapp_number, contact_phone, footer_copyright_text, dev_contact_enabled, dev_contact_email, home_visit_enabled, home_visit_cash_enabled, home_visit_lead_time_hours, home_visit_cancellation_refund_hours, home_visit_default_validity_days, home_visit_bulk_schedule_max, home_visit_travel_buffer_minutes, home_visit_page_heading, home_visit_page_subheading, online_booking_lead_time_hours, online_cancellation_refund_hours, patient_cancel_cutoff_minutes, patient_reschedule_cutoff_hours, affected_session_notice_hours, booking_horizon_days, payment_tries_before_access, abandoned_booking_account_days, payment_gateway_fee_percent, farewell_banner_seconds, journey_step_seconds, splash_enabled, splash_brand_line, splash_phrase, splash_hold_seconds, splash_revisit_minutes, follow_device_theme, enabled_intake_specialties, entitlement_ledger_authoritative, care_plan_default_expiry_days, care_plan_max_frequency_per_week, contact_scan_mode, contact_masking_enabled, risk_signals_enabled, auto_assign_therapist_enabled";
 
 type SiteSettingsRow = {
   entitlement_ledger_authoritative?: boolean | null;
@@ -284,6 +289,7 @@ type SiteSettingsRow = {
   abandoned_booking_account_days?: number | null;
   patient_cancel_cutoff_minutes?: number | null;
   patient_reschedule_cutoff_hours?: number | null;
+  affected_session_notice_hours?: number | null;
   booking_horizon_days?: number | null;
   farewell_banner_seconds?: number | null;
   journey_step_seconds?: number | null;
@@ -510,6 +516,12 @@ export function parseAdminSettings(row: SiteSettingsRow | null | undefined): Adm
       1,
       168,
       DEFAULT_ADMIN_SETTINGS.patientRescheduleCutoffHours
+    ),
+    affectedSessionNoticeHours: intInRange(
+      row?.affected_session_notice_hours,
+      1,
+      720,
+      DEFAULT_ADMIN_SETTINGS.affectedSessionNoticeHours
     ),
     bookingHorizonDays: intInRange(row?.booking_horizon_days, 1, 365, DEFAULT_ADMIN_SETTINGS.bookingHorizonDays),
     // A fee of exactly 0 is a real answer (a clinic on a zero-fee plan), so

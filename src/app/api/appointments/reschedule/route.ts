@@ -86,7 +86,7 @@ export async function POST(request: NextRequest) {
   // other readers. Unreadable is "could not check", never "not moved yet".
   const { data: countRow, error: countError } = await admin
     .from("appointments")
-    .select("patient_reschedule_count")
+    .select("patient_reschedule_count, new_time_requested_at")
     .eq("id", appointmentId)
     .maybeSingle();
   const { data: settingsRow, error: settingsError } = await admin
@@ -111,15 +111,27 @@ export async function POST(request: NextRequest) {
   const noTherapistInTime = unassignedRescueState(appointment, nowMs, rescueHours) !== "none";
   const isHomeVisit = appointment.visit_mode === "home_visit";
 
-  const blocked = noTherapistInTime ? null : patientRescheduleBlock({
-    status: appointment.status,
-    visitMode: appointment.visit_mode,
-    slotTime: appointment.slot_time,
-    nowMs,
-    cutoffHours: settings.patientRescheduleCutoffHours,
-    rescheduleCount,
-    noShow: appointment.no_show,
-  });
+  // The clinic asked this patient to pick a new time because the
+  // physiotherapist on the session can no longer take it (QA Therapist Assign
+  // L3, `ask-patient-new-time` or the sweep's notice): the clinic's side
+  // failed, so the cut-off, the home-visit rule and the one-move limit do not
+  // apply and the move is not counted as the patient's own. What still holds
+  // is that it is an upcoming session, and the new time's own rules below.
+  const askedForNewTime = Boolean(
+    (countRow as { new_time_requested_at?: string | null } | null)?.new_time_requested_at && appointment.therapist_id
+  );
+  const clinicCaused = noTherapistInTime || askedForNewTime;
+  const blocked = noTherapistInTime
+    ? null
+    : patientRescheduleBlock({
+        status: appointment.status,
+        visitMode: askedForNewTime ? "online" : appointment.visit_mode,
+        slotTime: appointment.slot_time,
+        nowMs,
+        cutoffHours: askedForNewTime ? 0 : settings.patientRescheduleCutoffHours,
+        rescheduleCount: askedForNewTime ? 0 : rescheduleCount,
+        noShow: appointment.no_show,
+      });
   if (blocked) return NextResponse.json({ error: blocked, code: "reschedule_not_allowed" }, { status: 409 });
 
   // A real zone the request named, else the one the booking already has.
@@ -177,7 +189,12 @@ export async function POST(request: NextRequest) {
       status: "requested",
       therapist_id: null,
       // A move the clinic caused is not the patient's one move.
-      patient_reschedule_count: noTherapistInTime ? rescheduleCount : rescheduleCount + 1,
+      patient_reschedule_count: clinicCaused ? rescheduleCount : rescheduleCount + 1,
+      // The session is no longer affected by anybody: it has no therapist, a
+      // new time, and nothing left to ask or chase.
+      affected_since: null,
+      affected_notified_at: null,
+      new_time_requested_at: null,
     })
     .eq("id", appointmentId)
     .eq("status", appointment.status)
@@ -222,8 +239,12 @@ export async function POST(request: NextRequest) {
     actor: { id: user.id, role: "patient" },
     appointmentId,
     patientId: user.id,
-    note: noTherapistInTime ? "no physiotherapist was confirmed in time" : null,
-    details: { from: appointment.slot_time, to: newSlotIso, noTherapistInTime },
+    note: noTherapistInTime
+      ? "no physiotherapist was confirmed in time"
+      : askedForNewTime
+        ? "the clinic asked for a new time"
+        : null,
+    details: { from: appointment.slot_time, to: newSlotIso, noTherapistInTime, askedForNewTime },
   });
 
   if (appointment.slot_time) {

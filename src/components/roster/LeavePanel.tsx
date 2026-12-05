@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "@/lib/useRouter";
+import { useToast } from "@/lib/toast";
 import { StatusPill } from "@/components/dashboard/SurfaceCard";
 import { describeLeave } from "@/lib/availabilityRanges";
 import DateField from "@/components/system/DateField";
@@ -35,6 +36,7 @@ export default function LeavePanel({
   therapistName?: string | null;
 }) {
   const router = useRouter();
+  const { show } = useToast();
   const [open, setOpen] = useState(false);
   const [fromDate, setFromDate] = useState(from ?? "");
   const [toDate, setToDate] = useState(to ?? "");
@@ -70,7 +72,8 @@ export default function LeavePanel({
         setError(data.error ?? "Couldn't update time off. Nothing was changed.");
         return;
       }
-      const data = (await res.json().catch(() => ({}))) as { warning?: string };
+      const data = (await res.json().catch(() => ({}))) as { warning?: string; affectedSummary?: string };
+      if (data.affectedSummary) show(data.affectedSummary, "info");
       // Leave recorded, but its dates and reason were not -- said rather
       // than closing as though everything typed had been kept.
       if (data.warning) setWarning(data.warning);

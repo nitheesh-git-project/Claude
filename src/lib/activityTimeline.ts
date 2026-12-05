@@ -155,6 +155,8 @@ export type ReassignmentRow = {
   new_slot_time: string | null;
   old_category_id?: string | null;
   new_category_id?: string | null;
+  /** Who made the change: "admin", "auto" (the machine), "patient", "programme", ... */
+  source?: string | null;
 };
 
 export type PaymentRow = {
@@ -357,7 +359,12 @@ export function eventsFromReassignments(
     const changedTherapist = r.old_therapist_id !== r.new_therapist_id;
     const changedCategory =
       r.old_category_id !== undefined && (r.old_category_id ?? null) !== (r.new_category_id ?? null);
-    const title = !r.old_therapist_id && r.new_therapist_id
+    // The machine's own assignment says so (QA Therapist Assign L5): an
+    // automatic assignment must never read as a person's choice.
+    const automatic = r.source === "auto" && !!r.new_therapist_id;
+    const title = automatic
+      ? `Assigned automatically to ${to ?? "a therapist"}`
+      : !r.old_therapist_id && r.new_therapist_id
       ? `Assigned to ${to ?? "a therapist"}`
       : changedTherapist && moved
         ? "Reassigned and rescheduled"

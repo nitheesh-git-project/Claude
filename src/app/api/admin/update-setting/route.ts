@@ -130,6 +130,8 @@ const ALLOWED_COLUMNS = new Set([
   "patient_cancel_cutoff_minutes",
   // How close to an online session a patient may still move it themselves.
   "patient_reschedule_cutoff_hours",
+  // How long a session may stay without a working therapist before the patient is told.
+  "affected_session_notice_hours",
   "booking_horizon_days",
   // Under this many hours with nobody assigned: refund or a new time.
   "unassigned_rescue_hours",
@@ -417,6 +419,14 @@ export async function POST(request: NextRequest) {
     if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > 168) {
       return NextResponse.json(
         { error: "Choose a whole number of hours from 1 to 168." },
+        { status: 400 }
+      );
+    }
+  }
+  if (key === "affected_session_notice_hours") {
+    if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > 720) {
+      return NextResponse.json(
+        { error: "Choose a whole number of hours from 1 to 720." },
         { status: 400 }
       );
     }

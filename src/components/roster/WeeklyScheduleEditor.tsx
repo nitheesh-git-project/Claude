@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "@/lib/useRouter";
+import { useToast } from "@/lib/toast";
 import {
   DAY_END_HOUR,
   DAY_START_HOUR,
@@ -98,6 +99,7 @@ export default function WeeklyScheduleEditor({
   therapistName,
 }: WeeklyScheduleEditorProps) {
   const router = useRouter();
+  const { show } = useToast();
   const [saved, setSaved] = useState<WeeklySchedule>(() => cloneWeekly(initialWeekly));
   const [draft, setDraft] = useState<WeeklySchedule>(() => cloneWeekly(initialWeekly));
   const [version, setVersion] = useState(initialVersion);
@@ -280,6 +282,7 @@ export default function WeeklyScheduleEditor({
       const data = (await res.json().catch(() => ({}))) as {
         error?: string;
         version?: number;
+        affectedSummary?: string;
       };
       if (!res.ok) {
         // Never show "Saved" for something the server refused, and never
@@ -297,6 +300,9 @@ export default function WeeklyScheduleEditor({
       if (typeof data.version === "number") setVersion(data.version);
       setSavedAt(Date.now());
       setEditing(false);
+      // Hours changed under sessions already booked: they stay as booked, and
+      // the admin is told how many now need somebody else or a new time.
+      if (data.affectedSummary) show(data.affectedSummary, "info");
       router.refresh();
     } catch {
       setError("Couldn't reach the server. Your previous hours are still active.");

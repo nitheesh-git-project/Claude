@@ -4,6 +4,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { parseJsonBody } from "@/lib/parseJsonBody";
 import { recordAdminActivity } from "@/lib/adminActivityLog";
 import { parseDateExceptionBody, writeDateException } from "@/lib/dateException";
+import { noteAvailabilityChanged } from "@/lib/affectedSessions";
+import { serverNowMs } from "@/lib/debugClock";
+import { affectedSummary } from "@/lib/affectedSessionsRules";
 
 /**
  * One date's exception to a therapist's weekly hours: unavailable all day,
@@ -79,5 +82,10 @@ export async function POST(request: NextRequest) {
     details: { date: parsed.dateKey, change: parsed.description },
   });
 
-  return NextResponse.json({ success: true });
+  const affected = await noteAvailabilityChanged(admin, therapistId, serverNowMs(request));
+  return NextResponse.json({
+    success: true,
+    affectedCount: affected.affected.length,
+    affectedSummary: affectedSummary(affected.affected.length),
+  });
 }

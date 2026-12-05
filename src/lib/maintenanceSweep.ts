@@ -7,6 +7,7 @@ import { expireDueHomeVisitPurchases } from "@/lib/expireHomeVisitPurchases";
 import { parseAdminSettings, SITE_SETTINGS_SELECT } from "@/lib/adminSettings";
 import { sendDueBookingReminders } from "@/lib/bookingReminders";
 import { refreshExchangeRatesIfDue } from "@/lib/exchangeRateRefresh";
+import { sendAutoAssignDigestIfDue, sendDueAffectedNotices } from "@/lib/affectedSessionsSweep";
 
 /**
  * The housekeeping this deployment runs: programme expiry, Calendar/Meet retries, opening
@@ -72,6 +73,12 @@ export async function runMaintenanceSweep(
     // new one waits on admin Home, so nothing here can move a charge far
     // without a person looking.
     ["exchangeRates", () => refreshExchangeRatesIfDue(admin, Date.now())],
+    // A session whose physiotherapist can no longer take it, left unhandled
+    // past the clinic's window, asks the patient for a new time -- once
+    // (affectedSessionsSweep.ts, QA Therapist Assign L4).
+    ["affectedSessionNotices", () => sendDueAffectedNotices(admin, Date.now())],
+    // Once a clinic day: what the machine assigned yesterday (L6).
+    ["autoAssignDigest", () => sendAutoAssignDigestIfDue(admin, Date.now())],
   ];
   const result: Record<string, "ok" | "failed"> = {};
   for (const [name, run] of steps) {

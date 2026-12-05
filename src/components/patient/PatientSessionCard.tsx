@@ -6,6 +6,7 @@ import PayNowButton from "@/components/PayNowButton";
 import { canResumeInWizard, resumeCheckoutHref } from "@/lib/resumeCheckout";
 import CancelSessionButton from "@/components/CancelSessionButton";
 import PatientMoveOrCancel from "@/components/patient/PatientMoveOrCancel";
+import RequestDifferentTherapistButton from "@/components/patient/RequestDifferentTherapistButton";
 import HomeVisitTimeRequestPanel from "@/components/patient/HomeVisitTimeRequestPanel";
 import { homeVisitTimeRequestBlock } from "@/lib/homeVisitTimeRequest";
 import SessionFeedbackForm from "@/components/SessionFeedbackForm";
@@ -101,6 +102,18 @@ export function renderPatientSessionCard(
       rescheduleCount: a.patient_reschedule_count ?? 0,
       noShow: a.no_show,
     });
+    // The clinic asked this patient to pick a new time because the
+    // physiotherapist on it can no longer take it (affectedSessions.ts): the
+    // cut-off, the one-move limit and the home-visit rule do not apply, and a
+    // cancellation is refunded in full -- the same stance as "nobody was
+    // confirmed in time", and the same two choices.
+    const clinicAsked =
+      rescue === "none" &&
+      !!a.new_time_requested_at &&
+      !!a.therapist_id &&
+      (a.status === "requested" || a.status === "confirmed") &&
+      !!a.slot_time &&
+      Date.parse(a.slot_time) > data.nowMs;
     const cancelProps = {
       appointmentId: a.id,
       paid: a.payment_status === "paid",
@@ -404,6 +417,54 @@ export function renderPatientSessionCard(
           </div>
         )}
 
+        {clinicAsked && (
+          <div
+            data-testid="clinic-asked-new-time"
+            className="rounded-xl border border-amber-200 bg-amber-50 p-3 space-y-2"
+          >
+            <p className="font-semibold text-amber-900">
+              The clinic needs you to pick a new time for this session.
+            </p>
+            <p className="text-amber-900">
+              We&apos;re sorry: the physiotherapist booked for it can no longer take it.{" "}
+              {a.payment_status === "paid"
+                ? a.package_purchase_id || visit?.home_visit_purchase_id
+                  ? "You can pick a new time, or cancel it and have the session back on your programme."
+                  : "You can pick a new time, or cancel it for a full refund."
+                : "You can pick a new time, or cancel it - nothing has been charged."}{" "}
+              Changing the time here does not use up your one free change.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <RescheduleSessionButton
+                appointmentId={a.id}
+                categoryId={a.category_id}
+                leadTimeHours={
+                  isHomeVisit ? adminSettings.homeVisitLeadTimeHours : adminSettings.onlineBookingLeadTimeHours
+                }
+                visitMode={isHomeVisit ? "home_visit" : "online"}
+                horizonDays={adminSettings.bookingHorizonDays}
+                rescue
+              />
+              <CancelSessionButton
+                appointmentId={a.id}
+                paid={a.payment_status === "paid"}
+                slotTime={a.slot_time}
+                noTherapistInTime
+                payLater={a.payment_terms === "pay_later"}
+                viaProgramme={Boolean(a.package_purchase_id || visit?.home_visit_purchase_id)}
+                refundablePaise={
+                  a.payment_status === "paid"
+                    ? Math.max(0, (a.amount_paid_paise ?? 0) - (a.refund_amount_paise ?? 0))
+                    : 0
+                }
+                cutoffMinutes={null}
+                serverNowMs={data.nowMs}
+                label={a.payment_status === "paid" && !a.package_purchase_id && !visit?.home_visit_purchase_id ? "Cancel and refund" : "Cancel session"}
+              />
+            </div>
+          </div>
+        )}
+
         {addressLines.length > 0 && (
           <div className="rounded-lg bg-slate-50 p-3 space-y-1">
             <p className="text-[13px] font-semibold uppercase tracking-wide text-slate-600">
@@ -456,7 +517,7 @@ export function renderPatientSessionCard(
           {/* Moving it themselves: once, up to the clinic's cut-off, video
               sessions only (patientReschedule.ts). Judged on the page's
               request clock; the route re-checks on the debug-aware one. */}
-          {rescue === "none" && (() => {
+          {rescue === "none" && !clinicAsked && (() => {
             const block = moveBlock;
             if (!block) {
               // Movable: Reschedule and Cancel together, so Cancel can offer
@@ -507,9 +568,22 @@ export function renderPatientSessionCard(
               </p>
             ) : null;
           })()}
-          {rescue === "none" && moveBlock !== null && (a.status === "requested" || a.status === "confirmed") && (
+          {rescue === "none" && !clinicAsked && moveBlock !== null && (a.status === "requested" || a.status === "confirmed") && (
             <CancelSessionButton {...cancelProps} />
           )}
+          {/* Asking for someone else (QA Therapist Assign L7): only tells the
+              clinic; who takes the session stays the clinic's decision. */}
+          {rescue === "none" &&
+            !clinicAsked &&
+            !!a.therapist_id &&
+            (a.status === "requested" || a.status === "confirmed") &&
+            !!a.slot_time &&
+            Date.parse(a.slot_time) > data.nowMs && (
+              <RequestDifferentTherapistButton
+                appointmentId={a.id}
+                alreadyRequested={!!a.therapist_change_requested_at}
+              />
+            )}
         </div>
         {/* What the therapist told them about this session -- never the
             clinician's own note, which this card has no way to read. */}

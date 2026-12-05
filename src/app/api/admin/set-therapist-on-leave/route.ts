@@ -7,6 +7,8 @@ import { recordAdminActivity } from "@/lib/adminActivityLog";
 import { serverNowMs } from "@/lib/debugClock";
 import { clinicDateKey } from "@/lib/clinicWeek";
 import { parseLeaveDates, updateTherapistLeave } from "@/lib/leaveRequest";
+import { noteAvailabilityChanged } from "@/lib/affectedSessions";
+import { affectedSummary } from "@/lib/affectedSessionsRules";
 
 /**
  * Puts a therapist on leave, or brings them back.
@@ -87,9 +89,12 @@ export async function POST(request: NextRequest) {
     },
   });
 
+  const affected = await noteAvailabilityChanged(admin, therapistId, serverNowMs(request));
   return NextResponse.json({
     success: true,
     onLeave,
+    affectedCount: affected.affected.length,
+    affectedSummary: affectedSummary(affected.affected.length),
     ...(updated.datesNotSaved
       ? { warning: "Leave is recorded, but the dates and reason couldn't be saved on this database yet." }
       : {}),

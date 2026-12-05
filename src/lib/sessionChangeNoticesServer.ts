@@ -14,6 +14,9 @@ import {
   therapistAssignedEmail,
   therapistChangedPatientEmail,
   therapistSessionReleasedEmail,
+  sessionNeedsNewTimeEmail,
+  autoAssignDigestEmail,
+  differentTherapistRequestEmail,
   type MoveReason,
 } from "@/lib/sessionChangeEmails";
 import type { SessionMode } from "@/lib/bookingEmails";
@@ -279,4 +282,91 @@ export function queueTherapistChangedNotices(change: {
     }
     await Promise.all(work);
   });
+}
+
+/**
+ * The patient is asked to pick a new time because the physiotherapist on
+ * their session can no longer take it (QA Therapist Assign L3/L4). Sent by
+ * the admin's "Ask patient to pick a new time" button (`askedByClinic`) and by
+ * the maintenance sweep once a session has stayed affected past the clinic's
+ * notice window. Awaitable: the sweep needs to know whether it went, so it
+ * only stamps `affected_notified_at` for a send that was not refused outright.
+ * The email carries no clinical detail, like every other.
+ */
+export async function sendNewTimeNotice(input: {
+  appointmentId: string;
+  patientId: string;
+  slotTime: string;
+  mode: SessionMode;
+  askedByClinic: boolean;
+}): Promise<boolean> {
+  try {
+    const admin = createAdminClient();
+    const { site } = await context();
+    const patient = await person(admin, input.patientId);
+    if (!patient?.email) return false;
+    await deliverEmail(
+      patient.email,
+      sessionNeedsNewTimeEmail(site, {
+        name: patient.full_name?.trim() || "there",
+        when: formatClinicDateTimeWithZone(input.slotTime),
+        mode: input.mode,
+        askedByClinic: input.askedByClinic,
+        dashboardUrl: `${site.siteUrl}/patient/dashboard/sessions`,
+      }),
+      { kind: "booking" }
+    );
+    return true;
+  } catch (err) {
+    console.error("sendNewTimeNotice failed", input.appointmentId, err);
+    return false;
+  }
+}
+
+/** A patient asked for a different physiotherapist (L7): tell the clinic inbox. */
+export function queueDifferentTherapistRequest(input: {
+  appointmentId: string;
+  sessionRef: string | null;
+  slotTime: string;
+  mode: SessionMode;
+}): void {
+  runAfter(async () => {
+    const { site, clinicInbox } = await context();
+    if (!clinicInbox) return;
+    await deliverEmail(
+      clinicInbox,
+      differentTherapistRequestEmail(site, {
+        sessionRef: input.sessionRef ?? input.appointmentId.slice(0, 8),
+        when: formatClinicDateTimeWithZone(input.slotTime),
+        mode: input.mode,
+        adminUrl: `${site.siteUrl}${adminScreenHref("sessions", "all", "different_therapist")}`,
+      }),
+      { kind: "booking" }
+    );
+  });
+}
+
+/**
+ * The daily digest of sessions the machine assigned (L6): one email to the
+ * clinic inbox listing yesterday's `source = 'auto'` log rows, so an
+ * automatic assignment never happens unseen. Returns how many rows it listed
+ * (0 when there was nothing to say, in which case no email is sent).
+ */
+export async function sendAutoAssignDigest(input: {
+  dayLabel: string;
+  rows: { sessionRef: string; when: string; therapistName: string }[];
+}): Promise<number> {
+  if (!input.rows.length) return 0;
+  const { site, clinicInbox } = await context();
+  if (!clinicInbox) return 0;
+  await deliverEmail(
+    clinicInbox,
+    autoAssignDigestEmail(site, {
+      dayLabel: input.dayLabel,
+      rows: input.rows,
+      adminUrl: `${site.siteUrl}${adminScreenHref("sessions", "all")}`,
+    }),
+    { kind: "booking" }
+  );
+  return input.rows.length;
 }

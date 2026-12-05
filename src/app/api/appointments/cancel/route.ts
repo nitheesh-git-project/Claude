@@ -12,6 +12,7 @@ import { patientCancelClosed } from "@/lib/patientCancelCutoff";
 import { serverNowMs } from "@/lib/debugClock";
 import { readUnassignedRescueHours } from "@/lib/rescueHoursServer";
 import { unassignedRescueState } from "@/lib/sessionPatientActions";
+import { clinicAskedForNewTime } from "@/lib/affectedSessions";
 import { queueSessionCancelledStaffNotices } from "@/lib/sessionChangeNoticesServer";
 
 const MAX_REASON_LENGTH = 500;
@@ -78,7 +79,10 @@ export async function POST(request: NextRequest) {
   // its time. The refund itself is decided in cancelAppointmentAndRefund,
   // which applies the same rule for whoever cancels.
   const rescue = unassignedRescueState(appointment, serverNowMs(request), await readUnassignedRescueHours(admin));
-  const noTherapistInTime = rescue !== "none";
+  // Or the clinic asked them to pick a new time because the therapist on it
+  // can no longer take it: the same missed side, the same full refund.
+  const clinicAsked = appointment.therapist_id ? await clinicAskedForNewTime(admin, appointmentId) : false;
+  const noTherapistInTime = rescue !== "none" || clinicAsked;
 
   // The clinic's cut-off: an online session can't be cancelled by the
   // patient in its last N minutes. An unreadable setting is "we couldn't

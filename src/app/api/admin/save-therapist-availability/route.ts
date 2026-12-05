@@ -11,6 +11,9 @@ import {
 import { saveWeeklySchedule } from "@/lib/saveWeeklySchedule";
 import { summarizeWorkingWeek, templateToWeekly } from "@/lib/availabilityRanges";
 import { serverError } from "@/lib/apiError";
+import { noteAvailabilityChanged } from "@/lib/affectedSessions";
+import { serverNowMs } from "@/lib/debugClock";
+import { affectedSummary } from "@/lib/affectedSessionsRules";
 
 /**
  * The admin's door onto a therapist's weekly working hours -- the second
@@ -103,5 +106,17 @@ export async function POST(request: NextRequest) {
     });
   }
 
-  return NextResponse.json({ success: true, version: result.version });
+  const affected = await noteAvailabilityChanged(admin, therapistId, serverNowMs(request));
+  return NextResponse.json({
+    success: true,
+    version: result.version,
+    affectedCount: affected.affected.length,
+    affectedSummary: affectedSummary(affected.affected.length),
+    affected: affected.affected.map((a) => ({
+      appointmentId: a.appointmentId,
+      sessionCode: a.sessionCode,
+      slotLabel: a.slotLabel,
+      explanation: a.explanation,
+    })),
+  });
 }

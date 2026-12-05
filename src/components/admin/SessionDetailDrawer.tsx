@@ -1,5 +1,6 @@
 "use client";
 
+import AskPatientNewTimeButton from "@/components/admin/AskPatientNewTimeButton";
 import ActivityTimeline from "@/components/admin/ActivityTimeline";
 import CopyText from "@/components/system/CopyText";
 import AdminSessionSummary from "@/components/admin/AdminSessionSummary";
@@ -109,6 +110,16 @@ export type SessionDetailAppointment = {
   // reason session_code is: every existing caller of this shared type keeps
   // compiling.
   preferred_therapist_id?: string | null;
+  // Who is on it and why (therapistAssignFlagsServer.ts). Optional: a caller
+  // that does not load them keeps compiling and simply shows no chip.
+  /** The machine put the current therapist on it (auto-assign). */
+  assigned_automatically?: boolean;
+  /** The patient asked the clinic for a different physiotherapist. */
+  different_therapist_requested_at?: string | null;
+  /** The therapist on it can no longer take it (leave, suspended, hours). */
+  affected_since?: string | null;
+  /** The patient has been asked to pick a new time. */
+  new_time_requested_at?: string | null;
   therapist_payout_paid_at: string | null;
   no_show: boolean;
   // New/migration-dependent (see supabase/schema.sql's "Unique display IDs"
@@ -640,7 +651,40 @@ export default function SessionDetailDrawer({
               ) : (
                 <strong className="text-slate-900">Not yet assigned</strong>
               )}
+              {a.therapist_id && a.assigned_automatically && (
+                <span
+                  data-testid="chip-assigned-automatically"
+                  title="This physiotherapist was put on the session automatically because they were the only one free. Change them any time."
+                  className="ml-2 inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-[12px] font-semibold text-sky-800"
+                >
+                  <i className="fa-solid fa-wand-magic-sparkles" aria-hidden="true" /> Assigned automatically
+                </span>
+              )}
+              {a.therapist_id && a.different_therapist_requested_at && (
+                <span
+                  data-testid="chip-different-therapist"
+                  title="The patient asked for a different physiotherapist. Nothing changes until you change it."
+                  className="ml-2 inline-flex items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 text-[12px] font-semibold text-violet-800"
+                >
+                  <i className="fa-solid fa-user-pen" aria-hidden="true" /> Patient asked for someone else
+                </span>
+              )}
             </div>
+
+            {canManageSessions && canReassign && a.therapist_id && a.affected_since && (
+              <div
+                data-testid="session-affected"
+                className="sm:col-span-2 rounded-lg border border-amber-200 bg-amber-50 p-3 space-y-2"
+              >
+                <p className="font-semibold text-amber-900">
+                  {therapistName ?? "The therapist"} can no longer take this session.
+                </p>
+                <p className="text-amber-900">
+                  It is still booked with them. Change the therapist above, or ask the patient to pick a new time.
+                </p>
+                <AskPatientNewTimeButton appointmentId={a.id} alreadyAsked={!!a.new_time_requested_at} />
+              </div>
+            )}
 
             <div>
               <p className="text-slate-500">Concern / Category</p>
