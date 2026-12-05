@@ -48,6 +48,8 @@ test.beforeEach(() => {
 });
 
 test.afterAll(async () => {
+  // Every paid booking is refunded on the way out: more than the 30 s a hook gets.
+  test.setTimeout(180_000);
   for (const id of liveBookings) {
     await patientCtx?.post(`${BASE}/api/appointments/cancel`, { data: { appointmentId: id, reason: "E2E tidy-up" } });
   }
