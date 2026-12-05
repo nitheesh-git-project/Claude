@@ -44,6 +44,7 @@ export default function PlanBuilder({
   publishing,
   onPublish,
   onCancel,
+  draftScope,
 }: {
   kind: ProfileKind;
   /** The area the picker opens on; null opens on All. */
@@ -54,6 +55,9 @@ export default function PlanBuilder({
   publishing: boolean;
   onPublish: (draft: DraftItem[]) => void;
   onCancel: (() => void) | null;
+  /** When given, each exercise's note is kept on this device while typed
+   *  (src/lib/textDrafts.ts) under `<draftScope>:<exerciseKey>`. */
+  draftScope?: string;
 }) {
   const [area, setArea] = useState<BodyArea | "all">(suggested ?? "all");
   const [draft, setDraft] = useState<DraftItem[]>(initial);
@@ -203,6 +207,7 @@ export default function PlanBuilder({
                 <label className="block">
                   <span className="text-[13px] font-semibold text-slate-800">A short note for the patient (optional)</span>
                   <textarea
+                    data-draft={draftScope ? `${draftScope}:${d.exerciseKey}` : undefined}
                     value={d.dose.note ?? ""}
                     onChange={(ev) => setDraft((prev) => updateDraft(prev, d.exerciseKey, (dose) => withNote(dose, ev.target.value)))}
                     rows={2}

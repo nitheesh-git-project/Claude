@@ -16,6 +16,7 @@ import { BOOKING_LEAD_TIME_MS, type SlotOpenCheck } from "@/lib/bookingSlots";
 import { useOpenSlots } from "@/lib/useOpenSlots";
 import { proposeSessionRhythm } from "@/lib/sessionRhythm";
 import { bookingCellClass, BOOKING_OPTION_GRID, BOOKING_OPTION_CELL } from "@/lib/bookingCellStyles";
+import { forgetDraft } from "@/lib/textDrafts";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
@@ -196,6 +197,7 @@ export default function PackageBulkScheduler({
         return;
       }
       setResults(data.results ?? []);
+      forgetDraft(`package-schedule:${purchaseId}`);
       router.refresh();
     } catch {
       setError("Could not reach the server. Please check your connection and try again.");
@@ -440,7 +442,7 @@ export default function PackageBulkScheduler({
                   <span className="mb-1.5 block text-xs font-semibold text-slate-900">
                     Notes for these sessions <span className="font-normal text-slate-500">(optional)</span>
                   </span>
-                  <textarea
+                  <textarea data-draft={`package-schedule:${purchaseId}`}
                     rows={2}
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}

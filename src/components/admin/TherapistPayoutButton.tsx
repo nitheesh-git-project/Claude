@@ -174,7 +174,7 @@ export default function TherapistPayoutButton({
         )}
         . This records that the payment already happened - it doesn&apos;t send any money itself.
       </p>
-      <textarea
+      <textarea data-draft={`admin-payout-note:${therapistId}`}
         value={note}
         onChange={(e) => setNote(e.target.value)}
         placeholder={NOTE_PLACEHOLDER[method]}

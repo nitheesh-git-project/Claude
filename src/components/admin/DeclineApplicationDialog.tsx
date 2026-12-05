@@ -141,7 +141,7 @@ export default function DeclineApplicationDialog({
                 </>
               )}
             </label>
-            <textarea
+            <textarea data-draft={`admin-decline-application:${name}`}
               ref={noteRef}
               id={noteId}
               rows={3}

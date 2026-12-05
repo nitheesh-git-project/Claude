@@ -8,6 +8,7 @@ import Modal from "@/components/admin/Modal";
 import { normalizePincode, isValidPincodeShape } from "@/lib/homeVisitAreas";
 import { describeAreaPrefill, type AreaPrefill } from "@/lib/homeVisitWaitlistArea";
 import { formatRupees } from "@/lib/formatMoney";
+import { forgetDraft } from "@/lib/textDrafts";
 
 export type ServiceAreaRow = {
   id: string;
@@ -96,6 +97,7 @@ function BulkAddForm({ onDone }: { onDone: () => void }) {
         }.`
       );
       setPincodesText("");
+      forgetDraft("admin-areas:bulk-pincodes");
       router.refresh();
       onDone();
     } else {
@@ -130,7 +132,7 @@ function BulkAddForm({ onDone }: { onDone: () => void }) {
 
       <label className="block">
         <span className="text-[11px] font-semibold text-slate-600">Pincodes</span>
-        <textarea
+        <textarea data-draft={"admin-areas:bulk-pincodes"}
           value={pincodesText}
           onChange={(e) => setPincodesText(e.target.value)}
           rows={3}

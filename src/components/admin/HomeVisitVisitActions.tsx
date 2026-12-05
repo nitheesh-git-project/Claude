@@ -128,7 +128,7 @@ export function HomeVisitTimeRequestCard({
         <div className="space-y-1.5">
           <label className="block">
             <span className="text-[11px] font-semibold">Reply to the patient (they read this)</span>
-            <textarea
+            <textarea data-draft={`admin-visit-reply:${visit.id}`}
               value={reply}
               onChange={(e) => setReply(e.target.value)}
               rows={2}
@@ -229,7 +229,7 @@ export function HomeVisitAddressEditor({
         <input value={pincode} onChange={(e) => setPincode(e.target.value)} className={inputCls()} placeholder="Pincode" />
       </div>
       <input value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} className={inputCls()} placeholder="Phone to call on arrival" />
-      <textarea value={accessNotes} onChange={(e) => setAccessNotes(e.target.value)} rows={2} className={inputCls()} placeholder="Access notes" />
+      <textarea data-draft={`admin-visit-access:${visit.id}`} value={accessNotes} onChange={(e) => setAccessNotes(e.target.value)} rows={2} className={inputCls()} placeholder="Access notes" />
       <p className="text-[10px] text-slate-500">
         Editing here changes this visit only - the patient&apos;s saved address is untouched.
         Any map pin is cleared, since it belonged to the old address.

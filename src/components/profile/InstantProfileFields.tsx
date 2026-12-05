@@ -5,6 +5,7 @@ import { useRouter } from "@/lib/useRouter";
 import { createClient } from "@/lib/supabase/client";
 import { isValidStoredPhone } from "@/lib/phoneNumber";
 import PhoneNumberField from "@/components/PhoneNumberField";
+import { forgetDraft } from "@/lib/textDrafts";
 
 type FieldConfig = {
   name: string;
@@ -68,6 +69,7 @@ export default function InstantProfileFields({
         .eq("id", userId);
       if (!updateError) {
         setEditing(false);
+      fields.forEach((f) => forgetDraft(`profile:${userId}:${f.name}`));
         router.refresh();
       } else {
         setError("Could not save. Please try again.");
@@ -96,7 +98,7 @@ export default function InstantProfileFields({
               {optimisticValues[f.name] || "Not set"}
             </p>
           ) : f.type === "textarea" ? (
-            <textarea
+            <textarea data-draft={`profile:${userId}:${f.name}`}
               rows={3}
               value={values[f.name] ?? ""}
               onChange={(e) => setValues((v) => ({ ...v, [f.name]: e.target.value }))}

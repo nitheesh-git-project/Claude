@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "@/lib/useRouter";
 import { useConfirm } from "@/lib/useConfirm";
 import { formatAddressBlock } from "@/lib/formatAddress";
+import { forgetDraft } from "@/lib/textDrafts";
 
 export type SavedAddress = {
   id: string;
@@ -74,6 +75,7 @@ function AddressForm({
       if (res.ok) {
         router.refresh();
         onDone();
+      forgetDraft(`address:${address?.id ?? "new"}:access-notes`);
       } else {
         setError(data.error ?? "Could not save. Please try again.");
       }
@@ -152,7 +154,7 @@ function AddressForm({
 
       <label className="block">
         <span className="text-[11px] font-semibold text-slate-600">How to get in</span>
-        <textarea
+        <textarea data-draft={`address:${address?.id ?? "new"}:access-notes`}
           value={accessNotes}
           onChange={(e) => setAccessNotes(e.target.value)}
           rows={2}

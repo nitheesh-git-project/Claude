@@ -6,6 +6,10 @@ import { useRouter } from "@/lib/useRouter";
 import PhoneNumberField from "@/components/PhoneNumberField";
 import { isValidStoredPhone } from "@/lib/phoneNumber";
 import { MIN_HOME_VISIT_ADDRESS_LENGTH, REFERRAL_LIMITS } from "@/lib/referralLimits";
+import { forgetDraft } from "@/lib/textDrafts";
+
+/** The typed fields kept as drafts until the referral is sent. */
+const REFERRAL_DRAFT_FIELDS = ["patient_name", "patient_email", "address", "pincode", "medical_issue", "treatment_needed"] as const;
 
 export default function SubmitReferralForm({
   homeVisitEnabled,
@@ -124,6 +128,7 @@ export default function SubmitReferralForm({
     }
     setSubmittedName((formData.get("patient_name") as string) || "the patient");
     setSuccess(true);
+    REFERRAL_DRAFT_FIELDS.forEach((n) => forgetDraft(`referral:${n}`));
     setVisitMode("online");
     setPatientPhone("");
     setPhoneFieldKey((k) => k + 1);
@@ -175,7 +180,7 @@ export default function SubmitReferralForm({
 
       <label className="block">
         <span className="block font-semibold mb-1">Patient Full Name</span>
-        <input
+        <input data-draft="referral:patient_name"
           name="patient_name"
           required
           maxLength={REFERRAL_LIMITS.patientName}
@@ -208,7 +213,7 @@ export default function SubmitReferralForm({
           <span className="block font-semibold mb-1">
             Patient Email <span className="font-normal text-slate-500">(optional)</span>
           </span>
-          <input
+          <input data-draft="referral:patient_email"
             name="patient_email"
             type="email"
             autoComplete="off"
@@ -256,7 +261,7 @@ export default function SubmitReferralForm({
               <span className="font-normal text-slate-500"> (optional)</span>
             )}
           </span>
-          <input
+          <input data-draft="referral:address"
             name="address"
             required={visitMode === "home_visit"}
             minLength={visitMode === "home_visit" ? MIN_HOME_VISIT_ADDRESS_LENGTH : undefined}
@@ -285,7 +290,7 @@ export default function SubmitReferralForm({
       {visitMode === "home_visit" && (
         <label className="block">
           <span className="block font-semibold mb-1">Pincode</span>
-          <input
+          <input data-draft="referral:pincode"
             name="pincode"
             inputMode="numeric"
             maxLength={6}
@@ -296,7 +301,7 @@ export default function SubmitReferralForm({
       )}
       <label className="block">
         <span className="block font-semibold mb-1">Medical Issue</span>
-        <textarea
+        <textarea data-draft="referral:medical_issue"
           name="medical_issue"
           rows={2}
           required
@@ -309,7 +314,7 @@ export default function SubmitReferralForm({
           Treatment Needed{" "}
           <span className="font-normal text-slate-500">(optional)</span>
         </span>
-        <textarea
+        <textarea data-draft="referral:treatment_needed"
           name="treatment_needed"
           rows={2}
           maxLength={REFERRAL_LIMITS.treatmentNeeded}

@@ -476,6 +476,7 @@ function cookies(ctx: LegalContext): LegalDoc {
               ["mr_consent_visitor", "A random id for this browser, so your choices are recorded together"],
               ["mr_ga_purchases", "Stops one payment being counted twice, if you allowed analytics"],
               ["Display preferences", "Things like a list's page size and the opening screen, so they stay as you left them"],
+              ["Unsent text", "What you have typed into a form but not sent yet, so a dropped connection or a closed tab does not lose it. Deleted once it is sent, when you sign out, or after a day"],
             ],
           } },
         ],

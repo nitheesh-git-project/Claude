@@ -407,7 +407,7 @@ function DeleteReachoutButton({ id, name }: { id: string; name: string }) {
               <label htmlFor={noteId} className="mb-1 block font-semibold text-slate-800">
                 Note {reason === "other" ? <span className="text-red-600">*</span> : <span className="font-normal text-slate-500">(optional)</span>}
               </label>
-              <textarea
+              <textarea data-draft={`admin-reachout-delete:${id}`}
                 id={noteId}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
@@ -541,7 +541,7 @@ function NotesThread({
         <label htmlFor={composerId} className="block font-semibold text-slate-500 mb-1">
           Add a note
         </label>
-        <textarea
+        <textarea data-draft={`admin-reachout-note:${reachoutId}`}
           id={composerId}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
@@ -631,7 +631,7 @@ function NoteItem({
           <label htmlFor={editId} className="sr-only">
             Edit note
           </label>
-          <textarea
+          <textarea data-draft={`admin-reachout-note-edit:${note.id}`}
             id={editId}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}

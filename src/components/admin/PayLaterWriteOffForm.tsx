@@ -138,7 +138,7 @@ export default function PayLaterWriteOffForm({
       <label htmlFor={reasonId} className="mt-2 block text-[11px] font-semibold text-slate-800">
         Why
       </label>
-      <textarea
+      <textarea data-draft={`admin-writeoff:${appointmentId}`}
         id={reasonId}
         rows={2}
         value={reason}

@@ -4,6 +4,7 @@ import { useState, type CSSProperties, type FormEvent } from "react";
 import { useRouter } from "@/lib/useRouter";
 import { composeFeedback, picksFor, ratingWord } from "@/lib/feedbackPicks";
 import { FeedbackBody, StarIcon, StarRow } from "@/components/feedback/RatingDisplay";
+import { forgetDraft } from "@/lib/textDrafts";
 
 // Where the thank-you's dots fly to: ten directions, three distances, so
 // the burst reads as a burst rather than a ring.
@@ -177,6 +178,7 @@ export default function SessionFeedbackForm({
         return;
       }
       setJustSent({ rating, feedback });
+      forgetDraft(`feedback:${role}:${appointmentId}`);
       router.refresh();
     } catch {
       setError("Could not reach the clinic. Check your connection and try again.");
@@ -265,7 +267,7 @@ export default function SessionFeedbackForm({
           <label htmlFor={`fb-note-${appointmentId}`} className="block text-xs font-semibold text-slate-600">
             Anything else? <span className="font-normal text-slate-500">(optional)</span>
           </label>
-          <textarea
+          <textarea data-draft={`feedback:${role}:${appointmentId}`}
             id={`fb-note-${appointmentId}`}
             value={note}
             onChange={(e) => setNote(e.target.value)}

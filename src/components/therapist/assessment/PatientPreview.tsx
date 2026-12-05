@@ -2,10 +2,10 @@
 
 import { useEffect, useState } from "react";
 import type { LiveDisplayText, LiveDisplayView } from "@/lib/assessmentRun";
-import { clockShown, companionShortLink, type CompanionSeen } from "@/lib/companionScreen";
+import { clockShown, type CompanionSeen } from "@/lib/companionScreen";
 import { screenStatusLine } from "@/lib/cockpit";
-import { useToast } from "@/lib/toast";
 import ExercisePicture from "@/components/exercises/ExercisePicture";
+import SendScreenLink from "@/components/therapist/assessment/SendScreenLink";
 
 export type PreviewStatus = "idle" | "sending" | "live" | "failed";
 
@@ -38,7 +38,6 @@ export default function PatientPreview({
   /** The run has ended: no status line. */
   ended?: boolean;
 }) {
-  const { show } = useToast();
   // The mini clock reads the same server-corrected time as the patient's own
   // screen. Read in an effect, never during render.
   const [now, setNow] = useState<number | null>(null);
@@ -53,24 +52,9 @@ export default function PatientPreview({
   const clock = view && now !== null ? clockShown(view, now, serverOffsetMs) : null;
 
   // The one short link everywhere (T7): the same one the start panel and the
-  // patient's own dashboard bar give.
+  // patient's own dashboard bar give, printed once SendScreenLink reads it.
   const [link, setLink] = useState<{ display: string; href: string } | null>(null);
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the page's own origin, read once in the browser
-    setLink(companionShortLink(window.location.origin));
-  }, []);
   const line = screenStatusLine(status, seen, firstName);
-
-  async function copyLink() {
-    if (!link) return;
-    const url = link.href;
-    try {
-      await navigator.clipboard.writeText(url);
-      show("Link to the patient screen copied");
-    } catch {
-      show(url);
-    }
-  }
 
   return (
     <section aria-labelledby="preview-heading" className="rounded-2xl bg-[#0f172a] p-3.5 text-white">
@@ -124,16 +108,9 @@ export default function PatientPreview({
         <span data-testid="preview-short-link" className="font-semibold text-white [overflow-wrap:anywhere]">{link?.display ?? "…"}</span> on a laptop, tablet or TV,
         signed in as themselves. It follows this page by itself; nothing on it can be pressed.
       </p>
-      <button
-        type="button"
-        data-testid="open-patient-screen"
-        onClick={() => void copyLink()}
-        disabled={!link}
-        className="mt-2 min-h-[44px] rounded-lg border border-slate-600 bg-[#334155] px-3 text-sm font-semibold text-white hover:border-teal-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300"
-      >
-        <i aria-hidden="true" className="fa-solid fa-copy mr-1.5" />
-        Copy the link
-      </button>
+      <div className="mt-2" data-testid="open-patient-screen">
+        <SendScreenLink firstName={firstName} tone="dark" onLink={setLink} />
+      </div>
     </section>
   );
 }

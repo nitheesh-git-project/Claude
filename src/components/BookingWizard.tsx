@@ -70,6 +70,7 @@ import {
   trackPurchase,
 } from "@/lib/analytics";
 import { MAX_NAME_LENGTH } from "@/lib/profileChangeValidation";
+import { forgetDraft } from "@/lib/textDrafts";
 
 // The four fields this wizard has always read, plus what the service picker
 // shows. Everything after `duration_minutes` is optional because it arrives
@@ -1116,6 +1117,7 @@ export default function BookingWizard({
       setLoading(false);
       track("booking_confirmed", { visit_mode: "video", settlement: "free" });
       setDone(true);
+      forgetDraft("booking:notes");
     } catch {
       setLoading(false);
       setError("Could not reach the server. Please check your connection and try again.");
@@ -1166,6 +1168,7 @@ export default function BookingWizard({
       }
       track("booking_confirmed", { visit_mode: "video", settlement: "pay_later" });
       setDone(true);
+      forgetDraft("booking:notes");
     } catch {
       setLoading(false);
       setError("Could not reach the server. Please check your connection and try again.");
@@ -1451,6 +1454,7 @@ export default function BookingWizard({
         void trackPurchase(id, quote?.totalPaise ?? 0, "video");
         setLoading(false);
         setDone(true);
+        forgetDraft("booking:notes");
       },
       onError: (message) => {
         track("payment_failed", { visit_mode: "video", price_band: priceBand(quote?.totalPaise ?? 0) });
@@ -1988,11 +1992,11 @@ export default function BookingWizard({
                 (optional)
               </span>
             </span>
-            <textarea
+            <textarea data-draft={"booking:notes"}
               rows={3}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Briefly describe your pain, injury, or goals"
+              placeholder="Anything for the physiotherapist that your Health Profile does not cover"
               className="w-full p-3 text-base rounded-xl border border-slate-300"
             />
           </label>

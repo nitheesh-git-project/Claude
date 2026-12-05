@@ -4311,7 +4311,8 @@
           "tests": [
             "LEG-001",
             "LEG-002",
-            "LEG-003"
+            "LEG-003",
+            "LEG-004"
           ],
           "level": "browser"
         }

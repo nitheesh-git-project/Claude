@@ -9,6 +9,7 @@ import {
   DELETION_DEADLINE_DAYS,
   type DataRequestStatus,
 } from "@/lib/dataRequests";
+import { forgetDraft } from "@/lib/textDrafts";
 
 export type OpenDeletion = { reference: string; status: DataRequestStatus; created_at: string } | null;
 
@@ -84,6 +85,7 @@ export default function YourDataCard({
         return false;
       }
       if (data.reference) setSent(data.reference);
+      forgetDraft("your-data:request-reason");
       router.refresh();
       return true;
     } catch {
@@ -178,7 +180,7 @@ export default function YourDataCard({
             </ul>
             <label className="block">
               <span className="mb-1 block text-xs font-semibold text-slate-800">Why are you leaving? (optional)</span>
-              <textarea
+              <textarea data-draft={"your-data:request-reason"}
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 maxLength={1000}

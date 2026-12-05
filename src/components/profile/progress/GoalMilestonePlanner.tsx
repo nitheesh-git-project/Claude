@@ -43,6 +43,7 @@ import {
   readProgressFailure,
   type ProgressAction,
 } from "@/lib/progressErrors";
+import { forgetDraft } from "@/lib/textDrafts";
 
 const FIELD =
   "min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600";
@@ -142,6 +143,7 @@ export default function GoalMilestonePlanner({
         return false;
       }
       show(after.toast);
+      if (what === "goal") forgetDraft(`goal:${patientId}:${goal?.id ?? "new"}`);
       if (after.clearPanel) setPanel({ kind: "none" });
       router.refresh();
       return true;
@@ -191,6 +193,7 @@ export default function GoalMilestonePlanner({
             <GoalEditor
               key={`${goal?.id ?? "new"}:${goal?.updatedAt ?? ""}`}
               goal={goal}
+              draftKey={`goal:${patientId}:${goal?.id ?? "new"}`}
               busy={busy}
               onSave={(g) =>
                 send(
@@ -389,6 +392,7 @@ export default function GoalMilestonePlanner({
 
 function GoalEditor({
   goal,
+  draftKey,
   busy,
   onSave,
   onStatus,
@@ -396,6 +400,8 @@ function GoalEditor({
   onInvalid,
 }: {
   goal: CareGoal | null;
+  /** Keeps the goal text on this device while it is typed (textDrafts.ts). */
+  draftKey: string;
   busy: string | null;
   onSave: (g: { goalText: string; targetDate: string | null }) => Promise<boolean>;
   onStatus: (status: "achieved" | "closed") => Promise<boolean> | false | null;
@@ -418,7 +424,7 @@ function GoalEditor({
         <label htmlFor={textId} className="block text-sm font-semibold text-slate-900">
           In the patient{"'"}s own words
         </label>
-        <textarea
+        <textarea data-draft={draftKey}
           id={textId}
           rows={3}
           maxLength={GOAL_TEXT_MAX}

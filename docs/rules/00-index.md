@@ -261,7 +261,7 @@ rg -i "<the thing you are seeing>" docs/rules/
 
 ## Writing the UI
 
-`docs/rules/frontend.md` -- 42 rules
+`docs/rules/frontend.md` -- 43 rules
 
 - Copy that two roles read needs a `voice`, not a compromise
 - Never tell someone they did something they did not do
@@ -298,6 +298,7 @@ rg -i "<the thing you are seeing>" docs/rules/
 - A pop-up that waits shows one loader, filling it
 - An in-app link keeps its loader until the address changes
 - The page loader is never a lock: every hold expires, and it offers Stay or Reload
+- Every free-text box keeps a draft on the device until it is sent, and sign-out wipes them
 - Never navigate just to drop the query from the current path
 - An empty phone field opens on the visitor's country
 - A long value in a two-column summary wraps inside its box

@@ -264,6 +264,21 @@ export function companionSeenLabel(state: CompanionSeen, firstName: string): str
 
 /** What the physiotherapist reads aloud to get the screen open (the Start
  *  panel's step 0): the short link, signed in as themselves, call kept open. */
+/**
+ * The message the therapist sends with one tap (share sheet, WhatsApp, or
+ * pasted into the call's chat): the link the patient taps, and nothing about
+ * their health - a message can be forwarded or read on a shared phone.
+ */
+export function shareScreenMessage(firstName: string, href: string): string {
+  const name = firstName.trim();
+  return `${name ? `Hi ${name}, to` : "To"} follow today's check on a bigger screen, open ${href} and sign in. Keep our call open on your phone.`;
+}
+
+/** WhatsApp's own "send this text" link; the therapist picks the chat. */
+export function whatsAppShareHref(message: string): string {
+  return `https://wa.me/?text=${encodeURIComponent(message)}`;
+}
+
 export function shareScreenScript(shortLink: string): string {
   return `Please open ${shortLink} on a laptop, tablet or TV, signed in as you, and keep this call open. It follows me, so there's nothing to press.`;
 }

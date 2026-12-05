@@ -39,6 +39,23 @@ test("LEG-002 the footer links to every legal page", async ({ page }) => {
   await expect(page).toHaveURL(/\/privacy$/);
 });
 
+test("LEG-004 text typed into a form survives a reload until it is sent", async ({ page }) => {
+  // DraftKeeper (src/lib/textDrafts.ts): any data-draft box keeps what was
+  // typed on this device. Read-only: nothing is submitted.
+  await page.goto(`${BASE}/grievances`);
+  await waitForSplashToClear(page);
+  const box = page.locator('textarea[data-draft="grievance:message"]');
+  await box.fill("The video call dropped twice during my session.");
+  // The draft is written after a short pause in typing.
+  await expect
+    .poll(() => page.evaluate(() => window.localStorage.getItem("mr.draft.grievance:message")))
+    .toContain("dropped twice");
+  await page.reload();
+  await waitForSplashToClear(page);
+  await expect(page.locator('textarea[data-draft="grievance:message"]')).toHaveValue("The video call dropped twice during my session.");
+  await expect(page.getByText("We brought back what you typed earlier on this device.")).toBeVisible();
+});
+
 test("LEG-003 the refund page quotes the admin's refund window", async ({ page }) => {
   const { data } = await adminClient()
     .from("site_settings")

@@ -347,7 +347,7 @@ function SignalCard({
                 </label>
               ))}
             </div>
-            <textarea
+            <textarea data-draft={`admin-signal-note:${signal.id}`}
               rows={2}
               value={note}
               onChange={(e) => setNote(e.target.value)}

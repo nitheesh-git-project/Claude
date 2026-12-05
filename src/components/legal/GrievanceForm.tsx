@@ -9,6 +9,7 @@ import {
   GRIEVANCE_RESOLVE_DAYS,
   type GrievanceCategory,
 } from "@/lib/dataRequests";
+import { forgetDraft } from "@/lib/textDrafts";
 
 const INPUT = "w-full min-h-12 rounded-xl border border-slate-300 bg-white p-3 text-base text-slate-900";
 const LABEL = "mb-1.5 block text-sm font-semibold text-slate-900";
@@ -47,6 +48,7 @@ export default function GrievanceForm() {
         return;
       }
       setReference(data.reference);
+      forgetDraft("grievance:message");
     } catch {
       setError("We couldn't reach the server. Check your connection and try again.");
     } finally {
@@ -106,7 +108,7 @@ export default function GrievanceForm() {
       </label>
       <label className="block">
         <span className={LABEL}>What happened, and what would you like us to do?</span>
-        <textarea value={message} onChange={(e) => setMessage(e.target.value)} maxLength={GRIEVANCE_LIMITS.message} rows={5} className={`${INPUT} min-h-32`} required />
+        <textarea data-draft="grievance:message" value={message} onChange={(e) => setMessage(e.target.value)} maxLength={GRIEVANCE_LIMITS.message} rows={5} className={`${INPUT} min-h-32`} required />
       </label>
       {/* Honeypot: off-screen, out of the tab order, ignored by people. */}
       <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden">

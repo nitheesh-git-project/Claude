@@ -23,6 +23,7 @@ import { publicContactLinks } from "@/lib/contactLinks";
 import { readPublicTeam } from "@/lib/publicTeam";
 import RouteProgress from "@/components/system/RouteProgress";
 import NavigationLoader from "@/components/system/NavigationLoader";
+import DraftKeeper from "@/components/system/DraftKeeper";
 import DeviceThemeFollower from "@/components/system/DeviceThemeFollower";
 import { deviceThemeBootScript } from "@/lib/deviceTheme";
 import FormValidationChrome from "@/components/system/FormValidationChrome";
@@ -293,6 +294,9 @@ export default async function RootLayout({
               value as empty -- so one listener here rather than a rule each
               of the app's number boxes has to remember. */}
           <NumericInputGuard />
+          {/* Every free-text box marked data-draft keeps what is typed on
+              this device until it is sent (src/lib/textDrafts.ts). */}
+          <DraftKeeper />
         {showDebugNav && <DebugNav />}
         <Navbar
           offsetTop={showDebugNav}

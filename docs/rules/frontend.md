@@ -751,6 +751,34 @@ or it also matches the toggle.
 
 ---
 
+## Free-text boxes keep a draft
+
+**Every free-text box a person types into carries `data-draft="<stable
+key>"`, and its form calls `forgetDraft(key)` once the text is sent.**
+`DraftKeeper` (mounted once in the root layout) saves what is typed on the
+device after a 400 ms pause and on the tab going away, and puts it back when
+the same box shows again, with one toast: "We brought back what you typed
+earlier on this device." The rules are in `src/lib/textDrafts.ts`
+(unit-tested):
+
+- The key names the record (`feedback:patient:<appointmentId>`,
+  `admin-refund:<appointmentId>`), so a draft never lands in another
+  record's box. A box with no record (a new booking's notes) must forget its
+  draft on success, or the next new one starts with it.
+- **A draft only fills a box still showing what it showed when typing
+  began** (`base`). A box editing saved text gets the edit back only if
+  nobody saved over it since - a draft never overwrites a newer save.
+- Drafts expire after a day, and **signing out, or another account signing
+  in, wipes every draft on the device** (the session note's own draft
+  included): a draft can hold health details and phones are shared.
+- Not for passwords, sign-in codes, or a search box. The session note keeps
+  its own richer draft (`noteDraftKey`); the recommendation fields inside it
+  use `data-draft` through `CarePlanFields`' `draftKey`.
+- The Cookie policy lists it ("Unsent text"). Guard: `e2e/legal-pages.spec.ts`
+  LEG-004.
+
+---
+
 ## Icons: solid only
 
 `globals.css` imports `fontawesome.min.css` + `solid.min.css`, **not**

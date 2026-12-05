@@ -58,6 +58,7 @@ import {
   trackPurchase,
 } from "@/lib/analytics";
 import { MAX_NAME_LENGTH } from "@/lib/profileChangeValidation";
+import { forgetDraft } from "@/lib/textDrafts";
 
 // What the picker lists: each condition the clinic treats, as one visit at
 // its home-visit price (src/lib/homeVisitRates.ts). The price is a quote;
@@ -645,6 +646,8 @@ export default function HomeVisitBookingWizard({
           addressNotSaved: !!data.addressNotSaved,
         });
         setDone(true);
+        forgetDraft("booking-home:notes");
+        forgetDraft("address:access-notes");
       } catch {
         setLoading(false);
         setError("Could not book this visit. Please check your connection and try again.");
@@ -677,6 +680,8 @@ export default function HomeVisitBookingWizard({
         setLoading(false);
         setPaymentResult(result);
         setDone(true);
+        forgetDraft("booking-home:notes");
+        forgetDraft("address:access-notes");
       },
       onError: (message) => {
         track("payment_failed", { visit_mode: "home", price_band: priceBand(total?.totalPaise ?? 0) });
@@ -1105,7 +1110,7 @@ export default function HomeVisitBookingWizard({
               Anything else we should know?{" "}
               <span className="font-normal text-slate-500">(optional)</span>
             </span>
-            <textarea
+            <textarea data-draft={"booking-home:notes"}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               rows={3}

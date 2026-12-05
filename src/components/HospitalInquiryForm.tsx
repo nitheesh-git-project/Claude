@@ -4,6 +4,7 @@ import { useState } from "react";
 import { isValidStoredPhone } from "@/lib/phoneNumber";
 import PhoneNumberField from "@/components/PhoneNumberField";
 import { rateLimitNotice } from "@/lib/rateLimit";
+import { forgetDraft } from "@/lib/textDrafts";
 
 const SOURCES = ["Ads", "Friends", "Hospitals", "Other"];
 
@@ -60,6 +61,7 @@ export default function HospitalInquiryForm() {
     } finally {
       setLoading(false);
     }
+    forgetDraft("hospital-inquiry:org_details");
     setSubmitted(true);
   }
 
@@ -135,6 +137,7 @@ export default function HospitalInquiryForm() {
             <span className="font-normal text-slate-500">(optional)</span>
           </span>
           <textarea
+            data-draft="hospital-inquiry:org_details"
             name="org_details"
             rows={2}
             placeholder="Hospital/clinic name, role, official email..."

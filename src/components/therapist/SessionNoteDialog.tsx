@@ -38,6 +38,7 @@ import {
   type SessionSummaryText,
   type SummaryForDialog,
 } from "@/lib/sessionSummary";
+import { forgetDraft } from "@/lib/textDrafts";
 
 /** How long one save may take before it is treated as lost. A phone on a
  *  weak signal can otherwise sit on "Saving the note..." with no answer. */
@@ -279,6 +280,8 @@ export default function SessionNoteDialog({
     } catch {
       // Nothing to clear.
     }
+    forgetDraft(`care-plan:${appointmentId}:rationale`);
+    forgetDraft(`care-plan:${appointmentId}:instructions`);
   }
 
   function requestClose() {
@@ -658,6 +661,7 @@ export default function SessionNoteDialog({
                 defaultCategoryId={recommendationCategoryId}
                 needsApproval={recommendationNeedsApproval}
                 awaitingClinic={recommendationAwaitingClinic}
+                draftKey={`care-plan:${appointmentId}`}
                 value={plan}
                 onChange={(next) => {
                   setPlan(next);

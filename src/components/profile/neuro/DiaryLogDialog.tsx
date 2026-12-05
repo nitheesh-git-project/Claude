@@ -33,6 +33,7 @@ import {
 import { FREEZING_TRIGGER_LABEL } from "@/lib/neuroProfile";
 import { formatClinicDateTime } from "@/lib/formatDateTime";
 import { NETWORK_ERROR_MESSAGE, progressErrorMessage, readProgressFailure } from "@/lib/progressErrors";
+import { forgetDraft } from "@/lib/textDrafts";
 
 const FIELD =
   "min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600";
@@ -126,6 +127,7 @@ export default function DiaryLogDialog({
         return;
       }
       const data = (await res.json().catch(() => null)) as { duplicate?: boolean } | null;
+      forgetDraft("diary:new-entry-note");
       show(data?.duplicate ? "That was already saved." : "Saved in your diary. Your physiotherapist will see it.");
       onClose();
       router.refresh();
@@ -333,7 +335,7 @@ export default function DiaryLogDialog({
                     <label className="block text-sm text-slate-900">
                       <span className="font-semibold">Anything else you want them to know?</span>
                       <span className="ml-1.5 text-xs font-normal text-slate-700">(optional)</span>
-                      <textarea
+                      <textarea data-draft={"diary:new-entry-note"}
                         value={draft.note}
                         maxLength={DIARY_NOTE_MAX}
                         rows={3}

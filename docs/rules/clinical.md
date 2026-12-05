@@ -1746,10 +1746,18 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
      The patient screen is **optional**: the Start panel (T6) shows who, the
      assessment chosen for the condition (with *Change* when the condition has
      more than one), *Before you start* as one line that opens, and one
-     **Start guided check** button; *Patient screen (optional)* - the short
-     link and the words to read aloud (`shareScreenScript`) - is folded under
-     it. **One link everywhere** (T7): the start panel, the cockpit's preview
-     and the patient's bar all give `/screen` (`companionShortLink`).
+     **Start guided check** button; *Send <name> the screen link (optional)*
+     is folded under it. **Sending it is one tap** (`SendScreenLink`, the
+     same on the start panel and beside the cockpit's preview): the device's
+     share sheet where there is one, *Send on WhatsApp* with the message
+     already written (`whatsAppShareHref`; the therapist picks the chat, no
+     number is read), or *Copy message* to paste into the call's chat. The
+     message (`shareScreenMessage`) is the link and nothing about the
+     patient's health. The words to read aloud (`shareScreenScript`) stay
+     beside it, and the panel says a patient who joined from the MoveRestore
+     page already has the green bar - nothing to send. **One link
+     everywhere** (T7): the start panel, the cockpit's preview and the
+     patient's bar all give `/screen` (`companionShortLink`).
   11. **Answer scales are pictures (P5).** `PATIENT_PICTURES` holds two fixed
      scales besides the positions: `scale_0_10` on every step that asks for a
      number from 0 to 10 (pain, breathlessness) and `scale_0_4` on the knee's

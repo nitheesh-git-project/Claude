@@ -399,7 +399,7 @@ function MissionPrincipleForm({
         <label className="block font-semibold mb-1" htmlFor={`principle-body-${kind}-${row?.id ?? "new"}`}>
           The line under it
         </label>
-        <textarea
+        <textarea data-draft={`admin-principle:${kind}:${row?.id ?? "new"}`}
           id={`principle-body-${kind}-${row?.id ?? "new"}`}
           value={body}
           onChange={(e) => setBody(e.target.value)}
