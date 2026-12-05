@@ -71,7 +71,7 @@ Each was reproduced with a failing test first.
   stands in).
 - Google Calendar and Meet against live Google (the sync is exercised against
   the local fake).
-- Email delivery to a mailbox; the new emails are unit-tested for content.
+- Email sent by the app itself. The two new templates (needs a new time, therapist changed) were rendered by the real code and sent through Resend to the owner's test inbox on 5 Dec 2026; the first was delivered, the second left Resend as `sent` at the last check. The app's own send path, its `after()` hook and the staging mail settings were not exercised.
 - Anything against production.
 
 ## What the owner needs to do
