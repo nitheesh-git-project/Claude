@@ -90,11 +90,19 @@ export async function loadMoneyWatch(admin: AdminClient, nowMs: number = Date.no
   try {
     const since = new Date(nowMs - LOOKBACK_DAYS * 86_400_000).toISOString();
     const cols = "id, purpose, appointment_id, package_purchase_id, home_visit_purchase_id, razorpay_payment_id, amount_paise, status, created_at, resolved_at, failure_detail";
-    const [limitMinutes, processing, failed, succeeded, authorized, captured] = await Promise.all([
+    // Four reads in one round, not six: the admin dashboard runs this beside
+    // dozens of others through a bounded connection pool, so every extra
+    // query here is paid for by the whole page. One read of refund_attempts
+    // returns the unanswered ones (whatever their age) and the last
+    // fortnight's answered ones, and the rest is split in memory.
+    const [limitMinutes, attempts, authorized, captured] = await Promise.all([
       readStuckRefundLimitMinutes(admin),
-      admin.from("refund_attempts").select(cols).eq("status", "processing").order("created_at", { ascending: true }).limit(ROW_LIMIT),
-      admin.from("refund_attempts").select(cols).eq("status", "failed").gte("created_at", since).order("created_at", { ascending: false }).limit(ROW_LIMIT),
-      admin.from("refund_attempts").select(cols).eq("status", "succeeded").gte("created_at", since).order("resolved_at", { ascending: false }).limit(20),
+      admin
+        .from("refund_attempts")
+        .select(cols)
+        .or(`status.eq.processing,created_at.gte.${since}`)
+        .order("created_at", { ascending: false })
+        .limit(ROW_LIMIT * 2),
       admin
         .from("payment_webhook_events")
         .select("razorpay_payment_id, razorpay_order_id, received_at, amount:payload->payload->payment->entity->>amount")
@@ -105,9 +113,18 @@ export async function loadMoneyWatch(admin: AdminClient, nowMs: number = Date.no
         .limit(ROW_LIMIT),
       admin.from("payments").select("razorpay_payment_id, created_at").gte("created_at", since).order("created_at", { ascending: false }).limit(ROW_LIMIT),
     ]);
-    for (const r of [processing, failed, succeeded, authorized, captured]) {
+    for (const r of [attempts, authorized, captured]) {
       if (r.error) return EMPTY_MONEY_WATCH;
     }
+    const attemptRows = (attempts.data ?? []) as AttemptDbRow[];
+    const processing = { data: attemptRows.filter((r) => r.status === "processing").reverse() };
+    const failed = { data: attemptRows.filter((r) => r.status === "failed") };
+    const succeeded = {
+      data: attemptRows
+        .filter((r) => r.status === "succeeded")
+        .sort((x, y) => Date.parse(y.resolved_at ?? y.created_at) - Date.parse(x.resolved_at ?? x.created_at))
+        .slice(0, 20),
+    };
 
     const authEvents = ((authorized.data ?? []) as unknown as {
       razorpay_payment_id: string;
@@ -123,8 +140,11 @@ export async function loadMoneyWatch(admin: AdminClient, nowMs: number = Date.no
 
     // What happened to those payments afterwards: recorded as a capture, or
     // reported captured by the gateway, or refunded in full.
-    const ids = [...new Set(authEvents.map((e) => e.paymentId))];
     const capturedIds = new Set<string>((captured.data ?? []).map((p) => p.razorpay_payment_id as string));
+    // Only a payment the capture list above does not already explain needs
+    // a second look; on a healthy account that is none, and this whole
+    // second round of reads is skipped.
+    const ids = [...new Set(authEvents.map((e) => e.paymentId))].filter((id) => !capturedIds.has(id));
     const settledIds = new Set<string>();
     if (ids.length > 0) {
       const [capEvents, paymentRows, refundRows] = await Promise.all([
