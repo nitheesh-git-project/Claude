@@ -231,6 +231,8 @@ export async function POST(request: NextRequest) {
       // A booking an admin makes is confirmed the moment a therapist is on
       // it -- there is nobody left to approve it, the admin is the approver.
       confirm: true,
+      changedBy: admin_ctx.id,
+      source: "admin",
     });
     if (!claim.ok) {
       // Somebody took the hour between the check above and this claim. The

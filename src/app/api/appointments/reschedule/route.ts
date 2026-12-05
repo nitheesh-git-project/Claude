@@ -213,6 +213,7 @@ export async function POST(request: NextRequest) {
     new_therapist_id: null,
     old_slot_time: appointment.slot_time,
     new_slot_time: newSlotIso,
+    source: "patient",
   });
   if (logError) console.error("appointments/reschedule: log failed", appointmentId, logError.message);
 

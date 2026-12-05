@@ -13,6 +13,10 @@ import {
 } from "@/lib/claimTherapistSlot";
 import { confirmsOnAssign } from "@/lib/sessionAssignQueue";
 import { readPayLaterApproval } from "@/lib/payLaterSettingsServer";
+import { updateMeetEventForAppointment } from "@/lib/googleCalendarSync";
+import { queueTherapistChangedNotices } from "@/lib/sessionChangeNoticesServer";
+import { serverNowMs } from "@/lib/debugClock";
+import { formatAddressOneLine, visitAddressFromAppointment } from "@/lib/formatAddress";
 
 export async function POST(request: NextRequest) {
   const adminUser = await requireAdminScope("sessions");
@@ -51,7 +55,7 @@ export async function POST(request: NextRequest) {
     admin
       .from("appointments")
       .select(
-        "patient_id, payment_status, slot_time, duration_minutes, timezone, therapist_id, status, package_purchase_id"
+        "patient_id, payment_status, slot_time, duration_minutes, timezone, therapist_id, status, package_purchase_id, google_event_id, session_code"
       )
       .eq("id", appointmentId)
       .single(),
@@ -116,6 +120,32 @@ export async function POST(request: NextRequest) {
   if (!appointment) {
     return NextResponse.json({ error: "Appointment not found" }, { status: 404 });
   }
+  // A session that is over is not assigned. The claim below refuses it too
+  // (inside the lock, so a cancel landing between this read and the write is
+  // caught as well); this is the friendly answer for the ordinary case, and
+  // it keeps the roster read from running for a session nobody can take.
+  if (appointment.status === "cancelled" || appointment.status === "completed") {
+    return NextResponse.json(
+      {
+        error:
+          appointment.status === "completed"
+            ? "This session is already completed and keeps the therapist who ran it."
+            : "This session is cancelled and can't be assigned.",
+        code: "session_closed",
+      },
+      { status: 409 }
+    );
+  }
+  // A time that has already gone is not one a therapist can be put on: the
+  // drawer never offers it (sessionAssignQueue), and a stale tab or a direct
+  // call gets the same answer instead of a confirmed session in the past.
+  // The debug bar's simulated clock steers this like every other time rule.
+  if (appointment.slot_time && new Date(appointment.slot_time).getTime() <= serverNowMs(request)) {
+    return NextResponse.json(
+      { error: "This session's time has already passed, so it can't be assigned.", code: "slot_passed" },
+      { status: 409 }
+    );
+  }
 
   // Only flip to "confirmed" once the patient has actually paid - otherwise
   // assigning a therapist would silently confirm an unpaid booking. If it's
@@ -172,6 +202,13 @@ export async function POST(request: NextRequest) {
     expectedTherapistId: appointment.therapist_id,
     bufferMinutes: travelBufferMinutes,
     confirm: shouldConfirm,
+    // The roster was checked for this time; if the patient moves the session
+    // before the claim, it is refused rather than written onto the new time.
+    expectedSlotTime: appointment.slot_time,
+    // The audit row is written inside the claim's own transaction, so a
+    // change is either made and recorded or neither.
+    changedBy: adminUser.id,
+    source: "admin",
   });
 
   if (!claim.ok) {
@@ -179,16 +216,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error }, { status });
   }
 
-  if (appointment.therapist_id !== therapistId) {
-    const { error: logError } = await admin.from("appointment_reassignment_log").insert({
-      appointment_id: appointmentId,
-      changed_by: adminUser.id,
-      old_therapist_id: appointment.therapist_id,
-      new_therapist_id: therapistId,
-    });
-    if (logError) {
-      console.error("Failed to record appointment_reassignment_log entry:", logError);
-    }
+  // The same therapist again, nothing else moving (a double-clicked Assign):
+  // nothing was written, so there is nothing to lock in, announce or log.
+  if (!claim.changed) {
+    return NextResponse.json({ success: true, changed: false });
   }
 
   // Package continuity: the first therapist ever assigned to a session on
@@ -307,7 +338,27 @@ export async function POST(request: NextRequest) {
   // Past the post-write conflict re-check above -- the assignment (and any
   // status: "confirmed") is confirmed to have actually stuck, so it's safe
   // to create the calendar event and tell the patient.
-  if (shouldConfirm) {
+  if (shouldConfirm && appointment.status === "confirmed") {
+    // Already confirmed, so it already has a calendar event; creating "one
+    // more" is refused (one event per session), which left the OLD therapist
+    // on the invite and the new one never invited. Patch it in place: the
+    // same Meet link, the new person on it, the old one removed.
+    await updateMeetEventForAppointment(admin, {
+      appointmentId,
+      googleEventId: appointment.google_event_id,
+      patientId: appointment.patient_id,
+      therapistId,
+      slotTime: appointment.slot_time as string,
+      durationMinutes: appointment.duration_minutes,
+      timezone: appointment.timezone,
+      ...(isHomeVisit && visit
+        ? {
+            location: formatAddressOneLine(visitAddressFromAppointment(visit)),
+            description: visit.visit_access_notes ? `Access notes: ${visit.visit_access_notes}` : null,
+          }
+        : {}),
+    });
+  } else if (shouldConfirm) {
     await announceConfirmedSession(admin, {
       appointmentId,
       patientId: appointment.patient_id,
@@ -316,6 +367,22 @@ export async function POST(request: NextRequest) {
       durationMinutes: appointment.duration_minutes,
       timezone: appointment.timezone,
       visit: visit ?? null,
+    });
+  }
+
+  if (claim.therapistChanged) {
+    queueTherapistChangedNotices({
+      appointmentId,
+      patientId: appointment.patient_id,
+      previousTherapistId: appointment.therapist_id,
+      newTherapistId: therapistId,
+      slotTime: appointment.slot_time,
+      sessionRef: appointment.session_code ?? null,
+      mode: isHomeVisit ? "home_visit" : "online",
+      // The patient is told who is coming when they had already been told of
+      // somebody (a confirmed session changing hands). A first assignment is
+      // announced by the "confirmed" email instead.
+      notifyPatient: appointment.status === "confirmed" && appointment.therapist_id !== null,
     });
   }
 

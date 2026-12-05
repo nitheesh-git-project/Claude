@@ -22304,3 +22304,316 @@ drop trigger if exists trg_patient_addresses_enforce_limit on patient_addresses;
 create trigger trg_patient_addresses_enforce_limit
   before insert on patient_addresses
   for each row execute function public.patient_addresses_enforce_limit();
+
+-- ---------------------------------------------------------------------------
+-- Therapist assign and change (QA "Therapist Assign and Change", Dec 2026).
+-- ---------------------------------------------------------------------------
+-- Four findings, one function:
+--
+--  1. claim_therapist_slot never looked at the session's status, so a
+--     cancelled (possibly refunded) session could be given a therapist and,
+--     with p_confirm, flipped back to `confirmed`; a completed one could be
+--     handed to somebody who did not run it. It now refuses both: `not_open`.
+--  2. The roster was checked for the time the admin SAW, and the claim wrote
+--     whatever time the row held by then. A patient moving the session in
+--     between left a therapist on a time nobody had checked. The caller can
+--     now say which time it checked (p_expected_slot_time): `moved`.
+--  3. The audit row (appointment_reassignment_log) was written by each route
+--     AFTER the claim and, when that insert failed, only logged to the
+--     console -- a therapist change with no record of who made it. The claim
+--     now writes the row in the same transaction: a change is either made and
+--     recorded, or neither (fail closed). The log also says where the change
+--     came from (`source`): an admin, the automatic assigner on payment, a
+--     programme reassignment, or the patient.
+--  4. Re-claiming the therapist already on the session was a full write
+--     (and the route then sent the invite again). It is now a no-op that says
+--     `changed: false`.
+--
+-- `appointments.therapist_changed_at` is stamped by a trigger whenever the
+-- therapist on a session changes, by ANY writer; System Health compares it
+-- with the log, so a change that bypassed the claim (a hand-run UPDATE, a
+-- future route) shows up as "changed with no log row".
+alter table appointment_reassignment_log
+  add column if not exists source text not null default 'admin';
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint where conname = 'appointment_reassignment_log_source_check'
+  ) then
+    alter table appointment_reassignment_log
+      add constraint appointment_reassignment_log_source_check
+      check (source in ('admin', 'auto', 'programme', 'patient'));
+  end if;
+end $$;
+
+alter table appointments add column if not exists therapist_changed_at timestamptz;
+
+create or replace function public.appointments_stamp_therapist_change()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $$
+begin
+  if new.therapist_id is distinct from old.therapist_id then
+    new.therapist_changed_at := now();
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_appointments_stamp_therapist_change on appointments;
+create trigger trg_appointments_stamp_therapist_change
+  before update of therapist_id on appointments
+  for each row execute function public.appointments_stamp_therapist_change();
+
+create index if not exists appointments_therapist_changed_at_idx
+  on appointments (therapist_changed_at desc)
+  where therapist_changed_at is not null;
+
+drop function if exists claim_therapist_slot(uuid, uuid, uuid, boolean, integer, boolean, uuid, timestamptz, integer, uuid);
+
+create or replace function claim_therapist_slot(
+  p_appointment_id uuid,
+  p_therapist_id uuid,
+  p_expected_therapist_id uuid default null,
+  p_expect_unassigned boolean default false,
+  p_buffer_minutes integer default 0,
+  p_confirm boolean default false,
+  p_exclude_referral_id uuid default null,
+  p_new_slot_time timestamptz default null,
+  p_new_duration_minutes integer default null,
+  p_new_category_id uuid default null,
+  -- The time the caller checked the roster for. If the session has moved
+  -- since, the claim is refused (`moved`) rather than put the therapist on
+  -- a time nobody checked.
+  p_expected_slot_time timestamptz default null,
+  -- Who is making the change (null for the automatic assigner) and where it
+  -- came from; written to the reassignment log inside this transaction.
+  p_changed_by uuid default null,
+  p_source text default 'admin'
+)
+returns jsonb
+language plpgsql
+security definer set search_path = public
+as $$
+declare
+  v_appt record;
+  v_duration integer;
+  v_buffer_ms bigint;
+  v_slot timestamptz;
+  v_start timestamptz;
+  v_end timestamptz;
+  v_conflict_id uuid;
+  v_updated uuid;
+  v_new_status text;
+  v_therapist_changed boolean;
+  v_slot_changed boolean;
+  v_category_changed boolean;
+  v_status_changed boolean;
+begin
+  if p_appointment_id is null or p_therapist_id is null then
+    return jsonb_build_object('ok', false, 'reason', 'bad_request');
+  end if;
+
+  perform 1 from profiles where id = p_therapist_id for update;
+  if not found then
+    return jsonb_build_object('ok', false, 'reason', 'no_therapist');
+  end if;
+
+  select id, therapist_id, slot_time, duration_minutes, status, category_id
+    into v_appt
+    from appointments
+   where id = p_appointment_id
+   for update;
+
+  if not found then
+    return jsonb_build_object('ok', false, 'reason', 'no_appointment');
+  end if;
+
+  -- A session that is over is not assigned: a cancelled one must never be
+  -- brought back to `confirmed`, a completed one keeps whoever ran it.
+  if v_appt.status in ('cancelled', 'completed') then
+    return jsonb_build_object('ok', false, 'reason', 'not_open', 'status', v_appt.status);
+  end if;
+
+  if p_expect_unassigned then
+    if v_appt.therapist_id is not null then
+      return jsonb_build_object(
+        'ok', false, 'reason', 'reassigned',
+        'current_therapist_id', v_appt.therapist_id
+      );
+    end if;
+  elsif p_expected_therapist_id is not null then
+    if v_appt.therapist_id is distinct from p_expected_therapist_id then
+      return jsonb_build_object(
+        'ok', false, 'reason', 'reassigned',
+        'current_therapist_id', v_appt.therapist_id
+      );
+    end if;
+  end if;
+
+  if p_expected_slot_time is not null and v_appt.slot_time is distinct from p_expected_slot_time then
+    return jsonb_build_object('ok', false, 'reason', 'moved');
+  end if;
+
+  v_slot := coalesce(p_new_slot_time, v_appt.slot_time);
+  v_duration := coalesce(p_new_duration_minutes, v_appt.duration_minutes, 60);
+
+  if v_slot is not null then
+    v_buffer_ms := greatest(0, coalesce(p_buffer_minutes, 0)) * 60000;
+    v_start := v_slot - make_interval(secs => v_buffer_ms / 1000.0);
+    v_end := v_slot
+             + make_interval(mins => v_duration)
+             + make_interval(secs => v_buffer_ms / 1000.0);
+
+    select a.id into v_conflict_id
+      from appointments a
+     where a.therapist_id = p_therapist_id
+       and a.id <> p_appointment_id
+       and a.status <> 'cancelled'
+       and a.slot_time is not null
+       and a.slot_time < v_end
+       and (a.slot_time + make_interval(mins => coalesce(a.duration_minutes, 60))) > v_start
+     limit 1;
+
+    if v_conflict_id is not null then
+      return jsonb_build_object(
+        'ok', false, 'reason', 'conflict', 'conflict_appointment_id', v_conflict_id
+      );
+    end if;
+
+    select r.id into v_conflict_id
+      from patient_referrals r
+     where r.assigned_therapist_id = p_therapist_id
+       and r.status = 'invite_sent'
+       and r.assigned_slot_time is not null
+       and (p_exclude_referral_id is null or r.id <> p_exclude_referral_id)
+       and r.assigned_slot_time < v_end
+       and (r.assigned_slot_time + make_interval(mins => 60)) > v_start
+     limit 1;
+
+    if v_conflict_id is not null then
+      return jsonb_build_object(
+        'ok', false, 'reason', 'conflict', 'conflict_referral_id', v_conflict_id
+      );
+    end if;
+  end if;
+
+  v_new_status := case when p_confirm then 'confirmed' else v_appt.status end;
+  v_therapist_changed := v_appt.therapist_id is distinct from p_therapist_id;
+  v_slot_changed := p_new_slot_time is not null and v_appt.slot_time is distinct from p_new_slot_time;
+  v_category_changed := p_new_category_id is not null and v_appt.category_id is distinct from p_new_category_id;
+  v_status_changed := v_new_status is distinct from v_appt.status;
+
+  -- The same therapist, nothing else moving: nothing to write, nothing to
+  -- announce. (A double-clicked Assign lands here.)
+  if not (v_therapist_changed or v_slot_changed or v_category_changed or v_status_changed)
+     and p_new_duration_minutes is not distinct from null then
+    return jsonb_build_object(
+      'ok', true, 'changed', false,
+      'previous_therapist_id', v_appt.therapist_id,
+      'previous_status', v_appt.status,
+      'previous_slot_time', v_appt.slot_time
+    );
+  end if;
+
+  update appointments
+     set therapist_id = p_therapist_id,
+         status = v_new_status,
+         slot_time = coalesce(p_new_slot_time, slot_time),
+         duration_minutes = coalesce(p_new_duration_minutes, duration_minutes),
+         category_id = coalesce(p_new_category_id, category_id)
+   where id = p_appointment_id
+     and therapist_id is not distinct from v_appt.therapist_id
+  returning id into v_updated;
+
+  if v_updated is null then
+    return jsonb_build_object('ok', false, 'reason', 'reassigned');
+  end if;
+
+  -- The audit row, in this transaction: if it cannot be written the change
+  -- is rolled back with it (the caller sees an error, "nothing changed").
+  if v_therapist_changed or v_slot_changed or v_category_changed then
+    insert into appointment_reassignment_log (
+      appointment_id, changed_by, old_therapist_id, new_therapist_id,
+      old_slot_time, new_slot_time, old_category_id, new_category_id, source
+    ) values (
+      p_appointment_id, p_changed_by, v_appt.therapist_id, p_therapist_id,
+      case when v_slot_changed then v_appt.slot_time else null end,
+      case when v_slot_changed then p_new_slot_time else null end,
+      case when v_category_changed then v_appt.category_id else null end,
+      case when v_category_changed then p_new_category_id else null end,
+      coalesce(p_source, 'admin')
+    );
+  end if;
+
+  return jsonb_build_object(
+    'ok', true,
+    'changed', true,
+    'therapist_changed', v_therapist_changed,
+    'previous_therapist_id', v_appt.therapist_id,
+    'previous_status', v_appt.status,
+    'previous_slot_time', v_appt.slot_time
+  );
+end;
+$$;
+
+revoke all on function public.claim_therapist_slot(uuid, uuid, uuid, boolean, integer, boolean, uuid, timestamptz, integer, uuid, timestamptz, uuid, text) from public;
+revoke all on function public.claim_therapist_slot(uuid, uuid, uuid, boolean, integer, boolean, uuid, timestamptz, integer, uuid, timestamptz, uuid, text) from anon;
+revoke all on function public.claim_therapist_slot(uuid, uuid, uuid, boolean, integer, boolean, uuid, timestamptz, integer, uuid, timestamptz, uuid, text) from authenticated;
+grant execute on function public.claim_therapist_slot(uuid, uuid, uuid, boolean, integer, boolean, uuid, timestamptz, integer, uuid, timestamptz, uuid, text) to service_role;
+
+-- ============================================================================
+-- Therapist assign and change, part 2 (QA-Therapist-Assign-Scenarios L2-L7).
+-- Re-runnable; nothing earlier in this file is rewritten.
+-- ============================================================================
+
+-- L5: who made the latest assignment, readable on the session row without a
+-- join: 'admin' | 'auto' | 'programme' | 'patient' (the log's own source).
+alter table appointments add column if not exists last_assignment_source text;
+
+create or replace function public.appointment_reassignment_log_stamp_source()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $$
+begin
+  -- Only an assignment to a therapist counts; the patient moving a session
+  -- (new therapist null) leaves the previous label until the next assignment.
+  if new.new_therapist_id is not null then
+    update appointments
+       set last_assignment_source = new.source
+     where id = new.appointment_id
+       and last_assignment_source is distinct from new.source;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_reassignment_log_stamp_source on appointment_reassignment_log;
+create trigger trg_reassignment_log_stamp_source
+  after insert on appointment_reassignment_log
+  for each row execute function public.appointment_reassignment_log_stamp_source();
+
+-- L3 / L4: a session whose therapist can no longer take it (on leave,
+-- suspended, hours removed) is noticed once (`affected_since`), the patient is
+-- asked to pick a new time on request (`new_time_requested_at`), and told by
+-- the sweep when it is still unresolved after the admin's window
+-- (`affected_notified_at`). All three clear when the session is resolved.
+alter table appointments add column if not exists affected_since timestamptz;
+alter table appointments add column if not exists affected_notified_at timestamptz;
+alter table appointments add column if not exists new_time_requested_at timestamptz;
+
+create index if not exists appointments_affected_since_idx
+  on appointments (affected_since)
+  where affected_since is not null;
+
+alter table site_settings add column if not exists affected_session_notice_hours integer not null default 24
+  check (affected_session_notice_hours between 1 and 720);
+
+-- L7: the patient's own "ask for a different therapist", shown in the admin queue.
+alter table appointments add column if not exists therapist_change_requested_at timestamptz;
+
+-- L6: the admin digest of automatic assignments goes out once per clinic day.
+alter table site_settings add column if not exists auto_assign_digest_last_sent_on date;

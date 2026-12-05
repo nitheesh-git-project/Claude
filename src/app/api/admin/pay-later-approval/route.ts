@@ -137,6 +137,8 @@ export async function POST(request: NextRequest) {
       therapistId: row.therapist_id,
       expectedTherapistId: row.therapist_id,
       confirm: true,
+      changedBy: adminUser.id,
+      source: "admin",
     });
     if (!claim.ok) {
       // Approved, but not confirmed: it now sits in "Assigned, not

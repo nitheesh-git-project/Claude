@@ -11,6 +11,8 @@ import { formatClinicDateTimeWithZone } from "@/lib/formatDateTime";
 import {
   clinicNoTherapistAlertEmail,
   sessionMovedEmail,
+  therapistAssignedEmail,
+  therapistChangedPatientEmail,
   therapistSessionReleasedEmail,
   type MoveReason,
 } from "@/lib/sessionChangeEmails";
@@ -186,6 +188,92 @@ export function queueSessionCancelledStaffNotices(change: SessionChange): void {
             adminUrl: `${site.siteUrl}${adminScreenHref("sessions", "all", "cancelled")}`,
           }),
           { kind: "cancellation" }
+        )
+      );
+    }
+    await Promise.all(work);
+  });
+}
+
+/**
+ * A therapist was put on a session, or the one on it was replaced by an
+ * admin: the new physiotherapist hears it is theirs, the old one that it is
+ * not, and (for a change on a session the patient already knew about) the
+ * patient who is coming now. The Calendar event carries the time and link;
+ * these are the words around it, and they are what the audit can point at --
+ * every attempt lands in `email_log`, sent or skipped.
+ *
+ * Called once per change the claim actually made (`therapistChanged` true):
+ * a double-clicked Assign is a no-op in the database and sends nothing here.
+ */
+export function queueTherapistChangedNotices(change: {
+  appointmentId: string;
+  patientId: string;
+  previousTherapistId: string | null;
+  newTherapistId: string;
+  slotTime: string | null;
+  sessionRef: string | null;
+  mode: SessionMode;
+  /** Tell the patient who is coming: only when they had been told of someone. */
+  notifyPatient: boolean;
+}): void {
+  if (!change.slotTime) return;
+  const slotTime = change.slotTime;
+  runAfter(async () => {
+    const admin = createAdminClient();
+    const { site } = await context();
+    const when = formatClinicDateTimeWithZone(slotTime);
+    const ref = change.sessionRef ?? change.appointmentId.slice(0, 8);
+    const [patient, next, previous] = await Promise.all([
+      person(admin, change.patientId),
+      person(admin, change.newTherapistId),
+      person(admin, change.previousTherapistId),
+    ]);
+    const work: Promise<unknown>[] = [];
+    if (next?.email) {
+      work.push(
+        deliverEmail(
+          next.email,
+          therapistAssignedEmail(site, {
+            name: next.full_name?.trim() || "there",
+            sessionRef: ref,
+            when,
+            mode: change.mode,
+            takenOver: Boolean(change.previousTherapistId),
+            dashboardUrl: `${site.siteUrl}/therapist/dashboard`,
+          }),
+          { kind: "booking" }
+        )
+      );
+    }
+    if (previous?.email) {
+      work.push(
+        deliverEmail(
+          previous.email,
+          therapistSessionReleasedEmail(site, {
+            name: previous.full_name?.trim() || "there",
+            sessionRef: ref,
+            when,
+            mode: change.mode,
+            change: "reassigned",
+            dashboardUrl: `${site.siteUrl}/therapist/dashboard`,
+          }),
+          { kind: "booking" }
+        )
+      );
+    }
+    if (change.notifyPatient && patient?.email && next) {
+      work.push(
+        deliverEmail(
+          patient.email,
+          therapistChangedPatientEmail(site, {
+            name: patient.full_name?.trim() || "there",
+            therapistName: next.full_name?.trim() || "your physiotherapist",
+            when,
+            mode: change.mode,
+            dashboardUrl: `${site.siteUrl}/patient/dashboard/sessions`,
+          }),
+          { kind: "booking" }
         )
       );
     }

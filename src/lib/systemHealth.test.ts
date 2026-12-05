@@ -42,6 +42,7 @@ const ALL_WELL: SystemHealthInput = {
   settlementsRecorded: 3,
   storage: { filesWithNoRow: 0, rowsWithNoFile: 0, truncated: false },
   activityLog: { gapsLast30Days: 0, latestGapAt: null },
+  therapistChanges: { unloggedCount: 0, examples: [] },
   checkoutSpeed: {
     samples: 40,
     p50Ms: 1400,
@@ -107,7 +108,7 @@ describe("buildSystemHealth", () => {
 
   it("reports every check healthy when nothing is wrong", () => {
     const checks = buildSystemHealth(ALL_WELL);
-    expect(checks).toHaveLength(13);
+    expect(checks).toHaveLength(14);
     expect(checks.every((c) => c.status === "healthy")).toBe(true);
     // A healthy check must not ask the reader to do anything.
     expect(checks.every((c) => c.fix.length === 0)).toBe(true);
@@ -531,7 +532,7 @@ describe("summarizeHealth", () => {
     const summary = summarizeHealth(buildSystemHealth(ALL_WELL));
     expect(summary.needsPerson).toBe(0);
     expect(summary.worst).toBe("healthy");
-    expect(summary.headline).toBe("All 13 checks healthy");
+    expect(summary.headline).toBe("All 14 checks healthy");
     expect(summary.attention).toHaveLength(0);
   });
 
@@ -860,5 +861,28 @@ describe("checkout speed", () => {
     expect(check.what).toMatch(/creating their account/);
     expect(check.evidence[0]).toMatch(/^32 payment windows opened/);
     expect(check.evidence.join(" ")).not.toMatch(/\b32 payments\b/);
+  });
+});
+
+describe("therapist changes recorded (QA Therapist Assign L2)", () => {
+  const find = (therapistChanges: SystemHealthInput["therapistChanges"]) =>
+    buildSystemHealth({ ...ALL_WELL, therapistChanges }).find((c) => c.id === "therapist_changes")!;
+
+  it("is healthy when every change has a history line", () => {
+    expect(find({ unloggedCount: 0, examples: [] }).status).toBe("healthy");
+  });
+
+  it("asks for a person, with steps and the sessions named, when some have none", () => {
+    const c = find({ unloggedCount: 2, examples: ["MR-1", "MR-2"] });
+    expect(c.status).toBe("attention");
+    expect(c.count).toBe(2);
+    expect(c.fix.length).toBeGreaterThan(0);
+    expect(c.evidence.join(" ")).toContain("MR-1");
+  });
+
+  it("says it could not check, not 'fine', when the read failed", () => {
+    const c = find(null);
+    expect(c.status).toBe("unknown");
+    expect(c.headline).toMatch(/cannot be checked/i);
   });
 });

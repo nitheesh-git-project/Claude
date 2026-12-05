@@ -353,6 +353,7 @@ export async function POST(request: NextRequest) {
           therapistId: picked.therapistId,
           expectUnassigned: true,
           bufferMinutes: settings.travelBufferMinutes,
+          source: "auto",
         });
         if (claim.ok) {
           therapistId = picked.therapistId;

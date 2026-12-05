@@ -67,24 +67,35 @@ export type TherapistReleasedFacts = {
   sessionRef: string;
   when: string;
   mode: SessionMode;
-  change: "moved" | "cancelled";
+  change: "moved" | "cancelled" | "reassigned";
   dashboardUrl: string;
 };
 
 /** To the physiotherapist who was on it: you are no longer on this session. */
 export function therapistSessionReleasedEmail(brand: EmailBrand, f: TherapistReleasedFacts): Email {
-  const verb = f.change === "moved" ? "was moved to a new time by the patient" : "has been cancelled";
-  const subject = `${f.change === "moved" ? "Moved" : "Cancelled"}: session ${f.sessionRef} on ${f.when}`;
+  const verb =
+    f.change === "moved"
+      ? "was moved to a new time by the patient"
+      : f.change === "reassigned"
+        ? "has been given to another physiotherapist by the clinic"
+        : "has been cancelled";
+  const subject = `${f.change === "moved" ? "Moved" : f.change === "reassigned" ? "Reassigned" : "Cancelled"}: session ${f.sessionRef} on ${f.when}`;
   const after =
     f.change === "moved"
       ? "You're no longer on it. The clinic confirms who takes the new time, and you'll hear if it's you."
-      : "Nothing further is needed from you. The time is free again on your schedule.";
+      : f.change === "reassigned"
+        ? "You're no longer on it and its calendar invite has been withdrawn. The time is free again on your schedule."
+        : "Nothing further is needed from you. The time is free again on your schedule.";
   const text =
     `Hello ${f.name},\n\nSession ${f.sessionRef} (${MODE_TEXT[f.mode]}) on ${f.when} ${verb}.\n\n${after}\n\n` +
     `Your schedule: ${f.dashboardUrl}\n\n${brand.siteName}`;
   const html = layout(
     brand,
-    f.change === "moved" ? "A session of yours has moved" : "A session of yours is cancelled",
+    f.change === "moved"
+      ? "A session of yours has moved"
+      : f.change === "reassigned"
+        ? "A session of yours has been reassigned"
+        : "A session of yours is cancelled",
     [
       `Hello ${escapeHtml(f.name)},`,
       `Session <strong>${escapeHtml(f.sessionRef)}</strong> (${MODE_TEXT[f.mode]}) on <strong>${escapeHtml(f.when)}</strong> ${verb}.`,
@@ -126,6 +137,70 @@ export function clinicNoTherapistAlertEmail(brand: EmailBrand, f: ClinicAlertFac
       button(f.adminUrl, "Open in admin"),
     ],
     "Sent to the clinic's contact address set in Settings."
+  );
+  return { subject, text, html };
+}
+
+export type TherapistChangedPatientFacts = {
+  name: string;
+  /** The new physiotherapist's name; the patient is told who is coming. */
+  therapistName: string;
+  when: string;
+  mode: SessionMode;
+  dashboardUrl: string;
+};
+
+/** To the patient: your confirmed session now has a different physiotherapist. */
+export function therapistChangedPatientEmail(brand: EmailBrand, f: TherapistChangedPatientFacts): Email {
+  const subject = `Your ${MODE_TEXT[f.mode]} on ${f.when} has a new physiotherapist`;
+  const text =
+    `Hello ${f.name},\n\nYour ${MODE_TEXT[f.mode]} on ${f.when} is still on, but ${f.therapistName} will now take it. ` +
+    `The time and the ${f.mode === "home_visit" ? "address" : "video link"} have not changed; ` +
+    `an updated calendar invite is on its way.\n\n` +
+    `If you would rather have a different physiotherapist or time, reply to this email or use your dashboard.\n\n` +
+    `Your dashboard: ${f.dashboardUrl}\n\n${brand.siteName}`;
+  const html = layout(
+    brand,
+    "Your physiotherapist has changed",
+    [
+      `Hello ${escapeHtml(f.name)},`,
+      `Your ${MODE_TEXT[f.mode]} on <strong>${escapeHtml(f.when)}</strong> is still on, but <strong>${escapeHtml(f.therapistName)}</strong> will now take it.`,
+      `The time and the ${f.mode === "home_visit" ? "address" : "video link"} have not changed; an updated calendar invite is on its way.`,
+      "If you would rather have a different physiotherapist or time, reply to this email or use your dashboard.",
+      button(f.dashboardUrl, "Open your dashboard"),
+    ],
+    "You are receiving this because you booked a session. Your health details are never sent by email; they stay on your dashboard."
+  );
+  return { subject, text, html };
+}
+
+export type TherapistAssignedFacts = {
+  name: string;
+  sessionRef: string;
+  when: string;
+  mode: SessionMode;
+  /** True when it was taken over from a colleague. */
+  takenOver: boolean;
+  dashboardUrl: string;
+};
+
+/** To the physiotherapist now on the session. No patient name, as everywhere. */
+export function therapistAssignedEmail(brand: EmailBrand, f: TherapistAssignedFacts): Email {
+  const subject = `${f.takenOver ? "Reassigned to you" : "Assigned to you"}: session ${f.sessionRef} on ${f.when}`;
+  const lead = f.takenOver
+    ? `Session ${f.sessionRef} (${MODE_TEXT[f.mode]}) on ${f.when} has been given to you by the clinic.`
+    : `Session ${f.sessionRef} (${MODE_TEXT[f.mode]}) on ${f.when} has been assigned to you.`;
+  const text = `Hello ${f.name},\n\n${lead}\n\nA calendar invite carries the time${f.mode === "home_visit" ? " and the address" : " and the video link"}. Your schedule: ${f.dashboardUrl}\n\n${brand.siteName}`;
+  const html = layout(
+    brand,
+    f.takenOver ? "A session has been reassigned to you" : "A session has been assigned to you",
+    [
+      `Hello ${escapeHtml(f.name)},`,
+      escapeHtml(lead),
+      `A calendar invite carries the time${f.mode === "home_visit" ? " and the address" : " and the video link"}.`,
+      button(f.dashboardUrl, "Open your schedule"),
+    ],
+    "Sent to the physiotherapist assigned to this session. Patient details stay on the signed-in dashboard."
   );
   return { subject, text, html };
 }
