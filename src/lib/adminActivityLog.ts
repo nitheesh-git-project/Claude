@@ -78,6 +78,7 @@ export type AdminActivityAction =
   // A refund Razorpay reported that needed a person, marked dealt with.
   // Moves no money (not counted by isMoneyAction).
   | "refund.review"
+  | "refund.resolve_stuck"
   // The therapist's own route no longer accepts an amount, so this is the
   // only way a collected figure ever changes after the fact -- and it is a
   // money move in its own right, since what a therapist owes the clinic is
@@ -372,6 +373,7 @@ export const ADMIN_ACTIVITY_LABELS: Record<AdminActivityAction, string> = {
   "payout_request.complete": "Completed payout request",
   "refund.issue": "Issued refund",
   "refund.review": "Reviewed a Razorpay refund",
+  "refund.resolve_stuck": "Settled a refund with no answer from Razorpay",
   "refund.partial": "Issued partial refund",
   "cash.correct_amount": "Corrected cash collected",
   "cash.mark_remitted": "Marked cash remitted",

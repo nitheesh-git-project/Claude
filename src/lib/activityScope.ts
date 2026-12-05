@@ -117,6 +117,7 @@ export const ACTION_DOMAIN: Record<string, ActionDomain> = {
   "payout_request.complete": "money",
   "refund.issue": "money",
   "refund.review": "money",
+  "refund.resolve_stuck": "money",
   "refund.partial": "money",
   "cash.correct_amount": "money",
   "cash.mark_remitted": "money",

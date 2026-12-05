@@ -93,6 +93,13 @@ export const gateway = {
   async refundsFor(paymentId: string): Promise<FakeRefund[]> {
     return (await control<{ items: FakeRefund[] }>(`/refunds?payment_id=${encodeURIComponent(paymentId)}`)).items;
   },
+  /** A refund made at the gateway without the app -- one the app never heard back about. */
+  async refundDirect(paymentId: string, amountPaise?: number): Promise<FakeRefund> {
+    return control<FakeRefund>(`/payments/${encodeURIComponent(paymentId)}/refund`, {
+      method: "POST",
+      body: amountPaise === undefined ? {} : { amount: amountPaise },
+    });
+  },
   /** The next refund the app sends is refused, the way Razorpay refuses one. */
   async failNextRefund(opts: { description?: string; reason?: string } = {}): Promise<void> {
     await control(`/refunds/fail-next`, { method: "POST", body: { count: 1, ...opts } });

@@ -7,6 +7,7 @@ import {
   needsPerson,
   summarizeHealth,
   STATUS_LABEL,
+  type GatewayWatchHealth,
   type SystemHealthInput,
 } from "@/lib/systemHealth";
 import { EMPTY_ACCOUNTING_HEALTH, type AccountingHealth } from "@/lib/accountingHealth";
@@ -38,6 +39,15 @@ const ALL_WELL: SystemHealthInput = {
   },
   referralAttribution: { orphanedCount: 0, withCompletedSessions: 0 },
   refunds: { stuckCount: 0, unrecordedCount: 0, oldestStuckHours: null },
+  gatewayWatch: {
+    captureStatus: "ok" as const,
+    captureDetail: "Payments are being captured as they arrive.",
+    waitingAuthorizations: 0,
+    oldestAuthorizationMinutes: null,
+    balanceShort: false,
+    balanceRefusals: 0,
+    balanceNeededPaise: 0,
+  },
   settlementDisagreements: 0,
   settlementsRecorded: 3,
   storage: { filesWithNoRow: 0, rowsWithNoFile: 0, truncated: false },
@@ -107,7 +117,7 @@ describe("buildSystemHealth", () => {
 
   it("reports every check healthy when nothing is wrong", () => {
     const checks = buildSystemHealth(ALL_WELL);
-    expect(checks).toHaveLength(13);
+    expect(checks).toHaveLength(15);
     expect(checks.every((c) => c.status === "healthy")).toBe(true);
     // A healthy check must not ask the reader to do anything.
     expect(checks.every((c) => c.fix.length === 0)).toBe(true);
@@ -146,6 +156,7 @@ describe("buildSystemHealth", () => {
           },
         ],
         unmatchedPayments: [],
+        duplicatePayments: [],
         sessionsWithoutBacking: [],
         pricingMismatches: [],
       },
@@ -257,6 +268,59 @@ describe("buildSystemHealth", () => {
     }).find((c) => c.id === "accounting")!;
     expect(withPayment.status).toBe("attention");
     expect(withPayment.count).toBe(1);
+  });
+
+  // QA Payment K1/K2 and K5/K6.
+  const WELL_WATCH = ALL_WELL.gatewayWatch as GatewayWatchHealth;
+  it("flags a payment held and never captured, and clears when none are waiting", () => {
+    const find = (over: Partial<GatewayWatchHealth>) =>
+      buildSystemHealth({ ...ALL_WELL, gatewayWatch: { ...WELL_WATCH, ...over } }).find((c) => c.id === "capture_mode")!;
+    expect(find({}).status).toBe("healthy");
+    const held = find({
+      captureStatus: "manual_suspected",
+      captureDetail: "The Razorpay account looks switched to manual capture.",
+      waitingAuthorizations: 2,
+      oldestAuthorizationMinutes: 190,
+    });
+    expect(held.status).toBe("broken");
+    expect(held.count).toBe(2);
+    expect(held.headline).toMatch(/manual capture/);
+    expect(held.evidence.join(" ")).toMatch(/3 hours/);
+    expect(find({ captureStatus: "unknown" }).status).toBe("unknown");
+  });
+
+  it("says could-not-check, not fine, when the gateway evidence was unreadable", () => {
+    const checks = buildSystemHealth({ ...ALL_WELL, gatewayWatch: null });
+    expect(checks.find((c) => c.id === "capture_mode")!.status).toBe("unknown");
+    expect(checks.find((c) => c.id === "refund_balance")!.status).toBe("unknown");
+  });
+
+  it("flags a refund refused for balance and names the sum needed", () => {
+    const check = buildSystemHealth({
+      ...ALL_WELL,
+      gatewayWatch: { ...WELL_WATCH, balanceShort: true, balanceRefusals: 2, balanceNeededPaise: 35000 },
+    }).find((c) => c.id === "refund_balance")!;
+    expect(check.status).toBe("broken");
+    expect(check.headline).toMatch(/2 refunds were refused/);
+    expect(check.evidence.join(" ")).toMatch(/350 rupees/);
+  });
+
+  // QA Payment E6: a second payment on an order already paid is money to
+  // refund, so the accounting card must not read all clear over it.
+  it("flags a payment taken twice and says how to clear it", () => {
+    const twice = buildSystemHealth({
+      ...ALL_WELL,
+      accounting: {
+        ...CLEAN_ACCOUNTING,
+        duplicatePayments: [
+          { razorpayPaymentId: "pay_second", razorpayOrderId: "order_1", amountPaise: 199900, receivedAt: "2026-12-05T10:00:00Z" },
+        ],
+      },
+    }).find((c) => c.id === "accounting")!;
+    expect(twice.status).toBe("attention");
+    expect(twice.count).toBe(1);
+    expect(twice.headline).toMatch(/taken twice/);
+    expect(twice.fix.join(" ")).toMatch(/Refund the extra payment/);
   });
 
   // The staging finding: System Health read "Everything adds up" while an
@@ -531,7 +595,7 @@ describe("summarizeHealth", () => {
     const summary = summarizeHealth(buildSystemHealth(ALL_WELL));
     expect(summary.needsPerson).toBe(0);
     expect(summary.worst).toBe("healthy");
-    expect(summary.headline).toBe("All 13 checks healthy");
+    expect(summary.headline).toBe("All 15 checks healthy");
     expect(summary.attention).toHaveLength(0);
   });
 

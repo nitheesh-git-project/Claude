@@ -64,6 +64,11 @@ export const SETTING_MESSAGES: Record<string, SettingMessage> = {
     describe: (v) =>
       `A patient who has owed for more than ${plural(v, "day", "days")} now shows as worth chasing.`,
   },
+  stuck_refund_alert_minutes: {
+    kind: "number",
+    describe: (v) =>
+      `A refund that sits unanswered for ${plural(v, "minute", "minutes")} now raises an alert on Money.`,
+  },
   pay_later_max_owed_paise: {
     kind: "number",
     describe: (v) =>

@@ -45,6 +45,8 @@ export type HealthCheckId =
   | "pay_later"
   | "referral_attribution"
   | "refunds"
+  | "capture_mode"
+  | "refund_balance"
   | "settlements"
   | "patient_files"
   | "activity_log"
@@ -164,6 +166,12 @@ export type SystemHealthInput = {
    * mistake this file corrects most often.
    */
   refunds?: RefundHealth | null;
+  /**
+   * What the gateway account is doing, from what the app already stores:
+   * payments held and never captured, and refunds the balance could not
+   * cover (QA Payment K1, K2, K5, K6). Null when it could not be read.
+   */
+  gatewayWatch?: GatewayWatchHealth | null;
   /**
    * Rows where the settlement record and the derivation disagree. `null` is
    * "could not be checked" -- a database without the table -- and is not the
@@ -561,9 +569,10 @@ function accountingCheck(health: AccountingHealth): HealthCheck {
 
   const balance = health.balanceMismatches.length;
   const payments = health.unmatchedPayments.length;
+  const twice = health.duplicatePayments?.length ?? 0;
   const sessions = health.sessionsWithoutBacking.length;
   const prices = health.pricingMismatches?.length ?? 0;
-  const total = balance + payments + sessions + prices;
+  const total = balance + payments + twice + sessions + prices;
 
   if (total === 0) {
     return {
@@ -579,6 +588,7 @@ function accountingCheck(health: AccountingHealth): HealthCheck {
   const parts: string[] = [];
   if (balance > 0) parts.push(plural(balance, "balance", "balances"));
   if (payments > 0) parts.push(plural(payments, "payment", "payments"));
+  if (twice > 0) parts.push(plural(twice, "payment taken twice", "payments taken twice"));
   if (sessions > 0) parts.push(plural(sessions, "session", "sessions"));
   if (prices > 0) parts.push(plural(prices, "price", "prices"));
 
@@ -591,6 +601,11 @@ function accountingCheck(health: AccountingHealth): HealthCheck {
   if (payments > 0) {
     fix.push(
       "Payments: find each one in your Razorpay dashboard. It is usually a checkout that died halfway - either attach it to the booking it was for, or refund it."
+    );
+  }
+  if (twice > 0) {
+    fix.push(
+      "Paid twice: Razorpay took a second payment for something already paid for. Refund the extra payment from the Razorpay dashboard (the payment id is listed); this clears itself once the full amount has been refunded."
     );
   }
   if (sessions > 0) {
@@ -941,6 +956,89 @@ function settlementsCheck(
       `${plural(disagreements, "session", "sessions")} disagree`,
       "Reported, never repaired - two money records that disagree need a person to decide which is right",
     ],
+  };
+}
+
+/** The slice of moneyWatch.ts this file needs, structurally typed so the
+ *  module stays dependency-free. */
+export type GatewayWatchHealth = {
+  captureStatus: "ok" | "manual_suspected" | "some_waiting" | "unknown";
+  captureDetail: string;
+  waitingAuthorizations: number;
+  oldestAuthorizationMinutes: number | null;
+  balanceShort: boolean;
+  balanceRefusals: number;
+  balanceNeededPaise: number;
+};
+
+function captureModeCheck(health: GatewayWatchHealth | null): HealthCheck {
+  const base = {
+    id: "capture_mode" as const,
+    label: "Payment capture",
+    icon: "fa-hand-holding-dollar",
+    what: "Whether Razorpay is taking the money for payments patients make, or only holding it. The app cannot read the account's capture setting, so it judges by what happened to recent payments: a payment authorized and not captured an hour later is a hold nobody collected.",
+    example:
+      "Someone switches the Razorpay account to manual capture. Patients pay, their bank shows the money held, and every booking stays unpaid - until Razorpay returns the hold a few days later.",
+  };
+  if (!health) {
+    return { ...base, status: "unknown", headline: "Could not be checked just now.", fix: [], count: 0, evidence: [] };
+  }
+  if (health.waitingAuthorizations === 0) {
+    return {
+      ...base,
+      status: health.captureStatus === "unknown" ? "unknown" : "healthy",
+      headline:
+        health.captureStatus === "unknown"
+          ? "No recent payments to judge the account's capture setting by."
+          : "Payments are being captured as they arrive.",
+      fix: [],
+      count: 0,
+      evidence: [],
+    };
+  }
+  const evidence = [`${plural(health.waitingAuthorizations, "payment", "payments")} authorized and not captured`];
+  if (health.oldestAuthorizationMinutes !== null) {
+    evidence.push(`Oldest held for about ${plural(Math.floor(health.oldestAuthorizationMinutes / 60), "hour", "hours")}`);
+  }
+  return {
+    ...base,
+    status: "broken",
+    headline: health.captureDetail,
+    fix: [
+      "Open Razorpay -> Settings -> Payment capture and switch it to automatic.",
+      "Capture the payments already held from Razorpay -> Transactions -> Payments, before the hold lapses.",
+      "A booking whose payment was captured by hand records itself when Razorpay reports the capture.",
+    ],
+    count: health.waitingAuthorizations,
+    evidence,
+  };
+}
+
+function refundBalanceCheck(health: GatewayWatchHealth | null): HealthCheck {
+  const base = {
+    id: "refund_balance" as const,
+    label: "Refund balance",
+    icon: "fa-wallet",
+    what: "Whether Razorpay has refused a refund because the account balance was short. Razorpay does not let the app read the balance, so this reports the refusals themselves, and clears when a refund goes through afterwards.",
+    example:
+      "A patient cancels in time and is promised a refund. The refund is refused for want of balance, the session is freed, and the patient is told to contact you - with nothing on any admin screen saying why.",
+  };
+  if (!health) {
+    return { ...base, status: "unknown", headline: "Could not be checked just now.", fix: [], count: 0, evidence: [] };
+  }
+  if (!health.balanceShort) {
+    return { ...base, status: "healthy", headline: "No refund has been refused for balance.", fix: [], count: 0, evidence: [] };
+  }
+  return {
+    ...base,
+    status: "broken",
+    headline: `${plural(health.balanceRefusals, "refund was", "refunds were")} refused because the Razorpay balance was short.`,
+    fix: [
+      "Add funds to the Razorpay account (Razorpay -> Balance).",
+      "Then open each failed session under Sessions and refund it again.",
+    ],
+    count: health.balanceRefusals,
+    evidence: [`About ${Math.ceil(health.balanceNeededPaise / 100)} rupees are needed to cover them`],
   };
 }
 
@@ -1474,6 +1572,8 @@ export function buildSystemHealth(input: SystemHealthInput): HealthCheck[] {
     payLaterCheck(input.payLater ?? null),
     referralAttributionCheck(input.referralAttribution ?? null),
     refundsCheck(input.refunds ?? null),
+    captureModeCheck(input.gatewayWatch ?? null),
+    refundBalanceCheck(input.gatewayWatch ?? null),
     settlementsCheck(input.settlementDisagreements ?? null, input.settlementsRecorded ?? null),
     patientFilesCheck(input.storage ?? null),
     activityLogCheck(input.activityLog ?? null),

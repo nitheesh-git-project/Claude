@@ -314,6 +314,26 @@ begin
   -- nothing, found by their order id prefix.
   delete from payments
     where razorpay_order_id like 'order_e2esearch%' and status = 'created';
+  -- payment-qa-webhook's PQ-D4: a capture that matches no booking, which
+  -- System Health rightly lists as an unmatched payment. Its event ids start
+  -- 'evt_pqwh'; the event rows themselves are append-only evidence and stay,
+  -- and System Health reads the payments rows, so removing the row clears
+  -- the finding.
+  delete from payments
+    where purpose = 'other'
+      and target_appointment_id is null
+      and razorpay_payment_id in (
+        select razorpay_payment_id from payment_webhook_events
+          where razorpay_event_id like 'evt_pqwh%' and razorpay_payment_id is not null
+      );
+  -- Then the fixture events themselves ('evt_pq...' from payment-qa-webhook
+  -- and payment-qa-watch). Their event ids are unique per run, so removing
+  -- them cannot let a real retry be processed twice; left behind, a held or
+  -- orphaned capture with no payments row reads as a payment taken twice on
+  -- System Health.
+  alter table payment_webhook_events disable trigger trg_payment_webhook_events_identity;
+  delete from payment_webhook_events where razorpay_event_id like 'evt_pq%';
+  alter table payment_webhook_events enable trigger trg_payment_webhook_events_identity;
   alter table payments enable trigger trg_payments_not_deletable;
   delete from home_visit_package_purchases where id = any (v_purchases);
   delete from patient_referrals where id = any (v_referrals);

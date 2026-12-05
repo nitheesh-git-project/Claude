@@ -385,10 +385,11 @@ function AccountingFindings({ health }: { health: AccountingHealth }) {
     );
   }
 
-  const { balanceMismatches, unmatchedPayments, sessionsWithoutBacking, pricingMismatches } = health;
+  const { balanceMismatches, unmatchedPayments, duplicatePayments, sessionsWithoutBacking, pricingMismatches } = health;
   if (
     balanceMismatches.length === 0 &&
     unmatchedPayments.length === 0 &&
+    duplicatePayments.length === 0 &&
     sessionsWithoutBacking.length === 0 &&
     pricingMismatches.length === 0
   ) {
@@ -421,6 +422,14 @@ function AccountingFindings({ health }: { health: AccountingHealth }) {
           right: `${formatInr(p.amountPaise)} · ${
             p.capturedAt ? formatClinicDateTime(p.capturedAt) : "no capture time"
           }`,
+        }))}
+      />
+      <Finding
+        title="Paid twice: refund the extra payment"
+        rows={duplicatePayments.map((p) => ({
+          key: p.razorpayPaymentId,
+          left: p.razorpayPaymentId,
+          right: `${p.amountPaise === null ? "amount unknown" : formatInr(p.amountPaise)} · order ${p.razorpayOrderId ?? "unknown"} · ${formatClinicDateTime(p.receivedAt)}`,
         }))}
       />
       <Finding

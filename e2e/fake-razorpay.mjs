@@ -17,6 +17,7 @@
 //   GET  /v1/orders/:id/payments        orders.fetchPayments
 //   GET  /v1/payments/:id               payments.fetch
 //   POST /v1/payments/:id/refund        payments.refund
+//   GET  /v1/payments/:id/refunds       payments.fetchMultipleRefund
 //
 // Every API call needs HTTP Basic auth (the SDK always sends the key id and
 // secret), and every one is recorded. The shapes and the refusals follow
@@ -32,6 +33,8 @@
 //                                             -> the payment entity
 //   POST /__fake/orders                       create an order without the SDK (for a
 //                                             fixture inserted straight into the database)
+//   POST /__fake/payments/:id/refund         refund a payment directly, as a refund the
+//                                             app never heard back about; body {amount?}
 //   POST /__fake/refunds/fail-next            the next refund(s) are refused; body
 //                                             {count?, description?, code?, statusCode?}
 //   GET  /__fake/calls?since=<seq>            recorded API calls after seq
@@ -245,6 +248,10 @@ async function api(req, res, url) {
     const payment = payments.get(parts[2]);
     if (!payment) return fail(400, "The id provided does not exist");
     if (req.method === "GET" && parts.length === 3) return reply(200, payment);
+    if (req.method === "GET" && parts.length === 4 && parts[3] === "refunds") {
+      const items = [...refunds.values()].filter((r) => r.payment_id === payment.id);
+      return reply(200, { entity: "collection", count: items.length, items });
+    }
     if (req.method === "POST" && parts.length === 4 && parts[3] === "refund") {
       const result = refundPayment(payment, body);
       if (result.refund) return reply(200, result.refund);
@@ -284,6 +291,12 @@ async function control(req, res, url) {
       return send(res, 200, { ...order, payments: [...payments.values()].filter((p) => p.order_id === order.id) });
     }
     if (req.method === "POST" && parts[3] === "pay") return send(res, 200, payOrder(order, body));
+  }
+  if (req.method === "POST" && parts[1] === "payments" && parts[3] === "refund") {
+    const payment = payments.get(parts[2]);
+    if (!payment) return send(res, 404, { error: "unknown payment" });
+    const result = refundPayment(payment, body);
+    return result.refund ? send(res, 200, result.refund) : send(res, result.status, { error: result.error });
   }
   if (req.method === "POST" && parts[1] === "refunds" && parts[2] === "fail-next") {
     const count = Math.max(1, Math.min(20, Number(body.count) || 1));

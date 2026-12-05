@@ -508,3 +508,50 @@ Razorpay verification, the one capture path, booking idempotency, every refund s
   filter also matches every receipt's references (`receiptReferences` in
   `src/lib/receipts.ts`, failed attempts included). IDs are shown with
   `CopyText` wherever a payment is.
+
+## What the gateway account is doing (QA Payment section K)
+
+Razorpay does not let an integration read the account's capture mode or its
+balance, so the app watches what the gateway *did* about them, from rows it
+already keeps. The judgements live in `src/lib/moneyWatch.ts`
+(dependency-free, `moneyWatch.test.ts`); `moneyWatchServer.ts` only reads.
+Decisions and reasons: `docs/audit/PAYMENT-QA.md`.
+
+- **A payment authorized and never captured is a finding after an hour**
+  (K1, K2). `payment.authorized` is a hold, and the webhook deliberately
+  applies nothing for it, so under manual capture patients pay and bookings
+  stay unpaid. `findStaleAuthorizations` lists a stored `payment.authorized`
+  event older than 60 minutes whose payment has no `payments` row, no stored
+  `payment.captured` event, and no processed refund. `captureModeVerdict`
+  names *manual capture suspected* only when nothing was captured since the
+  oldest waiting one. Shown on System Health (**Payment capture**) and as the
+  Money alert "Payments held and never captured". It clears itself when the
+  capture arrives.
+- **A refund with no answer is a named queue, not a count** (K3, K4). Money ->
+  Refunds opens with every `refund_attempts` row still at `processing` past
+  ten minutes, with an age badge. **Check with Razorpay**
+  (`/api/admin/refunds/resolve-stuck`, `money` scope) asks the gateway what
+  happened and acts on *its* answer: a refund of that amount exists -> the
+  attempt is recorded as succeeded and mirrored onto the session or purchase
+  as a webhook would; none exists -> the attempt is closed as failed
+  ("Released by an admin") so the session can be refunded again; Razorpay
+  could not be asked -> 503 and nothing changes. It never sends money. The
+  alert limit is `site_settings.stuck_refund_alert_minutes` (5 to 10,080,
+  default 60, no zero), edited on that screen by a scope that can change
+  settings, read through `readStuckRefundLimitMinutes`. The alert is
+  in-app and derived, so it clears when the refund is resolved; the app has
+  no admin email.
+- **A refund refused for balance is named, and clears by itself** (K5, K6).
+  `isBalanceFailure` recognises the gateway's wording in
+  `refund_attempts.failure_detail`; `balanceWatch` raises the warning while
+  the newest such refusal has no *later* succeeded refund. Shown on Money ->
+  Refunds, as the System Health check **Refund balance**, and as a Money
+  alert. The retry is the existing "refund again" on the session.
+- **A price states the country and currency it was made for** (K7, K8).
+  `/api/appointments/quote` and `/create` return `country` beside `pricing`,
+  and the payment step prints `priceCountryLabel` ("Price for India (INR)")
+  with a **Wrong country?** link to the patient profile. The account's
+  country is its phone's calling code, so the correction is a phone change,
+  which is already a gated, admin-reviewed `profile_change_requests` row with
+  an activity-log entry -- that is the audit trail; no second flow exists.
+- Guard: `e2e/payment-qa-watch.spec.ts` PQ-K1..K8.

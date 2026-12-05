@@ -21,6 +21,9 @@ export type MoneyAlertKey =
   | "pay_later_refunds"
   | "refunds_failed"
   | "unmatched_payments"
+  | "stuck_refunds"
+  | "refund_balance_short"
+  | "authorized_not_captured"
   | "patients_owing_aged"
   | "settlements_waiting"
   | "purchases_unscheduled";
@@ -98,6 +101,15 @@ export type MoneyAlertCounts = {
    *  Optional, so a caller that does not compute it counts zero and the row
    *  is dropped like any other empty alert. */
   purchasesUnscheduled?: number;
+  /** Refunds sent to the gateway and never answered, past the clinic's own
+   *  limit (stuck_refund_alert_minutes). QA Payment K3/K4. Optional: a caller
+   *  that does not compute it counts zero and the row is dropped. */
+  stuckRefunds?: number;
+  /** Refunds the gateway refused for want of balance and nothing has been
+   *  refunded since (K5/K6). */
+  refundsBalanceShort?: number;
+  /** Payments authorized more than an hour ago and never captured (K1/K2). */
+  authorizedNotCaptured?: number;
 };
 
 /**
@@ -209,10 +221,39 @@ export function buildMoneyAlerts(
       urgent: false,
     },
     {
+      key: "stuck_refunds",
+      label: "Refunds with no answer from Razorpay",
+      count: counts.stuckRefunds ?? 0,
+      hint: "A refund was sent and we never recorded what came back. Open Refunds, check it with Razorpay, then record it or release it to send again.",
+      section: "money",
+      tab: "refunds",
+      // The patient was told money is on its way and nothing says it is.
+      urgent: true,
+    },
+    {
+      key: "refund_balance_short",
+      label: "Refunds waiting on Razorpay balance",
+      count: counts.refundsBalanceShort ?? 0,
+      hint: "Razorpay refused a refund because the account balance is short. Add funds in the Razorpay dashboard, then refund the session again.",
+      section: "sessions",
+      tab: "all",
+      view: "refund_failed",
+      urgent: true,
+    },
+    {
+      key: "authorized_not_captured",
+      label: "Payments held and never captured",
+      count: counts.authorizedNotCaptured ?? 0,
+      hint: "Razorpay authorized these payments an hour or more ago and has not captured them, so the bookings stay unpaid. Check the account's capture setting in the Razorpay dashboard and capture them.",
+      section: "settings",
+      tab: "health",
+      urgent: true,
+    },
+    {
       key: "unmatched_payments",
       label: "Payments attached to nothing",
       count: counts.unmatchedPayments,
-      hint: "Money was captured and the app does not know what it bought. Match it to the booking, or refund it.",
+      hint: "Money was captured and the app does not know what it bought, or a second payment was taken for something already paid. Match it to the booking, or refund it.",
       section: "settings",
       tab: "health",
       urgent: true,

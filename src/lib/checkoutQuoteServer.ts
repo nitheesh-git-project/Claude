@@ -35,6 +35,9 @@ export type CheckoutQuoteBody = {
    *  figure above is the rupee amount Razorpay takes; the screen formats
    *  them with this row, so a visitor abroad reads the local price. */
   pricing: CountryPricing | null;
+  /** The country the request was priced for (ISO code, "IN" for rupees at
+   *  home). The screen states it next to the price. */
+  country: string;
 };
 
 export async function buildCheckoutQuoteBody(
@@ -48,6 +51,8 @@ export async function buildCheckoutQuoteBody(
     /** From countryPricingServer.pricingForRequest -- the request's own
      *  country, never one the body names. */
     pricing: CountryPricing | null;
+    /** From the same call: the country that row was chosen for. */
+    country?: string;
   }
 ): Promise<CheckoutQuoteBody> {
   const { appointment, userId, hasProgramme } = args;
@@ -95,5 +100,6 @@ export async function buildCheckoutQuoteBody(
     // Paying now stays possible for a patient on terms.
     canPayNow: isGatewayPayable(quote.totalPaise),
     pricing: quote.pricing,
+    country: args.country ?? quote.pricing?.code ?? "IN",
   };
 }

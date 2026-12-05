@@ -281,7 +281,7 @@ export const RATE_LIMITS = {
     scope: "checkout",
     limit: 40,
     windowSeconds: 600,
-    message: "We couldn't start that payment just now.",
+    message: "We couldn't start that payment just now. Please wait a few minutes and try again.",
   },
 
   /**
