@@ -159,6 +159,7 @@
       "splash-screen.spec.ts": 34,
       "therapist-assign-auto.spec.ts": 60,
       "therapist-assign-part2.spec.ts": 90,
+      "therapist-assign-referral.spec.ts": 40,
       "therapist-assign-programme.spec.ts": 40,
       "therapist-assign-roster.spec.ts": 50,
       "therapist-assign-single.spec.ts": 90,

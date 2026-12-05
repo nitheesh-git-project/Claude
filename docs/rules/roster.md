@@ -511,6 +511,12 @@ programme's reassign, and the automatic assign after payment.
 
 Specs: `e2e/therapist-assign-single.spec.ts` (A-D),
 `therapist-assign-programme.spec.ts` (E), `therapist-assign-auto.spec.ts` (F),
-`therapist-assign-roster.spec.ts` (G, K), `therapist-assign-part2.spec.ts`
-(L). The row-by-row results and the decisions behind them are in
+`therapist-assign-roster.spec.ts` (G, K), `therapist-assign-referral.spec.ts`
+(I), `therapist-assign-part2.spec.ts` (L). The row-by-row results and the decisions behind them are in
 `docs/audit/therapist-assign.md`.
+
+A referral's assignment (`/api/admin/assign-referral`, scope `people`) is one
+step: the claim writes `invite_sent` and returns the invite token, so a
+referral is only reassignable from `pending_review` or the older
+`therapist_assigned`; once the invite has gone the route answers 409
+`referral_not_assignable` in words. The lead time is the clinic's setting.

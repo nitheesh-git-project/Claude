@@ -2095,6 +2095,22 @@
       "integration": "local",
       "destructive": false
     },
+    "therapist-assign-referral.spec.ts": {
+      "runner": "session",
+      "levels": [
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/roster.md",
+        "docs/rules/programmes.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
     "therapist-assign-roster.spec.ts": {
       "runner": "integrity",
       "levels": [
@@ -5923,6 +5939,29 @@
             "E1",
             "E5",
             "E10"
+          ],
+          "level": "api"
+        }
+      ],
+      "rules": [
+        "docs/rules/roster.md",
+        "docs/rules/programmes.md"
+      ]
+    },
+    {
+      "id": "therapist.assign-referral",
+      "runner": "session",
+      "title": "Assigning a therapist to a hospital referral: free and working, lead time from the setting, one holder per hour, refused once invited",
+      "required": false,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "therapist-assign-referral.spec.ts",
+          "tests": [
+            "I1",
+            "I3",
+            "I4",
+            "I5"
           ],
           "level": "api"
         }

@@ -42,8 +42,6 @@ async function therapist(label: string, opts: Parameters<typeof makeTherapist>[1
   return t;
 }
 const nextSlot = (hour = 10) => clinicSlot((day += 2), hour);
-const dowOf = (iso: string) => new Date(Date.parse(iso) + 5.5 * 3_600_000).getUTCDay();
-const today = () => new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
 const plusDays = (n: number) => new Date(Date.now() + 5.5 * 3_600_000 + n * 86_400_000).toISOString().slice(0, 10);
 
 test.describe("G. Roster and availability changes", () => {
