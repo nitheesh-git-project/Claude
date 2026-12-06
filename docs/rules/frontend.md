@@ -314,7 +314,9 @@ Dates in the clinic's zone, voice, no browser default ever speaking to a person,
   Every hold expires at its ceiling (navigation 8 s, work 30 s), the URL
   changing ends every navigation hold (`endNavigation`, called by
   `NavigationLoader`), a back/forward-cache restore ends them all, and after
-  4 s the loader offers **Stay on this page** and **Reload**. A new
+  4 s the loader offers **Stay on this page** and **Reload**, and from then
+  sits at `z-[65]`, above the cookie banner (`z-[60]`) that otherwise covered
+  both buttons on a first-time visitor's phone, and under every dialog. A new
   full-screen overlay follows the same rules. Guard: CHROME-006b. **The admin `@modal`
   slot keeps its own `loading.tsx`**, and it is the case both loading signals miss: tapping a
   patient name is a `<Link>` into a parallel-route slot, which is not a

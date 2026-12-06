@@ -25,13 +25,21 @@ Taps scorecard: `docs/audit/UX-TAPS-2026-12.md`.
 
 ## Gate
 
-All eight runners ran locally on 19767f9 (before the booking pass):
-everything green apart from PST-003 (scheduler Remove loop timed out; looks
-like a flake, rerun alone) and SS-020 (a real test bug, fixed in aeb8c07).
-The booking pass changes the schema, so **every runner reruns on the latest
-commit**, then `npm run test:a11y`.
+Full run of all eight runners on a5fe924: therapist, session, hospital,
+money and integrity green. Fixed since, each from that run:
+
+- Book page 9px wider than a 360px phone: the catalog grid had no column
+  template (6fdede9).
+- Step 2 was skipped on any Continue once consent was on file; now only
+  from Home's go=pay link. The tick helper accepts consent on file (a71b6e6).
+- The loader's escape buttons sat under the cookie banner on a phone
+  (CHROME-006b, 353118d). HS-008 race (ed29954).
+
+Rerunning patient, platform and admin on the head. The gate worktree's
+`provision-local-stack.sh` carries a local-only `return 0` in `prepull()`
+(QUALITY-GATE.md, IPv6); never commit it, and reapply it after a reset.
 
 ## Next step
 
-Rerun all eight runners on the branch head in `/home/user/gate`, fix any red,
-run `npm run test:a11y`, then report to the owner. No PR unless asked.
+When patient, platform and admin are green: `npm run test:a11y`, then report
+to the owner. No PR unless asked.
