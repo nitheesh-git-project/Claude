@@ -384,6 +384,16 @@ Consultation first, how a course of treatment is bought, the therapist lock, wha
   isolated: unreadable costs the notes and the queue, never the list.
   `e2e/hospital-referrals.spec.ts` REF-006, REF-007.
 
+- **Proposed times can be taken all at once.** (Owner-approved UX change,
+  Dec 2026.) With two or more proposed times still bookable, the Suggested
+  page offers **Accept all N** (`AcceptAllSuggestions.tsx`) above the cards.
+  It sends each one through `/api/patient/respond-suggestion`, earliest
+  first, exactly as its own Accept would - the route stays the only place a
+  credit is claimed, and a time refused there (too close, a clash, the gap
+  rule) stays on its card to answer. The result is said in numbers; a lost
+  connection part way says so. The calendar invite each accepted session
+  gets is unchanged (`patientInviteLine`).
+
 - **A referral takes thirty seconds, and the partner hears what happened
   without looking.** (Owner-approved UX change, Dec 2026.) The refer form
   asks name, phone, age and session type, then the issue, with condition

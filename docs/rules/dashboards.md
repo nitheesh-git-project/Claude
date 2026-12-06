@@ -808,6 +808,13 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   switched off, and a physiotherapist is only requested when they can be
   named. The headline card above it keeps the Join button, so a call that
   is due still comes first. Quick actions no longer repeat "Book a session".
+  **Same again?** has two buttons (owner-approved UX change, Dec 2026):
+  **Same day and time** adds `&again=<last slot>`, and the wizard opens on
+  the same weekday and hour, the first week it clears the lead time
+  (`sameAgainSlot`, `src/lib/bookingSlots.ts`, tested), with the time already
+  chosen - Continue, then pay. The roster check still runs and clears an hour
+  nobody can take, so the patient picks another rather than requesting a
+  closed one. **Another time** is the plain link.
   Guard: `e2e/dashboard-home-shortcuts.spec.ts` HS-001/HS-002.
 - **Chat to book is the booking asked as a tap-only chat, and nothing more.**
   `/patient/dashboard/chat` (`ChatToBook`, data from

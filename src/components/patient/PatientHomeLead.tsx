@@ -134,12 +134,20 @@ function SameAgainCard({ sameAgain, wide, delay }: { sameAgain: SameAgain; wide:
         </p>
       </div>
       <div className="flex flex-wrap gap-2.5">
+        {/* The same weekday and hour, already filled in: Continue, then pay.
+            The wizard checks the roster and clears an hour nobody can take. */}
         <ProgressLink
-          href={sameAgain.href}
+          href={sameAgain.sameTimeHref}
           className="mr-breathe inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 text-base font-bold text-white transition hover:bg-teal-800 sm:flex-none"
         >
-          Book this again
+          Same day and time
           <i aria-hidden className="fa-solid fa-arrow-right text-sm" />
+        </ProgressLink>
+        <ProgressLink
+          href={sameAgain.href}
+          className="inline-flex min-h-12 flex-1 items-center justify-center rounded-xl border border-slate-300 bg-white px-5 text-base font-semibold text-slate-800 transition hover:border-teal-500 sm:flex-none"
+        >
+          Another time
         </ProgressLink>
       </div>
       {first && (

@@ -42,6 +42,7 @@ import {
   leadTimeMsFromHours,
   earliestBookableDateKey,
   isDateBookable,
+  sameAgainSlot,
   type SlotOpenCheck,
 } from "@/lib/bookingSlots";
 import { useOpenSlots } from "@/lib/useOpenSlots";
@@ -366,14 +367,22 @@ export default function BookingWizard({
   // so a server-rendered date could be up to five minutes stale and would
   // mismatch on hydration if it were ever emitted.
   const [timezone, setTimezone] = useState("");
+  // ?again=<last slot> (Home's "Same day and time"): the same weekday and
+  // hour as last time, next time it clears the lead time, already chosen.
+  // The roster check below clears the hour if nobody can take it, and the
+  // patient picks another -- never a silent booking at a closed hour.
+  const [sameAgain] = useState(() => {
+    const again = searchParams.get("again");
+    return again ? sameAgainSlot(Date.parse(again), nowMs, leadTimeMsFromHours(bookingLeadTimeHours)) : null;
+  });
   const [bookDate, setBookDate] = useState(
-    () => earliestBookableDateKey(nowMs, leadTimeMsFromHours(bookingLeadTimeHours)) ?? ""
+    () => sameAgain?.dateKey ?? earliestBookableDateKey(nowMs, leadTimeMsFromHours(bookingLeadTimeHours)) ?? ""
   );
   // The date opens preselected (a starting point on a calendar the patient
   // can see); the hour does not. A lit Continue before a time has been chosen
   // let patients move on without ever reading it, so the hour waits to be
   // tapped. Likewise the language, unless there is only one to choose.
-  const [bookHour, setBookHour] = useState<number | "">("");
+  const [bookHour, setBookHour] = useState<number | "">(() => sameAgain?.hour ?? "");
   // Which hours a therapist can actually take (openHours.ts). Declared after
   // the category below; see `useOpenSlots` further down.
   const [language, setLanguage] = useState(() => initialLanguage(bookingLanguages));
@@ -382,7 +391,7 @@ export default function BookingWizard({
   // false the moment the patient chooses for themselves, so the "we picked
   // this for you" animation plays once and never re-fires on their input.
   const [autoPicked, setAutoPicked] = useState(() => ({
-    date: true,
+    date: !sameAgain,
     language: bookingLanguages.length === 1,
   }));
 

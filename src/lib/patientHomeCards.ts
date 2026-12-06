@@ -32,7 +32,11 @@ export type SameAgain = {
   /** The session this suggestion is built from. */
   lastSlotTime: string;
   lastTimezone: string | null;
+  /** Opens the wizard with the service and physiotherapist chosen. */
   href: string;
+  /** The same, plus `again=<last slot>`: the wizard proposes the same
+   *  weekday and hour, next time it can be booked (sameAgainSlot). */
+  sameTimeHref: string;
 };
 
 /**
@@ -90,6 +94,7 @@ export function pickSameAgain(
     lastSlotTime: pick.slot_time as string,
     lastTimezone: pick.timezone ?? null,
     href: `/book?${params.toString()}`,
+    sameTimeHref: `/book?${params.toString()}&again=${encodeURIComponent(pick.slot_time as string)}`,
   };
 }
 

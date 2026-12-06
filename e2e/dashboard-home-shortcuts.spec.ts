@@ -78,8 +78,17 @@ test("HS-002: a past session -- Home offers the same care with the same physioth
   const card = page.getByRole("region", { name: category.title });
   await expect(card).toBeVisible({ timeout: 60_000 });
   await expect(card).toContainText("Same again?");
-  const book = card.getByRole("link", { name: "Book this again" });
-  await expect(book).toHaveAttribute("href", new RegExp(`^/book\\?from=dashboard&category=${category.id}&therapist=`));
+  const book = card.getByRole("link", { name: "Another time" });
+  await expect(book).toHaveAttribute("href", new RegExp(`^/book\\?from=dashboard&category=${category.id}&therapist=[^&]+$`));
+  // Same day and time: the last slot rides along, and the wizard opens on
+  // the same weekday and hour with the time already chosen.
+  const same = card.getByRole("link", { name: "Same day and time" });
+  await expect(same).toHaveAttribute("href", new RegExp(`^/book\\?from=dashboard&category=${category.id}&therapist=[^&]+&again=`));
+  await same.click();
+  await expect(page).toHaveURL(/\/book\?.*again=/, { timeout: 30_000 });
+  // The hour itself is chosen only when the roster has someone free then
+  // (the wizard clears one nobody can take), so this checks the picker opened.
+  await expect(page.getByRole("radiogroup", { name: /Available times|^Time$/ })).toBeVisible({ timeout: 30_000 });
 });
 
 test("HS-003: Chat to book ends on a link into the real booking wizard", async ({ page }) => {

@@ -25,6 +25,8 @@ describe("pickSameAgain", () => {
     expect(s?.title).toBe("Orthopaedic care");
     expect(s?.therapistName).toBe("Dr. Priya Nair");
     expect(s?.href).toBe("/book?from=dashboard&category=cat-ortho&therapist=th-1");
+    // "Same day and time" carries the last slot for the wizard to step on from.
+    expect(s?.sameTimeHref).toBe(`/book?from=dashboard&category=cat-ortho&therapist=th-1&again=${encodeURIComponent(s!.lastSlotTime)}`);
   });
 
   it("prefers a delivered session over an upcoming one, then the latest", () => {
