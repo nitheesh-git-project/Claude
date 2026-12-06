@@ -3,7 +3,7 @@ import {
   type HomeVisitTimeRequest,
   type HomeVisitTimeRequestRow,
 } from "@/lib/homeVisitTimeRequest";
-import { pickHomeProgramme, pickSameAgain } from "@/lib/patientHomeCards";
+import { hasBeenSeen, pickHomeProgramme, pickSameAgain } from "@/lib/patientHomeCards";
 import { startEarly } from "@/lib/startEarly";
 import "server-only";
 import { readProgrammeCodes, tagsForPurchases } from "@/lib/programmeTagsServer";
@@ -1339,6 +1339,7 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
   const homeSameAgain = needFeed || screen === "chat"
     ? pickSameAgain(appointments ?? [], activeCategoryMap, therapistMap as Map<string, string>)
     : null;
+  const homeSeenBefore = hasBeenSeen(appointments ?? []);
   const homeProgramme = needFeed
     ? pickHomeProgramme(
         ownedPackagesForDisplay,
@@ -1417,6 +1418,7 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
     nextSession,
     joinSession,
     homeSameAgain,
+    homeSeenBefore,
     homeProgramme,
     bookingHistory,
     patientFeed,

@@ -45,6 +45,16 @@ export type SameAgain = {
  * last session was for one sees no card rather than a link to a dead option.
  * Delivered sessions win over upcoming ones; among equals, the latest.
  */
+/**
+ * Has this patient been seen at least once (a completed session they turned
+ * up to)? "Same again?" can come back empty for someone with a long history
+ * -- their old service retired, or every session was in a programme -- and
+ * Home must not then greet them with "Book your first session".
+ */
+export function hasBeenSeen(appointments: HomeAppointment[]): boolean {
+  return appointments.some((a) => a.status === "completed" && !a.no_show);
+}
+
 export function pickSameAgain(
   appointments: HomeAppointment[],
   activeCategories: Map<string, string>,

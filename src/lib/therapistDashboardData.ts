@@ -823,22 +823,11 @@ export async function loadTherapistDashboard(screen: TherapistScreen = "overview
       paid_at: b.created_at,
     })),
     accessGrants: [],
-    onboardingPatients:
-      screen === "overview"
-        ? [...onboardingNeededIds]
-            .map((id) => ({
-              id,
-              name: patientNameById.get(id) ?? "a patient",
-              // Their earliest appointment with this therapist is when
-              // the task began, so it sorts alongside everything else in
-              // the feed rather than always pinning to now.
-              assignedAt:
-                (appointments ?? [])
-                  .filter((a) => a.patient_id === id && a.slot_time)
-                  .map((a) => a.slot_time as string)
-                  .sort()[0] ?? new Date(nowMsForOverview).toISOString(),
-            }))
-        : [],
+    // No onboarding rows here: Home's banner (onboardingBanner below) lists
+    // every patient still to onboard, right above this feed. Feeding them in
+    // as well put the same "Onboarding needed" sentence on the screen twice
+    // per patient -- 22 patients was 22 repeats under the banner.
+    onboardingPatients: [],
   }).concat(
     // One line for several notes rather than one per session -- on a phone
     // a stack of "Session note needed" rows was a long scroll of the same

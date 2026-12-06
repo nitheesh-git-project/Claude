@@ -681,9 +681,9 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   Both are read with the patient's own client (`loadPatientPrep`, the
   newest `session_summaries` row) in calls of their own started early; a
   failed read shows no card rather than a false "nothing to do".
-- **A patient nobody has onboarded is said in three places on the
+- **A patient nobody has onboarded is said in two places on the
   therapist's side**, because until it is done the patient's own Health
-  Profile is locked: the Home feed row, a banner above the greeting
+  Profile is locked: a banner above the greeting
   (`OnboardingNeededBanner`, three by name with their next session, the rest
   counted), and an amber strip on that patient's session cards
   (`OnboardingStrip` in `TherapistSessionCards.tsx`, not on a cancelled
@@ -694,7 +694,10 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   `?start=onboarding` so the triage opens on arrival (consumed once, first
   fill only). Both have **How onboarding works**. The link from a session
   card and the cockpit to the record reads **Health Profile**, never
-  "Chart". The list is
+  "Chart". There is **no Home feed row** for it any more: with the banner
+  directly above, a row per patient was the same sentence again (22 patients
+  was 22 repeats), and My Patients likewise says the count once, in its
+  summary card, with a chip per row. The list is
   `onboardingNeededIds` in `therapistDashboardData.ts` - a patient with no
   answers on file and a non-cancelled session with this therapist - and is
   empty when the record read failed, never "everyone". Guard:
@@ -792,8 +795,11 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   it with, opening `/book?from=dashboard&category=…&therapist=…` -- the
   therapist is a *request*, and the card says the clinic confirms who is
   free), and two tiles, **Something new** (the wizard) and **Chat to book**.
-  A patient with neither a programme nor a past session sees one
-  **Book your first session** card. The choices are `pickHomeProgramme` and
+  A patient with neither a programme nor a "Same again?" sees one booking
+  card: **Book your first session** if they have never been seen, **Book your
+  next session** if they have (`hasBeenSeen`: a completed session that was not
+  a no-show) -- a long history whose service was retired must never be greeted
+  as new. The Health Profile shortcut's hint follows the same flag. The choices are `pickHomeProgramme` and
   `pickSameAgain` (`src/lib/patientHomeCards.ts`): only single sessions are
   rebooked (programme sessions are already paid for and scheduled from My
   programme), never a no-show, a cancellation or a service the clinic has
