@@ -701,8 +701,11 @@ Lead time, the whole-hour rule, the one month grid, the service picker, and aski
   request always counts; a wizard draft (`isReplaceableDraft`) counts for
   `BOOKING_HOLD_MINUTES` (10) from its creation, then lets go. A patient's own
   requests never block them: `create` and `reschedule` pass
-  `excludeClaimsOfPatientId`, and the wizard's picker passes its own draft as
-  `exclude`. The hold starts when the first tap on Step 3 makes the draft,
+  `excludeClaimsOfPatientId`, and `open-hours` leaves out a signed-in
+  caller's own requests too (read only when a session cookie is sent, so the
+  anonymous answer costs no auth call) - after a reload the wizard no longer
+  knows its draft's id, and the patient's own held hour had vanished from
+  the picker (RETRY-001). The hold starts when the first tap on Step 3 makes the draft,
   and from then Step 3 shows the countdown (`HoldCountdown`, `bookingHold.ts`,
   `booking-hold`): "We're keeping this time for you for 9:05." No countdown
   before the server holds anything. When it runs out the line says so;

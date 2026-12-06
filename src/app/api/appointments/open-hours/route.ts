@@ -41,11 +41,21 @@ export async function GET(request: NextRequest) {
   }
   // One therapist's free hours, or the roster around one session, are not
   // the clinic-wide answer a visitor gets: they need someone signed in.
-  if (therapistId || exclude) {
+  // A signed-in caller's own waiting requests (the hour their unpaid booking
+  // holds) never close an hour to them: after a reload the wizard no longer
+  // knows its draft's id, and the patient's own time vanished from the
+  // picker (RETRY-001). Read only when a session cookie is there, so the
+  // anonymous answer costs no auth round trip.
+  const hasSession = request.cookies.getAll().some((c) => c.name.startsWith("sb-") && c.name.includes("-auth-token"));
+  let callerId: string | null = null;
+  if (therapistId || exclude || hasSession) {
     const { data } = await (await createClient()).auth.getUser();
-    if (!data.user) return NextResponse.json({ error: "Sign in to see one therapist's hours." }, { status: 401 });
+    callerId = data.user?.id ?? null;
+  }
+  if (therapistId || exclude) {
+    if (!callerId) return NextResponse.json({ error: "Sign in to see one therapist's hours." }, { status: 401 });
     // A therapist suggesting a session asks about their own hours.
-    if (therapistId === "me") therapistId = data.user.id;
+    if (therapistId === "me") therapistId = callerId;
   }
   const homeVisit = params.get("visitMode") === "home_visit";
   // The picker's own clock. A zone Intl does not know is ignored rather than
@@ -76,6 +86,7 @@ export async function GET(request: NextRequest) {
     nowMs: Date.now(),
     ...(therapistId ? { therapistIds: [therapistId] } : {}),
     ...(exclude ? { excludeAppointmentId: exclude } : {}),
+    excludeClaimsOfPatientId: callerId,
     bufferMinutes,
     gridTimeZone,
   });
