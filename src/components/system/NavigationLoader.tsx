@@ -78,7 +78,11 @@ export default function NavigationLoader({ offsetTop = false }: { offsetTop?: bo
   return (
     <div
       data-testid="navigation-loader"
-      className={`navigation-loader fixed inset-0 z-20 flex items-center justify-center bg-slate-50/90 backdrop-blur-sm ${top} ${side}`}
+      // Once it offers a way out it sits above the cookie banner (z-[60]):
+      // on a phone a first-time visitor's banner covered Stay and Reload,
+      // and the way out could not be tapped (CHROME-006b). Under dialogs
+      // (z-[70] and up).
+      className={`navigation-loader fixed inset-0 ${escape ? "z-[65]" : "z-20"} flex items-center justify-center bg-slate-50/90 backdrop-blur-sm ${top} ${side}`}
     >
       <div className="flex flex-col items-center gap-5">
         <WordRollLoader label="Loading the next page…" />
