@@ -284,3 +284,31 @@ test("FS-006: a completed session sits under Past even while its slot is ahead",
     await db.from("appointments").delete().eq("id", data.id);
   }
 });
+
+// "Start from last session's note" (owner-approved UX change, Dec 2026): a
+// new note offers the patient's last one, and taking it writes last time's
+// plan as today's treatment into the blank box -- never the response.
+test("FS-007: a new note starts from the patient's last note in one tap", async ({ page }) => {
+  const earlier = await seedInFreeHour(patientId, `${MARKER} earlier`, [50, 51, 52, 53, 54, 55]);
+  const { error } = await db.from("session_notes").insert({
+    appointment_id: earlier,
+    patient_id: patientId,
+    therapist_id: therapistId,
+    data: { treated: "Mobilisation", techniques: "E2E carry techniques", response: "Improved", next_plan: "E2E carry plan" },
+  });
+  expect(error).toBeNull();
+  await seed(Date.now() - HOUR);
+  await page.context().addCookies(await browserCookiesFor(QA_EMAILS.therapistA));
+  await page.goto(`${BASE}/therapist/dashboard/sessions`);
+  const card = page.locator("div.rounded-xl", { hasText: MARKER }).filter({ hasNotText: "earlier" }).first();
+  expect(await pageUntilVisible(page, "sessions", card)).toBe(true);
+  await card.getByRole("button", { name: "Done", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByTestId("note-carry-forward").click();
+  await expect(dialog.getByLabel("What did you treat today?")).toHaveValue("As planned: E2E carry plan");
+  await expect(dialog.getByLabel("Techniques and dosage")).toHaveValue("E2E carry techniques");
+  // Today's response and next plan are today's to write.
+  await expect(dialog.getByRole("button", { name: "Improved" })).toHaveAttribute("aria-pressed", "false");
+  await expect(dialog.getByLabel("Plan for the next session")).toHaveValue("");
+  await expect(dialog.getByTestId("note-carry-forward")).toHaveCount(0);
+});

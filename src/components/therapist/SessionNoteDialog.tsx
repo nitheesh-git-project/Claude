@@ -39,6 +39,9 @@ import {
   type SummaryForDialog,
 } from "@/lib/sessionSummary";
 import { forgetDraft } from "@/lib/textDrafts";
+import type { CarryForward } from "@/lib/noteCarryForward";
+import { appendDictation } from "@/lib/dictation";
+import DictateButton from "@/components/therapist/DictateButton";
 
 /** How long one save may take before it is treated as lost. A phone on a
  *  weak signal can otherwise sit on "Saving the note..." with no answer. */
@@ -102,6 +105,7 @@ export default function SessionNoteDialog({
   completeOnSave = false,
   sessionStartIso = null,
   prefill,
+  carryForward = null,
   onProgress,
   onClose,
   inline = false,
@@ -145,6 +149,9 @@ export default function SessionNoteDialog({
    *  fields that are blank, never over the physiotherapist's own text, and the
    *  summary only when none was shared yet (fillEmptyOnly). */
   prefill?: { note?: Partial<Record<string, string | null>>; summary?: Partial<SessionSummaryText> };
+  /** What the patient's last note carries into a new one (noteCarryForward.ts),
+   *  offered as one button on a new note; blank fields only. */
+  carryForward?: CarryForward | null;
   /** What has been saved so far: the note, the summary, the session closed. */
   onProgress?: (progress: FinishProgress) => void;
   onClose: () => void;
@@ -182,6 +189,8 @@ export default function SessionNoteDialog({
     return prefill?.note && !locked ? fillEmptyOnly(initial, prefill.note) : initial;
   });
   const [freeText, setFreeText] = useState(restored?.freeText ?? existing?.free_text ?? "");
+  const [carried, setCarried] = useState(false);
+  const offerCarry = !existing && !locked && !carried && !!carryForward;
   // The version the next save is made against. It moves on with every save
   // that lands, so a second save (the summary failed, the session did not
   // close, a tap after a lost answer) is not refused as "another window".
@@ -561,6 +570,22 @@ export default function SessionNoteDialog({
               />
             )}
 
+            {offerCarry && (
+              <button
+                type="button"
+                data-testid="note-carry-forward"
+                onClick={() => {
+                  setValues((v) => fillEmptyOnly(v, carryForward ?? {}));
+                  setCarried(true);
+                }}
+                className="flex min-h-[44px] w-full items-center gap-2 rounded-xl border border-teal-200 bg-teal-50 px-3 text-left text-sm font-semibold text-teal-800 transition hover:border-teal-400"
+              >
+                <i aria-hidden className="fa-solid fa-copy text-xs" />
+                Start from last session&apos;s note
+                <span className="ml-auto text-xs font-normal text-teal-700">Fills only empty boxes</span>
+              </button>
+            )}
+
             {SESSION_NOTE_FIELDS.map((field) => {
               const isMissing = missing.has(field.key);
               const inputClass = `w-full rounded-xl border p-3 text-sm focus:outline-none disabled:bg-slate-50 disabled:text-slate-500 ${
@@ -576,6 +601,14 @@ export default function SessionNoteDialog({
                     {field.required && <span className="text-red-500"> *</span>}
                   </label>
                   {field.help && <p className="mt-0.5 text-[13px] leading-relaxed text-slate-600">{field.help}</p>}
+                  {field.type === "textarea" && !locked && (
+                    <div className="mt-1.5">
+                      <DictateButton
+                        label={field.shortLabel ?? field.label}
+                        onText={(spoken) => setValues((v) => ({ ...v, [field.key]: appendDictation(v[field.key] ?? "", spoken).slice(0, SESSION_NOTE_FIELD_MAX_CHARS) }))}
+                      />
+                    </div>
+                  )}
                   <div className="mt-2">
                     {field.type === "select" ? (
                       <div id={`note-${field.key}`} role="group" aria-label={field.label} className="flex flex-wrap gap-2">

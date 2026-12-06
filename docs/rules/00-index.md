@@ -114,7 +114,7 @@ rg -i "<the thing you are seeing>" docs/rules/
 
 ## The clinical record
 
-`docs/rules/clinical.md` -- 43 rules
+`docs/rules/clinical.md` -- 44 rules
 
 - A Master Admin can change a patient's condition type, and only the type
 - An exam is never recorded on a guessed side
@@ -144,6 +144,7 @@ rg -i "<the thing you are seeing>" docs/rules/
 - Patient-uploaded reports live in Storage; the database holds only metadata
 - An uploaded report is typed by its bytes, not its label, and only a patient uploads one
 - Session notes are clinician-only, and they are the prep loop
+- A follow-up note starts from the last one, and can be spoken
 - What the patient reads about a session is the summary, never the note
 - "Are you getting better?" is one point per exam, never per day
 - What a patient's Health Profile shows is the clinic's choice, per condition kind and per patient, and the safety sections are never hidden

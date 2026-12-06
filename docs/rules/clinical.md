@@ -2040,6 +2040,19 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
   backdrop, the cross and Cancel ask before discarding anything that differs
   from how the dialog opened, and a refusal is the `data-form-error` banner
   with the first missing field revealed (`revealField`).
+- **A follow-up note starts from the last one, and can be spoken.**
+  (Owner-approved UX change, Dec 2026.) A new note whose patient has an
+  earlier note offers one button, **Start from last session's note**
+  (`src/lib/noteCarryForward.ts`, tested): last time's plan becomes today's
+  "treated" ("As planned: ..."), techniques and home exercise carry over.
+  **Never copied:** the response (today's observation - a copied "Improved"
+  would record something nobody saw), the plan for next time and the free
+  text. Blank boxes only (`fillEmptyOnly`), so it never overwrites typing.
+  Every text box has a **Speak** button (`DictateButton.tsx`) on the
+  browser's own speech recognition - free, no audio kept by the app, not
+  drawn where the browser has none; the words land in the box as text
+  (`src/lib/dictation.ts`) to read and correct before saving.
+  `e2e/finish-session.spec.ts` FS-007.
 - **What the patient reads about a session is the summary, never the note.**
   The same dialog (Done, or the card's note button) carries a second band,
   teal with an eye and labelled **Shared with the patient**: *What we did
