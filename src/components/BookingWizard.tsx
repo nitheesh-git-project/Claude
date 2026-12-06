@@ -53,6 +53,7 @@ import SpecialtyChip from "@/components/SpecialtyChip";
 import ServicePicker from "@/components/booking/ServicePicker";
 import ChosenServiceSummary from "@/components/booking/ChosenServiceSummary";
 import ConsentTermsDialog from "@/components/booking/ConsentTermsDialog";
+import HoldCountdown from "@/components/booking/HoldCountdown";
 import { consentCheckboxText } from "@/lib/consentTerms";
 import TermsCheckbox, { TERMS_REQUIRED_MESSAGE } from "@/components/legal/TermsCheckbox";
 import { signupTermsMetadata } from "@/lib/policyAcceptance";
@@ -203,6 +204,12 @@ export default function BookingWizard({
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const [appointmentId, setAppointmentId] = useState<string | null>(null);
+  // When this visit's Pay made the booking: its time is held for
+  // BOOKING_HOLD_MINUTES from then (openHours.ts), and the screen says so.
+  const [heldAtMs, setHeldAtMs] = useState<number | null>(null);
+  // The patient's own waiting draft, which must not close its own hour on
+  // the picker (open-hours `exclude`).
+  const [ownDraftId, setOwnDraftId] = useState<string | null>(() => searchParams.get("replaces") ?? searchParams.get("resume"));
   // Unsuccessful payment tries in this visit. The account's own count -- the
   // one that unlocks it -- is kept by /api/patient/payment-try.
   const [failedAttempts, setFailedAttempts] = useState(0);
@@ -385,7 +392,12 @@ export default function BookingWizard({
   const [bookHour, setBookHour] = useState<number | "">(() => sameAgain?.hour ?? "");
   // Which hours a therapist can actually take (openHours.ts). Declared after
   // the category below; see `useOpenSlots` further down.
-  const [language, setLanguage] = useState(() => initialLanguage(bookingLanguages));
+  // "Same day and time" also carries the language of the last session
+  // (`lang=`), kept only while the clinic still offers it.
+  const [language, setLanguage] = useState(() => {
+    const carried = sameAgain ? searchParams.get("lang") : null;
+    return carried && bookingLanguages.includes(carried) ? carried : initialLanguage(bookingLanguages);
+  });
 
   // Tracks which of the three are still our automatic pick. Each flips
   // false the moment the patient chooses for themselves, so the "we picked
@@ -440,6 +452,26 @@ export default function BookingWizard({
   );
   const [notes, setNotes] = useState("");
   const [consent, setConsent] = useState(false);
+  // The telehealth consent already on file for this service at today's
+  // terms (policyAcceptance.ts consentOnFile): asked once per service, not
+  // on every booking. Keyed by the service it was read for, so a change of
+  // service asks again until its own answer arrives.
+  const [consentOnFileFor, setConsentOnFileFor] = useState<string | null>(null);
+  const consentOnFile = consentOnFileFor !== null && consentOnFileFor === categoryId;
+  useEffect(() => {
+    if (!isLoggedIn || !categoryId) return;
+    let cancelled = false;
+    fetch(`/api/appointments/consent-on-file?categoryId=${encodeURIComponent(categoryId)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body: { onFile?: boolean } | null) => {
+        if (!cancelled && body?.onFile === true) setConsentOnFileFor(categoryId);
+      })
+      // Could not check: the box is asked, as it always was.
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isLoggedIn, categoryId]);
   // A new patient's agreement to the Terms and Privacy policy, sent with the
   // signup (signupTermsMetadata) so the database records it.
   const [termsAgreed, setTermsAgreed] = useState(false);
@@ -530,7 +562,7 @@ export default function BookingWizard({
   const { isOpen: isSlotOpen, checked: openHoursChecked, loading: openHoursLoading } = useOpenSlots(
     nowMs,
     categoryId || null,
-    { horizonDays: bookingHorizonDays }
+    { horizonDays: bookingHorizonDays, excludeAppointmentId: ownDraftId ?? undefined }
   );
   // Once the open hours are known, an automatically chosen date nobody can
   // take moves to the first one somebody can, and a chosen hour that is no
@@ -714,6 +746,13 @@ export default function BookingWizard({
         const clash = await checkOwnSlot();
         if (clash) {
           setError(clash);
+          return;
+        }
+        // Nothing on Step 2 needs an answer from a signed-in patient whose
+        // consent is on file for this service: straight to the pay screen,
+        // which links back for a note or a booking for someone else.
+        if (consentOnFile && whoFor.who === "me") {
+          enterStep3();
           return;
         }
       }
@@ -912,7 +951,7 @@ export default function BookingWizard({
         return;
       }
     }
-    if (!consent) {
+    if (!consent && !consentOnFile) {
       failField("Please agree to the telehealth consent terms to continue.", "bw-consent");
       return;
     }
@@ -1063,6 +1102,8 @@ export default function BookingWizard({
 
     replacedDraftRef.current = null;
     setAppointmentId(newAppointmentId);
+    setOwnDraftId(newAppointmentId);
+    setHeldAtMs(debugNow());
 
     // Re-quoted against the real account and the real booking before
     // anything is charged. The quote on screen a moment ago may have been
@@ -1493,6 +1534,25 @@ export default function BookingWizard({
       </p>
     </div>
   );
+
+  // "Same day and time" from Home (`go=pay`): once the patient is known,
+  // their consent is on file for this service and the roster still has
+  // someone at that hour, go straight to the pay screen -- the Home card was
+  // the choice, so Step 1 is not asked again. Anything missing leaves them on
+  // Step 1 with it filled in, as a plain Same again would.
+  const goPay = searchParams.get("go") === "pay" && sameAgain !== null;
+  const [autoAdvanced, setAutoAdvanced] = useState(false);
+  useEffect(() => {
+    if (!goPay || autoAdvanced || step !== 1 || checkingAuth || !isLoggedIn || !consentOnFile) return;
+    if (openHoursLoading || bookHour === "" || !language || !categoryId) return;
+    const t = window.setTimeout(() => {
+      setAutoAdvanced(true);
+      goToStep2();
+    }, 0);
+    return () => window.clearTimeout(t);
+    // goToStep2 reads the same state listed here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [goPay, autoAdvanced, step, checkingAuth, isLoggedIn, consentOnFile, openHoursLoading, bookHour, language, categoryId]);
 
   if (checkingAuth || resuming) {
     return (
@@ -2010,6 +2070,25 @@ export default function BookingWizard({
             />
           </label>
 
+          {consentOnFile ? (
+            // Agreed on an earlier booking of this service, at today's terms:
+            // said, with the terms one tap away, not asked again.
+            <p data-testid="bw-consent-on-file" className="flex items-start gap-2 rounded-xl border border-teal-100 bg-teal-50 p-4 text-base text-teal-900">
+              <i aria-hidden className="fa-solid fa-circle-check mt-1 text-sm text-teal-700" />
+              <span>
+                You agreed to the{" "}
+                <button
+                  type="button"
+                  onClick={() => setConsentTermsOpen(true)}
+                  aria-haspopup="dialog"
+                  className="font-semibold text-teal-800 underline underline-offset-2"
+                >
+                  {consentCheckboxText(selectedCategory?.title).linkText}
+                </button>{" "}
+                for this service on an earlier booking. Nothing has changed since.
+              </span>
+            </p>
+          ) : (
           <div className="flex items-start gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
             <input
               id="bw-consent"
@@ -2040,6 +2119,7 @@ export default function BookingWizard({
               {consentCheckboxText(selectedCategory?.title).after}
             </label>
           </div>
+          )}
           {!isLoggedIn && (
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
               <TermsCheckbox id="bw-terms" checked={termsAgreed} onChange={setTermsAgreed} />
@@ -2248,6 +2328,7 @@ export default function BookingWizard({
                     ? `This slot is less than ${cancellationWindow.hours} hours away, so cancelling it isn't refunded. Pick a later slot if you would rather keep that option.`
                     : `Free cancellation up to ${cancellationWindow.hours} hours before your slot. After that, cancelling isn't refunded.`}
           </p>
+          {appointmentId && heldAtMs !== null && <HoldCountdown heldAtMs={heldAtMs} />}
           {/* Pinned on a phone, so the amount and Pay are in view while the
               summary above is read. */}
           <div data-notebook-avoid="" className="sticky bottom-0 z-10 -mx-5 flex gap-3 border-t border-slate-100 bg-white/95 px-5 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0 sm:pt-1 sm:backdrop-blur-none">

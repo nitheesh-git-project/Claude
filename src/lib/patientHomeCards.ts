@@ -22,6 +22,7 @@ export type HomeAppointment = {
   package_purchase_id: string | null;
   no_show?: boolean | null;
   payment_status?: string | null;
+  preferred_language?: string | null;
 };
 
 export type SameAgain = {
@@ -34,8 +35,10 @@ export type SameAgain = {
   lastTimezone: string | null;
   /** Opens the wizard with the service and physiotherapist chosen. */
   href: string;
-  /** The same, plus `again=<last slot>`: the wizard proposes the same
-   *  weekday and hour, next time it can be booked (sameAgainSlot). */
+  /** The same, plus `again=<last slot>` (and `lang=<its language>` when it
+   *  had one) and `go=pay`: the wizard takes the same weekday and hour, next
+   *  time it can be booked (sameAgainSlot), and opens the pay screen when
+   *  nothing else needs answering. */
   sameTimeHref: string;
 };
 
@@ -94,7 +97,9 @@ export function pickSameAgain(
     lastSlotTime: pick.slot_time as string,
     lastTimezone: pick.timezone ?? null,
     href: `/book?${params.toString()}`,
-    sameTimeHref: `/book?${params.toString()}&again=${encodeURIComponent(pick.slot_time as string)}`,
+    sameTimeHref: `/book?${params.toString()}&again=${encodeURIComponent(pick.slot_time as string)}${
+      pick.preferred_language ? `&lang=${encodeURIComponent(pick.preferred_language)}` : ""
+    }&go=pay`,
   };
 }
 

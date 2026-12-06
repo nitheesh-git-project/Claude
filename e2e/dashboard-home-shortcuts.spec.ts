@@ -7,11 +7,13 @@
 // is offered the same care again with the same physiotherapist, Chat to book
 // ends on a link into the real wizard, and the therapist's Home lists today.
 import { test, expect } from "@playwright/test";
+import { currentTermsVersion } from "../src/lib/policyAcceptance";
 import {
   BASE,
   QA_EMAILS,
   adminClient,
   browserCookiesFor,
+  cookieHeaderFor,
   createFixtureAccount,
   deleteFixtureAccount,
   profileIdFor,
@@ -24,6 +26,7 @@ const HOUR = 3_600_000;
 let fresh: { id: string; email: string; name: string };
 let returning: { id: string; email: string; name: string };
 let category: { id: string; title: string };
+let pastSessionId: string;
 
 test.beforeAll(async () => {
   fresh = await createFixtureAccount("home shortcuts fresh");
@@ -39,7 +42,7 @@ test.beforeAll(async () => {
   const therapistId = await profileIdFor(db, QA_EMAILS.therapistA);
   const slot = new Date(Date.now() - 50 * HOUR);
   slot.setMinutes(0, 0, 0);
-  const { error } = await db.from("appointments").insert({
+  const { data: past, error } = await db.from("appointments").insert({
     patient_id: returning.id,
     therapist_id: therapistId,
     category_id: category.id,
@@ -51,8 +54,9 @@ test.beforeAll(async () => {
     visit_mode: "online",
     duration_minutes: 30,
     concern: "E2E home shortcuts",
-  });
-  if (error) throw new Error(`could not seed the past session: ${error.message}`);
+  }).select("id").single();
+  if (error || !past) throw new Error(`could not seed the past session: ${error?.message ?? "no row"}`);
+  pastSessionId = past.id as string;
 });
 
 test.afterAll(async () => {
@@ -83,12 +87,70 @@ test("HS-002: a past session -- Home offers the same care with the same physioth
   // Same day and time: the last slot rides along, and the wizard opens on
   // the same weekday and hour with the time already chosen.
   const same = card.getByRole("link", { name: "Same day and time" });
-  await expect(same).toHaveAttribute("href", new RegExp(`^/book\\?from=dashboard&category=${category.id}&therapist=[^&]+&again=`));
+  await expect(same).toHaveAttribute("href", new RegExp(`^/book\\?from=dashboard&category=${category.id}&therapist=[^&]+&again=[^&]+(&lang=[^&]+)?&go=pay$`));
   await same.click();
   await expect(page).toHaveURL(/\/book\?.*again=/, { timeout: 30_000 });
   // The hour itself is chosen only when the roster has someone free then
   // (the wizard clears one nobody can take), so this checks the picker opened.
   await expect(page.getByRole("radiogroup", { name: /Available times|^Time$/ })).toBeVisible({ timeout: 30_000 });
+});
+
+test("HS-008: consent given on an earlier booking of this service is not asked again", async ({ page, request }) => {
+  test.setTimeout(120_000);
+  const url = `${BASE}/api/appointments/consent-on-file?categoryId=${category.id}`;
+  // Signed out: we cannot check, which is not "no" (401).
+  expect((await request.get(url, { headers: { cookie: "" } })).status()).toBe(401);
+  const cookie = await cookieHeaderFor(returning.email);
+  expect((await request.get(`${BASE}/api/appointments/consent-on-file`, { headers: { cookie } })).status()).toBe(400);
+  // Nothing on file yet: the past session was booked before this existed.
+  let res = await request.get(url, { headers: { cookie } });
+  expect(res.status()).toBe(200);
+  expect(await res.json()).toEqual({ onFile: false });
+
+  const { error } = await db.from("policy_acceptances").insert({
+    user_id: returning.id,
+    document: "telehealth_consent",
+    version: currentTermsVersion(),
+    context: "booking",
+    appointment_id: pastSessionId,
+  });
+  if (error) throw new Error(`could not record the earlier consent: ${error.message}`);
+  res = await request.get(url, { headers: { cookie } });
+  expect(await res.json()).toEqual({ onFile: true });
+  // An agreement for an older terms date does not carry (unit-tested in
+  // policyAcceptance.test.ts), nor one for another service.
+  res = await request.get(`${BASE}/api/appointments/consent-on-file?categoryId=00000000-0000-4000-8000-000000000000`, { headers: { cookie } });
+  expect(await res.json()).toEqual({ onFile: false });
+
+  // From Home, "Same day and time" goes straight to the pay screen when the
+  // hour is still open and a language is set; otherwise it stops on Step 1
+  // with what is left to answer. Either way the consent box never returns.
+  await page.context().addCookies(await browserCookiesFor(returning.email));
+  await page.goto(`${BASE}/patient/dashboard`, { waitUntil: "domcontentloaded" });
+  await waitForSplashToClear(page);
+  const card = page.getByRole("region", { name: category.title });
+  await card.getByRole("link", { name: "Same day and time" }).click();
+  const payScreen = page.getByTestId("summary-for");
+  const stepOne = page.getByRole("radiogroup", { name: /Available times|^Time$/ });
+  await expect(payScreen.or(stepOne)).toBeVisible({ timeout: 60_000 });
+  if (await payScreen.isVisible()) {
+    await expect(payScreen).toHaveText("You");
+    await expect(page.getByRole("button", { name: /^(Request Booking|Pay .* Now|Confirm booking)/ })).toBeVisible();
+  } else {
+    // Answer what Step 1 still asks, then Continue: Step 2 says the consent
+    // is on file instead of asking for the tick.
+    const times = stepOne;
+    if ((await times.getByRole("radio", { checked: true }).count()) === 0) {
+      await times.getByRole("radio").first().click();
+    }
+    const lang = page.getByRole("radiogroup", { name: "Language" });
+    if ((await lang.count()) > 0 && (await lang.getByRole("radio", { checked: true }).count()) === 0) {
+      await lang.getByRole("radio").first().click();
+    }
+    await page.getByRole("button", { name: /Continue to your details/ }).click();
+    await expect(payScreen.or(page.getByTestId("bw-consent-on-file"))).toBeVisible({ timeout: 30_000 });
+  }
+  await expect(page.locator("#bw-consent")).toHaveCount(0);
 });
 
 test("HS-003: Chat to book ends on a link into the real booking wizard", async ({ page }) => {

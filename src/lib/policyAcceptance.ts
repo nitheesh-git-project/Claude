@@ -12,7 +12,7 @@ import { LEGAL_FACTS } from "@/lib/legal/legalFacts";
 export const POLICY_DOCUMENTS = ["terms_privacy", "telehealth_consent", "guardian_consent"] as const;
 export type PolicyDocument = (typeof POLICY_DOCUMENTS)[number];
 
-export const POLICY_CONTEXTS = ["signup", "reaccept", "booking"] as const;
+export const POLICY_CONTEXTS = ["signup", "reaccept", "booking", "booking_on_file"] as const;
 export type PolicyContext = (typeof POLICY_CONTEXTS)[number];
 
 /**
@@ -75,7 +75,24 @@ export const POLICY_CONTEXT_LABELS: Record<PolicyContext, string> = {
   signup: "At signup",
   reaccept: "On sign-in",
   booking: "On a booking",
+  booking_on_file: "On a booking, already agreed for this service",
 };
+
+/**
+ * Whether the telehealth consent is already on file for this service at
+ * today's terms (owner-approved, Dec 2026): the patient ticked it on an
+ * earlier booking of the same service, and the terms have not changed since.
+ * Then the box is not asked again; the booking still gets its own record,
+ * marked `booking_on_file`, so every session has its consent row. A change of
+ * terms version, or a different service, asks again.
+ */
+export function consentOnFile(
+  rows: { version: string; category_id: string | null }[],
+  categoryId: string,
+  current: string = currentTermsVersion()
+): boolean {
+  return rows.some((r) => r.version === current && r.category_id === categoryId);
+}
 
 /** The age below which a booking needs a parent or guardian to confirm. */
 export const ADULT_AGE = 18;

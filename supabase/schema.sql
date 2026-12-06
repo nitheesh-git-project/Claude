@@ -22328,3 +22328,16 @@ update patient_referrals set partner_notified_status = status where partner_noti
 
 alter table profiles add column if not exists partner_statement_month text
   check (partner_statement_month is null or partner_statement_month ~ '^[0-9]{4}-[0-9]{2}$');
+
+-- ---------------------------------------------------------------------------
+-- Telehealth consent already on file for a service (owner-approved UX change,
+-- Dec 2026). A patient who ticked the consent on an earlier booking of the
+-- same service, at today's terms version, is not asked again; that booking
+-- still gets its own policy_acceptances row, with context 'booking_on_file'
+-- so the record says it was carried forward rather than ticked
+-- (src/lib/policyAcceptance.ts consentOnFile). Re-runnable: the inline check
+-- is replaced by a named one that also allows the new context.
+-- ---------------------------------------------------------------------------
+alter table policy_acceptances drop constraint if exists policy_acceptances_context_check;
+alter table policy_acceptances add constraint policy_acceptances_context_check
+  check (context in ('signup', 'reaccept', 'booking', 'booking_on_file'));

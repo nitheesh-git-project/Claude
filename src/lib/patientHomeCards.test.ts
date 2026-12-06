@@ -26,7 +26,14 @@ describe("pickSameAgain", () => {
     expect(s?.therapistName).toBe("Dr. Priya Nair");
     expect(s?.href).toBe("/book?from=dashboard&category=cat-ortho&therapist=th-1");
     // "Same day and time" carries the last slot for the wizard to step on from.
-    expect(s?.sameTimeHref).toBe(`/book?from=dashboard&category=cat-ortho&therapist=th-1&again=${encodeURIComponent(s!.lastSlotTime)}`);
+    expect(s?.sameTimeHref).toBe(`/book?from=dashboard&category=cat-ortho&therapist=th-1&again=${encodeURIComponent(s!.lastSlotTime)}&go=pay`);
+  });
+
+  it("carries the last session's language when it had one", () => {
+    const s = pickSameAgain([appt({ id: "a1", preferred_language: "Hindi" })], active, names);
+    expect(s?.sameTimeHref).toBe(
+      `/book?from=dashboard&category=cat-ortho&therapist=th-1&again=${encodeURIComponent(s!.lastSlotTime)}&lang=Hindi&go=pay`
+    );
   });
 
   it("prefers a delivered session over an upcoming one, then the latest", () => {
