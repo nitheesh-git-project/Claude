@@ -707,3 +707,20 @@ Lead time, the whole-hour rule, the one month grid, the service picker, and aski
   `booking-hold`): "We're keeping this time for you for 9:05." No countdown
   before the server holds anything. When it runs out the line says so;
   paying still re-checks the hour on the server.
+
+- **The wizard speaks English or Hindi; legal text stays English (owner's
+  decision, Dec 2026).** A switch in the wizard's header ("हिन्दी में देखें" /
+  "View in English", `booking-locale-switch`) swaps the wizard's own words:
+  step headings, labels, buttons, the request notice, the hold countdown, the
+  summary and the confirmation. All of them live in `src/lib/bookingCopy.ts`,
+  English and Hindi side by side; English is exactly the words used before,
+  and `bookingCopy.test.ts` checks both sets are complete and that Hindi
+  blocks Continue exactly when English does. The choice is remembered on the
+  device (`useBookingLocale`, localStorage), English until switched, and the
+  wizard marks its content `lang="hi"`. Not translated: the telehealth consent
+  and the Terms (a lawyer-reviewed Hindi version first; the Hindi screen says
+  they are in English), service names the admin types, and server messages.
+  The Hindi is plain everyday wording, a **draft for a native speaker at the
+  clinic to read**; change it in `bookingCopy.ts` and nowhere else. The
+  session's own language is still the Language chip on Step 1.
+  `e2e/booking-wizard-clarity.spec.ts` BWC-006.

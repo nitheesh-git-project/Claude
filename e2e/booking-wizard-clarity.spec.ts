@@ -125,6 +125,28 @@ test.describe("booking wizard: honest Step 1, plain Step 2", () => {
   });
 });
 
+test.describe("the wizard in Hindi", () => {
+  test("BWC-006 the switch turns the wizard's own words to Hindi and back, and is remembered", async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.goto(`${BASE}/book`);
+    await settleNetwork(page);
+    const toHindi = page.getByTestId("booking-locale-switch");
+    await expect(toHindi).toHaveText(/हिन्दी में देखें/);
+    await toHindi.click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("वीडियो फ़िज़ियोथेरेपी सेशन बुक करें");
+    await expect(page.getByRole("button", { name: /आगे बढ़ें/ })).toBeVisible();
+    await expect(page.getByTestId("booking-request-notice")).toContainText("अनुरोध");
+    await expect(page.locator('[lang="hi"]').first()).toBeVisible();
+    // Remembered on this device.
+    await page.reload();
+    await settleNetwork(page);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("वीडियो फ़िज़ियोथेरेपी सेशन बुक करें", { timeout: 30_000 });
+    await page.getByTestId("booking-locale-switch").click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Book a video physiotherapy session");
+    await expect(page.getByRole("button", { name: /Continue to your details/ })).toBeVisible();
+  });
+});
+
 test.describe("who the session is for reaches the notes only through the server", () => {
   async function bookOnline(cookie: string, body: Record<string, unknown>) {
     return fetch(`${BASE}/api/appointments/create`, {

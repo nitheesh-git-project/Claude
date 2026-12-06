@@ -2364,7 +2364,8 @@
           "tests": [
             "BWC-001",
             "BWC-002",
-            "BWC-003"
+            "BWC-003",
+            "BWC-006"
           ],
           "level": "browser"
         }

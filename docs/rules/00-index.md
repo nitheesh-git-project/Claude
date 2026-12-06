@@ -81,7 +81,7 @@ rg -i "<the thing you are seeing>" docs/rules/
 
 ## Booking a session
 
-`docs/rules/booking.md` -- 31 rules
+`docs/rules/booking.md` -- 32 rules
 
 - A picker offers only hours a therapist can take -- every picker
 - Open hours are answered on the picker's own clock
@@ -114,6 +114,7 @@ rg -i "<the thing you are seeing>" docs/rules/
 - Telehealth consent is remembered per service, until the terms change (owner's decision, Dec 2026)
 - A returning patient goes from Home to Pay in one tap
 - A chosen time is held for ten minutes, and the hold is real
+- The wizard speaks English or Hindi; legal text stays English (owner's decision, Dec 2026)
 
 ## The clinical record
 

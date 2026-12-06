@@ -12,8 +12,7 @@ import {
 } from "@/lib/bookingSlots";
 import { formatClinicTime } from "@/lib/formatDateTime";
 import { formatHourRange } from "@/lib/therapistAvailability";
-import { stepOneBlocker } from "@/lib/bookingStepOne";
-import { requestedTimeNotice } from "@/lib/clinicPromises";
+import { bookingCopy, type BookingCopy } from "@/lib/bookingCopy";
 
 // Shared entrance for each section as it becomes relevant. Small and
 // ease-out -- these fire in sequence as the patient makes choices, so
@@ -41,6 +40,7 @@ export default function BookingStepOne({
   autoPicked,
   confirmationHours,
   onContinue,
+  copy = bookingCopy("en"),
   continuePending = false,
   isSlotOpen = null,
   openHoursChecked = false,
@@ -82,6 +82,8 @@ export default function BookingStepOne({
    *  `src/lib/clinicPromises.ts` (a setting once there is a column for it). */
   confirmationHours: number;
   onContinue: () => void;
+  /** The wizard's words, English or Hindi (bookingCopy.ts). */
+  copy?: BookingCopy;
   /** The time is being checked against the patient's own sessions. */
   continuePending?: boolean;
   /** Which slot starts a therapist can take (useOpenSlots). Null: not
@@ -100,7 +102,7 @@ export default function BookingStepOne({
   // The first unanswered thing, said next to the disabled Continue. Null
   // means the patient may go on.
   const offIndiaClock = !!timezone && timezone !== "Asia/Kolkata" && timezone !== "Asia/Calcutta";
-  const blocker = stepOneBlocker({
+  const blocker = copy.blocker({
     serviceChosen,
     dateKey,
     hour,
@@ -130,10 +132,10 @@ export default function BookingStepOne({
 
       <div>
         <p id="booking-date-label" className="block font-semibold mb-1.5 text-slate-900">
-          Date
+          {copy.date}
           <span className="font-normal text-sm text-slate-600">
             {" "}
-            (at least {leadTimeHours} hour{leadTimeHours === 1 ? "" : "s"} from now)
+            {copy.leadTime(leadTimeHours)}
           </span>
         </p>
         <BookingCalendar
@@ -163,11 +165,11 @@ export default function BookingStepOne({
               {/* "Available times" when the roster decided them; plain "Time"
                   when it could not be read and every hour is offered. */}
               <p id="booking-time-label" className="block font-semibold mb-1.5 text-slate-900">
-                {openHoursChecked ? "Available times" : "Time"}
+                {openHoursChecked ? copy.availableTimes : copy.time}
               </p>
               <SelectableChipGroup
                 idPrefix="booking-hour"
-                label={openHoursChecked ? "Available times" : "Time"}
+                label={openHoursChecked ? copy.availableTimes : copy.time}
                 options={hours.map((h) => ({
                   value: String(h),
                   // A visitor outside India sees each hour on their own clock AND
@@ -179,17 +181,17 @@ export default function BookingStepOne({
                 }))}
                 value={hour === "" ? "" : String(hour)}
                 onChange={(next) => onHourChange(Number(next))}
-                emptyMessage="No times left on this date - please pick another day."
+                emptyMessage={copy.noTimes}
               />
             </div>
 
             <div>
               <p id="booking-language-label" className="block font-semibold mb-1.5 text-slate-900">
-                Language
+                {copy.language}
               </p>
               <SelectableChipGroup
                 idPrefix="booking-language"
-                label="Language"
+                label={copy.language}
                 options={languages.map((l) => ({ value: l, label: l }))}
                 value={language}
                 onChange={onLanguageChange}
@@ -210,7 +212,7 @@ export default function BookingStepOne({
         className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-relaxed text-slate-700"
       >
         <i className="fa-solid fa-circle-info mr-2 text-teal-700" aria-hidden="true"></i>
-        {requestedTimeNotice(confirmationHours)}
+        {copy.requestNotice(confirmationHours)}
       </p>
 
       {/* Always on screen. While something is unanswered it is disabled and
@@ -229,11 +231,11 @@ export default function BookingStepOne({
           {continuePending ? (
             <>
               <i className="fa-solid fa-circle-notch fa-spin" aria-hidden="true"></i>
-              <span>Checking your time{"\u2026"}</span>
+              <span>{copy.checkingTime}</span>
             </>
           ) : (
             <>
-              <span>Continue to your details</span>
+              <span>{copy.continueToDetails}</span>
               <i className="fa-solid fa-arrow-right" aria-hidden="true"></i>
             </>
           )}
