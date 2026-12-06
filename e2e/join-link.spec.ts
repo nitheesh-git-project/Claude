@@ -72,7 +72,7 @@ test("JL-002: too early it says when the call opens, and nothing about the patie
 });
 
 test("JL-003: an unpaid, a cancelled or a forged link never reaches the call", async ({ page }) => {
-  const unpaid = await seed(Date.now() + 5 * MIN, { payment_status: "pending" });
+  const unpaid = await seed(Date.now() + 5 * MIN, { payment_status: "unpaid" });
   const unpaidRes = await anon.get(linkFor(unpaid), { maxRedirects: 0 });
   expect(unpaidRes.status()).toBe(200);
   expect(await unpaidRes.text()).not.toContain(unpaid.meet_link);
