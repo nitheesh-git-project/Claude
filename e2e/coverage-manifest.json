@@ -837,6 +837,21 @@
       "integration": "local",
       "destructive": false
     },
+    "join-link.spec.ts": {
+      "runner": "session",
+      "levels": [
+        "api",
+        "browser"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/home-visit.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
     "therapist-cash-and-payouts.spec.ts": {
       "runner": "therapist",
       "levels": [
@@ -3159,6 +3174,24 @@
         }
       ],
       "limitation": "Asserts refusals and the dialog only: a successful completion writes append-only settlement rows."
+    },
+    {
+      "id": "session.one-tap-join-link",
+      "runner": "session",
+      "title": "The hour-before reminder's Join link opens the call without signing in, only inside the join window, never for an unpaid or cancelled session or a forged link",
+      "required": true,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "join-link.spec.ts",
+          "tests": [
+            "JL-001",
+            "JL-002",
+            "JL-003"
+          ],
+          "level": "browser"
+        }
+      ]
     },
     {
       "id": "session.debug-clock",

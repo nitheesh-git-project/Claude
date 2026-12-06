@@ -33,6 +33,8 @@ const PAGES = [
   "/therapist/login",
   "/hospital/login",
   "/reset-password",
+  // The one-tap Join link's page, as anyone without a valid link sees it.
+  "/j/not-a-real-link",
 ];
 
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];

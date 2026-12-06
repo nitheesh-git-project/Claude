@@ -326,10 +326,11 @@ rg -i "<the thing you are seeing>" docs/rules/
 
 ## Home visits, and the Google connection
 
-`docs/rules/home-visit.md` -- 16 rules
+`docs/rules/home-visit.md` -- 17 rules
 
 - The Google connection says whether it is up, because a dead token looks like a handful of unlucky sessions
 - Nobody is admitted to a session by hand
+- The hour-before reminder joins in one tap, without signing in
 - Meet cannot be told a guest's name, so Join copies it
 - "No Meet link" does not mean "broken" -- a home visit never has one
 - Google Calendar/Meet sync must never block a booking

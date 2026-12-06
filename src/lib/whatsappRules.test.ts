@@ -114,6 +114,7 @@ describe("templates", () => {
       bookingCancelledMessage({ ...facts, refund: { kind: "refunded", amountPaise: 49900 } }),
       reminderMessage(facts, "reminder_24h"),
       reminderMessage({ ...facts, mode: "home_visit" }, "reminder_1h"),
+      reminderMessage({ ...facts, joinUrl: "https://moverestorephysio.com/j/abc.def" }, "reminder_1h"),
     ];
     for (const m of messages) {
       const placeholders = WHATSAPP_TEMPLATES[m.template].body.match(/\{\{\d+\}\}/g) ?? [];
@@ -127,6 +128,15 @@ describe("templates", () => {
     expect(renderTemplate(bookingConfirmedMessage(facts))).toBe(
       "Hello Asha, your 45-minute video session on 24 Nov 2026, 6:00 pm IST with Dr. Meera is confirmed. Paid: ₹499. You can join or manage it from your dashboard: https://moverestorephysio.com/patient/dashboard See you then."
     );
+  });
+
+  it("sends the one-tap Join link an hour before a video session, and only then", () => {
+    const joinUrl = "https://moverestorephysio.com/j/abc.def";
+    expect(reminderMessage({ ...facts, joinUrl }, "reminder_1h").template).toBe("mr_reminder_join_v1");
+    expect(renderTemplate(reminderMessage({ ...facts, joinUrl }, "reminder_1h"))).toContain(joinUrl);
+    expect(reminderMessage({ ...facts, joinUrl }, "reminder_24h").template).toBe("mr_reminder_tomorrow_v1");
+    expect(reminderMessage({ ...facts, joinUrl, mode: "home_visit" }, "reminder_1h").template).toBe("mr_reminder_soon_v1");
+    expect(reminderMessage(facts, "reminder_1h").template).toBe("mr_reminder_soon_v1");
   });
 
   it("each sample matches its parameters, ready for the Meta submission form", () => {

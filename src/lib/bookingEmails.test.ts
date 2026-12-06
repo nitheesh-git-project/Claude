@@ -147,6 +147,17 @@ describe("reminders", () => {
     expect(soon.text).toContain("come to the address you gave");
   });
 
+  it("puts a one-tap Join button in the hour-before email of a video session, never the Meet link", () => {
+    const joinUrl = "https://moverestorephysio.com/j/abc.def";
+    const soon = bookingReminderEmail(brand, { ...facts, joinUrl }, "reminder_1h");
+    expect(soon.html).toContain("Join your session");
+    expect(soon.html).toContain(joinUrl);
+    expect(soon.text).toContain(`Join: ${joinUrl}`);
+    expect(soon.text).not.toContain("meet.google.com");
+    expect(bookingReminderEmail(brand, { ...facts, joinUrl }, "reminder_24h").html).not.toContain(joinUrl);
+    expect(bookingReminderEmail(brand, facts, "reminder_1h").html).toContain("Open my dashboard to join");
+  });
+
   it("points a video patient to the get-ready list the day before, and never lists it", () => {
     const tomorrow = bookingReminderEmail(brand, facts, "reminder_24h");
     expect(facts.mode).toBe("online");
