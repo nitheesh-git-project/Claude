@@ -382,6 +382,8 @@ export default function BookingWizard({
   // hour as last time, next time it clears the lead time, already chosen.
   // The roster check below clears the hour if nobody can take it, and the
   // patient picks another -- never a silent booking at a closed hour.
+  // Home's "Same day and time" asks for the pay screen (`go=pay`).
+  const goPay = searchParams.get("go") === "pay" && searchParams.get("again") !== null;
   const [sameAgain] = useState(() => {
     const again = searchParams.get("again");
     return again ? sameAgainSlot(Date.parse(again), nowMs, leadTimeMsFromHours(bookingLeadTimeHours)) : null;
@@ -759,10 +761,12 @@ export default function BookingWizard({
           setError(clash);
           return;
         }
-        // Nothing on Step 2 needs an answer from a signed-in patient whose
-        // consent is on file for this service: straight to the pay screen,
-        // which links back for a note or a booking for someone else.
-        if (consentOnFile && whoFor.who === "me") {
+        // From Home's "Same day and time" (`go=pay`) nothing on Step 2
+        // needs an answer from a signed-in patient whose consent is on file
+        // for this service: straight to the pay screen, whose Back opens
+        // Step 2 for a note or a booking for someone else. A plain "Continue
+        // to your details" still shows the details, as its label says.
+        if (goPay && consentOnFile && whoFor.who === "me") {
           enterStep3();
           return;
         }
@@ -1555,7 +1559,6 @@ export default function BookingWizard({
   // someone at that hour, go straight to the pay screen -- the Home card was
   // the choice, so Step 1 is not asked again. Anything missing leaves them on
   // Step 1 with it filled in, as a plain Same again would.
-  const goPay = searchParams.get("go") === "pay" && sameAgain !== null;
   const [autoAdvanced, setAutoAdvanced] = useState(false);
   useEffect(() => {
     if (!goPay || autoAdvanced || step !== 1 || checkingAuth || !isLoggedIn || !consentOnFile) return;

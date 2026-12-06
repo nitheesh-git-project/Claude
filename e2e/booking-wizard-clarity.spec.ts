@@ -133,16 +133,16 @@ test.describe("the wizard in Hindi", () => {
     const toHindi = page.getByTestId("booking-locale-switch");
     await expect(toHindi).toHaveText(/हिन्दी में देखें/);
     await toHindi.click();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("वीडियो फ़िज़ियोथेरेपी सेशन बुक करें");
+    await expect(page.getByRole("heading", { level: 1, name: "वीडियो फ़िज़ियोथेरेपी सेशन बुक करें" })).toBeVisible();
     await expect(page.getByRole("button", { name: /आगे बढ़ें/ })).toBeVisible();
     await expect(page.getByTestId("booking-request-notice")).toContainText("अनुरोध");
     await expect(page.locator('[lang="hi"]').first()).toBeVisible();
     // Remembered on this device.
     await page.reload();
     await settleNetwork(page);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("वीडियो फ़िज़ियोथेरेपी सेशन बुक करें", { timeout: 30_000 });
+    await expect(page.getByRole("heading", { level: 1, name: "वीडियो फ़िज़ियोथेरेपी सेशन बुक करें" })).toBeVisible({ timeout: 30_000 });
     await page.getByTestId("booking-locale-switch").click();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Book a video physiotherapy session");
+    await expect(page.getByRole("heading", { level: 1, name: "Book a video physiotherapy session" })).toBeVisible();
     await expect(page.getByRole("button", { name: /Continue to your details/ })).toBeVisible();
   });
 });
