@@ -1680,7 +1680,8 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
      and the summary route compare the words before the version
      (`sameNoteContent`), the note route answers with its new `version` for
      the next save, and complete-session answers a session already finished
-     the same way as done (`alreadyCompleted`). The Pain Map the pain step
+     the same way as done (`alreadyCompleted`) - for Done only: a second
+     no-show is still refused (400), it is recorded once. The Pain Map the pain step
      just recorded is one line in the wrap-up, not the map again. The overall *Where things stand* is optional and
      folded under it (`CareStatusControls summaryOnly`, the draft its starting
      point). **The wrap-up survives a refresh:** ending a run puts

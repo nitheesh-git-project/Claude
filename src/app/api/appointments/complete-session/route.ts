@@ -125,9 +125,13 @@ export async function POST(request: NextRequest) {
   // a weak connection, and the therapist tapped again. The session is
   // finished exactly as asked, so it is answered as done - a refusal here
   // left the finish form saying "isn't finished yet" over a session that was.
+  // Done only: a no-show is recorded once and a second one is refused below
+  // (AS-002/AS-003), because it comes from a confirm dialog, not a form that
+  // retries on its own.
   if (
+    !noShow &&
     appointment.status === "completed" &&
-    !!(appointment as { no_show?: boolean | null }).no_show === noShow
+    !(appointment as { no_show?: boolean | null }).no_show
   ) {
     return NextResponse.json({ success: true, alreadyCompleted: true });
   }
