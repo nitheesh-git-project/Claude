@@ -1360,6 +1360,15 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   `dueReminder()`, unit-tested in `bookingEmails.test.ts`;
   `e2e/admin-maintenance-sweep.spec.ts` MS-003.
 
+- **A partner hospital hears about its referrals by email, from the sweep.**
+  Kind `partner` ("Hospital partner updates", its own switch). Two steps of
+  `runMaintenanceSweep`: `partnerReferralUpdates` (a referral taken on, sent
+  its link, registered or declined, once per change) and `partnerStatements`
+  (last month's counts, once per month, nothing for an empty month). Both
+  claim before they send, so the schedule and a dashboard load racing cost
+  nothing. No health detail, no money figure. Rules and wording:
+  `programmes.md` ("A referral takes thirty seconds").
+
 - **WhatsApp is built and switched off; it messages only a patient who said
   yes, never a test account, and never about their health.** The same
   events as the booking emails (received, confirmed, cancelled, the two

@@ -174,6 +174,7 @@ Hospital (B2B) referrals and tenant isolation
 | Flow | Status | Req. | Level(s) | Specs / scripts | Limitation |
 | --- | --- | --- | --- | --- | --- |
 | `hospital.referrals` One open referral per patient under five simultaneous submissions; a withdrawn one frees the number; a dropped connection is said | covered | yes | api | `hospital-referrals.spec.ts` | - |
+| `hospital.quick-referral` Condition chips write the issue on the refer form, and the desk QR's short link opens sign-up with the partner's code filled in and checked | covered | no | browser | `hospital-referrals.spec.ts` | The status-update emails and the monthly statement run in the maintenance sweep; their steps are seen reporting ok (MS-001), but delivery goes to test addresses, which are never mailed. |
 | `hospital.referral-revenue` A referred patient's paid session accrues the hospital's revenue share and the figure matches the admin's | covered | no | browser | `hospital-referral-revenue.spec.ts` | - |
 | `hospital.org-isolation` A second partner hospital cannot read, enumerate, withdraw or see on its screen another partner's referral; the owning hospital can | covered | yes | browser | `hospital-isolation.spec.ts` | - |
 

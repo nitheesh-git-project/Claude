@@ -447,7 +447,7 @@ rg -i "<the thing you are seeing>" docs/rules/
 
 ## Programmes and purchases
 
-`docs/rules/programmes.md` -- 16 rules
+`docs/rules/programmes.md` -- 17 rules
 
 - A programme has one ID from the recommendation to its last session, and it reads done over bought: `PED_PKG001-2/6`
 - Programmes is one admin section, and a programme is one row in it
@@ -463,6 +463,7 @@ rg -i "<the thing you are seeing>" docs/rules/
 - A referral carries a phone number, because the clinic rings before it links
 - Only a referral before its invite can be assigned
 - A registration link nobody used is said to the partner and queued for the clinic
+- A referral takes thirty seconds, and the partner hears what happened without looking
 - Care-plan and programme routes check ids and text before they read
 - The referral pipeline checks ids before it reads
 

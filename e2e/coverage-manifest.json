@@ -3994,6 +3994,26 @@
       ]
     },
     {
+      "id": "hospital.quick-referral",
+      "runner": "hospital",
+      "title": "Condition chips write the issue on the refer form, and the desk QR's short link opens sign-up with the partner's code filled in and checked",
+      "required": false,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "hospital-referrals.spec.ts",
+          "tests": [
+            "REF-QR"
+          ],
+          "level": "browser"
+        }
+      ],
+      "limitation": "The status-update emails and the monthly statement run in the maintenance sweep; their steps are seen reporting ok (MS-001), but delivery goes to test addresses, which are never mailed.",
+      "rules": [
+        "docs/rules/programmes.md"
+      ]
+    },
+    {
       "id": "hospital.referral-revenue",
       "runner": "hospital",
       "title": "A referred patient's paid session accrues the hospital's revenue share and the figure matches the admin's",

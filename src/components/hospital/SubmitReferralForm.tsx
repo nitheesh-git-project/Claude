@@ -9,6 +9,10 @@ import { MIN_HOME_VISIT_ADDRESS_LENGTH, REFERRAL_LIMITS } from "@/lib/referralLi
 import { forgetDraft } from "@/lib/textDrafts";
 
 /** The typed fields kept as drafts until the referral is sent. */
+/** One-tap reasons for the Medical Issue box: the hospital taps, edits if it
+ *  wants, and sends. Words a ward nurse would use, not a catalog's. */
+const ISSUE_CHIPS = ["Back pain", "Neck pain", "Knee pain", "Shoulder pain", "After surgery", "Stroke recovery", "Sports injury", "Balance or falls"] as const;
+
 const REFERRAL_DRAFT_FIELDS = ["patient_name", "patient_email", "address", "pincode", "medical_issue", "treatment_needed"] as const;
 
 export default function SubmitReferralForm({
@@ -38,6 +42,20 @@ export default function SubmitReferralForm({
   const [phoneFieldKey, setPhoneFieldKey] = useState(0);
   const [submittedName, setSubmittedName] = useState("");
   const successRef = useRef<HTMLDivElement>(null);
+  const issueRef = useRef<HTMLTextAreaElement>(null);
+
+  // Appends a chip to the box through the native setter and an input event,
+  // so the draft keeper (and anything else listening) sees it like typing.
+  function addIssue(chip: string) {
+    const box = issueRef.current;
+    if (!box) return;
+    const current = box.value.trim();
+    if (current.toLowerCase().includes(chip.toLowerCase())) return;
+    const next = current ? `${current}, ${chip.toLowerCase()}` : chip;
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(box, next);
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+    box.focus();
+  }
   const router = useRouter();
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -209,18 +227,6 @@ export default function SubmitReferralForm({
             className="w-full min-h-11 p-2.5 rounded-lg border border-slate-300 text-base sm:text-sm"
           />
         </label>
-        <label className="block">
-          <span className="block font-semibold mb-1">
-            Patient Email <span className="font-normal text-slate-500">(optional)</span>
-          </span>
-          <input data-draft="referral:patient_email"
-            name="patient_email"
-            type="email"
-            autoComplete="off"
-            maxLength={254}
-            className="w-full min-h-11 p-2.5 rounded-lg border border-slate-300 text-base sm:text-sm"
-          />
-        </label>
       </div>
       {homeVisitEnabled && (
         <div>
@@ -251,57 +257,51 @@ export default function SubmitReferralForm({
           </div>
         </div>
       )}
-      <div className="grid sm:grid-cols-2 gap-3">
-        <label className="block">
-          <span className="block font-semibold mb-1">
-            Address
-            {visitMode === "home_visit" ? (
-              <span className="font-normal text-slate-500"> (where the therapist will visit)</span>
-            ) : (
-              <span className="font-normal text-slate-500"> (optional)</span>
-            )}
-          </span>
-          <input data-draft="referral:address"
-            name="address"
-            required={visitMode === "home_visit"}
-            minLength={visitMode === "home_visit" ? MIN_HOME_VISIT_ADDRESS_LENGTH : undefined}
-            maxLength={REFERRAL_LIMITS.address}
-            className="w-full min-h-11 p-2.5 rounded-lg border border-slate-300 text-base sm:text-sm"
-          />
-        </label>
-        <label className="block">
-          <span className="block font-semibold mb-1">
-            Preferred Language
-          </span>
-          <select
-            name="preferred_language"
-            defaultValue=""
-            className="w-full min-h-11 p-2.5 rounded-lg border border-slate-300 text-base sm:text-sm bg-white"
-          >
-            <option value="">No preference</option>
-            {languages.map((language) => (
-              <option key={language} value={language}>
-                {language}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
       {visitMode === "home_visit" && (
-        <label className="block">
-          <span className="block font-semibold mb-1">Pincode</span>
-          <input data-draft="referral:pincode"
-            name="pincode"
-            inputMode="numeric"
-            maxLength={6}
-            required
-            className="w-full min-h-11 p-2.5 rounded-lg border border-slate-300 text-base sm:text-sm sm:w-1/2"
-          />
-        </label>
+        <>
+          <label className="block">
+            <span className="block font-semibold mb-1">
+              Address <span className="font-normal text-slate-500">(where the therapist will visit)</span>
+            </span>
+            <input
+              data-draft="referral:address"
+              name="address"
+              required
+              minLength={MIN_HOME_VISIT_ADDRESS_LENGTH}
+              maxLength={REFERRAL_LIMITS.address}
+              className="w-full min-h-11 p-2.5 rounded-lg border border-slate-300 text-base sm:text-sm"
+            />
+          </label>
+          <label className="block">
+            <span className="block font-semibold mb-1">Pincode</span>
+            <input
+              data-draft="referral:pincode"
+              name="pincode"
+              inputMode="numeric"
+              maxLength={6}
+              required
+              className="w-full min-h-11 p-2.5 rounded-lg border border-slate-300 text-base sm:text-sm sm:w-1/2"
+            />
+          </label>
+        </>
       )}
       <label className="block">
         <span className="block font-semibold mb-1">Medical Issue</span>
-        <textarea data-draft="referral:medical_issue"
+        <span className="mb-2 flex flex-wrap gap-1.5" role="group" aria-label="Common reasons, tap to add">
+          {ISSUE_CHIPS.map((chip) => (
+            <button
+              key={chip}
+              type="button"
+              onClick={() => addIssue(chip)}
+              className="min-h-9 rounded-full border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 transition hover:border-blue-500 hover:text-blue-800"
+            >
+              + {chip}
+            </button>
+          ))}
+        </span>
+        <textarea
+          ref={issueRef}
+          data-draft="referral:medical_issue"
           name="medical_issue"
           rows={2}
           required
@@ -309,18 +309,38 @@ export default function SubmitReferralForm({
           className="w-full min-h-11 p-2.5 rounded-lg border border-slate-300 text-base sm:text-sm"
         />
       </label>
-      <label className="block">
-        <span className="block font-semibold mb-1">
-          Treatment Needed{" "}
-          <span className="font-normal text-slate-500">(optional)</span>
-        </span>
-        <textarea data-draft="referral:treatment_needed"
-          name="treatment_needed"
-          rows={2}
-          maxLength={REFERRAL_LIMITS.treatmentNeeded}
-          className="w-full min-h-11 p-2.5 rounded-lg border border-slate-300 text-base sm:text-sm"
-        />
-      </label>
+      {/* Only what the clinic needs to call the patient is asked up front;
+          the rest is one tap away, so a referral takes about 30 seconds. */}
+      <details className="rounded-lg border border-slate-200 p-3">
+        <summary className="cursor-pointer font-semibold text-slate-700">More details (optional)</summary>
+        <div className="mt-3 space-y-3">
+          <label className="block">
+            <span className="block font-semibold mb-1">Patient Email</span>
+            <input data-draft="referral:patient_email" name="patient_email" type="email" autoComplete="off" maxLength={254} className="w-full min-h-11 p-2.5 rounded-lg border border-slate-300 text-base sm:text-sm" />
+          </label>
+          <label className="block">
+            <span className="block font-semibold mb-1">Preferred Language</span>
+            <select name="preferred_language" defaultValue="" className="w-full min-h-11 p-2.5 rounded-lg border border-slate-300 text-base sm:text-sm bg-white">
+              <option value="">No preference</option>
+              {languages.map((language) => (
+                <option key={language} value={language}>
+                  {language}
+                </option>
+              ))}
+            </select>
+          </label>
+          {visitMode === "online" && (
+            <label className="block">
+              <span className="block font-semibold mb-1">Address</span>
+              <input data-draft="referral:address" name="address" maxLength={REFERRAL_LIMITS.address} className="w-full min-h-11 p-2.5 rounded-lg border border-slate-300 text-base sm:text-sm" />
+            </label>
+          )}
+          <label className="block">
+            <span className="block font-semibold mb-1">Treatment Needed</span>
+            <textarea data-draft="referral:treatment_needed" name="treatment_needed" rows={2} maxLength={REFERRAL_LIMITS.treatmentNeeded} className="w-full min-h-11 p-2.5 rounded-lg border border-slate-300 text-base sm:text-sm" />
+          </label>
+        </div>
+      </details>
       {/* A hospital passing a patient's health details on needs their
           agreement, and the clinic needs to be able to show it had it. */}
       <label className="flex items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
