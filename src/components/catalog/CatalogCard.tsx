@@ -244,9 +244,9 @@ export default function CatalogCard({
             <span className="flex min-w-0 items-center gap-1.5 text-sm font-medium text-slate-600">
               <i aria-hidden className="fa-solid fa-clock shrink-0 text-xs text-teal-600" />
               {/* Its own box, so `truncate` can shrink it: bare text in a flex
-                  row cannot go below its one-line width, and at 360px "45 min
-                  · Video session · 1-on-1" beside the price pushed the page
-                  9px wider than the phone (layout-audit, Book page). */}
+                  row cannot go below its one-line width. (The 9px the layout
+                  audit saw on the Book page was the grid around the cards;
+                  see ProgramCards.) */}
               <span className="min-w-0 truncate">{meta.join(" · ")}</span>
             </span>
             <span className="font-display shrink-0 text-lg font-bold text-slate-900">
