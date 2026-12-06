@@ -392,7 +392,11 @@ Consultation first, how a course of treatment is bought, the therapist lock, wha
   credit is claimed, and a time refused there (too close, a clash, the gap
   rule) stays on its card to answer. The result is said in numbers; a lost
   connection part way says so. The calendar invite each accepted session
-  gets is unchanged (`patientInviteLine`).
+  gets is unchanged (`patientInviteLine`). A programme holds **one** waiting
+  suggestion at a time (the one-pending-per-purchase unique index), so the
+  bar appears only for a patient with proposed times on two or more
+  programmes; inside one programme the scheduler's own suggested times are
+  the bulk path. `e2e/session-suggestions.spec.ts` SS-020.
 
 - **A referral takes thirty seconds, and the partner hears what happened
   without looking.** (Owner-approved UX change, Dec 2026.) The refer form

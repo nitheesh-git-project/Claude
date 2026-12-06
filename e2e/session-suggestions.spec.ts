@@ -592,14 +592,16 @@ test.describe("Therapist-suggested sessions", () => {
   });
 
   // Accept all (owner-approved UX change, Dec 2026): one tap books every
-  // proposed time, each through the same route as its own Accept.
+  // proposed time, each through the same route as its own Accept. A
+  // programme holds one waiting suggestion at a time (a unique index), so
+  // several waiting means several programmes.
   test("SS-020: Accept all books every proposed time in one tap", async ({ page }) => {
     test.setTimeout(180_000);
     const admin = adminClient();
-    const purchaseId = await freshPurchase(admin);
+    const purchaseIds = [await freshPurchase(admin), await freshPurchase(admin)];
     const notes = [uniqueNote("SS-020 a"), uniqueNote("SS-020 b")];
-    for (const note of notes) {
-      const res = await suggest({ purchaseId, slotTime: nextSlot(), note });
+    for (let i = 0; i < notes.length; i++) {
+      const res = await suggest({ purchaseId: purchaseIds[i], slotTime: nextSlot(), note: notes[i] });
       expect(res.status(), await res.text()).toBe(200);
     }
     await page.context().addCookies(await browserCookiesFor(QA_EMAILS.patientA));
@@ -609,8 +611,8 @@ test.describe("Therapist-suggested sessions", () => {
     await bar.getByRole("button", { name: /^Accept all \d+$/ }).click();
     await expect(bar.getByRole("status")).toContainText("booked", { timeout: 60_000 });
     for (const note of notes) await expect(cardFor(page, note)).toHaveCount(0, { timeout: 60_000 });
-    const { data: purchase } = await admin.from("patient_package_purchases").select("sessions_used").eq("id", purchaseId).single();
-    expect(purchase?.sessions_used).toBe(2);
+    const { data: purchases } = await admin.from("patient_package_purchases").select("sessions_used").in("id", purchaseIds);
+    expect((purchases ?? []).map((p) => p.sessions_used)).toEqual([1, 1]);
   });
 
   test("SS-016: a dropped connection leaves the card answerable, and retry books once", async ({
