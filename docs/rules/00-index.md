@@ -102,7 +102,7 @@ rg -i "<the thing you are seeing>" docs/rules/
 - A patient can read what they consent to, and it names their service
 - Step 1 leaves the hour for the patient, and says why Continue is disabled
 - The time is said to be a request, with both honest endings
-- Step 2 is name, phone, email, password - and a real sign-in button first
+- Step 2 is name, email, password, an optional phone - and a real sign-in button first
 - "Who is this for?" is stored without a schema change
 - The confirmation restates the time and says what happens next
 - Patient text floor on the wizard

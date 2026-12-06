@@ -565,11 +565,17 @@ Lead time, the whole-hour rule, the one month grid, the service picker, and aski
   there; one unknown column fails the query. The fake "Session confirmed"
   chip on the public pages must not sit near the picker if it implies a
   guarantee (that chip belongs to the public site).
-- **Step 2 is name, phone, email, password - and a real sign-in button first.**
-  "I already have an account - sign in" is a 44px button at the top, not a
-  sentence under the form. There is no retype-password box: `PasswordInput`
-  already has the show/hide eye, which is what prevents a mistyped password.
-  The placeholder name is local (Priya Sharma).
+- **Step 2 is name, email, password, an optional phone - and a real sign-in
+  button first.** "I already have an account - sign in" is a 44px button at
+  the top, not a sentence under the form. There is no retype-password box:
+  `PasswordInput` already has the show/hide eye, which is what prevents a
+  mistyped password. The placeholder name is local (Priya Sharma). The phone
+  is **optional and last** (owner's decision, Dec 2026: fewer boxes before
+  Pay); a number that is typed must still be valid. A new patient who left it
+  is asked once on the confirmation (`AddPhoneAfterBooking`, saved to their
+  own profile row, `booking-add-phone`); the link and reminders go by email
+  either way. A home visit still asks its address before booking: the
+  service area and travel fee depend on it.
 - **"Who is this for?" is stored without a schema change.** *Me* or *Someone in
   my family* (name, age, relationship, *Will someone be with them on the
   call?*). The browser sends a small `bookingFor` object; `/api/appointments/create`

@@ -54,6 +54,7 @@ import ServicePicker from "@/components/booking/ServicePicker";
 import ChosenServiceSummary from "@/components/booking/ChosenServiceSummary";
 import ConsentTermsDialog from "@/components/booking/ConsentTermsDialog";
 import HoldCountdown from "@/components/booking/HoldCountdown";
+import AddPhoneAfterBooking from "@/components/booking/AddPhoneAfterBooking";
 import { consentCheckboxText } from "@/lib/consentTerms";
 import TermsCheckbox, { TERMS_REQUIRED_MESSAGE } from "@/components/legal/TermsCheckbox";
 import { signupTermsMetadata } from "@/lib/policyAcceptance";
@@ -433,6 +434,9 @@ export default function BookingWizard({
   // the patient. Sent as a small object the server validates and writes into
   // the booking's notes (src/lib/bookingFor.ts).
   const [whoFor, setWhoFor] = useState<WhoIsThisForState>(EMPTY_WHO_IS_THIS_FOR);
+  // A new patient who left the phone for later is asked once more on the
+  // confirmation (AddPhoneAfterBooking).
+  const [askPhoneAfter, setAskPhoneAfter] = useState(false);
   const [referralCode, setReferralCode] = useState("");
   const [referralCheck, setReferralCheck] = useState<ReferralCodeCheck>({
     status: "idle",
@@ -924,8 +928,10 @@ export default function BookingWizard({
         failField("Please enter a valid email address.", "bw-email");
         return;
       }
-      if (!isValidStoredPhone(phone)) {
-        failField("Please enter a valid phone number.", "bw-phone");
+      // Optional before paying (owner's decision, Dec 2026): asked again on
+      // the confirmation. A number that is typed must still be valid.
+      if (phone.trim() && !isValidStoredPhone(phone)) {
+        failField("Please enter a valid phone number, or leave it for later.", "bw-phone");
         return;
       }
       if (password.length < 6) {
@@ -976,6 +982,7 @@ export default function BookingWizard({
 
   function enterStep3() {
     setStep(3);
+    if (!isLoggedIn) setAskPhoneAfter(!phone.trim());
     // The figures on the payment screen come from the server, not from the
     // category price this component happens to hold -- see refreshQuote.
     void refreshQuote(appointmentId, promoCode);
@@ -1743,6 +1750,7 @@ export default function BookingWizard({
               </p>
             </div>
           )}
+          {askPhoneAfter && <AddPhoneAfterBooking />}
           <div className="mt-6 flex flex-col items-stretch gap-3 sm:flex-row sm:justify-center">
             {bookedStartIso && (
               <AddToCalendarLink
@@ -1869,13 +1877,6 @@ export default function BookingWizard({
                     className="w-full min-h-12 p-3 text-base rounded-xl border border-slate-300"
                   />
                 </label>
-                <div id="bw-phone">
-                  <PhoneNumberField
-                    value={phone}
-                    onChange={setPhone}
-                    labelClassName="block font-semibold mb-1.5 text-slate-900"
-                  />
-                </div>
                 <label className="block">
                   <span className="block font-semibold mb-1.5 text-slate-900">Email</span>
                   <input
@@ -1904,6 +1905,14 @@ export default function BookingWizard({
                     className="w-full min-h-12 p-3 text-base rounded-xl border border-slate-300"
                   />
                 </label>
+                <div id="bw-phone">
+                  <PhoneNumberField
+                    value={phone}
+                    onChange={setPhone}
+                    label="Phone number (optional)"
+                    labelClassName="block font-semibold mb-1.5 text-slate-900"
+                  />
+                </div>
                 <label className="block">
                   <span className="block font-semibold mb-1.5 text-slate-900">
                     Referral code{" "}

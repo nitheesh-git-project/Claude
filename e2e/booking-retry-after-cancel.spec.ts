@@ -149,17 +149,17 @@ test.describe("a new patient's payment tries", () => {
     await settleNetwork(page);
     await chooseAnyServiceOnStepOne(page);
     await page.getByRole("button", { name: /Continue to your details/i }).click();
-    // Name, phone, email, password -- there is no retype box (the password
-    // field has a show button instead).
+    // Name, email, password -- there is no retype box (the password field
+    // has a show button instead), and the phone is optional: left empty here,
+    // it is asked again on the confirmation.
     await page.getByLabel("Your name").fill("E2E New Patient");
-    await page.getByLabel("Phone number", { exact: false }).first().fill("9876543210");
     await page.getByLabel("Email").fill(email);
     await page.getByLabel(/Create a password/).fill(TEST_PASSWORD);
     await tickBookingAgreements(page);
     await page.getByRole("button", { name: /Review Booking/i }).click();
 
     const profile = async () =>
-      (await adminClient().from("profiles").select("id, approved").eq("email", email).maybeSingle()).data;
+      (await adminClient().from("profiles").select("id, approved, phone").eq("email", email).maybeSingle()).data;
     try {
       for (let i = 1; i <= limit; i++) {
         const recorded = page.waitForResponse((r) => r.url().includes("/api/patient/payment-try"));
@@ -176,6 +176,7 @@ test.describe("a new patient's payment tries", () => {
         }
       }
       expect((await profile())?.approved).toBe(true);
+      expect((await profile())?.phone ?? null).toBeNull();
       await expect(page.getByText("Your account is ready.")).toBeVisible();
       await page.getByRole("link", { name: /Go to Dashboard/i }).click();
       await expect(page).toHaveURL(/\/patient\/dashboard/, { timeout: 60_000 });
