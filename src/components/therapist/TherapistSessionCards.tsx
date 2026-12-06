@@ -86,6 +86,7 @@ function finishProps(d: TherapistDashboardData, a: TherapistDashboardData["appoi
     recommendationAwaitingClinic: d.patientsAwaitingClinic.has(a.patient_id),
     summary: summaryForDialog(d.summaryByAppointmentId.get(a.id), d.summariesLoadFailed, d.nowMs),
     homeExercisePrefill: d.homeExercisePrefillByPatientId.get(a.patient_id) ?? null,
+    serverNowMs: d.nowMs,
   };
 }
 

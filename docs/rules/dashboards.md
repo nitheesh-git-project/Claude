@@ -698,9 +698,11 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   directly above, a row per patient was the same sentence again (22 patients
   was 22 repeats), and My Patients likewise says the count once, in its
   summary card, with a chip per row. The list is
-  `onboardingNeededIds` in `therapistDashboardData.ts` - a patient with no
-  answers on file and a non-cancelled session with this therapist - and is
-  empty when the record read failed, never "everyone". Guard:
+  `patientsNeedingOnboarding` in `src/lib/onboardingNeeded.ts`, shared by
+  Home (`onboardingNeededIds`) and My Patients so their counts cannot drift
+  again (they once read 22 and 24) - a patient with no answers on file and a
+  non-cancelled session with this therapist - and is empty when the record
+  read failed, never "everyone". Guard:
   `e2e/therapist-onboarding.spec.ts`.
 - **From `2xl` the dashboards use the width by moving blocks, never by adding
   them.** The Overview's blocks are placed by `.overview-grid` (globals.css):

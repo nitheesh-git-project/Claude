@@ -94,7 +94,7 @@ test("FS-001: a therapist's Done without a session note is refused", async () =>
   expect(data!.status).toBe("confirmed");
 });
 
-test("FS-002: Done before the start says so inline, with No Show still beside it", async ({ page }) => {
+test("FS-002: before the start a card offers no Done and no No Show, only when they open", async ({ page }) => {
   // A fixed daytime slot two days ahead (11:00 IST), not "26 hours from
   // now": run near midnight IST that landed around 01:00 and the card laid
   // its controls out differently, so the test depended on the clock.
@@ -107,23 +107,11 @@ test("FS-002: Done before the start says so inline, with No Show still beside it
   // Started sessions sit under Upcoming too now, so this one may be on a
   // later page of the list.
   expect(await pageUntilVisible(page, "sessions", card)).toBe(true);
-  const done = card.getByRole("button", { name: "Done", exact: true });
-  await done.click();
-  await expect(card.getByText("This session hasn't started yet.")).toBeVisible();
-  const noShow = card.getByRole("button", { name: /no.?show/i });
-  const [d, n] = [await done.boundingBox(), await noShow.boundingBox()];
-  // On one row: the two boxes share a band of the line. Done is two lines
-  // tall now (its label and "Note and exam, then it closes") and No Show sits
-  // at the top of its own column (MarkNoShowButton), so neither the tops nor
-  // the centres line up -- "beside" is that they overlap vertically.
-  expect(n!.y, "No Show starts above Done's bottom edge").toBeLessThan(d!.y + d!.height);
-  expect(n!.y + n!.height, "No Show ends below Done's top edge").toBeGreaterThan(d!.y);
-  expect(n!.x - (d!.x + d!.width)).toBeLessThan(24);
-  // No Show on a session still ahead says so inline, without opening a
-  // confirmation that could only fail.
-  await noShow.click();
-  await expect(card.getByText("A no-show can only be marked once the session's time has passed.")).toBeVisible();
-  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  // A primary button that could only say "not yet" was a trap: before the
+  // start there is a quiet line instead, and neither button.
+  await expect(card.getByTestId("finish-not-yet")).toHaveText("Done and No Show open at the start time.");
+  await expect(card.getByRole("button", { name: "Done", exact: true })).toHaveCount(0);
+  await expect(card.getByRole("button", { name: /no.?show/i })).toHaveCount(0);
   await card.screenshot({ path: "test-results/finish-session-not-yet.png" });
 });
 
@@ -135,7 +123,15 @@ test("FS-003: Done on a started session opens the note with the Pain Map step", 
   // (src/lib/sessionBucket.ts), so it is on the default tab.
   const card = page.locator("div.rounded-xl", { hasText: MARKER }).first();
   expect(await pageUntilVisible(page, "sessions", card)).toBe(true);
-  await card.getByRole("button", { name: "Done", exact: true }).click();
+  const done = card.getByRole("button", { name: "Done", exact: true });
+  // No Show rides beside Done on one row (they overlap vertically and sit
+  // close): a long Join label once pushed it under Done.
+  const noShow = card.getByRole("button", { name: /no.?show/i });
+  const [d, n] = [await done.boundingBox(), await noShow.boundingBox()];
+  expect(n!.y, "No Show starts above Done's bottom edge").toBeLessThan(d!.y + d!.height);
+  expect(n!.y + n!.height, "No Show ends below Done's top edge").toBeGreaterThan(d!.y);
+  expect(n!.x - (d!.x + d!.width)).toBeLessThan(24);
+  await done.click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("Finish session · write the note")).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Update the Pain Map" })).toBeVisible();

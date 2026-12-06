@@ -12,6 +12,7 @@ import { prepSummary, type SessionNoteRow } from "@/lib/sessionNotes";
 import TherapistPatientsView from "@/components/therapist/TherapistPatientsView";
 import { isDebugNavVisible } from "@/lib/debugNavVisible";
 import { applyLedgerSessionBalances, readLedgerAuthoritative } from "@/lib/ledgerBalances";
+import { patientsNeedingOnboarding } from "@/lib/onboardingNeeded";
 
 // Same module-level helper the other dashboards use rather than a bare
 // Date.now() in the component body -- a Server Component's render stays
@@ -50,7 +51,7 @@ export default async function TherapistHealthProfilesPage() {
     await Promise.all([
       supabase.from("profiles").select("full_name, avatar_url").eq("id", user.id).single(),
       supabase.from("profiles").select("therapist_code").eq("id", user.id).maybeSingle(),
-      supabase.from("appointments").select("patient_id").eq("therapist_id", user.id),
+      supabase.from("appointments").select("patient_id, status").eq("therapist_id", user.id),
       supabase.from("patient_package_purchases").select("patient_id").eq("locked_therapist_id", user.id),
       supabase.from("site_settings").select(SITE_SETTINGS_SELECT).maybeSingle()
     ]);
@@ -174,17 +175,12 @@ export default async function TherapistHealthProfilesPage() {
         .select("patient_id, data")
         .in("patient_id", chartPatientIds)
     : { data: [] as { patient_id: string; data: Record<string, string> | null }[] };
-  const onboardedPatientIds = new Set(
-    (conditionProfileRows ?? [])
-      .filter((r) =>
-        Object.values((r.data ?? {}) as Record<string, string>).some(
-          (v) => typeof v === "string" && v.trim()
-        )
-      )
-      .map((r) => r.patient_id)
-  );
-  const onboardingPatientIds = new Set(
-    chartPatientIds.filter((id) => !onboardedPatientIds.has(id))
+  // The same rule Home's banner uses (src/lib/onboardingNeeded.ts), so the
+  // two screens never disagree about who is waiting.
+  const onboardingPatientIds = patientsNeedingOnboarding(
+    chartPatientIds,
+    conditionProfileRows ?? null,
+    appointmentPatients ?? []
   );
 
   // Same in-memory derivation the therapist dashboard loader uses: every
