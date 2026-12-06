@@ -133,23 +133,25 @@ test("HS-008: consent given on an earlier booking of this service is not asked a
   const payScreen = page.getByTestId("summary-for");
   const stepOne = page.getByRole("radiogroup", { name: /Available times|^Time$/ });
   await expect(payScreen.or(stepOne)).toBeVisible({ timeout: 60_000 });
-  if (await payScreen.isVisible()) {
-    await expect(payScreen).toHaveText("You");
-    await expect(page.getByRole("button", { name: /^(Request Booking|Pay .* Now|Confirm booking)/ })).toBeVisible();
-  } else {
-    // Answer what Step 1 still asks, then Continue: Step 2 says the consent
-    // is on file instead of asking for the tick.
-    const times = stepOne;
-    if ((await times.getByRole("radio", { checked: true }).count()) === 0) {
-      await times.getByRole("radio").first().click();
+  // The jump to the pay screen waits for the open hours; give it the chance.
+  await payScreen.waitFor({ timeout: 15_000 }).catch(() => {});
+  if (!(await payScreen.isVisible())) {
+    // Stopped on Step 1 (the hour was taken or no language was set): answer
+    // it. Choosing can itself complete the jump, so take whichever comes.
+    if ((await stepOne.getByRole("radio", { checked: true }).count()) === 0) {
+      await stepOne.getByRole("radio").first().click();
     }
     const lang = page.getByRole("radiogroup", { name: "Language" });
     if ((await lang.count()) > 0 && (await lang.getByRole("radio", { checked: true }).count()) === 0) {
       await lang.getByRole("radio").first().click();
     }
-    await page.getByRole("button", { name: /Continue to your details/ }).click();
-    await expect(payScreen.or(page.getByTestId("bw-consent-on-file"))).toBeVisible({ timeout: 30_000 });
+    const cont = page.getByRole("button", { name: /Continue to your details/ });
+    await expect(payScreen.or(cont)).toBeVisible({ timeout: 30_000 });
+    if (!(await payScreen.isVisible())) await cont.click();
   }
+  await expect(payScreen).toBeVisible({ timeout: 30_000 });
+  await expect(payScreen).toHaveText("You");
+  await expect(page.getByRole("button", { name: /^(Request Booking|Pay .* Now|Confirm booking)/ })).toBeVisible();
   await expect(page.locator("#bw-consent")).toHaveCount(0);
 });
 
