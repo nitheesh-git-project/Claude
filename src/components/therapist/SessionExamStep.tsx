@@ -38,12 +38,15 @@ export default function SessionExamStep({
   sessionStartIso,
   required,
   onStateChange,
+  compactWhenRecorded = false,
 }: {
   patientId: string;
   patientName?: string;
   sessionStartIso: string | null;
   required: boolean;
   onStateChange: (state: SessionExamState) => void;
+  /** Recorded already (the guided check's pain step): one line, not the map. */
+  compactWhenRecorded?: boolean;
 }) {
   // undefined while reading; null when this condition type needs no exam.
   const [kind, setKind] = useState<SessionExamKind | null | undefined>(undefined);
@@ -105,6 +108,7 @@ export default function SessionExamStep({
   if (kind === "pain_map") {
     return (
       <SessionPainMapStep
+        compactWhenRecorded={compactWhenRecorded}
         patientId={patientId}
         sessionStartIso={sessionStartIso}
         required={required}

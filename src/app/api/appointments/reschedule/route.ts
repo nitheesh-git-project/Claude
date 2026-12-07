@@ -159,6 +159,7 @@ export async function POST(request: NextRequest) {
     excludeAppointmentId: appointment.id,
     // The chosen instant itself (openStartsAmong), not the clinic grid.
     starts: [slotMs],
+    excludeClaimsOfPatientId: user.id,
     // A home visit also needs the travel time either side of it.
     ...(isHomeVisit ? { bufferMinutes: await readTravelBufferMinutes(admin) } : {}),
   });

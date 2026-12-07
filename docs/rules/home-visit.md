@@ -90,6 +90,19 @@ A delivery mode rather than a parallel booking system: service areas, the travel
   One admin switch (`site_settings.meet_open_access_enabled`, on by
   default), because an owner whose Google account cannot grant the scope
   needs a way to stop the attempt and its recorded errors.
+- **The hour-before reminder joins in one tap, without signing in.** For a
+  video session it carries `/j/<token>` (`src/lib/joinLink.ts`): an HMAC
+  over the appointment id and an expiry an hour after the session ends,
+  signed with `JOIN_LINK_SECRET`. It is our page, never the Meet link, so
+  the "no Meet link in a message" rule holds. Every tap re-checks the
+  session (`joinLinkVerdict`): confirmed, a video session, not held for
+  payment, inside the join window from Settings (the same three boundaries
+  as `JoinSessionButton`) -- then it redirects to Meet. Too early it shows
+  only the time the call opens and reloads itself then; a cancelled,
+  unpaid, expired or forged link reads "This link has closed"; a failed read
+  is "we couldn't check", not closed. The page names nobody, because
+  whoever holds the message can open it. Unset secret: no link, the
+  reminder points at the dashboard as before. Guard: `join-link.spec.ts`.
 - **Meet cannot be told a guest's name, so Join copies it.** Google Meet has
   no supported way to pre-fill the name a guest types: anyone not signed in
   to Google gets Meet's own "What's your name?" box. `JoinSessionButton`

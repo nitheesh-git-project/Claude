@@ -14,6 +14,7 @@ import {
 } from "@/lib/carePlans";
 import { formatRupees } from "@/lib/formatMoney";
 import { usePricing } from "@/components/pricing/PricingProvider";
+import { forgetDraft } from "@/lib/textDrafts";
 
 function formatInr(paise: number) {
   return `₹${formatRupees(paise)}`;
@@ -121,6 +122,7 @@ export default function CarePlanOfferCard({
           setError(body.error ?? "Could not send your answer. Please try again.");
           return;
         }
+        forgetDraft(`care-plan-decline:${offer.planId}`);
         setDecliningOpen(false);
         router.refresh();
       } finally {
@@ -260,7 +262,7 @@ export default function CarePlanOfferCard({
               <label htmlFor={declineReasonId} className="block text-xs font-semibold text-slate-700">
                 Anything you want your physiotherapist to know? Optional.
               </label>
-              <textarea
+              <textarea data-draft={`care-plan-decline:${offer.planId}`}
                 id={declineReasonId}
                 value={declineReason}
                 maxLength={500}

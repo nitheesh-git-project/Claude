@@ -150,7 +150,7 @@ export default function PayLaterSettlementQueue({
                     At least {SETTLEMENT_REJECTION_MIN_CHARS} characters. The patient reads
                     this, and it is the only thing telling them what to do next.
                   </p>
-                  <textarea
+                  <textarea data-draft={`admin-settlement-reject:${s.id}`}
                     id={`reject-${s.id}`}
                     rows={2}
                     value={reason}

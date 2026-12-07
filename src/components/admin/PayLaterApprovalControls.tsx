@@ -104,7 +104,7 @@ export default function PayLaterApprovalControls({
           <label htmlFor={`decline-reason-${appointmentId}`} className="block text-xs font-semibold text-slate-700">
             Why? The patient sees this, and is asked to pay online instead.
           </label>
-          <textarea
+          <textarea data-draft={`admin-paylater-decline:${appointmentId}`}
             id={`decline-reason-${appointmentId}`}
             value={reason}
             onChange={(e) => setReason(e.target.value)}

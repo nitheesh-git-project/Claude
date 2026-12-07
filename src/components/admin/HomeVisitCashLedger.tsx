@@ -172,7 +172,7 @@ function CorrectCashButton({
       <label htmlFor={reasonId} className="mt-2 block text-[11px] font-semibold text-slate-700">
         Why is this being corrected?
       </label>
-      <textarea
+      <textarea data-draft={`admin-cash-correct:${appointmentId}`}
         id={reasonId}
         rows={2}
         value={reason}

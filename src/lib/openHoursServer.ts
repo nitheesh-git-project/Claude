@@ -1,7 +1,8 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { readAllRowsByIds } from "@/lib/supabase/readAllRows";
-import { addDaysToKey, openSlotStarts, openStartsAmong, zoneHourStarts, type RosterTherapist } from "@/lib/openHours";
+import { addDaysToKey, BOOKING_HOLD_MINUTES, openSlotStarts, openStartsAmong, zoneHourStarts, type HeldClaim, type RosterTherapist } from "@/lib/openHours";
+import { isReplaceableDraft } from "@/lib/bookingDraft";
 import { zonedSlotMs, CLINIC_TIMEZONE } from "@/lib/bookingSlots";
 import { clinicDateKey } from "@/lib/clinicWeek";
 import { DEFAULT_ADMIN_SETTINGS } from "@/lib/adminSettings";
@@ -40,6 +41,9 @@ export async function readOpenSlotStarts(
     /** Judge exactly these instants instead of a grid -- a booking route
      *  checking the one time it was asked for. */
     starts?: number[];
+    /** This patient's own waiting requests do not count against them (the
+     *  draft they are replacing, a time they go back to). */
+    excludeClaimsOfPatientId?: string | null;
   }
 ): Promise<number[] | null> {
   try {
@@ -60,6 +64,14 @@ export async function readOpenSlotStarts(
     const chosen = wanted ? therapists.filter((t) => wanted.has(t.id as string)) : therapists;
     if (chosen.length === 0) return [];
     const ids = chosen.map((t) => t.id as string);
+
+    // Requests nobody is assigned to yet still need someone (HeldClaim):
+    // only on the clinic-wide question -- one named therapist's hours are
+    // about that therapist. Read alongside the roster; unreadable is "not
+    // counted", as before this existed.
+    const claimsRead: Promise<HeldClaim[]> = wanted
+      ? Promise.resolve([])
+      : readHeldClaims(admin, windowStart, windowEnd, input.nowMs, input.excludeClaimsOfPatientId ?? null);
 
     // A session that started up to a day before the window can still run
     // into it, so the bookings read reaches back a day.
@@ -100,6 +112,8 @@ export async function readOpenSlotStarts(
       ),
     ]);
     if (templates.error || overrides.error || bookings.error) return null;
+
+    const claims = await claimsRead;
     if (templates.truncated || overrides.truncated || bookings.truncated) return null;
     // Nobody in the clinic has any weekly hours: the roster is not in use, so
     // it cannot say who is free. "Not checked" (every hour offered, and the
@@ -143,6 +157,7 @@ export async function readOpenSlotStarts(
         bufferMinutes: input.bufferMinutes,
         excludeAppointmentId: input.excludeAppointmentId,
         nowMs: input.nowMs,
+        claims,
       });
     }
 
@@ -154,10 +169,50 @@ export async function readOpenSlotStarts(
       bufferMinutes: input.bufferMinutes,
       excludeAppointmentId: input.excludeAppointmentId,
       nowMs: input.nowMs,
+      claims,
     });
   } catch (err) {
     console.error("readOpenSlotStarts failed", err);
     return null;
+  }
+}
+
+/**
+ * Unassigned requests in the window that still need a physiotherapist: every
+ * real request, and a wizard draft (isReplaceableDraft) only inside its
+ * BOOKING_HOLD_MINUTES hold -- an abandoned checkout must not close an hour
+ * for good. Empty when unreadable.
+ */
+async function readHeldClaims(
+  admin: SupabaseClient,
+  windowStart: number,
+  windowEnd: number,
+  nowMs: number,
+  excludePatientId: string | null
+): Promise<HeldClaim[]> {
+  try {
+    const { data, error } = await admin
+      .from("appointments")
+      .select(
+        "id, patient_id, slot_time, duration_minutes, status, payment_status, therapist_id, visit_mode, payment_terms, package_purchase_id, home_visit_purchase_id, referral_id, pay_later_outcome, created_at"
+      )
+      .is("therapist_id", null)
+      .eq("status", "requested")
+      .gte("slot_time", new Date(windowStart - 86_400_000).toISOString())
+      .lt("slot_time", new Date(windowEnd + 86_400_000).toISOString())
+      .limit(2000);
+    if (error || !data) return [];
+    const holdFrom = nowMs - BOOKING_HOLD_MINUTES * 60_000;
+    return data
+      .filter((r) => !excludePatientId || r.patient_id !== excludePatientId)
+      .filter((r) => {
+        if (!isReplaceableDraft(r as Parameters<typeof isReplaceableDraft>[0])) return true;
+        const created = Date.parse(String(r.created_at ?? ""));
+        return Number.isFinite(created) && created >= holdFrom;
+      })
+      .map((r) => ({ id: String(r.id), slot_time: (r.slot_time as string | null) ?? null, duration_minutes: (r.duration_minutes as number | null) ?? null }));
+  } catch {
+    return [];
   }
 }
 

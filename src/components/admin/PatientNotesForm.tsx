@@ -40,7 +40,7 @@ export default function PatientNotesForm({
   return (
     <div className="text-xs space-y-2">
       {error && <p className="text-red-600">{error}</p>}
-      <textarea
+      <textarea data-draft={`admin-patient-notes:${patientId}`}
         value={note}
         onChange={(e) => setNote(e.target.value)}
         rows={4}

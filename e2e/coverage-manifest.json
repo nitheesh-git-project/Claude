@@ -837,6 +837,21 @@
       "integration": "local",
       "destructive": false
     },
+    "join-link.spec.ts": {
+      "runner": "session",
+      "levels": [
+        "api",
+        "browser"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/home-visit.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
     "therapist-cash-and-payouts.spec.ts": {
       "runner": "therapist",
       "levels": [
@@ -2349,7 +2364,8 @@
           "tests": [
             "BWC-001",
             "BWC-002",
-            "BWC-003"
+            "BWC-003",
+            "BWC-006"
           ],
           "level": "browser"
         }
@@ -2838,7 +2854,8 @@
             "SS-008",
             "SS-015",
             "SS-016",
-            "SS-019"
+            "SS-019",
+            "SS-020"
           ],
           "level": "api"
         }
@@ -3153,12 +3170,31 @@
             "FS-003",
             "FS-004",
             "FS-005",
-            "FS-006"
+            "FS-006",
+            "FS-007"
           ],
           "level": "browser"
         }
       ],
       "limitation": "Asserts refusals and the dialog only: a successful completion writes append-only settlement rows."
+    },
+    {
+      "id": "session.one-tap-join-link",
+      "runner": "session",
+      "title": "The hour-before reminder's Join link opens the call without signing in, only inside the join window, never for an unpaid or cancelled session or a forged link",
+      "required": true,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "join-link.spec.ts",
+          "tests": [
+            "JL-001",
+            "JL-002",
+            "JL-003"
+          ],
+          "level": "browser"
+        }
+      ]
     },
     {
       "id": "session.debug-clock",
@@ -3961,6 +3997,26 @@
       ]
     },
     {
+      "id": "hospital.quick-referral",
+      "runner": "hospital",
+      "title": "Condition chips write the issue on the refer form, and the desk QR's short link opens sign-up with the partner's code filled in and checked",
+      "required": false,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "hospital-referrals.spec.ts",
+          "tests": [
+            "REF-QR"
+          ],
+          "level": "browser"
+        }
+      ],
+      "limitation": "The status-update emails and the monthly statement run in the maintenance sweep; their steps are seen reporting ok (MS-001), but delivery goes to test addresses, which are never mailed.",
+      "rules": [
+        "docs/rules/programmes.md"
+      ]
+    },
+    {
       "id": "hospital.referral-revenue",
       "runner": "hospital",
       "title": "A referred patient's paid session accrues the hospital's revenue share and the figure matches the admin's",
@@ -4311,7 +4367,8 @@
           "tests": [
             "LEG-001",
             "LEG-002",
-            "LEG-003"
+            "LEG-003",
+            "LEG-004"
           ],
           "level": "browser"
         }
@@ -5796,7 +5853,8 @@
             "HS-003",
             "HS-004",
             "HS-005",
-            "HS-006"
+            "HS-006",
+            "HS-008"
           ],
           "level": "browser"
         }

@@ -75,4 +75,14 @@ describe("the patient's next step", () => {
     expect(patientNextStep({ ...idle, profileQuestionsLeft: 1 })!.detail).toMatch(/^1 question left/);
   });
 
+  it("never points at a join button that is locked until payment: paying is the step", () => {
+    const step = patientNextStep({
+      ...idle,
+      joinSessionWhen: "today at 6:00 am",
+      joinHeldForPayment: true,
+      awaitingPayment: busy.awaitingPayment,
+    });
+    expect(step?.kind).toBe("pay");
+    expect(patientNextStep({ ...idle, joinSessionWhen: "today at 6:00 am", joinHeldForPayment: false })?.kind).toBe("join");
+  });
 });

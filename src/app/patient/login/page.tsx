@@ -9,10 +9,19 @@ export const metadata: Metadata = {
 export default async function PatientLoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string | string[] }>;
+  searchParams: Promise<{ tab?: string | string[]; hospital?: string | string[] }>;
 }) {
   // `?tab=register` opens the sign-up side (the bare /patient/register
   // address redirects here with it).
-  const { tab } = await searchParams;
-  return <PatientAuthCard initialTab={tab === "register" ? "register" : "login"} phoneEnabled={await phoneLoginOffered()} />;
+  const { tab, hospital } = await searchParams;
+  // `?hospital=<code>`: a partner's QR or short link (/r/<code>). It opens
+  // the sign-up side with their referral code filled in and checked.
+  const referralCode = typeof hospital === "string" ? hospital.trim().slice(0, 40) : "";
+  return (
+    <PatientAuthCard
+      initialTab={tab === "register" || referralCode ? "register" : "login"}
+      phoneEnabled={await phoneLoginOffered()}
+      initialReferralCode={referralCode}
+    />
+  );
 }

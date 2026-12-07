@@ -40,7 +40,7 @@ export default function TherapistNotesForm({
   return (
     <div className="text-xs space-y-2">
       {error && <p className="text-red-600">{error}</p>}
-      <textarea
+      <textarea data-draft={`admin-therapist-notes:${therapistId}`}
         value={note}
         onChange={(e) => setNote(e.target.value)}
         rows={4}

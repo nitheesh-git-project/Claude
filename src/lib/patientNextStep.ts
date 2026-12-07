@@ -38,6 +38,9 @@ export type NextStep = {
 export type NextStepInput = {
   /** A video session whose join button is on this screen now. */
   joinSessionWhen: string | null;
+  /** That session is held until it is paid: its button says "Pay to unlock",
+   *  so "go to the join button" would send the patient to a locked door. */
+  joinHeldForPayment?: boolean;
   /** Sessions waiting for payment, earliest first, as "<concern>, <when>". */
   awaitingPayment: { label: string; href: string }[];
   /** The clinic could not find a pay-later payment the patient declared. */
@@ -56,8 +59,10 @@ export type NextStepInput = {
 
 /** The most urgent step, or null when nothing is waiting on the patient. */
 export function patientNextStep(input: NextStepInput): NextStep | null {
-  // A call that is about to start beats everything: it cannot wait.
-  if (input.joinSessionWhen) {
+  // A call that is about to start beats everything: it cannot wait. Unless
+  // it is held for payment - then paying is the step, and the pay branch
+  // below names it.
+  if (input.joinSessionWhen && !input.joinHeldForPayment) {
     return {
       kind: "join",
       title: "Your session is coming up",

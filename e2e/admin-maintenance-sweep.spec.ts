@@ -25,6 +25,8 @@ const STEPS = [
   "tempPasswordPurge",
   "abandonedBookingAccounts",
   "bookingReminders",
+  "partnerReferralUpdates",
+  "partnerStatements",
   "exchangeRates",
 ];
 const DAY = 86_400_000;

@@ -81,7 +81,7 @@ rg -i "<the thing you are seeing>" docs/rules/
 
 ## Booking a session
 
-`docs/rules/booking.md` -- 28 rules
+`docs/rules/booking.md` -- 32 rules
 
 - A picker offers only hours a therapist can take -- every picker
 - Open hours are answered on the picker's own clock
@@ -102,7 +102,7 @@ rg -i "<the thing you are seeing>" docs/rules/
 - A patient can read what they consent to, and it names their service
 - Step 1 leaves the hour for the patient, and says why Continue is disabled
 - The time is said to be a request, with both honest endings
-- Step 2 is name, phone, email, password - and a real sign-in button first
+- Step 2 is name, email, password, an optional phone - and a real sign-in button first
 - "Who is this for?" is stored without a schema change
 - The confirmation restates the time and says what happens next
 - Patient text floor on the wizard
@@ -111,10 +111,14 @@ rg -i "<the thing you are seeing>" docs/rules/
 - A booking stores a real timezone, or the clinic's
 - Cancel checks the session's state before its cut-off
 - A patient books and moves only inside the booking window (owner's decision, Dec 2026)
+- Telehealth consent is remembered per service, until the terms change (owner's decision, Dec 2026)
+- A returning patient goes from Home to Pay in one tap
+- A chosen time is held for ten minutes, and the hold is real
+- The wizard speaks English or Hindi; legal text stays English (owner's decision, Dec 2026)
 
 ## The clinical record
 
-`docs/rules/clinical.md` -- 41 rules
+`docs/rules/clinical.md` -- 44 rules
 
 - A Master Admin can change a patient's condition type, and only the type
 - An exam is never recorded on a guessed side
@@ -144,6 +148,7 @@ rg -i "<the thing you are seeing>" docs/rules/
 - Patient-uploaded reports live in Storage; the database holds only metadata
 - An uploaded report is typed by its bytes, not its label, and only a patient uploads one
 - Session notes are clinician-only, and they are the prep loop
+- A follow-up note starts from the last one, and can be spoken
 - What the patient reads about a session is the summary, never the note
 - "Are you getting better?" is one point per exam, never per day
 - What a patient's Health Profile shows is the clinic's choice, per condition kind and per patient, and the safety sections are never hidden
@@ -156,6 +161,8 @@ rg -i "<the thing you are seeing>" docs/rules/
 - The admin's patient page shows them
 - Tests
 - A session note is bounded: 7,500 characters an answer (owner's decision, Dec 2026), 20,000 of free text
+- The guided check follows the area that hurts, and asks only what belongs to that area
+- A session note is kept on the device as it is typed, and a retried save is answered as done
 - Clinical routes check ids and text before they read
 
 ## The four dashboards, and moving between screens
@@ -166,6 +173,7 @@ rg -i "<the thing you are seeing>" docs/rules/
 - A dashboard read that can pass 1,000 rows is paged, and the one every screen is built from says when it failed
 - A partner sees what was delivered and what it earned them - never the session
 - The therapist's headline is a "Next up" card
+- A session finished on this device never stays on Next up
 - Every dashboard opens on the same Overview
 - Recommendations are on the admin's Today, every state of them
 - A programme is named by its ID everywhere it appears
@@ -258,7 +266,7 @@ rg -i "<the thing you are seeing>" docs/rules/
 
 ## Writing the UI
 
-`docs/rules/frontend.md` -- 42 rules
+`docs/rules/frontend.md` -- 43 rules
 
 - Copy that two roles read needs a `voice`, not a compromise
 - Never tell someone they did something they did not do
@@ -294,6 +302,8 @@ rg -i "<the thing you are seeing>" docs/rules/
 - A pinned bar is solid, and the debug bar is one 41px row at every width
 - A pop-up that waits shows one loader, filling it
 - An in-app link keeps its loader until the address changes
+- The page loader is never a lock: every hold expires, and it offers Stay or Reload
+- Every free-text box keeps a draft on the device until it is sent, and sign-out wipes them
 - Never navigate just to drop the query from the current path
 - An empty phone field opens on the visitor's country
 - A long value in a two-column summary wraps inside its box
@@ -321,10 +331,11 @@ rg -i "<the thing you are seeing>" docs/rules/
 
 ## Home visits, and the Google connection
 
-`docs/rules/home-visit.md` -- 16 rules
+`docs/rules/home-visit.md` -- 17 rules
 
 - The Google connection says whether it is up, because a dead token looks like a handful of unlucky sessions
 - Nobody is admitted to a session by hand
+- The hour-before reminder joins in one tap, without signing in
 - Meet cannot be told a guest's name, so Join copies it
 - "No Meet link" does not mean "broken" -- a home visit never has one
 - Google Calendar/Meet sync must never block a booking
@@ -441,7 +452,7 @@ rg -i "<the thing you are seeing>" docs/rules/
 
 ## Programmes and purchases
 
-`docs/rules/programmes.md` -- 16 rules
+`docs/rules/programmes.md` -- 18 rules
 
 - A programme has one ID from the recommendation to its last session, and it reads done over bought: `PED_PKG001-2/6`
 - Programmes is one admin section, and a programme is one row in it
@@ -457,6 +468,8 @@ rg -i "<the thing you are seeing>" docs/rules/
 - A referral carries a phone number, because the clinic rings before it links
 - Only a referral before its invite can be assigned
 - A registration link nobody used is said to the partner and queued for the clinic
+- Proposed times can be taken all at once
+- A referral takes thirty seconds, and the partner hears what happened without looking
 - Care-plan and programme routes check ids and text before they read
 - The referral pipeline checks ids before it reads
 

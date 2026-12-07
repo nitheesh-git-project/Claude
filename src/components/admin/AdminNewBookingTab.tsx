@@ -14,6 +14,7 @@ import {
   adminBookingInviteNeedsAttention,
   adminBookingSuccessMessage,
 } from "@/lib/calendarInviteOutcome";
+import { forgetDraft } from "@/lib/textDrafts";
 
 // Booking on someone's behalf -- the phone call the dashboard could not
 // answer before this. Every field here is a decision only the person on the
@@ -163,6 +164,7 @@ export default function AdminNewBookingTab({
       setNeedsOverride(false);
       setOverrideLeadTime(false);
       setNotes("");
+      forgetDraft("admin-new-booking:notes");
       setSlot(earliestSlot(Date.now(), leadTimeMsFromHours(leadTimeHours)));
       setSlotsVersion((n) => n + 1);
       router.refresh();
@@ -324,7 +326,7 @@ export default function AdminNewBookingTab({
           <label className={labelCls} htmlFor="booking-notes">
             Notes
           </label>
-          <textarea
+          <textarea data-draft={"admin-new-booking:notes"}
             id="booking-notes"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}

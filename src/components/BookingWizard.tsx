@@ -32,7 +32,7 @@ import WhoIsThisFor, {
 } from "@/components/booking/WhoIsThisFor";
 import { validateBookingFor, splitBookingNotes } from "@/lib/bookingFor";
 import { initialLanguage } from "@/lib/bookingStepOne";
-import { DEFAULT_BOOKING_CONFIRMATION_HOURS, requestedTimeNotice, hoursPhrase } from "@/lib/clinicPromises";
+import { DEFAULT_BOOKING_CONFIRMATION_HOURS, hoursPhrase } from "@/lib/clinicPromises";
 import { formatSessionWhen } from "@/lib/sessionWhenLabel";
 import { describeSlotForVisitor, slotInZones } from "@/lib/slotZones";
 import BookingStepOne from "@/components/booking/BookingStepOne";
@@ -42,6 +42,7 @@ import {
   leadTimeMsFromHours,
   earliestBookableDateKey,
   isDateBookable,
+  sameAgainSlot,
   type SlotOpenCheck,
 } from "@/lib/bookingSlots";
 import { useOpenSlots } from "@/lib/useOpenSlots";
@@ -52,6 +53,11 @@ import SpecialtyChip from "@/components/SpecialtyChip";
 import ServicePicker from "@/components/booking/ServicePicker";
 import ChosenServiceSummary from "@/components/booking/ChosenServiceSummary";
 import ConsentTermsDialog from "@/components/booking/ConsentTermsDialog";
+import HoldCountdown from "@/components/booking/HoldCountdown";
+import AddPhoneAfterBooking from "@/components/booking/AddPhoneAfterBooking";
+import BookingLanguageSwitch from "@/components/booking/BookingLanguageSwitch";
+import { bookingCopy } from "@/lib/bookingCopy";
+import { useBookingLocale } from "@/lib/useBookingLocale";
 import { consentCheckboxText } from "@/lib/consentTerms";
 import TermsCheckbox, { TERMS_REQUIRED_MESSAGE } from "@/components/legal/TermsCheckbox";
 import { signupTermsMetadata } from "@/lib/policyAcceptance";
@@ -70,6 +76,7 @@ import {
   trackPurchase,
 } from "@/lib/analytics";
 import { MAX_NAME_LENGTH } from "@/lib/profileChangeValidation";
+import { forgetDraft } from "@/lib/textDrafts";
 
 // The four fields this wizard has always read, plus what the service picker
 // shows. Everything after `duration_minutes` is optional because it arrives
@@ -201,6 +208,12 @@ export default function BookingWizard({
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const [appointmentId, setAppointmentId] = useState<string | null>(null);
+  // When this visit's Pay made the booking: its time is held for
+  // BOOKING_HOLD_MINUTES from then (openHours.ts), and the screen says so.
+  const [heldAtMs, setHeldAtMs] = useState<number | null>(null);
+  // The patient's own waiting draft, which must not close its own hour on
+  // the picker (open-hours `exclude`).
+  const [ownDraftId, setOwnDraftId] = useState<string | null>(() => searchParams.get("replaces") ?? searchParams.get("resume"));
   // Unsuccessful payment tries in this visit. The account's own count -- the
   // one that unlocks it -- is kept by /api/patient/payment-try.
   const [failedAttempts, setFailedAttempts] = useState(0);
@@ -365,23 +378,38 @@ export default function BookingWizard({
   // so a server-rendered date could be up to five minutes stale and would
   // mismatch on hydration if it were ever emitted.
   const [timezone, setTimezone] = useState("");
+  // ?again=<last slot> (Home's "Same day and time"): the same weekday and
+  // hour as last time, next time it clears the lead time, already chosen.
+  // The roster check below clears the hour if nobody can take it, and the
+  // patient picks another -- never a silent booking at a closed hour.
+  // Home's "Same day and time" asks for the pay screen (`go=pay`).
+  const goPay = searchParams.get("go") === "pay" && searchParams.get("again") !== null;
+  const [sameAgain] = useState(() => {
+    const again = searchParams.get("again");
+    return again ? sameAgainSlot(Date.parse(again), nowMs, leadTimeMsFromHours(bookingLeadTimeHours)) : null;
+  });
   const [bookDate, setBookDate] = useState(
-    () => earliestBookableDateKey(nowMs, leadTimeMsFromHours(bookingLeadTimeHours)) ?? ""
+    () => sameAgain?.dateKey ?? earliestBookableDateKey(nowMs, leadTimeMsFromHours(bookingLeadTimeHours)) ?? ""
   );
   // The date opens preselected (a starting point on a calendar the patient
   // can see); the hour does not. A lit Continue before a time has been chosen
   // let patients move on without ever reading it, so the hour waits to be
   // tapped. Likewise the language, unless there is only one to choose.
-  const [bookHour, setBookHour] = useState<number | "">("");
+  const [bookHour, setBookHour] = useState<number | "">(() => sameAgain?.hour ?? "");
   // Which hours a therapist can actually take (openHours.ts). Declared after
   // the category below; see `useOpenSlots` further down.
-  const [language, setLanguage] = useState(() => initialLanguage(bookingLanguages));
+  // "Same day and time" also carries the language of the last session
+  // (`lang=`), kept only while the clinic still offers it.
+  const [language, setLanguage] = useState(() => {
+    const carried = sameAgain ? searchParams.get("lang") : null;
+    return carried && bookingLanguages.includes(carried) ? carried : initialLanguage(bookingLanguages);
+  });
 
   // Tracks which of the three are still our automatic pick. Each flips
   // false the moment the patient chooses for themselves, so the "we picked
   // this for you" animation plays once and never re-fires on their input.
   const [autoPicked, setAutoPicked] = useState(() => ({
-    date: true,
+    date: !sameAgain,
     language: bookingLanguages.length === 1,
   }));
 
@@ -411,6 +439,13 @@ export default function BookingWizard({
   // the patient. Sent as a small object the server validates and writes into
   // the booking's notes (src/lib/bookingFor.ts).
   const [whoFor, setWhoFor] = useState<WhoIsThisForState>(EMPTY_WHO_IS_THIS_FOR);
+  // A new patient who left the phone for later is asked once more on the
+  // confirmation (AddPhoneAfterBooking).
+  const [askPhoneAfter, setAskPhoneAfter] = useState(false);
+  // The wizard's own words in English or Hindi (bookingCopy.ts). Legal text,
+  // service names and server messages stay English.
+  const [locale, setLocale] = useBookingLocale();
+  const t = bookingCopy(locale);
   const [referralCode, setReferralCode] = useState("");
   const [referralCheck, setReferralCheck] = useState<ReferralCodeCheck>({
     status: "idle",
@@ -430,6 +465,26 @@ export default function BookingWizard({
   );
   const [notes, setNotes] = useState("");
   const [consent, setConsent] = useState(false);
+  // The telehealth consent already on file for this service at today's
+  // terms (policyAcceptance.ts consentOnFile): asked once per service, not
+  // on every booking. Keyed by the service it was read for, so a change of
+  // service asks again until its own answer arrives.
+  const [consentOnFileFor, setConsentOnFileFor] = useState<string | null>(null);
+  const consentOnFile = consentOnFileFor !== null && consentOnFileFor === categoryId;
+  useEffect(() => {
+    if (!isLoggedIn || !categoryId) return;
+    let cancelled = false;
+    fetch(`/api/appointments/consent-on-file?categoryId=${encodeURIComponent(categoryId)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body: { onFile?: boolean } | null) => {
+        if (!cancelled && body?.onFile === true) setConsentOnFileFor(categoryId);
+      })
+      // Could not check: the box is asked, as it always was.
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isLoggedIn, categoryId]);
   // A new patient's agreement to the Terms and Privacy policy, sent with the
   // signup (signupTermsMetadata) so the database records it.
   const [termsAgreed, setTermsAgreed] = useState(false);
@@ -520,7 +575,7 @@ export default function BookingWizard({
   const { isOpen: isSlotOpen, checked: openHoursChecked, loading: openHoursLoading } = useOpenSlots(
     nowMs,
     categoryId || null,
-    { horizonDays: bookingHorizonDays }
+    { horizonDays: bookingHorizonDays, excludeAppointmentId: ownDraftId ?? undefined }
   );
   // Once the open hours are known, an automatically chosen date nobody can
   // take moves to the first one somebody can, and a chosen hour that is no
@@ -706,6 +761,15 @@ export default function BookingWizard({
           setError(clash);
           return;
         }
+        // From Home's "Same day and time" (`go=pay`) nothing on Step 2
+        // needs an answer from a signed-in patient whose consent is on file
+        // for this service: straight to the pay screen, whose Back opens
+        // Step 2 for a note or a booking for someone else. A plain "Continue
+        // to your details" still shows the details, as its label says.
+        if (goPay && consentOnFile && whoFor.who === "me") {
+          enterStep3();
+          return;
+        }
       }
       setStep(2);
     })();
@@ -875,8 +939,10 @@ export default function BookingWizard({
         failField("Please enter a valid email address.", "bw-email");
         return;
       }
-      if (!isValidStoredPhone(phone)) {
-        failField("Please enter a valid phone number.", "bw-phone");
+      // Optional before paying (owner's decision, Dec 2026): asked again on
+      // the confirmation. A number that is typed must still be valid.
+      if (phone.trim() && !isValidStoredPhone(phone)) {
+        failField("Please enter a valid phone number, or leave it for later.", "bw-phone");
         return;
       }
       if (password.length < 6) {
@@ -902,7 +968,7 @@ export default function BookingWizard({
         return;
       }
     }
-    if (!consent) {
+    if (!consent && !consentOnFile) {
       failField("Please agree to the telehealth consent terms to continue.", "bw-consent");
       return;
     }
@@ -927,6 +993,7 @@ export default function BookingWizard({
 
   function enterStep3() {
     setStep(3);
+    if (!isLoggedIn) setAskPhoneAfter(!phone.trim());
     // The figures on the payment screen come from the server, not from the
     // category price this component happens to hold -- see refreshQuote.
     void refreshQuote(appointmentId, promoCode);
@@ -1053,6 +1120,8 @@ export default function BookingWizard({
 
     replacedDraftRef.current = null;
     setAppointmentId(newAppointmentId);
+    setOwnDraftId(newAppointmentId);
+    setHeldAtMs(debugNow());
 
     // Re-quoted against the real account and the real booking before
     // anything is charged. The quote on screen a moment ago may have been
@@ -1116,6 +1185,7 @@ export default function BookingWizard({
       setLoading(false);
       track("booking_confirmed", { visit_mode: "video", settlement: "free" });
       setDone(true);
+      forgetDraft("booking:notes");
     } catch {
       setLoading(false);
       setError("Could not reach the server. Please check your connection and try again.");
@@ -1166,6 +1236,7 @@ export default function BookingWizard({
       }
       track("booking_confirmed", { visit_mode: "video", settlement: "pay_later" });
       setDone(true);
+      forgetDraft("booking:notes");
     } catch {
       setLoading(false);
       setError("Could not reach the server. Please check your connection and try again.");
@@ -1451,6 +1522,7 @@ export default function BookingWizard({
         void trackPurchase(id, quote?.totalPaise ?? 0, "video");
         setLoading(false);
         setDone(true);
+        forgetDraft("booking:notes");
       },
       onError: (message) => {
         track("payment_failed", { visit_mode: "video", price_band: priceBand(quote?.totalPaise ?? 0) });
@@ -1468,18 +1540,37 @@ export default function BookingWizard({
   }
 
   const header = (
-    <div className="bg-slate-900 text-white p-6">
+    <div className="bg-slate-900 text-white p-6" lang={locale}>
       <span data-step-heading className="text-[13px] font-bold uppercase tracking-wider text-teal-300 block mb-1 outline-none">
-        {done ? "Booking" : `Step ${step} of 3`}
+        {done ? t.booking : t.stepOf(step)}
       </span>
-      <h1 className="text-xl font-bold">Book a video physiotherapy session</h1>
+      <h1 className="text-xl font-bold">{t.title}</h1>
       <p className="text-sm text-slate-200 mt-1">
         {selectedCategory
           ? `${listMoney(selectedCategory.price_paise)} • ${selectedCategory.duration_minutes}-minute video call with a physiotherapist`
           : "A video call with a physiotherapist - the price is shown once you choose what you need help with"}
       </p>
+      <BookingLanguageSwitch copy={t} onSwitch={setLocale} />
     </div>
   );
+
+  // "Same day and time" from Home (`go=pay`): once the patient is known,
+  // their consent is on file for this service and the roster still has
+  // someone at that hour, go straight to the pay screen -- the Home card was
+  // the choice, so Step 1 is not asked again. Anything missing leaves them on
+  // Step 1 with it filled in, as a plain Same again would.
+  const [autoAdvanced, setAutoAdvanced] = useState(false);
+  useEffect(() => {
+    if (!goPay || autoAdvanced || step !== 1 || checkingAuth || !isLoggedIn || !consentOnFile) return;
+    if (openHoursLoading || bookHour === "" || !language || !categoryId) return;
+    const t = window.setTimeout(() => {
+      setAutoAdvanced(true);
+      goToStep2();
+    }, 0);
+    return () => window.clearTimeout(t);
+    // goToStep2 reads the same state listed here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [goPay, autoAdvanced, step, checkingAuth, isLoggedIn, consentOnFile, openHoursLoading, bookHour, language, categoryId]);
 
   if (checkingAuth || resuming) {
     return (
@@ -1582,7 +1673,7 @@ export default function BookingWizard({
     return (
       <div className="bg-white rounded-3xl shadow-xl overflow-hidden border border-slate-200">
         {header}
-        <div className="p-6 sm:p-8 text-center">
+        <div className="p-6 sm:p-8 text-center" lang={locale}>
           <i className="fa-solid fa-circle-check text-teal-600 text-4xl mb-4" aria-hidden="true"></i>
           {/* A session to be settled afterwards is not a completed payment,
               and a screen reading "Payment Confirmed" would be telling
@@ -1593,7 +1684,7 @@ export default function BookingWizard({
               confirm the time (step 1 below), and a tester read the old
               heading as a promise the clinic had not made yet. */}
           <h2 className="text-2xl font-bold text-slate-900">
-            {paidLater ? "Request received" : "Payment Confirmed"}
+            {paidLater ? t.requestReceived : t.paymentConfirmed}
           </h2>
           {bookedWhen && (
             <p data-testid="booked-when" className="mt-3 text-lg font-bold text-teal-800">
@@ -1623,13 +1714,9 @@ export default function BookingWizard({
           </p>
 
           <div className="mt-6 text-left">
-            <p className="text-base font-bold text-slate-900">What happens next</p>
+            <p className="text-base font-bold text-slate-900">{t.whatNext}</p>
             <ol data-testid="booking-next-steps" className="mt-3 space-y-3">
-              {[
-                `The clinic confirms your time. We confirm within ${hoursPhrase(confirmationHours)}, or offer you another time or a full refund.`,
-                `Your video link appears on your Home page ${joinWindowMinutes} minutes before.`,
-                "Tap \u201cJoin your video call\u201d.",
-              ].map((text, i) => (
+              {t.nextSteps(confirmationHours, joinWindowMinutes).map((text, i) => (
                 <li key={text} className="flex items-start gap-3 text-base leading-snug text-slate-800">
                   <span
                     aria-hidden="true"
@@ -1670,6 +1757,7 @@ export default function BookingWizard({
               </p>
             </div>
           )}
+          {askPhoneAfter && <AddPhoneAfterBooking />}
           <div className="mt-6 flex flex-col items-stretch gap-3 sm:flex-row sm:justify-center">
             {bookedStartIso && (
               <AddToCalendarLink
@@ -1684,7 +1772,7 @@ export default function BookingWizard({
               href="/patient/dashboard"
               className="inline-flex min-h-12 items-center justify-center bg-teal-700 hover:bg-teal-800 text-white font-bold py-3 px-6 rounded-xl text-base transition"
             >
-              Go to Dashboard
+              {t.goToDashboard}
             </Link>
           </div>
         </div>
@@ -1704,7 +1792,7 @@ export default function BookingWizard({
       {/* p-5 on phones rather than a flat p-8: Step 1's calendar is a
           7-column grid whose cells are squeezed directly by this padding.
           Restores p-8 from sm: up, where there's room to spare. */}
-      <div className="p-5 sm:p-8 space-y-5 text-base">
+      <div className="p-5 sm:p-8 space-y-5 text-base" lang={locale}>
       {error && (
         <div data-form-error role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
           {error}
@@ -1718,6 +1806,7 @@ export default function BookingWizard({
 
       {step === 1 && (
         <BookingStepOne
+          copy={t}
           serviceSlot={
             <ServicePicker
               options={serviceOptions}
@@ -1770,7 +1859,7 @@ export default function BookingWizard({
                 data-testid="bw-sign-in"
                 className="flex min-h-11 w-full items-center justify-center rounded-xl border border-teal-600 bg-white px-4 py-2.5 text-base font-bold text-teal-800 transition hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
               >
-                I already have an account &ndash; sign in
+                {t.signIn}
               </Link>
               {/* Locked while the account is being made in the background --
                   editing an email that is already being signed up would make
@@ -1784,7 +1873,7 @@ export default function BookingWizard({
                   phone keyboard. */}
               <fieldset disabled={signupPending} className="m-0 min-w-0 space-y-5 border-0 p-0">
                 <label className="block">
-                  <span className="block font-semibold mb-1.5 text-slate-900">Your name</span>
+                  <span className="block font-semibold mb-1.5 text-slate-900">{t.yourName}</span>
                   <input
                     id="bw-fullname"
                     type="text"
@@ -1796,15 +1885,8 @@ export default function BookingWizard({
                     className="w-full min-h-12 p-3 text-base rounded-xl border border-slate-300"
                   />
                 </label>
-                <div id="bw-phone">
-                  <PhoneNumberField
-                    value={phone}
-                    onChange={setPhone}
-                    labelClassName="block font-semibold mb-1.5 text-slate-900"
-                  />
-                </div>
                 <label className="block">
-                  <span className="block font-semibold mb-1.5 text-slate-900">Email</span>
+                  <span className="block font-semibold mb-1.5 text-slate-900">{t.email}</span>
                   <input
                     id="bw-email"
                     type="email"
@@ -1817,9 +1899,9 @@ export default function BookingWizard({
                 </label>
                 <label className="block">
                   <span className="block font-semibold mb-1.5 text-slate-900">
-                    Create a password{" "}
+                    {t.createPassword}{" "}
                     <span className="font-normal text-slate-600 text-sm">
-                      (at least 6 characters)
+                      {t.atLeastSix}
                     </span>
                   </span>
                   <PasswordInput
@@ -1831,6 +1913,14 @@ export default function BookingWizard({
                     className="w-full min-h-12 p-3 text-base rounded-xl border border-slate-300"
                   />
                 </label>
+                <div id="bw-phone">
+                  <PhoneNumberField
+                    value={phone}
+                    onChange={setPhone}
+                    label={t.phoneOptional}
+                    labelClassName="block font-semibold mb-1.5 text-slate-900"
+                  />
+                </div>
                 <label className="block">
                   <span className="block font-semibold mb-1.5 text-slate-900">
                     Referral code{" "}
@@ -1988,15 +2078,41 @@ export default function BookingWizard({
                 (optional)
               </span>
             </span>
-            <textarea
+            <textarea data-draft={"booking:notes"}
               rows={3}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Briefly describe your pain, injury, or goals"
+              placeholder="Anything for the physiotherapist that your Health Profile does not cover"
               className="w-full p-3 text-base rounded-xl border border-slate-300"
             />
           </label>
 
+          {/* Legal text has no reviewed Hindi version yet: said, so the
+              English below is not a surprise. */}
+          {t.legalInEnglish && (
+            <p data-testid="bw-legal-in-english" className="text-sm text-slate-600">
+              {t.legalInEnglish}
+            </p>
+          )}
+          {consentOnFile ? (
+            // Agreed on an earlier booking of this service, at today's terms:
+            // said, with the terms one tap away, not asked again.
+            <p data-testid="bw-consent-on-file" className="flex items-start gap-2 rounded-xl border border-teal-100 bg-teal-50 p-4 text-base text-teal-900">
+              <i aria-hidden className="fa-solid fa-circle-check mt-1 text-sm text-teal-700" />
+              <span>
+                You agreed to the{" "}
+                <button
+                  type="button"
+                  onClick={() => setConsentTermsOpen(true)}
+                  aria-haspopup="dialog"
+                  className="font-semibold text-teal-800 underline underline-offset-2"
+                >
+                  {consentCheckboxText(selectedCategory?.title).linkText}
+                </button>{" "}
+                for this service on an earlier booking. Nothing has changed since.
+              </span>
+            </p>
+          ) : (
           <div className="flex items-start gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
             <input
               id="bw-consent"
@@ -2027,6 +2143,7 @@ export default function BookingWizard({
               {consentCheckboxText(selectedCategory?.title).after}
             </label>
           </div>
+          )}
           {!isLoggedIn && (
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
               <TermsCheckbox id="bw-terms" checked={termsAgreed} onChange={setTermsAgreed} />
@@ -2045,13 +2162,13 @@ export default function BookingWizard({
               onClick={() => setStep(1)}
               className="w-1/3 min-h-12 bg-slate-200 hover:bg-slate-300 text-slate-800 text-base font-bold py-3.5 rounded-xl transition"
             >
-              Back
+              {t.back}
             </button>
             <button
               onClick={goToStep3}
               className="w-2/3 min-h-12 bg-teal-700 hover:bg-teal-800 text-white text-base font-bold py-3.5 rounded-xl transition shadow-lg"
             >
-              Review Booking →
+              {t.reviewBooking} →
             </button>
           </div>
         </>
@@ -2061,13 +2178,13 @@ export default function BookingWizard({
         <>
           <div className="bg-teal-50 p-5 rounded-2xl border border-teal-100 space-y-3">
             <div className="flex justify-between gap-3 text-sm">
-              <span className="shrink-0 text-slate-600">Name</span>
+              <span className="shrink-0 text-slate-600">{t.summaryName}</span>
               <span className="font-bold text-slate-900 text-right text-base min-w-0 [overflow-wrap:anywhere]">{fullName}</span>
             </div>
             {/* Its own line under the label on a phone: an email is the one
                 value here long enough to run out of the box beside its label. */}
             <div className="flex flex-col gap-0.5 text-sm sm:flex-row sm:justify-between sm:gap-3">
-              <span className="shrink-0 text-slate-600">Email</span>
+              <span className="shrink-0 text-slate-600">{t.email}</span>
               <span className="min-w-0 text-base font-bold text-slate-900 [overflow-wrap:anywhere] sm:text-right">
                 {email.includes("@") ? (
                   <>
@@ -2082,30 +2199,30 @@ export default function BookingWizard({
             </div>
             <div className="flex justify-between gap-3 text-sm">
               <span className="shrink-0 text-slate-600">
-                Time you asked for
+                {t.summaryTime}
               </span>
               <span className="font-bold text-slate-900 text-right text-base min-w-0 [overflow-wrap:anywhere]">
                 {describeSlotForVisitor(resumedSlotIso ?? slotDateTime ?? null, timezone)}
               </span>
             </div>
             <div className="flex justify-between gap-3 text-sm">
-              <span className="shrink-0 text-slate-600">Session for</span>
+              <span className="shrink-0 text-slate-600">{t.summaryFor}</span>
               <span className="font-bold text-slate-900 text-right text-base min-w-0 [overflow-wrap:anywhere]" data-testid="summary-for">
                 {whoFor.who === "family"
                   ? `${whoFor.name.trim()} (${whoFor.relationship.trim()})`
-                  : "You"}
+                  : t.summaryYou}
               </span>
             </div>
             <div className="flex justify-between gap-3 text-sm">
-              <span className="shrink-0 text-slate-600">Language</span>
+              <span className="shrink-0 text-slate-600">{t.summaryLanguage}</span>
               <span className="font-bold text-slate-900 text-right text-base min-w-0 [overflow-wrap:anywhere]">{language || "-"}</span>
             </div>
             <div className="flex justify-between gap-3 text-sm">
-              <span className="shrink-0 text-slate-600">Concern</span>
+              <span className="shrink-0 text-slate-600">{t.summaryConcern}</span>
               <span className="font-bold text-slate-900 text-right text-base min-w-0 [overflow-wrap:anywhere]">{selectedCategory?.title}</span>
             </div>
             <div className="flex justify-between gap-3 text-sm pt-3 border-t border-teal-100">
-              <span className="shrink-0 text-slate-600">Session Fee</span>
+              <span className="shrink-0 text-slate-600">{t.summaryFee}</span>
               <span className={`font-bold text-base text-slate-900 ${quote && quote.discountPaise > 0 ? "line-through opacity-60" : ""}`}>
                 {quote
                   ? quoteMoney(quote.listPricePaise)
@@ -2181,7 +2298,7 @@ export default function BookingWizard({
             className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-relaxed text-slate-700"
           >
             <i className="fa-solid fa-circle-info mr-2 text-teal-700" aria-hidden="true"></i>
-            {requestedTimeNotice(confirmationHours)}
+            {t.requestNotice(confirmationHours)}
           </p>
           <p className="text-sm text-slate-600">
             <i className="fa-solid fa-lock text-teal-600 mr-1"></i>
@@ -2235,6 +2352,7 @@ export default function BookingWizard({
                     ? `This slot is less than ${cancellationWindow.hours} hours away, so cancelling it isn't refunded. Pick a later slot if you would rather keep that option.`
                     : `Free cancellation up to ${cancellationWindow.hours} hours before your slot. After that, cancelling isn't refunded.`}
           </p>
+          {appointmentId && heldAtMs !== null && <HoldCountdown heldAtMs={heldAtMs} line={t.hold} />}
           {/* Pinned on a phone, so the amount and Pay are in view while the
               summary above is read. */}
           <div data-notebook-avoid="" className="sticky bottom-0 z-10 -mx-5 flex gap-3 border-t border-slate-100 bg-white/95 px-5 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0 sm:pt-1 sm:backdrop-blur-none">
@@ -2276,12 +2394,12 @@ export default function BookingWizard({
                   : quote?.settlement === "pay_later"
                     ? "Confirm booking - pay later"
                     : appointmentId
-                      ? `Pay ${
+                      ? t.payNow(
                           quote
                             ? quoteMoneyShort(quote.totalPaise)
                             : formatList(selectedCategory?.price_paise ?? 0)
-                        } Now`
-                      : "Request Booking"}
+                        )
+                      : t.requestBooking}
             </button>
           </div>
           {/* Paying now is never taken away from somebody who may settle

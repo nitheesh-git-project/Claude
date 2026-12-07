@@ -761,7 +761,12 @@ export async function settleNetwork(page: Page, timeout = 15_000): Promise<void>
  * signed-out visitor creating an account on the way).
  */
 export async function tickBookingAgreements(page: Page): Promise<void> {
-  await page.getByRole("checkbox", { name: /I agree to the Consent terms/ }).check();
+  // A signed-in patient who agreed on an earlier booking of this service is
+  // shown that instead of the box (booking.md, consent on file).
+  const consent = page.getByRole("checkbox", { name: /I agree to the Consent terms/ });
+  const onFile = page.getByTestId("bw-consent-on-file");
+  await expect(consent.or(onFile)).toBeVisible({ timeout: 30_000 });
+  if (await consent.isVisible()) await consent.check();
   const terms = page.getByRole("checkbox", { name: /I agree to the Terms of use/ });
   if (await terms.count()) await terms.check();
 }

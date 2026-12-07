@@ -13,6 +13,7 @@ import { carePlanState, parseOfferSnapshot, type CarePlanStatus } from "@/lib/ca
 import { formatRupees } from "@/lib/formatMoney";
 import { formatPaiseForCountry, type CountryPricing } from "@/lib/countryPricing";
 import { usePricing } from "@/components/pricing/PricingProvider";
+import { forgetDraft } from "@/lib/textDrafts";
 
 const SUGGESTED = "/patient/dashboard/suggested";
 
@@ -242,6 +243,7 @@ export default function ProgrammeCheckout({
       email: patientEmail,
       description: snapshot?.title ? `${snapshot.title} programme` : "Treatment programme",
       onSuccess: ({ purchaseId }) => {
+        forgetDraft("address:access-notes");
         inFlight.current = false;
         setPaying(false);
         // Lands on what they bought and the one step that turns it into

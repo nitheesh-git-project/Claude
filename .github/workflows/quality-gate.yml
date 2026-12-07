@@ -85,6 +85,9 @@ env:
   # NOT set, so the gate's app has WhatsApp "not set up" and sends nothing.
   WHATSAPP_APP_SECRET: "Gate-${{ github.run_id }}-${{ github.run_attempt }}-wa"
   WHATSAPP_VERIFY_TOKEN: "Gate-${{ github.run_id }}-${{ github.run_attempt }}-wa-verify"
+  # Signs the one-tap Join links (src/lib/joinLink.ts) for the app and for
+  # e2e/join-link.spec.ts alike. Generated per run, like the values above.
+  JOIN_LINK_SECRET: "Gate-${{ github.run_id }}-${{ github.run_attempt }}-join-link-secret-0123456789"
 
 jobs:
   context-budget:

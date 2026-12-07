@@ -19,6 +19,7 @@ import {
   type IntakeQuestion,
 } from "@/lib/conditionIntake";
 import { PAIN_MAP_REGIONS } from "@/lib/painMap";
+import { forgetDraft } from "@/lib/textDrafts";
 
 const AUTOSAVE_DELAY_MS = 1500;
 
@@ -300,6 +301,7 @@ export default function ConditionIntakeWizard({
           body: JSON.stringify({ ...extraPayload, ...(patientId ? { patientId } : {}), data: values }),
         });
         if (res.ok) {
+          allQuestions.forEach((q) => forgetDraft(`intake:${patientId ?? "me"}:${q.key}`));
           onSubmitted?.();
           router.refresh();
           onClose();
@@ -560,7 +562,7 @@ export default function ConditionIntakeWizard({
                       })}
                     </div>
                   ) : question.inputType === "textarea" ? (
-                    <textarea
+                    <textarea data-draft={`intake:${patientId ?? "me"}:${question.key}`}
                       id={`intake-${question.key}`}
                       value={values[question.key]}
                       placeholder={question.placeholder}
@@ -570,7 +572,7 @@ export default function ConditionIntakeWizard({
                       className="w-full rounded-xl border border-slate-300 p-3 text-sm focus:border-teal-500 focus:outline-none"
                     />
                   ) : (
-                    <input
+                    <input data-draft={`intake:${patientId ?? "me"}:${question.key}`}
                       id={`intake-${question.key}`}
                       type="text"
                       value={values[question.key]}

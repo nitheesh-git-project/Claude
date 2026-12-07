@@ -89,8 +89,11 @@ export default function ProgramCards({
       {/* Layout stays generic: these rows are admin-controlled from Site
           Content, so it has to hold for any number of programmes and any
           length of copy. */}
+      {/* grid-cols-1 on a phone, not a bare `grid`: an implicit column is
+          sized to its widest card's content, so at 360px the cards ran 9px
+          past the screen (layout-audit, patient Book page). */}
       <Stagger
-        className={`grid gap-6 ${
+        className={`grid grid-cols-1 gap-6 ${
           columns === "three" ? "md:grid-cols-2 lg:grid-cols-3" : "md:grid-cols-2"
         }`}
       >

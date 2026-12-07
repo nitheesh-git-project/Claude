@@ -12,6 +12,7 @@ import { prepSummary, type SessionNoteRow } from "@/lib/sessionNotes";
 import TherapistPatientsView from "@/components/therapist/TherapistPatientsView";
 import { isDebugNavVisible } from "@/lib/debugNavVisible";
 import { applyLedgerSessionBalances, readLedgerAuthoritative } from "@/lib/ledgerBalances";
+import { patientsNeedingOnboarding } from "@/lib/onboardingNeeded";
 
 // Same module-level helper the other dashboards use rather than a bare
 // Date.now() in the component body -- a Server Component's render stays
@@ -50,7 +51,7 @@ export default async function TherapistHealthProfilesPage() {
     await Promise.all([
       supabase.from("profiles").select("full_name, avatar_url").eq("id", user.id).single(),
       supabase.from("profiles").select("therapist_code").eq("id", user.id).maybeSingle(),
-      supabase.from("appointments").select("patient_id").eq("therapist_id", user.id),
+      supabase.from("appointments").select("patient_id, status").eq("therapist_id", user.id),
       supabase.from("patient_package_purchases").select("patient_id").eq("locked_therapist_id", user.id),
       supabase.from("site_settings").select(SITE_SETTINGS_SELECT).maybeSingle()
     ]);
@@ -174,17 +175,12 @@ export default async function TherapistHealthProfilesPage() {
         .select("patient_id, data")
         .in("patient_id", chartPatientIds)
     : { data: [] as { patient_id: string; data: Record<string, string> | null }[] };
-  const onboardedPatientIds = new Set(
-    (conditionProfileRows ?? [])
-      .filter((r) =>
-        Object.values((r.data ?? {}) as Record<string, string>).some(
-          (v) => typeof v === "string" && v.trim()
-        )
-      )
-      .map((r) => r.patient_id)
-  );
-  const onboardingPatientIds = new Set(
-    chartPatientIds.filter((id) => !onboardedPatientIds.has(id))
+  // The same rule Home's banner uses (src/lib/onboardingNeeded.ts), so the
+  // two screens never disagree about who is waiting.
+  const onboardingPatientIds = patientsNeedingOnboarding(
+    chartPatientIds,
+    conditionProfileRows ?? null,
+    appointmentPatients ?? []
   );
 
   // Same in-memory derivation the therapist dashboard loader uses: every
@@ -322,22 +318,10 @@ export default async function TherapistHealthProfilesPage() {
             pendingSuggestion: pendingSuggestionByPurchase.get(p.id) ?? null,
           }))}
         >
-        {onboardingCount > 0 && (
-          <p className="mb-4 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-xs font-semibold text-amber-800">
-            {onboardingCount} patient{onboardingCount > 1 ? "s" : ""} need
-            {onboardingCount > 1 ? "" : "s"}{" "}
-            onboarding - four questions to set the condition type,
-            then that type&apos;s own seven. Their Health Profile stays locked to them until it is
-            done.
-          </p>
-        )}
-        {newPatientCount > 0 && (
-          <p className="mb-4 rounded-lg bg-teal-50 border border-teal-200 px-3 py-2 text-xs font-semibold text-teal-800">
-            {newPatientCount} new patient{newPatientCount > 1 ? "s" : ""}{" "}
-            - you haven&apos;t looked at their Health
-            Profile yet.
-          </p>
-        )}
+        {/* No count notices here: the summary card right above already
+            says how many need onboarding and how many profiles are unopened,
+            and each row carries its own chip. Two amber/teal strips saying
+            the same numbers again were the third telling of one fact. */}
         {sortedPatients.length === 0 ? (
           <EmptyState
             icon="fa-user-injured"

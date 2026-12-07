@@ -42,6 +42,7 @@ const MARKER = "E2E assessment run";
 const db = adminClient();
 let knee: { id: string; email: string; name: string } | undefined;
 let heart: { id: string; email: string; name: string } | undefined;
+let neck: { id: string; email: string; name: string } | undefined;
 let therapistAId = "";
 let kneeRunId = "";
 let heartRunId = "";
@@ -71,8 +72,10 @@ test.beforeAll(async () => {
   therapistAId = await profileIdFor(db, QA_EMAILS.therapistA);
   knee = await createFixtureAccount("Assessment Run Knee");
   heart = await createFixtureAccount("Assessment Run Heart");
+  neck = await createFixtureAccount("Assessment Run Neck");
   for (const [patient, specialty, data] of [
     [knee, "ortho", { pain_location: "Right knee" }],
+    [neck, "ortho", { pain_location: "Neck and top of the shoulders" }],
     [heart, "cardiopulmonary", { cardio_condition: "Heart failure", cardio_beta_blocker: "No" }],
   ] as const) {
     const { error } = await db.from("patient_condition_profiles").insert({ patient_id: patient.id, specialty, status: "active", data });
@@ -92,6 +95,17 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   await deleteFixtureAccount(knee?.id);
   await deleteFixtureAccount(heart?.id);
+  await deleteFixtureAccount(neck?.id);
+});
+
+test("AR-000: a neck is checked as a neck - the start route picks the area that hurts, never the knee", async ({ request }) => {
+  const res = await post(request, "/api/therapist/assessment-runs/start", QA_EMAILS.therapistA, { patientId: neck!.id });
+  expect(res.status(), await res.text()).toBe(200);
+  const body = await res.json();
+  expect(body.run).toMatchObject({ protocolKey: "ortho_neck", profileKind: "ortho" });
+  // Ended straight away: this case is about the choice, not the run.
+  const end = await post(request, "/api/therapist/assessment-runs/end", QA_EMAILS.therapistA, { runId: body.run.id, outcome: "abandoned", reason: "other" });
+  expect(end.status(), await end.text()).toBe(200);
 });
 
 test("AR-001: the treating therapist starts the knee protocol; a second start answers with the open run", async ({ request }) => {

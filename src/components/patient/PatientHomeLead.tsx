@@ -20,27 +20,32 @@ const RING_LEN = 2 * Math.PI * RING_R;
  *  - **Something new** and **Chat to book**: the two ways to start from
  *    scratch -- the step-by-step booking, or the tap-only chat.
  *
- * A patient with neither a programme nor a past session sees one large
- * "Book your first session" card instead of the first two.
+ * A patient with neither a programme nor a "Same again?" sees one large
+ * booking card instead of the first two: "Book your first session" for
+ * someone never seen, "Book your next session" for someone who has been
+ * (their past service may simply no longer be offered).
  */
 export default function PatientHomeLead({
   programme,
   sameAgain,
+  seenBefore = false,
 }: {
   programme: HomeProgramme | null;
   sameAgain: SameAgain | null;
+  /** They have had at least one session: never "your first". */
+  seenBefore?: boolean;
 }) {
   const both = !!programme && !!sameAgain;
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       {programme && <ProgrammeCard programme={programme} wide={!both} />}
       {sameAgain && <SameAgainCard sameAgain={sameAgain} wide={!both} delay={both ? 80 : 0} />}
-      {!programme && !sameAgain && <FirstBookingCard />}
+      {!programme && !sameAgain && <FirstBookingCard seenBefore={seenBefore} />}
       <div className="grid grid-cols-2 gap-3 lg:col-span-2">
         <Tile
           href={BOOKING_FROM_DASHBOARD}
           icon="fa-plus"
-          title={programme || sameAgain ? "Something new" : "Step by step"}
+          title={programme || sameAgain || seenBefore ? "Something new" : "Step by step"}
           hint="Video or home visit"
           delay={140}
         />
@@ -129,12 +134,20 @@ function SameAgainCard({ sameAgain, wide, delay }: { sameAgain: SameAgain; wide:
         </p>
       </div>
       <div className="flex flex-wrap gap-2.5">
+        {/* The same weekday and hour, already filled in: Continue, then pay.
+            The wizard checks the roster and clears an hour nobody can take. */}
         <ProgressLink
-          href={sameAgain.href}
+          href={sameAgain.sameTimeHref}
           className="mr-breathe inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 text-base font-bold text-white transition hover:bg-teal-800 sm:flex-none"
         >
-          Book this again
+          Same day and time
           <i aria-hidden className="fa-solid fa-arrow-right text-sm" />
+        </ProgressLink>
+        <ProgressLink
+          href={sameAgain.href}
+          className="inline-flex min-h-12 flex-1 items-center justify-center rounded-xl border border-slate-300 bg-white px-5 text-base font-semibold text-slate-800 transition hover:border-teal-500 sm:flex-none"
+        >
+          Another time
         </ProgressLink>
       </div>
       {first && (
@@ -146,18 +159,24 @@ function SameAgainCard({ sameAgain, wide, delay }: { sameAgain: SameAgain; wide:
   );
 }
 
-function FirstBookingCard() {
+function FirstBookingCard({ seenBefore }: { seenBefore: boolean }) {
   return (
     <section
       aria-labelledby="home-first-booking-title"
       className="mr-rise flex flex-col gap-4 rounded-2xl bg-teal-700 p-5 text-white shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-6 lg:col-span-2"
     >
       <div>
-        <p className="text-[13px] font-semibold uppercase tracking-wide text-teal-100">Start here</p>
+        <p className="text-[13px] font-semibold uppercase tracking-wide text-teal-100">
+          {seenBefore ? "Welcome back" : "Start here"}
+        </p>
         <h2 id="home-first-booking-title" className="mt-1 text-xl font-bold leading-snug">
-          Book your first session
+          {seenBefore ? "Book your next session" : "Book your first session"}
         </h2>
-        <p className="mt-1 text-base text-teal-50">Pick a time. Your physiotherapist takes it from there.</p>
+        <p className="mt-1 text-base text-teal-50">
+          {seenBefore
+            ? "Pick what you need now and a time. Your Health Profile comes with you."
+            : "Pick a time. Your physiotherapist takes it from there."}
+        </p>
       </div>
       <ProgressLink
         href={BOOKING_FROM_DASHBOARD}

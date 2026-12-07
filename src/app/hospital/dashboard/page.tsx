@@ -23,7 +23,9 @@ export default async function HospitalDashboardPage() {
           headline={
             d.pendingReferrals > 0
               ? `${d.pendingReferrals} referral${d.pendingReferrals === 1 ? "" : "s"} with the clinic right now.`
-              : "Everything you've sent has been actioned - refer another patient whenever you're ready."
+              : d.referrals.length === 0
+                ? "Refer your first patient - it takes about a minute, and you can follow it here."
+                : "Everything you've sent has been actioned - refer another patient whenever you're ready."
           }
           cells={d.overviewCells}
           feed={d.hospitalFeed}

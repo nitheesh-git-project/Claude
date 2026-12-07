@@ -127,17 +127,19 @@ export async function POST(request: NextRequest) {
         { status: 409 }
       );
     }
+    // Saving the note re-sends the summary unchanged; that is not an edit,
+    // and must not write a revision of identical text. Checked before the
+    // version, so a retry of a save that already landed (its answer lost on
+    // a weak connection) is answered as done, not as "changed elsewhere".
+    if (sameSummaryText(summaryTextOf(existing), text)) {
+      return NextResponse.json({ success: true, written: false });
+    }
     const currentVersion = existing.updated_at ?? existing.created_at;
     if (
       typeof body.baseUpdatedAt === "string" &&
       Date.parse(body.baseUpdatedAt) !== Date.parse(currentVersion)
     ) {
       return NextResponse.json({ error: CHANGED_ELSEWHERE }, { status: 409 });
-    }
-    // Saving the note re-sends the summary unchanged; that is not an edit,
-    // and must not write a revision of identical text.
-    if (sameSummaryText(summaryTextOf(existing), text)) {
-      return NextResponse.json({ success: true, written: false });
     }
   }
 

@@ -9,12 +9,17 @@ import { useToast } from "@/lib/toast";
 import { debugNowHeaders } from "@/lib/debugNow";
 import { MAX_COURSE_SESSIONS, MIN_COURSE_SESSIONS } from "@/lib/carePlans";
 import { useRouter } from "@/lib/useRouter";
+import { recordFinishedSession } from "@/lib/sessionChangeSignal";
 import { AnimatePresence, motion } from "motion/react";
 import {
   SESSION_NOTE_FIELDS,
   SESSION_NOTE_FIELD_MAX_CHARS,
   SESSION_NOTE_FREE_TEXT_MAX_CHARS,
   missingRequiredNoteFields,
+  draftIsNewer,
+  noteDraftKey,
+  noteVersion,
+  parseNoteDraft,
   type SessionNoteData,
   type SessionNoteRow,
 } from "@/lib/sessionNotes";
@@ -33,6 +38,41 @@ import {
   type SessionSummaryText,
   type SummaryForDialog,
 } from "@/lib/sessionSummary";
+import { forgetDraft } from "@/lib/textDrafts";
+import type { CarryForward } from "@/lib/noteCarryForward";
+import { appendDictation } from "@/lib/dictation";
+import DictateButton from "@/components/therapist/DictateButton";
+
+/** How long one save may take before it is treated as lost. A phone on a
+ *  weak signal can otherwise sit on "Saving the note..." with no answer. */
+const SAVE_TIMEOUT_MS = 20_000;
+
+type PostAnswer = { ok: true; body: Record<string, unknown> } | { ok: false; offline: boolean; error: string | null };
+
+/**
+ * One save, answered rather than thrown. A dropped connection used to throw
+ * out of the save's transition, which React hands to the error page - the
+ * "page didn't load" screen with the note still unsaved. Here it is a
+ * sentence instead, the words stay on screen (and on the device), and the
+ * same button tries again.
+ */
+async function postNote(url: string, payload: Record<string, unknown>, headers: Record<string, string> = {}): Promise<PostAnswer> {
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...headers },
+      body: JSON.stringify(payload),
+      signal: typeof AbortSignal !== "undefined" && "timeout" in AbortSignal ? AbortSignal.timeout(SAVE_TIMEOUT_MS) : undefined,
+    });
+    const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    if (!res.ok) return { ok: false, offline: false, error: typeof body.error === "string" ? body.error : null };
+    return { ok: true, body };
+  } catch {
+    return { ok: false, offline: true, error: null };
+  }
+}
+
+const OFFLINE_WORDS = "We couldn't reach the server - your words are kept on this device. Check the connection and tap the button again.";
 
 /**
  * The post-session note, written in a pop-up straight after a session
@@ -65,6 +105,7 @@ export default function SessionNoteDialog({
   completeOnSave = false,
   sessionStartIso = null,
   prefill,
+  carryForward = null,
   onProgress,
   onClose,
   inline = false,
@@ -108,6 +149,9 @@ export default function SessionNoteDialog({
    *  fields that are blank, never over the physiotherapist's own text, and the
    *  summary only when none was shared yet (fillEmptyOnly). */
   prefill?: { note?: Partial<Record<string, string | null>>; summary?: Partial<SessionSummaryText> };
+  /** What the patient's last note carries into a new one (noteCarryForward.ts),
+   *  offered as one button on a new note; blank fields only. */
+  carryForward?: CarryForward | null;
   /** What has been saved so far: the note, the summary, the session closed. */
   onProgress?: (progress: FinishProgress) => void;
   onClose: () => void;
@@ -117,18 +161,52 @@ export default function SessionNoteDialog({
   inline?: boolean;
 }) {
   const { show } = useToast();
+  // The draft this device kept as the note was typed (a save that failed on a
+  // weak signal, a reload, a tab the phone threw away). Read once, on open,
+  // and offered only when it is newer than the saved note and differs from it.
+  const [restored] = useState(() => {
+    if (locked || typeof window === "undefined") return null;
+    try {
+      const draft = parseNoteDraft(window.localStorage.getItem(noteDraftKey(appointmentId)), Date.now());
+      if (!draft) return null;
+      const savedData: SessionNoteData = { ...(existing?.data ?? {}) };
+      const newer = draftIsNewer(draft, {
+        versionMs: existing ? Date.parse(noteVersion(existing)) : null,
+        data: savedData,
+        freeText: existing?.free_text ?? "",
+        summary: summary.row ? summaryTextOf(summary.row) : { whatWeDid: null, beforeNextTime: null },
+      });
+      return newer ? draft : null;
+    } catch {
+      return null;
+    }
+  });
   const [values, setValues] = useState<SessionNoteData>(() => {
     const initial: SessionNoteData = {};
     for (const f of SESSION_NOTE_FIELDS) initial[f.key] = existing?.data?.[f.key] ?? "";
     initial.home_exercise = homeExerciseInitialValue({ existingText: initial.home_exercise, isNewNote: !existing, prefill: homeExercisePrefill });
+    if (restored) return { ...initial, ...restored.values };
     return prefill?.note && !locked ? fillEmptyOnly(initial, prefill.note) : initial;
   });
-  const [freeText, setFreeText] = useState(existing?.free_text ?? "");
+  const [freeText, setFreeText] = useState(restored?.freeText ?? existing?.free_text ?? "");
+  const [carried, setCarried] = useState(false);
+  const offerCarry = !existing && !locked && !carried && !!carryForward;
+  // The version the next save is made against. It moves on with every save
+  // that lands, so a second save (the summary failed, the session did not
+  // close, a tap after a lost answer) is not refused as "another window".
+  const baseVersion = useRef<string | null>(existing ? noteVersion(existing) : null);
+  // Set after a save confirms, so the autosave below does not write back the
+  // draft that was just cleared.
+  const draftCleared = useRef(false);
+  const [draftSavedAt, setDraftSavedAt] = useState<number | null>(restored?.savedAt ?? null);
   // The patient's half. Locked with the note, or on its own window -- and
   // never offered at all when the read behind it failed, since a blank box
   // over a summary that exists would invite the therapist to overwrite it.
   const savedSummary: SessionSummaryText | null = summary.row ? summaryTextOf(summary.row) : null;
   const [summaryValues, setSummaryValues] = useState<SessionSummaryText>(() =>
+    (restored && !locked && !summary.loadFailed && summary.editable !== false
+      ? { whatWeDid: restored.summary.whatWeDid, beforeNextTime: restored.summary.beforeNextTime }
+      : null) ??
     savedSummary ??
     (prefill?.summary && !locked && !summary.loadFailed
       ? fillEmptyOnly<SessionSummaryText>({ whatWeDid: null, beforeNextTime: null }, prefill.summary)
@@ -179,6 +257,42 @@ export default function SessionNoteDialog({
   const [noteSaved, setNoteSaved] = useState(false);
   const dirty = !locked && (plan !== null || JSON.stringify({ values, freeText, summaryValues }) !== opened);
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
+
+  // Kept on this device as it is typed: a short pause after the last
+  // keystroke writes the whole draft locally. Nothing leaves the device until
+  // Save, so a weak signal never costs a word and never makes a half note.
+  useEffect(() => {
+    if (locked || !dirty) return;
+    draftCleared.current = false;
+    const timer = window.setTimeout(() => {
+      if (draftCleared.current) return;
+      const at = Date.now();
+      try {
+        window.localStorage.setItem(
+          noteDraftKey(appointmentId),
+          JSON.stringify({ savedAt: at, values, freeText, summary: summaryValues })
+        );
+        setDraftSavedAt(at);
+      } catch {
+        // Storage full or refused (private mode): the words are still on
+        // screen; only the safety net is missing.
+      }
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [appointmentId, locked, dirty, values, freeText, summaryValues]);
+
+  function clearDraft() {
+    draftCleared.current = true;
+    setDraftSavedAt(null);
+    try {
+      window.localStorage.removeItem(noteDraftKey(appointmentId));
+    } catch {
+      // Nothing to clear.
+    }
+    forgetDraft(`care-plan:${appointmentId}:rationale`);
+    forgetDraft(`care-plan:${appointmentId}:instructions`);
+  }
+
   function requestClose() {
     if (isPending) return;
     if (dirty && !confirmingDiscard) {
@@ -268,25 +382,26 @@ export default function SessionNoteDialog({
     setMissing(new Set());
     startTransition(async () => {
       setStage("note");
-      const res = await fetch("/api/therapist/session-notes/submit", {
-        method: "POST",
-        // The debug bar's clock, which the route's "has it started" gate
-        // reads while the bar is on -- the same clock Done was judged by.
-        headers: { "Content-Type": "application/json", ...debugNowHeaders() },
-        body: JSON.stringify({
+      // The debug bar's clock, which the route's "has it started" gate
+      // reads while the bar is on -- the same clock Done was judged by.
+      const res = await postNote(
+        "/api/therapist/session-notes/submit",
+        {
           appointmentId,
           data: values,
           freeText,
-          // The version this editor opened, so a save over a newer edit
+          // The version this editor last saw, so a save over a newer edit
           // from another window is refused rather than silently erasing it.
-          baseUpdatedAt: existing ? existing.updated_at ?? existing.created_at : null,
-        }),
-      });
+          baseUpdatedAt: baseVersion.current,
+        },
+        debugNowHeaders()
+      );
       if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        showError(body.error ?? "Could not save the note. Please try again.");
+        setStage(null);
+        showError(res.offline ? OFFLINE_WORDS : res.error ?? "Could not save the note. Please try again.");
         return;
       }
+      if (typeof res.body.version === "string") baseVersion.current = res.body.version;
       setNoteSaved(true);
       // What is on screen is now what is saved, so only edits after this count.
       setOpened(JSON.stringify({ values, freeText, summaryValues }));
@@ -301,21 +416,21 @@ export default function SessionNoteDialog({
       // repeats nothing that already happened.
       if (summaryToSend) {
         setStage("summary");
-        const summaryRes = await fetch("/api/therapist/session-summary/submit", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", ...debugNowHeaders() },
-          body: JSON.stringify({
+        const summaryRes = await postNote(
+          "/api/therapist/session-summary/submit",
+          {
             appointmentId,
             whatWeDid: summaryToSend.whatWeDid,
             beforeNextTime: summaryToSend.beforeNextTime,
             baseUpdatedAt: summary.row ? summary.row.updated_at ?? summary.row.created_at : null,
-          }),
-        });
+          },
+          debugNowHeaders()
+        );
         if (!summaryRes.ok) {
-          const body = await summaryRes.json().catch(() => ({}));
+          setStage(null);
           showError(
             `Your note was saved, but the summary for ${firstName} wasn't: ${
-              body.error ?? "please try again."
+              summaryRes.offline ? "we couldn't reach the server. Tap the button again." : summaryRes.error ?? "please try again."
             }${completeOnSave ? " The session is still open." : ""}`
           );
           router.refresh();
@@ -326,21 +441,18 @@ export default function SessionNoteDialog({
 
       if (completeOnSave) {
         setStage("finish");
-        const doneRes = await fetch("/api/appointments/complete-session", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", ...debugNowHeaders() },
-          body: JSON.stringify({ appointmentId }),
-        });
+        const doneRes = await postNote("/api/appointments/complete-session", { appointmentId }, debugNowHeaders());
         if (!doneRes.ok) {
-          const body = await doneRes.json().catch(() => ({}));
+          setStage(null);
           showError(
             `Your note was saved, but the session isn't finished yet: ${
-              body.error ?? "please try again."
+              doneRes.offline ? "we couldn't reach the server. Tap the button again." : doneRes.error ?? "please try again."
             }`
           );
           router.refresh();
           return;
         }
+        recordFinishedSession(appointmentId);
         onProgress?.({ noteSaved: true, summarySaved: !!summaryToSend || !!savedSummary, sessionClosed: true });
       }
 
@@ -354,30 +466,28 @@ export default function SessionNoteDialog({
       let planPublished = false;
       if (plan) {
         setStage("plan");
-        const planRes = await fetch("/api/therapist/care-plan/submit", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            patientId,
-            appointmentId,
-            categoryId: plan.categoryId,
-            sessionCount: plan.sessionCount,
-            handsOnRequired: plan.handsOnRequired,
-            frequencyPerWeek: plan.frequencyPerWeek,
-            clinicalRationale: plan.clinicalRationale,
-            instructions: plan.instructions,
-          }),
+        const planRes = await postNote("/api/therapist/care-plan/submit", {
+          patientId,
+          appointmentId,
+          categoryId: plan.categoryId,
+          sessionCount: plan.sessionCount,
+          handsOnRequired: plan.handsOnRequired,
+          frequencyPerWeek: plan.frequencyPerWeek,
+          clinicalRationale: plan.clinicalRationale,
+          instructions: plan.instructions,
         });
         if (!planRes.ok) {
-          const body = await planRes.json().catch(() => ({}));
+          setStage(null);
+          clearDraft();
           setPlanError(
-            body.error ?? "Your note was saved, but the recommendation could not be sent."
+            planRes.offline
+              ? "Your note was saved, but we couldn't reach the server to send the recommendation. Tap the button again."
+              : planRes.error ?? "Your note was saved, but the recommendation could not be sent."
           );
           router.refresh();
           return;
         }
-        const planBody = await planRes.json().catch(() => ({}));
-        planPublished = planBody.published === true;
+        planPublished = planRes.body.published === true;
       }
       const planSent = planPublished
         ? "your recommendation is with the patient"
@@ -396,6 +506,7 @@ export default function SessionNoteDialog({
             : "Session note saved.") + shared
       );
       setStage(null);
+      clearDraft();
       router.refresh();
       onClose();
     });
@@ -453,7 +564,26 @@ export default function SessionNoteDialog({
                 sessionStartIso={sessionStartIso}
                 required={completeOnSave}
                 onStateChange={onExamStateChange}
+                // At the end of a guided check the pain step has usually just
+                // recorded it: one line saying so, not the whole map again.
+                compactWhenRecorded={inline}
               />
+            )}
+
+            {offerCarry && (
+              <button
+                type="button"
+                data-testid="note-carry-forward"
+                onClick={() => {
+                  setValues((v) => fillEmptyOnly(v, carryForward ?? {}));
+                  setCarried(true);
+                }}
+                className="flex min-h-[44px] w-full items-center gap-2 rounded-xl border border-teal-200 bg-teal-50 px-3 text-left text-sm font-semibold text-teal-800 transition hover:border-teal-400"
+              >
+                <i aria-hidden className="fa-solid fa-copy text-xs" />
+                Start from last session&apos;s note
+                <span className="ml-auto text-xs font-normal text-teal-700">Fills only empty boxes</span>
+              </button>
             )}
 
             {SESSION_NOTE_FIELDS.map((field) => {
@@ -471,6 +601,14 @@ export default function SessionNoteDialog({
                     {field.required && <span className="text-red-500"> *</span>}
                   </label>
                   {field.help && <p className="mt-0.5 text-[13px] leading-relaxed text-slate-600">{field.help}</p>}
+                  {field.type === "textarea" && !locked && (
+                    <div className="mt-1.5">
+                      <DictateButton
+                        label={field.shortLabel ?? field.label}
+                        onText={(spoken) => setValues((v) => ({ ...v, [field.key]: appendDictation(v[field.key] ?? "", spoken).slice(0, SESSION_NOTE_FIELD_MAX_CHARS) }))}
+                      />
+                    </div>
+                  )}
                   <div className="mt-2">
                     {field.type === "select" ? (
                       <div id={`note-${field.key}`} role="group" aria-label={field.label} className="flex flex-wrap gap-2">
@@ -556,6 +694,7 @@ export default function SessionNoteDialog({
                 defaultCategoryId={recommendationCategoryId}
                 needsApproval={recommendationNeedsApproval}
                 awaitingClinic={recommendationAwaitingClinic}
+                draftKey={`care-plan:${appointmentId}`}
                 value={plan}
                 onChange={(next) => {
                   setPlan(next);
@@ -593,13 +732,26 @@ export default function SessionNoteDialog({
               </button>
               <button
                 type="button"
-                onClick={close}
+                onClick={() => {
+                  // Thrown away on purpose: the copy kept on this device goes too.
+                  clearDraft();
+                  close();
+                }}
                 className="min-h-[44px] rounded-xl border border-red-200 px-4 text-sm font-semibold text-red-700 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
               >
                 {noteSaved ? "Close" : "Discard"}
               </button>
             </div>
           ) : (
+          <>
+          {!locked && draftSavedAt !== null && (
+            <p data-testid="note-draft-kept" role="status" className="border-t border-slate-100 px-6 pt-3 text-xs font-semibold text-slate-600">
+              <i aria-hidden="true" className="fa-solid fa-cloud-arrow-down mr-1.5 text-teal-700" />
+              {restored && draftSavedAt === restored.savedAt
+                ? "We brought back what you typed earlier on this device. Save to send it."
+                : "Kept on this device as you type. Save sends it."}
+            </p>
+          )}
           <div className={`flex items-center gap-3 border-t border-slate-100 px-6 py-4 ${inline ? "justify-end" : "justify-between"}`}>
             {!inline && (
             <button
@@ -639,6 +791,7 @@ export default function SessionNoteDialog({
               </button>
             )}
           </div>
+          </>
           )}
     </>
   );

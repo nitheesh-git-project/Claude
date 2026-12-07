@@ -241,9 +241,13 @@ export default function CatalogCard({
 
         {compact ? (
           <div className="mt-auto flex items-center justify-between gap-3 border-t border-slate-100 pt-3.5">
-            <span className="flex min-w-0 items-center gap-1.5 truncate text-sm font-medium text-slate-600">
-              <i aria-hidden className="fa-solid fa-clock text-xs text-teal-600" />
-              {meta.join(" · ")}
+            <span className="flex min-w-0 items-center gap-1.5 text-sm font-medium text-slate-600">
+              <i aria-hidden className="fa-solid fa-clock shrink-0 text-xs text-teal-600" />
+              {/* Its own box, so `truncate` can shrink it: bare text in a flex
+                  row cannot go below its one-line width. (The 9px the layout
+                  audit saw on the Book page was the grid around the cards;
+                  see ProgramCards.) */}
+              <span className="min-w-0 truncate">{meta.join(" · ")}</span>
             </span>
             <span className="font-display shrink-0 text-lg font-bold text-slate-900">
               {data.rupeesOnly ? rupees(data.pricePaise) : <Price paise={data.pricePaise} />}

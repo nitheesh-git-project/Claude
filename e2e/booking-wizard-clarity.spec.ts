@@ -69,7 +69,7 @@ test.describe("booking wizard: honest Step 1, plain Step 2", () => {
     await expect(page.getByTestId("booking-continue-reason")).toHaveCount(0);
   });
 
-  test("BWC-002 Step 2 leads with sign-in, asks name, phone, email, password, and who it is for", async ({ page }) => {
+  test("BWC-002 Step 2 leads with sign-in, asks name, email, password, an optional phone, and who it is for", async ({ page }) => {
     test.setTimeout(120_000);
     await page.goto(`${BASE}/book`);
     await settleNetwork(page);
@@ -79,7 +79,8 @@ test.describe("booking wizard: honest Step 1, plain Step 2", () => {
     const signIn = page.getByRole("link", { name: /I already have an account/ });
     await expect(signIn).toBeVisible();
     await expect(signIn).toHaveAttribute("href", "/patient/login");
-    // The five boxes are read together, and again until the page has
+    // Phone is optional and last (owner's decision, Dec 2026): it is asked
+    // again on the confirmation. The five boxes are read together, and again until the page has
     // settled: boxes are relative to the viewport, and Step 2 replaces a
     // longer Step 1, so the page can still be moving when it first shows.
     // Boxes read one call apart can straddle that move (CI once saw the link
@@ -94,13 +95,14 @@ test.describe("booking wizard: honest Step 1, plain Step 2", () => {
       ]);
       expect(signInBox!.height).toBeGreaterThanOrEqual(44);
       expect(signInBox!.y).toBeLessThan(name!.y);
-      expect(name!.y).toBeLessThan(phone!.y);
-      expect(phone!.y).toBeLessThan(email!.y);
+      expect(name!.y).toBeLessThan(email!.y);
       expect(email!.y).toBeLessThan(password!.y);
+      expect(password!.y).toBeLessThan(phone!.y);
     }).toPass({ timeout: 15_000 });
 
     // The password box has a show button, so there is no retype box.
     await expect(page.getByLabel("Confirm Password")).toHaveCount(0);
+    await expect(page.locator("#bw-phone")).toContainText("(optional)");
     await expect(page.getByRole("button", { name: "Show password" })).toBeVisible();
 
     // Who is this for?
@@ -120,6 +122,28 @@ test.describe("booking wizard: honest Step 1, plain Step 2", () => {
     await tickBookingAgreements(page);
     await page.getByRole("button", { name: /Review Booking/i }).click();
     await expect(page.locator("[data-form-error]")).toContainText(/name of the person/i);
+  });
+});
+
+test.describe("the wizard in Hindi", () => {
+  test("BWC-006 the switch turns the wizard's own words to Hindi and back, and is remembered", async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.goto(`${BASE}/book`);
+    await settleNetwork(page);
+    const toHindi = page.getByTestId("booking-locale-switch");
+    await expect(toHindi).toHaveText(/हिन्दी में देखें/);
+    await toHindi.click();
+    await expect(page.getByRole("heading", { level: 1, name: "वीडियो फ़िज़ियोथेरेपी सेशन बुक करें" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /आगे बढ़ें/ })).toBeVisible();
+    await expect(page.getByTestId("booking-request-notice")).toContainText("अनुरोध");
+    await expect(page.locator('[lang="hi"]').first()).toBeVisible();
+    // Remembered on this device.
+    await page.reload();
+    await settleNetwork(page);
+    await expect(page.getByRole("heading", { level: 1, name: "वीडियो फ़िज़ियोथेरेपी सेशन बुक करें" })).toBeVisible({ timeout: 30_000 });
+    await page.getByTestId("booking-locale-switch").click();
+    await expect(page.getByRole("heading", { level: 1, name: "Book a video physiotherapy session" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Continue to your details/ })).toBeVisible();
   });
 });
 

@@ -105,7 +105,7 @@ function QuestionRow({
           {shortLabel}
         </label>
         {condition && <p className="mb-1 text-[11px] text-slate-600">{condition} Required applies only then.</p>}
-        <textarea
+        <textarea data-draft={`admin-intake-q:${questionKey}`}
           id={fieldId}
           value={value}
           onChange={(e) => {

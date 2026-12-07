@@ -136,7 +136,7 @@ export default function AddressForm({
         <span className="text-sm font-semibold text-slate-700">
           How to get in
         </span>
-        <textarea
+        <textarea data-draft={"address:access-notes"}
           value={value.accessNotes ?? ""}
           onChange={(e) => set("accessNotes", e.target.value)}
           disabled={disabled}

@@ -242,8 +242,10 @@ Eight pages from one design system, the word budgets, why every photograph carri
 - **The home page's programme cards are the compact ones.** `ProgramCards
   compact` gives `CatalogCard` a two-line summary, no bullet points (they are
   in "View full details"), and the length and price on one line at the
-  card's foot, so a row of cards ends on one baseline. `/conditions` keeps
-  the full card.
+  card's foot, so a row of cards ends on one baseline. The patient
+  dashboard's Book page (`PatientBookingHub`) uses them too: a signed-in
+  patient came to book, and full cards ran that page past 20,000px on a
+  phone. `/conditions` keeps the full card.
 - **The header and the sticky bar never cut a word off.** The header keeps
   the full brand name and tagline at every width (see the header rule
   below); from 1024 to 1279px Our team moves into More to make room, where

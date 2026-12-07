@@ -170,7 +170,7 @@ export default function PayLaterGrantCard({
           <p className="mt-0.5 text-[11px] text-slate-500">
             At least 10 characters. It is the only record of why the clinic took this on.
           </p>
-          <textarea
+          <textarea data-draft={`admin-paylater-grant:${patientId}`}
             id={fieldId}
             rows={2}
             value={draftReason}

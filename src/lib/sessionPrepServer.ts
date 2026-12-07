@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { parseConditionSpecialty } from "@/lib/conditionSpecialty";
 import { profileKindFor } from "@/lib/profileKind";
+import { parseAreaPain } from "@/lib/conditionIntake";
 import { PREP_LEAD_MS, prepListFor, prepListForProtocol, prepWindowOpen, type PrepList, type Readiness } from "@/lib/sessionPrep";
 
 // Reads for the guided check's get-ready list (phase 2, P1). The patient's
@@ -24,7 +25,7 @@ export async function loadPatientPrep(supabase: SupabaseClient, patientId: strin
     const to = new Date(nowMs + PREP_LEAD_MS).toISOString();
     const { data: rows, error } = await supabase
       .from("appointments")
-      .select("id, slot_time, duration_minutes, visit_mode, status")
+      .select("id, slot_time, duration_minutes, visit_mode, status, concern")
       .eq("patient_id", patientId)
       .eq("status", "confirmed")
       .gte("slot_time", from)
@@ -44,7 +45,18 @@ export async function loadPatientPrep(supabase: SupabaseClient, patientId: strin
     const list = profileRead.error
       ? null
       : profileRead.data
-        ? prepListFor(profileKindFor(parseConditionSpecialty(profileRead.data.specialty), (profileRead.data.data ?? {}) as Record<string, unknown>))
+        ? prepListFor(profileKindFor(parseConditionSpecialty(profileRead.data.specialty), (profileRead.data.data ?? {}) as Record<string, unknown>), {
+            intakeAreas: parseAreaPain(
+              typeof (profileRead.data.data as Record<string, unknown> | null)?.area_pain === "string"
+                ? ((profileRead.data.data as Record<string, unknown>).area_pain as string)
+                : null
+            ).map((a) => ({ region: a.region, pain: a.pain })),
+            painLocation:
+              typeof (profileRead.data.data as Record<string, unknown> | null)?.pain_location === "string"
+                ? ((profileRead.data.data as Record<string, unknown>).pain_location as string)
+                : null,
+            concern: typeof (next as { concern?: unknown }).concern === "string" ? ((next as { concern?: string }).concern as string) : null,
+          })
         : prepListForProtocol("ortho_general");
     if (!list) return { status: "none" };
     const readyAt = !readyRead.error && typeof readyRead.data?.patient_ready_at === "string" ? readyRead.data.patient_ready_at : null;

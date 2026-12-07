@@ -522,7 +522,40 @@ export const OUTCOME_MEASURES: readonly OutcomeMeasure[] = [
     capture: "score_sheet",
     // Up to two items may be skipped (the physiotherapist asks them aloud);
     // with more missing the total is not valid.
-    scoreSheet: { itemCount: 20, itemMin: 0, itemMax: 4, itemStep: 1, maxBlanks: 2, totalRule: "sum" },
+    scoreSheet: {
+      itemCount: 20,
+      itemMin: 0,
+      itemMax: 4,
+      itemStep: 1,
+      maxBlanks: 2,
+      totalRule: "sum",
+      // The twenty tasks, as the therapist reads them out. The sheet showed
+      // "Item 1" to "Item 20", so the questions had to be found on paper.
+      // 0 is unable to do it, 4 is no difficulty. To be verified by a senior
+      // physiotherapist against its source.
+      itemLabels: [
+        "Your usual work, housework or school activities",
+        "Your usual hobbies, recreation or sport",
+        "Getting into or out of the bath",
+        "Walking between rooms",
+        "Putting on your shoes or socks",
+        "Squatting",
+        "Lifting a bag of shopping from the floor",
+        "Light activities around your home",
+        "Heavy activities around your home",
+        "Getting into or out of a car",
+        "Walking 2 blocks",
+        "Walking a mile",
+        "Going up or down 10 stairs",
+        "Standing for 1 hour",
+        "Sitting for 1 hour",
+        "Running on even ground",
+        "Running on uneven ground",
+        "Making sharp turns while running fast",
+        "Hopping",
+        "Rolling over in bed",
+      ],
+    },
   },
   {
     key: "koos12",
@@ -920,6 +953,22 @@ export const OUTCOME_MEASURES: readonly OutcomeMeasure[] = [
       itemStep: 1,
       maxBlanks: 0,
       totalRule: "sum",
+      itemLabels: [
+        "Sit to stand",
+        "Rise to toes",
+        "Stand on one leg",
+        "Stepping to correct: forward",
+        "Stepping to correct: backward",
+        "Stepping to correct: sideways",
+        "Feet together, eyes open, firm floor",
+        "Eyes closed, on foam",
+        "Eyes closed, on a slope",
+        "Change in walking speed",
+        "Walking with head turns",
+        "Walking with pivot turns",
+        "Stepping over an obstacle",
+        "Up and go while counting",
+      ],
       sections: [
         { key: "anticipatory", label: "Getting ready to move", itemCount: 3 },
         { key: "reactive", label: "Reacting to a push", itemCount: 3 },
@@ -1491,7 +1540,16 @@ export const OUTCOME_MEASURES: readonly OutcomeMeasure[] = [
     source: "outcome_measurements",
     capture: "score_sheet",
     // One blank section is commonly allowed. To be verified against the manual.
-    scoreSheet: { itemCount: 10, itemMin: 0, itemMax: 5, itemStep: 1, maxBlanks: 1, totalRule: "percent_of_answered_max" },
+    scoreSheet: {
+      itemCount: 10,
+      itemMin: 0,
+      itemMax: 5,
+      itemStep: 1,
+      maxBlanks: 1,
+      totalRule: "percent_of_answered_max",
+      // The ten section names (the licensed wording stays on the sheet).
+      itemLabels: ["Pain intensity", "Personal care", "Lifting", "Walking", "Sitting", "Standing", "Sleeping", "Sex life", "Social life", "Travelling"],
+    },
   },
   {
     key: "neck_disability_index",
@@ -1509,7 +1567,16 @@ export const OUTCOME_MEASURES: readonly OutcomeMeasure[] = [
     profileKinds: ["ortho"],
     source: "outcome_measurements",
     capture: "score_sheet",
-    scoreSheet: { itemCount: 10, itemMin: 0, itemMax: 5, itemStep: 1, maxBlanks: 0, totalRule: "sum" },
+    scoreSheet: {
+      itemCount: 10,
+      itemMin: 0,
+      itemMax: 5,
+      itemStep: 1,
+      maxBlanks: 0,
+      totalRule: "sum",
+      // The ten section names (the licensed wording stays on the sheet).
+      itemLabels: ["Pain intensity", "Personal care", "Lifting", "Reading", "Headaches", "Concentration", "Work", "Driving", "Sleeping", "Recreation"],
+    },
   },
   {
     key: "quickdash",
@@ -1528,7 +1595,28 @@ export const OUTCOME_MEASURES: readonly OutcomeMeasure[] = [
     source: "outcome_measurements",
     capture: "score_sheet",
     // At least 10 of 11 answered. To be verified against the manual.
-    scoreSheet: { itemCount: 11, itemMin: 1, itemMax: 5, itemStep: 1, maxBlanks: 1, totalRule: "quickdash" },
+    scoreSheet: {
+      itemCount: 11,
+      itemMin: 1,
+      itemMax: 5,
+      itemStep: 1,
+      maxBlanks: 1,
+      totalRule: "quickdash",
+      // Short names for the eleven items (the licensed wording stays on the sheet).
+      itemLabels: [
+        "Open a tight jar",
+        "Heavy household chores",
+        "Carry a shopping bag",
+        "Wash your back",
+        "Use a knife to cut food",
+        "Recreation that takes force through the arm",
+        "Arm problem and social activities",
+        "Arm problem and work or daily activities",
+        "Arm, shoulder or hand pain",
+        "Tingling in the arm, shoulder or hand",
+        "Sleep",
+      ],
+    },
   },
   {
     key: "gmfm",
@@ -1600,7 +1688,15 @@ export const OUTCOME_MEASURES: readonly OutcomeMeasure[] = [
     profileKinds: ["cardiopulmonary"],
     source: "outcome_measurements",
     capture: "score_sheet",
-    scoreSheet: { itemCount: 8, itemMin: 0, itemMax: 5, itemStep: 1, maxBlanks: 0, totalRule: "sum" },
+    scoreSheet: {
+      itemCount: 8,
+      itemMin: 0,
+      itemMax: 5,
+      itemStep: 1,
+      maxBlanks: 0,
+      totalRule: "sum",
+      itemLabels: ["Cough", "Phlegm", "Chest tightness", "Breathless on a hill or stairs", "Activities at home", "Confidence leaving home", "Sleep", "Energy"],
+    },
   },
   {
     key: "borg_cr10",

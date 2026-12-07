@@ -199,7 +199,7 @@ function TextSetting({
       </label>
       <p className="text-[11px] text-slate-500 mt-0.5 mb-2">{hint}</p>
       {rows > 1 ? (
-        <textarea
+        <textarea data-draft={`admin-setting:${settingKey}`}
           id={fieldId}
           value={input}
           onChange={(e) => {

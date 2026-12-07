@@ -439,8 +439,34 @@ supabase stop --no-backup                         # throw the stack away
 
 `.gate.env` and `e2e-artifacts/` are gitignored. If the sandbox has no IPv6
 (the Realtime container binds `::`), `supabase start` fails with
-`eafnosupport`. GitHub's runners have IPv6. A sandbox needs a locally
-patched Realtime image, which is not part of this repository.
+`eafnosupport`. GitHub's runners have IPv6. A sandbox without it (a Claude
+cloud session is one) patches the Realtime image locally, never in this
+repository, and keeps the pre-pull from overwriting it:
+
+```bash
+cat > /tmp/rt/Dockerfile <<'D'
+FROM supabase/realtime:v2.57.3
+RUN sed -i 's/socket_opts: \[:inet6\]/socket_opts: [:inet]/' /app/releases/2.57.3/runtime.exs
+D
+docker build -t supabase/realtime:v2.57.3 /tmp/rt
+# in the scratch worktree only: make prepull() return 0
+```
+
+Three more things a cloud session meets, each solved the same way every
+time (run on 2026-12-06, all 8 runners):
+- **`dockerd` is not running.** Start it in the background; the Supabase CLI
+  is the release binary at `SUPABASE_CLI_VERSION` (npm refuses a global
+  install).
+- **Preflight refuses the session's own credentials** (`SUPABASE_ACCESS_TOKEN`,
+  the Google Calendar ones, staging's URL and service key). Provision and run
+  under `env -i` with only `PATH`, `HOME`, `PLAYWRIGHT_BROWSERS_PATH`, the
+  per-run throwaway values `quality-gate.yml` sets (a Razorpay key id of
+  `rzp_test_` plus at least 10 characters; every call goes to the fake
+  gateway) and `npm_config_audit=false` (npm's own advisory call is otherwise
+  the egress guard's one refusal).
+- **The repo's Playwright wants a newer browser build than the machine
+  has.** Symlink the expected `chromium*-<build>` directory under
+  `/opt/pw-browsers` to the installed one; never `playwright install`.
 
 ## Node version and install scripts
 

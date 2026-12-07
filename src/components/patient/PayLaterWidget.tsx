@@ -16,6 +16,7 @@ import {
 import { formatRupees } from "@/lib/formatMoney";
 import { approvalWaitPhrase, paymentCheckLabel } from "@/lib/clinicPromises";
 import type { UpcomingPayLaterSession } from "@/lib/patientBalances";
+import { forgetDraft } from "@/lib/textDrafts";
 
 function formatInr(paise: number) {
   return `₹${formatRupees(paise)}`;
@@ -174,6 +175,7 @@ export default function PayLaterWidget({
       show("Thank you - we'll check and confirm it shortly.");
       setDeclaring(false);
       setNote("");
+      forgetDraft("pay-later:declare-note");
       setReference("");
       // The control releases here; the refresh is handed to the progress bar.
       router.refresh();
@@ -382,7 +384,7 @@ export default function PayLaterWidget({
                 <label htmlFor={noteId} className="block text-[13px] font-semibold text-slate-700">
                   Anything else we should know
                 </label>
-                <textarea
+                <textarea data-draft={"pay-later:declare-note"}
                   id={noteId}
                   rows={2}
                   value={note}

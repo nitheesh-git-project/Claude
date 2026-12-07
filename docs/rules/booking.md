@@ -565,11 +565,17 @@ Lead time, the whole-hour rule, the one month grid, the service picker, and aski
   there; one unknown column fails the query. The fake "Session confirmed"
   chip on the public pages must not sit near the picker if it implies a
   guarantee (that chip belongs to the public site).
-- **Step 2 is name, phone, email, password - and a real sign-in button first.**
-  "I already have an account - sign in" is a 44px button at the top, not a
-  sentence under the form. There is no retype-password box: `PasswordInput`
-  already has the show/hide eye, which is what prevents a mistyped password.
-  The placeholder name is local (Priya Sharma).
+- **Step 2 is name, email, password, an optional phone - and a real sign-in
+  button first.** "I already have an account - sign in" is a 44px button at
+  the top, not a sentence under the form. There is no retype-password box:
+  `PasswordInput` already has the show/hide eye, which is what prevents a
+  mistyped password. The placeholder name is local (Priya Sharma). The phone
+  is **optional and last** (owner's decision, Dec 2026: fewer boxes before
+  Pay); a number that is typed must still be valid. A new patient who left it
+  is asked once on the confirmation (`AddPhoneAfterBooking`, saved to their
+  own profile row, `booking-add-phone`); the link and reminders go by email
+  either way. A home visit still asks its address before booking: the
+  service area and travel fee depend on it.
 - **"Who is this for?" is stored without a schema change.** *Me* or *Someone in
   my family* (name, age, relationship, *Will someone be with them on the
   call?*). The browser sends a small `bookingFor` object; `/api/appointments/create`
@@ -661,3 +667,63 @@ Lead time, the whole-hour rule, the one month grid, the service picker, and aski
   whose own expiry governs and whose sessions normally run past two weeks.
   Booking used to have no forward limit; edge-case testing moved a session to
   2099. `e2e/video-session-edge-cases.spec.ts` VS-007.
+
+- **Telehealth consent is remembered per service, until the terms change
+  (owner's decision, Dec 2026).** A patient who has agreed to the telehealth
+  consent on an earlier booking of the same service, at the current terms
+  version (`currentTermsVersion()`, the legal page's effective date), is not
+  asked again. `GET /api/appointments/consent-on-file?categoryId=` (signed in,
+  401 / 400 / 503 for no session, no category, an unreadable record) answers
+  `{ onFile }` from `policy_acceptances` joined to the booking's category
+  (`readConsentOnFile`, `consentOnFile` in `src/lib/policyAcceptance.ts`). The
+  wizard then shows "You agreed to ... on an earlier booking. Nothing has
+  changed since." (`bw-consent-on-file`) in place of the checkbox. The server
+  never takes the browser's word for it: `appointments/create` re-reads the
+  record, and **every booking still gets its own consent row** - ticked now is
+  context `booking`, carried is `booking_on_file` (a CHECK value added at the
+  end of `schema.sql`). A new terms date, or a different service, asks again.
+- **A returning patient goes from Home to Pay in one tap.** Home's "Same day
+  and time" links `/book?...&again=<last slot>[&lang=<its language>]&go=pay`.
+  The wizard fills the date and hour from `sameAgainSlot`, and the language
+  while the clinic still offers it; when the patient is signed in, the
+  service's consent is on file, the booking is for themselves, the hour is
+  open and a language is set, it skips Step 2 and opens Step 3, the review
+  and pay screen. Anything unanswered stops on the step that asks it, never
+  guesses. Card, Pay, UPI: three taps. Step 3 says "Session for: You", and
+  Back opens Step 2 for a family booking or a note.
+  `e2e/dashboard-home-shortcuts.spec.ts` HS-008.
+- **A chosen time is held for ten minutes, and the hold is real.** Before this,
+  an unassigned request did not count against the roster, so two patients
+  could request the last free hour and the clinic found out at Assign &
+  Confirm. `readOpenSlotStarts` now reads unassigned `requested` bookings in
+  the window (`readHeldClaims`) and an hour is open only while free therapists
+  outnumber the requests waiting on it (`claimsAt`, `openHours.ts`). A real
+  request always counts; a wizard draft (`isReplaceableDraft`) counts for
+  `BOOKING_HOLD_MINUTES` (10) from its creation, then lets go. A patient's own
+  requests never block them: `create` and `reschedule` pass
+  `excludeClaimsOfPatientId`, and `open-hours` leaves out a signed-in
+  caller's own requests too (read only when a session cookie is sent, so the
+  anonymous answer costs no auth call) - after a reload the wizard no longer
+  knows its draft's id, and the patient's own held hour had vanished from
+  the picker (RETRY-001). The hold starts when the first tap on Step 3 makes the draft,
+  and from then Step 3 shows the countdown (`HoldCountdown`, `bookingHold.ts`,
+  `booking-hold`): "We're keeping this time for you for 9:05." No countdown
+  before the server holds anything. When it runs out the line says so;
+  paying still re-checks the hour on the server.
+
+- **The wizard speaks English or Hindi; legal text stays English (owner's
+  decision, Dec 2026).** A switch in the wizard's header ("हिन्दी में देखें" /
+  "View in English", `booking-locale-switch`) swaps the wizard's own words:
+  step headings, labels, buttons, the request notice, the hold countdown, the
+  summary and the confirmation. All of them live in `src/lib/bookingCopy.ts`,
+  English and Hindi side by side; English is exactly the words used before,
+  and `bookingCopy.test.ts` checks both sets are complete and that Hindi
+  blocks Continue exactly when English does. The choice is remembered on the
+  device (`useBookingLocale`, localStorage), English until switched, and the
+  wizard marks its content `lang="hi"`. Not translated: the telehealth consent
+  and the Terms (a lawyer-reviewed Hindi version first; the Hindi screen says
+  they are in English), service names the admin types, and server messages.
+  The Hindi is plain everyday wording, a **draft for a native speaker at the
+  clinic to read**; change it in `bookingCopy.ts` and nowhere else. The
+  session's own language is still the Language chip on Step 1.
+  `e2e/booking-wizard-clarity.spec.ts` BWC-006.

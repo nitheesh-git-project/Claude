@@ -11,6 +11,7 @@ import type { TeachingEvent } from "@/lib/exercisePlan";
 import type { ProfileKind } from "@/lib/outcomeMeasures";
 import type { ProtocolStep, SessionProtocol } from "@/lib/sessionProtocols";
 import { suggestedArea, publishBody, type DraftItem } from "@/lib/teachTool";
+import { forgetDraft } from "@/lib/textDrafts";
 
 export type TeachPlan = { id: string; version: number; items: { exerciseKey: string; dose: ExerciseDose }[] };
 
@@ -87,6 +88,7 @@ export default function TeachTool({
       }
       const r = await postPublish(publishBody(runId, draft));
       if (!r.ok) return setFailure(r.failure);
+      draft.forEach((d) => forgetDraft(`plan-note:${runId}:${d.exerciseKey}`));
       onPlan({ id: r.data.plan.id, version: r.data.plan.version, items: r.data.items.map((i) => ({ exerciseKey: i.exerciseKey, dose: i.dose })) });
       onPreview(null);
       setEditing(false);
@@ -124,6 +126,7 @@ export default function TeachTool({
           publishing={publishing}
           onPublish={(d) => void publish(d)}
           onCancel={plan ? () => setEditing(false) : null}
+          draftScope={`plan-note:${runId}`}
         />
         <div aria-live="polite" className="empty:hidden">
           {failureBox}

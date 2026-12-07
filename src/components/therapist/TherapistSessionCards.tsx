@@ -11,6 +11,7 @@ import ProgrammeIdChip from "@/components/dashboard/ProgrammeIdChip";
 import { formatSlotTime } from "@/lib/formatSlotTime";
 import { formatAddressBlock, mapsSearchUrl, visitAddressFromAppointment } from "@/lib/formatAddress";
 import { isNoteEditable, noteEditHoursLeft } from "@/lib/sessionNotes";
+import { carryForwardFrom, previousNoteFor } from "@/lib/noteCarryForward";
 import { summaryForDialog } from "@/lib/sessionSummary";
 import type { TherapistDashboardData } from "@/lib/therapistDashboardData";
 import RevealContactButton from "@/components/therapist/RevealContactButton";
@@ -86,6 +87,8 @@ function finishProps(d: TherapistDashboardData, a: TherapistDashboardData["appoi
     recommendationAwaitingClinic: d.patientsAwaitingClinic.has(a.patient_id),
     summary: summaryForDialog(d.summaryByAppointmentId.get(a.id), d.summariesLoadFailed, d.nowMs),
     homeExercisePrefill: d.homeExercisePrefillByPatientId.get(a.patient_id) ?? null,
+    carryForward: note ? null : carryForwardFrom(previousNoteFor(d.sessionNotes, a.patient_id, a.id)),
+    serverNowMs: d.nowMs,
   };
 }
 
@@ -123,12 +126,26 @@ export function renderTherapistNextUp(d: TherapistDashboardData) {
           <StartGuidedAssessmentLink patientId={a.patient_id} appointmentId={a.id} slotTime={a.slot_time} status={a.status} noShow={!!a.no_show} />
         )}
         {a.status === "confirmed" && started && <FinishSessionButton {...finishProps(d, a)} />}
-        <Link
-          href={`/therapist/dashboard/health-profile/${a.patient_id}`}
-          className="inline-flex min-h-[44px] items-center rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-900 hover:border-teal-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
-        >
-          Health Profile
-        </Link>
+        {/* First session with a patient nobody has onboarded: the way in is
+            the onboarding itself, done with them now, not a profile that
+            says it is locked. */}
+        {d.onboardingNeededIds.has(a.patient_id) && a.status !== "cancelled" ? (
+          <Link
+            href={`/therapist/dashboard/health-profile/${a.patient_id}?start=onboarding`}
+            data-testid="next-up-onboarding"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 text-sm font-semibold text-amber-900 hover:border-amber-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+          >
+            <i aria-hidden className="fa-solid fa-clipboard-question text-xs" />
+            Fill onboarding now
+          </Link>
+        ) : (
+          <Link
+            href={`/therapist/dashboard/health-profile/${a.patient_id}`}
+            className="inline-flex min-h-[44px] items-center rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-900 hover:border-teal-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+          >
+            Health Profile
+          </Link>
+        )}
       </div>
     </div>
   );
@@ -281,6 +298,9 @@ export function renderTherapistSessionCard(
                 recommendationNeedsApproval={carePlanRequiresApproval}
                 recommendationAwaitingClinic={patientsAwaitingClinic.has(a.patient_id)}
                 homeExercisePrefill={d.homeExercisePrefillByPatientId.get(a.patient_id) ?? null}
+                carryForward={
+                  noteByAppointmentId.has(a.id) ? null : carryForwardFrom(previousNoteFor(d.sessionNotes, a.patient_id, a.id))
+                }
                 summary={summaryForDialog(
                   d.summaryByAppointmentId.get(a.id),
                   d.summariesLoadFailed,

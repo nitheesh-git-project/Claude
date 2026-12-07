@@ -39,8 +39,13 @@ import { CARDIO_DO_NOT_EXERCISE_SYMPTOMS } from "@/lib/cardioSafety";
  *  Version 4 (simplification phase 3): only safety is ticked - everything
  *  else on a step is a tip (`SetupItem.tip`), the two ceremony items ("asked
  *  before any exercise", "the results look right") are gone - and Home
- *  exercises come after the summary, as the last step. */
-export const SESSION_PROTOCOLS_VERSION = 4;
+ *  exercises come after the summary, as the last step.
+ *  Version 5 (flow review): the orthopaedic check follows the area that
+ *  hurts. A neck was run on the knee protocol ("how bad is the pain in your
+ *  knee", 20 questions about legs); each area now has its own protocol, the
+ *  joint-or-back one lost its leg and knee questionnaires, and the pain
+ *  step names the area. */
+export const SESSION_PROTOCOLS_VERSION = 5;
 
 export const CLINICAL_REVIEW_MARK = "to be verified by a senior physiotherapist" as const;
 
@@ -177,6 +182,10 @@ export type SessionProtocol = {
   /** The step whose saved vitals the heart and lung pre-exercise check is
    *  worked out from; only on the cardiopulmonary protocol. */
   preExerciseVitalsStepId?: string;
+  /** Orthopaedic only: the body area this protocol is for, and the Pain Map
+   *  regions that choose it (protocolForPatient). The pain step starts on
+   *  the first region when nothing else names one. */
+  regions?: readonly string[];
   steps: readonly ProtocolStep[];
   review: typeof CLINICAL_REVIEW_MARK;
 };
@@ -344,6 +353,7 @@ const ORTHO_KNEE: SessionProtocol = {
   profileKind: "ortho",
   title: "Knee pain: video assessment",
   patientTitle: "Your knee check",
+  regions: ["knee", "quads", "hamstrings"],
   stopAtOnce: [...GENERAL_STOP_AT_ONCE, "New sharp knee pain"],
   review: R,
   steps: [
@@ -471,11 +481,318 @@ const ORTHO_KNEE: SessionProtocol = {
   ],
 };
 
+// --- The orthopaedic protocols by area (version 5) -------------------------------
+//
+// One per area, chosen from where it hurts (protocolForPatient): a step that
+// does not belong to the area is not asked at all. The licensed area scales
+// (neck, back, arm) cannot sit in a protocol (protocolProblems), so those
+// areas have no questionnaire step here - they are recorded from the Health
+// Profile when the clinic has switched them on, never replaced by a leg one.
+
+function painStep(area: string | null): ProtocolStep {
+  return {
+    id: "pain",
+    title: "Pain score",
+    short: "Pain",
+    script: area ? `From 0 to 10, how bad is the pain in your ${area} right now?` : "From 0 to 10, how bad is the pain right now?",
+    patientLine: area ? `How is your ${area} right now? Say a number from 0 to 10.` : "How is the pain right now? Say a number from 0 to 10.",
+    patientPicture: "scale_0_10",
+    setup: [],
+    tool: "scale_0_10",
+    measures: [],
+    layer: "pain_map",
+    needsHelper: false,
+    exertion: false,
+    skippable: true,
+    review: R,
+  };
+}
+
+function rangeStep(input: {
+  title: string;
+  short: string;
+  script: string;
+  patientLine: string;
+  picture: PatientPicture;
+  inView: string;
+  movements: readonly string[];
+}): ProtocolStep {
+  return {
+    id: "range",
+    title: input.title,
+    short: input.short,
+    script: input.script,
+    patientLine: input.patientLine,
+    patientPicture: input.picture,
+    setup: [
+      { id: "joint_in_view", label: input.inView, tip: true },
+      { id: "device_steady", label: "The phone or laptop is steady", tip: true },
+    ],
+    tool: "angle",
+    measures: [
+      {
+        measureKey: "joint_range",
+        variants: input.movements.flatMap((m) => [`${m}_active`, `${m}_passive`]),
+      },
+    ],
+    needsHelper: false,
+    exertion: false,
+    skippable: true,
+    review: R,
+  };
+}
+
+/** The 20 everyday leg tasks (the leg scale), for the hip and ankle. */
+function legTasksStep(): ProtocolStep {
+  return {
+    id: "function",
+    title: "Everyday tasks",
+    short: "Everyday",
+    script: "I will read out some everyday tasks. Tell me how hard each one is today, from 0 for not possible to 4 for easy.",
+    patientLine: "Tell us how hard each task is: 0 is unable, 4 is no difficulty.",
+    patientPicture: "scale_0_4",
+    setup: [CAN_HEAR],
+    tool: "score_sheet",
+    measures: [{ measureKey: "lefs" }],
+    needsHelper: false,
+    exertion: false,
+    skippable: true,
+    review: R,
+  };
+}
+
+function chairStandStep(): ProtocolStep {
+  return {
+    id: "chair_stand",
+    title: "Sit to stand for 30 seconds",
+    short: "Sit to stand",
+    script: "Cross your arms on your chest. When I say go, stand up and sit down as many times as you can.",
+    patientLine: "Arms crossed. Stand up and sit down as many times as you can.",
+    patientPicture: "chair_stand",
+    setup: [
+      { id: "chair_against_wall", label: "A sturdy chair without arms is against a wall, feet flat" },
+      { id: "arms_crossed", label: "Arms crossed on the chest", tip: true },
+      HELPER,
+    ],
+    tool: "counter_30s",
+    measures: [{ measureKey: "chair_stand_30s" }],
+    needsHelper: true,
+    exertion: true,
+    skippable: true,
+    clock: { kind: "countdown", seconds: 30 },
+    review: R,
+  };
+}
+
+function walkStep(): ProtocolStep {
+  return {
+    id: "walk",
+    title: "Walking speed",
+    short: "Walking",
+    script: "Walk at your normal pace until I say stop.",
+    patientLine: "Walk at your normal pace until we say stop.",
+    patientPicture: "walking",
+    setup: [
+      { id: "path_marked", label: "A 14-metre path is marked out", tip: true },
+      HELPER,
+      { id: "usual_shoes_aid", label: "Usual shoes and walking aid", tip: true },
+    ],
+    tool: "timed_trials",
+    measures: [{ measureKey: "ten_metre_walk" }],
+    needsHelper: true,
+    exertion: true,
+    skippable: true,
+    clock: { kind: "count_up" },
+    review: R,
+  };
+}
+
+const ORTHO_NECK: SessionProtocol = {
+  key: "ortho_neck",
+  version: SESSION_PROTOCOLS_VERSION,
+  profileKind: "ortho",
+  title: "Neck pain: video assessment",
+  patientTitle: "Your neck check",
+  regions: ["neck"],
+  stopAtOnce: [...GENERAL_STOP_AT_ONCE, "Pins and needles or weakness in the arms", "A sudden bad headache"],
+  review: R,
+  steps: [
+    safetyStep({
+      redFlags: [
+        CHEST_AND_BREATH,
+        UNWELL,
+        { id: "arm_numb_weak", question: "Any new numbness, pins and needles or weakness in the arms or hands?" },
+        { id: "dizzy_headache", question: "Dizziness, blackouts or a sudden bad headache when you move your neck?" },
+        NEW_FALL,
+      ],
+      setup: [CLEAR_SPACE],
+    }),
+    painStep("neck"),
+    rangeStep({
+      title: "Turning the neck",
+      short: "Turning",
+      script: "Sit tall and look straight at the camera. Turn your head slowly to one side as far as is comfortable, then the other.",
+      patientLine: "Turn your head slowly to each side. Stop if it hurts.",
+      picture: "sitting",
+      inView: "Head and shoulders in view from the front",
+      movements: ["neck_rotation"],
+    }),
+    summaryStep(),
+    teachStep({ helperRequired: false }),
+  ],
+};
+
+const ORTHO_BACK: SessionProtocol = {
+  key: "ortho_back",
+  version: SESSION_PROTOCOLS_VERSION,
+  profileKind: "ortho",
+  title: "Back pain: video assessment",
+  patientTitle: "Your back check",
+  regions: ["lower_back", "upper_back", "glutes", "abs_core"],
+  stopAtOnce: [...GENERAL_STOP_AT_ONCE, "Numbness between the legs", "New leg weakness"],
+  review: R,
+  steps: [
+    safetyStep({
+      redFlags: [
+        CHEST_AND_BREATH,
+        UNWELL,
+        { id: "bladder_bowel_saddle", question: "Any change in bladder or bowel control, or numbness between the legs?" },
+        { id: "leg_numb_weak", question: "Any new numbness, pins and needles or weakness in the legs?" },
+        NEW_FALL,
+      ],
+      setup: [CLEAR_SPACE],
+    }),
+    painStep("back"),
+    chairStandStep(),
+    summaryStep(),
+    teachStep({ helperRequired: false }),
+  ],
+};
+
+const ORTHO_ARM: SessionProtocol = {
+  key: "ortho_arm",
+  version: SESSION_PROTOCOLS_VERSION,
+  profileKind: "ortho",
+  title: "Shoulder or arm: video assessment",
+  patientTitle: "Your arm check",
+  regions: ["shoulder", "biceps", "triceps", "elbow", "wrist_hand"],
+  stopAtOnce: [...GENERAL_STOP_AT_ONCE, "New numbness in the hand"],
+  review: R,
+  steps: [
+    safetyStep({
+      redFlags: [
+        CHEST_AND_BREATH,
+        UNWELL,
+        { id: "joint_hot_swollen", question: "Has the joint suddenly swollen, or gone red or hot?" },
+        { id: "arm_numb_weak", question: "Any new numbness, pins and needles or weakness in the arm or hand?" },
+        NEW_FALL,
+      ],
+      setup: [CLEAR_SPACE],
+    }),
+    painStep("arm"),
+    rangeStep({
+      title: "How far the arm moves",
+      short: "How far",
+      script: "Lift your arm slowly as far as is comfortable, and hold it there.",
+      patientLine: "Lift your arm as far as is comfortable. Hold it there.",
+      picture: "standing",
+      inView: "The whole arm is in view from the side",
+      movements: [
+        "shoulder_flexion",
+        "shoulder_abduction",
+        "shoulder_external_rotation",
+        "shoulder_internal_rotation",
+        "elbow_flexion",
+        "wrist_flexion",
+        "wrist_extension",
+      ],
+    }),
+    summaryStep(),
+    teachStep({ helperRequired: false }),
+  ],
+};
+
+const ORTHO_HIP: SessionProtocol = {
+  key: "ortho_hip",
+  version: SESSION_PROTOCOLS_VERSION,
+  profileKind: "ortho",
+  title: "Hip pain: video assessment",
+  patientTitle: "Your hip check",
+  regions: ["hip"],
+  stopAtOnce: [...GENERAL_STOP_AT_ONCE, "New sharp hip pain"],
+  review: R,
+  steps: [
+    safetyStep({
+      redFlags: [
+        CHEST_AND_BREATH,
+        UNWELL,
+        { id: "joint_hot_swollen", question: "Has the hip suddenly swollen, or gone red or hot?" },
+        { id: "leg_numb_weak", question: "Any new numbness, pins and needles or weakness in the leg?" },
+        NEW_FALL,
+      ],
+      setup: [CLEAR_SPACE],
+    }),
+    painStep("hip"),
+    rangeStep({
+      title: "How far the hip moves",
+      short: "How far",
+      script: "Lie on your back. Bring your knee up towards your chest as far as is comfortable, and hold.",
+      patientLine: "Bring your knee towards your chest. Hold it there.",
+      picture: "lying",
+      inView: "The whole leg is in view from the side",
+      movements: ["hip_flexion", "hip_abduction", "hip_internal_rotation", "hip_external_rotation"],
+    }),
+    legTasksStep(),
+    chairStandStep(),
+    walkStep(),
+    summaryStep(),
+    teachStep({ helperRequired: false }),
+  ],
+};
+
+const ORTHO_ANKLE: SessionProtocol = {
+  key: "ortho_ankle",
+  version: SESSION_PROTOCOLS_VERSION,
+  profileKind: "ortho",
+  title: "Ankle or foot: video assessment",
+  patientTitle: "Your ankle check",
+  regions: ["ankle_foot", "calves"],
+  stopAtOnce: [...GENERAL_STOP_AT_ONCE, "New sharp ankle pain"],
+  review: R,
+  steps: [
+    safetyStep({
+      redFlags: [
+        CHEST_AND_BREATH,
+        UNWELL,
+        { id: "calf_hot_swollen", question: "Is the calf or ankle suddenly swollen, red, hot or tender?" },
+        { id: "leg_numb_weak", question: "Any new numbness, pins and needles or weakness in the foot?" },
+        NEW_FALL,
+      ],
+      setup: [CLEAR_SPACE],
+    }),
+    painStep("ankle"),
+    rangeStep({
+      title: "How far the ankle moves",
+      short: "How far",
+      script: "Sit with your leg out straight. Pull your foot up towards you, then point it away.",
+      patientLine: "Pull your foot up towards you, then point it away.",
+      picture: "sitting",
+      inView: "The foot and lower leg are in view from the side",
+      movements: ["ankle_dorsiflexion", "ankle_plantarflexion"],
+    }),
+    legTasksStep(),
+    walkStep(),
+    summaryStep(),
+    teachStep({ helperRequired: false }),
+  ],
+};
+
+/** Anywhere else, or nothing recorded yet: no area's questions are assumed. */
 const ORTHO_GENERAL: SessionProtocol = {
   key: "ortho_general",
   version: SESSION_PROTOCOLS_VERSION,
   profileKind: "ortho",
-  title: "Joint or back pain: video assessment",
+  title: "Joint pain: video assessment",
   patientTitle: "Your movement check",
   stopAtOnce: GENERAL_STOP_AT_ONCE,
   review: R,
@@ -490,22 +807,7 @@ const ORTHO_GENERAL: SessionProtocol = {
       ],
       setup: [CLEAR_SPACE],
     }),
-    {
-      id: "pain",
-      title: "Pain score",
-      short: "Pain",
-      script: "From 0 to 10, how bad is the pain right now?",
-      patientLine: "How is the pain right now? Say a number from 0 to 10.",
-      patientPicture: "scale_0_10",
-      setup: [],
-      tool: "scale_0_10",
-      measures: [],
-      layer: "pain_map",
-      needsHelper: false,
-      exertion: false,
-      skippable: true,
-      review: R,
-    },
+    painStep(null),
     {
       id: "range",
       title: "How far it moves",
@@ -519,21 +821,6 @@ const ORTHO_GENERAL: SessionProtocol = {
       ],
       tool: "angle",
       measures: [{ measureKey: "joint_range" }],
-      needsHelper: false,
-      exertion: false,
-      skippable: true,
-      review: R,
-    },
-    {
-      id: "function",
-      title: "Everyday tasks",
-      short: "Everyday",
-      script: "I will read out some everyday tasks. Tell me how hard each one is today.",
-      patientLine: "Tell us how hard each everyday task is today.",
-      patientPicture: "talking",
-      setup: [CAN_HEAR],
-      tool: "score_sheet",
-      measures: [{ measureKey: "lefs" }, { measureKey: "koos12" }],
       needsHelper: false,
       exertion: false,
       skippable: true,
@@ -978,6 +1265,11 @@ const CARDIOPULMONARY: SessionProtocol = {
 /** Ordered: the first protocol for a profile kind is its default. */
 export const SESSION_PROTOCOLS: readonly SessionProtocol[] = [
   ORTHO_KNEE,
+  ORTHO_NECK,
+  ORTHO_BACK,
+  ORTHO_ARM,
+  ORTHO_HIP,
+  ORTHO_ANKLE,
   ORTHO_GENERAL,
   NEURO,
   NEURO_PARKINSONS,
@@ -1038,9 +1330,70 @@ export function protocolsForProfileKind(kind: ProfileKind): SessionProtocol[] {
   return SESSION_PROTOCOLS.filter((p) => p.profileKind === kind);
 }
 
-/** The protocol a run starts on when the therapist does not pick one. */
-export function defaultProtocolFor(kind: ProfileKind): SessionProtocol | null {
+/** The protocol a run starts on when the therapist does not pick one. For
+ *  an orthopaedic patient that is the area that hurts (protocolForPatient);
+ *  with nothing to go on, the general joint check - never the knee's. */
+export function defaultProtocolFor(kind: ProfileKind, hints: PatientAreaHints = {}): SessionProtocol | null {
+  if (kind === "ortho") return protocolForPatient(hints) ?? sessionProtocol("ortho_general");
   return protocolsForProfileKind(kind)[0] ?? null;
+}
+
+/** Where it hurts, from what the record already says, newest evidence first. */
+export type PatientAreaHints = {
+  /** The latest Pain Map exam's region. */
+  examRegion?: string | null;
+  /** The intake's painful areas, worst first is not assumed. */
+  intakeAreas?: readonly { region: string; pain: number }[];
+  /** The intake's own words for where it hurts ("Right knee"). */
+  painLocation?: string | null;
+  /** The booking's own words ("Neck pain after a fall"). */
+  concern?: string | null;
+};
+
+/** Words in a booking's concern that name an area, for when nothing else does. */
+const CONCERN_WORDS: readonly [RegExp, string][] = [
+  [/\b(neck|cervical|whiplash)\b/i, "neck"],
+  [/\b(back|backache|spine|spinal|lumbar|sciatica|disc)\b/i, "lower_back"],
+  [/\b(shoulder|frozen shoulder|rotator cuff)\b/i, "shoulder"],
+  [/\b(elbow|tennis elbow|golfer'?s elbow)\b/i, "elbow"],
+  [/\b(wrist|hand|hands|finger|fingers|carpal)\b/i, "wrist_hand"],
+  [/\b(hip|hips)\b/i, "hip"],
+  [/\b(knee|knees|acl|meniscus|patella)\b/i, "knee"],
+  [/\b(ankle|ankles|foot|feet|heel|plantar|achilles)\b/i, "ankle_foot"],
+];
+
+/** The Pain Map region the record points at, or null: the latest exam, the
+ *  worst intake area, the intake's words, then the booking's. */
+export function patientRegion(hints: PatientAreaHints): string | null {
+  if (hints.examRegion) return hints.examRegion;
+  const worst = [...(hints.intakeAreas ?? [])].sort((a, b) => b.pain - a.pain)[0];
+  if (worst) return worst.region;
+  for (const words of [hints.painLocation, hints.concern]) {
+    if (!words) continue;
+    for (const [pattern, region] of CONCERN_WORDS) if (pattern.test(words)) return region;
+  }
+  return null;
+}
+
+/** The orthopaedic protocol for the area that hurts, or null when the record
+ *  names no area a protocol is for. */
+export function protocolForPatient(hints: PatientAreaHints): SessionProtocol | null {
+  const region = patientRegion(hints);
+  if (!region) return null;
+  return SESSION_PROTOCOLS.find((p) => p.profileKind === "ortho" && p.regions?.includes(region)) ?? null;
+}
+
+/** The choices offered, the patient's own first, so "Change" is the
+ *  exception rather than the first thing a therapist has to do. */
+export function protocolChoicesFor(kind: ProfileKind, hints: PatientAreaHints = {}): SessionProtocol[] {
+  const all = protocolsForProfileKind(kind);
+  const first = defaultProtocolFor(kind, hints);
+  return first ? [first, ...all.filter((p) => p.key !== first.key)] : all;
+}
+
+/** The region the pain step opens on when no exam or intake names one. */
+export function protocolFallbackRegion(protocol: SessionProtocol): string | null {
+  return protocol.regions?.[0] ?? null;
 }
 
 export function protocolStep(protocol: SessionProtocol, stepId: string): ProtocolStep | null {

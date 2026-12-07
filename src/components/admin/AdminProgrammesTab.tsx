@@ -831,7 +831,7 @@ function ProgrammeDrawer({
                         ? "Why is the clinic refunding it? Every unused session goes back and booked ones are cancelled."
                         : "Why is the clinic withdrawing it?"}
                   </label>
-                  <textarea
+                  <textarea data-draft={`admin-programme:${row.key}:${mode}`}
                     id={reasonId}
                     rows={2}
                     value={reason}

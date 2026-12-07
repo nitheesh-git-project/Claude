@@ -48,7 +48,7 @@ import {
 } from "@/lib/cockpit";
 import type { ProfileKind } from "@/lib/outcomeMeasures";
 import type { MeasurementPoint, MeasureSeries } from "@/lib/outcomeSeries";
-import { STOP_REASONS, sessionProtocol } from "@/lib/sessionProtocols";
+import { STOP_REASONS, protocolFallbackRegion, sessionProtocol } from "@/lib/sessionProtocols";
 import type { ContraFlag } from "@/lib/exerciseLibrary";
 import type { AreaPainEntry } from "@/lib/conditionIntake";
 import { measurementProvesMilestone, type CareMilestone } from "@/lib/careGoals";
@@ -811,7 +811,7 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
                     onRecord: recordLayer,
                     onQuick: onQuickPain,
                     intakeAreas: props.intakeAreas ?? [],
-                    fallbackRegion: protocol.key === "ortho_knee" ? "knee" : null,
+                    fallbackRegion: protocolFallbackRegion(protocol),
                   }}
                   teach={{
                     runId: run.id,

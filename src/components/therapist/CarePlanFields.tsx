@@ -65,6 +65,7 @@ export default function CarePlanFields({
   onChange,
   needsApproval = true,
   awaitingClinic = false,
+  draftKey,
 }: {
   options: RecommendableOption[];
   /** The session's own condition, picked first. Any condition can still be
@@ -78,6 +79,9 @@ export default function CarePlanFields({
   /** This patient already has a recommendation sitting in the clinic's
    *  queue; writing another replaces it, and they should know that. */
   awaitingClinic?: boolean;
+  /** When given, the two text boxes keep what is typed on this device
+   *  (src/lib/textDrafts.ts) under `<draftKey>:rationale` / `:instructions`. */
+  draftKey?: string;
 }) {
   const [open, setOpen] = useState(value !== null);
   // Kept as text so the field can be cleared while typing; the draft holds
@@ -340,6 +344,7 @@ export default function CarePlanFields({
           The patient reads this. Write it to them, not about them.
         </p>
         <textarea
+          data-draft={draftKey ? `${draftKey}:rationale` : undefined}
           value={value?.clinicalRationale ?? ""}
           maxLength={MAX_RATIONALE}
           rows={3}
@@ -354,6 +359,7 @@ export default function CarePlanFields({
           Anything they should do or know
         </span>
         <textarea
+          data-draft={draftKey ? `${draftKey}:instructions` : undefined}
           value={value?.instructions ?? ""}
           maxLength={MAX_INSTRUCTIONS}
           rows={2}

@@ -121,7 +121,11 @@ export default function PatientBookingHub({
           {/* The public cards themselves (/conditions), so a tap on one opens
               the same detail pop-up a visitor gets, with booking one button
               away; the patient's dashboard had the cards without it. */}
-          <ProgramCards programs={categories.map((c) => ({ ...c, points: c.points ?? null }))} columns="three" />
+          {/* Compact, as on the home page: photo, name, two lines, time and
+              price, Book. At phone width the full card (chips and four ticks)
+              was ~800px each, and the list of services ran past 20,000px;
+              everything it dropped is one tap away in the details pop-up. */}
+          <ProgramCards programs={categories.map((c) => ({ ...c, points: c.points ?? null }))} columns="three" compact />
         </Group>
       )}
 

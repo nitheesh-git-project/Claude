@@ -1434,8 +1434,24 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
   1. **One ordered protocol per profile kind, checked at load.**
      `src/lib/sessionProtocols.ts`: `ortho_knee` (the approved cockpit's
      Safety, Pain, Everyday tasks, Knee bend, Straightening the knee, Sit to
-     stand for 30 seconds, Walking speed, Home exercises, Summary - the
-     orthopaedic default) and `ortho_general`,
+     stand for 30 seconds, Walking speed, Summary, Home exercises),
+     **one orthopaedic protocol per area since version 5** - `ortho_neck`,
+     `ortho_back`, `ortho_arm`, `ortho_hip`, `ortho_ankle` - and
+     `ortho_general` for anywhere else. **The area that hurts chooses it**
+     (`protocolForPatient`, `loadPatientAreaHints`): the latest Pain Map
+     exam's region, else the worst intake area, else the intake's own words
+     (`pain_location`), else the booking's concern; nothing to go on is the
+     general check, **never the knee's** (a neck was run on the knee protocol:
+     "how bad is the pain in your knee", then twenty leg questions). The
+     start panel lists the patient's own first; Change offers the rest. Each
+     area asks only what belongs to it: the leg questionnaire (LEFS) only for
+     knee, hip and ankle; the licensed area scales (NDI, Oswestry, QuickDASH)
+     cannot sit in a protocol, so neck, back and arm have no questionnaire
+     step and are recorded from the Health Profile when switched on. The pain
+     step names the area and opens on its region (`protocolFallbackRegion`);
+     the patient's Get-ready list is the area's own (`prepListFor`). A score
+     sheet names every item (`itemLabels`), never "Item 3"; one without names
+     on file says "Question 3 of 14". Then
      `neuro`, `neuro_parkinsons`, `pediatrics`, `geriatric`,
      `cardiopulmonary`. Each step has a title, a tab label, a script of at most
      two short sentences, one patient line, a picture from a fixed set, a
@@ -1653,7 +1669,20 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
      added, *What we did today* from the draft - and never over their own text
      (`fillEmptyOnly`), saved by one **Save and close session** (the note, then
      the summary, then the session closed, in that order; a refusal part-way
-     says what was kept). The overall *Where things stand* is optional and
+     says what was kept). **The wrap-up offers the recommendation** (the
+     programmes the clinic allows, from `loadFinishContext().recommend`), as
+     Done on a card does - it was passed an empty list and the section never
+     showed. **A note is never lost to the network**: every keystroke is kept
+     on the device (`noteDraftKey`, restored on reopen when newer than the
+     saved note and different from it, cleared once the save lands or on
+     Discard); a dropped connection is a sentence, never the error page; a
+     retry of a save that already landed is answered as done - the note route
+     and the summary route compare the words before the version
+     (`sameNoteContent`), the note route answers with its new `version` for
+     the next save, and complete-session answers a session already finished
+     the same way as done (`alreadyCompleted`) - for Done only: a second
+     no-show is still refused (400), it is recorded once. The Pain Map the pain step
+     just recorded is one line in the wrap-up, not the map again. The overall *Where things stand* is optional and
      folded under it (`CareStatusControls summaryOnly`, the draft its starting
      point). **The wrap-up survives a refresh:** ending a run puts
      `?wrapup=<runId>` in the address without a reload, and the page draws the
@@ -1718,10 +1747,18 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
      The patient screen is **optional**: the Start panel (T6) shows who, the
      assessment chosen for the condition (with *Change* when the condition has
      more than one), *Before you start* as one line that opens, and one
-     **Start guided check** button; *Patient screen (optional)* - the short
-     link and the words to read aloud (`shareScreenScript`) - is folded under
-     it. **One link everywhere** (T7): the start panel, the cockpit's preview
-     and the patient's bar all give `/screen` (`companionShortLink`).
+     **Start guided check** button; *Send <name> the screen link (optional)*
+     is folded under it. **Sending it is one tap** (`SendScreenLink`, the
+     same on the start panel and beside the cockpit's preview): the device's
+     share sheet where there is one, *Send on WhatsApp* with the message
+     already written (`whatsAppShareHref`; the therapist picks the chat, no
+     number is read), or *Copy message* to paste into the call's chat. The
+     message (`shareScreenMessage`) is the link and nothing about the
+     patient's health. The words to read aloud (`shareScreenScript`) stay
+     beside it, and the panel says a patient who joined from the MoveRestore
+     page already has the green bar - nothing to send. **One link
+     everywhere** (T7): the start panel, the cockpit's preview and the
+     patient's bar all give `/screen` (`companionShortLink`).
   11. **Answer scales are pictures (P5).** `PATIENT_PICTURES` holds two fixed
      scales besides the positions: `scale_0_10` on every step that asks for a
      number from 0 to 10 (pain, breathlessness) and `scale_0_4` on the knee's
@@ -2003,6 +2040,19 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
   backdrop, the cross and Cancel ask before discarding anything that differs
   from how the dialog opened, and a refusal is the `data-form-error` banner
   with the first missing field revealed (`revealField`).
+- **A follow-up note starts from the last one, and can be spoken.**
+  (Owner-approved UX change, Dec 2026.) A new note whose patient has an
+  earlier note offers one button, **Start from last session's note**
+  (`src/lib/noteCarryForward.ts`, tested): last time's plan becomes today's
+  "treated" ("As planned: ..."), techniques and home exercise carry over.
+  **Never copied:** the response (today's observation - a copied "Improved"
+  would record something nobody saw), the plan for next time and the free
+  text. Blank boxes only (`fillEmptyOnly`), so it never overwrites typing.
+  Every text box has a **Speak** button (`DictateButton.tsx`) on the
+  browser's own speech recognition - free, no audio kept by the app, not
+  drawn where the browser has none; the words land in the box as text
+  (`src/lib/dictation.ts`) to read and correct before saving.
+  `e2e/finish-session.spec.ts` FS-007.
 - **What the patient reads about a session is the summary, never the note.**
   The same dialog (Done, or the card's note button) carries a second band,
   teal with an eye and labelled **Shared with the patient**: *What we did

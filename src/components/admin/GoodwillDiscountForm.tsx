@@ -161,7 +161,7 @@ export default function GoodwillDiscountForm({
       >
         Why?
       </label>
-      <textarea
+      <textarea data-draft={`admin-goodwill:${appointmentId}`}
         id={`goodwill-reason-${appointmentId}`}
         rows={2}
         value={reason}

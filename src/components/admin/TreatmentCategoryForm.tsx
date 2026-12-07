@@ -9,6 +9,7 @@ import {
   normaliseConditionCode,
   suggestConditionCode,
 } from "@/lib/programmeId";
+import { forgetDraft } from "@/lib/textDrafts";
 
 type Category = {
   id: string;
@@ -165,6 +166,8 @@ export default function TreatmentCategoryForm({
       setDisplayOrder(newOrderDefault);
       setShortCode("");
     }
+    forgetDraft(`admin-category:${category?.id ?? draftId}:description`);
+    forgetDraft(`admin-category:${category?.id ?? draftId}:points`);
     onCancel?.();
     router.refresh();
   }
@@ -188,7 +191,7 @@ export default function TreatmentCategoryForm({
         <span className="block font-semibold mb-1">
           Description <span className="font-normal text-slate-500">(optional)</span>
         </span>
-        <textarea
+        <textarea data-draft={`admin-category:${category?.id ?? draftId}:description`}
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           rows={2}
@@ -219,7 +222,7 @@ export default function TreatmentCategoryForm({
           Tick Points{" "}
           <span className="font-normal text-slate-500">(one per line)</span>
         </span>
-        <textarea
+        <textarea data-draft={`admin-category:${category?.id ?? draftId}:points`}
           value={pointsText}
           onChange={(e) => setPointsText(e.target.value)}
           rows={4}

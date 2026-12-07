@@ -30,6 +30,7 @@ import {
   setMilestone,
   type PedsFormState,
 } from "@/lib/pedsExamForm";
+import { forgetDraft } from "@/lib/textDrafts";
 
 const SEGMENTS: {
   value: PedsFormState["milestones"][keyof PedsFormState["milestones"]]["status"];
@@ -143,6 +144,7 @@ export default function PedsExamDialog({
       show(
         `Paediatric examination saved${patientName ? ` for ${patientName}` : ""}`,
       );
+      forgetDraft(`peds-exam:${patientId}:notes`);
       onSaved?.();
       onClose();
       router.refresh();
@@ -451,7 +453,7 @@ export default function PedsExamDialog({
                 tolerated it. The family can read these on the Health Profile;
                 anything for colleagues only belongs in the session note.
               </p>
-              <textarea
+              <textarea data-draft={`peds-exam:${patientId}:notes`}
                 id={`${idBase}-notes`}
                 rows={5}
                 maxLength={PEDS_NOTES_MAX}

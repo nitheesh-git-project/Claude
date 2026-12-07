@@ -3,7 +3,7 @@ import {
   type HomeVisitTimeRequest,
   type HomeVisitTimeRequestRow,
 } from "@/lib/homeVisitTimeRequest";
-import { pickHomeProgramme, pickSameAgain } from "@/lib/patientHomeCards";
+import { hasBeenSeen, pickHomeProgramme, pickSameAgain } from "@/lib/patientHomeCards";
 import { startEarly } from "@/lib/startEarly";
 import "server-only";
 import { readProgrammeCodes, tagsForPurchases } from "@/lib/programmeTagsServer";
@@ -306,7 +306,7 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
       supabase
         .from("appointments")
         .select(
-          "id, slot_time, timezone, concern, status, payment_status, amount_paid_paise, paid_at, razorpay_payment_id, category_id, duration_minutes, therapist_id, patient_rating, patient_feedback, refund_status, package_purchase_id, no_show, therapist_payout_paid_at, created_at"
+          "id, slot_time, timezone, concern, status, payment_status, amount_paid_paise, paid_at, razorpay_payment_id, category_id, duration_minutes, therapist_id, patient_rating, patient_feedback, refund_status, package_purchase_id, no_show, therapist_payout_paid_at, created_at, preferred_language"
         )
         .eq("patient_id", user.id)
         .order("created_at", { ascending: false })
@@ -1339,6 +1339,7 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
   const homeSameAgain = needFeed || screen === "chat"
     ? pickSameAgain(appointments ?? [], activeCategoryMap, therapistMap as Map<string, string>)
     : null;
+  const homeSeenBefore = hasBeenSeen(appointments ?? []);
   const homeProgramme = needFeed
     ? pickHomeProgramme(
         ownedPackagesForDisplay,
@@ -1417,6 +1418,7 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
     nextSession,
     joinSession,
     homeSameAgain,
+    homeSeenBefore,
     homeProgramme,
     bookingHistory,
     patientFeed,
