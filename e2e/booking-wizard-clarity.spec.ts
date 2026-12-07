@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, request } from "@playwright/test";
 import {
   adminClient,
   BASE,
@@ -144,6 +144,49 @@ test.describe("the wizard in Hindi", () => {
     await page.getByTestId("booking-locale-switch").click();
     await expect(page.getByRole("heading", { level: 1, name: "Book a video physiotherapy session" })).toBeVisible();
     await expect(page.getByRole("button", { name: /Continue to your details/ })).toBeVisible();
+  });
+
+  test("BWC-007 Hindi is offered only in India, and only while the admin switch is on", async ({ page, context }) => {
+    test.setTimeout(150_000);
+    const adminCtx = await request.newContext({
+      baseURL: BASE,
+      extraHTTPHeaders: { Cookie: await cookieHeaderFor(QA_EMAILS.admin) },
+    });
+    const save = (value: unknown) =>
+      adminCtx.post("/api/admin/update-setting", { data: { key: "booking_hindi_enabled", value } });
+    const englishHeading = page.getByRole("heading", { level: 1, name: "Book a video physiotherapy session" });
+    try {
+      // A non-boolean is refused; the switch is an on/off.
+      expect((await save("yes")).status()).toBe(400);
+      expect((await save(true)).ok()).toBe(true);
+
+      // A visitor abroad never sees the switch, and a Hindi choice this
+      // device remembered from India reads English there.
+      await context.addCookies([{ name: "mr_geo", value: "US", url: BASE }]);
+      await page.addInitScript(() => window.localStorage.setItem("mr.booking.locale", "hi"));
+      await page.goto(`${BASE}/book`);
+      await settleNetwork(page);
+      await expect(englishHeading).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByTestId("booking-locale-switch")).toHaveCount(0);
+
+      // The same device in India gets its Hindi back.
+      await context.clearCookies({ name: "mr_geo" });
+      await context.addCookies([{ name: "mr_geo", value: "IN", url: BASE }]);
+      await page.goto(`${BASE}/book`);
+      await settleNetwork(page);
+      await expect(page.getByRole("heading", { level: 1, name: "वीडियो फ़िज़ियोथेरेपी सेशन बुक करें" })).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByTestId("booking-locale-switch")).toBeVisible();
+
+      // The clinic turns Hindi off: nobody is offered it, not even in India.
+      expect((await save(false)).ok()).toBe(true);
+      await page.goto(`${BASE}/book`);
+      await settleNetwork(page);
+      await expect(englishHeading).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByTestId("booking-locale-switch")).toHaveCount(0);
+    } finally {
+      await save(true);
+      await adminCtx.dispose();
+    }
   });
 });
 

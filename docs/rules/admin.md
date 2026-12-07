@@ -933,7 +933,8 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   control reads "Session Completed" instead, admin's own included, since a
   session an hour past its start reads the same way on every screen it
   appears on - idle timeout,
-  booking languages, the online booking lead time and cancellation refund
+  booking languages, whether the booking steps offer Hindi (to visitors in
+  India only, `booking_hindi_enabled`), the online booking lead time and cancellation refund
   window, the package-wide settings - default
   validity, therapist-lock switch, bulk-scheduler limit, expiry reminder
   window - the three recommendation settings on Settings → Programmes &

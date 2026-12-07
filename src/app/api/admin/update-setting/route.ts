@@ -42,6 +42,8 @@ const ALLOWED_COLUMNS = new Set([
   "first_session_offer_type",
   "first_session_offer_value",
   "promo_codes_enabled",
+  // Whether the booking wizard offers its Hindi switch to visitors in India.
+  "booking_hindi_enabled",
   // How long a trusted patient's balance may sit before the clinic calls it
   // worth chasing. Its control lives on Money -> Owed by Patients rather than
   // in Settings, beside the figure it colours -- same placement, and same
@@ -235,6 +237,7 @@ export async function POST(request: NextRequest) {
   if (
     (key === "first_session_offer_enabled" ||
       key === "promo_codes_enabled" ||
+      key === "booking_hindi_enabled" ||
       key === "invite_rewards_enabled" ||
       key === "care_plan_requires_approval" ||
       key === "care_plan_fast_track_enabled" ||
@@ -868,6 +871,7 @@ export async function POST(request: NextRequest) {
     key === "online_cancellation_refund_hours" ||
     key === "payment_tries_before_access" ||
     key === "promo_codes_enabled" ||
+    key === "booking_hindi_enabled" ||
     key === "booking_horizon_days"
   ) {
     revalidatePath("/book");

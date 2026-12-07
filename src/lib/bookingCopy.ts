@@ -172,3 +172,30 @@ export function bookingCopy(locale: BookingLocale): BookingCopy {
 export function isBookingLocale(value: unknown): value is BookingLocale {
   return value === "en" || value === "hi";
 }
+
+/**
+ * Whether the wizard offers Hindi to this visitor (owner's decision, Dec
+ * 2026): only while the admin switch is on (Settings -> Booking rules,
+ * `site_settings.booking_hindi_enabled`) and only to a visitor in India --
+ * the same country the site prices for, so the debug bar's country picker
+ * tests it too. Nothing until that country is known, so the switch never
+ * appears and then vanishes on a visitor abroad.
+ */
+export function hindiOffered({
+  enabled,
+  country,
+  countryKnown,
+}: {
+  enabled: boolean;
+  country: string | null | undefined;
+  countryKnown: boolean;
+}): boolean {
+  return enabled && countryKnown && (country ?? "").toUpperCase() === "IN";
+}
+
+/** The language the wizard actually shows: a remembered Hindi choice is
+ *  honoured only while Hindi is offered, so a device that switched in India
+ *  reads English abroad, or once the clinic turns Hindi off. */
+export function effectiveBookingLocale(chosen: BookingLocale, offered: boolean): BookingLocale {
+  return offered ? chosen : "en";
+}

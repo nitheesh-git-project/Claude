@@ -727,3 +727,20 @@ Lead time, the whole-hour rule, the one month grid, the service picker, and aski
   clinic to read**; change it in `bookingCopy.ts` and nowhere else. The
   session's own language is still the Language chip on Step 1.
   `e2e/booking-wizard-clarity.spec.ts` BWC-006.
+
+- **Hindi is offered only in India, and only while the admin switch is on
+  (owner's decision, Dec 2026).** Settings -> Booking rules -> "Hindi in the
+  booking steps" (`site_settings.booking_hindi_enabled`, on by default,
+  `BookingHindiToggle`) is the master switch. Even when it is on, the switch
+  in the wizard's header shows only to a visitor whose country is India -
+  the same country the site prices for (`usePricing().country`), so the debug
+  bar's country picker tests it - and not before that country is known, so it
+  never appears and then vanishes. A Hindi choice the device remembered reads
+  English wherever Hindi is not offered (`hindiOffered`,
+  `effectiveBookingLocale` in `bookingCopy.ts`). `/book` reads the column in
+  its own query and an unreadable answer is **off**: English is always a
+  safe answer, a broken page is not. The admin screen reads it the same way
+  (`bookingHindiServer.ts`) and says when it could not be read instead of
+  showing a guess. Saving revalidates `/book`. A country the site does not
+  list falls back to India, as prices do. `e2e/booking-wizard-clarity.spec.ts`
+  BWC-007.

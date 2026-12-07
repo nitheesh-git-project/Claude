@@ -56,7 +56,7 @@ import ConsentTermsDialog from "@/components/booking/ConsentTermsDialog";
 import HoldCountdown from "@/components/booking/HoldCountdown";
 import AddPhoneAfterBooking from "@/components/booking/AddPhoneAfterBooking";
 import BookingLanguageSwitch from "@/components/booking/BookingLanguageSwitch";
-import { bookingCopy } from "@/lib/bookingCopy";
+import { bookingCopy, effectiveBookingLocale, hindiOffered } from "@/lib/bookingCopy";
 import { useBookingLocale } from "@/lib/useBookingLocale";
 import { consentCheckboxText } from "@/lib/consentTerms";
 import TermsCheckbox, { TERMS_REQUIRED_MESSAGE } from "@/components/legal/TermsCheckbox";
@@ -128,6 +128,7 @@ export default function BookingWizard({
   initialCategories,
   bookingLanguages,
   promoCodesEnabled = false,
+  hindiEnabled = false,
   cancellationRefundHours = CANCELLATION_FULL_REFUND_HOURS,
   bookingLeadTimeHours = BOOKING_LEAD_TIME_HOURS,
   bookingHorizonDays = DEFAULT_BOOKING_HORIZON_DAYS,
@@ -158,6 +159,10 @@ export default function BookingWizard({
    *  is not on screen: a code box with nothing behind it teaches every
    *  patient that there is a discount they are missing. */
   promoCodesEnabled?: boolean;
+  /** The admin switch for the Hindi wizard (Settings -> Booking rules).
+   *  Even when on, Hindi is offered only to a visitor in India
+   *  (bookingCopy.ts hindiOffered). Off when unreadable: English only. */
+  hindiEnabled?: boolean;
   /** How long before the slot a cancellation still earns a full refund.
    *  An admin setting (Settings -> Booking Rules), and this screen used to
    *  print the constant instead -- so a clinic that changed the window had
@@ -265,7 +270,7 @@ export default function BookingWizard({
   // formatted on this device; once the server has quoted, its own country
   // row formats every figure -- the screen never prints a price the server
   // did not charge.
-  const { formatList } = usePricing();
+  const { formatList, country: visitorCountry, ready: visitorCountryKnown } = usePricing();
   const quotePricing = quote?.pricing ?? null;
   const quoteMoney = (paise: number) =>
     quotePricing ? formatPaiseForCountry(paise, quotePricing) : `${formatInr(paise)} INR`;
@@ -444,7 +449,13 @@ export default function BookingWizard({
   const [askPhoneAfter, setAskPhoneAfter] = useState(false);
   // The wizard's own words in English or Hindi (bookingCopy.ts). Legal text,
   // service names and server messages stay English.
-  const [locale, setLocale] = useBookingLocale();
+  const [chosenLocale, setLocale] = useBookingLocale();
+  const offerHindi = hindiOffered({
+    enabled: hindiEnabled,
+    country: visitorCountry,
+    countryKnown: visitorCountryKnown,
+  });
+  const locale = effectiveBookingLocale(chosenLocale, offerHindi);
   const t = bookingCopy(locale);
   const [referralCode, setReferralCode] = useState("");
   const [referralCheck, setReferralCheck] = useState<ReferralCodeCheck>({
@@ -1550,7 +1561,7 @@ export default function BookingWizard({
           ? `${listMoney(selectedCategory.price_paise)} • ${selectedCategory.duration_minutes}-minute video call with a physiotherapist`
           : "A video call with a physiotherapist - the price is shown once you choose what you need help with"}
       </p>
-      <BookingLanguageSwitch copy={t} onSwitch={setLocale} />
+      {offerHindi && <BookingLanguageSwitch copy={t} onSwitch={setLocale} />}
     </div>
   );
 

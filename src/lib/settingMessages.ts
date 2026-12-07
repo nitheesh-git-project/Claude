@@ -175,6 +175,11 @@ export const SETTING_MESSAGES: Record<string, SettingMessage> = {
       `A session now reads as completed ${plural(v, "minute", "minutes")} after its start time.`,
   },
   booking_languages: { kind: "text", describe: () => "The booking languages are updated." },
+  booking_hindi_enabled: {
+    kind: "boolean",
+    on: "Visitors in India can now read the booking steps in Hindi.",
+    off: "Hindi is off. The booking steps show in English for everyone.",
+  },
   google_meet_enabled: {
     kind: "boolean",
     on: "Sessions now get a Google Meet link.",

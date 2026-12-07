@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bookingCopy, isBookingLocale } from "./bookingCopy";
+import { bookingCopy, effectiveBookingLocale, hindiOffered, isBookingLocale } from "./bookingCopy";
 import { requestedTimeNotice } from "./clinicPromises";
 import { holdLine } from "./bookingHold";
 import { stepOneBlocker } from "./bookingStepOne";
@@ -59,5 +59,29 @@ describe("booking wizard copy", () => {
   it("legal text is flagged as English only in Hindi", () => {
     expect(en.legalInEnglish).toBeNull();
     expect(hi.legalInEnglish).toBeTruthy();
+  });
+});
+
+describe("Hindi is offered only in India, and only while the clinic allows it", () => {
+  it("a visitor in India sees the switch while it is on", () => {
+    expect(hindiOffered({ enabled: true, country: "IN", countryKnown: true })).toBe(true);
+    expect(hindiOffered({ enabled: true, country: "in", countryKnown: true })).toBe(true);
+  });
+
+  it("anywhere else, or with the switch off, there is no Hindi", () => {
+    expect(hindiOffered({ enabled: true, country: "US", countryKnown: true })).toBe(false);
+    expect(hindiOffered({ enabled: true, country: "AE", countryKnown: true })).toBe(false);
+    expect(hindiOffered({ enabled: false, country: "IN", countryKnown: true })).toBe(false);
+    expect(hindiOffered({ enabled: true, country: null, countryKnown: true })).toBe(false);
+  });
+
+  it("nothing is offered before the country is known, so the switch never flashes", () => {
+    expect(hindiOffered({ enabled: true, country: "IN", countryKnown: false })).toBe(false);
+  });
+
+  it("a remembered Hindi choice reads English once Hindi is not offered", () => {
+    expect(effectiveBookingLocale("hi", true)).toBe("hi");
+    expect(effectiveBookingLocale("hi", false)).toBe("en");
+    expect(effectiveBookingLocale("en", true)).toBe("en");
   });
 });
