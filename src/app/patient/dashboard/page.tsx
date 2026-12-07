@@ -16,6 +16,8 @@ import { patientNextStep } from "@/lib/patientNextStep";
 import { noNextSessionHeadline } from "@/lib/patientOverviewCopy";
 import JoinSessionButton from "@/components/JoinSessionButton";
 import { formatSessionWhen } from "@/lib/sessionWhenLabel";
+import RateSessionReminder from "@/components/dashboard/RateSessionReminder";
+import { sessionToRate } from "@/lib/rateReminder";
 import CancelSessionButton from "@/components/CancelSessionButton";
 import { sessionActionRowOf } from "@/components/patient/PatientSessionCard";
 import { joinHeldForPayment, needsPaymentOnHome } from "@/lib/sessionPatientActions";
@@ -74,6 +76,24 @@ export default async function PatientDashboardPage() {
     nothingBooked: !d.nextSession && !d.joinSession,
   });
 
+  // A completed session not yet rated keeps a card here until it is
+  // (rateReminder.ts) -- the most recent first, one at a time.
+  const toRate = sessionToRate(d.appointments.map((a) => ({ ...a, rating: a.patient_rating })));
+  const rateReminder = toRate
+    ? {
+        appointmentId: toRate.session.id,
+        when: formatSessionWhen(
+          toRate.session.slot_time!,
+          toRate.session.duration_minutes ?? 60,
+          toRate.session.therapist_id
+            ? `with ${d.therapistMap.get(toRate.session.therapist_id) ?? "your physiotherapist"}`
+            : "with your physiotherapist"
+        ),
+        counterpartName: toRate.session.therapist_id ? d.therapistMap.get(toRate.session.therapist_id) ?? null : null,
+        more: toRate.more,
+      }
+    : null;
+
   return (
     <PatientDashboardShell
       data={d}
@@ -81,6 +101,13 @@ export default async function PatientDashboardPage() {
       subtitle="Your physiotherapy dashboard"
     >
       {nextStep && <PatientNextStepCard step={nextStep} />}
+
+      <RateSessionReminder
+        role="patient"
+        reminder={rateReminder}
+        viewerName={d.profile?.full_name ?? null}
+        sessionsHref="/patient/dashboard/sessions"
+      />
 
       {/* Above everything else on the screen, because it is the one thing
           here that involves money the clinic is waiting for -- and because
@@ -209,6 +236,7 @@ export default async function PatientDashboardPage() {
 
       <DashboardOverview
         greeting="Your care at a glance"
+        headId="home-join"
         headline={
           <>
             <span className="block">
@@ -226,7 +254,7 @@ export default async function PatientDashboardPage() {
                 will appear. When the link becomes available is the server's
                 rule and is not decided here. */}
             {d.joinSession && (
-              <span id="home-join" className="mt-4 block scroll-mt-24">
+              <span className="mt-4 block" data-testid="home-join-slot">
                 <JoinSessionButton
                   size="hero"
                   meetLink={joinHeld ? null : d.joinSession.meet_link}

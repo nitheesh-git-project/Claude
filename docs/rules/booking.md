@@ -597,10 +597,23 @@ Lead time, the whole-hour rule, the one month grid, the service picker, and aski
   *Wed 28 Oct, 6-7 pm, with a physiotherapist*), three numbered steps (the
   clinic confirms within N hours / the link appears on Home
   `join_window_minutes` before / tap *Join your video call*) and **Add to
-  calendar**, a one-event `.ics` built in the browser as a data URL
-  (`src/lib/icsEvent.ts`, UTC times, titled as a requested time).
+  calendar**, which opens a calendar rather than downloading a file
+  (owner's decision, Dec 2026; `src/lib/calendarLinks.ts`,
+  `AddToCalendarLink`). One tap opens the calendar the device already uses:
+  on an iPhone, iPad or Mac, `/api/calendar/session` answers the event
+  inline as `text/calendar`, which Safari hands to Calendar's Add sheet; on
+  Android and everything else, Google Calendar's event template, which
+  Android opens in the Calendar app. Google, Apple and Outlook are one tap
+  away underneath. The route is public and stateless and reads only numbers
+  (start, minutes, uid, confirm hours, join minutes), so the title - a
+  requested time - and the words are always the server's
+  (`src/lib/icsEvent.ts`, UTC times). The clinic's own calendar invite still
+  arrives by itself once the time is confirmed (`patientInviteLine`).
+  `e2e/booking-wizard-clarity.spec.ts` BWC-008.
 - **Patient text floor on the wizard:** 16px body and inputs, 14px secondary,
-  nothing under 13px (Step 3's summary labels are 14px, values 16px), 48px
+  nothing under 13px (Step 3's summary labels are 14px, values 16px; every
+  summary row, the email included, is label left and value right at every
+  width, and a long email breaks at the "@" - BWC-005), 48px
   chips and buttons. `e2e/booking-wizard-clarity.spec.ts` holds Step 1, Step 2
   and the server's side of "Who is this for?".
 - **A clash with the patient's own session is caught on Step 1.** Continue

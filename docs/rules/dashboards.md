@@ -764,6 +764,18 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   `RatingManager` shows the average with a bar per star level from
   `computeRatingAggregate().distribution`. `e2e/session-feedback.spec.ts`.
 
+- **Home asks for a rating until it is given (owner's decision, Dec 2026).**
+  Patient and therapist Home both carry "How was your session?" / "How did
+  the session go?" (`RateSessionReminder`) while any completed, non-no-show
+  session has no rating from that person (`sessionToRate`,
+  `src/lib/rateReminder.ts`, tested). One session at a time, the most recent
+  first, with how many more are waiting and a link to Sessions. The stars
+  are in the card - it is the same `SessionFeedbackForm` - and there is
+  **no dismiss**: it goes only when the session is rated. After sending, the
+  thank-you stays on screen through the page's refresh and the next session
+  is offered as a button, never swapped in under the person's thumb.
+  `e2e/rate-reminder.spec.ts`.
+
 - **Hospital referral list wording.** One word per state: the badge and the
   filter chip both say **Registered** (`converted`), never "Booked". Overview
   quick actions use the nav's words (**Earnings**, **Edit Profile**). The
@@ -1120,7 +1132,10 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   list, an unfinished health profile, programme sessions to book, nothing
   booked at all - and `PatientNextStepCard` says it at the top of Overview in
   a sentence with one button. The button goes to where the step is done: an
-  anchor on this screen (`#home-join`, `#pay-later`, `#get-ready`) or the page
+  anchor on this screen (`#home-join` - the whole "Your care at a glance"
+  card, `DashboardOverview`'s `headId`, so the title, the session sentence
+  and the Join button land together instead of the button alone under the
+  sticky header - `#pay-later`, `#get-ready`) or the page
   that owns it; it never carries a second copy of a block's controls, and
   its title never repeats a block's heading. Nothing waiting is no card.
   Dates arrive formatted in the clinic's zone. `e2e/session-change-requests.spec.ts` SCR-009.

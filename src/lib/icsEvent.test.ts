@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildIcs, icsDataUrl, icsEscape, icsFold, icsUtc } from "./icsEvent";
+import { buildIcs, icsEscape, icsFold, icsUtc } from "./icsEvent";
 
 const base = {
   uid: "appt-123@moverestore",
@@ -62,14 +62,8 @@ describe("icsFold", () => {
   });
 });
 
-describe("icsUtc / icsDataUrl", () => {
+describe("icsUtc", () => {
   it("formats an instant", () => {
     expect(icsUtc(Date.parse("2026-01-02T03:04:05.678Z"))).toBe("20260102T030405Z");
-  });
-
-  it("makes a downloadable data URL", () => {
-    const url = icsDataUrl("BEGIN:VCALENDAR\r\n");
-    expect(url.startsWith("data:text/calendar;charset=utf-8,")).toBe(true);
-    expect(decodeURIComponent(url.split(",")[1])).toBe("BEGIN:VCALENDAR\r\n");
   });
 });

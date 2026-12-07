@@ -32,7 +32,7 @@ import WhoIsThisFor, {
 } from "@/components/booking/WhoIsThisFor";
 import { validateBookingFor, splitBookingNotes } from "@/lib/bookingFor";
 import { initialLanguage } from "@/lib/bookingStepOne";
-import { DEFAULT_BOOKING_CONFIRMATION_HOURS, hoursPhrase } from "@/lib/clinicPromises";
+import { DEFAULT_BOOKING_CONFIRMATION_HOURS } from "@/lib/clinicPromises";
 import { formatSessionWhen } from "@/lib/sessionWhenLabel";
 import { describeSlotForVisitor, slotInZones } from "@/lib/slotZones";
 import BookingStepOne from "@/components/booking/BookingStepOne";
@@ -1769,14 +1769,14 @@ export default function BookingWizard({
             </div>
           )}
           {askPhoneAfter && <AddPhoneAfterBooking />}
-          <div className="mt-6 flex flex-col items-stretch gap-3 sm:flex-row sm:justify-center">
+          <div className="mt-6 flex flex-col items-stretch gap-3 sm:flex-row sm:items-start sm:justify-center">
             {bookedStartIso && (
               <AddToCalendarLink
                 uid={`${appointmentId ?? bookedStartIso}@moverestore`}
                 startIso={bookedStartIso}
                 durationMinutes={bookedMinutes}
-                title="Physiotherapy video session (time requested)"
-                description={`Your clinic confirms this time within ${hoursPhrase(confirmationHours)}. Your video link appears on your Home page ${joinWindowMinutes} minutes before; tap Join your video call.`}
+                confirmHours={confirmationHours}
+                joinMinutes={joinWindowMinutes}
               />
             )}
             <Link
@@ -2192,11 +2192,15 @@ export default function BookingWizard({
               <span className="shrink-0 text-slate-600">{t.summaryName}</span>
               <span className="font-bold text-slate-900 text-right text-base min-w-0 [overflow-wrap:anywhere]">{fullName}</span>
             </div>
-            {/* Its own line under the label on a phone: an email is the one
-                value here long enough to run out of the box beside its label. */}
-            <div className="flex flex-col gap-0.5 text-sm sm:flex-row sm:justify-between sm:gap-3">
+            {/* The same row as every other line here, at every width: label
+                left, value right. An email is the one value long enough to
+                run out of the box, so it breaks only at the "@" (the <wbr>)
+                and, failing that, anywhere -- and stays right-aligned, so on
+                a phone it no longer drops under its label flush left while
+                every other value sits on the right. */}
+            <div className="flex items-baseline justify-between gap-3 text-sm" data-testid="summary-email-row">
               <span className="shrink-0 text-slate-600">{t.email}</span>
-              <span className="min-w-0 text-base font-bold text-slate-900 [overflow-wrap:anywhere] sm:text-right">
+              <span className="min-w-0 text-right text-base font-bold text-slate-900 [overflow-wrap:anywhere]" data-testid="summary-email">
                 {email.includes("@") ? (
                   <>
                     {email.slice(0, email.indexOf("@"))}

@@ -151,6 +151,7 @@
       "session-change-requests.spec.ts": 26,
       "session-completed-cutoff.spec.ts": 38,
       "session-feedback.spec.ts": 11,
+      "rate-reminder.spec.ts": 14,
       "session-scheduling.spec.ts": 4,
       "session-suggestions.spec.ts": 20,
       "splash-screen.spec.ts": 34,

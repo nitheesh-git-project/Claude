@@ -168,7 +168,7 @@ rg -i "<the thing you are seeing>" docs/rules/
 
 ## The four dashboards, and moving between screens
 
-`docs/rules/dashboards.md` -- 57 rules
+`docs/rules/dashboards.md` -- 58 rules
 
 - Patient, therapist and hospital dashboard sections are real routes
 - A dashboard read that can pass 1,000 rows is paged, and the one every screen is built from says when it failed
@@ -205,6 +205,7 @@ rg -i "<the thing you are seeing>" docs/rules/
 - The phone's More button carries the Suggested badge
 - A delivered session's card carries what the therapist told the patient
 - A session rating is a card, and its quick picks live in the feedback text
+- Home asks for a rating until it is given (owner's decision, Dec 2026)
 - Hospital referral list wording
 - The patient side has one word per concept
 - Under the headline, Home is the shortest way to the next booking

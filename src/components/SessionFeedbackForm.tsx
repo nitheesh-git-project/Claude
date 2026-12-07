@@ -43,6 +43,7 @@ export default function SessionFeedbackForm({
   existingFeedback,
   counterpartName,
   viewerName,
+  onSent,
 }: {
   appointmentId: string;
   role: "patient" | "therapist";
@@ -53,6 +54,9 @@ export default function SessionFeedbackForm({
   counterpartName?: string | null;
   /** The person rating, for the thank-you. */
   viewerName?: string | null;
+  /** Called once the rating is saved -- Home's reminder uses it to keep the
+   *  thank-you on screen after the page refreshes past this session. */
+  onSent?: () => void;
 }) {
   const [rating, setRating] = useState(0);
   // Bumped on every star tap so the pop replays even on the same star.
@@ -179,6 +183,7 @@ export default function SessionFeedbackForm({
       }
       setJustSent({ rating, feedback });
       forgetDraft(`feedback:${role}:${appointmentId}`);
+      onSent?.();
       router.refresh();
     } catch {
       setError("Could not reach the clinic. Check your connection and try again.");
