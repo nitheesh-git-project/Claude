@@ -179,12 +179,13 @@ test("AR-003: nothing after step 1 until the red flags are answered, and set-up 
   const { data: link } = await db.from("assessment_run_events").select("kind, step_id").eq("measurement_id", savedBody.measurement.id);
   expect(link).toEqual([{ kind: "saved", step_id: "function" }]);
 
-  // A measure the step does not record.
+  // A measure the step does not record: a free one, so the registry passes
+  // it and the run gate is what refuses it (KOOS-12 is licensed and off).
   const wrongStep = await measure(request, knee!.id, kneeRunId, "function", {
-    measureKey: "koos12",
-    value: 70,
+    measureKey: "chair_stand_30s",
+    value: 9,
     measuredAt: minutesAgo(1),
-    conditions: { setting: "video" },
+    conditions: { setting: "video", helperPresent: true },
   });
   expect(wrongStep.status()).toBe(409);
   expect((await wrongStep.json()).code).toBe("measure_not_in_step");
