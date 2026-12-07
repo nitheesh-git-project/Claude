@@ -139,6 +139,9 @@ test.describe("CFG -- Settings information architecture", () => {
     // the hidden Sign-in & Security screen, which is the point of `onScreen`.
     await expect(onScreen(page, "Sign out after inactivity")).toHaveCount(0);
     await expect(onScreen(page, "Sign-out message")).toHaveCount(0);
+    // Hindi in the booking steps is a booking rule (booking.md, BWC-007).
+    await expect(onScreen(page, "Hindi in the booking steps")).toBeVisible();
+    await expect(page.getByTestId("booking-hindi-toggle")).toBeVisible();
   });
 
   test("CFG-003 the session-balance cutover is quarantined on Advanced", async ({ page }) => {
