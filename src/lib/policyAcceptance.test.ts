@@ -60,3 +60,17 @@ describe("isValidPolicyVersion / isMinor", () => {
     expect(isMinor(null)).toBe(false);
   });
 });
+
+describe("consent already on file", () => {
+  it("counts only the same service at today's terms", async () => {
+    const { consentOnFile } = await import("./policyAcceptance");
+    const rows = [
+      { version: "2026-01-01", category_id: "back" },
+      { version: "2026-06-01", category_id: "neck" },
+    ];
+    expect(consentOnFile(rows, "neck", "2026-06-01")).toBe(true);
+    expect(consentOnFile(rows, "back", "2026-06-01")).toBe(false);
+    expect(consentOnFile(rows, "knee", "2026-06-01")).toBe(false);
+    expect(consentOnFile([], "neck", "2026-06-01")).toBe(false);
+  });
+});

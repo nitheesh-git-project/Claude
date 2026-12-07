@@ -207,6 +207,24 @@ test("CHROME-006: an in-app link that loads slowly shows the loader, not a page 
   await expect(page.getByTestId("navigation-loader")).toHaveCount(0, { timeout: 30_000 });
 });
 
+test("CHROME-006b: a navigation that never lands is never a lock -- the loader offers a way out", async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  // The next page's data never arrives (a phone that lost its signal).
+  await page.route(/\/faq(\?|$).*_rsc/, () => new Promise(() => {}));
+  await page.goto(`${BASE}/conditions`);
+  await waitForSplashToClear(page);
+  const faq = page.getByRole("contentinfo").getByRole("link", { name: "FAQ" });
+  await faq.scrollIntoViewIfNeeded();
+  await faq.click();
+  await expect(page.getByTestId("navigation-loader")).toBeVisible({ timeout: 2_000 });
+  // A few seconds in it says so and offers to stay; staying gives the page back.
+  await expect(page.getByTestId("navigation-loader-stay")).toBeVisible({ timeout: 6_000 });
+  await page.getByTestId("navigation-loader-stay").click();
+  await expect(page.getByTestId("navigation-loader")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/conditions/);
+});
+
 test("CHROME-011: a way into an account on every width -- tablet bar, phone bottom bar, phone menu", async ({ browser }) => {
   // Below 1024px the header's Sign In / Book cluster was hidden and the only
   // way in was the menu. Tablets now carry Sign In and Get Started in the

@@ -29,6 +29,32 @@ export type RosterTherapist = {
   bookings: { id: string; slot_time: string | null; duration_minutes: number | null; status: string }[];
 };
 
+/**
+ * A request nobody has been assigned to yet, which still needs a
+ * physiotherapist at its time (owner-approved, Dec 2026): a paid request
+ * waiting for the clinic, or a fresh unpaid draft inside its hold while the
+ * patient pays (BOOKING_HOLD_MINUTES). Before this an unassigned request used
+ * up nobody, so two patients could both take the last free hour and the
+ * clinic found out at Assign & Confirm. Now an hour is open only while more
+ * physiotherapists are free than such requests already wait for it.
+ */
+export type HeldClaim = { id: string; slot_time: string | null; duration_minutes: number | null };
+
+/** How long an unpaid booking keeps its time while the patient pays. */
+export const BOOKING_HOLD_MINUTES = 10;
+
+/** Requests waiting at [startMs, endMs), the one being moved left out. */
+export function claimsAt(claims: readonly HeldClaim[], startMs: number, endMs: number, excludeAppointmentId?: string): number {
+  let n = 0;
+  for (const c of claims) {
+    if (c.id === excludeAppointmentId || !c.slot_time) continue;
+    const s = new Date(c.slot_time).getTime();
+    const e = s + (c.duration_minutes && c.duration_minutes > 0 ? c.duration_minutes : 60) * 60_000;
+    if (startMs < e && s < endMs) n += 1;
+  }
+  return n;
+}
+
 /** "YYYY-MM-DD" plus `n` calendar days. */
 export function addDaysToKey(dateKey: string, n: number): string {
   const d = new Date(`${dateKey}T00:00:00Z`);
@@ -51,6 +77,8 @@ export function openSlotStarts(input: {
   bufferMinutes?: number;
   /** A session being moved: its own place on the roster does not block it. */
   excludeAppointmentId?: string;
+  /** Unassigned requests still waiting for someone (HeldClaim). */
+  claims?: readonly HeldClaim[];
 }): number[] {
   const open: number[] = [];
   const days = Math.max(0, Math.min(input.days, 120));
@@ -74,7 +102,7 @@ export function openSlotStarts(input: {
       // assignabilityFromRoster), fed the same facts. The slot's clinic date
       // and hour are this loop's own, and the labels are left empty because
       // only whether a reason exists matters here, never its wording.
-      const someoneFree = working.some(
+      const free = working.filter(
         (t, n) =>
           assignabilityReasons({
             onLeave: false,
@@ -84,8 +112,9 @@ export function openSlotStarts(input: {
             dateLabel: "",
             alreadyBooked: bookingOverlaps(t.bookings, ms - bufferMs, ms + durationMs + bufferMs, input.excludeAppointmentId),
           }).length === 0
-      );
-      if (someoneFree) open.push(ms);
+      ).length;
+      const waiting = input.claims ? claimsAt(input.claims, ms - bufferMs, ms + durationMs + bufferMs, input.excludeAppointmentId) : 0;
+      if (free > waiting) open.push(ms);
     }
   }
   return open;
@@ -152,6 +181,7 @@ export function openStartsAmong(input: {
   nowMs: number;
   bufferMinutes?: number;
   excludeAppointmentId?: string;
+  claims?: readonly HeldClaim[];
 }): number[] {
   const durationMs = input.durationMinutes * 60_000;
   const bufferMs = Math.max(0, input.bufferMinutes ?? 0) * 60_000;
@@ -176,7 +206,7 @@ export function openStartsAmong(input: {
       return at !== null && at <= ms && ms < at + 3_600_000;
     });
     if (hour === undefined) continue;
-    const someoneFree = working.some(
+    const free = working.filter(
       (t, n) =>
         assignabilityReasons({
           onLeave: false,
@@ -186,8 +216,9 @@ export function openStartsAmong(input: {
           dateLabel: "",
           alreadyBooked: bookingOverlaps(t.bookings, ms - bufferMs, ms + durationMs + bufferMs, input.excludeAppointmentId),
         }).length === 0
-    );
-    if (someoneFree) open.push(ms);
+    ).length;
+    const waiting = input.claims ? claimsAt(input.claims, ms - bufferMs, ms + durationMs + bufferMs, input.excludeAppointmentId) : 0;
+    if (free > waiting) open.push(ms);
   }
   return open;
 }

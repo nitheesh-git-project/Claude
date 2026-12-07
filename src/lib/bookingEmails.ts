@@ -29,7 +29,14 @@ export type BookingFacts = {
   therapistName: string | null;
   payment: BookingPayment;
   dashboardUrl: string;
+  /** The hour-before reminder's one-tap Join link (src/lib/joinLink.ts):
+   *  our own /j/ page, never the Meet link. Absent when the feature is off
+   *  or the session is not a video one that can be joined. */
+  joinUrl?: string | null;
 };
+
+/** The line under a one-tap Join button, in the email and on WhatsApp. */
+export const JOIN_LINK_LINE = "Tap Join when it's time - no sign-in needed. It opens your call a few minutes before the start.";
 
 const MODE_TEXT: Record<SessionMode, string> = { online: "video session", home_visit: "home visit" };
 
@@ -279,16 +286,23 @@ export function bookingReminderEmail(brand: EmailBrand, f: BookingFacts, event: 
   // needs to have ready says something about their condition, and an email
   // carries none of that.
   const getReady = !soon && f.mode === "online" ? GET_READY_LINE : null;
-  const text = `Hello ${f.name},\n\n${lead}\n\n${howItWorks(f.mode)}${getReady ? `\n\n${getReady}` : ""}\n\nYour dashboard: ${f.dashboardUrl}\n\nCan't make it? Cancel from your dashboard.\n\n${brand.siteName}`;
+  const join = soon && f.mode === "online" && f.joinUrl ? f.joinUrl : null;
+  const text = join
+    ? `Hello ${f.name},\n\n${lead}\n\nJoin: ${join}\n${JOIN_LINK_LINE}\n\nYour dashboard: ${f.dashboardUrl}\n\nCan't make it? Cancel from your dashboard.\n\n${brand.siteName}`
+    : `Hello ${f.name},\n\n${lead}\n\n${howItWorks(f.mode)}${getReady ? `\n\n${getReady}` : ""}\n\nYour dashboard: ${f.dashboardUrl}\n\nCan't make it? Cancel from your dashboard.\n\n${brand.siteName}`;
   const html = layout(
     brand,
     soon ? "Your session starts soon" : "Your session is tomorrow",
     [
       `Hello ${escapeHtml(f.name)},`,
       escapeHtml(lead),
-      escapeHtml(howItWorks(f.mode)),
-      ...(getReady ? [escapeHtml(getReady)] : []),
-      button(f.dashboardUrl, soon && f.mode === "online" ? "Open my dashboard to join" : "Open my dashboard"),
+      ...(join
+        ? [button(join, "Join your session"), escapeHtml(JOIN_LINK_LINE)]
+        : [
+            escapeHtml(howItWorks(f.mode)),
+            ...(getReady ? [escapeHtml(getReady)] : []),
+            button(f.dashboardUrl, soon && f.mode === "online" ? "Open my dashboard to join" : "Open my dashboard"),
+          ]),
       "Can't make it? Cancel from your dashboard.",
     ],
     FOOTNOTE

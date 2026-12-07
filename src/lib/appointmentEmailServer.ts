@@ -1,4 +1,7 @@
 import "server-only";
+import { joinLinkFor } from "@/lib/joinLinkServer";
+import { joinHeldForPayment, type SessionActionRow } from "@/lib/sessionPatientActions";
+import type { BookingFacts } from "@/lib/bookingEmails";
 import { after } from "next/server";
 import { headers } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -50,7 +53,7 @@ export function queueAppointmentEmail(appointmentId: string, event: AppointmentE
   }
 }
 
-async function siteOrigin(): Promise<string> {
+export async function siteOrigin(): Promise<string> {
   try {
     const h = await headers();
     const host = h.get("x-forwarded-host") ?? h.get("host");
@@ -137,7 +140,7 @@ export async function sendAppointmentEmailOnce(
     ]);
     return;
   }
-  const facts = {
+  const facts: BookingFacts = {
     name,
     when,
     durationMinutes: appointment.duration_minutes,
@@ -160,6 +163,15 @@ export async function sendAppointmentEmailOnce(
     return;
   }
   if (event === "reminder_24h" || event === "reminder_1h") {
+    // The hour-before reminder of a video session that can be joined carries
+    // the one-tap Join link (joinLink.ts). Held for payment: no link -- the
+    // dashboard's Pay is the step, and the /j page would refuse anyway.
+    const joinUrl =
+      event === "reminder_1h" &&
+      !joinHeldForPayment({ ...appointment, payment_status: String(appointment.payment_status ?? "") } as SessionActionRow)
+        ? joinLinkFor(origin, { ...appointment, id: appointmentId })
+        : null;
+    if (joinUrl) facts.joinUrl = joinUrl;
     await Promise.all([
       to ? deliverEmail(to, bookingReminderEmail(site, facts, event), { kind: "reminder" }) : null,
       deliverWhatsApp(whatsappTo, reminderMessage(facts, event), "reminder"),

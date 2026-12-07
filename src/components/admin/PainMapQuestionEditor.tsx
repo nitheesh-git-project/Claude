@@ -107,7 +107,7 @@ function QuestionRow({
         <span className="block text-[11px] font-semibold text-slate-500 mb-1">
           {questionShortLabel(questionKey)}
         </span>
-        <textarea
+        <textarea data-draft={`admin-painmap-q:${questionKey}`}
           value={value}
           onChange={(e) => {
             setValue(e.target.value);

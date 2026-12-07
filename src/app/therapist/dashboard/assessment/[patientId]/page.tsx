@@ -9,8 +9,8 @@ import { parseAdminSettings, SITE_SETTINGS_SELECT } from "@/lib/adminSettings";
 import { formatClinicTime } from "@/lib/formatDateTime";
 import { loadEnabledLicensedMeasures, loadGoalAndMilestones, loadMeasurements, loadPatientProfileKind } from "@/lib/outcomeServer";
 import { parseMeasurementRows, buildMeasureSeries } from "@/lib/outcomeSeries";
-import { protocolsForProfileKind, sessionProtocol } from "@/lib/sessionProtocols";
-import { loadActiveRun, loadBriefingReads, loadFinishContext, loadRun, loadRunMeasurements } from "@/lib/assessmentRunServer";
+import { protocolChoicesFor, sessionProtocol } from "@/lib/sessionProtocols";
+import { loadActiveRun, loadBriefingReads, loadFinishContext, loadPatientAreaHints, loadRun, loadRunMeasurements } from "@/lib/assessmentRunServer";
 import FinishedPanel from "@/components/therapist/assessment/FinishedPanel";
 import { assessmentSummaryDraft } from "@/lib/assessmentSummaryDraft";
 import { runStateFromEvents, type AssessmentRun, type RunEvent } from "@/lib/assessmentRun";
@@ -299,10 +299,11 @@ export default async function AssessmentCockpitPage({
     );
   } else {
     const adminSettings = parseAdminSettings(settingsRow);
-    const [started, briefingReads, readiness] = await Promise.all([
+    const [started, briefingReads, readiness, areaHints] = await Promise.all([
       hasStartedSessionWithPatient(admin, user.id, patientId, adminSettings.joinWindowMinutes, nowTimestamp()),
       loadBriefingReads(admin, patientId, nowTimestamp()),
       loadPatientReadiness(admin, { therapistId: user.id, patientId, appointmentId: appointmentParam, nowMs: nowTimestamp() }),
+      kind.profileKind === "ortho" ? loadPatientAreaHints(admin, { patientId, appointmentId: appointmentParam }) : Promise.resolve({}),
     ]);
     const sessionNote =
       started === null
@@ -315,7 +316,8 @@ export default async function AssessmentCockpitPage({
         patientId={patientId}
         patientName={patientName}
         appointmentId={appointmentParam}
-        protocols={protocolsForProfileKind(kind.profileKind).map((p) => ({ key: p.key, title: p.title }))}
+        // The patient's own area first: the check opens on it without asking.
+        protocols={protocolChoicesFor(kind.profileKind, areaHints).map((p) => ({ key: p.key, title: p.title }))}
         sessionNote={sessionNote}
         chartHref={chartHref}
         briefing={cockpitBriefing({ ...briefingReads, profileKind: kind.profileKind })}

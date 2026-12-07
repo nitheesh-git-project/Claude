@@ -307,7 +307,17 @@ Dates in the clinic's zone, voice, no browser default ever speaking to a person,
   (`z-30`+), with the old page faintly behind it. A refresh after a button
   press is `begin()` and gets the teal bar only: the page is staying put.
   `RouteLoading` is the same loader without the frame, for the boundary
-  with no chrome to keep (the `/dashboard` role hop). **The admin `@modal`
+  with no chrome to keep (the `/dashboard` role hop). **The loader is never
+  a lock** (`src/lib/navigationHold.ts`): a reporter that never calls back
+  (a `useLinkStatus` that never settles - the phone "Get started" stuck on
+  the word roll over a page it could see but not touch) cannot hold it.
+  Every hold expires at its ceiling (navigation 8 s, work 30 s), the URL
+  changing ends every navigation hold (`endNavigation`, called by
+  `NavigationLoader`), a back/forward-cache restore ends them all, and after
+  4 s the loader offers **Stay on this page** and **Reload**, and from then
+  sits at `z-[65]`, above the cookie banner (`z-[60]`) that otherwise covered
+  both buttons on a first-time visitor's phone, and under every dialog. A new
+  full-screen overlay follows the same rules. Guard: CHROME-006b. **The admin `@modal`
   slot keeps its own `loading.tsx`**, and it is the case both loading signals miss: tapping a
   patient name is a `<Link>` into a parallel-route slot, which is not a
   `useRouter` transition (so no bar) and is not covered by an ancestor
@@ -740,6 +750,34 @@ manager reads the field's type at submit time to decide whether to offer to
 save it. `PasswordField` and `ConfirmPasswordField` are built on it. A spec
 that finds the box by label needs `getByLabel("Password", { exact: true })`,
 or it also matches the toggle.
+
+---
+
+## Free-text boxes keep a draft
+
+**Every free-text box a person types into carries `data-draft="<stable
+key>"`, and its form calls `forgetDraft(key)` once the text is sent.**
+`DraftKeeper` (mounted once in the root layout) saves what is typed on the
+device after a 400 ms pause and on the tab going away, and puts it back when
+the same box shows again, with one toast: "We brought back what you typed
+earlier on this device." The rules are in `src/lib/textDrafts.ts`
+(unit-tested):
+
+- The key names the record (`feedback:patient:<appointmentId>`,
+  `admin-refund:<appointmentId>`), so a draft never lands in another
+  record's box. A box with no record (a new booking's notes) must forget its
+  draft on success, or the next new one starts with it.
+- **A draft only fills a box still showing what it showed when typing
+  began** (`base`). A box editing saved text gets the edit back only if
+  nobody saved over it since - a draft never overwrites a newer save.
+- Drafts expire after a day, and **signing out, or another account signing
+  in, wipes every draft on the device** (the session note's own draft
+  included): a draft can hold health details and phones are shared.
+- Not for passwords, sign-in codes, or a search box. The session note keeps
+  its own richer draft (`noteDraftKey`); the recommendation fields inside it
+  use `data-draft` through `CarePlanFields`' `draftKey`.
+- The Cookie policy lists it ("Unsent text"). Guard: `e2e/legal-pages.spec.ts`
+  LEG-004.
 
 ---
 

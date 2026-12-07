@@ -22304,3 +22304,40 @@ drop trigger if exists trg_patient_addresses_enforce_limit on patient_addresses;
 create trigger trg_patient_addresses_enforce_limit
   before insert on patient_addresses
   for each row execute function public.patient_addresses_enforce_limit();
+
+-- ---------------------------------------------------------------------------
+-- Partner hospitals hear about their referrals without opening the dashboard
+-- (owner-approved UX change, Dec 2026). The maintenance sweep emails a
+-- hospital when one of its referrals changes status (src/lib/partnerUpdates.ts)
+-- and, once a month, a short statement of the month before.
+--
+-- partner_notified_status is the status the hospital was last told about.
+-- The sweep claims a change by moving it to the current status in one
+-- conditional update and emails only if its update won, so two sweeps never
+-- send the same news twice. New referrals start at 'pending_review' (what the
+-- hospital already saw when it submitted); existing rows are marked as told,
+-- so switching this on sends no backlog.
+--
+-- profiles.partner_statement_month ('YYYY-MM') is the last month a hospital
+-- was sent its statement for, claimed the same way. Both are written only by
+-- the service role; the existing policies already cover reading them.
+-- ---------------------------------------------------------------------------
+alter table patient_referrals add column if not exists partner_notified_status text;
+alter table patient_referrals alter column partner_notified_status set default 'pending_review';
+update patient_referrals set partner_notified_status = status where partner_notified_status is null;
+
+alter table profiles add column if not exists partner_statement_month text
+  check (partner_statement_month is null or partner_statement_month ~ '^[0-9]{4}-[0-9]{2}$');
+
+-- ---------------------------------------------------------------------------
+-- Telehealth consent already on file for a service (owner-approved UX change,
+-- Dec 2026). A patient who ticked the consent on an earlier booking of the
+-- same service, at today's terms version, is not asked again; that booking
+-- still gets its own policy_acceptances row, with context 'booking_on_file'
+-- so the record says it was carried forward rather than ticked
+-- (src/lib/policyAcceptance.ts consentOnFile). Re-runnable: the inline check
+-- is replaced by a named one that also allows the new context.
+-- ---------------------------------------------------------------------------
+alter table policy_acceptances drop constraint if exists policy_acceptances_context_check;
+alter table policy_acceptances add constraint policy_acceptances_context_check
+  check (context in ('signup', 'reaccept', 'booking', 'booking_on_file'));

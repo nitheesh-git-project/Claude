@@ -26,7 +26,7 @@ import {
 import { guardCommunication } from "@/lib/communicationFlags";
 import { enforceRateLimit } from "@/lib/rateLimitServer";
 import { BOOKING_NOTES_MAX, composeBookingNotes, validateBookingFor } from "@/lib/bookingFor";
-import { recordPolicyAcceptances } from "@/lib/policyAcceptanceServer";
+import { readConsentOnFile, recordPolicyAcceptances } from "@/lib/policyAcceptanceServer";
 import { firstNonTextField, UNREADABLE_REQUEST_ERROR } from "@/lib/requestFields";
 import { beyondBookingHorizon, bookingHorizonError } from "@/lib/bookingHorizon";
 import { requestTimeZoneOr } from "@/lib/timeZone";
@@ -273,6 +273,8 @@ export async function POST(request: NextRequest) {
       // The chosen instant itself, wherever on the hour the patient's own
       // clock put it (openStartsAmong).
       starts: [slotMs],
+      // Their own waiting draft is replaced below, so it does not count.
+      excludeClaimsOfPatientId: user.id,
     });
     if (open !== null && !open.includes(slotMs)) {
       return NextResponse.json(
@@ -429,9 +431,18 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // A box not ticked this time because the consent is already on file for
+  // this service at today's terms (consentOnFile): re-derived here, never
+  // taken from the browser, and recorded as carried forward.
+  const consentCarried =
+    body.telehealthConsent !== true && categoryId ? (await readConsentOnFile(admin, user.id, categoryId)) === true : false;
+
   // What the patient agreed to for this booking, with the database's clock.
   // Best effort: the booking is real whether or not the record lands.
   await recordPolicyAcceptances(admin, [
+    ...(consentCarried
+      ? [{ userId: user.id, document: "telehealth_consent" as const, version: currentTermsVersion(), context: "booking_on_file" as const, appointmentId: created.id }]
+      : []),
     ...(body.telehealthConsent === true
       ? [{ userId: user.id, document: "telehealth_consent" as const, version: currentTermsVersion(), context: "booking" as const, appointmentId: created.id }]
       : []),

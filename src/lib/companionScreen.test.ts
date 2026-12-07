@@ -21,7 +21,7 @@ import {
   companionShortLink,
   showsUnreadable,
 } from "@/lib/companionScreen";
-import { companionSeenLabel, companionSeenState, shareScreenScript } from "@/lib/companionScreen";
+import { companionSeenLabel, companionSeenState, shareScreenMessage, shareScreenScript, whatsAppShareHref } from "@/lib/companionScreen";
 import { PATIENT_PICTURES, SESSION_PROTOCOLS, containsClinicWord } from "@/lib/sessionProtocols";
 
 const NOW = Date.parse("2026-10-26T12:00:00.000Z");
@@ -266,6 +266,15 @@ describe("whether the patient's screen is open (E12)", () => {
     expect(companionSeenLabel("not_yet", "Priya")).toBe("Not open on Priya's side yet");
     expect(companionSeenLabel("unknown", "Priya")).toBe("Couldn't check Priya's side");
     expect(shareScreenScript("moverestore.in/screen")).toMatch(/^Please open moverestore\.in\/screen on a laptop/);
+  });
+
+  it("sends the patient the link in one message, with nothing about their health", () => {
+    const msg = shareScreenMessage("Priya", "https://moverestore.in/screen");
+    expect(msg).toContain("https://moverestore.in/screen");
+    expect(msg.startsWith("Hi Priya,")).toBe(true);
+    expect(containsClinicWord(msg)).toBeNull();
+    expect(shareScreenMessage(" ", "https://x/screen").startsWith("To follow")).toBe(true);
+    expect(whatsAppShareHref("a b&c")).toBe("https://wa.me/?text=a%20b%26c");
   });
 });
 

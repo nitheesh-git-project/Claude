@@ -110,7 +110,7 @@ export default function ViewAsUserButton({
                 Stored with your name against it, and readable by every admin on the
                 Activity Log.
               </p>
-              <textarea
+              <textarea data-draft={`admin-view-as:${userId}`}
                 id="impersonation-reason"
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}

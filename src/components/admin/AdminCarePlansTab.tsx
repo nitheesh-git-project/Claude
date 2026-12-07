@@ -17,6 +17,7 @@ import CarePlanFields, {
   type RecommendableOption,
 } from "@/components/therapist/CarePlanFields";
 import { formatRupees } from "@/lib/formatMoney";
+import { forgetDraft } from "@/lib/textDrafts";
 
 /** A completed session with nobody's recommendation against it yet. */
 export type AuthorableSession = {
@@ -288,7 +289,7 @@ function PlanCard({ plan, canWithdraw }: { plan: AdminCarePlanRow; canWithdraw: 
             <label htmlFor={withdrawReasonId} className="block text-[11px] font-semibold text-slate-700">
               Why is the clinic withdrawing this?
             </label>
-            <textarea
+            <textarea data-draft={`admin-plan-withdraw:${plan.id}`}
               id={withdrawReasonId}
               rows={2}
               value={reason}
@@ -635,7 +636,7 @@ function ReviewCard({
               ? `Why is this being turned down? ${plan.therapistName} reads this and rewrites from it.`
               : "What is the clinic changing, and why?"}
           </label>
-          <textarea
+          <textarea data-draft={`admin-plan-review:${plan.id}`}
             id={reviewReasonId}
             rows={2}
             value={reason}
@@ -773,6 +774,7 @@ function AuthorOnBehalf({
       if (res.ok) {
         setDraft(null);
         setReason("");
+        forgetDraft("admin-plan-on-behalf:reason");
         setDone(`Sent to ${patientName}, in ${therapistName}'s name.`);
         router.refresh();
         return;
@@ -856,7 +858,7 @@ function AuthorOnBehalf({
               >
                 Why is the clinic writing this instead of the therapist?
               </label>
-              <textarea
+              <textarea data-draft={"admin-plan-on-behalf:reason"}
                 id="author-on-behalf-reason"
                 rows={2}
                 value={reason}

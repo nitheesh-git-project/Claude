@@ -134,7 +134,7 @@ export default function PartialRefundForm({
         placeholder="Amount in ₹"
         className="w-full rounded-lg border border-slate-300 p-2 text-xs"
       />
-      <textarea
+      <textarea data-draft={`admin-refund:${appointmentId}`}
         value={reason}
         onChange={(e) => setReason(e.target.value)}
         rows={2}

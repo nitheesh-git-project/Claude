@@ -22,6 +22,7 @@ export type HomeAppointment = {
   package_purchase_id: string | null;
   no_show?: boolean | null;
   payment_status?: string | null;
+  preferred_language?: string | null;
 };
 
 export type SameAgain = {
@@ -32,7 +33,13 @@ export type SameAgain = {
   /** The session this suggestion is built from. */
   lastSlotTime: string;
   lastTimezone: string | null;
+  /** Opens the wizard with the service and physiotherapist chosen. */
   href: string;
+  /** The same, plus `again=<last slot>` (and `lang=<its language>` when it
+   *  had one) and `go=pay`: the wizard takes the same weekday and hour, next
+   *  time it can be booked (sameAgainSlot), and opens the pay screen when
+   *  nothing else needs answering. */
+  sameTimeHref: string;
 };
 
 /**
@@ -45,6 +52,16 @@ export type SameAgain = {
  * last session was for one sees no card rather than a link to a dead option.
  * Delivered sessions win over upcoming ones; among equals, the latest.
  */
+/**
+ * Has this patient been seen at least once (a completed session they turned
+ * up to)? "Same again?" can come back empty for someone with a long history
+ * -- their old service retired, or every session was in a programme -- and
+ * Home must not then greet them with "Book your first session".
+ */
+export function hasBeenSeen(appointments: HomeAppointment[]): boolean {
+  return appointments.some((a) => a.status === "completed" && !a.no_show);
+}
+
 export function pickSameAgain(
   appointments: HomeAppointment[],
   activeCategories: Map<string, string>,
@@ -80,6 +97,9 @@ export function pickSameAgain(
     lastSlotTime: pick.slot_time as string,
     lastTimezone: pick.timezone ?? null,
     href: `/book?${params.toString()}`,
+    sameTimeHref: `/book?${params.toString()}&again=${encodeURIComponent(pick.slot_time as string)}${
+      pick.preferred_language ? `&lang=${encodeURIComponent(pick.preferred_language)}` : ""
+    }&go=pay`,
   };
 }
 

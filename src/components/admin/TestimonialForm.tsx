@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "@/lib/useRouter";
+import { forgetDraft } from "@/lib/textDrafts";
 
 type Testimonial = {
   id: string;
@@ -85,6 +86,7 @@ export default function TestimonialForm({
       setConditionLabel("");
       setDisplayOrder("0");
     }
+    forgetDraft(`admin-testimonial:${testimonial?.id ?? "new"}:quote`);
     onCancel?.();
     router.refresh();
   }
@@ -111,7 +113,7 @@ export default function TestimonialForm({
       </label>
       <label className="block">
         <span className="block font-semibold mb-1">Quote</span>
-        <textarea
+        <textarea data-draft={`admin-testimonial:${testimonial?.id ?? "new"}:quote`}
           value={quote}
           onChange={(e) => setQuote(e.target.value)}
           rows={3}

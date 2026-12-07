@@ -54,6 +54,7 @@ export default async function PatientDashboardPage() {
     joinSessionWhen: d.joinSession?.slot_time
       ? formatSlotTime(d.joinSession.slot_time, d.joinSession.timezone)
       : null,
+    joinHeldForPayment: joinHeld,
     awaitingPayment: awaitingPayment.map((a) => ({
       label: `${a.concern ?? "General Consultation"}, ${formatSlotTime(a.slot_time, a.timezone)}`,
       href: resumeCheckoutHref(a.id),
@@ -249,7 +250,7 @@ export default async function PatientDashboardPage() {
             )}
           </>
         }
-        lead={<PatientHomeLead programme={d.homeProgramme} sameAgain={d.homeSameAgain} />}
+        lead={<PatientHomeLead programme={d.homeProgramme} sameAgain={d.homeSameAgain} seenBefore={d.homeSeenBefore} />}
         cells={d.overviewCells}
         stripFooter={
           d.intakeGate.canEdit ? (
@@ -272,7 +273,9 @@ export default async function PatientDashboardPage() {
                 ? "Review your health profile"
                 : "Finish your health profile",
             hint: !d.intakeGate.canEdit
-              ? "Your physiotherapist fills this in at your first session"
+              ? d.homeSeenBefore
+                ? "Your physiotherapist keeps this up to date"
+                : "Your physiotherapist fills this in at your first session"
               : intakeAnswered === d.intakeTotal
                 ? "Keep it current before your next session"
                 : `${d.intakeTotal - intakeAnswered} questions left, about 2 minutes`,

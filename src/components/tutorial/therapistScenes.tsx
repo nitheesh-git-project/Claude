@@ -31,7 +31,7 @@ export function TherapistFeedScene() {
     <Frame title="Home">
       <p className="mb-2 text-[11px] font-semibold text-slate-700">Good evening, {F.therapistShort}</p>
       <div className="space-y-2">
-        <FeedRow icon="fa-clipboard-question" tone="warn" title={`Onboarding needed - ${F.patient}`} detail="Their Health Profile stays locked to them until it is done." needsYou highlight={phase === 0} />
+        <FeedRow icon="fa-clipboard-question" tone="warn" title={`${F.patient} needs onboarding`} detail="Their Health Profile stays locked to them until it is done." needsYou highlight={phase === 0} />
         <FeedRow icon="fa-calendar-check" tone="good" title={`Video session booked with ${F.patient}`} detail={F.when} highlight={phase === 1} delay={0.1} />
         <FeedRow icon="fa-clipboard-check" tone="warn" title="Video session finished - mark it complete" detail="Mon 7 Oct, 6:00 PM" needsYou highlight={phase === 2} delay={0.2} />
         <FeedRow icon="fa-indian-rupee-sign" tone="good" title="Payout of ₹5,400 sent" highlight={phase === 3} delay={0.3} />

@@ -334,7 +334,7 @@ const THERAPIST: TutorialChapter[] = [
         title: "Home is your to-do list",
         body: "New patients, upcoming sessions, sessions to mark complete and payouts all land here. Items marked as needing you come first.",
         points: [
-          `"Onboarding needed" - a new patient's health profile is waiting for you to start it.`,
+          `"... needs onboarding" at the top - each new patient's health profile is waiting for you to start it.`,
           `"Finished - mark it complete" - you're only paid for sessions marked complete.`,
         ],
       },
@@ -380,7 +380,7 @@ const THERAPIST: TutorialChapter[] = [
         id: "triage",
         scene: "therapist-hp-triage",
         title: "1. Start with four questions",
-        body: `When a new patient is assigned to you, Home shows "Onboarding needed - ${F.patientShort}". Open their profile and answer four quick questions - they suggest a condition type with the reason shown. You decide.`,
+        body: `When a new patient is assigned to you, ${F.patientShort} joins the onboarding list at the top of Home. Open their profile and answer four quick questions - they suggest a condition type with the reason shown. You decide.`,
         points: ["Orthopaedic, Neurological or Paediatric - each has its own question set."],
       },
       {

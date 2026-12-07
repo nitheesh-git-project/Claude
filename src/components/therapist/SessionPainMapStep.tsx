@@ -24,11 +24,14 @@ export default function SessionPainMapStep({
   sessionStartIso,
   required,
   onRecordedChange,
+  compactWhenRecorded = false,
 }: {
   patientId: string;
   sessionStartIso: string | null;
   required: boolean;
   onRecordedChange: (recorded: boolean) => void;
+  /** Already recorded for this session: say so in one line, map folded. */
+  compactWhenRecorded?: boolean;
 }) {
   const [assessments, setAssessments] = useState<(PainAssessmentRow & { submitted_by?: string | null })[] | null>(null);
   const [overrides, setOverrides] = useState<Record<string, QuestionOverrideRow[]>>({});
@@ -119,7 +122,7 @@ export default function SessionPainMapStep({
           </button>
         </p>
       )}
-      {assessments && assessments.length > 0 && (
+      {assessments && assessments.length > 0 && !(compactWhenRecorded && recorded) && (
         <div className="mt-3">
           <PainMapView assessments={assessments} />
         </div>

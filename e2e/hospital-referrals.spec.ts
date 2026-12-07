@@ -273,3 +273,41 @@ test("REF-007: a link unused for days is said to the partner and queued for the 
     await clinic.close();
   }
 });
+
+// The 30-second referral and the desk QR (owner-approved UX change, Dec 2026):
+// a chip writes the issue so the partner types only the name and number, and
+// the QR's short link lands a patient on sign-up with the partner's code
+// already in, and already checked.
+test("REF-QR: condition chips fill the issue, and the desk QR prefills sign-up", async ({ browser }) => {
+  const hospitalId = await profileIdFor(db, QA_EMAILS.hospital);
+  const { data: hospital } = await db.from("profiles").select("referral_code").eq("id", hospitalId).single();
+  const code = String(hospital?.referral_code ?? "");
+  expect(code, "the QA hospital has a referral code").toBeTruthy();
+
+  const partner = await browser.newContext();
+  try {
+    await partner.addCookies(await browserCookiesFor(QA_EMAILS.hospital));
+    const page = await partner.newPage();
+    await page.goto(`${BASE}/hospital/dashboard/refer`);
+    await waitForSplashToClear(page);
+    await page.getByRole("button", { name: "+ Knee pain" }).click();
+    await page.getByRole("button", { name: "+ After surgery" }).click();
+    await expect(page.locator('[name="medical_issue"]')).toHaveValue("Knee pain, after surgery");
+    const qr = page.getByTestId("self-referral-qr");
+    await expect(qr).toContainText(`/r/${code}`);
+    await expect(qr.locator("svg, canvas, img").first()).toBeVisible();
+  } finally {
+    await partner.close();
+  }
+
+  const visitor = await browser.newContext();
+  try {
+    const page = await visitor.newPage();
+    await page.goto(`${BASE}/r/${encodeURIComponent(code)}`);
+    await expect(page).toHaveURL(new RegExp(`/patient/login\\?tab=register&hospital=${code}`));
+    await waitForSplashToClear(page);
+    await expect(page.locator('[name="referralCode"]')).toHaveValue(code);
+  } finally {
+    await visitor.close();
+  }
+});

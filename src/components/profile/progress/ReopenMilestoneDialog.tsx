@@ -8,6 +8,7 @@ import { useRouter } from "@/lib/useRouter";
 import { useToast } from "@/lib/toast";
 import { REOPEN_REASON_MAX, REOPEN_REASON_MIN } from "@/lib/careGoals";
 import { NETWORK_ERROR_MESSAGE, progressErrorMessage, readProgressFailure } from "@/lib/progressErrors";
+import { forgetDraft } from "@/lib/textDrafts";
 
 /**
  * An admin reopens a milestone that was marked reached by mistake
@@ -72,6 +73,7 @@ export default function ReopenMilestoneDialog({
         setError(progressErrorMessage(await readProgressFailure(res), "reopen"));
         return;
       }
+      forgetDraft(`milestone-reopen:${milestoneId}`);
       show(`"${milestoneTitle}" is back to ${reopenTo === "working" ? "working on it" : "planned"}`);
       onClose();
       router.refresh();
@@ -129,7 +131,7 @@ export default function ReopenMilestoneDialog({
               <label htmlFor={reasonId} className="block text-sm font-semibold text-slate-800">
                 Why is it being reopened?
               </label>
-              <textarea
+              <textarea data-draft={`milestone-reopen:${milestoneId}`}
                 id={reasonId}
                 value={reason}
                 onChange={(e) => {

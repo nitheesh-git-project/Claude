@@ -1,4 +1,5 @@
 import { sameClinicDay, todaysSessions } from "@/lib/therapistToday";
+import { patientsNeedingOnboarding } from "@/lib/onboardingNeeded";
 import { payoutNoticeIsFresh } from "@/lib/payoutNotice";
 import { startEarly } from "@/lib/startEarly";
 import "server-only";
@@ -521,25 +522,10 @@ export async function loadTherapistDashboard(screen: TherapistScreen = "overview
   // not "every patient needs onboarding", which is what an empty
   // onboarded-set would otherwise have said. A patient whose only sessions
   // with this therapist were cancelled is not waiting on them.
-  const onboardingReadOk = conditionProfileRows !== null;
-  const onboardedPatientIds = new Set(
-    (conditionProfileRows ?? [])
-      .filter((r) =>
-        Object.values((r.data ?? {}) as Record<string, string>).some(
-          (v) => typeof v === "string" && v.trim()
-        )
-      )
-      .map((r) => r.patient_id)
-  );
-  const onboardingNeededIds = new Set(
-    needOnboarding && onboardingReadOk
-      ? patientIds.filter(
-          (id) =>
-            !onboardedPatientIds.has(id) &&
-            (appointments ?? []).some((a) => a.patient_id === id && a.status !== "cancelled")
-        )
-      : []
-  );
+  // The rule itself is shared with My Patients (src/lib/onboardingNeeded.ts).
+  const onboardingNeededIds = needOnboarding
+    ? patientsNeedingOnboarding(patientIds, conditionProfileRows ?? null, appointments ?? [])
+    : new Set<string>();
 
   const homeVisitPerVisitFeeByPurchaseId = new Map(
     (homeVisitPurchasesForFees ?? []).map((p) => [
@@ -823,22 +809,11 @@ export async function loadTherapistDashboard(screen: TherapistScreen = "overview
       paid_at: b.created_at,
     })),
     accessGrants: [],
-    onboardingPatients:
-      screen === "overview"
-        ? [...onboardingNeededIds]
-            .map((id) => ({
-              id,
-              name: patientNameById.get(id) ?? "a patient",
-              // Their earliest appointment with this therapist is when
-              // the task began, so it sorts alongside everything else in
-              // the feed rather than always pinning to now.
-              assignedAt:
-                (appointments ?? [])
-                  .filter((a) => a.patient_id === id && a.slot_time)
-                  .map((a) => a.slot_time as string)
-                  .sort()[0] ?? new Date(nowMsForOverview).toISOString(),
-            }))
-        : [],
+    // No onboarding rows here: Home's banner (onboardingBanner below) lists
+    // every patient still to onboard, right above this feed. Feeding them in
+    // as well put the same "Onboarding needed" sentence on the screen twice
+    // per patient -- 22 patients was 22 repeats under the banner.
+    onboardingPatients: [],
   }).concat(
     // One line for several notes rather than one per session -- on a phone
     // a stack of "Session note needed" rows was a long scroll of the same

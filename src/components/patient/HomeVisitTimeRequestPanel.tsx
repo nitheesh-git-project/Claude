@@ -23,6 +23,7 @@ import {
   HOME_VISIT_TIME_REQUEST_TEXT_MAX,
   type HomeVisitTimeRequest,
 } from "@/lib/homeVisitTimeRequest";
+import { forgetDraft } from "@/lib/textDrafts";
 
 /**
  * "Ask for a new time" on a patient's upcoming home visit
@@ -102,6 +103,7 @@ export default function HomeVisitTimeRequestPanel({
       if (res.status === 409) router.refresh();
       return;
     }
+    forgetDraft(`visit-time-request:${appointmentId}`);
     show(done);
     setOpen(false);
     router.refresh();
@@ -215,7 +217,7 @@ export default function HomeVisitTimeRequestPanel({
       )}
       <label className="block text-sm text-slate-700">
         Anything the clinic should know? (optional)
-        <textarea
+        <textarea data-draft={`visit-time-request:${appointmentId}`}
           value={note}
           onChange={(e) => setNote(e.target.value)}
           maxLength={HOME_VISIT_TIME_REQUEST_TEXT_MAX}

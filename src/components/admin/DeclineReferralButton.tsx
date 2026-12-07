@@ -93,7 +93,7 @@ export default function DeclineReferralButton({
         The hospital reads this. Say what to send instead - wrong specialty, outside
         the area, no capacity this week.
       </p>
-      <textarea
+      <textarea data-draft={`admin-referral-decline:${referralId}`}
         id={fieldId}
         value={reason}
         onChange={(e) => setReason(e.target.value)}

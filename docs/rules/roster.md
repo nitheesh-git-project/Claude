@@ -414,7 +414,10 @@ Availability as periods over hour rows, specialisation as a value, what readines
 `complete-session` refuses Done before the slot starts (and No-Show before the
 late-arrival grace) **for an admin too**; only the payment and note/exam checks
 are the therapist's own. Admin Done / No-Show buttons render only once the
-session has started. An early Done made Therapist Home read "1 of 1 done"
+session has started, and so do the therapist's: before the start a session
+card shows "Done and No Show open at the start time." instead of two buttons
+that could only answer "not yet" (`FinishSessionButton`: the server's clock
+for the first paint, then the debug bar's, re-checked every 30s). An early Done made Therapist Home read "1 of 1 done"
 with a 6 PM session still ahead. A payout request only shows as open while the
 therapist is actually owed something.
 

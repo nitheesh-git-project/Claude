@@ -9,6 +9,7 @@ import { useRouter } from "@/lib/useRouter";
 import { useToast } from "@/lib/toast";
 import { formatClinicDateTime } from "@/lib/formatDateTime";
 import { MIN_TRUSTED_REASON } from "@/lib/trustedPatientCode";
+import { forgetDraft } from "@/lib/textDrafts";
 
 export type TrustedCodeRow = {
   id: string;
@@ -88,6 +89,8 @@ export default function TrustedCodesManager({
       const data = await res.json().catch(() => ({}));
       if (!res.ok) return setError(data.error ?? "Could not create the code. Please try again.");
       setMade(data.code);
+      forgetDraft("admin-trusted-code:reason");
+      forgetDraft("admin-trusted-code:note");
       router.refresh();
     } catch {
       setError("Could not reach the server. No code was made.");
@@ -219,13 +222,13 @@ export default function TrustedCodesManager({
                 <label htmlFor={ids.reason} className="mb-1 block font-semibold text-slate-800">
                   Why are they trusted to pay later? <span className="text-red-600">*</span>
                 </label>
-                <textarea id={ids.reason} value={reason} onChange={(e) => setReason(e.target.value)} rows={2} maxLength={500} className="w-full rounded-lg border border-slate-300 p-2" />
+                <textarea data-draft={"admin-trusted-code:reason"} id={ids.reason} value={reason} onChange={(e) => setReason(e.target.value)} rows={2} maxLength={500} className="w-full rounded-lg border border-slate-300 p-2" />
               </div>
               <div>
                 <label htmlFor={ids.note} className="mb-1 block font-semibold text-slate-800">
                   Note <span className="font-normal text-slate-500">(optional)</span>
                 </label>
-                <textarea id={ids.note} value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={1000} className="w-full rounded-lg border border-slate-300 p-2" />
+                <textarea data-draft={"admin-trusted-code:note"} id={ids.note} value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={1000} className="w-full rounded-lg border border-slate-300 p-2" />
               </div>
               <p className="font-semibold text-slate-800">
                 Their email or phone <span className="text-red-600">*</span>{" "}

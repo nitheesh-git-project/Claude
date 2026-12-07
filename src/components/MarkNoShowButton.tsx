@@ -1,5 +1,6 @@
 "use client";
 
+import { recordFinishedSession } from "@/lib/sessionChangeSignal";
 import { useOptimistic, useState, useTransition } from "react";
 import { useToast } from "@/lib/toast";
 import { useRouter } from "@/lib/useRouter";
@@ -42,11 +43,20 @@ export default function MarkNoShowButton({
     setError(null);
     startTransition(async () => {
       setOptimisticDone(true);
-      const res = await fetch("/api/appointments/complete-session", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...debugNowHeaders() },
-        body: JSON.stringify({ appointmentId, noShow: true }),
-      });
+      let res: Response;
+      try {
+        res = await fetch("/api/appointments/complete-session", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...debugNowHeaders() },
+          body: JSON.stringify({ appointmentId, noShow: true }),
+        });
+      } catch {
+        // Thrown out of the transition, a dropped connection reached the
+        // error page; it is a sentence instead.
+        setOptimisticDone(false);
+        setError("We couldn't reach the server. Check the connection and try again.");
+        return;
+      }
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         setError(data.error ?? "Could not update. Please try again.");
@@ -59,6 +69,7 @@ export default function MarkNoShowButton({
         }
         return;
       }
+      recordFinishedSession(appointmentId);
       show("Marked as a no-show.");
       router.refresh();
     });

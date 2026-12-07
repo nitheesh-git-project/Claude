@@ -22,7 +22,8 @@ export type WhatsAppTemplateName =
   | "mr_booking_cancelled_v1"
   | "mr_booking_moved_v1"
   | "mr_reminder_tomorrow_v1"
-  | "mr_reminder_soon_v1";
+  | "mr_reminder_soon_v1"
+  | "mr_reminder_join_v1";
 
 export type WhatsAppTemplate = {
   name: WhatsAppTemplateName;
@@ -91,6 +92,19 @@ export const WHATSAPP_TEMPLATES: Record<WhatsAppTemplateName, WhatsAppTemplate> 
     body: "Hello {{1}}, your {{2}} starts in about an hour, at {{3}}. {{4}} Your dashboard: {{5}} See you soon.",
     params: ["first name", "session type", "time", "how it works", "dashboard link"],
     sample: ["Asha", "video session", "24 Nov 2026, 6:00 pm IST", "The Join button appears on your dashboard shortly before the start.", "https://moverestorephysio.com/patient/dashboard"],
+  },
+  // The hour-before reminder for a video session when one-tap Join links are
+  // on (JOIN_LINK_SECRET, src/lib/joinLink.ts). {{3}} is our own /j/ page,
+  // never the Meet link. Get it approved in WhatsApp Manager before setting
+  // JOIN_LINK_SECRET where WhatsApp is live, or that one message is refused
+  // (the email still goes); docs/whatsapp/TEMPLATES.md.
+  mr_reminder_join_v1: {
+    name: "mr_reminder_join_v1",
+    language: "en",
+    category: "UTILITY",
+    body: "Hello {{1}}, your video session starts in about an hour, at {{2}}. Tap to join when it's time, no sign-in needed: {{3}} It opens a few minutes before the start. See you soon.",
+    params: ["first name", "time", "join link"],
+    sample: ["Asha", "24 Nov 2026, 6:00 pm IST", "https://moverestorephysio.com/j/eyJhIjoi.x1"],
   },
 };
 
@@ -173,6 +187,9 @@ export function bookingMovedMessage(f: {
 }
 
 export function reminderMessage(f: BookingFacts, event: ReminderEvent): WhatsAppMessage {
+  if (event === "reminder_1h" && f.mode === "online" && f.joinUrl) {
+    return { template: "mr_reminder_join_v1", params: [firstName(f.name), param(f.when), param(f.joinUrl)] };
+  }
   return {
     template: event === "reminder_1h" ? "mr_reminder_soon_v1" : "mr_reminder_tomorrow_v1",
     params: [firstName(f.name), sessionType(f, false), param(f.when), howItWorks(f), param(f.dashboardUrl)],

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pickHomeProgramme, pickSameAgain, type HomeAppointment, type HomeProgrammePurchase } from "./patientHomeCards";
+import { hasBeenSeen, pickHomeProgramme, pickSameAgain, type HomeAppointment, type HomeProgrammePurchase } from "./patientHomeCards";
 
 const active = new Map([
   ["cat-ortho", "Orthopaedic care"],
@@ -25,6 +25,15 @@ describe("pickSameAgain", () => {
     expect(s?.title).toBe("Orthopaedic care");
     expect(s?.therapistName).toBe("Dr. Priya Nair");
     expect(s?.href).toBe("/book?from=dashboard&category=cat-ortho&therapist=th-1");
+    // "Same day and time" carries the last slot for the wizard to step on from.
+    expect(s?.sameTimeHref).toBe(`/book?from=dashboard&category=cat-ortho&therapist=th-1&again=${encodeURIComponent(s!.lastSlotTime)}&go=pay`);
+  });
+
+  it("carries the last session's language when it had one", () => {
+    const s = pickSameAgain([appt({ id: "a1", preferred_language: "Hindi" })], active, names);
+    expect(s?.sameTimeHref).toBe(
+      `/book?from=dashboard&category=cat-ortho&therapist=th-1&again=${encodeURIComponent(s!.lastSlotTime)}&lang=Hindi&go=pay`
+    );
   });
 
   it("prefers a delivered session over an upcoming one, then the latest", () => {
@@ -99,5 +108,17 @@ describe("pickHomeProgramme", () => {
 
   it("has no card without an active programme", () => {
     expect(pickHomeProgramme([purchase({ status: "expired" })], new Map(), new Map(), () => "", names)).toBeNull();
+  });
+});
+
+describe("has the patient been seen", () => {
+  it("is yes after a completed session even when Same again? has nothing to offer", () => {
+    const retired = [appt({ status: "completed", category_id: "cat-retired" })];
+    expect(pickSameAgain(retired, active, new Map())).toBeNull();
+    expect(hasBeenSeen(retired)).toBe(true);
+  });
+
+  it("is no for a no-show, a cancellation or only upcoming sessions", () => {
+    expect(hasBeenSeen([appt({ status: "completed", no_show: true }), appt({ status: "cancelled" }), appt({ status: "confirmed" })])).toBe(false);
   });
 });

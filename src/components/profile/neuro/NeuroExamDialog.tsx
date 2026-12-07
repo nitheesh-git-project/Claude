@@ -41,6 +41,7 @@ import {
   type ParsedNeuroAssessment,
   type SideValues,
 } from "@/lib/neuroExam";
+import { forgetDraft } from "@/lib/textDrafts";
 
 type NavKey = BilateralSectionKey | "balance" | "gait" | "notes";
 
@@ -273,6 +274,7 @@ export default function NeuroExamDialog({
         setError(data.error ?? "Could not save this examination. Please try again.");
         return;
       }
+      forgetDraft(`neuro-exam:${patientId}:notes`);
       show(`Neurological examination saved${patientName ? ` for ${patientName}` : ""}`);
       onClose();
       router.refresh();
@@ -752,7 +754,7 @@ export default function NeuroExamDialog({
                   <label htmlFor={notesId} className="sr-only">
                     Clinical notes
                   </label>
-                  <textarea
+                  <textarea data-draft={`neuro-exam:${patientId}:notes`}
                     id={notesId}
                     rows={5}
                     maxLength={NEURO_NOTES_MAX}

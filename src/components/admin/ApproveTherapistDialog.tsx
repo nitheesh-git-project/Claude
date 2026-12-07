@@ -327,7 +327,7 @@ export default function ApproveTherapistDialog({
                 <label htmlFor={noteId} className="block font-semibold text-slate-700 mb-1">
                   Internal note <span className="font-normal text-slate-500">(optional, admins only)</span>
                 </label>
-                <textarea
+                <textarea data-draft={`admin-approve-note:${userId}`}
                   id={noteId}
                   rows={2}
                   maxLength={APPROVAL_NOTE_MAX_LENGTH}

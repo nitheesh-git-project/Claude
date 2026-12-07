@@ -290,7 +290,7 @@ export function OnboardSaveScene() {
           <AnimatePresence mode="wait">
             {phase < 2 ? (
               <motion.div key="needed" {...swap}>
-                <FeedRow icon="fa-clipboard-question" tone="warn" title={`Onboarding needed - ${F.patient}`} needsYou />
+                <FeedRow icon="fa-clipboard-question" tone="warn" title={`${F.patient} needs onboarding`} needsYou />
               </motion.div>
             ) : (
               <motion.p key="clear" {...swap} className="py-2 text-center text-[10px] text-slate-500">

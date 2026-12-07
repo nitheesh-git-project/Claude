@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import PhoneCodeSignIn from "@/components/auth/PhoneCodeSignIn";
 import { createClient } from "@/lib/supabase/client";
 import AuthSplitLayout from "./AuthSplitLayout";
@@ -23,9 +23,12 @@ export default function PatientAuthCard({
   initialTab = "login",
   /** Whether Settings -> Sign-in & Security has phone sign-in on. */
   phoneEnabled = false,
+  initialReferralCode = "",
 }: {
   initialTab?: "login" | "register";
   phoneEnabled?: boolean;
+  /** A hospital's code from its QR or short link: filled in and checked. */
+  initialReferralCode?: string;
 } = {}) {
   const [tab, setTab] = useState<"login" | "register">(initialTab);
   const [loading, setLoading] = useState(false);
@@ -49,6 +52,19 @@ export default function PatientAuthCard({
   const [forgotSubmitting, setForgotSubmitting] = useState(false);
   const [forgotSent, setForgotSent] = useState(false);
   const supabase = createClient();
+
+  // A code that arrived in the link is checked once on arrival, so the
+  // patient sees "Referred by <hospital>" without touching the field.
+  useEffect(() => {
+    if (!initialReferralCode) return;
+    let active = true;
+    void checkReferralCode(initialReferralCode).then((check) => {
+      if (active) setReferralCheck(check);
+    });
+    return () => {
+      active = false;
+    };
+  }, [initialReferralCode]);
 
   async function handleReferralCodeBlur(e: React.FocusEvent<HTMLInputElement>) {
     const code = e.target.value;
@@ -431,6 +447,7 @@ export default function PatientAuthCard({
               <input
                 type="text"
                 name="referralCode"
+                defaultValue={initialReferralCode}
                 placeholder="e.g. from your hospital/clinic"
                 maxLength={40}
                 onChange={() => setReferralCheck({ status: "idle" })}

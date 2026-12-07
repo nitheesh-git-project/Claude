@@ -115,9 +115,10 @@ export default function FinishedPanel({
           hoursLeft={finish.hoursLeft}
           patientId={patientId}
           sessionCompleted={finish.completed || progress.sessionClosed}
-          recommendable={[]}
-          recommendationNeedsApproval
-          recommendationAwaitingClinic={false}
+          recommendable={finish.recommend.options}
+          recommendationCategoryId={finish.recommend.categoryId}
+          recommendationNeedsApproval={finish.recommend.needsApproval}
+          recommendationAwaitingClinic={finish.recommend.awaitingClinic}
           summary={finish.summary}
           completeOnSave={!finish.completed && !progress.sessionClosed}
           sessionStartIso={finish.slotTime}
@@ -173,9 +174,10 @@ export default function FinishedPanel({
           hoursLeft={finish.hoursLeft}
           patientId={patientId}
           sessionCompleted={finish.completed || progress.sessionClosed}
-          recommendable={[]}
-          recommendationNeedsApproval
-          recommendationAwaitingClinic={false}
+          recommendable={finish.recommend.options}
+          recommendationCategoryId={finish.recommend.categoryId}
+          recommendationNeedsApproval={finish.recommend.needsApproval}
+          recommendationAwaitingClinic={finish.recommend.awaitingClinic}
           summary={finish.summary}
           completeOnSave={!finish.completed && !progress.sessionClosed}
           sessionStartIso={finish.slotTime}

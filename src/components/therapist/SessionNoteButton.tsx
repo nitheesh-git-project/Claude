@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import SessionNoteDialog from "@/components/therapist/SessionNoteDialog";
+import type { CarryForward } from "@/lib/noteCarryForward";
 import type { SessionNoteRow } from "@/lib/sessionNotes";
 import type { SummaryForDialog } from "@/lib/sessionSummary";
 import type { RecommendableOption } from "@/components/therapist/CarePlanFields";
@@ -29,6 +30,7 @@ export default function SessionNoteButton({
   recommendationAwaitingClinic = false,
   summary,
   homeExercisePrefill = null,
+  carryForward = null,
 }: {
   appointmentId: string;
   patientName: string;
@@ -62,6 +64,8 @@ export default function SessionNoteButton({
   summary: SummaryForDialog;
   /** The active Home exercises as a line, for a new note's empty field. */
   homeExercisePrefill?: string | null;
+  /** What the patient's last note carries into a new one. */
+  carryForward?: CarryForward | null;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -96,6 +100,7 @@ export default function SessionNoteButton({
           recommendationAwaitingClinic={recommendationAwaitingClinic}
           summary={summary}
           homeExercisePrefill={homeExercisePrefill}
+          carryForward={carryForward}
           onClose={() => setOpen(false)}
         />
       )}

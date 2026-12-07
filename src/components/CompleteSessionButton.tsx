@@ -1,5 +1,6 @@
 "use client";
 
+import { recordFinishedSession } from "@/lib/sessionChangeSignal";
 import { useState } from "react";
 import { useToast } from "@/lib/toast";
 import { useRouter } from "@/lib/useRouter";
@@ -39,11 +40,20 @@ export default function CompleteSessionButton({
   async function handleComplete() {
     setLoading(true);
     setError(null);
-    const res = await fetch("/api/appointments/complete-session", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...debugNowHeaders() },
-      body: JSON.stringify({ appointmentId }),
-    });
+    let res: Response;
+    try {
+      res = await fetch("/api/appointments/complete-session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...debugNowHeaders() },
+        body: JSON.stringify({ appointmentId }),
+      });
+    } catch {
+      // A dropped connection used to leave this button spinning for good.
+      setLoading(false);
+      setConfirmMessage(null);
+      setError("We couldn't reach the server. Check the connection and try again.");
+      return;
+    }
     setLoading(false);
     setConfirmMessage(null);
     if (!res.ok) {
@@ -58,6 +68,7 @@ export default function CompleteSessionButton({
       }
       return;
     }
+    recordFinishedSession(appointmentId);
     show("Session marked as completed.");
     router.refresh();
   }

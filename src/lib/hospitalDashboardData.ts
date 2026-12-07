@@ -282,7 +282,12 @@ export async function loadHospitalDashboard(screen: HospitalScreen = "overview")
     {
       label: "Referrals sent",
       value: String(referralRows.length),
-      note: pendingReferrals > 0 ? `${pendingReferrals} still with the clinic` : "All of them have been actioned",
+      note:
+        pendingReferrals > 0
+          ? `${pendingReferrals} still with the clinic`
+          : referralRows.length === 0
+            ? "None yet"
+            : "All of them have been actioned",
       accent: "bg-teal-500",
       href: "/hospital/dashboard/referrals",
     },

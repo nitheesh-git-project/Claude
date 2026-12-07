@@ -51,7 +51,7 @@ export default function ProfileChangeRequestActions({ requestId }: { requestId: 
   if (declining) {
     return (
       <div className="space-y-2">
-        <textarea
+        <textarea data-draft={`admin-profile-change:${requestId}`}
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           placeholder="Reason for declining (shown to them on their profile)"

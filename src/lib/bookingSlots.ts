@@ -450,3 +450,32 @@ export function zoneLabel(timeZone?: string | null): string {
   const zone = usableZone(timeZone);
   return zone === CLINIC_TIMEZONE ? "India time (IST)" : zone.replace(/_/g, " ");
 }
+
+/**
+ * "Same again" (owner-approved UX change, Dec 2026): the first slot on the
+ * same weekday at the same hour as the patient's last session that clears
+ * the lead time, in the browser's local zone like everything else here.
+ * Null when that hour is not one the clinic offers, or when the last slot is
+ * not a real instant. The roster check happens afterwards, in the wizard: a
+ * closed hour is cleared there and the patient picks another.
+ */
+export function sameAgainSlot(
+  lastSlotMs: number,
+  nowMs: number,
+  leadTimeMs: number = BOOKING_LEAD_TIME_MS
+): { dateKey: string; hour: number } | null {
+  if (!Number.isFinite(lastSlotMs)) return null;
+  const last = new Date(lastSlotMs);
+  const hour = last.getHours();
+  if (last.getMinutes() !== 0 || !AVAILABILITY_HOURS.includes(hour)) return null;
+  // Whole weeks after the last session that reach the lead time, then a
+  // step at a time (a clock change can move the local hour by one).
+  const weeks = Math.max(1, Math.floor((nowMs + leadTimeMs - lastSlotMs) / (7 * 86_400_000)));
+  const cursor = new Date(last.getFullYear(), last.getMonth(), last.getDate() + 7 * weeks);
+  for (let i = 0; i < 3; i++) {
+    const key = toDateKey(cursor);
+    if (isSlotBookable(key, hour, nowMs, leadTimeMs)) return { dateKey: key, hour };
+    cursor.setDate(cursor.getDate() + 7);
+  }
+  return null;
+}

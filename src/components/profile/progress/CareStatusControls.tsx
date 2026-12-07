@@ -10,6 +10,7 @@ import type { ProfileKind } from "@/lib/outcomeMeasures";
 import { NETWORK_ERROR_MESSAGE, progressErrorMessage, readProgressFailure } from "@/lib/progressErrors";
 import { formatClinicDate } from "@/lib/formatDateTime";
 import { CARE_STATUS_SUMMARY_MAX, normaliseSummary } from "@/lib/careStatus";
+import { forgetDraft } from "@/lib/textDrafts";
 
 const FIELD =
   "min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600";
@@ -99,6 +100,8 @@ export default function CareStatusControls({
       const data = (await res.json().catch(() => null)) as { unchanged?: boolean } | null;
       show(data?.unchanged ? "Nothing to change - that is already in place" : done);
       if (kind === "override" || kind === "clear") setReason("");
+      forgetDraft(`care-status:${patientId}:reason`);
+      forgetDraft(`care-status:${patientId}:summary`);
       router.refresh();
     } catch {
       setError(NETWORK_ERROR_MESSAGE);
@@ -202,7 +205,7 @@ export default function CareStatusControls({
             <label htmlFor={`${baseId}-reason`} className="block text-sm font-semibold text-slate-900">
               Why
             </label>
-            <textarea
+            <textarea data-draft={`care-status:${patientId}:reason`}
               id={`${baseId}-reason`}
               value={reason}
               rows={3}
@@ -259,7 +262,7 @@ export default function CareStatusControls({
                   ? "Started for you from the numbers - change it into your own words before saving. The patient reads this."
                   : "A few plain sentences for the patient: how they are doing and what comes next."}
             </p>
-            <textarea
+            <textarea data-draft={`care-status:${patientId}:summary`}
               id={`${baseId}-summary`}
               value={summaryText}
               rows={4}

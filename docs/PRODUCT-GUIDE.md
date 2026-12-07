@@ -313,6 +313,7 @@ Copy `.env.example` to `.env.local` and fill in:
 | `RAZORPAY_KEY_SECRET` | Razorpay secret, server-only (order creation, signature verification, refunds) |
 | `RAZORPAY_WEBHOOK_SECRET` | Razorpay **webhook** signing secret, server-only - a different secret from the one above. Without it `/api/razorpay/webhook` answers 503 and payment confirmation falls back to the browser callback alone |
 | `CRON_SECRET` | Shared secret for `/api/cron/maintenance`, server-only. The scheduled housekeeping (`.github/workflows/maintenance.yml`, every 30 minutes) sends it as a bearer token; set the same value as the `CRON_SECRET` repository secret plus `MAINTENANCE_URL`. Unset, the route answers 503 and the sweep runs only when an admin opens the dashboard |
+| `JOIN_LINK_SECRET` | Signs the one-tap Join link in the hour-before reminder (`/j/<token>`, `src/lib/joinLink.ts`), server-only, at least 32 random characters. Unset, reminders link to the dashboard. Changing it voids links already sent. Get the `mr_reminder_join_v1` WhatsApp template approved before setting it where WhatsApp is live |
 | `GOOGLE_CALENDAR_CLIENT_ID` / `GOOGLE_CALENDAR_CLIENT_SECRET` | OAuth2 Web application credentials from Google Cloud Console |
 | `GOOGLE_CALENDAR_REFRESH_TOKEN` | Obtained once via `node scripts/get-google-refresh-token.mjs` (see that file's header for the one-time setup) |
 | `GOOGLE_CALENDAR_ID` | Calendar the session events are created on; its authorizing account is the meeting organizer, and the account whose Meet permission opens each meeting |

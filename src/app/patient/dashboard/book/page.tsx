@@ -25,12 +25,10 @@ export default async function Page() {
           : "Everything you can book, in one place."
       }
     >
-      <SurfaceCard
-        id="book"
-        title="Book a Session"
-        icon="fa-plus"
-        subtitle="Everything you can book, in one place."
-      >
+      {/* No title of its own: the page header right above already says
+          "Book a Session" and what is in it. Saying it twice was the first
+          thing a patient read on the one screen they came to act on. */}
+      <SurfaceCard id="book">
         <PatientBookingHub
           categories={d.bookableCategories ?? []}
           homeVisitConditions={d.hubHomeVisitConditions}

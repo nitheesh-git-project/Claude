@@ -8,7 +8,7 @@
 // therapist still confirms the set-up in the session, and the server is
 // still the gate on every save.
 
-import { CLINICAL_REVIEW_MARK, containsClinicWord, defaultProtocolFor, sessionProtocol } from "@/lib/sessionProtocols";
+import { CLINICAL_REVIEW_MARK, containsClinicWord, defaultProtocolFor, sessionProtocol, type PatientAreaHints } from "@/lib/sessionProtocols";
 import type { ProfileKind } from "@/lib/outcomeMeasures";
 
 /** The small fixed set of pictures an item may carry. */
@@ -40,8 +40,39 @@ const LISTS: Record<string, readonly PrepItem[]> = {
     HELPER_IF_YOU_CAN,
     DEVICE,
   ],
+  // Each area asks only for what its own check uses (version 5): a neck
+  // patient was told to find a towel and a 14-metre hallway for a knee test.
+  ortho_neck: [
+    { id: "clothes", icon: "space", text: "A top that lets us see your neck and shoulders" },
+    { id: "chair", icon: "chair", text: "A chair to sit up straight in" },
+    DEVICE,
+  ],
+  ortho_back: [
+    { id: "chair", icon: "chair", text: "A sturdy chair without arms, pushed against a wall" },
+    { id: "clothes", icon: "space", text: "Clothes you can bend and move in" },
+    HELPER_IF_YOU_CAN,
+    DEVICE,
+  ],
+  ortho_arm: [
+    { id: "clothes", icon: "space", text: "A top that lets us see the sore shoulder or arm" },
+    CLEAR_SPACE,
+    DEVICE,
+  ],
+  ortho_hip: [
+    { id: "chair", icon: "chair", text: "A sturdy chair without arms, pushed against a wall" },
+    PATH,
+    { id: "shoes", icon: "shoes", text: "Your usual shoes, and your walking aid if you use one" },
+    HELPER_IF_YOU_CAN,
+    DEVICE,
+  ],
+  ortho_ankle: [
+    PATH,
+    { id: "shoes", icon: "shoes", text: "Your usual shoes, and your walking aid if you use one" },
+    HELPER_IF_YOU_CAN,
+    DEVICE,
+  ],
   ortho_general: [
-    { id: "clothes", icon: "space", text: "Clothes that let us see the sore joint or your back" },
+    { id: "clothes", icon: "space", text: "Clothes that let us see the sore joint" },
     CLEAR_SPACE,
     DEVICE,
   ],
@@ -85,9 +116,10 @@ export function prepListForProtocol(protocolKey: string): PrepList | null {
   return { protocolKey, items, review: R };
 }
 
-/** The list for a patient's condition type: its default guided check's. */
-export function prepListFor(kind: ProfileKind): PrepList | null {
-  const protocol = defaultProtocolFor(kind);
+/** The list for a patient: the guided check they will actually have - for
+ *  an orthopaedic patient, the one for the area that hurts. */
+export function prepListFor(kind: ProfileKind, hints: PatientAreaHints = {}): PrepList | null {
+  const protocol = defaultProtocolFor(kind, hints);
   return protocol ? prepListForProtocol(protocol.key) : null;
 }
 

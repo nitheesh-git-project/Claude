@@ -228,3 +228,28 @@ describe("open hours on the picker's own clock (openStartsAmong, zoneHourStarts)
     expect(among).toEqual(grid);
   });
 });
+
+describe("requests nobody is assigned to yet", () => {
+  const claim = (id: string, hour: number) => ({ id, slot_time: new Date(at("2026-11-27", hour)).toISOString(), duration_minutes: 60 });
+
+  it("use up a free physiotherapist, so the last free hour cannot be taken twice", () => {
+    const open = openSlotStarts({ fromDateKey: "2026-11-27", days: 1, therapists: [pooja], durationMinutes: 60, nowMs: NOW, claims: [claim("c1", 10)] });
+    expect(open).not.toContain(at("2026-11-27", 10));
+    expect(open).toContain(at("2026-11-27", 11));
+  });
+
+  it("leave the hour open while more physiotherapists are free than requests wait", () => {
+    const two = [pooja, { ...pooja, id: "t2" }];
+    expect(openSlotStarts({ fromDateKey: "2026-11-27", days: 1, therapists: two, durationMinutes: 60, nowMs: NOW, claims: [claim("c1", 10)] })).toContain(at("2026-11-27", 10));
+    expect(
+      openSlotStarts({ fromDateKey: "2026-11-27", days: 1, therapists: two, durationMinutes: 60, nowMs: NOW, claims: [claim("c1", 10), claim("c2", 10)] })
+    ).not.toContain(at("2026-11-27", 10));
+  });
+
+  it("never block the session being moved, on either grid", () => {
+    expect(
+      openStartsAmong({ starts: [at("2026-11-27", 10)], therapists: [pooja], durationMinutes: 60, nowMs: NOW, claims: [claim("c1", 10)], excludeAppointmentId: "c1" })
+    ).toEqual([at("2026-11-27", 10)]);
+    expect(openStartsAmong({ starts: [at("2026-11-27", 10)], therapists: [pooja], durationMinutes: 60, nowMs: NOW, claims: [claim("c1", 10)] })).toEqual([]);
+  });
+});

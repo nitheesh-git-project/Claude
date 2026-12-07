@@ -10,6 +10,7 @@ import {
   MAX_DEV_REACHOUT_NAME_LENGTH,
   firstName,
 } from "@/lib/devReachout";
+import { forgetDraft } from "@/lib/textDrafts";
 
 const FIELD =
   "w-full bg-transparent border-0 border-b border-slate-300 px-0 py-2.5 text-slate-900 placeholder:text-slate-500 focus:border-teal-700 focus:outline-none focus-visible:border-b-2";
@@ -66,6 +67,7 @@ export default function DevReachoutForm() {
         return;
       }
       setSubmittedName(name);
+      forgetDraft("dev-reachout:message");
     } catch {
       // A request that dies on a bad connection has to say so -- left
       // unhandled it put nothing on screen and read as a dead button.
@@ -139,6 +141,7 @@ export default function DevReachoutForm() {
             Message*
           </label>
           <textarea
+            data-draft="dev-reachout:message"
             id={messageId}
             name="message"
             required

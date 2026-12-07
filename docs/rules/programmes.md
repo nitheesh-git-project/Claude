@@ -384,6 +384,46 @@ Consultation first, how a course of treatment is bought, the therapist lock, wha
   isolated: unreadable costs the notes and the queue, never the list.
   `e2e/hospital-referrals.spec.ts` REF-006, REF-007.
 
+- **Proposed times can be taken all at once.** (Owner-approved UX change,
+  Dec 2026.) With two or more proposed times still bookable, the Suggested
+  page offers **Accept all N** (`AcceptAllSuggestions.tsx`) above the cards.
+  It sends each one through `/api/patient/respond-suggestion`, earliest
+  first, exactly as its own Accept would - the route stays the only place a
+  credit is claimed, and a time refused there (too close, a clash, the gap
+  rule) stays on its card to answer. The result is said in numbers; a lost
+  connection part way says so. The calendar invite each accepted session
+  gets is unchanged (`patientInviteLine`). A programme holds **one** waiting
+  suggestion at a time (the one-pending-per-purchase unique index), so the
+  bar appears only for a patient with proposed times on two or more
+  programmes; inside one programme the scheduler's own suggested times are
+  the bulk path. `e2e/session-suggestions.spec.ts` SS-020.
+
+- **A referral takes thirty seconds, and the partner hears what happened
+  without looking.** (Owner-approved UX change, Dec 2026.) The refer form
+  asks name, phone, age and session type, then the issue, with condition
+  chips (`ISSUE_CHIPS` in `SubmitReferralForm.tsx`) that write it for them;
+  email, language, the online address and treatment needed sit under "More
+  details (optional)". The Refer page also shows a **desk QR**
+  (`SelfReferralQr.tsx`) for `/r/<referral_code>`, which redirects to
+  `/patient/login?tab=register&hospital=<code>`: the sign-up opens with the
+  partner's code already in and already checked, so a walk-in signs up
+  attributed without the partner typing anything. The short link names
+  nobody and is `noindex`. Status changes are emailed to the partner by the
+  maintenance sweep (`src/lib/partnerUpdatesServer.ts`, wording in
+  `src/lib/partnerUpdates.ts`, tested): taken on, registration link sent,
+  registered, could not be taken on - never a withdrawal (theirs) and never
+  any health detail, only the name they wrote. Once each, by claiming
+  `patient_referrals.partner_notified_status` (the status last told) with a
+  conditional update before sending; rows already on file were marked told
+  when the column arrived, so nobody gets a backlog. On the 1st the same
+  sweep sends last month's **statement** - referrals sent, taken on, sessions
+  delivered - once per month by claiming `profiles.partner_statement_month`;
+  counts only, with a link to Earnings, because the share is worked out in
+  one place and an email that recomputed it could disagree with the screen.
+  An empty month sends nothing. Both are the `partner` email kind ("Hospital
+  partner updates" on Settings -> Emails). `e2e/hospital-referrals.spec.ts`
+  REF-QR.
+
 - **Care-plan and programme routes check ids and text before they read.**
   Thirteen of them answered a malformed id or a wrong-type field with 500:
   the therapist's submit and withdraw, the admin's author, edit-and-approve,

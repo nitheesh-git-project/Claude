@@ -212,7 +212,7 @@ export default function DeleteAccountButton({
               <label htmlFor={`delete-note-${userId}`} className="block font-semibold text-slate-800">
                 {reason === "other" ? "Note (required)" : "Note (optional)"}
               </label>
-              <textarea
+              <textarea data-draft={`admin-delete-note:${userId}`}
                 id={`delete-note-${userId}`}
                 value={note}
                 maxLength={DELETE_NOTE_MAX}

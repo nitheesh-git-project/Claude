@@ -1352,9 +1352,22 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   session that is still `confirmed` is reminded; at most 100 a run, soonest
   first. The day-before reminder for a **video** session adds one line
   pointing to the get-ready list on the dashboard (`GET_READY_LINE`; never
-  the list, which would say something about the condition). Rules:
+  the list, which would say something about the condition). The hour-before
+  reminder for a video session that is not held for payment carries a
+  one-tap **Join your session** button instead of the dashboard pointer when
+  `JOIN_LINK_SECRET` is set (home-visit.md, "joins in one tap"); WhatsApp
+  uses `mr_reminder_join_v1` for it. Rules:
   `dueReminder()`, unit-tested in `bookingEmails.test.ts`;
   `e2e/admin-maintenance-sweep.spec.ts` MS-003.
+
+- **A partner hospital hears about its referrals by email, from the sweep.**
+  Kind `partner` ("Hospital partner updates", its own switch). Two steps of
+  `runMaintenanceSweep`: `partnerReferralUpdates` (a referral taken on, sent
+  its link, registered or declined, once per change) and `partnerStatements`
+  (last month's counts, once per month, nothing for an empty month). Both
+  claim before they send, so the schedule and a dashboard load racing cost
+  nothing. No health detail, no money figure. Rules and wording:
+  `programmes.md` ("A referral takes thirty seconds").
 
 - **WhatsApp is built and switched off; it messages only a patient who said
   yes, never a test account, and never about their health.** The same

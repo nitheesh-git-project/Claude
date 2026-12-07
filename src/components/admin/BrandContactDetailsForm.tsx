@@ -100,7 +100,7 @@ function EditableField({
           <div className="space-y-2">
             {error && <p className="text-xs text-red-600">{error}</p>}
             {multiline ? (
-              <textarea
+              <textarea data-draft={`admin-setting:${settingKey}`}
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 rows={3}

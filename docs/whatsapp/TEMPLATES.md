@@ -121,6 +121,24 @@ time picked because no physiotherapist could be confirmed in time.
   3. time: 24 Nov 2026, 6:00 pm IST
   4. how it works: The Join button appears on your dashboard shortly before the start.
   5. dashboard link: https://moverestorephysio.com/patient/dashboard
+
+### `mr_reminder_join_v1`
+
+Sent instead of `mr_reminder_soon_v1` for a video session once one-tap Join
+links are on (`JOIN_LINK_SECRET`). Submit it before setting that variable.
+
+- **Category:** Utility
+- **Language:** English (`en`)
+- **Body:**
+
+  > Hello {{1}}, your video session starts in about an hour, at {{2}}. Tap to join when it's time, no sign-in needed: {{3}} It opens a few minutes before the start. See you soon.
+
+- **Samples (one per variable):**
+
+  1. first name: Asha
+  2. time: 24 Nov 2026, 6:00 pm IST
+  3. join link: https://moverestorephysio.com/j/eyJhIjoi.x1
+
 ## 3. Webhook (for STOP replies)
 
 In the Meta app's WhatsApp settings, set the callback URL to

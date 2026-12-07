@@ -88,7 +88,14 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   check, Done and Chart - each only when it can be used (Join and the
   guided check decide on the debug clock in the browser, Done once a
   confirmed session has started) - its time through `formatDateTime`.
-  Availability is the last quick action, not the primary one.
+  Availability is the last quick action, not the primary one. **A finished
+  session never stays on Next up**: the copy of Home the browser kept (Back
+  from the guided check, the router cache, a restored tab) was drawn before
+  it closed, so every Done, no-show and wrap-up records the session on the
+  device (`recordFinishedSession`, `sessionChangeSignal.ts`) and
+  `FinishedSessionSync` in the therapist shell re-reads a page still showing
+  one of those as open - on mount, on a back/forward restore, on return to
+  the tab and when another tab finishes one. By id, never by clock.
 - **Every dashboard opens on the same Overview.** Patient, therapist,
   hospital and admin all render `DashboardOverview.tsx` - a strip of four
   figures (`StatStrip`), the notification feed (`ActivityFeed`), and a
@@ -674,9 +681,9 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   Both are read with the patient's own client (`loadPatientPrep`, the
   newest `session_summaries` row) in calls of their own started early; a
   failed read shows no card rather than a false "nothing to do".
-- **A patient nobody has onboarded is said in three places on the
+- **A patient nobody has onboarded is said in two places on the
   therapist's side**, because until it is done the patient's own Health
-  Profile is locked: the Home feed row, a banner above the greeting
+  Profile is locked: a banner above the greeting
   (`OnboardingNeededBanner`, three by name with their next session, the rest
   counted), and an amber strip on that patient's session cards
   (`OnboardingStrip` in `TherapistSessionCards.tsx`, not on a cancelled
@@ -687,10 +694,15 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   `?start=onboarding` so the triage opens on arrival (consumed once, first
   fill only). Both have **How onboarding works**. The link from a session
   card and the cockpit to the record reads **Health Profile**, never
-  "Chart". The list is
-  `onboardingNeededIds` in `therapistDashboardData.ts` - a patient with no
-  answers on file and a non-cancelled session with this therapist - and is
-  empty when the record read failed, never "everyone". Guard:
+  "Chart". There is **no Home feed row** for it any more: with the banner
+  directly above, a row per patient was the same sentence again (22 patients
+  was 22 repeats), and My Patients likewise says the count once, in its
+  summary card, with a chip per row. The list is
+  `patientsNeedingOnboarding` in `src/lib/onboardingNeeded.ts`, shared by
+  Home (`onboardingNeededIds`) and My Patients so their counts cannot drift
+  again (they once read 22 and 24) - a patient with no answers on file and a
+  non-cancelled session with this therapist - and is empty when the record
+  read failed, never "everyone". Guard:
   `e2e/therapist-onboarding.spec.ts`.
 - **From `2xl` the dashboards use the width by moving blocks, never by adding
   them.** The Overview's blocks are placed by `.overview-grid` (globals.css):
@@ -785,14 +797,24 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   it with, opening `/book?from=dashboard&category=…&therapist=…` -- the
   therapist is a *request*, and the card says the clinic confirms who is
   free), and two tiles, **Something new** (the wizard) and **Chat to book**.
-  A patient with neither a programme nor a past session sees one
-  **Book your first session** card. The choices are `pickHomeProgramme` and
+  A patient with neither a programme nor a "Same again?" sees one booking
+  card: **Book your first session** if they have never been seen, **Book your
+  next session** if they have (`hasBeenSeen`: a completed session that was not
+  a no-show) -- a long history whose service was retired must never be greeted
+  as new. The Health Profile shortcut's hint follows the same flag. The choices are `pickHomeProgramme` and
   `pickSameAgain` (`src/lib/patientHomeCards.ts`): only single sessions are
   rebooked (programme sessions are already paid for and scheduled from My
   programme), never a no-show, a cancellation or a service the clinic has
   switched off, and a physiotherapist is only requested when they can be
   named. The headline card above it keeps the Join button, so a call that
   is due still comes first. Quick actions no longer repeat "Book a session".
+  **Same again?** has two buttons (owner-approved UX change, Dec 2026):
+  **Same day and time** adds `&again=<last slot>`, and the wizard opens on
+  the same weekday and hour, the first week it clears the lead time
+  (`sameAgainSlot`, `src/lib/bookingSlots.ts`, tested), with the time already
+  chosen - Continue, then pay. The roster check still runs and clears an hour
+  nobody can take, so the patient picks another rather than requesting a
+  closed one. **Another time** is the plain link.
   Guard: `e2e/dashboard-home-shortcuts.spec.ts` HS-001/HS-002.
 - **Chat to book is the booking asked as a tap-only chat, and nothing more.**
   `/patient/dashboard/chat` (`ChatToBook`, data from

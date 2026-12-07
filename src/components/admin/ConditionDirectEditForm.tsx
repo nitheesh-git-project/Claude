@@ -137,7 +137,7 @@ export default function ConditionDirectEditForm({
               disabled={disabled}
             />
           ) : q.inputType === "textarea" ? (
-            <textarea
+            <textarea data-draft={`admin-condition-edit:${patientId}:${q.key}`}
               value={values[q.key]}
               onChange={(e) => setValues((v) => ({ ...v, [q.key]: e.target.value }))}
               rows={2}

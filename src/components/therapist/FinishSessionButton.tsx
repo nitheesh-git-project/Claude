@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import SessionNoteDialog from "@/components/therapist/SessionNoteDialog";
+import type { CarryForward } from "@/lib/noteCarryForward";
 import { debugNow } from "@/lib/debugNow";
 import type { SessionNoteRow } from "@/lib/sessionNotes";
 import type { SummaryForDialog } from "@/lib/sessionSummary";
@@ -13,9 +14,14 @@ import type { RecommendableOption } from "@/components/therapist/CarePlanFields"
  * finishes the session (the complete-session route refuses a therapist's
  * Done without both). Rating follows on the completed card.
  *
- * Before the start time it says so inline instead of opening anything. The
- * line takes a full row of its own (`basis-full`) so it wraps under the
- * buttons rather than widening Done's column and pushing No Show away.
+ * Before the start time there is no Done (and no No Show beside it) at all,
+ * only a quiet line saying when they open: a primary button on a session
+ * weeks away that could only answer "not yet" was a trap. The first render
+ * judges by the server's clock (`serverNowMs`), so server and browser agree;
+ * after mount the debug bar's clock decides, and it is re-checked every 30s
+ * so a card left open turns into Done when the session starts. A click that
+ * still lands early (a clock between checks) says so inline, on a full row
+ * of its own (`basis-full`).
  */
 export default function FinishSessionButton({
   appointmentId,
@@ -32,8 +38,12 @@ export default function FinishSessionButton({
   recommendationAwaitingClinic = false,
   summary,
   homeExercisePrefill = null,
+  carryForward = null,
   beside,
+  serverNowMs,
 }: {
+  /** The server's clock at render, for the first paint's "has it started". */
+  serverNowMs?: number;
   /** Rendered next to Done in one unbreakable pair (the card's No Show), so
    *  a long Join label in the same row can never push it under Done. */
   beside?: React.ReactNode;
@@ -54,9 +64,22 @@ export default function FinishSessionButton({
   summary: SummaryForDialog;
   /** The active Home exercises as a line, for a new note's empty field. */
   homeExercisePrefill?: string | null;
+  /** What the patient's last note carries into a new one. */
+  carryForward?: CarryForward | null;
 }) {
   const [open, setOpen] = useState(false);
   const [notYet, setNotYet] = useState(false);
+  const slotMs = slotTime ? Date.parse(slotTime) : NaN;
+  const [ahead, setAhead] = useState(
+    () => Number.isFinite(slotMs) && serverNowMs !== undefined && slotMs > serverNowMs
+  );
+  useEffect(() => {
+    if (!Number.isFinite(slotMs)) return;
+    const check = () => setAhead(slotMs > debugNow());
+    check();
+    const timer = window.setInterval(check, 30_000);
+    return () => window.clearInterval(timer);
+  }, [slotMs]);
 
   function handleClick() {
     // Judged against the debug bar's clock, the same one the route reads.
@@ -66,6 +89,15 @@ export default function FinishSessionButton({
     }
     setNotYet(false);
     setOpen(true);
+  }
+
+  if (ahead) {
+    return (
+      <p data-testid="finish-not-yet" className="flex items-center gap-2 text-[13px] text-slate-500">
+        <i aria-hidden className="fa-solid fa-clock" />
+        Done and No Show open at the start time.
+      </p>
+    );
   }
 
   return (
@@ -110,6 +142,7 @@ export default function FinishSessionButton({
           recommendationAwaitingClinic={recommendationAwaitingClinic}
           summary={summary}
           homeExercisePrefill={homeExercisePrefill}
+          carryForward={carryForward}
           completeOnSave
           sessionStartIso={slotTime}
           onClose={() => setOpen(false)}

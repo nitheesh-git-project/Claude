@@ -6,7 +6,7 @@ import { serverNowMs } from "@/lib/debugClock";
 import { preExerciseCheck, resolveOxygenStopLimit, type PreExerciseCheck } from "@/lib/cardioSafety";
 import type { MeasurementConditions } from "@/lib/outcomeMeasures";
 import { OUTCOME_MEASUREMENT_SELECT, parseMeasurementRow, type MeasurementPoint } from "@/lib/outcomeSeries";
-import { needsPreExerciseCheck, sessionProtocol, type ProtocolStep, type SessionProtocol } from "@/lib/sessionProtocols";
+import { needsPreExerciseCheck, sessionProtocol, type PatientAreaHints, type ProtocolStep, type SessionProtocol } from "@/lib/sessionProtocols";
 import {
   ASSESSMENT_LIVE_DISPLAY_SELECT,
   ASSESSMENT_RUN_EVENT_SELECT,
@@ -38,6 +38,9 @@ import { isNoteEditable, noteEditHoursLeft, type SessionNoteRow } from "@/lib/se
 import { SESSION_SUMMARY_SELECT, summaryForDialog, type SessionSummaryRow, type SummaryForDialog } from "@/lib/sessionSummary";
 import { isProfileActiveAndApproved, profileCheckUnavailable } from "@/lib/supabase/requireActiveProfile";
 import { isTherapistAssignedToPatient } from "@/lib/conditionAccess";
+import { loadRecommendableRates } from "@/lib/carePlanServer";
+import { readCarePlanRequiresApproval } from "@/lib/carePlanAuthoring";
+import type { RecommendableRate } from "@/lib/carePlans";
 
 // The server half of the guided check (phase 7a): the reads every
 // screen uses and the gate every run route shares. The shapes and the rules
@@ -564,6 +567,67 @@ export async function loadBriefingReads(admin: AdminClient, patientId: string, n
   };
 }
 
+// --- Where it hurts (version 5 protocols) -------------------------------------------------------
+
+/**
+ * What the record already says about the area that hurts, so the guided
+ * check opens on that area's protocol without asking: the latest Pain Map
+ * exam, the intake's areas, the booking's own words. Every read is softened -
+ * a failed one only means the general joint check is offered, which the
+ * therapist can Change.
+ */
+export async function loadPatientAreaHints(
+  admin: AdminClient,
+  input: { patientId: string; appointmentId: string | null; intakeAreas?: readonly AreaPainEntry[] }
+): Promise<PatientAreaHints> {
+  const soft = async <T,>(run: () => PromiseLike<T>, fallback: T): Promise<T> => {
+    try {
+      return await run();
+    } catch {
+      return fallback;
+    }
+  };
+  const [exam, appt, intake] = await Promise.all([
+    soft(
+      async () =>
+        (
+          await admin
+            .from("pain_assessments")
+            .select("region, created_at")
+            .eq("patient_id", input.patientId)
+            .order("created_at", { ascending: false })
+            .limit(1)
+            .maybeSingle()
+        ).data as { region?: string | null } | null,
+      null
+    ),
+    input.appointmentId
+      ? soft(
+          async () =>
+            (await admin.from("appointments").select("concern, patient_id").eq("id", input.appointmentId as string).maybeSingle()).data as {
+              concern?: string | null;
+              patient_id?: string;
+            } | null,
+          null
+        )
+      : Promise.resolve(null),
+    soft(async () => {
+      const { data } = await admin.from("patient_condition_profiles").select("data").eq("patient_id", input.patientId).maybeSingle();
+      const d = ((data as { data?: Record<string, unknown> } | null)?.data ?? {}) as Record<string, unknown>;
+      return {
+        areas: input.intakeAreas ?? parseAreaPain(typeof d.area_pain === "string" ? d.area_pain : null),
+        location: typeof d.pain_location === "string" ? d.pain_location : null,
+      };
+    }, { areas: (input.intakeAreas ?? []) as readonly AreaPainEntry[], location: null as string | null }),
+  ]);
+  return {
+    examRegion: exam?.region ?? null,
+    intakeAreas: intake.areas.map((a) => ({ region: a.region, pain: a.pain })),
+    painLocation: intake.location,
+    concern: appt && appt.patient_id === input.patientId ? appt.concern ?? null : null,
+  };
+}
+
 // --- "Finish this session" (B3) ----------------------------------------------------------------
 
 export type FinishContext =
@@ -580,6 +644,16 @@ export type FinishContext =
       noteEditable: boolean;
       hoursLeft: number | null;
       summary: SummaryForDialog;
+      /** "What next": the programmes the clinic lets a therapist recommend,
+       *  so the guided check's wrap-up offers the same recommendation the
+       *  session card's Done does. It was passed an empty list, which hid
+       *  the whole section at the one moment it matters most. */
+      recommend: {
+        options: RecommendableRate[];
+        needsApproval: boolean;
+        awaitingClinic: boolean;
+        categoryId: string | null;
+      };
     };
 
 /**
@@ -598,15 +672,38 @@ export async function loadFinishContext(
   try {
     const { data: appt, error } = await admin
       .from("appointments")
-      .select("id, patient_id, therapist_id, slot_time, timezone, status")
+      .select("id, patient_id, therapist_id, slot_time, timezone, status, category_id")
       .eq("id", input.appointmentId)
       .maybeSingle();
     if (error) return { status: "unreadable" };
     if (!appt || appt.patient_id !== input.patientId || appt.therapist_id !== input.therapistId) return { status: "none" };
     if (appt.status === "cancelled") return { status: "none" };
-    const [noteRes, summaryRes] = await Promise.all([
+    // The recommendation's reads are softened: a programme list that could
+    // not be read hides the section (as the session card does), and never
+    // costs the note.
+    const soft = async <T,>(run: () => PromiseLike<T>, fallback: T): Promise<T> => {
+      try {
+        return await run();
+      } catch {
+        return fallback;
+      }
+    };
+    const [noteRes, summaryRes, options, needsApproval, openPlan] = await Promise.all([
       admin.from("session_notes").select("id, appointment_id, patient_id, therapist_id, data, free_text, created_at, updated_at").eq("appointment_id", appt.id).maybeSingle(),
       admin.from("session_summaries").select(SESSION_SUMMARY_SELECT).eq("appointment_id", appt.id).maybeSingle(),
+      soft(() => loadRecommendableRates(admin as unknown as Parameters<typeof loadRecommendableRates>[0]), [] as RecommendableRate[]),
+      soft(() => readCarePlanRequiresApproval(admin as unknown as Parameters<typeof readCarePlanRequiresApproval>[0]), true),
+      soft(
+        async () =>
+          await admin
+            .from("care_plans")
+            .select("id")
+            .eq("patient_id", input.patientId)
+            .eq("therapist_id", input.therapistId)
+            .eq("status", "pending_review")
+            .limit(1),
+        { data: null, error: null } as { data: unknown[] | null; error: unknown }
+      ),
     ]);
     if (noteRes.error) return { status: "unreadable" };
     const note = (noteRes.data ?? null) as SessionNoteRow | null;
@@ -620,6 +717,12 @@ export async function loadFinishContext(
       noteEditable: !note || isNoteEditable(note, input.nowMs),
       hoursLeft: note ? noteEditHoursLeft(note, input.nowMs) : null,
       summary: summaryForDialog((summaryRes.data ?? null) as SessionSummaryRow | null, !!summaryRes.error, input.nowMs),
+      recommend: {
+        options,
+        needsApproval,
+        awaitingClinic: Array.isArray(openPlan.data) && openPlan.data.length > 0,
+        categoryId: ((appt as { category_id?: string | null }).category_id ?? null) as string | null,
+      },
     };
   } catch {
     return { status: "unreadable" };

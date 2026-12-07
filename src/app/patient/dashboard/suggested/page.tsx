@@ -4,6 +4,7 @@ import { loadPatientDashboard } from "@/lib/patientDashboardData";
 import SurfaceCard, { EmptyState } from "@/components/dashboard/SurfaceCard";
 import CarePlanOfferCard from "@/components/packages/CarePlanOfferCard";
 import PatientSuggestionCard from "@/components/packages/PatientSuggestionCard";
+import AcceptAllSuggestions from "@/components/packages/AcceptAllSuggestions";
 import CarePlanHistory from "@/components/therapist/CarePlanHistory";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { readInviteDelivery } from "@/lib/inviteDeliveryServer";
@@ -183,6 +184,10 @@ export default async function Page() {
             icon="fa-calendar-plus"
             subtitle="These are on a programme you already own - accepting books the time and uses one of your sessions. Nothing extra to pay."
           >
+            <AcceptAllSuggestions
+              suggestions={d.pendingSuggestions.map((s) => ({ id: s.id, slotTime: s.slotTime }))}
+              leadTimeHours={d.adminSettings.onlineBookingLeadTimeHours}
+            />
             <div className="space-y-3">
               {d.pendingSuggestions.map((suggestion) => (
                 <PatientSuggestionCard

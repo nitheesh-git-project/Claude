@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "@/lib/useRouter";
 import { quotesDriftingFigure } from "@/lib/faqLiveFacts";
+import { forgetDraft } from "@/lib/textDrafts";
 
 type Faq = {
   id: string;
@@ -55,6 +56,7 @@ export default function FaqForm({
     if (!isEdit) {
       setQuestion("");
       setAnswer("");
+      forgetDraft("admin-faq:new:answer");
       setDisplayOrder("0");
     }
     onCancel?.();
@@ -78,7 +80,7 @@ export default function FaqForm({
       </label>
       <label className="block">
         <span className="block font-semibold mb-1">Answer</span>
-        <textarea
+        <textarea data-draft={`admin-faq:${faq?.id ?? "new"}:answer`}
           value={answer}
           onChange={(e) => setAnswer(e.target.value)}
           rows={4}

@@ -71,7 +71,7 @@ export default function ConditionRequestActions({
     return (
       <div className="space-y-2">
         {dialog}
-        <textarea
+        <textarea data-draft={`admin-condition-request:${requestId}`}
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           placeholder="Reason for declining (shown to the submitter)"
