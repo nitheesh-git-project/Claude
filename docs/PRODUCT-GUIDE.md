@@ -2839,10 +2839,14 @@ everything else.
   connection is down. With no check running it says *Your physiotherapist will
   start soon* and *Keep your video call open.*; if it cannot load the screen it
   says *We couldn't load your screen. Trying again…* instead. While a check is
-  live every patient screen carries one line - *Your physiotherapist has started
-  your check* - with *Stay on your video call - your physiotherapist will talk
-  you through it.* and an outline **Open**, the second-device help behind *Use
-  a bigger screen*: one device is the normal case.
+  live every patient page carries a teal banner under the header that stays as
+  the page scrolls - *Your guided check is live*, the step the physiotherapist
+  is on and **View**; tapping it opens the check. It goes the moment the
+  physiotherapist ends the check, or a set number of minutes after the
+  session's end time if nobody does (Settings -> Clinic -> Booking, *Live
+  Check Banner*, default 10, 0 = at the end time). On a phone the check itself
+  offers the second-device help behind *Use a bigger screen*: one device is
+  the normal case.
   **Around the call.** From two days before a video session the patient's
   Overview shows *Get ready for your session*: the few things to have to hand
   for their condition (a sturdy chair against a wall, a towel, a clear path

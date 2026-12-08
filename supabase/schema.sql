@@ -22382,3 +22382,17 @@ alter table site_settings add constraint site_settings_check_lists_shape
 alter table site_settings drop constraint if exists site_settings_sternal_rule_check;
 alter table site_settings add constraint site_settings_sternal_rule_check
   check (sternal_precautions_rule in ('strict', 'tube'));
+
+-- ---------------------------------------------------------------------------
+-- The live check banner (owner-approved, Dec 2026; docs/rules/dashboards.md).
+-- While a guided check is live every patient page carries one banner to the
+-- live check. It goes when the physiotherapist ends the check, or this many
+-- minutes after the booked session's end time if nobody does - whichever
+-- comes first. 0-60, default 10; 0 hides it at the end time itself. Read
+-- through src/lib/adminSettings.ts (SITE_SETTINGS_SELECT) with the same
+-- default; set on Settings -> Clinic -> Booking.
+-- ---------------------------------------------------------------------------
+alter table site_settings add column if not exists live_check_banner_after_minutes integer not null default 10;
+alter table site_settings drop constraint if exists site_settings_live_check_banner_after_minutes_check;
+alter table site_settings add constraint site_settings_live_check_banner_after_minutes_check
+  check (live_check_banner_after_minutes between 0 and 60);

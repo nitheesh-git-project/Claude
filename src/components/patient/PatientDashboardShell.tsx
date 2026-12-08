@@ -77,12 +77,12 @@ export default function PatientDashboardShell({
       headerTitle={title}
       headerSubtitle={subtitle}
     >
+      {data.liveCheck && <GuidedCheckBar banner={data.liveCheck} serverNow={data.liveCheckServerNow} offsetTop={showDebugNav} />}
       {data.loadIssues.missing.length > 0 && (
         <div className="mb-6">
           <AdminDataLoadBanner missing={data.loadIssues.missing} />
         </div>
       )}
-      {data.guidedCheckLive && <GuidedCheckBar />}
       {data.suggestedTeaser && <SuggestedTeaserBar teaser={data.suggestedTeaser} />}
       {children}
     </DashboardShell>

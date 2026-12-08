@@ -174,6 +174,13 @@ export const SETTING_MESSAGES: Record<string, SettingMessage> = {
     describe: (v) =>
       `A session now reads as completed ${plural(v, "minute", "minutes")} after its start time.`,
   },
+  live_check_banner_after_minutes: {
+    kind: "number",
+    describe: (v) =>
+      v === 0
+        ? "The live check banner now goes at the session's end time."
+        : `The live check banner now goes ${plural(v, "minute", "minutes")} after the session's end time.`,
+  },
   booking_languages: { kind: "text", describe: () => "The booking languages are updated." },
   booking_hindi_enabled: {
     kind: "boolean",

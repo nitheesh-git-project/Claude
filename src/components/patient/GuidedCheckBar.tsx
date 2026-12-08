@@ -1,75 +1,93 @@
 "use client";
 
 import Link from "next/link";
-import { useSyncExternalStore } from "react";
-import QrCode from "@/components/patient/QrCode";
-import { SECOND_SCREEN_HELP, companionShortLink } from "@/lib/companionScreen";
-
-const noSubscribe = () => () => {};
-const readOrigin = () => window.location.origin;
-const serverOrigin = () => "";
+import { useEffect, useState } from "react";
+import { LIVE_CHECK_BANNER_TEXT, type LiveCheckBanner } from "@/lib/liveCheckBanner";
+import { formatClinicTime } from "@/lib/formatDateTime";
 
 /**
- * Shown on every patient screen while the physiotherapist has a guided
- * check open: one line and Open (P3). It appears and goes by itself (the
- * shell refreshes on the live display table).
+ * The live check banner (owner approved Dec 2026): on every patient page
+ * while the physiotherapist has a guided check open. One solid teal banner
+ * under the app header that stays as the page scrolls; the whole banner is
+ * the link to the live check (/patient/dashboard/session), with View for
+ * people who look for a button. The step it shows is the one the
+ * physiotherapist is on; wider screens add the session's end time.
  *
- * One device is the normal case (D1): the bar says to stay on the call, the
- * physiotherapist talks them through it, and Open is a quiet outline, not a
- * task. The second-screen help - the call stays
- * on the phone, a short link to type on a laptop, tablet or TV and a QR code
- * for the same - is folded behind "Use a bigger screen". The QR is drawn in the browser from the page's own origin
- * (src/lib/qrCode.ts); until the origin is known (server render) only the
- * words show.
+ * It goes by itself: the shell refreshes on the live display table, so End
+ * removes it on every open page, and if End is never tapped it hides at
+ * `hideAt` (the session's end time plus the clinic's minutes) -- timed here
+ * against the server's clock, so a page left open does not keep it.
+ *
+ * The companion page itself is not under this shell, so the banner never
+ * points at the page it is on. Announced once, politely; the dot does not
+ * pulse under Reduce motion.
  */
-export default function GuidedCheckBar() {
-  const origin = useSyncExternalStore(noSubscribe, readOrigin, serverOrigin);
-  const shortLink = origin ? companionShortLink(origin) : null;
+export default function GuidedCheckBar({
+  banner,
+  serverNow,
+  offsetTop,
+}: {
+  banner: LiveCheckBanner;
+  serverNow: string;
+  /** The debug bar is showing: sit below it as well as the app header. */
+  offsetTop: boolean;
+}) {
+  const hidden = useHiddenAt(banner.hideAt, serverNow);
+  if (hidden) return null;
 
+  const endsAt = banner.endsAt ? formatClinicTime(banner.endsAt) : null;
   return (
-    <div data-testid="guided-check-bar" className="mb-6 rounded-2xl border border-teal-300 bg-teal-50 px-3 py-2 transition hover:border-teal-500">
-      <Link href="/patient/dashboard/session" data-testid="guided-check-link" className="flex min-h-12 items-center gap-3">
-        <span aria-hidden="true" className="relative flex h-3 w-3 shrink-0">
-          <span className="absolute inset-0 rounded-full bg-teal-500 opacity-60 motion-safe:animate-ping" />
-          <span className="relative h-3 w-3 rounded-full bg-teal-700" />
+    <div
+      className={`sticky z-20 mb-6 ${offsetTop ? "top-[105px] lg:top-[49px]" : "top-16 lg:top-2"}`}
+      data-testid="guided-check-bar"
+    >
+      <p role="status" className="sr-only">
+        {LIVE_CHECK_BANNER_TEXT.heading}
+      </p>
+      <Link
+        href="/patient/dashboard/session"
+        data-testid="guided-check-link"
+        className="flex min-h-14 items-center gap-3 rounded-2xl bg-teal-800 py-2.5 pl-4 pr-2.5 text-white shadow-lg shadow-slate-900/20 transition hover:bg-teal-900 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-400"
+      >
+        <span aria-hidden="true" className="relative flex h-3.5 w-3.5 shrink-0">
+          <span className="absolute inset-0 rounded-full bg-teal-300 opacity-70 motion-safe:animate-ping" />
+          <span className="relative h-3.5 w-3.5 rounded-full bg-teal-300" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-base font-semibold text-slate-900">{SECOND_SCREEN_HELP.title}</span>
-          <span data-testid="guided-check-stay" className="block text-sm text-slate-700">
-            {SECOND_SCREEN_HELP.stay}
+          <span className="block font-display text-base font-bold leading-snug sm:text-lg">
+            {LIVE_CHECK_BANNER_TEXT.heading}
+          </span>
+          <span data-testid="guided-check-step" className="line-clamp-2 block text-sm text-teal-50 sm:text-[15px]">
+            {banner.progress} · {banner.title}
+            {endsAt && (
+              <span data-testid="guided-check-ends" className="hidden sm:inline">
+                {" "}
+                · {LIVE_CHECK_BANNER_TEXT.endsPrefix} {endsAt}
+              </span>
+            )}
           </span>
         </span>
-        <span className="inline-flex min-h-11 shrink-0 items-center rounded-xl border border-teal-700 px-4 text-sm font-semibold text-teal-900">
-          Open <i className="fa-solid fa-arrow-right ml-1.5 text-[13px]" aria-hidden="true" />
+        <span className="inline-flex min-h-11 shrink-0 items-center rounded-xl bg-white px-4 text-base font-bold text-teal-900">
+          {LIVE_CHECK_BANNER_TEXT.view}
+          <i className="fa-solid fa-arrow-right ml-2 text-sm" aria-hidden="true" />
         </span>
       </Link>
-
-      <details data-testid="guided-check-bigger" className="group">
-        <summary className="inline-flex min-h-11 cursor-pointer items-center gap-1 text-sm font-semibold text-teal-900 underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600">
-          {SECOND_SCREEN_HELP.bigger}
-          <span aria-hidden="true" className="no-underline group-open:rotate-180">▾</span>
-        </summary>
-        <div className="flex items-start gap-4 border-t border-teal-200 pb-1 pt-3">
-          <div className="min-w-0 flex-1 space-y-2">
-            <p data-testid="guided-check-help" className="text-base leading-relaxed text-slate-800">
-              {SECOND_SCREEN_HELP.twoDevices}
-            </p>
-            {shortLink && (
-              <p className="text-sm text-slate-700">
-                {SECOND_SCREEN_HELP.scan}{" "}
-                <span data-testid="guided-check-short-link" className="font-mono text-base font-bold text-teal-900 break-all">
-                  {shortLink.display}
-                </span>
-              </p>
-            )}
-          </div>
-          {shortLink && (
-            <span data-testid="guided-check-qr" className="shrink-0">
-              <QrCode text={shortLink.href} label={`QR code for ${shortLink.display}`} size={112} />
-            </span>
-          )}
-        </div>
-      </details>
     </div>
   );
+}
+
+/** True once the server's clock passes `hideAt`; never while it is null. */
+function useHiddenAt(hideAt: string | null, serverNow: string): boolean {
+  const [hiddenFor, setHiddenFor] = useState<string | null>(null);
+  useEffect(() => {
+    if (!hideAt) return;
+    const hideMs = Date.parse(hideAt);
+    const offset = Date.parse(serverNow) - Date.now();
+    if (!Number.isFinite(hideMs) || !Number.isFinite(offset)) return;
+    const wait = Math.max(0, hideMs - (Date.now() + offset));
+    // setTimeout's ceiling is about 24.8 days; a live check is hours at most.
+    const id = window.setTimeout(() => setHiddenFor(hideAt), Math.min(wait, 2_000_000_000));
+    return () => window.clearTimeout(id);
+  }, [hideAt, serverNow]);
+  return hiddenFor !== null && hiddenFor === hideAt;
 }

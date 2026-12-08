@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isThemeMode } from "@/lib/deviceTheme";
+import { LIVE_CHECK_BANNER_AFTER_MAX, LIVE_CHECK_BANNER_AFTER_MIN, isLiveCheckBannerAfterMinutes } from "@/lib/liveCheckBanner";
 import { PUBLIC_SECTION_TOGGLES } from "@/lib/publicSectionVisibility";
 import { revalidatePath } from "next/cache";
 import { requireAdminScope } from "@/lib/supabase/requireAdmin";
@@ -80,6 +81,9 @@ const ALLOWED_COLUMNS = new Set([
   "join_window_minutes",
   "join_window_after_minutes",
   "session_completed_after_minutes",
+  // Minutes after a session's end time the live check banner goes by
+  // itself (liveCheckBanner.ts); 0-60.
+  "live_check_banner_after_minutes",
   "booking_languages",
   "enabled_intake_specialties",
   // Which licensed outcome measures the clinic has confirmed it holds a
@@ -358,6 +362,12 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
+  }
+  if (key === "live_check_banner_after_minutes" && !isLiveCheckBannerAfterMinutes(value)) {
+    return NextResponse.json(
+      { error: `Enter a whole number of minutes from ${LIVE_CHECK_BANNER_AFTER_MIN} to ${LIVE_CHECK_BANNER_AFTER_MAX}.` },
+      { status: 400 }
+    );
   }
   if (key === "payment_gateway_fee_percent" && !isValidGatewayFeePercent(value)) {
     return NextResponse.json(

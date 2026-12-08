@@ -13,7 +13,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { loadActiveCarePlan, loadCarePlanHistory } from "@/lib/carePlanServer";
 import { summariseVersion } from "@/lib/carePlans";
 import { buildSuggestedTeaser } from "@/lib/suggestedTeaser";
-import { loadLiveDisplay } from "@/lib/assessmentRunServer";
+import { loadLiveCheckSession, loadLiveDisplay } from "@/lib/assessmentRunServer";
+import { liveCheckBanner } from "@/lib/liveCheckBanner";
 import { companionMoment } from "@/lib/companionScreen";
 import {
   applyLedgerSessionBalances,
@@ -1332,7 +1333,18 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
   }
 
   const liveRead = await liveReadEarly;
-  const guidedCheck = liveRead.status === "ok" && companionMoment(liveRead.display, nowTimestamp()).kind === "live";
+  // The live check banner (liveCheckBanner.ts): only while a check is live,
+  // and only until the booked session's end time plus the clinic's minutes.
+  // The run's session is read only when there is a live check to place.
+  const liveNowMs = nowTimestamp();
+  const liveView = liveRead.status === "ok" && companionMoment(liveRead.display, liveNowMs).kind === "live" ? liveRead.display : null;
+  const liveSession = liveView ? await loadLiveCheckSession(admin, liveView.runId, user.id) : null;
+  const liveCheck = liveCheckBanner(
+    liveView,
+    liveNowMs,
+    liveSession?.status === "ok" ? liveSession.session : null,
+    adminSettings.liveCheckBannerAfterMinutes
+  );
 
   // Home's two shortcut cards (patientHomeCards.ts). Overview only: no other
   // screen draws them, so no other screen pays for them.
@@ -1383,10 +1395,11 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
     // The one-line nudge every screen but Suggested Sessions carries.
     suggestedTeaser:
       screen === "suggested" ? null : buildSuggestedTeaser(activeCarePlan, pendingSuggestions.length, nowTimestamp()),
-    // The physiotherapist has a guided check open for this patient
-    // right now: every screen offers the way to the companion screen. A read
-    // that could not be run offers nothing (the screen itself is the check).
-    guidedCheckLive: guidedCheck,
+    // The physiotherapist has a guided check open for this patient right
+    // now: every screen carries the live check banner. A read that could not
+    // be run offers nothing (the companion screen itself is the check).
+    liveCheck,
+    liveCheckServerNow: new Date(liveNowMs).toISOString(),
     ownedPackages: ownedPackagesForDisplay,
     ownedHomeVisitPackages: ownedHomeVisitPackagesForDisplay,
     bookableCategories: hubCategoriesWithCovers,

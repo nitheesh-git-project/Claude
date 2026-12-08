@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { clockShown, companionMoment, liveAnnouncement, showsUnreadable } from "@/lib/companionScreen";
 import LiveScreen from "@/components/patient/session/LiveScreen";
+import BiggerScreenHelp from "@/components/patient/session/BiggerScreenHelp";
 import WaitingState from "@/components/patient/session/WaitingState";
 import { useLiveDisplay, type LiveDisplayInitial } from "@/components/patient/session/useLiveDisplay";
 
@@ -12,7 +13,8 @@ import { useLiveDisplay, type LiveDisplayInitial } from "@/components/patient/se
  * contrast, display only. It follows the physiotherapist live (realtime, with
  * a three-second poll as the fallback) and otherwise waits calmly. The only
  * thing on it that can be pressed is the way back to the dashboard, and that
- * appears only while nothing is in progress.
+ * appears only while nothing is in progress -- and, on a phone during a check,
+ * the folded "Use a bigger screen" help below the live area.
  */
 export default function CompanionScreen({ patientId, initial }: { patientId: string; initial: LiveDisplayInitial }) {
   const { view, offsetMs, failing, unreadable } = useLiveDisplay(patientId, initial);
@@ -39,7 +41,10 @@ export default function CompanionScreen({ patientId, initial }: { patientId: str
         {liveAnnouncement(moment, unreadable)}
       </div>
       {moment.kind === "live" ? (
-        <LiveScreen view={moment.view} clock={clock} />
+        <>
+          <LiveScreen view={moment.view} clock={clock} />
+          <BiggerScreenHelp />
+        </>
       ) : (
         <>
           <WaitingState ended={moment.kind === "ended"} unreadable={showsUnreadable(moment, unreadable)} />
