@@ -608,7 +608,9 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   one solid teal banner right under the app header that stays as the page
   scrolls: *Your guided check is live*, the step the physiotherapist is on
   (*Step 8 of 10 · Step down from a stair*; wider screens add *Session ends
-  8:38 am*), and **View**. The whole banner is the link to the companion. It
+  8:38 am*, which turns to *Session ended 8:38 am* once that time passes -
+  `liveCheckEndsPrefix`, timed against the server's clock like the hide),
+  and **View**. The whole banner is the link to the companion. It
   goes the moment the physiotherapist ends the check, or
   `live_check_banner_after_minutes` after the booked session's end time
   (Settings -> Clinic -> Booking, 0-60, default 10; 0 is at the end time) if
@@ -1141,7 +1143,8 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   controls.** Overview has a block per thing a patient might need to do; what
   none of them says is which matters most. `patientNextStep`
   (`src/lib/patientNextStep.ts`, tested) picks one by a fixed order - a call
-  about to start, a session waiting for payment, a pay-later payment the
+  about to start (or already under way: *Your session has started*, never
+  *coming up* once its start time has passed), a session waiting for payment, a pay-later payment the
   clinic could not find, a plan or proposed times to answer, the get-ready
   list, an unfinished health profile, programme sessions to book, nothing
   booked at all - and `PatientNextStepCard` says it at the top of Overview in

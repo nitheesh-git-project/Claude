@@ -4,6 +4,7 @@ import {
   LIVE_CHECK_BANNER_AFTER_DEFAULT,
   isLiveCheckBannerAfterMinutes,
   liveCheckBanner,
+  liveCheckEndsPrefix,
   sessionEndMs,
 } from "@/lib/liveCheckBanner";
 
@@ -55,5 +56,17 @@ describe("live check banner", () => {
   it("accepts whole minutes from 0 to 60 only", () => {
     expect([0, 10, 60].every(isLiveCheckBannerAfterMinutes)).toBe(true);
     expect([-1, 61, 2.5, "10", null].some(isLiveCheckBannerAfterMinutes)).toBe(false);
+  });
+});
+
+describe("live check banner end time wording", () => {
+  it("says the session ends until the end time, and ended once it has passed", () => {
+    const endsAt = "2026-12-08T03:15:00.000Z";
+    expect(liveCheckEndsPrefix(endsAt, at("2026-12-08T03:14:59Z"))).toBe("Session ends");
+    expect(liveCheckEndsPrefix(endsAt, at("2026-12-08T03:15:00Z"))).toBe("Session ended");
+    expect(liveCheckEndsPrefix(endsAt, at("2026-12-08T03:24:00Z"))).toBe("Session ended");
+  });
+  it("keeps the future wording when the end time cannot be read", () => {
+    expect(liveCheckEndsPrefix("not a time", at("2026-12-08T03:24:00Z"))).toBe("Session ends");
   });
 });
