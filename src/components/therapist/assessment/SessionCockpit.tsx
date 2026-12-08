@@ -172,13 +172,13 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
   const [extraMeasurements, setExtraMeasurements] = useState<MeasurementPoint[]>([]);
   const events = mergeById(props.events, extraEvents);
   const measurements = mergeById(props.measurements, extraMeasurements);
+  const state = runStateFromEvents(events);
   // What today's check found, as exercises to look at first (findingRules):
-  // only results recorded since this check started.
-  const checkStartedMs = Date.parse(run.startedAt);
+  // only the readings this run's saved events point at -- never an older
+  // result from another visit.
+  const runReadingIds = new Set([...state.savedMeasurements.values()].flat());
   const fromCheck = suggestFromCheck(
-    measurements
-      .filter((m) => Number.isFinite(checkStartedMs) && Date.parse(m.measuredAt) >= checkStartedMs)
-      .map((m) => ({ measureKey: m.measureKey, variant: m.variant, value: m.value })),
+    measurements.filter((m) => runReadingIds.has(m.id)).map((m) => ({ measureKey: m.measureKey, variant: m.variant, value: m.value })),
     {
       kind: profileKind,
       exercisesOff: new Set(props.exercises.exercisesOff),
@@ -186,7 +186,6 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
       sternalRule: props.exercises.sternalRule,
     }
   );
-  const state = runStateFromEvents(events);
   const preExercise = preExerciseFromEvents(events);
 
   function addEvent(e: RunEvent | undefined) {

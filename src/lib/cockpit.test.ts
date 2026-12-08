@@ -34,6 +34,7 @@ import { runStateFromEvents, type RunEvent } from "@/lib/assessmentRun";
 import type { MeasurementPoint } from "@/lib/outcomeSeries";
 import { measurementProvesMilestone } from "@/lib/careGoals";
 import { sessionProtocol, SESSION_PROTOCOLS, protocolStep } from "@/lib/sessionProtocols";
+import { composeProtocol } from "@/lib/checkPlan";
 
 const knee = sessionProtocol("ortho_knee")!;
 const cardio = sessionProtocol("cardiopulmonary")!;
@@ -211,6 +212,20 @@ describe("today's results", () => {
     const row = rows.find((r) => r.id === "knee_bend")!;
     expect(row.value).toContain("122°");
     expect(row.value).toContain("130°");
+  });
+  it("reads a sign on each side as Right: yes · Left: no", () => {
+    const run = composeProtocol(knee, ["step_down_control"]);
+    const step = run.steps.find((s) => s.measures.some((m) => m.measureKey === "side_sign"));
+    expect(step, "the step-down test records a sign on each side").toBeTruthy();
+    const variant = step!.measures.find((m) => m.measureKey === "side_sign")!.variants?.[0] ?? null;
+    const state = runStateFromEvents([clear, ev(step!.id, "saved", { measurementId: "a" }), ev(step!.id, "saved", { measurementId: "b" })]);
+    const rows = resultRows(run, state, [
+      point({ id: "a", measureKey: "side_sign", variant, side: "right", value: 1 }),
+      point({ id: "b", measureKey: "side_sign", variant, side: "left", value: 0 }),
+    ]);
+    const row = rows.find((r) => r.id === step!.id)!;
+    expect(row.value).toBe("Right: yes · Left: no");
+    expect(row.label).toBe(step!.title);
   });
   it("shows a layer step as recorded", () => {
     const state = runStateFromEvents([clear, ev("pain", "saved", { details: { layer: "pain_map", recordId: "x" } })]);
