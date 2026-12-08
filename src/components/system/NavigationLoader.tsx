@@ -50,11 +50,13 @@ export default function NavigationLoader({ offsetTop = false }: { offsetTop?: bo
 
   // Adjust-state-while-rendering, as RouteProgress does: the navigation
   // ending must hide the loader in the same render, not one frame later.
+  // Reset on every change, start as well as end, so a leftover `shown`
+  // never skips the next navigation's appear delay.
   const [wasNavigating, setWasNavigating] = useState(navigating);
   if (navigating !== wasNavigating) {
     setWasNavigating(navigating);
-    if (!navigating && shown) setShown(false);
-    if (!navigating && escape) setEscape(false);
+    if (shown) setShown(false);
+    if (escape) setEscape(false);
   }
 
   useEffect(() => {
@@ -67,7 +69,13 @@ export default function NavigationLoader({ offsetTop = false }: { offsetTop?: bo
     };
   }, [navigating]);
 
-  if (!shown) return null;
+  // Drawn only while a navigation is actually pending. `shown` alone is not
+  // enough: the appear timer's update can land in the same render as the
+  // navigation ending (the page arrived right at APPEAR_AFTER_MS), after the
+  // reset above has already run, leaving `shown` true with nothing pending -
+  // a loader no ceiling releases and no escape is offered for, over a page
+  // that had already arrived (LCB-001, on the live check page).
+  if (!shown || !navigating) return null;
 
   // Centre the mark in the content area: clear of the debug bar, the top
   // bar or nav, and on a dashboard the rail or sidebar and the phone tab bar.
