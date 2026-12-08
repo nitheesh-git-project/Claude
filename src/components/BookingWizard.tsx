@@ -78,6 +78,7 @@ import {
 import { MAX_NAME_LENGTH } from "@/lib/profileChangeValidation";
 import { forgetDraft } from "@/lib/textDrafts";
 import { useConfirm } from "@/lib/useConfirm";
+import { useRouter } from "@/lib/useRouter";
 import {
   forgetBookingDetails,
   readBookingDetails,
@@ -723,6 +724,19 @@ export default function BookingWizard({
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // A confirmed booking makes every dashboard screen the browser already
+  // holds out of date. The dashboards' nav links are prefetched in full and
+  // kept for minutes (DashboardShell, `inApp`), and booking goes through API
+  // routes that never touch that cache -- so "Go to Dashboard" opened Home as
+  // it was before the booking, and the patient had to find Refresh to see
+  // the session they had just paid for. A refresh clears the cache, so the
+  // next screen they open is fetched as it is now.
+  const router = useRouter();
+  useEffect(() => {
+    if (done) router.refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [done]);
 
   // Signed out: keep what is typed on Step 2 for this tab, so a refresh
   // brings it back (bookingDetailsMemory.ts). Signed in, the account holds it.
