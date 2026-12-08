@@ -4,7 +4,7 @@ import AnalyticsSettingsLink from "@/components/system/AnalyticsSettingsLink";
 import CountryPicker from "@/components/pricing/CountryPicker";
 import { usePricing } from "@/components/pricing/PricingProvider";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { useRoutePathname } from "@/lib/useRoutePathname";
 import { isDashboardShellRoute, isDeveloperRoute } from "@/lib/dashboardShellRoutes";
 import { BOOK_CONNECTOR, visibleMarketingPages } from "@/lib/marketingNav";
 import { LEGAL_PAGES } from "@/lib/legal/legalDocs";
@@ -62,7 +62,7 @@ export default function Footer({
   // Off outside India unless an admin allows it (Countries & currency).
   const { homeVisitsOffered } = usePricing();
   const homeVisitEnabled = homeVisitSwitch && homeVisitsOffered;
-  const pathname = usePathname();
+  const pathname = useRoutePathname();
   // Same list the header and the connector grids read, minus Home (the
   // wordmark above already links there). Hardcoding these was how the footer
   // ended up offering four of the seven pages under labels the rest of the

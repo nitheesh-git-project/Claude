@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import Script from "next/script";
-import { usePathname } from "next/navigation";
+import { useRoutePathname } from "@/lib/useRoutePathname";
 import {
   GA_MEASUREMENT_ID,
   cleanPageLocation,
@@ -121,7 +121,7 @@ function Switch({
 }
 
 export default function Analytics() {
-  const pathname = usePathname();
+  const pathname = useRoutePathname();
   const raw = useSyncExternalStore(subscribeConsent, snapshotConsent, () => "pending");
   const pending = raw === "pending";
   const [rawConsent, rawLegacy] = pending ? ["", ""] : raw.split("\u0000");

@@ -8,7 +8,7 @@ import { usePricing } from "@/components/pricing/PricingProvider";
 import Link from "@/components/system/ProgressLink";
 import { useEffect, useState } from "react";
 import { useScrollLock } from "@/lib/pageScrollLock";
-import { usePathname } from "next/navigation";
+import { useRoutePathname } from "@/lib/useRoutePathname";
 import { AnimatePresence, motion } from "motion/react";
 import { useAccountDestination } from "@/lib/useAccountDestination";
 import { isAuthCtaHiddenRoute, isAuthCtaSignedOutRoute, isNavHiddenRoute } from "@/lib/dashboardShellRoutes";
@@ -61,7 +61,7 @@ export default function Navbar({
   const navLinks = links.filter((page) => page.key !== "home");
   const moreLinks = navLinks.filter((page) => !PRIMARY_KEYS.has(page.key));
   const laptopMoreLinks = navLinks.filter((page) => LAPTOP_MORE_KEYS.has(page.key));
-  const pathname = usePathname();
+  const pathname = useRoutePathname();
   // Open only for the page it was opened on, so a new page (a link, Back)
   // closes it without an effect, and the lock with it.
   const [openPath, setOpenPath] = useState<string | null>(null);

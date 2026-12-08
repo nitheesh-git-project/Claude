@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { usePathname, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { useRoutePathname } from "@/lib/useRoutePathname";
 import { usePendingWork } from "@/lib/pendingWork";
 import { isDashboardShellRoute } from "@/lib/dashboardShellRoutes";
 import WordRollLoader from "@/components/system/WordRollLoader";
@@ -35,7 +36,7 @@ const APPEAR_AFTER_MS = 150;
  */
 export default function NavigationLoader({ offsetTop = false }: { offsetTop?: boolean }) {
   const { navigating, endNavigation } = usePendingWork();
-  const pathname = usePathname();
+  const pathname = useRoutePathname();
   const searchParams = useSearchParams();
   const [shown, setShown] = useState(false);
   const [escape, setEscape] = useState(false);
