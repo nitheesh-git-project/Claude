@@ -4,9 +4,10 @@
 // check, or live_check_banner_after_minutes (default 10) after the booked
 // session's end time if nobody does.
 //
-// Fixtures: two throwaway orthopaedic patients (right knee), each with one
-// video session with a QA therapist -- one that ended days ago, one running
-// now -- and a guided check started against it through the real start route.
+// Fixtures: three throwaway orthopaedic patients (right knee), each with one
+// video session with a QA therapist -- one running now, one that ended days
+// ago, one that ended three minutes ago -- and a guided check started against
+// it through the real start route.
 // The admin part writes nothing: it reads the card and the route's refusals,
 // and checks the stored value did not move.
 //
@@ -57,18 +58,20 @@ async function kneePatient(label: string) {
   return patient;
 }
 
-/** A confirmed video session running now (started five minutes ago, an hour
- *  long), with whichever QA therapist is free at this moment. */
-async function sessionNow(patientId: string): Promise<{ appointmentId: string; therapistEmail: string }> {
+/** A video session an hour long with whichever QA therapist is free: by
+ *  default a confirmed one running now (started five minutes ago); with
+ *  `ended`, a completed one whose end time passed three minutes ago, so the
+ *  banner is inside the clinic's minutes after it. */
+async function sessionNow(patientId: string, ended = false): Promise<{ appointmentId: string; therapistEmail: string }> {
   for (const email of [QA_EMAILS.therapistB, QA_EMAILS.therapistA]) {
     const therapistId = await profileIdFor(db, email);
-    for (const minutesAgo of [5, 7, 9]) {
+    for (const minutesAgo of ended ? [63, 65, 67] : [5, 7, 9]) {
       const { data, error } = await db
         .from("appointments")
         .insert({
           patient_id: patientId,
           therapist_id: therapistId,
-          status: "confirmed",
+          status: ended ? "completed" : "confirmed",
           payment_status: "paid",
           visit_mode: "online",
           duration_minutes: 60,
@@ -117,6 +120,13 @@ test.describe("the banner on the patient's pages", () => {
       await expect(bar).toContainText("Your guided check is live");
       await expect(shown("guided-check-step")).toContainText("Step 1 of");
       await expect(shown("guided-check-link")).toContainText("View");
+      if (path === "/patient/dashboard") {
+        // Five minutes in, Overview's next step says the session has started,
+        // never that it is coming up (patientNextStep.ts).
+        const step = shown("patient-next-step");
+        await expect(step).toContainText("Your session has started");
+        await expect(step).not.toContainText("coming up");
+      }
     }
     // The end time is there for wider screens; a phone shows the step only.
     await expect(shown("guided-check-ends")).toHaveCount(0);
@@ -174,6 +184,23 @@ test.describe("the banner on the patient's pages", () => {
     await expect(page.getByTestId("guided-check-bar")).toHaveCount(0);
     await page.goto(`${BASE}/patient/dashboard/session`);
     await expect(page.getByTestId("companion-live")).toBeVisible(SEEN);
+    await context.close();
+  });
+
+  test("LCB-004: inside the minutes after the session's end time, the banner says the session ended", async ({ browser, request }) => {
+    const patient = await kneePatient("Live Check Banner Ended");
+    cleanups.push(() => deleteFixtureAccount(patient.id));
+    const { appointmentId, therapistEmail } = await sessionNow(patient.id, true);
+    const runId = await startRun(request, therapistEmail, patient.id, appointmentId);
+    cleanups.push(() => endRun(request, therapistEmail, runId));
+
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    await context.addCookies(await browserCookiesFor(patient.email));
+    const page = await context.newPage();
+    await page.goto(`${BASE}/patient/dashboard`);
+    const ends = page.getByTestId("guided-check-ends").filter({ visible: true });
+    await expect(ends).toContainText("Session ended", SEEN);
+    await expect(ends).not.toContainText("Session ends");
     await context.close();
   });
 });

@@ -124,14 +124,17 @@ test.describe("assigning only an available therapist", () => {
       await row.first().waitFor({ timeout: 60_000 });
       await row.first().click();
       const drawer = page.getByRole("dialog").filter({ has: page.getByLabel("Therapist to assign") });
-      // The drawer names the day, not only the time.
+      // The drawer names the day, not only the time. Matched whole: the
+      // drawer's activity history also carries the date ("Session booked -
+      // For 25 Feb 2027, 12:00 pm") once it loads, so a part-match finds two.
       const day = new Intl.DateTimeFormat("en-IN", {
         day: "numeric",
         month: "short",
         year: "numeric",
         timeZone: "Asia/Kolkata",
       }).format(new Date(slot));
-      await expect(drawer.getByText(day)).toBeVisible();
+      const weekday = new Intl.DateTimeFormat("en-IN", { weekday: "short", timeZone: "Asia/Kolkata" }).format(new Date(slot));
+      await expect(drawer.getByText(`${weekday}, ${day}`, { exact: true })).toBeVisible();
       await drawer.getByLabel("Therapist to assign").selectOption(therapistId);
       await drawer.getByRole("button", { name: "Assign & Confirm" }).click();
       const unavailable = page.getByRole("alertdialog", { name: "Unable to assign this therapist" });

@@ -77,4 +77,16 @@ export const LIVE_CHECK_BANNER_TEXT = {
   heading: "Your guided check is live",
   view: "View",
   endsPrefix: "Session ends",
+  endedPrefix: "Session ended",
 } as const;
+
+/**
+ * The words before the end time: "Session ends" until the end time, then
+ * "Session ended" for the clinic's minutes the banner stays after it. Read
+ * on staging (Dec 2026), the banner said "Session ends 12:21 pm" at 12:28,
+ * a time already gone.
+ */
+export function liveCheckEndsPrefix(endsAt: string, nowMs: number): string {
+  const endMs = Date.parse(endsAt);
+  return Number.isFinite(endMs) && nowMs >= endMs ? LIVE_CHECK_BANNER_TEXT.endedPrefix : LIVE_CHECK_BANNER_TEXT.endsPrefix;
+}

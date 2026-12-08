@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { LIVE_CHECK_BANNER_TEXT, type LiveCheckBanner } from "@/lib/liveCheckBanner";
+import { LIVE_CHECK_BANNER_TEXT, liveCheckEndsPrefix, type LiveCheckBanner } from "@/lib/liveCheckBanner";
 import { formatClinicTime } from "@/lib/formatDateTime";
 
 /**
@@ -11,7 +11,9 @@ import { formatClinicTime } from "@/lib/formatDateTime";
  * under the app header that stays as the page scrolls; the whole banner is
  * the link to the live check (/patient/dashboard/session), with View for
  * people who look for a button. The step it shows is the one the
- * physiotherapist is on; wider screens add the session's end time.
+ * physiotherapist is on; wider screens add the session's end time -- "Session
+ * ends 6:30 pm", turning to "Session ended 6:30 pm" once that time passes
+ * (the banner can stay the clinic's minutes after it).
  *
  * It goes by itself: the shell refreshes on the live display table, so End
  * removes it on every open page, and if End is never tapped it hides at
@@ -32,10 +34,17 @@ export default function GuidedCheckBar({
   /** The debug bar is showing: sit below it as well as the app header. */
   offsetTop: boolean;
 }) {
-  const hidden = useHiddenAt(banner.hideAt, serverNow);
+  const hidden = useReachedAt(banner.hideAt, serverNow);
+  const ended = useReachedAt(banner.endsAt, serverNow);
   if (hidden) return null;
 
   const endsAt = banner.endsAt ? formatClinicTime(banner.endsAt) : null;
+  // At the end time the server's own clock decides; before it, the timer does.
+  const endsPrefix = ended
+    ? LIVE_CHECK_BANNER_TEXT.endedPrefix
+    : banner.endsAt
+      ? liveCheckEndsPrefix(banner.endsAt, Date.parse(serverNow))
+      : LIVE_CHECK_BANNER_TEXT.endsPrefix;
   return (
     <div
       className={`sticky z-20 mb-6 ${offsetTop ? "top-[105px] lg:top-[49px]" : "top-16 lg:top-2"}`}
@@ -62,7 +71,7 @@ export default function GuidedCheckBar({
             {endsAt && (
               <span data-testid="guided-check-ends" className="hidden sm:inline">
                 {" "}
-                · {LIVE_CHECK_BANNER_TEXT.endsPrefix} {endsAt}
+                · {endsPrefix} {endsAt}
               </span>
             )}
           </span>
@@ -76,18 +85,18 @@ export default function GuidedCheckBar({
   );
 }
 
-/** True once the server's clock passes `hideAt`; never while it is null. */
-function useHiddenAt(hideAt: string | null, serverNow: string): boolean {
-  const [hiddenFor, setHiddenFor] = useState<string | null>(null);
+/** True once the server's clock passes `at`; never while it is null. */
+function useReachedAt(at: string | null, serverNow: string): boolean {
+  const [reachedFor, setReachedFor] = useState<string | null>(null);
   useEffect(() => {
-    if (!hideAt) return;
-    const hideMs = Date.parse(hideAt);
+    if (!at) return;
+    const atMs = Date.parse(at);
     const offset = Date.parse(serverNow) - Date.now();
-    if (!Number.isFinite(hideMs) || !Number.isFinite(offset)) return;
-    const wait = Math.max(0, hideMs - (Date.now() + offset));
+    if (!Number.isFinite(atMs) || !Number.isFinite(offset)) return;
+    const wait = Math.max(0, atMs - (Date.now() + offset));
     // setTimeout's ceiling is about 24.8 days; a live check is hours at most.
-    const id = window.setTimeout(() => setHiddenFor(hideAt), Math.min(wait, 2_000_000_000));
+    const id = window.setTimeout(() => setReachedFor(at), Math.min(wait, 2_000_000_000));
     return () => window.clearTimeout(id);
-  }, [hideAt, serverNow]);
-  return hiddenFor !== null && hiddenFor === hideAt;
+  }, [at, serverNow]);
+  return reachedFor !== null && reachedFor === at;
 }

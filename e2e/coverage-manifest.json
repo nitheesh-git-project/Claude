@@ -5380,7 +5380,7 @@
     {
       "id": "patient.live-check-banner",
       "runner": "therapist",
-      "title": "The live check banner: while a guided check is live every patient page shows one banner with the step, it stays on scroll and opens the check, End takes it away, a check open well past its session's end time shows none, the second-device help sits on the check itself, and Settings -> Clinic -> Booking shows the minutes with update-setting refusing a value outside 0-60",
+      "title": "The live check banner: while a guided check is live every patient page shows one banner with the step, it stays on scroll and opens the check, End takes it away, Overview's next step says the session has started, inside the minutes after the end time it says the session ended, a check open well past its session's end time shows none, the second-device help sits on the check itself, and Settings -> Clinic -> Booking shows the minutes with update-setting refusing a value outside 0-60",
       "required": true,
       "status": "covered",
       "coverage": [
@@ -5389,7 +5389,8 @@
           "tests": [
             "LCB-001",
             "LCB-002",
-            "LCB-003"
+            "LCB-003",
+            "LCB-004"
           ],
           "level": "browser"
         },

@@ -64,10 +64,16 @@ test("NAV-003: a count's filter preset survives the switch", async ({ page, cont
   await page.goto(`${BASE}/admin/dashboard?section=today&tab=overview`);
   await settleNetwork(page);
 
+  // Waited for, never counted and skipped. "Sessions today" links to its
+  // rows for every scope that can manage sessions, whatever the count
+  // (adminHome.ts sessionsTodayCell, StatStrip) -- so the QA admin, a
+  // Master Admin, always has it. The old instant count read the page the
+  // moment the network went quiet, before the strip had drawn on a slow dev
+  // server, and turned that into an undeclared skip on the quality gate.
   const withPreset = page
     .locator('a[href*="/admin/dashboard?section=sessions&tab=all&view=today"]:visible')
     .first();
-  test.skip((await withPreset.count()) === 0, "no session booked for today to link at");
+  await withPreset.waitFor({ state: "visible", timeout: 60_000 });
 
   await withPreset.click();
   await page.waitForFunction(() => window.location.search.includes("view=today"), undefined, {
@@ -78,8 +84,8 @@ test("NAV-003: a count's filter preset survives the switch", async ({ page, cont
   // `input[type="date"]` anywhere in this app any more -- DateField replaced
   // all twenty-eight and `nativeDateInput.test.ts` fails the build on a new
   // one -- so the old locator could never match. It never failed either,
-  // because the skip above fires whenever nothing is booked for today; a
-  // whole-suite run with a populated database is what finally executed this
+  // because a skip that used to stand above hid it whenever the link was
+  // not counted in time; a whole-suite run is what finally executed this
   // line, three product changes after it stopped being true.
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
   // Formatted in the page rather than in Node. DateField prints its value

@@ -56,6 +56,7 @@ export default async function PatientDashboardPage() {
     joinSessionWhen: d.joinSession?.slot_time
       ? formatSlotTime(d.joinSession.slot_time, d.joinSession.timezone)
       : null,
+    joinSessionStarted: !!d.joinSession?.slot_time && Date.parse(d.joinSession.slot_time) <= d.nowMs,
     joinHeldForPayment: joinHeld,
     awaitingPayment: awaitingPayment.map((a) => ({
       label: `${a.concern ?? "General Consultation"}, ${formatSlotTime(a.slot_time, a.timezone)}`,

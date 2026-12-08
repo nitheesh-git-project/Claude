@@ -858,7 +858,8 @@ and books with a separate patient account. This is enforced server-side too:
 written.
 
 **Overview's next step.** The patient's Overview opens with **Your next
-step**: the single most urgent thing waiting on them (a call starting, a
+step**: the single most urgent thing waiting on them (a call starting, or
+one already under way - *Your session has started*, not *coming up* - a
 session to pay for, a payment the clinic could not find, a plan to answer,
 the get-ready list, the health profile, programme sessions to book, or a
 first booking), in a sentence with one button that goes to where it is done.
@@ -2841,7 +2842,8 @@ everything else.
   says *We couldn't load your screen. Trying again…* instead. While a check is
   live every patient page carries a teal banner under the header that stays as
   the page scrolls - *Your guided check is live*, the step the physiotherapist
-  is on and **View**; tapping it opens the check. It goes the moment the
+  is on and **View** (wider screens add *Session ends 6:30 pm*, which reads
+  *Session ended* once that time passes); tapping it opens the check. It goes the moment the
   physiotherapist ends the check, or a set number of minutes after the
   session's end time if nobody does (Settings -> Clinic -> Booking, *Live
   Check Banner*, default 10, 0 = at the end time). On a phone the check itself

@@ -38,6 +38,10 @@ export type NextStep = {
 export type NextStepInput = {
   /** A video session whose join button is on this screen now. */
   joinSessionWhen: string | null;
+  /** That session's start time has passed: it is under way, not coming up.
+   *  Read on staging (Dec 2026), the card said "Your session is coming up"
+   *  five minutes into the call. */
+  joinSessionStarted?: boolean;
   /** That session is held until it is paid: its button says "Pay to unlock",
    *  so "go to the join button" would send the patient to a locked door. */
   joinHeldForPayment?: boolean;
@@ -63,6 +67,15 @@ export function patientNextStep(input: NextStepInput): NextStep | null {
   // it is held for payment - then paying is the step, and the pay branch
   // below names it.
   if (input.joinSessionWhen && !input.joinHeldForPayment) {
+    if (input.joinSessionStarted) {
+      return {
+        kind: "join",
+        title: "Your session has started",
+        detail: `It began ${input.joinSessionWhen}. The join button is just below.`,
+        cta: "Go to the join button",
+        href: "#home-join",
+      };
+    }
     return {
       kind: "join",
       title: "Your session is coming up",
