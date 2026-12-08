@@ -129,16 +129,19 @@ test("AC-002: the chart offers Start guided check, and the cockpit opens on the 
   await expect(page.getByTestId("patient-screen-controls").getByRole("button", { name: "Get ready" })).toBeVisible();
   await page.getByTestId("patient-screen-toggle").click();
 
-  // The steps across the top: nine, the summary eighth and Home exercises
-  // last (version 4: taught now or later, after the check), the first the current one.
+  // The steps across the top: ten - the knee's own tests plus the
+  // suggested step-down test ticked for you on the start panel ("Today's
+  // tests") - the summary ninth and Home exercises last (version 4: taught
+  // now or later, after the check), the first the current one.
   const steps = page.getByTestId("step-bar").getByRole("button");
-  await expect(steps).toHaveCount(9);
-  await expect(steps.nth(7)).toContainText("Summary");
-  await expect(steps.nth(8)).toContainText("Home exercises");
+  await expect(steps).toHaveCount(10);
+  await expect(steps.nth(7)).toContainText("Step down");
+  await expect(steps.nth(8)).toContainText("Summary");
+  await expect(steps.nth(9)).toContainText("Home exercises");
   await expect(steps.first()).toHaveAttribute("aria-current", "step");
 
   // The card: where we are, what to say, the set-up, the helper rule only where it applies.
-  await expect(page.getByTestId("step-card")).toContainText("Step 1 of 9");
+  await expect(page.getByTestId("step-card")).toContainText("Step 1 of 10");
   await expect(page.getByTestId("step-title")).toHaveText("Safety check");
   await expect(page.getByTestId("step-script")).not.toBeEmpty();
   await expect(page.getByTestId("step-card").getByRole("checkbox").first()).toBeVisible();
@@ -219,7 +222,7 @@ test("AC-005: the patient's screen shows only the step counter, its name and one
   await page.goto(`${BASE}/patient/dashboard/session`);
   const live = page.getByTestId("companion-live");
   await expect(live).toBeVisible(SEEN);
-  await expect(page.getByTestId("companion-step")).toContainText("Step 1 of 9");
+  await expect(page.getByTestId("companion-step")).toContainText("Step 1 of 10");
   await expect(page.getByTestId("companion-step")).toContainText("Safety check");
   await expect(page.getByTestId("companion-line")).not.toBeEmpty();
 

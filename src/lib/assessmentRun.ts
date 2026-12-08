@@ -73,6 +73,9 @@ export type AssessmentRun = {
   startedAt: string;
   endedAt: string | null;
   endedReason: EndReason | null;
+  /** The tests ticked before Start, in order (checkPlan.ts); null is the
+   *  protocol's own steps, unchanged. */
+  chosenTests: string[] | null;
 };
 
 export type RunEvent = {
@@ -87,7 +90,7 @@ export type RunEvent = {
 };
 
 export const ASSESSMENT_RUN_SELECT =
-  "id, patient_id, appointment_id, therapist_id, protocol_key, protocol_version, profile_kind, status, started_at, ended_at, ended_reason";
+  "id, patient_id, appointment_id, therapist_id, protocol_key, protocol_version, profile_kind, status, started_at, ended_at, ended_reason, chosen_tests";
 export const ASSESSMENT_RUN_EVENT_SELECT = "id, run_id, step_id, kind, measurement_id, details, actor, created_at";
 export const ASSESSMENT_LIVE_DISPLAY_SELECT =
   "run_id, patient_id, protocol_key, current_step_id, phase, clock_started_at, clock_seconds, display, ended_at, updated_at";
@@ -121,6 +124,7 @@ export function parseRunRow(raw: unknown): AssessmentRun | null {
     startedAt,
     endedAt: str(raw.ended_at),
     endedReason,
+    chosenTests: Array.isArray(raw.chosen_tests) ? raw.chosen_tests.filter((v): v is string => typeof v === "string") : null,
   };
 }
 

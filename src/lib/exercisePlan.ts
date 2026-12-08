@@ -5,6 +5,7 @@ import { sentenceCount, type ProtocolStep, type SessionProtocol } from "@/lib/se
 import { checkStepAction, type RunRefusal, type RunState } from "@/lib/assessmentRun";
 import { parseClinicDate, type PreExerciseCheck } from "@/lib/cardioSafety";
 import { clinicDateKey } from "@/lib/clinicWeek";
+import type { SternalRule } from "@/lib/checkSettings";
 import {
   CONTRA_FLAG_TEXT,
   DOSE_LIMITS,
@@ -132,7 +133,8 @@ export type ExerciseRefusalCode =
   | "correction_needs_mark"
   | "bad_correction_reason"
   | "no_teach_step"
-  | "changed_elsewhere";
+  | "changed_elsewhere"
+  | "exercise_switched_off";
 
 export type ExerciseRefusal = { status: 400 | 403 | 404 | 409; code: ExerciseRefusalCode; error: string };
 
@@ -160,6 +162,7 @@ export const EXERCISE_REFUSAL_TEXT: Record<ExerciseRefusalCode, { message: strin
   bad_correction_reason: { message: "A fix needs one of the three reasons.", fix: "Pick the reason, then the right mark." },
   no_teach_step: { message: "This assessment has no Home exercises step.", fix: "End it and start a new one." },
   changed_elsewhere: { message: "The plan or the assessment changed while you were saving.", fix: "Reload the page and try again." },
+  exercise_switched_off: { message: "The clinic has switched that exercise off.", fix: "Pick another exercise from the list." },
 };
 
 // --- Contraindications from the intake ---------------------------------------------------
@@ -201,8 +204,16 @@ export function contraFlagsFromIntake(intake: Readonly<Record<string, unknown>> 
   return flags;
 }
 
-export function contraindicationsHit(exercise: Exercise, flags: ReadonlySet<ContraFlag>): ContraFlag[] {
-  return exercise.contraindications.filter((f) => flags.has(f));
+/**
+ * What the intake rules out for this exercise. Under the clinic's "tube"
+ * sternal rule (Settings, "keep your arms in the tube"), an exercise marked
+ * sternalTubeSafe -- both arms, close to the body, no weight -- stays open
+ * after open-heart surgery; under "strict", the default, it does not.
+ */
+export function contraindicationsHit(exercise: Exercise, flags: ReadonlySet<ContraFlag>, sternalRule: SternalRule = "strict"): ContraFlag[] {
+  return exercise.contraindications.filter(
+    (f) => flags.has(f) && !(f === "sternal_precautions" && sternalRule === "tube" && exercise.sternalTubeSafe === true)
+  );
 }
 
 // --- The dose ----------------------------------------------------------------------------
@@ -329,7 +340,10 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  * cockpit says:
  *   - every key is in the library and offered for the patient's profile kind;
  *   - no exercise twice, 1 to 12 of them, every dose valid for its kind;
- *   - nothing the intake rules out (contraFlagsFromIntake);
+ *   - nothing the intake rules out (contraFlagsFromIntake), under the
+ *     clinic's sternal rule;
+ *   - nothing the clinic has switched off, except an exercise already in
+ *     the active plan (switching one off never breaks a plan in use);
  *   - an exercise that needs another adult beside the patient is published
  *     only inside a guided run whose Home exercises step confirmed that
  *     helper (`helper`: "no_run" outside a run, "not_confirmed" or
@@ -338,7 +352,16 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  */
 export function validatePlanItems(
   raw: unknown,
-  ctx: { profileKind: ProfileKind; contraFlags: ReadonlySet<ContraFlag>; helper: "no_run" | "not_confirmed" | "confirmed" }
+  ctx: {
+    profileKind: ProfileKind;
+    contraFlags: ReadonlySet<ContraFlag>;
+    helper: "no_run" | "not_confirmed" | "confirmed";
+    /** The clinic's sternal rule; "strict" when not given. */
+    sternalRule?: SternalRule;
+    /** Exercises the clinic has switched off: refused, unless already in the active plan (keepKeys). */
+    exercisesOff?: ReadonlySet<string>;
+    keepKeys?: ReadonlySet<string>;
+  }
 ): { ok: true; items: PlanItemInput[] } | { ok: false; refusal: ExerciseRefusal } {
   if (!Array.isArray(raw)) return { ok: false, refusal: refuse(400, "bad_request", "Send the plan's exercises as a list.") };
   if (raw.length < PLAN_ITEMS_MIN) return { ok: false, refusal: refuse(400, "no_exercises", "Add at least one exercise.") };
@@ -359,7 +382,10 @@ export function validatePlanItems(
     }
     if (seen.has(exercise.key)) return { ok: false, refusal: refuse(400, "duplicate_exercise", `${exercise.name} is in the plan twice.`) };
     seen.add(exercise.key);
-    const hit = contraindicationsHit(exercise, ctx.contraFlags);
+    if (ctx.exercisesOff?.has(exercise.key) && !ctx.keepKeys?.has(exercise.key)) {
+      return { ok: false, refusal: refuse(409, "exercise_switched_off", `The clinic has switched ${exercise.name} off.`) };
+    }
+    const hit = contraindicationsHit(exercise, ctx.contraFlags, ctx.sternalRule);
     if (hit.length) {
       return {
         ok: false,

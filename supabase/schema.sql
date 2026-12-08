@@ -22350,3 +22350,35 @@ alter table policy_acceptances add constraint policy_acceptances_context_check
 -- see src/lib/bookingCopy.ts hindiOffered.
 -- ---------------------------------------------------------------------------
 alter table site_settings add column if not exists booking_hindi_enabled boolean not null default true;
+
+-- ---------------------------------------------------------------------------
+-- Check, find, treat (owner-approved, Dec 2026; docs/rules/clinical.md
+-- "Choosing today's tests"). The physiotherapist ticks today's tests before
+-- a guided check starts; the run keeps the ordered list of test ids it was
+-- started with, and every reader composes the run's steps from it
+-- (src/lib/checkPlan.ts composeProtocol). Null is a run started before this
+-- (or with no list sent): the protocol's own steps, unchanged. It is set
+-- once, at the start: assessment_runs_guard already refuses any later
+-- change to a column other than the end.
+--
+-- Three clinic settings ride with it: the library tests and home exercises
+-- the clinic has switched off (lists of keys; empty is everything on), and
+-- the sternal-precautions rule the home plan follows after open-heart
+-- surgery - 'strict' (no arm loading at all, the default and the rule the
+-- app always followed) or 'tube' (movement kept close to the body, the
+-- newer approach, which allows the exercises marked tube-safe).
+-- ---------------------------------------------------------------------------
+alter table assessment_runs add column if not exists chosen_tests jsonb;
+alter table assessment_runs drop constraint if exists assessment_runs_chosen_tests_shape;
+alter table assessment_runs add constraint assessment_runs_chosen_tests_shape
+  check (chosen_tests is null or (jsonb_typeof(chosen_tests) = 'array' and jsonb_array_length(chosen_tests) <= 16));
+
+alter table site_settings add column if not exists check_tests_off jsonb not null default '[]'::jsonb;
+alter table site_settings add column if not exists exercises_off jsonb not null default '[]'::jsonb;
+alter table site_settings add column if not exists sternal_precautions_rule text not null default 'strict';
+alter table site_settings drop constraint if exists site_settings_check_lists_shape;
+alter table site_settings add constraint site_settings_check_lists_shape
+  check (jsonb_typeof(check_tests_off) = 'array' and jsonb_typeof(exercises_off) = 'array');
+alter table site_settings drop constraint if exists site_settings_sternal_rule_check;
+alter table site_settings add constraint site_settings_sternal_rule_check
+  check (sternal_precautions_rule in ('strict', 'tube'));

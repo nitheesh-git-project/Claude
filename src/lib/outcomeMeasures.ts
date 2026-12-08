@@ -1,4 +1,5 @@
 import type { ConditionSpecialty } from "@/lib/conditionSpecialty";
+import { CHECK_MEASURES } from "@/lib/checkMeasures";
 import {
   ORTHOSTATIC_SYSTOLIC_DROP,
   STEADI_BALANCE_STAGE,
@@ -280,6 +281,18 @@ export const JOINT_MOVEMENTS: readonly { key: string; label: string; usualDegree
   { key: "ankle_dorsiflexion", label: "Ankle up (dorsiflexion)", usualDegrees: 20 },
   { key: "ankle_plantarflexion", label: "Ankle down (plantarflexion)", usualDegrees: 50 },
   { key: "neck_rotation", label: "Neck rotation", usualDegrees: 80 },
+  // The check library (checkLibrary.ts) adds these: read by eye or with an
+  // inclinometer over video, so each is an estimate. Usual ranges are
+  // textbook figures; the patient's own other side is the better normal.
+  { key: "neck_flexion", label: "Neck bending forward", usualDegrees: 50 },
+  { key: "neck_extension", label: "Neck bending back", usualDegrees: 60 },
+  { key: "neck_side_bend", label: "Neck bending to the side", usualDegrees: 45 },
+  { key: "trunk_extension", label: "Back bending backwards", usualDegrees: 25 },
+  { key: "trunk_side_bend", label: "Back bending to the side", usualDegrees: 30 },
+  { key: "trunk_rotation", label: "Upper back turning", usualDegrees: 45 },
+  { key: "forearm_supination", label: "Forearm turning palm up", usualDegrees: 80 },
+  { key: "forearm_pronation", label: "Forearm turning palm down", usualDegrees: 80 },
+  { key: "straight_leg_raise", label: "Straight leg raise", usualDegrees: 70 },
 ];
 
 /** Active and passive range never share a line: keep to the same one. */
@@ -922,7 +935,7 @@ export const OUTCOME_MEASURES: readonly OutcomeMeasure[] = [
     licence: "free",
     enabledByDefault: true,
     videoUse: "with_helper",
-    profileKinds: ["neuro_parkinsons"],
+    profileKinds: ["neuro_parkinsons", "neuro"],
     source: "outcome_measurements",
     capture: "trials",
     trials: { count: 1, keep: "best" },
@@ -1074,7 +1087,7 @@ export const OUTCOME_MEASURES: readonly OutcomeMeasure[] = [
     licence: "free",
     enabledByDefault: true,
     videoUse: "with_helper",
-    profileKinds: ["geriatric"],
+    profileKinds: ["geriatric", "neuro"],
     source: "outcome_measurements",
     capture: "rating",
   },
@@ -1776,6 +1789,9 @@ export const OUTCOME_MEASURES: readonly OutcomeMeasure[] = [
     source: "outcome_measurements",
     capture: "score_sheet",
   },
+  // The guided check's own tests (checkLibrary.ts): distances, responses,
+  // signs, levels, holds, counts and timed tasks.
+  ...CHECK_MEASURES,
 ];
 
 const BY_KEY = new Map(OUTCOME_MEASURES.map((m) => [m.key, m]));

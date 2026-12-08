@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { joinRealtimeChannel } from "@/lib/realtimeJoin";
 import { parseLiveDisplayRow, type LiveDisplayView } from "@/lib/assessmentRun";
 import { COMPANION_HEARTBEAT_MS, COMPANION_POLL_MS, COMPANION_REALTIME_GRACE_MS, asLiveDisplayView, serverOffsetMs } from "@/lib/companionScreen";
-import { sessionProtocol } from "@/lib/sessionProtocols";
+import { displayProtocol } from "@/lib/checkPlan";
 
 export type LiveDisplayInitial = { display: LiveDisplayView | null; serverNow: string; unreadable: boolean };
 
@@ -96,7 +96,7 @@ export function useLiveDisplay(patientId: string, initial: LiveDisplayInitial) {
               apply(null, null);
               return;
             }
-            const parsed = parseLiveDisplayRow(payload.new, sessionProtocol);
+            const parsed = parseLiveDisplayRow(payload.new, displayProtocol);
             if (parsed) apply(parsed, null);
             else void refetch();
           }

@@ -95,6 +95,15 @@ export type StepTool =
   | "milestone_check"
   | "peds_exam"
   | "neuro_exam"
+  /** The test library's tools (checkLibrary.ts): each records through the
+   *  same recorder, which picks its controls from the measure. */
+  | "distance"
+  | "response"
+  | "sign"
+  | "level"
+  | "hold_timer"
+  | "count"
+  | "task_timer"
   /** Phase 7d: teach the home exercises -- pick, dose, demo, watch, mark
    *  (exercisePlan.ts; the teach and publish routes). */
   | "teach_exercises"

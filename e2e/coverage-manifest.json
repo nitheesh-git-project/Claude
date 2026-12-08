@@ -1886,6 +1886,23 @@
       "integration": "local",
       "destructive": true
     },
+    "check-find-treat.spec.ts": {
+      "runner": "therapist",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/clinical.md",
+        "docs/rules/admin.md"
+      ],
+      "integration": "local",
+      "destructive": true
+    },
     "exercise-teaching.spec.ts": {
       "runner": "therapist",
       "levels": [
@@ -5316,6 +5333,31 @@
       "rules": [
         "docs/rules/clinical.md",
         "docs/rules/dashboards.md"
+      ]
+    },
+    {
+      "id": "therapist.check-find-treat",
+      "runner": "therapist",
+      "title": "Check, find, treat: the start panel shows today's tests as one line with the minutes and Change tests ticks and unticks them, with a way back to the suggested tests; the start route refuses a test that is not offered without opening a run; starting from the panel stores the ticked list on the run and the cockpit runs exactly those tests; Settings -> Clinical Questions shows the sternal rule and the test and exercise switches, and update-setting refuses an unknown key or rule",
+      "required": true,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "check-find-treat.spec.ts",
+          "tests": [
+            "CFT-001",
+            "CFT-002",
+            "CFT-003",
+            "CFT-004",
+            "CFT-005"
+          ],
+          "level": "browser"
+        }
+      ],
+      "limitation": "The run part writes append-only run events, so it runs only with E2E_ALLOW_APPEND_ONLY_WRITES=1 or on the disposable local stack. Switching a test or an exercise off and the sternal rule are not toggled here (a shared setting other specs read): the composition, the switches, the sternal rule and the finding rules are pure modules unit-tested in src/lib/checkPlan.test.ts, findingRules.test.ts, exercisePlan.test.ts and exerciseLibrary.test.ts; the plan builder's From today's check list is driven by those rules.",
+      "rules": [
+        "docs/rules/clinical.md",
+        "docs/rules/admin.md"
       ]
     },
     {

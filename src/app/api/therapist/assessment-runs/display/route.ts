@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { parseJsonBody } from "@/lib/parseJsonBody";
 import { enforceRateLimit } from "@/lib/rateLimitServer";
-import { sessionProtocol } from "@/lib/sessionProtocols";
+import { displayProtocol } from "@/lib/checkPlan";
 import { buildLiveDisplay, checkStepAction, parseLiveDisplayRow, validateDisplayRequest } from "@/lib/assessmentRun";
 import { preExerciseFor, refusalResponse, requireOpenRun, writeLiveDisplay } from "@/lib/assessmentRunServer";
 import { serverError } from "@/lib/apiError";
@@ -52,6 +52,6 @@ export async function POST(request: NextRequest) {
 
   const written = await writeLiveDisplay(gate.admin, gate.run, built.write);
   if (!written.ok) return serverError("therapist/assessment-runs/display", new Error("display write failed"));
-  const view = parseLiveDisplayRow(written.row, sessionProtocol);
+  const view = parseLiveDisplayRow(written.row, displayProtocol);
   return NextResponse.json({ success: true, display: view, serverNow: new Date().toISOString() });
 }

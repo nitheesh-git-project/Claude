@@ -196,6 +196,7 @@ import AdminCalendarTab from "@/components/admin/AdminCalendarTab";
 import AdminMetricsTab from "@/components/admin/AdminMetricsTab";
 import QuestionBankManager from "@/components/admin/QuestionBankManager";
 import LicensedMeasureSettings from "@/components/admin/LicensedMeasureSettings";
+import CheckLibrarySettings from "@/components/admin/CheckLibrarySettings";
 import ProfileWidgetSettings from "@/components/admin/ProfileWidgetSettings";
 import EmailSettings from "@/components/admin/EmailSettings";
 import WhatsAppSettings from "@/components/admin/WhatsAppSettings";
@@ -4545,6 +4546,11 @@ export default async function AdminDashboardPage({
           Admin sets through update-setting ("settings" scope). */}
       <div className="mt-6 border-t border-slate-100 pt-6">
         <SixMinuteWalkEquationSettings />
+      </div>
+      {/* "Check, find, treat": the clinic's test and exercise switches and
+          the sternal rule -- update-setting, "settings" scope, as above. */}
+      <div className="mt-6 border-t border-slate-100 pt-6">
+        <CheckLibrarySettings />
       </div>
     </div>
   );

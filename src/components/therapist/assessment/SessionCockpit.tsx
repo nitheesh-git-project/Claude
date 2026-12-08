@@ -48,7 +48,10 @@ import {
 } from "@/lib/cockpit";
 import type { ProfileKind } from "@/lib/outcomeMeasures";
 import type { MeasurementPoint, MeasureSeries } from "@/lib/outcomeSeries";
-import { STOP_REASONS, protocolFallbackRegion, sessionProtocol } from "@/lib/sessionProtocols";
+import { STOP_REASONS, protocolFallbackRegion } from "@/lib/sessionProtocols";
+import { runProtocol } from "@/lib/checkPlan";
+import type { SternalRule } from "@/lib/checkSettings";
+import { suggestFromCheck } from "@/lib/findingRules";
 import type { ContraFlag } from "@/lib/exerciseLibrary";
 import type { AreaPainEntry } from "@/lib/conditionIntake";
 import { measurementProvesMilestone, type CareMilestone } from "@/lib/careGoals";
@@ -132,6 +135,9 @@ export type CockpitProps = {
     plan: TeachPlan | null;
     marks: TeachingEvent[];
     contraFlags: ContraFlag[];
+    /** The clinic's switches (Settings): the sternal rule and the exercises it has switched off. */
+    sternalRule: SternalRule;
+    exercisesOff: string[];
   };
 };
 
@@ -144,7 +150,7 @@ export type CockpitProps = {
  * words every refusal as a sentence with the single fix.
  */
 export default function SessionCockpit(props: CockpitProps) {
-  const protocol = sessionProtocol(props.run.protocolKey);
+  const protocol = runProtocol(props.run);
   if (!protocol) {
     return (
       <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-900">
@@ -157,7 +163,7 @@ export default function SessionCockpit(props: CockpitProps) {
 
 function Cockpit(props: CockpitProps & { protocolKey: string }) {
   const { patient, run, profileKind, chartHref } = props;
-  const protocol = sessionProtocol(props.protocolKey)!;
+  const protocol = runProtocol(props.run)!;
   const { show } = useToast();
   const firstName = patient.name.split(" ")[0] || "the patient";
 
@@ -166,6 +172,20 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
   const [extraMeasurements, setExtraMeasurements] = useState<MeasurementPoint[]>([]);
   const events = mergeById(props.events, extraEvents);
   const measurements = mergeById(props.measurements, extraMeasurements);
+  // What today's check found, as exercises to look at first (findingRules):
+  // only results recorded since this check started.
+  const checkStartedMs = Date.parse(run.startedAt);
+  const fromCheck = suggestFromCheck(
+    measurements
+      .filter((m) => Number.isFinite(checkStartedMs) && Date.parse(m.measuredAt) >= checkStartedMs)
+      .map((m) => ({ measureKey: m.measureKey, variant: m.variant, value: m.value })),
+    {
+      kind: profileKind,
+      exercisesOff: new Set(props.exercises.exercisesOff),
+      contraFlags: new Set(props.exercises.contraFlags),
+      sternalRule: props.exercises.sternalRule,
+    }
+  );
   const state = runStateFromEvents(events);
   const preExercise = preExerciseFromEvents(events);
 
@@ -819,6 +839,9 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
                     step,
                     profileKind,
                     contraFlags: props.exercises.contraFlags,
+                    sternalRule: props.exercises.sternalRule,
+                    exercisesOff: props.exercises.exercisesOff,
+                    fromCheck,
                     loadStatus: props.exercises.loadStatus,
                     plan: teachPlan,
                     marks: teachMarks,

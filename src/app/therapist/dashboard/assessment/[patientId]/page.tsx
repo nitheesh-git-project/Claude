@@ -9,8 +9,10 @@ import { parseAdminSettings, SITE_SETTINGS_SELECT } from "@/lib/adminSettings";
 import { formatClinicTime } from "@/lib/formatDateTime";
 import { loadEnabledLicensedMeasures, loadGoalAndMilestones, loadMeasurements, loadPatientProfileKind } from "@/lib/outcomeServer";
 import { parseMeasurementRows, buildMeasureSeries } from "@/lib/outcomeSeries";
-import { protocolChoicesFor, sessionProtocol } from "@/lib/sessionProtocols";
-import { loadActiveRun, loadBriefingReads, loadFinishContext, loadPatientAreaHints, loadRun, loadRunMeasurements } from "@/lib/assessmentRunServer";
+import { protocolChoicesFor } from "@/lib/sessionProtocols";
+import { checkChoices, runProtocol, type CheckChoices } from "@/lib/checkPlan";
+import { loadCheckSettings } from "@/lib/checkSettingsServer";
+import { loadActiveRun, loadBriefingReads, loadFinishContext, loadLastChosenTests, loadPatientAreaHints, loadRun, loadRunMeasurements } from "@/lib/assessmentRunServer";
 import FinishedPanel from "@/components/therapist/assessment/FinishedPanel";
 import { assessmentSummaryDraft } from "@/lib/assessmentSummaryDraft";
 import { runStateFromEvents, type AssessmentRun, type RunEvent } from "@/lib/assessmentRun";
@@ -65,7 +67,7 @@ async function wrapUpBody(input: {
 }): Promise<ReactNode> {
   const { admin } = input;
   const run = input.read.run;
-  const protocol = sessionProtocol(run.protocolKey);
+  const protocol = runProtocol(run);
   const [measured, teaching, planRead, finish] = await Promise.all([
     loadRunMeasurements(admin, input.read.events),
     loadTeachingEvents(admin, run.id),
@@ -205,8 +207,8 @@ export default async function AssessmentCockpitPage({
     );
   } else if (active.run) {
     const run = active.run;
-    const protocol = sessionProtocol(run.protocolKey);
-    const [measurementsRead, savedRead, licensed, planRead, marksRead, exerciseContext, briefingReads, goalsRead, finish] = await Promise.all([
+    const protocol = runProtocol(run);
+    const [measurementsRead, savedRead, licensed, planRead, marksRead, exerciseContext, briefingReads, goalsRead, finish, runSettings] = await Promise.all([
       loadMeasurements(admin, patientId),
       loadRunMeasurements(admin, active.events),
       loadEnabledLicensedMeasures(admin),
@@ -216,15 +218,21 @@ export default async function AssessmentCockpitPage({
       loadBriefingReads(admin, patientId, nowTimestamp()),
       loadGoalAndMilestones(admin, patientId),
       loadFinishContext(admin, { therapistId: user.id, patientId, appointmentId: run.appointmentId ?? appointmentParam, nowMs: nowTimestamp() }),
+      loadCheckSettings(admin),
     ]);
+    // The clinic's switches for the plan builder. Unreadable falls back to
+    // the strict rule and nothing hidden; the publish route checks again.
+    const clinic = runSettings.status === "ok" ? runSettings.settings : null;
+    const clinicSwitches = { sternalRule: clinic?.sternalRule ?? ("strict" as const), exercisesOff: clinic ? [...clinic.exercisesOff].sort() : [] };
     // The Home exercises step: a read that could not be run is said as such,
     // never as "no plan yet".
     const exercises: ComponentProps<typeof SessionCockpit>["exercises"] =
       planRead.status === "not_migrated" || marksRead.status === "not_migrated"
-        ? { loadStatus: "not_migrated", plan: null, marks: [], contraFlags: [] }
+        ? { loadStatus: "not_migrated", plan: null, marks: [], contraFlags: [], ...clinicSwitches }
         : planRead.status !== "ok" || marksRead.status !== "ok" || exerciseContext.status !== "ok"
-          ? { loadStatus: "unreadable", plan: null, marks: [], contraFlags: [] }
+          ? { loadStatus: "unreadable", plan: null, marks: [], contraFlags: [], ...clinicSwitches }
           : {
+              ...clinicSwitches,
               loadStatus: "ok",
               plan: planRead.plan
                 ? { id: planRead.plan.id, version: planRead.plan.version, items: planRead.plan.items.map((i) => ({ exerciseKey: i.exerciseKey, dose: i.dose })) }
@@ -299,12 +307,34 @@ export default async function AssessmentCockpitPage({
     );
   } else {
     const adminSettings = parseAdminSettings(settingsRow);
-    const [started, briefingReads, readiness, areaHints] = await Promise.all([
+    const [started, briefingReads, readiness, areaHints, exerciseContext, checkSettings, lastChosen] = await Promise.all([
       hasStartedSessionWithPatient(admin, user.id, patientId, adminSettings.joinWindowMinutes, nowTimestamp()),
       loadBriefingReads(admin, patientId, nowTimestamp()),
       loadPatientReadiness(admin, { therapistId: user.id, patientId, appointmentId: appointmentParam, nowMs: nowTimestamp() }),
       kind.profileKind === "ortho" ? loadPatientAreaHints(admin, { patientId, appointmentId: appointmentParam }) : Promise.resolve({}),
+      loadPatientExerciseContext(admin, patientId, nowTimestamp()),
+      loadCheckSettings(admin),
+      loadLastChosenTests(admin, patientId),
     ]);
+    const protocols = protocolChoicesFor(kind.profileKind, areaHints);
+    // Today's tests ("Choosing today's tests"): only offered when the
+    // intake's safety flags and the clinic's switches were both read - a
+    // list ticked without them could tick a test the intake rules out.
+    // Otherwise the check runs its usual tests, and the panel says so.
+    const choices: Record<string, CheckChoices> | null =
+      exerciseContext.status === "ok" && checkSettings.status === "ok"
+        ? Object.fromEntries(
+            protocols.map((p) => [
+              p.key,
+              checkChoices(p, {
+                off: checkSettings.settings.testsOff,
+                flags: exerciseContext.contraFlags,
+                intake: exerciseContext.intake,
+                lastChosen: lastChosen[p.key] ?? null,
+              }),
+            ])
+          )
+        : null;
     const sessionNote =
       started === null
         ? "We couldn't check whether your session has started. You can still try to start; the check is made again when you do."
@@ -317,7 +347,8 @@ export default async function AssessmentCockpitPage({
         patientName={patientName}
         appointmentId={appointmentParam}
         // The patient's own area first: the check opens on it without asking.
-        protocols={protocolChoicesFor(kind.profileKind, areaHints).map((p) => ({ key: p.key, title: p.title }))}
+        protocols={protocols.map((p) => ({ key: p.key, title: p.title }))}
+        testChoices={choices}
         sessionNote={sessionNote}
         chartHref={chartHref}
         briefing={cockpitBriefing({ ...briefingReads, profileKind: kind.profileKind })}

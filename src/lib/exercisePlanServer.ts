@@ -221,7 +221,7 @@ export async function loadHomeExerciseNotePrefills(client: AnyClient, patientIds
 }
 
 export type ExerciseContextRead =
-  | { status: "ok"; profileKind: ProfileKind; contraFlags: Set<ContraFlag> }
+  | { status: "ok"; profileKind: ProfileKind; contraFlags: Set<ContraFlag>; intake: Record<string, unknown> }
   | { status: "no_profile" }
   | { status: "unreadable" };
 
@@ -237,6 +237,7 @@ export async function loadPatientExerciseContext(admin: AdminClient, patientId: 
       status: "ok",
       profileKind: profileKindFor(parseConditionSpecialty(data.specialty), intake),
       contraFlags: contraFlagsFromIntake(intake, nowMs),
+      intake,
     };
   } catch {
     return { status: "unreadable" };

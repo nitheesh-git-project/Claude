@@ -64,6 +64,15 @@ const PATIENT_JOINT: Record<string, string> = {
   ankle_dorsiflexion: "Pulling your foot up",
   ankle_plantarflexion: "Pointing your foot down",
   neck_rotation: "Turning your head",
+  neck_flexion: "Nodding your head down",
+  neck_extension: "Looking up",
+  neck_side_bend: "Ear to shoulder",
+  trunk_extension: "Bending backwards",
+  trunk_side_bend: "Bending to the side",
+  trunk_rotation: "Turning your upper back",
+  forearm_supination: "Turning your palm up",
+  forearm_pronation: "Turning your palm down",
+  straight_leg_raise: "Lifting your straight leg",
 };
 
 const MODE_WORDS = {
