@@ -469,7 +469,19 @@ Lead time, the whole-hour rule, the one month grid, the service picker, and aski
   `<fieldset>` while it runs (an edit would otherwise make a second account),
   a success signs the wizard in and re-quotes for the real account, and a
   failure -- an email already registered -- returns the patient to Step 2
-  with that field revealed. The consequence to know: an account now exists
+  with that field revealed. **The details stay editable until payment**
+  (owner's decision, Dec 2026): a signed-in account the wizard made
+  (`signup_source: 'booking'`, `approved = false`) gets the same name, email
+  and phone fields on Step 2 -- not "Booking as" -- and a change is saved by
+  `/api/patient/booking-account` (`action: "update"`) on Continue. The route
+  re-derives that the account is still only an unpaid booking with
+  `abandoned_checkout_kept_reason()`, and answers 403 otherwise. **Start
+  over** clears the fields and, for such an account, deletes it
+  (`action: "discard"`, the same deletion as the nightly purge) so the email
+  can be used again; the chosen service and time stay. Signed out, what was
+  typed (never the password) is kept for the tab in sessionStorage
+  (`bookingDetailsMemory.ts`), so a refresh does not wipe it. The
+  consequence to know: an account now exists
   for somebody who reached Step 3 and left without paying. **It is locked**
   (`approved = false`, marked `signup_source: 'booking'` in the signup
   metadata) until a payment is captured or the patient has failed

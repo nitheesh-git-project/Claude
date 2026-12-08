@@ -85,7 +85,10 @@ export default function ReceiptsSection({
           {pageReceipts.map((r) => {
             const pillLabel =
               r.kind === "booking"
-                ? STAGE_LABEL[r.stage]
+                ? r.stage === "payment_confirmed" && r.amountPaise === 0 && r.discountPaise > 0 && !r.isPackageCovered
+                  ? // Nothing was paid, so nothing was "confirmed" as a payment.
+                    "Booked, nothing to pay"
+                  : STAGE_LABEL[r.stage]
                 : r.kind === "settlement"
                   ? "Payment Received"
                   : "Payment Failed";
@@ -105,7 +108,11 @@ export default function ReceiptsSection({
               r.kind === "booking"
                 ? r.isPackageCovered
                   ? "Covered by package"
-                  : formatInr(r.amountPaise)
+                  : r.amountPaise === 0 && r.discountPaise > 0
+                    ? // Paid for in full by a discount: "₹0" alone read as a
+                      // price gone wrong. See More names the discount.
+                      "Free"
+                    : formatInr(r.amountPaise)
                 : r.amountPaise !== null
                 ? formatInr(r.amountPaise)
                 : "-";

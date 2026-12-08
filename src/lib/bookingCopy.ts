@@ -52,6 +52,8 @@ export type BookingCopy = {
   hold: (secondsLeft: number) => string;
   paymentConfirmed: string;
   requestReceived: string;
+  /** The confirmation's line for a booking a discount paid for in full. */
+  coveredInFull: string;
   whatNext: string;
   nextSteps: (confirmHours: number, joinMinutes: number) => [string, string, string];
   goToDashboard: string;
@@ -94,6 +96,7 @@ const EN: BookingCopy = {
   hold: holdLine,
   paymentConfirmed: "Payment Confirmed",
   requestReceived: "Request received",
+  coveredInFull: "Your request is in. Your discount covers this session in full, so there was nothing to pay.",
   whatNext: "What happens next",
   nextSteps: (confirmHours, joinMinutes) => [
     `The clinic confirms your time. We confirm within ${hoursPhrase(confirmHours)}, or offer you another time or a full refund.`,
@@ -156,6 +159,7 @@ const HI: BookingCopy = {
   },
   paymentConfirmed: "भुगतान हो गया",
   requestReceived: "अनुरोध मिल गया",
+  coveredInFull: "आपका अनुरोध मिल गया है। आपकी छूट इस सेशन का पूरा खर्च उठाती है, इसलिए कुछ भी भुगतान नहीं करना था।",
   whatNext: "आगे क्या होगा",
   nextSteps: (confirmHours, joinMinutes) => [
     `क्लिनिक आपका समय पक्का करेगा। हम ${confirmHours} घंटे के अंदर पक्का करते हैं, या दूसरा समय देते हैं या पूरे पैसे लौटाते हैं।`,

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sessionTherapistCutPaise, type PayoutAppointment } from "@/lib/therapistPayouts";
+import { clinicFundedDiscountPaise } from "@/lib/shareBase";
 
 /**
  * The record of what one delivered session was worth, written when it is
@@ -68,8 +69,17 @@ export function splitSessionSettlement(input: {
   travelPaise: number;
   therapistSharePaise: number;
   hospitalSharePercent: number | null;
+  /**
+   * A marketing discount the clinic funds alone (shareBase.ts): the
+   * therapist is paid as if it had been collected, so their share may pass
+   * what the patient paid by up to this much, and the clinic's share goes
+   * below zero by the same amount -- the offer's true cost, recorded. The
+   * three shares still sum to gross.
+   */
+  clinicFundedDiscountPaise?: number;
 }): { therapistSharePaise: number; partnerSharePaise: number; clinicSharePaise: number } {
-  const therapistSharePaise = Math.max(0, Math.min(input.therapistSharePaise, input.grossPaise));
+  const ceiling = input.grossPaise + Math.max(0, input.clinicFundedDiscountPaise ?? 0);
+  const therapistSharePaise = Math.max(0, Math.min(input.therapistSharePaise, ceiling));
   const afterTherapist = input.grossPaise - therapistSharePaise;
   const partnerSharePaise =
     input.hospitalSharePercent === null
@@ -111,7 +121,7 @@ export async function recordSessionSettlement(
     // list price (shareBase.ts). Its own read; absent, the whole amount.
     const { data: pricedAs } = await admin
       .from("appointments")
-      .select("list_price_paise, home_list_price_paise")
+      .select("list_price_paise, home_list_price_paise, discount_paise, discount_source")
       .eq("id", input.appointmentId)
       .maybeSingle();
 
@@ -121,6 +131,9 @@ export async function recordSessionSettlement(
       amount_due_paise: terms?.amount_due_paise ?? null,
       list_price_paise: pricedAs?.list_price_paise ?? null,
       home_list_price_paise: pricedAs?.home_list_price_paise ?? null,
+      // A marketing discount is the clinic's to fund (shareBase.ts).
+      discount_paise: pricedAs?.discount_paise ?? null,
+      discount_source: pricedAs?.discount_source ?? null,
     } as unknown as PayoutAppointment;
 
     const grossPaise = Math.max(
@@ -140,6 +153,11 @@ export async function recordSessionSettlement(
       travelPaise,
       therapistSharePaise,
       hospitalSharePercent: input.hospitalSharePercent,
+      clinicFundedDiscountPaise: clinicFundedDiscountPaise(grossPaise, {
+        list_price_paise: pricedAs?.list_price_paise ?? null,
+        discount_paise: pricedAs?.discount_paise ?? null,
+        discount_source: pricedAs?.discount_source ?? null,
+      }),
     });
 
     await admin.from("session_settlements").insert({
