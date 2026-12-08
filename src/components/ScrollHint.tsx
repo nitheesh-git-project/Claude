@@ -2,7 +2,7 @@
 
 import { heroCueAtTop } from "@/lib/heroScrollCue";
 import { useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
+import { useRoutePathname } from "@/lib/useRoutePathname";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { isFrontPageRoute } from "@/lib/dashboardShellRoutes";
 import { useSectionIds } from "@/components/SectionNavContext";
@@ -28,7 +28,7 @@ import { nextSectionId, scrollToSection } from "@/lib/scrollToSection";
  * route fall outside it by construction.
  */
 export default function ScrollHint() {
-  const pathname = usePathname();
+  const pathname = useRoutePathname();
   const onFrontPage = isFrontPageRoute(pathname);
   const sectionIds = useSectionIds();
   // The bob is decoration on a control, so it goes entirely under reduced

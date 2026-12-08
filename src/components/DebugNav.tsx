@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
+import { useRoutePathname } from "@/lib/useRoutePathname";
 import { useRouter } from "@/lib/useRouter";
 import { debugNow, getDebugNowOffsetMs, setDebugNowOffsetMs } from "@/lib/debugNow";
 import DebugResetButton from "@/components/DebugResetButton";
@@ -53,7 +53,7 @@ const routes = [
 
 export default function DebugNav() {
   const router = useRouter();
-  const pathname = usePathname();
+  const pathname = useRoutePathname();
   // Read once, on mount -- and in an effect, not a lazy useState: this bar
   // is in the root layout on every page, and the server has no localStorage
   // and no browser clock. A lazy read rendered "Reset to Real Time" on the
