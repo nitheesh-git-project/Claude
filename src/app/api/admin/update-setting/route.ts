@@ -26,8 +26,13 @@ import { EMAIL_RE, MAX_DEV_REACHOUT_EMAIL_LENGTH } from "@/lib/devReachout";
 import { parseJsonBody } from "@/lib/parseJsonBody";
 import { SOCIAL_LINK_COLUMNS, normaliseSocialUrl, socialLinkForColumn } from "@/lib/socialLinks";
 import { serverError } from "@/lib/apiError";
+import { STERNAL_RULES, normaliseKeyList } from "@/lib/checkSettings";
+import { CHECK_TESTS } from "@/lib/checkLibrary";
+import { EXERCISE_LIBRARY } from "@/lib/exerciseLibrary";
 
 const PUBLIC_SECTION_COLUMN_SET: ReadonlySet<string> = new Set(PUBLIC_SECTION_TOGGLES.map((t) => t.column));
+const CHECK_TEST_KEYS: ReadonlySet<string> = new Set(CHECK_TESTS.map((t) => t.key));
+const EXERCISE_KEYS: ReadonlySet<string> = new Set(EXERCISE_LIBRARY.map((e) => e.key));
 
 const ALLOWED_COLUMNS = new Set([
   "therapist_suggestions_enabled",
@@ -86,6 +91,13 @@ const ALLOWED_COLUMNS = new Set([
   // predicts nothing. Read elsewhere in its own call
   // (loadSixMinuteWalkEquation).
   "six_minute_walk_equation",
+  // "Check, find, treat" (Settings -> Clinical Questions): the library tests
+  // and home exercises the clinic has switched off, and the sternal rule
+  // after open-heart surgery. Read elsewhere in their own call
+  // (loadCheckSettings).
+  "check_tests_off",
+  "exercises_off",
+  "sternal_precautions_rule",
   "package_default_validity_days",
   "package_therapist_lock_enabled",
   "package_bulk_schedule_max",
@@ -641,6 +653,23 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: choice.error }, { status: 400 });
     }
     nextValue = choice.value;
+  }
+
+  // Switched-off lists, normalised against the libraries rather than
+  // trusted: every key must be a real test or exercise (a typo must not
+  // read as saved), stored once each, sorted. Empty switches everything
+  // back on.
+  if (key === "check_tests_off" || key === "exercises_off") {
+    const list = normaliseKeyList(value, key === "check_tests_off" ? CHECK_TEST_KEYS : EXERCISE_KEYS);
+    if (!list.ok) {
+      return NextResponse.json({ error: list.error }, { status: 400 });
+    }
+    nextValue = list.keys;
+  }
+  if (key === "sternal_precautions_rule") {
+    if (typeof value !== "string" || !(STERNAL_RULES as readonly string[]).includes(value)) {
+      return NextResponse.json({ error: "Choose strict, or keep your arms in the tube." }, { status: 400 });
+    }
   }
 
   if (BRAND_TEXT_FIELDS.has(key) || LONG_TEXT_FIELDS.has(key) || CONTACT_FIELDS.has(key)) {

@@ -19,8 +19,8 @@ export default function ResultsPanel({ rows }: { rows: ResultRow[] }) {
       <ul data-testid="results-list" aria-live="polite" className="mt-2.5 flex flex-col">
         {rows.map((row) => (
           <li key={row.id} data-testid={`result-${row.id}`} className="flex justify-between gap-3 border-b border-slate-100 py-2 text-[15px] last:border-b-0">
-            <span className="min-w-0 text-slate-700 [overflow-wrap:anywhere]">{row.label}</span>
-            <span className={`shrink-0 text-right font-bold ${VALUE_TONE[row.tone]}`}>{row.value}</span>
+            <span className="min-w-0 flex-1 text-slate-700 [overflow-wrap:anywhere]">{row.label}</span>
+            <span className={`min-w-0 max-w-[55%] text-right font-bold [overflow-wrap:anywhere] ${VALUE_TONE[row.tone]}`}>{row.value}</span>
           </li>
         ))}
       </ul>

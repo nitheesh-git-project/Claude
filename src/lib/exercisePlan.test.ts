@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { exerciseByKey } from "@/lib/exerciseLibrary";
+import { EXERCISE_LIBRARY, exerciseByKey } from "@/lib/exerciseLibrary";
 import { sessionProtocol, protocolStep } from "@/lib/sessionProtocols";
 import { runStateFromEvents, type RunEvent } from "@/lib/assessmentRun";
 import { CARDIO_CONDITION_OPEN_HEART } from "@/lib/intakeCardio";
@@ -35,6 +35,7 @@ import {
   validateTeachRequest,
   type ExercisePlan,
   type TeachingEvent,
+  contraindicationsHit,
 } from "@/lib/exercisePlan";
 
 const NOW = Date.parse("2026-10-27T10:00:00Z");
@@ -205,6 +206,28 @@ describe("the publish request", () => {
     expect(code([{ exerciseKey: "heel_to_toe_stand" }], { ...ctx, helper: "no_run" })).toBe("helper_needs_run");
     expect(code([{ exerciseKey: "heel_to_toe_stand" }], { ...ctx, helper: "not_confirmed" })).toBe("helper_not_confirmed");
     expect(code([{ exerciseKey: "heel_raise" }], { ...ctx, helper: "no_run" })).toBeNull();
+  });
+  it("lets a tube-safe exercise through under the clinic's tube rule, and nothing else", () => {
+    const code = (raw: unknown, c: Parameters<typeof validatePlanItems>[1]) => {
+      const v = validatePlanItems(raw, c);
+      return v.ok ? null : v.refusal.code;
+    };
+    const sternal = { ...ctx, contraFlags: new Set(["sternal_precautions"] as const) };
+    expect(code([{ exerciseKey: "sit_to_stand_hands" }], { ...sternal, sternalRule: "strict" })).toBe("contraindicated");
+    expect(code([{ exerciseKey: "sit_to_stand_hands" }], { ...sternal, sternalRule: "tube" })).toBeNull();
+    const notTubeSafe = EXERCISE_LIBRARY.filter((e) => e.contraindications.includes("sternal_precautions") && !e.sternalTubeSafe);
+    expect(notTubeSafe.length).toBeGreaterThan(0);
+    for (const e of notTubeSafe) expect(contraindicationsHit(e, new Set(["sternal_precautions"]), "tube")).toEqual(["sternal_precautions"]);
+  });
+  it("refuses an exercise the clinic switched off, unless it is already in the active plan", () => {
+    const code = (raw: unknown, c: Parameters<typeof validatePlanItems>[1]) => {
+      const v = validatePlanItems(raw, c);
+      return v.ok ? null : v.refusal.code;
+    };
+    const off = new Set(["heel_raise"]);
+    expect(code([{ exerciseKey: "heel_raise" }], { ...ctx, exercisesOff: off })).toBe("exercise_switched_off");
+    expect(code([{ exerciseKey: "heel_raise" }], { ...ctx, exercisesOff: off, keepKeys: new Set(["heel_raise"]) })).toBeNull();
+    expect(code([{ exerciseKey: "sit_to_stand" }], { ...ctx, exercisesOff: off })).toBeNull();
   });
 });
 

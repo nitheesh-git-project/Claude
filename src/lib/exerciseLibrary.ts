@@ -1,6 +1,7 @@
 import { PROFILE_KINDS, type ProfileKind } from "@/lib/outcomeMeasures";
 import { MILESTONE_TEMPLATES } from "@/lib/milestoneTemplates";
 import { CLINICAL_REVIEW_MARK, containsClinicWord, sentenceCount } from "@/lib/sessionProtocols";
+import { MORE_EXERCISES } from "@/lib/exerciseLibraryMore";
 
 // The clinic's exercise library for HOME EXERCISES (Health Profile redesign,
 // phase 7d). In a guided video session the physiotherapist picks exercises
@@ -29,13 +30,30 @@ import { CLINICAL_REVIEW_MARK, containsClinicWord, sentenceCount } from "@/lib/s
 // used with a patient. The geriatric set follows the Otago programme's
 // basics; none of it is a substitute for that programme's own manual.
 
-export type BodyArea = "knee" | "hip" | "back" | "shoulder" | "ankle" | "legs" | "balance" | "walking" | "breathing" | "arms" | "whole_body";
+export type BodyArea =
+  | "knee"
+  | "hip"
+  | "back"
+  | "upper_back"
+  | "neck"
+  | "shoulder"
+  | "elbow_hand"
+  | "ankle"
+  | "legs"
+  | "balance"
+  | "walking"
+  | "breathing"
+  | "arms"
+  | "whole_body";
 
 export const BODY_AREAS: Record<BodyArea, string> = {
   knee: "Knee",
   hip: "Hip",
   back: "Back",
+  upper_back: "Upper back and chest",
+  neck: "Neck",
   shoulder: "Shoulder",
+  elbow_hand: "Elbow, wrist and hand",
   ankle: "Ankle and foot",
   legs: "Legs",
   balance: "Balance",
@@ -84,6 +102,64 @@ export const EXERCISE_PICTURES = [
   "frog_jump",
   "squat_pick_up",
   "step_over",
+  // "Check, find, treat" (December 2026): the second part of the library.
+  "cat_camel",
+  "press_up_tummy",
+  "knees_side",
+  "childs_pose",
+  "hip_front_stretch",
+  "bird_dog",
+  "dead_bug",
+  "side_plank_knees",
+  "slump_glide",
+  "chin_tuck",
+  "neck_turn",
+  "ear_to_shoulder",
+  "neck_press",
+  "doorway_stretch",
+  "arm_nerve_glide",
+  "open_book",
+  "thread_needle",
+  "back_arch_chair",
+  "wall_angel",
+  "stick_raise",
+  "across_body",
+  "towel_back",
+  "side_lying_rotation",
+  "wall_press",
+  "wall_push_up",
+  "band_row",
+  "wrist_stretch",
+  "wrist_lift",
+  "hand_work",
+  "clamshell",
+  "side_lying_leg_lift",
+  "standing_leg_side",
+  "standing_leg_back",
+  "figure_four",
+  "mini_squat",
+  "step_up",
+  "wall_sit",
+  "hamstring_curl",
+  "hamstring_stretch",
+  "thigh_stretch",
+  "split_squat",
+  "towel_scrunch",
+  "calf_stretch_wall",
+  "heel_drop_step",
+  "band_ankle",
+  "table_lean",
+  "mirror",
+  "pressure_lift",
+  "band_pull_down",
+  "board_transfer",
+  "wheelchair",
+  "foot_check",
+  "floor_rise",
+  "walk_back",
+  "baby_head_turn",
+  "baby_side_lying",
+  "bear_walk",
 ] as const;
 export type ExercisePicture = (typeof EXERCISE_PICTURES)[number];
 
@@ -124,6 +200,32 @@ export const CONTRA_FLAG_TEXT: Record<ContraFlag, string> = {
 
 export type ExerciseSource = "code" | "clinic";
 
+/** What an exercise is for, shown as a small tag beside it. */
+export type ExerciseGoal =
+  | "mobility"
+  | "stretch"
+  | "strength"
+  | "control"
+  | "endurance"
+  | "balance"
+  | "breathing"
+  | "nerve_glide"
+  | "everyday"
+  | "play";
+
+export const EXERCISE_GOALS: Record<ExerciseGoal, string> = {
+  mobility: "Mobility",
+  stretch: "Stretch",
+  strength: "Strength",
+  control: "Control",
+  endurance: "Endurance",
+  balance: "Balance",
+  breathing: "Breathing",
+  nerve_glide: "Nerve glide",
+  everyday: "Everyday task",
+  play: "Play",
+};
+
 export type Exercise = {
   key: string;
   /** Plain name, patient-safe. */
@@ -145,6 +247,13 @@ export type Exercise = {
   harder?: string;
   /** Milestone templates this exercise works towards (milestoneTemplates.ts). */
   milestoneTemplateKeys?: readonly string[];
+  /** What it is for (the tag beside it). */
+  goal?: ExerciseGoal;
+  /** Ruled out by sternal precautions under the clinic's strict rule, but
+   *  allowed under its "keep the move in the tube" rule: both arms together,
+   *  close to the body (checkSettings.ts SternalRule). Only on an exercise
+   *  that names sternal_precautions. */
+  sternalTubeSafe?: boolean;
   source: ExerciseSource;
   review: typeof CLINICAL_REVIEW_MARK;
 };
@@ -428,6 +537,7 @@ const DRAFTS: readonly Draft[] = [
     defaultDose: reps(2, 8, 1, 5),
     safety: "Use a chair that will not slide. Stop if you feel dizzy.",
     contraindications: ["cannot_stand", "sternal_precautions"],
+    sternalTubeSafe: true,
     needsHelper: false,
     harder: "sit_to_stand",
   },
@@ -435,7 +545,7 @@ const DRAFTS: readonly Draft[] = [
     key: "heel_raise",
     name: "Heel raise",
     bodyArea: "ankle",
-    profileKinds: ["ortho", "neuro_parkinsons", "geriatric", "cardiopulmonary"],
+    profileKinds: ["ortho", "neuro_parkinsons", "geriatric", "cardiopulmonary", "neuro"],
     picture: "heel_raise",
     steps: [
       HOLD_ON,
@@ -453,7 +563,7 @@ const DRAFTS: readonly Draft[] = [
     key: "toe_raise",
     name: "Toe raise",
     bodyArea: "ankle",
-    profileKinds: ["geriatric"],
+    profileKinds: ["geriatric", "ortho", "neuro"],
     picture: "toe_raise",
     steps: [HOLD_ON, "Stand tall with your feet hip-width apart.", "Lift your toes off the floor.", "Lower them slowly."],
     doseKind: "reps",
@@ -549,7 +659,7 @@ const DRAFTS: readonly Draft[] = [
     key: "arm_raise_two_hands",
     name: "Two-hand arm lift",
     bodyArea: "arms",
-    profileKinds: ["neuro"],
+    profileKinds: ["neuro", "ortho", "cardiopulmonary"],
     picture: "arm_raise",
     steps: [
       "Sit tall or lie on your back.",
@@ -561,6 +671,7 @@ const DRAFTS: readonly Draft[] = [
     defaultDose: reps(2, 10, 2, 7),
     safety: "Stop at the point it pulls. Never force the arm.",
     contraindications: ["sternal_precautions"],
+    sternalTubeSafe: true,
     needsHelper: false,
     milestoneTemplateKeys: ["neuro_lift_cup"],
   },
@@ -568,7 +679,7 @@ const DRAFTS: readonly Draft[] = [
     key: "side_steps",
     name: "Side steps",
     bodyArea: "balance",
-    profileKinds: ["neuro", "geriatric"],
+    profileKinds: ["neuro", "geriatric", "ortho"],
     picture: "side_steps",
     steps: [HOLD_ON, "Stand tall and look ahead.", "Step to the side, then bring the other foot to meet it.", "Step back the other way."],
     doseKind: "reps",
@@ -629,7 +740,7 @@ const DRAFTS: readonly Draft[] = [
     key: "seated_turn",
     name: "Seated turn",
     bodyArea: "back",
-    profileKinds: ["neuro_parkinsons"],
+    profileKinds: ["neuro_parkinsons", "ortho"],
     picture: "seated_turn",
     steps: ["Sit tall on a firm chair.", "Cross your arms on your chest.", "Turn your shoulders slowly to one side.", "Come back and turn to the other side."],
     doseKind: "reps",
@@ -644,7 +755,7 @@ const DRAFTS: readonly Draft[] = [
     key: "heel_to_toe_stand",
     name: "Heel-to-toe stand",
     bodyArea: "balance",
-    profileKinds: ["geriatric"],
+    profileKinds: ["geriatric", "neuro"],
     picture: "heel_to_toe_stand",
     steps: [HOLD_ON, "Put one foot directly in front of the other.", "Stand tall and look ahead.", "Hold, then swap feet."],
     doseKind: "hold",
@@ -659,7 +770,7 @@ const DRAFTS: readonly Draft[] = [
     key: "heel_to_toe_walk",
     name: "Heel-to-toe walk",
     bodyArea: "balance",
-    profileKinds: ["geriatric"],
+    profileKinds: ["geriatric", "ortho"],
     picture: "heel_to_toe_walk",
     steps: [
       "Stand beside a kitchen counter.",
@@ -678,7 +789,7 @@ const DRAFTS: readonly Draft[] = [
     key: "one_leg_stand",
     name: "Stand on one leg",
     bodyArea: "balance",
-    profileKinds: ["geriatric"],
+    profileKinds: ["geriatric", "neuro"],
     picture: "one_leg_stand",
     steps: [HOLD_ON, "Stand tall and look ahead.", "Lift one foot off the floor.", "Hold, then swap legs."],
     doseKind: "hold",
@@ -712,7 +823,7 @@ const DRAFTS: readonly Draft[] = [
     key: "belly_breathing",
     name: "Tummy breathing",
     bodyArea: "breathing",
-    profileKinds: ["cardiopulmonary"],
+    profileKinds: ["cardiopulmonary", "ortho", "neuro"],
     picture: "breathing",
     steps: [
       "Sit back with one hand on your tummy.",
@@ -730,7 +841,7 @@ const DRAFTS: readonly Draft[] = [
     key: "shoulder_rolls",
     name: "Shoulder rolls",
     bodyArea: "shoulder",
-    profileKinds: ["cardiopulmonary", "ortho"],
+    profileKinds: ["cardiopulmonary", "ortho", "neuro"],
     picture: "shoulder_rolls",
     steps: ["Sit or stand tall.", "Lift your shoulders up towards your ears.", "Roll them back and down.", "Keep the movement slow and smooth."],
     doseKind: "reps",
@@ -750,6 +861,7 @@ const DRAFTS: readonly Draft[] = [
     defaultDose: reps(2, 10, 1, 5),
     safety: "Stop if you get very short of breath or your chest hurts.",
     contraindications: ["sternal_precautions"],
+    sternalTubeSafe: true,
     needsHelper: false,
     milestoneTemplateKeys: ["cardio_lift_5kg"],
   },
@@ -899,7 +1011,7 @@ const DRAFTS: readonly Draft[] = [
   },
 ];
 
-export const EXERCISE_LIBRARY: readonly Exercise[] = DRAFTS.map((d) => ({ ...d, source: "code" as const, review: R }));
+export const EXERCISE_LIBRARY: readonly Exercise[] = [...DRAFTS, ...MORE_EXERCISES].map((d) => ({ ...d, source: "code" as const, review: R }));
 
 // --- Lookups ---------------------------------------------------------------------
 
@@ -1001,6 +1113,8 @@ export function libraryProblems(library: readonly Exercise[]): string[] {
     e.steps.forEach((s, i) => problems.push(...patientTextProblems(`${where}.steps[${i}]`, s, EXERCISE_STEP_MAX_CHARS, 1)));
     problems.push(...patientTextProblems(`${where}.safety`, e.safety, EXERCISE_SAFETY_MAX_CHARS, 2));
     for (const f of e.contraindications) if (!CONTRA_FLAGS.includes(f)) problems.push(`${where}: unknown contraindication ${f}`);
+    if (e.sternalTubeSafe && !e.contraindications.includes("sternal_precautions")) problems.push(`${where}: tube-safe without sternal precautions`);
+    if (e.goal !== undefined && !(e.goal in EXERCISE_GOALS)) problems.push(`${where}: unknown goal`);
     const shape = doseShapeProblem(e.doseKind, e.defaultDose);
     if (shape) problems.push(`${where}: default dose -- ${shape}`);
     if (e.defaultDose.note !== null) problems.push(`${where}: a default dose carries no note`);

@@ -35,6 +35,8 @@ export async function startRun(input: {
   patientId: string;
   appointmentId?: string | null;
   protocolKey?: string;
+  /** Today's tests, in order (checkPlan.ts). */
+  tests?: string[];
 }): Promise<ApiResult<StartResponse> | { ok: false; conflict: StartConflict; failure: CockpitFailure }> {
   try {
     const res = await fetch("/api/therapist/assessment-runs/start", {

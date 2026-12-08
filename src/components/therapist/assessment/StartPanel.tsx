@@ -11,6 +11,8 @@ import ShareScreenStep from "@/components/therapist/assessment/ShareScreenStep";
 import type { Briefing } from "@/lib/cockpitBriefing";
 import { readinessLine, type Readiness } from "@/lib/sessionPrep";
 import { formatClinicTime } from "@/lib/formatDateTime";
+import TodaysTests from "@/components/therapist/assessment/TodaysTests";
+import type { CheckChoices } from "@/lib/checkPlan";
 
 /**
  * Before a run exists (T6): who, which assessment (chosen for the
@@ -30,6 +32,7 @@ export default function StartPanel({
   chartHref,
   briefing,
   readiness = { status: "no_session" },
+  testChoices = null,
 }: {
   patientId: string;
   patientName: string;
@@ -41,12 +44,20 @@ export default function StartPanel({
   briefing: Briefing;
   /** Whether the patient ticked the get-ready list before the call (P1). */
   readiness?: Readiness;
+  /** Today's tests per protocol key (checkPlan.ts), or null when the
+   *  intake's safety flags or the clinic's switches could not be read: the
+   *  check then runs its usual tests. */
+  testChoices?: Record<string, CheckChoices> | null;
 }) {
   const router = useRouter();
   const [protocolKey, setProtocolKey] = useState(protocols[0]?.key ?? "");
   // The protocol is chosen for the patient's condition; Change opens the others (T6).
   const [picking, setPicking] = useState(false);
   const chosen = protocols.find((p) => p.key === protocolKey) ?? protocols[0];
+  // Each assessment keeps its own ticks while the physiotherapist compares them.
+  const [testsByProtocol, setTestsByProtocol] = useState<Record<string, string[]>>({});
+  const choices = chosen && testChoices ? testChoices[chosen.key] ?? null : null;
+  const tests = chosen && choices ? testsByProtocol[chosen.key] ?? choices.initial : null;
   const readyLine = readinessLine(readiness, patientName.split(" ")[0] || "The patient", formatClinicTime);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<CockpitFailure | null>(null);
@@ -57,7 +68,7 @@ export default function StartPanel({
     if (busy) return;
     setBusy(true);
     setFailure(null);
-    const result = await startRun({ patientId, appointmentId, protocolKey: protocolKey || undefined });
+    const result = await startRun({ patientId, appointmentId, protocolKey: protocolKey || undefined, ...(tests ? { tests } : {}) });
     if (result.ok || ("conflict" in result && result.conflict.yours)) {
       // Started, or already yours and open: either way the page now holds the run.
       router.refresh();
@@ -120,6 +131,15 @@ export default function StartPanel({
         </p>
       )}
       <BeforeYouStart briefing={briefing} compact />
+      {chosen && choices && tests ? (
+        <TodaysTests choices={choices} chosen={tests} onChange={(next) => setTestsByProtocol((m) => ({ ...m, [chosen.key]: next }))} />
+      ) : (
+        testChoices === null && (
+          <p data-testid="tests-unavailable" className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-[15px] text-slate-800">
+            We couldn{"'"}t load today{"'"}s test list, so the check runs its usual tests.
+          </p>
+        )
+      )}
       {protocols.length > 1 && picking && (
         <fieldset>
           <legend className="text-sm font-semibold text-slate-900">Which assessment?</legend>

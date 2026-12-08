@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import PlanBuilder from "@/components/therapist/assessment/teach/PlanBuilder";
+import type { SternalRule } from "@/lib/checkSettings";
+import type { CheckSuggestion } from "@/lib/findingRules";
 import TeachingLoop from "@/components/therapist/assessment/teach/TeachingLoop";
 import { postPublish } from "@/components/therapist/assessment/api";
 import type { CockpitFailure } from "@/lib/cockpit";
@@ -27,6 +29,9 @@ export default function TeachTool({
   step,
   profileKind,
   contraFlags,
+  sternalRule = "strict",
+  exercisesOff = [],
+  fromCheck = [],
   loadStatus,
   plan,
   marks,
@@ -44,6 +49,11 @@ export default function TeachTool({
   step: ProtocolStep;
   profileKind: ProfileKind;
   contraFlags: ContraFlag[];
+  /** The clinic's sternal rule and switched-off exercises (Settings). */
+  sternalRule?: SternalRule;
+  exercisesOff?: string[];
+  /** Exercises today's check points to, with the reason (findingRules). */
+  fromCheck?: CheckSuggestion[];
   loadStatus: "ok" | "not_migrated" | "unreadable";
   plan: TeachPlan | null;
   marks: TeachingEvent[];
@@ -121,6 +131,9 @@ export default function TeachTool({
           kind={profileKind}
           suggested={suggestedArea(profileKind, { protocolKey: protocol.key, painRegion })}
           contraFlags={contraFlags}
+          sternalRule={sternalRule}
+          exercisesOff={exercisesOff}
+          fromCheck={fromCheck}
           helperTicked={helperTicked}
           initial={plan ? plan.items.map((i) => ({ exerciseKey: i.exerciseKey, dose: { ...i.dose } })) : []}
           publishing={publishing}

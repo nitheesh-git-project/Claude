@@ -321,6 +321,21 @@ export const SETTING_MESSAGES: Record<string, SettingMessage> = {
         ? "The six-minute walk's predicted distance now uses the equation you chose."
         : "No six-minute walk equation is chosen, so no percentage of predicted is shown.",
   },
+  check_tests_off: {
+    kind: "text",
+    describe: () => "The tests the guided check offers are updated.",
+  },
+  exercises_off: {
+    kind: "text",
+    describe: () => "The home exercises therapists can give are updated.",
+  },
+  sternal_precautions_rule: {
+    kind: "text",
+    describe: (v) =>
+      v === "tube"
+        ? "After open-heart surgery, arm exercises kept in the tube are now allowed."
+        : "After open-heart surgery, arm exercises now stay ruled out until the surgeon's date.",
+  },
   risk_signals_enabled: {
     kind: "boolean",
     on: "Risk checks are on. Findings appear on Today → Risk.",

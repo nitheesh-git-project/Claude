@@ -24,6 +24,13 @@ const TOOL_HINT: Partial<Record<ProtocolStep["tool"], string>> = {
   counter_60s: "Count every full stand. Stop the patient at once if they feel unwell.",
   timed_trials: "Start each trial when you say Go: the patient's clock starts with it and stops when you stop.",
   balance_holds: "Hold each position for ten seconds. The patient's ten-second clock starts with each hold. Stay ready to help.",
+  distance: "Read the distance off the tape on the screen. An estimate is fine: say so in the note.",
+  response: "Ask after the movements: better, the same, or worse than before.",
+  sign: "Tick Yes only if you saw it. Ask the patient to repeat it once if unsure.",
+  level: "Tap the level that matches what you saw.",
+  hold_timer: "Start the clock on Go and stop it when the position breaks.",
+  count: "Count every full movement out loud with the patient.",
+  task_timer: "Start the clock on Go and stop it when the task is done.",
 };
 
 /**
