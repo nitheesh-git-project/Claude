@@ -168,7 +168,7 @@ export async function loadLiveDisplay(client: AnyClient, patientId: string): Pro
     const serverNow = new Date().toISOString();
     if (error) return MISSING_TABLE.has(error.code ?? "") ? { status: "ok", display: null, serverNow } : { status: "unreadable" };
     if (!data) return { status: "ok", display: null, serverNow };
-    const view = parseLiveDisplayRow(data, displayProtocol);
+    const view = parseLiveDisplayRow(data, displayProtocol, "counter");
     if (!view) return { status: "unreadable" };
     return { status: "ok", display: view, serverNow };
   } catch {

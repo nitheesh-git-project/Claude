@@ -1,3 +1,4 @@
+import { composeProtocol, displayProtocol } from "@/lib/checkPlan";
 import { describe, expect, it } from "vitest";
 import { preExerciseCheck, resolveOxygenStopLimit } from "./cardioSafety";
 import { protocolStep, sessionProtocol, SESSION_PROTOCOLS, SESSION_PROTOCOLS_VERSION } from "./sessionProtocols";
@@ -436,6 +437,21 @@ describe("the live display", () => {
     expect(clockReading(view!.clock!, Date.parse("2026-10-26T09:00:11.500Z"))).toBe(19);
     expect(clockReading(view!.clock!, Date.parse("2026-10-26T09:01:00.000Z"))).toBe(0);
     expect(parseLiveDisplayRow({ run_id: "run-1", protocol_key: "ortho_knee", current_step_id: "chair_stand", phase: "go", display: { line: "9 stands" }, updated_at: "x" }, () => knee)).toBeNull();
+  });
+  it("lets a reader that cannot see the run check the counter's shape only, and still the step's words", () => {
+    // A run started with today's tests has its own step order; the patient's
+    // screen parses with every offered test (displayProtocol).
+    const run = composeProtocol(knee, ["knee_bend", "step_down_control"]);
+    const step = protocolStep(run, "step_down_control")!;
+    const b = buildLiveDisplay({ protocol: run, step, phase: "ready", startClock: false });
+    if (!b.ok) throw new Error("build");
+    const all = displayProtocol("ortho_knee")!;
+    expect(validateLiveDisplay(all, "step_down_control", b.write.display).ok).toBe(false);
+    expect(validateLiveDisplay(all, "step_down_control", b.write.display, "counter").ok).toBe(true);
+    for (const progress of ["Step 9 of 8", "Step 0 of 8", "Step 1 of 9 stands", 3]) {
+      expect(validateLiveDisplay(all, "step_down_control", { ...b.write.display, progress }, "counter").ok).toBe(false);
+    }
+    expect(validateLiveDisplay(all, "step_down_control", { ...b.write.display, line: "Your knee went in" }, "counter").ok).toBe(false);
   });
 });
 

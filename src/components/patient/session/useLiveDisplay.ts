@@ -96,7 +96,7 @@ export function useLiveDisplay(patientId: string, initial: LiveDisplayInitial) {
               apply(null, null);
               return;
             }
-            const parsed = parseLiveDisplayRow(payload.new, displayProtocol);
+            const parsed = parseLiveDisplayRow(payload.new, displayProtocol, "counter");
             if (parsed) apply(parsed, null);
             else void refetch();
           }

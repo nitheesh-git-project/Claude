@@ -824,17 +824,32 @@ const DISPLAY_KEYS = new Set(["progress", "title", "line", "sub", "picture", "cl
  * phase line, the ended screen, the step counter, a clock label). Anything
  * else -- a number that is not the counter, a result, a note -- is refused.
  */
+/** A step counter as the display stores it ("Step 3 of 9"), read for its
+ *  shape only: 1 <= N <= M, both small. */
+const COUNTER_RE = /^Step ([1-9][0-9]?) of ([1-9][0-9]?)$/;
+
+/**
+ * `progress` "exact" (the default) checks the counter against this protocol's
+ * own step order - the writer's check, made with the run's composed steps.
+ * "counter" checks only its shape: a reader that cannot see the run (the
+ * patient's screen) parses with every offered test (displayProtocol), whose
+ * step order is not the run's ("Check, find, treat"). The words are still
+ * checked against the step either way.
+ */
 export function validateLiveDisplay(
   protocol: SessionProtocol,
   stepId: string,
-  raw: unknown
+  raw: unknown,
+  progress: "exact" | "counter" = "exact"
 ): { ok: true; display: LiveDisplayText } | { ok: false; error: string } {
   const step = protocolStep(protocol, stepId);
   if (!step) return { ok: false, error: "Unknown step." };
   if (!isObject(raw)) return { ok: false, error: "No display." };
   const extra = Object.keys(raw).filter((k) => !DISPLAY_KEYS.has(k));
   if (extra.length) return { ok: false, error: `Not patient-safe: ${extra.join(", ")}.` };
-  if (raw.progress !== progressText(protocol, step)) return { ok: false, error: "The step counter does not match the step." };
+  if (progress === "exact" ? raw.progress !== progressText(protocol, step) : !counterShapeOk(raw.progress)) {
+    return { ok: false, error: "The step counter does not match the step." };
+  }
   // The Home exercises step may carry one exercise's demo; its title is then
   // that exercise's name, and the patient's-turn lines are allowed too.
   let demo: LiveExerciseDemo | undefined;
@@ -867,7 +882,7 @@ export function validateLiveDisplay(
     return { ok: false, error: "Unknown clock label." };
   }
   if (demo && raw.clockLabel !== undefined) return { ok: false, error: "An exercise demo has no clock." };
-  const display: LiveDisplayText = { progress: raw.progress, title: raw.title, line: raw.line, picture: raw.picture as PatientPicture };
+  const display: LiveDisplayText = { progress: raw.progress as string, title: raw.title, line: raw.line, picture: raw.picture as PatientPicture };
   if (typeof raw.sub === "string") display.sub = raw.sub;
   if (typeof raw.clockLabel === "string") display.clockLabel = raw.clockLabel as ClockLabel;
   if (demo) display.exercise = demo;
@@ -886,7 +901,16 @@ export type LiveDisplayView = {
   updatedAt: string;
 };
 
-export function parseLiveDisplayRow(raw: unknown, protocolFor: (protocolKey: string) => SessionProtocol | null): LiveDisplayView | null {
+function counterShapeOk(raw: unknown): boolean {
+  const m = typeof raw === "string" ? COUNTER_RE.exec(raw) : null;
+  return !!m && Number(m[1]) <= Number(m[2]);
+}
+
+export function parseLiveDisplayRow(
+  raw: unknown,
+  protocolFor: (protocolKey: string) => SessionProtocol | null,
+  progress: "exact" | "counter" = "exact"
+): LiveDisplayView | null {
   if (!isObject(raw)) return null;
   const runId = str(raw.run_id);
   const stepId = str(raw.current_step_id);
@@ -896,7 +920,7 @@ export function parseLiveDisplayRow(raw: unknown, protocolFor: (protocolKey: str
   const protocolKey = str(raw.protocol_key);
   const protocol = protocolKey ? protocolFor(protocolKey) : null;
   if (!protocol) return null;
-  const checked = validateLiveDisplay(protocol, stepId, raw.display);
+  const checked = validateLiveDisplay(protocol, stepId, raw.display, progress);
   if (!checked.ok) return null;
   const startedAt = str(raw.clock_started_at);
   let clock: LiveDisplayView["clock"] = null;
