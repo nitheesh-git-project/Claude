@@ -164,8 +164,14 @@ test("PST-003: a patient picks a time in the scheduler and it books", async ({ p
 
   // The scheduler opens with suggested times already filling every slot it
   // can; clear them so a time can be picked by hand, as a patient would.
+  // Each removal waits for the list to shrink before counting again: read
+  // straight after a click, the count can still include the row that click
+  // removed, and the next click then waits on a button that is gone.
   const remove = dialog.getByRole("button", { name: "Remove" });
-  while ((await remove.count()) > 0) await remove.first().click();
+  for (let left = await remove.count(); left > 0; left--) {
+    await remove.first().click();
+    await expect(remove).toHaveCount(left - 1);
+  }
 
   // Pick a day five days out and its first time. Day buttons are labelled
   // with the long date ("Sunday, 11 October 2026").

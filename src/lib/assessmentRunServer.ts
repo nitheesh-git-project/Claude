@@ -35,6 +35,7 @@ import type { ContraFlag } from "@/lib/exerciseLibrary";
 import { parseAreaPain, type AreaPainEntry } from "@/lib/conditionIntake";
 import { formatClinicDate } from "@/lib/formatDateTime";
 import { formatSlotTime } from "@/lib/formatSlotTime";
+import type { LiveCheckSession } from "@/lib/liveCheckBanner";
 import { isNoteEditable, noteEditHoursLeft, type SessionNoteRow } from "@/lib/sessionNotes";
 import { SESSION_SUMMARY_SELECT, summaryForDialog, type SessionSummaryRow, type SummaryForDialog } from "@/lib/sessionSummary";
 import { isProfileActiveAndApproved, profileCheckUnavailable } from "@/lib/supabase/requireActiveProfile";
@@ -171,6 +172,38 @@ export async function loadLiveDisplay(client: AnyClient, patientId: string): Pro
     const view = parseLiveDisplayRow(data, displayProtocol, "counter");
     if (!view) return { status: "unreadable" };
     return { status: "ok", display: view, serverNow };
+  } catch {
+    return { status: "unreadable" };
+  }
+}
+
+/**
+ * The booked session a guided check belongs to, for the live check banner's
+ * end time (liveCheckBanner.ts): the run's appointment, read with the admin
+ * client but only for this patient's own run. `none` for a run started
+ * outside a session; `unreadable` when it could not be read -- the banner
+ * then stays up until End rather than guessing an end time.
+ */
+export async function loadLiveCheckSession(
+  admin: AnyClient,
+  runId: string,
+  patientId: string
+): Promise<{ status: "ok"; session: LiveCheckSession | null } | { status: "unreadable" }> {
+  try {
+    const run = await admin.from("assessment_runs").select("appointment_id").eq("id", runId).eq("patient_id", patientId).maybeSingle();
+    if (run.error) return { status: "unreadable" };
+    const appointmentId = (run.data as { appointment_id?: unknown } | null)?.appointment_id;
+    if (typeof appointmentId !== "string") return { status: "ok", session: null };
+    const appt = await admin
+      .from("appointments")
+      .select("slot_time, duration_minutes")
+      .eq("id", appointmentId)
+      .eq("patient_id", patientId)
+      .maybeSingle();
+    if (appt.error) return { status: "unreadable" };
+    const row = appt.data as { slot_time?: unknown; duration_minutes?: unknown } | null;
+    if (!row || typeof row.slot_time !== "string" || typeof row.duration_minutes !== "number") return { status: "ok", session: null };
+    return { status: "ok", session: { slotTime: row.slot_time, durationMinutes: row.duration_minutes } };
   } catch {
     return { status: "unreadable" };
   }

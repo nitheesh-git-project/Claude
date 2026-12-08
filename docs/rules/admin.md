@@ -932,7 +932,9 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   Completed cutoff - minutes after slot time at which every "Tap to Join"
   control reads "Session Completed" instead, admin's own included, since a
   session an hour past its start reads the same way on every screen it
-  appears on - idle timeout,
+  appears on - the live check banner's minutes after a session's end time
+  (`live_check_banner_after_minutes`, 0-60, default 10, on the same Booking
+  screen; `liveCheckBanner.ts`, see `dashboards.md`) - idle timeout,
   booking languages, whether the booking steps offer Hindi (to visitors in
   India only, `booking_hindi_enabled`), the online booking lead time and cancellation refund
   window, the package-wide settings - default

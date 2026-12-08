@@ -1903,6 +1903,23 @@
       "integration": "local",
       "destructive": true
     },
+    "live-check-banner.spec.ts": {
+      "runner": "therapist",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/dashboards.md",
+        "docs/rules/admin.md"
+      ],
+      "integration": "local",
+      "destructive": true
+    },
     "exercise-teaching.spec.ts": {
       "runner": "therapist",
       "levels": [
@@ -5357,6 +5374,36 @@
       "limitation": "The run part writes append-only run events, so it runs only with E2E_ALLOW_APPEND_ONLY_WRITES=1 or on the disposable local stack. Switching a test or an exercise off and the sternal rule are not toggled here (a shared setting other specs read): the composition, the switches, the sternal rule and the finding rules are pure modules unit-tested in src/lib/checkPlan.test.ts, findingRules.test.ts, exercisePlan.test.ts and exerciseLibrary.test.ts; the plan builder's From today's check list is driven by those rules.",
       "rules": [
         "docs/rules/clinical.md",
+        "docs/rules/admin.md"
+      ]
+    },
+    {
+      "id": "patient.live-check-banner",
+      "runner": "therapist",
+      "title": "The live check banner: while a guided check is live every patient page shows one banner with the step, it stays on scroll and opens the check, End takes it away, a check open well past its session's end time shows none, the second-device help sits on the check itself, and Settings -> Clinic -> Booking shows the minutes with update-setting refusing a value outside 0-60",
+      "required": true,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "live-check-banner.spec.ts",
+          "tests": [
+            "LCB-001",
+            "LCB-002",
+            "LCB-003"
+          ],
+          "level": "browser"
+        },
+        {
+          "spec": "assessment-cockpit.spec.ts",
+          "tests": [
+            "AC-005b"
+          ],
+          "level": "browser"
+        }
+      ],
+      "limitation": "The run part writes append-only run events, so it runs only with E2E_ALLOW_APPEND_ONLY_WRITES=1 or on the disposable local stack. The banner hiding itself at the end time on a page left open, and the setting's 0-60 bounds and default, are in the pure module src/lib/liveCheckBanner.ts, unit-tested in liveCheckBanner.test.ts; the setting is not changed here (a shared setting other specs read).",
+      "rules": [
+        "docs/rules/dashboards.md",
         "docs/rules/admin.md"
       ]
     },

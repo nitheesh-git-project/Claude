@@ -1,5 +1,6 @@
 "use client";
 
+import { LIVE_CHECK_BANNER_AFTER_MAX, LIVE_CHECK_BANNER_AFTER_MIN } from "@/lib/liveCheckBanner";
 import CheckoutAccessSection, { NumberSetting } from "@/components/admin/CheckoutAccessSection";
 import { DEFAULT_UNASSIGNED_RESCUE_HOURS } from "@/lib/sessionPatientActions";
 import { useOptimistic, useState, useTransition } from "react";
@@ -81,6 +82,10 @@ export default function AdminFeatureControlTab({
   const [isFarewellPending, startFarewellTransition] = useTransition();
   const [farewellError, setFarewellError] = useState<string | null>(null);
   const [farewellSaved, setFarewellSaved] = useState(false);
+  const [liveBannerInput, setLiveBannerInput] = useState(String(settings.liveCheckBannerAfterMinutes));
+  const [isLiveBannerPending, startLiveBannerTransition] = useTransition();
+  const [liveBannerError, setLiveBannerError] = useState<string | null>(null);
+  const [liveBannerSaved, setLiveBannerSaved] = useState(false);
   const [completedAfterInput, setCompletedAfterInput] = useState(
     String(settings.sessionCompletedAfterMinutes)
   );
@@ -216,6 +221,26 @@ export default function AdminFeatureControlTab({
         setJoinWindowAfterError(
           e instanceof Error ? e.message : "Could not save. Please try again."
         );
+      }
+    });
+  }
+
+  function handleSaveLiveBanner() {
+    // 0-60 whole minutes; the route enforces the same bounds.
+    const minutes = Math.max(
+      LIVE_CHECK_BANNER_AFTER_MIN,
+      Math.min(LIVE_CHECK_BANNER_AFTER_MAX, Math.floor(Number(liveBannerInput) || 0))
+    );
+    setLiveBannerError(null);
+    setLiveBannerSaved(false);
+    startLiveBannerTransition(async () => {
+      try {
+        await saveSetting("live_check_banner_after_minutes", minutes);
+        setLiveBannerInput(String(minutes));
+        setLiveBannerSaved(true);
+        router.refresh();
+      } catch (e) {
+        setLiveBannerError(e instanceof Error ? e.message : "Could not save. Please try again.");
       }
     });
   }
@@ -605,6 +630,40 @@ export default function AdminFeatureControlTab({
         {joinWindowAfterError && (
           <p className="text-[11px] text-red-600 mt-2">{joinWindowAfterError}</p>
         )}
+      </div>
+
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6" data-testid="live-check-banner-setting">
+        <h3 className="font-bold text-sm text-slate-800">Live Check Banner</h3>
+        <p className="text-xs text-slate-500 mt-1 max-w-md">
+          While a therapist has a guided check open, the patient sees a banner at the top of
+          every page. It goes the moment the check ends, or this long after the session&apos;s
+          end time - whichever comes first. 0 hides it at the end time.
+        </p>
+        <div className="flex flex-wrap items-center gap-2 mt-3">
+          <input
+            type="number"
+            min={LIVE_CHECK_BANNER_AFTER_MIN}
+            max={LIVE_CHECK_BANNER_AFTER_MAX}
+            step={1}
+            aria-label="Minutes after the session ends that the live check banner goes"
+            value={liveBannerInput}
+            onChange={(e) => {
+              setLiveBannerInput(e.target.value);
+              setLiveBannerSaved(false);
+            }}
+            className="w-24 text-xs px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-600"
+          />
+          <span className="text-xs text-slate-500">minutes after the session ends</span>
+          <button
+            onClick={handleSaveLiveBanner}
+            disabled={isLiveBannerPending}
+            className="bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-xs font-semibold px-4 py-2 rounded-lg transition"
+          >
+            {isLiveBannerPending ? "Saving..." : "Save"}
+          </button>
+          {liveBannerSaved && <span className="text-[11px] text-teal-700 font-semibold">Saved.</span>}
+        </div>
+        {liveBannerError && <p className="text-[11px] text-red-600 mt-2">{liveBannerError}</p>}
       </div>
 
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">

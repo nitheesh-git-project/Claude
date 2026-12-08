@@ -127,14 +127,11 @@ export const WAITING_TEXT = {
   keepCallOpen: "Keep your video call open.",
 } as const;
 
-/** The patient's bar on every dashboard screen while a guided check is live
- *  (GuidedCheckBar, P3): one line and Open. Written for the patient who has
- *  one device: the bar must never read as a task they cannot do, so the
- *  second-screen help sits behind "Use a bigger screen". */
+/** The second-screen help under the live check on a phone
+ *  (BiggerScreenHelp). Written for the patient who has one device: it must
+ *  never read as a task they cannot do, so it stays folded behind "Use a
+ *  bigger screen". The banner that brings them here is liveCheckBanner.ts. */
 export const SECOND_SCREEN_HELP = {
-  title: "Your physiotherapist has started your check",
-  /** One device is the normal case (D1): the call is all they need. */
-  stay: "Stay on your video call - your physiotherapist will talk you through it.",
   bigger: "Use a bigger screen",
   twoDevices:
     "Open this on a laptop, tablet or TV and keep your video call on your phone. Only one device? That's fine \u2014 your physiotherapist will talk you through it.",
