@@ -568,8 +568,12 @@ export const OUTCOME_MEASURES: readonly OutcomeMeasure[] = [
     better: "higher",
     // About 8-10. To be verified by a senior physiotherapist against its source.
     mcid: { value: 10, range: [8, 10] },
-    licence: "free",
-    enabledByDefault: true,
+    // Free once, licensed now: since May 2023 KOOS, KOOS-12 and HOOS-12 are
+    // administered by Mapi Research Trust (ePROVIDE), with fees for
+    // healthcare organisations (koos.nu user guides, 2025). Off until the
+    // clinic confirms it holds the licence.
+    licence: "licensed",
+    enabledByDefault: false,
     videoUse: "yes",
     profileKinds: ["ortho"],
     source: "outcome_measurements",

@@ -629,8 +629,8 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
      condition types in phase 6a, each resolving to its own kind. On a
      Parkinson's measurement ON/OFF and the last dose time are required.
   4. **A licensed scale exists and is switched off.** Barthel, Oswestry, NDI,
-     QuickDASH, GMFM, AIMS, Peabody, CAT, both Borg scales, MDS-UPDRS III
-     (and NFOG-Q until checked) are `licence: "licensed"`,
+     QuickDASH, KOOS-12, GMFM, AIMS, Peabody, CAT, both Borg scales,
+     MDS-UPDRS III (and NFOG-Q until checked) are `licence: "licensed"`,
      `enabledByDefault: false`; the module throws at load if one is on, and
      `validateMeasurement()` refuses one the clinic has not enabled - the
      admin's `enabled_licensed_measures` switch (`admin.md`), read failing
@@ -895,7 +895,8 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
     reading and the last reading of the same line beside the entry; typing a
     knee-straightening reading shows the extension lag against its partner
     line), limb symmetry from three trials a side, the LEFS score sheet, and
-    KOOS-12 (free). Licensed scales are listed and unselectable while off.
+    KOOS-12 (licensed and off by default since it moved to a paid licence).
+    Licensed scales are listed and unselectable while off.
     The spine's modified Schober (centimetres) is **not** in the registry yet.
   - **An angle taken from an image is an estimate, and the image is never
     kept.** Goniometry's "Measure from an image" (`AngleTool.tsx`, maths in
@@ -1445,7 +1446,7 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
      "how bad is the pain in your knee", then twenty leg questions). The
      start panel lists the patient's own first; Change offers the rest. Each
      area asks only what belongs to it: the leg questionnaire (LEFS) only for
-     knee, hip and ankle; the licensed area scales (NDI, Oswestry, QuickDASH)
+     knee, hip and ankle; the licensed area scales (NDI, Oswestry, QuickDASH, KOOS-12)
      cannot sit in a protocol, so neck, back and arm have no questionnaire
      step and are recorded from the Health Profile when switched on. The pain
      step names the area and opens on its region (`protocolFallbackRegion`);

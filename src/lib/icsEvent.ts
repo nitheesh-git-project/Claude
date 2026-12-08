@@ -1,8 +1,7 @@
 // A one-event calendar file (RFC 5545), for "Add to calendar".
 //
-// The booking confirmation offers this so a requested session lands in the
-// patient's own calendar the moment they book. It is built in the browser and
-// handed over as a data URL, so there is no route and nothing stored.
+// Served by /api/calendar/session, which answers it inline so Apple's
+// Calendar opens it (calendarLinks.ts); nothing is stored.
 //
 // Dependency-free. The text rules that matter and are easy to get wrong:
 //   - times are written in UTC (`...Z`), so the file means the same instant in
@@ -87,7 +86,3 @@ export function buildIcs(input: IcsEventInput): string | null {
   return lines.map(icsFold).join("\r\n") + "\r\n";
 }
 
-/** The href for a download link: `<a href=... download="session.ics">`. */
-export function icsDataUrl(ics: string): string {
-  return `data:text/calendar;charset=utf-8,${encodeURIComponent(ics)}`;
-}

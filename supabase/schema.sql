@@ -22341,3 +22341,12 @@ alter table profiles add column if not exists partner_statement_month text
 alter table policy_acceptances drop constraint if exists policy_acceptances_context_check;
 alter table policy_acceptances add constraint policy_acceptances_context_check
   check (context in ('signup', 'reaccept', 'booking', 'booking_on_file'));
+
+-- ---------------------------------------------------------------------------
+-- Hindi in the booking wizard is an admin switch, and only ever offered to a
+-- visitor in India (owner's decision, Dec 2026). On by default, so turning
+-- the column on changes nothing for a visitor in India; the wizard reads it
+-- in its own query and treats an unreadable answer as off (English only),
+-- see src/lib/bookingCopy.ts hindiOffered.
+-- ---------------------------------------------------------------------------
+alter table site_settings add column if not exists booking_hindi_enabled boolean not null default true;

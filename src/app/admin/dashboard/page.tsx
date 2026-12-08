@@ -273,6 +273,7 @@ import { readRefundHealth } from "@/lib/refundHealthServer";
 import { readStorageReconciliation } from "@/lib/storageReconciliation";
 import { countAwaitingFirstBooking } from "@/lib/unscheduledPurchases";
 import { readUnassignedRescueHours } from "@/lib/rescueHoursServer";
+import { readBookingHindiEnabled } from "@/lib/bookingHindiServer";
 import { readForgivenPaise } from "@/lib/payLaterForgivenServer";
 import { referralIsAssignable, referralNotAssignableMessage } from "@/lib/referralAssignable";
 import {
@@ -347,6 +348,7 @@ export default async function AdminDashboardPage({
   const admin = createAdminClient();
   // Isolated (rescueHoursServer): a database without the column keeps 4.
   const unassignedRescueHoursRead = readUnassignedRescueHours(admin);
+  const bookingHindiEnabledRead = readBookingHindiEnabled(admin);
   // People deleted with their records kept, for the "Deleted user" tag on the
   // People lists. Started now, awaited where the lists are built.
   const accountDeletionsRead = readAccountDeletions(admin);
@@ -4435,12 +4437,14 @@ export default async function AdminDashboardPage({
   // groups are their own screens now (Offers & Discounts, Programmes & Home
   // Visits) and each one says what it is in the header.
   const unassignedRescueHours = await unassignedRescueHoursRead;
+  const bookingHindiEnabled = await bookingHindiEnabledRead;
   const settingsBookingTab = (
     <AdminFeatureControlTab
       settings={adminSettings}
       adminEmail={adminProfile?.email ?? user.email ?? ""}
       view="booking"
       unassignedRescueHours={unassignedRescueHours}
+      bookingHindiEnabled={bookingHindiEnabled}
     />
   );
 

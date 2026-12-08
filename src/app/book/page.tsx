@@ -39,6 +39,7 @@ export default async function BookPage() {
     { data: triesRow },
     { data: joinRow },
     defaultServiceRead,
+    { data: hindiRow },
   ] = await Promise.all([
     // `description` and `points` are what the service picker's cards and
     // detail view read. They have existed on this table since it was
@@ -113,6 +114,11 @@ export default async function BookPage() {
     // fails alone, and the wizard falls back to the general consultation
     // rather than the page losing its categories.
     supabase.from("treatment_categories").select("id").eq("active", true).eq("is_default", true).limit(1),
+
+    // Whether the wizard offers Hindi (to visitors in India only). The
+    // newest column on site_settings, so its own query; unreadable reads as
+    // off, which leaves the wizard in English -- never a broken page.
+    supabase.from("site_settings").select("booking_hindi_enabled").maybeSingle(),
   ]);
   // Whether the confirmation may promise a calendar invite (QA F-13, the
   // owner's rule): only when Google is configured and Meet links are on.
@@ -160,6 +166,7 @@ export default async function BookPage() {
             defaultServiceId={defaultServiceId}
             bookingLanguages={parseBookingLanguages(settingsRow?.booking_languages)}
             promoCodesEnabled={promoRow?.promo_codes_enabled === true}
+            hindiEnabled={hindiRow?.booking_hindi_enabled === true}
             cancellationRefundHours={
               typeof cancelRow?.online_cancellation_refund_hours === "number"
                 ? cancelRow.online_cancellation_refund_hours

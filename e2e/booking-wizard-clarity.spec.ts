@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, request } from "@playwright/test";
 import {
   adminClient,
   BASE,
@@ -145,6 +145,66 @@ test.describe("the wizard in Hindi", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Book a video physiotherapy session" })).toBeVisible();
     await expect(page.getByRole("button", { name: /Continue to your details/ })).toBeVisible();
   });
+
+  test("BWC-008 Add to calendar opens a calendar: an inline event, never a download", async () => {
+    const start = new Date(Date.now() + 48 * 3_600_000);
+    start.setUTCMinutes(0, 0, 0);
+    const res = await fetch(
+      `${BASE}/api/calendar/session?start=${encodeURIComponent(start.toISOString())}&minutes=60&uid=e2e-cal@moverestore&confirm=24&join=15`
+    );
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("text/calendar");
+    expect(res.headers.get("content-disposition")).toMatch(/^inline/);
+    const body = await res.text();
+    expect(body).toContain("BEGIN:VEVENT");
+    expect(body).toContain("SUMMARY:Physiotherapy video session (time requested)");
+    // Only numbers are read: the words are the server's own.
+    const bad = await fetch(`${BASE}/api/calendar/session?start=nope&minutes=60`);
+    expect(bad.status).toBe(400);
+  });
+
+  test("BWC-007 Hindi is offered only in India, and only while the admin switch is on", async ({ page, context }) => {
+    test.setTimeout(150_000);
+    const adminCtx = await request.newContext({
+      baseURL: BASE,
+      extraHTTPHeaders: { Cookie: await cookieHeaderFor(QA_EMAILS.admin) },
+    });
+    const save = (value: unknown) =>
+      adminCtx.post("/api/admin/update-setting", { data: { key: "booking_hindi_enabled", value } });
+    const englishHeading = page.getByRole("heading", { level: 1, name: "Book a video physiotherapy session" });
+    try {
+      // A non-boolean is refused; the switch is an on/off.
+      expect((await save("yes")).status()).toBe(400);
+      expect((await save(true)).ok()).toBe(true);
+
+      // A visitor abroad never sees the switch, and a Hindi choice this
+      // device remembered from India reads English there.
+      await context.addCookies([{ name: "mr_geo", value: "US", url: BASE }]);
+      await page.addInitScript(() => window.localStorage.setItem("mr.booking.locale", "hi"));
+      await page.goto(`${BASE}/book`);
+      await settleNetwork(page);
+      await expect(englishHeading).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByTestId("booking-locale-switch")).toHaveCount(0);
+
+      // The same device in India gets its Hindi back.
+      await context.clearCookies({ name: "mr_geo" });
+      await context.addCookies([{ name: "mr_geo", value: "IN", url: BASE }]);
+      await page.goto(`${BASE}/book`);
+      await settleNetwork(page);
+      await expect(page.getByRole("heading", { level: 1, name: "वीडियो फ़िज़ियोथेरेपी सेशन बुक करें" })).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByTestId("booking-locale-switch")).toBeVisible();
+
+      // The clinic turns Hindi off: nobody is offered it, not even in India.
+      expect((await save(false)).ok()).toBe(true);
+      await page.goto(`${BASE}/book`);
+      await settleNetwork(page);
+      await expect(englishHeading).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByTestId("booking-locale-switch")).toHaveCount(0);
+    } finally {
+      await save(true);
+      await adminCtx.dispose();
+    }
+  });
 });
 
 test.describe("who the session is for reaches the notes only through the server", () => {
@@ -279,9 +339,15 @@ test.describe("a clash with the patient's own session is caught on Step 1, and e
       // The step's label is on screen, and the footer is not.
       await expect(page.getByText("Step 3 of 3")).toBeInViewport({ timeout: 30_000 });
       await expect(page.getByRole("contentinfo")).not.toBeInViewport();
-      // The email sits inside the summary box at 360px.
+      // The email sits inside the summary box at 360px, on the same row as
+      // its label and right-aligned like every other value there.
       const box = await page.getByText("Email", { exact: true }).locator("xpath=../..").boundingBox();
       expect(box!.x + box!.width).toBeLessThanOrEqual(360);
+      const email = await page.getByTestId("summary-email").boundingBox();
+      const name = await page.getByText("Email", { exact: true }).locator("xpath=../..").locator("span.font-bold").first().boundingBox();
+      expect(Math.abs(email!.x + email!.width - (name!.x + name!.width))).toBeLessThanOrEqual(1);
+      const label = await page.getByTestId("summary-email-row").getByText("Email", { exact: true }).boundingBox();
+      expect(email!.y).toBeLessThan(label!.y + label!.height);
     } finally {
       await context.close();
     }

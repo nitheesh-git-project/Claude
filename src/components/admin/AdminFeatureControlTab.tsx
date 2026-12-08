@@ -8,16 +8,21 @@ import { useRouter } from "@/lib/useRouter";
 import type { AdminSettings } from "@/lib/adminSettings";
 import AccountSecuritySection from "@/components/profile/AccountSecuritySection";
 import BookingLanguagesSection from "@/components/admin/BookingLanguagesSection";
+import BookingHindiToggle from "@/components/admin/BookingHindiToggle";
 
 export default function AdminFeatureControlTab({
   settings,
   adminEmail,
   view,
   unassignedRescueHours = DEFAULT_UNASSIGNED_RESCUE_HOURS,
+  bookingHindiEnabled = null,
 }: {
   settings: AdminSettings;
   /** `unassigned_rescue_hours`, read on its own by the page (rescueHoursServer). */
   unassignedRescueHours?: number;
+  /** `booking_hindi_enabled`, read on its own by the page (bookingHindiServer);
+   *  null when it could not be read. */
+  bookingHindiEnabled?: boolean | null;
   adminEmail: string;
   // Which slice of this component to render. It used to be one "Feature
   // Control" tab holding three unrelated jobs at once: the rules that govern
@@ -466,6 +471,11 @@ export default function AdminFeatureControlTab({
       <BookingLanguagesSection
         languages={settings.bookingLanguages}
         onSave={(languages) => saveSetting("booking_languages", languages)}
+      />
+
+      <BookingHindiToggle
+        enabled={bookingHindiEnabled}
+        onSave={(value) => saveSetting("booking_hindi_enabled", value)}
       />
 
       <CheckoutAccessSection
