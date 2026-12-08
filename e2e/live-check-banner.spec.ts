@@ -106,19 +106,23 @@ test.describe("the banner on the patient's pages", () => {
     const context = await browser.newContext({ viewport: { width: 390, height: 800 } });
     await context.addCookies(await browserCookiesFor(patient.email));
     const page = await context.newPage();
+    // The sessions page can hold a hidden copy of itself while it settles
+    // (patient-upcoming-rule.spec.ts reads its summary the same way), so
+    // every read below is of the copy a person can see.
+    const shown = (id: string) => page.getByTestId(id).filter({ visible: true });
     for (const path of ["/patient/dashboard", "/patient/dashboard/sessions"]) {
       await page.goto(`${BASE}${path}`);
-      const bar = page.getByTestId("guided-check-bar");
-      await expect(bar, path).toBeVisible(SEEN);
+      const bar = shown("guided-check-bar");
+      await expect(bar, path).toHaveCount(1, SEEN);
       await expect(bar).toContainText("Your guided check is live");
-      await expect(page.getByTestId("guided-check-step")).toContainText("Step 1 of");
-      await expect(page.getByTestId("guided-check-link")).toContainText("View");
+      await expect(shown("guided-check-step")).toContainText("Step 1 of");
+      await expect(shown("guided-check-link")).toContainText("View");
     }
     // The end time is there for wider screens; a phone shows the step only.
-    await expect(page.getByTestId("guided-check-ends")).toBeHidden();
+    await expect(shown("guided-check-ends")).toHaveCount(0);
     // Still on screen after scrolling: it sticks under the app header.
     await page.mouse.wheel(0, 2000);
-    await expect(page.getByTestId("guided-check-link")).toBeInViewport();
+    await expect(shown("guided-check-link")).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
 
     // One tap opens the check, which carries no banner of its own.
@@ -136,7 +140,7 @@ test.describe("the banner on the patient's pages", () => {
     // A wider screen adds the session's end time.
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto(`${BASE}/patient/dashboard`);
-    await expect(page.getByTestId("guided-check-ends")).toContainText("Session ends", SEEN);
+    await expect(shown("guided-check-ends")).toContainText("Session ends", SEEN);
 
     // End: gone on the next load.
     await endRun(request, therapistEmail, runId);
