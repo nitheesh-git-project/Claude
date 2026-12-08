@@ -1,4 +1,5 @@
 import type { ProgressApiFailure } from "@/lib/progressErrors";
+import type { SternalRule } from "@/lib/checkSettings";
 import { cockpitFailure, type CockpitFailure } from "@/lib/cockpit";
 import {
   CONTRA_FLAG_TEXT,
@@ -120,8 +121,8 @@ export function withNote(dose: ExerciseDose, text: string): ExerciseDose {
  *  the intake says (the server decides again, from the record). */
 export type Offer = { kind: "open" } | { kind: "ruled_out"; message: string; reason: string; easier: string | null };
 
-export function offerFor(exercise: Exercise, contraFlags: ReadonlySet<ContraFlag>): Offer {
-  const hit = contraindicationsHit(exercise, contraFlags);
+export function offerFor(exercise: Exercise, contraFlags: ReadonlySet<ContraFlag>, sternalRule: SternalRule = "strict"): Offer {
+  const hit = contraindicationsHit(exercise, contraFlags, sternalRule);
   if (hit.length === 0) return { kind: "open" };
   return {
     kind: "ruled_out",
@@ -278,14 +279,14 @@ const REGION_AREA: Record<string, BodyArea> = {
   hip: "hip",
   glutes: "hip",
   lower_back: "back",
-  upper_back: "back",
-  neck: "back",
+  upper_back: "upper_back",
+  neck: "neck",
   abs_core: "back",
   shoulder: "shoulder",
   biceps: "arms",
   triceps: "arms",
-  elbow: "arms",
-  wrist_hand: "arms",
+  elbow: "elbow_hand",
+  wrist_hand: "elbow_hand",
 };
 
 /** What each other kind of patient works on first. */
@@ -307,7 +308,7 @@ const KIND_AREA: Partial<Record<ProfileKind, BodyArea>> = {
  *  therapist ran names the area before anything else does. */
 const PROTOCOL_AREA: Record<string, BodyArea> = {
   ortho_knee: "knee",
-  ortho_neck: "back",
+  ortho_neck: "neck",
   ortho_back: "back",
   ortho_hip: "hip",
   ortho_ankle: "ankle",
@@ -330,8 +331,13 @@ export function suggestedArea(kind: ProfileKind, input: { protocolKey?: string |
  * (never suggested; still listed with the reason). The library order is kept
  * within each group.
  */
-export function orderForPicking(list: readonly Exercise[], area: BodyArea | null, contraFlags: ReadonlySet<ContraFlag>): { exercise: Exercise; suggested: boolean }[] {
-  const rank = (e: Exercise) => (contraindicationsHit(e, contraFlags).length > 0 ? 2 : area && e.bodyArea === area ? 0 : 1);
+export function orderForPicking(
+  list: readonly Exercise[],
+  area: BodyArea | null,
+  contraFlags: ReadonlySet<ContraFlag>,
+  sternalRule: SternalRule = "strict"
+): { exercise: Exercise; suggested: boolean }[] {
+  const rank = (e: Exercise) => (contraindicationsHit(e, contraFlags, sternalRule).length > 0 ? 2 : area && e.bodyArea === area ? 0 : 1);
   return list
     .map((exercise, i) => ({ exercise, i, r: rank(exercise) }))
     .sort((a, b) => a.r - b.r || a.i - b.i)

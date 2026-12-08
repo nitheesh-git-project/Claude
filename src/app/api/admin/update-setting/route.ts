@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isThemeMode } from "@/lib/deviceTheme";
+import { LIVE_CHECK_BANNER_AFTER_MAX, LIVE_CHECK_BANNER_AFTER_MIN, isLiveCheckBannerAfterMinutes } from "@/lib/liveCheckBanner";
 import { PUBLIC_SECTION_TOGGLES } from "@/lib/publicSectionVisibility";
 import { revalidatePath } from "next/cache";
 import { requireAdminScope } from "@/lib/supabase/requireAdmin";
@@ -26,8 +27,13 @@ import { EMAIL_RE, MAX_DEV_REACHOUT_EMAIL_LENGTH } from "@/lib/devReachout";
 import { parseJsonBody } from "@/lib/parseJsonBody";
 import { SOCIAL_LINK_COLUMNS, normaliseSocialUrl, socialLinkForColumn } from "@/lib/socialLinks";
 import { serverError } from "@/lib/apiError";
+import { STERNAL_RULES, normaliseKeyList } from "@/lib/checkSettings";
+import { CHECK_TESTS } from "@/lib/checkLibrary";
+import { EXERCISE_LIBRARY } from "@/lib/exerciseLibrary";
 
 const PUBLIC_SECTION_COLUMN_SET: ReadonlySet<string> = new Set(PUBLIC_SECTION_TOGGLES.map((t) => t.column));
+const CHECK_TEST_KEYS: ReadonlySet<string> = new Set(CHECK_TESTS.map((t) => t.key));
+const EXERCISE_KEYS: ReadonlySet<string> = new Set(EXERCISE_LIBRARY.map((e) => e.key));
 
 const ALLOWED_COLUMNS = new Set([
   "therapist_suggestions_enabled",
@@ -42,6 +48,8 @@ const ALLOWED_COLUMNS = new Set([
   "first_session_offer_type",
   "first_session_offer_value",
   "promo_codes_enabled",
+  // Whether the booking wizard offers its Hindi switch to visitors in India.
+  "booking_hindi_enabled",
   // How long a trusted patient's balance may sit before the clinic calls it
   // worth chasing. Its control lives on Money -> Owed by Patients rather than
   // in Settings, beside the figure it colours -- same placement, and same
@@ -73,6 +81,9 @@ const ALLOWED_COLUMNS = new Set([
   "join_window_minutes",
   "join_window_after_minutes",
   "session_completed_after_minutes",
+  // Minutes after a session's end time the live check banner goes by
+  // itself (liveCheckBanner.ts); 0-60.
+  "live_check_banner_after_minutes",
   "booking_languages",
   "enabled_intake_specialties",
   // Which licensed outcome measures the clinic has confirmed it holds a
@@ -84,6 +95,13 @@ const ALLOWED_COLUMNS = new Set([
   // predicts nothing. Read elsewhere in its own call
   // (loadSixMinuteWalkEquation).
   "six_minute_walk_equation",
+  // "Check, find, treat" (Settings -> Clinical Questions): the library tests
+  // and home exercises the clinic has switched off, and the sternal rule
+  // after open-heart surgery. Read elsewhere in their own call
+  // (loadCheckSettings).
+  "check_tests_off",
+  "exercises_off",
+  "sternal_precautions_rule",
   "package_default_validity_days",
   "package_therapist_lock_enabled",
   "package_bulk_schedule_max",
@@ -235,6 +253,7 @@ export async function POST(request: NextRequest) {
   if (
     (key === "first_session_offer_enabled" ||
       key === "promo_codes_enabled" ||
+      key === "booking_hindi_enabled" ||
       key === "invite_rewards_enabled" ||
       key === "care_plan_requires_approval" ||
       key === "care_plan_fast_track_enabled" ||
@@ -343,6 +362,12 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
+  }
+  if (key === "live_check_banner_after_minutes" && !isLiveCheckBannerAfterMinutes(value)) {
+    return NextResponse.json(
+      { error: `Enter a whole number of minutes from ${LIVE_CHECK_BANNER_AFTER_MIN} to ${LIVE_CHECK_BANNER_AFTER_MAX}.` },
+      { status: 400 }
+    );
   }
   if (key === "payment_gateway_fee_percent" && !isValidGatewayFeePercent(value)) {
     return NextResponse.json(
@@ -640,6 +665,23 @@ export async function POST(request: NextRequest) {
     nextValue = choice.value;
   }
 
+  // Switched-off lists, normalised against the libraries rather than
+  // trusted: every key must be a real test or exercise (a typo must not
+  // read as saved), stored once each, sorted. Empty switches everything
+  // back on.
+  if (key === "check_tests_off" || key === "exercises_off") {
+    const list = normaliseKeyList(value, key === "check_tests_off" ? CHECK_TEST_KEYS : EXERCISE_KEYS);
+    if (!list.ok) {
+      return NextResponse.json({ error: list.error }, { status: 400 });
+    }
+    nextValue = list.keys;
+  }
+  if (key === "sternal_precautions_rule") {
+    if (typeof value !== "string" || !(STERNAL_RULES as readonly string[]).includes(value)) {
+      return NextResponse.json({ error: "Choose strict, or keep your arms in the tube." }, { status: 400 });
+    }
+  }
+
   if (BRAND_TEXT_FIELDS.has(key) || LONG_TEXT_FIELDS.has(key) || CONTACT_FIELDS.has(key)) {
     if (typeof value !== "string" || value.trim().length === 0) {
       return NextResponse.json({ error: "value must not be blank" }, { status: 400 });
@@ -868,6 +910,7 @@ export async function POST(request: NextRequest) {
     key === "online_cancellation_refund_hours" ||
     key === "payment_tries_before_access" ||
     key === "promo_codes_enabled" ||
+    key === "booking_hindi_enabled" ||
     key === "booking_horizon_days"
   ) {
     revalidatePath("/book");

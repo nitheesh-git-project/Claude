@@ -11,6 +11,8 @@ import { defaultProtocolFor, protocolsForProfileKind, redFlagStep } from "@/lib/
 import { ASSESSMENT_RUN_SELECT, buildLiveDisplay, parseRunRow } from "@/lib/assessmentRun";
 import { couldNotCheck, databaseNotReady, loadActiveRun, loadPatientAreaHints, writeLiveDisplay } from "@/lib/assessmentRunServer";
 import { serverError } from "@/lib/apiError";
+import { chosenTestsProblem } from "@/lib/checkPlan";
+import { loadCheckSettings } from "@/lib/checkSettingsServer";
 
 // A therapist starts a guided check for a patient (phase 7a,
 // docs/rules/clinical.md "The guided check").
@@ -21,14 +23,19 @@ import { serverError } from "@/lib/apiError";
 // is picked from the patient's profile kind, re-derived on the server from
 // the recorded condition type and intake (profileKindFor), never sent by the
 // client: `protocolKey` may only choose among that kind's own protocols
-// (the orthopaedic knee protocol is the default). A linked session must be
+// (the orthopaedic knee protocol is the default). `tests` is the ordered
+// list the physiotherapist ticked ("Choosing today's tests", checkPlan.ts):
+// the protocol's own tests and the library tests it offers that the clinic
+// has not switched off, checked here and stored on the run; left out, the
+// protocol runs as it is. A linked session must be
 // this patient's, this therapist's, a video session, and confirmed or
 // completed. One run in progress per patient: a second start answers 409
 // with the one already open, never a second run. Admin has no door here.
 //
-// Request:  { patientId: string, appointmentId?: string | null, protocolKey?: string }
+// Request:  { patientId: string, appointmentId?: string | null, protocolKey?: string, tests?: string[] }
 // Response: 200 { success: true, run: AssessmentRun }
-//           400 malformed / unknown protocol for this kind / a bad session,
+//           400 malformed / unknown protocol for this kind / a test not
+//               offered (code "bad_tests") / a bad session,
 //           403 not this therapist's patient or session,
 //           409 { code: "run_in_progress", runId, protocolKey, startedAt, yours }
 //               | { code: "session_not_started" | "no_condition_profile" },
@@ -42,6 +49,7 @@ export async function POST(request: NextRequest) {
     patientId?: unknown;
     appointmentId?: unknown;
     protocolKey?: unknown;
+    tests?: unknown;
   }>(request);
   if (parseError) return parseError;
   // Text where text is read, and ids shaped like ids: a number reached
@@ -112,6 +120,18 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "That assessment is not one offered for this patient's condition type.", code: "unknown_protocol" }, { status: 400 });
   }
 
+  // Today's tests: re-checked against what this protocol offers and what
+  // the clinic has switched off. A switch that could not be read refuses
+  // the list rather than guessing everything is on.
+  let chosenTests: string[] | null = null;
+  if (body.tests !== undefined && body.tests !== null) {
+    const settings = await loadCheckSettings(admin);
+    if (settings.status !== "ok") return couldNotCheck();
+    const problem = chosenTestsProblem(protocol, body.tests, settings.settings.testsOff);
+    if (problem) return NextResponse.json({ error: problem, code: "bad_tests" }, { status: 400 });
+    chosenTests = body.tests as string[];
+  }
+
   // The linked session: this patient's, this therapist's own, a video
   // session, confirmed or completed.
   let appointmentId: string | null = null;
@@ -168,6 +188,7 @@ export async function POST(request: NextRequest) {
       protocol_key: protocol.key,
       protocol_version: protocol.version,
       profile_kind: kind.profileKind,
+      ...(chosenTests ? { chosen_tests: chosenTests } : {}),
     })
     .select(ASSESSMENT_RUN_SELECT)
     .single();
@@ -175,7 +196,7 @@ export async function POST(request: NextRequest) {
     // Two starts at once: the partial unique index lets one in and this
     // caller is answered with it.
     if (insertError.code === "23505") return (await inProgressResponse()) ?? couldNotCheck();
-    if (insertError.code === "42P01" || insertError.code === "PGRST205") return databaseNotReady();
+    if (insertError.code === "42P01" || insertError.code === "PGRST205" || insertError.code === "42703" || insertError.code === "PGRST204") return databaseNotReady();
     return serverError("therapist/assessment-runs/start", insertError);
   }
   const run = parseRunRow(inserted);
@@ -192,7 +213,7 @@ export async function POST(request: NextRequest) {
     patientId,
     therapistId,
     appointmentId,
-    details: { runId: run.id, protocolKey: protocol.key },
+    details: { runId: run.id, protocolKey: protocol.key, ...(chosenTests ? { tests: chosenTests.length } : {}) },
   });
 
   return NextResponse.json({ success: true, run, displayWritten: display.ok });

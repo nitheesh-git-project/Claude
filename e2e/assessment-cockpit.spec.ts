@@ -129,16 +129,19 @@ test("AC-002: the chart offers Start guided check, and the cockpit opens on the 
   await expect(page.getByTestId("patient-screen-controls").getByRole("button", { name: "Get ready" })).toBeVisible();
   await page.getByTestId("patient-screen-toggle").click();
 
-  // The steps across the top: nine, the summary eighth and Home exercises
-  // last (version 4: taught now or later, after the check), the first the current one.
+  // The steps across the top: ten - the knee's own tests plus the
+  // suggested step-down test ticked for you on the start panel ("Today's
+  // tests") - the summary ninth and Home exercises last (version 4: taught
+  // now or later, after the check), the first the current one.
   const steps = page.getByTestId("step-bar").getByRole("button");
-  await expect(steps).toHaveCount(9);
-  await expect(steps.nth(7)).toContainText("Summary");
-  await expect(steps.nth(8)).toContainText("Home exercises");
+  await expect(steps).toHaveCount(10);
+  await expect(steps.nth(7)).toContainText("Step down");
+  await expect(steps.nth(8)).toContainText("Summary");
+  await expect(steps.nth(9)).toContainText("Home exercises");
   await expect(steps.first()).toHaveAttribute("aria-current", "step");
 
   // The card: where we are, what to say, the set-up, the helper rule only where it applies.
-  await expect(page.getByTestId("step-card")).toContainText("Step 1 of 9");
+  await expect(page.getByTestId("step-card")).toContainText("Step 1 of 10");
   await expect(page.getByTestId("step-title")).toHaveText("Safety check");
   await expect(page.getByTestId("step-script")).not.toBeEmpty();
   await expect(page.getByTestId("step-card").getByRole("checkbox").first()).toBeVisible();
@@ -219,7 +222,7 @@ test("AC-005: the patient's screen shows only the step counter, its name and one
   await page.goto(`${BASE}/patient/dashboard/session`);
   const live = page.getByTestId("companion-live");
   await expect(live).toBeVisible(SEEN);
-  await expect(page.getByTestId("companion-step")).toContainText("Step 1 of 9");
+  await expect(page.getByTestId("companion-step")).toContainText("Step 1 of 10");
   await expect(page.getByTestId("companion-step")).toContainText("Safety check");
   await expect(page.getByTestId("companion-line")).not.toBeEmpty();
 
@@ -234,15 +237,23 @@ test("AC-005: the patient's screen shows only the step counter, its name and one
   await context.close();
 });
 
-test("AC-005b: while a check is live every patient screen shows one line and Open, with the second-device help one tap away", async ({ browser }) => {
+test("AC-005b: while a check is live every patient screen shows the live check banner, and the second-device help sits on the check itself", async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 800 } });
   await context.addCookies(await browserCookiesFor(patient!.email));
   const page = await context.newPage();
   await page.goto(`${BASE}/patient/dashboard`);
   const bar = page.getByTestId("guided-check-bar");
   await expect(bar).toBeVisible(SEEN);
-  // One line and Open (P3); the second-screen help is folded until asked for.
-  await expect(page.getByTestId("guided-check-link")).toContainText("Your physiotherapist has started your check");
+  // One banner: it is live, the step the physiotherapist is on, and View.
+  await expect(page.getByTestId("guided-check-link")).toContainText("Your guided check is live");
+  await expect(page.getByTestId("guided-check-step")).toContainText("of 10");
+  // Started from the chart, not a session: no end time to show.
+  await expect(page.getByTestId("guided-check-ends")).toHaveCount(0);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+  // The banner opens the companion screen, where the help is folded on a phone.
+  await page.getByTestId("guided-check-link").click();
+  await expect(page).toHaveURL(/\/patient\/dashboard\/session/);
   await expect(page.getByTestId("guided-check-help")).toBeHidden();
   await page.getByText("Use a bigger screen").click();
   await expect(page.getByTestId("guided-check-help")).toHaveText(
@@ -256,11 +267,7 @@ test("AC-005b: while a check is live every patient screen shows one line and Ope
   // 16px on the sentence, and the page does not scroll sideways.
   const px = await page.getByTestId("guided-check-help").evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
   expect(px).toBeGreaterThanOrEqual(16);
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  expect(overflow).toBeLessThanOrEqual(1);
-  // The link opens the companion screen.
-  await page.getByTestId("guided-check-link").click();
-  await expect(page).toHaveURL(/\/patient\/dashboard\/session/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
   await context.close();
 });
 

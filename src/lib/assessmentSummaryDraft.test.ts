@@ -19,6 +19,7 @@ const RUN: AssessmentRun = {
   startedAt: "2026-10-26T09:00:00.000Z",
   endedAt: "2026-10-26T09:40:00.000Z",
   endedReason: null,
+  chosenTests: null,
 };
 
 let n = 0;

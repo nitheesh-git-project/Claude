@@ -254,9 +254,13 @@ function readingValue(m: MeasurementPoint): string {
     return `${items.systolic}/${items.diastolic} mmHg`;
   }
   if (!measure) return String(m.value);
+  // A sign is there or not: "Yes" / "No", never "1 yes or no".
+  if (measure.unit === "yes or no") return m.value >= 1 ? "Yes" : "No";
   const text = formatReading(m.value, measure.decimals, measure.unit);
   return /^0-(\d+)$/.test(measure.unit) ? `${text} out of ${measure.unit.slice(2)}` : text;
 }
+
+const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** "Right, active" for a sided, variant reading; empty when there is nothing to add. */
 function readingQualifier(m: MeasurementPoint): string {
@@ -313,8 +317,13 @@ export function resultRows(protocol: SessionProtocol, state: RunState, measureme
           rows.push({ id: `${step.id}:${m.id}`, label: `${measure?.label ?? m.measureKey}${q ? ` (${q})` : ""}`, value: readingValue(m), tone: "done" });
         }
       } else {
-        // One test, perhaps more than once (the knee bend: active, passive).
+        // One test, perhaps more than once (the knee bend: active, passive;
+        // a sign on each side). When every reading is the same variant, the
+        // side leads each value: "Right: yes · Left: no".
+        const sameVariant = saved.every((m) => m.variant === saved[0].variant);
+        const bySide = saved.length > 1 && sameVariant && saved.every((m) => !!m.side);
         const parts = saved.map((m) => {
+          if (bySide) return `${capitalise(m.side!)}: ${lowerFirst(readingValue(m))}`;
           const q = readingQualifier(m);
           return q && saved.length > 1 ? `${readingValue(m)} (${q})` : readingValue(m);
         });

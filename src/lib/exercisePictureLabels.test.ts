@@ -9,7 +9,7 @@ import ExercisePicture from "@/components/exercises/ExercisePicture";
 describe("exercise picture labels", () => {
   it("has words for every picture the library names, and for nothing else", () => {
     expect(Object.keys(EXERCISE_PICTURE_LABELS).sort()).toEqual([...EXERCISE_PICTURES].sort());
-    expect(EXERCISE_PICTURES).toHaveLength(36);
+    expect(EXERCISE_PICTURES).toHaveLength(93);
   });
 
   it("keeps each label short, plain and patient-safe", () => {

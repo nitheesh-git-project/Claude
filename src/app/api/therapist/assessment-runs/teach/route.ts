@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { parseJsonBody } from "@/lib/parseJsonBody";
 import { enforceRateLimit } from "@/lib/rateLimitServer";
-import { sessionProtocol, teachExercisesStep } from "@/lib/sessionProtocols";
+import { teachExercisesStep } from "@/lib/sessionProtocols";
 import { exerciseByKey } from "@/lib/exerciseLibrary";
 import { buildExerciseDisplay, parseLiveDisplayRow } from "@/lib/assessmentRun";
 import { checkTeachExercise, checkTeachStep, planCorrection, sameOriginalMark, teachAction, validateTeachRequest } from "@/lib/exercisePlan";
@@ -105,7 +105,7 @@ export async function POST(request: NextRequest) {
     const built = buildExerciseDisplay({ protocol: gate.protocol, step, exercise, phase, index: fit.index, total: fit.total });
     if (!built.ok) return null;
     const written = await writeLiveDisplay(gate.admin, gate.run, built.write);
-    return written.ok ? parseLiveDisplayRow(written.row, sessionProtocol) : null;
+    return written.ok ? parseLiveDisplayRow(written.row, () => gate.protocol) : null;
   };
 
   if (req.kind === "display") {

@@ -932,8 +932,11 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   Completed cutoff - minutes after slot time at which every "Tap to Join"
   control reads "Session Completed" instead, admin's own included, since a
   session an hour past its start reads the same way on every screen it
-  appears on - idle timeout,
-  booking languages, the online booking lead time and cancellation refund
+  appears on - the live check banner's minutes after a session's end time
+  (`live_check_banner_after_minutes`, 0-60, default 10, on the same Booking
+  screen; `liveCheckBanner.ts`, see `dashboards.md`) - idle timeout,
+  booking languages, whether the booking steps offer Hindi (to visitors in
+  India only, `booking_hindi_enabled`), the online booking lead time and cancellation refund
   window, the package-wide settings - default
   validity, therapist-lock switch, bulk-scheduler limit, expiry reminder
   window - the three recommendation settings on Settings → Programmes &
@@ -1017,6 +1020,21 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   (`loadSixMinuteWalkEquation`); an unreadable value shows "we couldn't
   check" in the control and the guide, never "not chosen". The debug data
   reset leaves it alone.
+- **The guided check's tests, the home exercises and the sternal rule are
+  switched on Settings -> Clinical Questions, and everything starts on.**
+  `site_settings.check_tests_off` and `exercises_off` are jsonb arrays of
+  the keys the clinic has switched *off* (empty is everything on);
+  `sternal_precautions_rule` is `strict` (the default) or `tube`. The
+  control (`CheckLibrarySettings` -> `CheckLibraryToggles`) sits beside the
+  licensed-scale switch for the same scope reasons, and `update-setting`
+  normalises each list against the library (`normaliseKeyList`,
+  `src/lib/checkSettings.ts`): an unknown key is a 400, never a save. Read
+  in its own call (`loadCheckSettings`); a database without the columns
+  reads as the defaults, a failed read is "we couldn't check" - the control
+  draws no boxes, the start panel runs the check's usual tests, and the
+  publish route answers 503. Switching an exercise off never takes it out
+  of a plan already in use, and switching a test off never changes a check
+  already started. The debug data reset leaves them alone.
 - **The back office sets a patient's phase, overrules their status pill or
   writes "Where things stand" through `/api/admin/care-status/set`, and
   edits no goal or milestone.** The written summary (`set_summary`, phase

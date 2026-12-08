@@ -6,6 +6,9 @@ import { loadTherapistDashboard } from "@/lib/therapistDashboardData";
 import OnboardingNeededBanner from "@/components/therapist/OnboardingNeededBanner";
 import { renderTherapistNextUp } from "@/components/therapist/TherapistSessionCards";
 import TherapistToday from "@/components/therapist/TherapistToday";
+import RateSessionReminder from "@/components/dashboard/RateSessionReminder";
+import { sessionToRate } from "@/lib/rateReminder";
+import { formatSessionWhen } from "@/lib/sessionWhenLabel";
 
 export const metadata: Metadata = {
   title: "Therapist Dashboard | MoveRestore",
@@ -17,6 +20,19 @@ export const metadata: Metadata = {
 // down one long page.
 export default async function TherapistDashboardPage() {
   const d = await loadTherapistDashboard();
+
+  // A completed session this therapist has not rated keeps a card on Home
+  // until they do (rateReminder.ts) -- the most recent first, one at a time.
+  const toRate = sessionToRate(d.appointments.map((a) => ({ ...a, rating: a.therapist_rating })));
+  const ratePatient = toRate?.session.patient_id ? d.patientMap.get(toRate.session.patient_id)?.full_name ?? null : null;
+  const rateReminder = toRate
+    ? {
+        appointmentId: toRate.session.id,
+        when: formatSessionWhen(toRate.session.slot_time!, toRate.session.duration_minutes ?? 60, `with ${ratePatient ?? "a patient"}`),
+        counterpartName: ratePatient,
+        more: toRate.more,
+      }
+    : null;
 
   return (
     <TherapistDashboardShell
@@ -49,6 +65,12 @@ export default async function TherapistDashboardPage() {
         </>
       }
     >
+      <RateSessionReminder
+        role="therapist"
+        reminder={rateReminder}
+        viewerName={d.profile?.full_name ?? null}
+        sessionsHref="/therapist/dashboard/sessions"
+      />
       <DashboardOverview
         // Above the greeting while a patient waits on onboarding: their own
         // Health Profile is locked until it is done.

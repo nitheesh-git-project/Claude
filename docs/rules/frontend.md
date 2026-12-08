@@ -316,8 +316,13 @@ Dates in the clinic's zone, voice, no browser default ever speaking to a person,
   `NavigationLoader`), a back/forward-cache restore ends them all, and after
   4 s the loader offers **Stay on this page** and **Reload**, and from then
   sits at `z-[65]`, above the cookie banner (`z-[60]`) that otherwise covered
-  both buttons on a first-time visitor's phone, and under every dialog. A new
-  full-screen overlay follows the same rules. Guard: CHROME-006b. **The admin `@modal`
+  both buttons on a first-time visitor's phone, and under every dialog. It
+  draws only while a navigation is pending (`shown && navigating`), never
+  from its own "shown" flag alone: when a page arrived right as the 150 ms
+  appear timer fired, both updates landed in one render and left the word
+  roll up with nothing pending - no ceiling to release it and no Stay or
+  Reload, over the live check page a patient had just reached (LCB-001). A
+  new full-screen overlay follows the same rules. Guard: CHROME-006b. **The admin `@modal`
   slot keeps its own `loading.tsx`**, and it is the case both loading signals miss: tapping a
   patient name is a `<Link>` into a parallel-route slot, which is not a
   `useRouter` transition (so no bar) and is not covered by an ancestor

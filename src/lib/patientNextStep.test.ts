@@ -85,4 +85,20 @@ describe("the patient's next step", () => {
     expect(step?.kind).toBe("pay");
     expect(patientNextStep({ ...idle, joinSessionWhen: "today at 6:00 am", joinHeldForPayment: false })?.kind).toBe("join");
   });
+
+  it("says a session under way has started, not that it is coming up", () => {
+    const coming = patientNextStep({ ...idle, joinSessionWhen: "8 Dec 2026, 12:24 pm" });
+    expect(coming?.title).toBe("Your session is coming up");
+    const started = patientNextStep({ ...idle, joinSessionWhen: "8 Dec 2026, 12:24 pm", joinSessionStarted: true });
+    expect(started).toMatchObject({
+      kind: "join",
+      title: "Your session has started",
+      detail: "It began 8 Dec 2026, 12:24 pm. The join button is just below.",
+      href: "#home-join",
+    });
+    // Held for payment, paying is still the step, started or not.
+    expect(
+      patientNextStep({ ...idle, joinSessionWhen: "8 Dec 2026, 12:24 pm", joinSessionStarted: true, joinHeldForPayment: true, awaitingPayment: busy.awaitingPayment })?.kind
+    ).toBe("pay");
+  });
 });

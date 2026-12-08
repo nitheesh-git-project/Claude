@@ -597,10 +597,23 @@ Lead time, the whole-hour rule, the one month grid, the service picker, and aski
   *Wed 28 Oct, 6-7 pm, with a physiotherapist*), three numbered steps (the
   clinic confirms within N hours / the link appears on Home
   `join_window_minutes` before / tap *Join your video call*) and **Add to
-  calendar**, a one-event `.ics` built in the browser as a data URL
-  (`src/lib/icsEvent.ts`, UTC times, titled as a requested time).
+  calendar**, which opens a calendar rather than downloading a file
+  (owner's decision, Dec 2026; `src/lib/calendarLinks.ts`,
+  `AddToCalendarLink`). One tap opens the calendar the device already uses:
+  on an iPhone, iPad or Mac, `/api/calendar/session` answers the event
+  inline as `text/calendar`, which Safari hands to Calendar's Add sheet; on
+  Android and everything else, Google Calendar's event template, which
+  Android opens in the Calendar app. Google, Apple and Outlook are one tap
+  away underneath. The route is public and stateless and reads only numbers
+  (start, minutes, uid, confirm hours, join minutes), so the title - a
+  requested time - and the words are always the server's
+  (`src/lib/icsEvent.ts`, UTC times). The clinic's own calendar invite still
+  arrives by itself once the time is confirmed (`patientInviteLine`).
+  `e2e/booking-wizard-clarity.spec.ts` BWC-008.
 - **Patient text floor on the wizard:** 16px body and inputs, 14px secondary,
-  nothing under 13px (Step 3's summary labels are 14px, values 16px), 48px
+  nothing under 13px (Step 3's summary labels are 14px, values 16px; every
+  summary row, the email included, is label left and value right at every
+  width, and a long email breaks at the "@" - BWC-005), 48px
   chips and buttons. `e2e/booking-wizard-clarity.spec.ts` holds Step 1, Step 2
   and the server's side of "Who is this for?".
 - **A clash with the patient's own session is caught on Step 1.** Continue
@@ -727,3 +740,20 @@ Lead time, the whole-hour rule, the one month grid, the service picker, and aski
   clinic to read**; change it in `bookingCopy.ts` and nowhere else. The
   session's own language is still the Language chip on Step 1.
   `e2e/booking-wizard-clarity.spec.ts` BWC-006.
+
+- **Hindi is offered only in India, and only while the admin switch is on
+  (owner's decision, Dec 2026).** Settings -> Booking rules -> "Hindi in the
+  booking steps" (`site_settings.booking_hindi_enabled`, on by default,
+  `BookingHindiToggle`) is the master switch. Even when it is on, the switch
+  in the wizard's header shows only to a visitor whose country is India -
+  the same country the site prices for (`usePricing().country`), so the debug
+  bar's country picker tests it - and not before that country is known, so it
+  never appears and then vanishes. A Hindi choice the device remembered reads
+  English wherever Hindi is not offered (`hindiOffered`,
+  `effectiveBookingLocale` in `bookingCopy.ts`). `/book` reads the column in
+  its own query and an unreadable answer is **off**: English is always a
+  safe answer, a broken page is not. The admin screen reads it the same way
+  (`bookingHindiServer.ts`) and says when it could not be read instead of
+  showing a guess. Saving revalidates `/book`. A country the site does not
+  list falls back to India, as prices do. `e2e/booking-wizard-clarity.spec.ts`
+  BWC-007.

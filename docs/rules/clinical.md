@@ -2,7 +2,7 @@
 
 Per-specialty intake, the Pain Map, care plans and their review, session notes, patient files, who may read a record, and the vocabulary all three roles share.
 
-**Mostly lives in:** src/lib/conditionIntake.ts · painMap.ts · neuroExam.ts · outcomeMeasures.ts · milestones.ts · patientDiary.ts · careStatus.ts · geriatricRisk.ts · cardioSafety.ts · sessionProtocols.ts · assessmentRun.ts · exerciseLibrary.ts · exercisePlan.ts · carePlanAuthoring.ts · clinicalAccess.ts · healthProfileSummary.ts
+**Mostly lives in:** src/lib/checkLibrary.ts · checkPlan.ts · findingRules.ts · src/lib/conditionIntake.ts · painMap.ts · neuroExam.ts · outcomeMeasures.ts · milestones.ts · patientDiary.ts · careStatus.ts · geriatricRisk.ts · cardioSafety.ts · sessionProtocols.ts · assessmentRun.ts · exerciseLibrary.ts · exercisePlan.ts · carePlanAuthoring.ts · clinicalAccess.ts · healthProfileSummary.ts
 
 > Part of `docs/rules/`. `CLAUDE.md` says which file a task needs; this one
 > is the detail. Keep it current in the same change that makes it wrong --
@@ -629,8 +629,8 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
      condition types in phase 6a, each resolving to its own kind. On a
      Parkinson's measurement ON/OFF and the last dose time are required.
   4. **A licensed scale exists and is switched off.** Barthel, Oswestry, NDI,
-     QuickDASH, GMFM, AIMS, Peabody, CAT, both Borg scales, MDS-UPDRS III
-     (and NFOG-Q until checked) are `licence: "licensed"`,
+     QuickDASH, KOOS-12, GMFM, AIMS, Peabody, CAT, both Borg scales,
+     MDS-UPDRS III (and NFOG-Q until checked) are `licence: "licensed"`,
      `enabledByDefault: false`; the module throws at load if one is on, and
      `validateMeasurement()` refuses one the clinic has not enabled - the
      admin's `enabled_licensed_measures` switch (`admin.md`), read failing
@@ -895,7 +895,8 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
     reading and the last reading of the same line beside the entry; typing a
     knee-straightening reading shows the extension lag against its partner
     line), limb symmetry from three trials a side, the LEFS score sheet, and
-    KOOS-12 (free). Licensed scales are listed and unselectable while off.
+    KOOS-12 (licensed and off by default since it moved to a paid licence).
+    Licensed scales are listed and unselectable while off.
     The spine's modified Schober (centimetres) is **not** in the registry yet.
   - **An angle taken from an image is an estimate, and the image is never
     kept.** Goniometry's "Measure from an image" (`AngleTool.tsx`, maths in
@@ -1445,7 +1446,7 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
      "how bad is the pain in your knee", then twenty leg questions). The
      start panel lists the patient's own first; Change offers the rest. Each
      area asks only what belongs to it: the leg questionnaire (LEFS) only for
-     knee, hip and ankle; the licensed area scales (NDI, Oswestry, QuickDASH)
+     knee, hip and ankle; the licensed area scales (NDI, Oswestry, QuickDASH, KOOS-12)
      cannot sit in a protocol, so neck, back and arm have no questionnaire
      step and are recorded from the Health Profile when switched on. The pain
      step names the area and opens on its region (`protocolFallbackRegion`);
@@ -1808,7 +1809,7 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
   `THR-HP-005r`, `PAT-HP-006`.
 - **Home exercises are taught live on video, watched, and only read by the
   patient (Health Profile redesign, phase 7d: the server side, then the
-  screens: the cockpit's teach tool, the 36 pictures, the companion demo,
+  screens: the cockpit's teach tool, the 93 pictures, the companion demo,
   the patient's card and the chart section).** The
   owner's decisions: everything happens in the session, led by the
   physiotherapist; nothing relies on the patient reporting back. **Home
@@ -1940,7 +1941,7 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
   never suggested (`orderForPicking`); *Use this plan* is a secondary button
   so Save and next stays the step's one primary. The set-up is recorded on the run from what was
   ticked, never "all items" (the optional helper item counts only when
-  ticked). The 36 pictures (`ExercisePicture`) carry no text; the companion
+  ticked). The 93 pictures (`ExercisePicture`) carry no text; the companion
   draws the library's own steps. The patient's card and the chart section
   say "could not read" and "not set up" apart from "nothing yet".
   11. **A mistaken mark is corrected as a new record, never rewritten
@@ -1976,6 +1977,51 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
   correction),
   `e2e/exercise-screens.spec.ts` (written, not run);
   `scripts/append-only-sql-checks.sql`; QA `THR-HP-005s`, `PAT-HP-007`.
+- **Check, find, treat: the physiotherapist picks today's tests, the check
+  finds, and the home plan treats what it found (owner approved Dec 2026).**
+  Seven rules:
+  1. **Today's tests are chosen before Start, and fixed at Start.** The
+     start panel shows "Today's tests" as one line with the minutes (amber
+     over 15) and a "Change tests" list grouped by menu
+     (`TodaysTests.tsx`). Ticked for you: the protocol's own tests and the
+     area's recommended library tests (`checkChoices`, `src/lib/checkPlan.ts`)
+     - or, on a return visit, the tests chosen last time for that protocol.
+     The ids go to `/api/therapist/assessment-runs/start` as `tests`, are
+     checked there (`chosenTestsProblem`: known, offered for this protocol,
+     not switched off, at most 16; otherwise 400 `bad_tests`) and stored in
+     `assessment_runs.chosen_tests`, which the run guard makes immutable.
+     Null is a run started without a list: the protocol unchanged.
+  2. **Every reader composes the run's steps the same way.** `runProtocol(run)`
+     keeps the fixed spine - safety, the layer steps, vitals, the summary,
+     home exercises - and puts the chosen tests where the protocol's first
+     movable step stood (`composeProtocol`); the live display uses
+     `displayProtocol`. Every composed protocol passes `protocolProblems`
+     (tested for every offered test).
+  3. **The test library is code, checked at load.** `src/lib/checkLibrary.ts`:
+     about 70 tests in 17 menus, each a `ProtocolStep` with its measure
+     (`src/lib/checkMeasures.ts`), what it finds, its minutes and its risks
+     (standing, one leg, floor, arm lift). A test the intake makes unsafe is
+     never ticked for you and says why (`cautionFor`).
+  4. **The exercise library covers every area.** `exerciseLibrary.ts` plus
+     `exerciseLibraryMore.ts`: about 130 exercises with a goal tag
+     (mobility, stretch, strength, control, balance...), new areas (neck,
+     upper back and chest, elbow wrist and hand) and 93 pictures.
+  5. **Findings suggest; the physiotherapist picks.** `src/lib/findingRules.ts`
+     turns results recorded since the check started into at most six
+     exercises under "From today's check" in the plan builder, each with a
+     plain reason ("Chin tuck held under 20 seconds"). Nothing is added for
+     them; a ruled-out or switched-off exercise is never suggested.
+  6. **The sternal rule is the clinic's.** `strict` (default) keeps every
+     exercise with `sternal_precautions` ruled out until the surgeon's date;
+     `tube` lets through only those marked `sternalTubeSafe` (both arms,
+     close to the body, no weight). `contraindicationsHit` takes the rule;
+     the publish route reads it again and never trusts the screen.
+  7. **Switched off means not offered, never removed.** A test or exercise
+     the clinic switches off (admin.md) disappears from the picker; the
+     publish route refuses it (409 `exercise_switched_off`) unless it is
+     already in the active plan.
+  Tests: `checkPlan.test.ts`, `findingRules.test.ts`, `exercisePlan.test.ts`,
+  `exerciseLibrary.test.ts`; `e2e/check-find-treat.spec.ts`.
 - **Patient-uploaded reports live in Storage; the database holds only
   metadata.** `patient_medical_documents` has no bytea or base64 column,
   and it never should: a handful of MRI PDFs stored inline would dominate

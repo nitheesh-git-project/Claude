@@ -12,9 +12,11 @@ import {
   exerciseRefusalResponse,
   exercisesCouldNotCheck,
   exercisesNotMigrated,
+  loadActiveExercisePlan,
   loadPatientExerciseContext,
   publishExercisePlan,
 } from "@/lib/exercisePlanServer";
+import { loadCheckSettings } from "@/lib/checkSettingsServer";
 import { serverError } from "@/lib/apiError";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
@@ -31,7 +33,10 @@ import type { createAdminClient } from "@/lib/supabase/admin";
 // Either way the server re-derives the patient's profile kind and what the
 // intake rules out, and refuses:
 //   - a key that is not in the library, or not offered for the profile kind;
-//   - an exercise the intake rules out (contraindicated);
+//   - an exercise the intake rules out (contraindicated), under the clinic's
+//     sternal rule (Settings: strict, or "keep your arms in the tube");
+//   - an exercise the clinic has switched off (exercise_switched_off), unless
+//     it is already in the patient's active plan;
 //   - an exercise that needs another adult beside the patient outside a run
 //     (helper_needs_run), or inside one whose Home exercises step's set-up did
 //     not tick the helper (helper_not_confirmed);
@@ -45,7 +50,7 @@ import type { createAdminClient } from "@/lib/supabase/admin";
 // Response: 200 { success: true, plan: { id, version }, items: { exerciseKey, dose: ExerciseDose, doseText }[] }
 //           400 malformed / an unknown exercise / a bad dose / a blocked note,
 //           403 not this therapist's patient or run, 404 no such run,
-//           409 { code } -- exercise_not_for_profile, contraindicated,
+//           409 { code } -- exercise_not_for_profile, contraindicated, exercise_switched_off,
 //               helper_needs_run, helper_not_confirmed, run_not_in_progress,
 //               session_not_started, no_condition_profile, changed_elsewhere,
 //           429 rate limited, 503 a check that could not be run or a
@@ -112,7 +117,30 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const checked = validatePlanItems(body.items, { profileKind: context.profileKind, contraFlags: context.contraFlags, helper });
+  // The clinic's switches (Settings). An exercise it has switched off stays
+  // publishable while it is already in the active plan, so switching one off
+  // never breaks a plan in use; that read is made only when it matters.
+  const settings = await loadCheckSettings(admin);
+  if (settings.status !== "ok") return exercisesCouldNotCheck();
+  const { exercisesOff, sternalRule } = settings.settings;
+  let keepKeys = new Set<string>();
+  const sentKeys = Array.isArray(body.items)
+    ? body.items.map((i) => (typeof i === "object" && i !== null ? (i as { exerciseKey?: unknown }).exerciseKey : null))
+    : [];
+  if (sentKeys.some((k) => typeof k === "string" && exercisesOff.has(k))) {
+    const active = await loadActiveExercisePlan(admin, patientId);
+    if (active.status !== "ok") return exercisesCouldNotCheck();
+    keepKeys = new Set(active.plan?.items.map((i) => i.exerciseKey) ?? []);
+  }
+
+  const checked = validatePlanItems(body.items, {
+    profileKind: context.profileKind,
+    contraFlags: context.contraFlags,
+    helper,
+    sternalRule,
+    exercisesOff,
+    keepKeys,
+  });
   if (!checked.ok) return exerciseRefusalResponse(checked.refusal);
   const items = checked.items;
 

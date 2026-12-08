@@ -603,16 +603,31 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   state and then `router.refresh()`es. **The companion**
   (`/patient/dashboard/session`) is not in the patient's sidebar either ("a
   screen that can only ever be empty is not in the sidebar"): while a check is
-  live every patient screen carries `GuidedCheckBar` - one line, *Your
-  physiotherapist has started your check*, under it *Stay on your video call
-  - your physiotherapist will talk you through it.* (one device is the normal
-  case), and an outline **Open**, with the
-  second-device help, short link and QR folded behind *Use a bigger screen*
-  (P3: one device is the normal case) - (the dashboard loader
-  reads the patient's own display row, `guidedCheckLive`, and the shell
-  subscribes to `assessment_live_display` so the bar appears and goes by
+  live every patient screen carries **the live check banner**
+  (`GuidedCheckBar`, `src/lib/liveCheckBanner.ts`, owner approved Dec 2026) -
+  one solid teal banner right under the app header that stays as the page
+  scrolls: *Your guided check is live*, the step the physiotherapist is on
+  (*Step 8 of 10 · Step down from a stair*; wider screens add *Session ends
+  8:38 am*, which turns to *Session ended 8:38 am* once that time passes -
+  `liveCheckEndsPrefix`, timed against the server's clock like the hide),
+  and **View**. The whole banner is the link to the companion. It
+  goes the moment the physiotherapist ends the check, or
+  `live_check_banner_after_minutes` after the booked session's end time
+  (Settings -> Clinic -> Booking, 0-60, default 10; 0 is at the end time) if
+  nobody does - whichever comes first. A check started outside a session has
+  no end time, so only End (or the companion's six-hour staleness) takes it
+  away; an unreadable session also leaves it up rather than guess. The
+  dashboard loader works it out from the patient's own display row and the
+  run's appointment (`loadLiveCheckSession`, `liveCheck`), the shell
+  subscribes to `assessment_live_display` so it appears and goes by itself,
+  and the banner hides itself at `hideAt` against the server's clock, so a
+  page left open does not keep it. The companion is not under the shell, so
+  the banner never points at the page it is on. The second-device help (short
+  link and QR) is no longer on the banner: it sits folded behind *Use a bigger
+  screen* under the live area of the companion, on a phone only
+  (`BiggerScreenHelp`) -
   itself), and the cockpit tells the therapist the address to hand over
-  (the same short `/screen` link as the bar), and says in one line whether
+  (the same short `/screen` link as the companion's help), and says in one line whether
   the patient is following (`screenStatusLine`, never *Live*). A failed read on the companion says *We couldn't load your screen. Trying again…*, not *will start soon* (`clinical.md`). The companion reads one row, `assessment_live_display`, with the
   patient's own client (`loadLiveDisplay`; `assessment_live_display_select_own`
   is the gate) and subscribes to it on the realtime publication filtered to
@@ -764,6 +779,18 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   `RatingManager` shows the average with a bar per star level from
   `computeRatingAggregate().distribution`. `e2e/session-feedback.spec.ts`.
 
+- **Home asks for a rating until it is given (owner's decision, Dec 2026).**
+  Patient and therapist Home both carry "How was your session?" / "How did
+  the session go?" (`RateSessionReminder`) while any completed, non-no-show
+  session has no rating from that person (`sessionToRate`,
+  `src/lib/rateReminder.ts`, tested). One session at a time, the most recent
+  first, with how many more are waiting and a link to Sessions. The stars
+  are in the card - it is the same `SessionFeedbackForm` - and there is
+  **no dismiss**: it goes only when the session is rated. After sending, the
+  thank-you stays on screen through the page's refresh and the next session
+  is offered as a button, never swapped in under the person's thumb.
+  `e2e/rate-reminder.spec.ts`.
+
 - **Hospital referral list wording.** One word per state: the badge and the
   filter chip both say **Registered** (`converted`), never "Booked". Overview
   quick actions use the nav's words (**Earnings**, **Edit Profile**). The
@@ -888,9 +915,10 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   the support email, and says "the clinic", never "an admin". Text is 16px.
   Get Started's patient card is split the same way: *New here? Book your first
   session* and *Signed up before? Sign in*.
-- **The guided-check bar is written for a patient with one device.** The video
-  call stays on the phone and the companion screen is meant for a second
-  device, so `GuidedCheckBar` says *Open this on a laptop, tablet or TV and keep
+- **The second-screen help is written for a patient with one device.** The video
+  call stays on the phone and the companion screen can go on a second
+  device, so `BiggerScreenHelp` (folded under the companion's live area on a
+  phone) says *Open this on a laptop, tablet or TV and keep
   your video call on your phone. Only one device? That's fine - your
   physiotherapist will talk you through it.* (`SECOND_SCREEN_HELP`,
   `companionScreen.ts`), with a typed short link (`/screen`, a plain redirect
@@ -1115,12 +1143,16 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   controls.** Overview has a block per thing a patient might need to do; what
   none of them says is which matters most. `patientNextStep`
   (`src/lib/patientNextStep.ts`, tested) picks one by a fixed order - a call
-  about to start, a session waiting for payment, a pay-later payment the
+  about to start (or already under way: *Your session has started*, never
+  *coming up* once its start time has passed), a session waiting for payment, a pay-later payment the
   clinic could not find, a plan or proposed times to answer, the get-ready
   list, an unfinished health profile, programme sessions to book, nothing
   booked at all - and `PatientNextStepCard` says it at the top of Overview in
   a sentence with one button. The button goes to where the step is done: an
-  anchor on this screen (`#home-join`, `#pay-later`, `#get-ready`) or the page
+  anchor on this screen (`#home-join` - the whole "Your care at a glance"
+  card, `DashboardOverview`'s `headId`, so the title, the session sentence
+  and the Join button land together instead of the button alone under the
+  sticky header - `#pay-later`, `#get-ready`) or the page
   that owns it; it never carries a second copy of a block's controls, and
   its title never repeats a block's heading. Nothing waiting is no card.
   Dates arrive formatted in the clinic's zone. `e2e/session-change-requests.spec.ts` SCR-009.

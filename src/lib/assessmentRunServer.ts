@@ -6,7 +6,8 @@ import { serverNowMs } from "@/lib/debugClock";
 import { preExerciseCheck, resolveOxygenStopLimit, type PreExerciseCheck } from "@/lib/cardioSafety";
 import type { MeasurementConditions } from "@/lib/outcomeMeasures";
 import { OUTCOME_MEASUREMENT_SELECT, parseMeasurementRow, type MeasurementPoint } from "@/lib/outcomeSeries";
-import { needsPreExerciseCheck, sessionProtocol, type PatientAreaHints, type ProtocolStep, type SessionProtocol } from "@/lib/sessionProtocols";
+import { needsPreExerciseCheck, type PatientAreaHints, type ProtocolStep, type SessionProtocol } from "@/lib/sessionProtocols";
+import { displayProtocol, parseChosenTests, runProtocol } from "@/lib/checkPlan";
 import {
   ASSESSMENT_LIVE_DISPLAY_SELECT,
   ASSESSMENT_RUN_EVENT_SELECT,
@@ -34,6 +35,7 @@ import type { ContraFlag } from "@/lib/exerciseLibrary";
 import { parseAreaPain, type AreaPainEntry } from "@/lib/conditionIntake";
 import { formatClinicDate } from "@/lib/formatDateTime";
 import { formatSlotTime } from "@/lib/formatSlotTime";
+import type { LiveCheckSession } from "@/lib/liveCheckBanner";
 import { isNoteEditable, noteEditHoursLeft, type SessionNoteRow } from "@/lib/sessionNotes";
 import { SESSION_SUMMARY_SELECT, summaryForDialog, type SessionSummaryRow, type SummaryForDialog } from "@/lib/sessionSummary";
 import { isProfileActiveAndApproved, profileCheckUnavailable } from "@/lib/supabase/requireActiveProfile";
@@ -58,7 +60,8 @@ type AdminClient = ReturnType<typeof createAdminClient>;
  *  than judged on a short history. */
 export const RUN_EVENTS_MAX_ROWS = 2_000;
 
-const MISSING_TABLE = new Set(["42P01", "PGRST205"]);
+// 42703: a column this code reads (chosen_tests) is not applied yet.
+const MISSING_TABLE = new Set(["42P01", "PGRST205", "42703"]);
 
 export function databaseNotReady(): NextResponse {
   return NextResponse.json(
@@ -166,9 +169,41 @@ export async function loadLiveDisplay(client: AnyClient, patientId: string): Pro
     const serverNow = new Date().toISOString();
     if (error) return MISSING_TABLE.has(error.code ?? "") ? { status: "ok", display: null, serverNow } : { status: "unreadable" };
     if (!data) return { status: "ok", display: null, serverNow };
-    const view = parseLiveDisplayRow(data, sessionProtocol);
+    const view = parseLiveDisplayRow(data, displayProtocol, "counter");
     if (!view) return { status: "unreadable" };
     return { status: "ok", display: view, serverNow };
+  } catch {
+    return { status: "unreadable" };
+  }
+}
+
+/**
+ * The booked session a guided check belongs to, for the live check banner's
+ * end time (liveCheckBanner.ts): the run's appointment, read with the admin
+ * client but only for this patient's own run. `none` for a run started
+ * outside a session; `unreadable` when it could not be read -- the banner
+ * then stays up until End rather than guessing an end time.
+ */
+export async function loadLiveCheckSession(
+  admin: AnyClient,
+  runId: string,
+  patientId: string
+): Promise<{ status: "ok"; session: LiveCheckSession | null } | { status: "unreadable" }> {
+  try {
+    const run = await admin.from("assessment_runs").select("appointment_id").eq("id", runId).eq("patient_id", patientId).maybeSingle();
+    if (run.error) return { status: "unreadable" };
+    const appointmentId = (run.data as { appointment_id?: unknown } | null)?.appointment_id;
+    if (typeof appointmentId !== "string") return { status: "ok", session: null };
+    const appt = await admin
+      .from("appointments")
+      .select("slot_time, duration_minutes")
+      .eq("id", appointmentId)
+      .eq("patient_id", patientId)
+      .maybeSingle();
+    if (appt.error) return { status: "unreadable" };
+    const row = appt.data as { slot_time?: unknown; duration_minutes?: unknown } | null;
+    if (!row || typeof row.slot_time !== "string" || typeof row.duration_minutes !== "number") return { status: "ok", session: null };
+    return { status: "ok", session: { slotTime: row.slot_time, durationMinutes: row.duration_minutes } };
   } catch {
     return { status: "unreadable" };
   }
@@ -296,7 +331,7 @@ export async function requireOpenRun(
   if (!gate.ok) return gate;
   if (notStarted) return { ok: false, response: notStarted };
 
-  const protocol = sessionProtocol(run.protocolKey);
+  const protocol = runProtocol(run);
   const open = checkRunOpen(run, { therapistId: gate.therapistId, patientId: opts.patientId, protocol });
   if (open) return { ok: false, response: refusalResponse(open) };
   return {
@@ -376,7 +411,7 @@ export async function requireRunToAbandon(
   const refused = checkRunAbandon(run, { therapistId: who.userId, assignedToPatient });
   if (refused) return { ok: false, response: refusalResponse(refused) };
   if (!run || read.status !== "ok") return { ok: false, response: couldNotCheck() }; // unreachable: checkRunAbandon refuses no run
-  const current = sessionProtocol(run.protocolKey);
+  const current = runProtocol(run);
   return {
     ok: true,
     gate: {
@@ -483,7 +518,7 @@ export async function checkMeasurementInRun(
   if (read.status === "not_found") {
     return { ok: false, response: NextResponse.json({ error: "That assessment could not be found.", code: "run_not_found" }, { status: 404 }) };
   }
-  const protocol = sessionProtocol(read.run.protocolKey);
+  const protocol = runProtocol(read.run);
   const open = checkRunOpen(read.run, { therapistId: input.therapistId, patientId: input.patientId, protocol });
   if (open) return { ok: false, response: refusalResponse(open) };
   const state = runStateFromEvents(read.events);
@@ -771,5 +806,33 @@ export async function loadCompanionSeen(client: AnyClient, runId: string): Promi
     return { status: "ok", seenAt: (data?.last_seen_at as string | undefined) ?? null, serverNow: new Date().toISOString() };
   } catch {
     return { status: "unknown" };
+  }
+}
+
+/**
+ * The tests each protocol was last started with for this patient, newest
+ * first wins: what the picker opens with next time. A failed read is an
+ * empty answer, and the picker opens on the ticked-for-you tests instead -
+ * a starting point, never a record.
+ */
+export async function loadLastChosenTests(client: AnyClient, patientId: string): Promise<Record<string, string[]>> {
+  try {
+    const { data, error } = await client
+      .from("assessment_runs")
+      .select("protocol_key, chosen_tests")
+      .eq("patient_id", patientId)
+      .not("chosen_tests", "is", null)
+      .order("started_at", { ascending: false })
+      .limit(20);
+    if (error || !Array.isArray(data)) return {};
+    const last: Record<string, string[]> = {};
+    for (const row of data as { protocol_key?: unknown; chosen_tests?: unknown }[]) {
+      if (typeof row.protocol_key !== "string" || row.protocol_key in last) continue;
+      const tests = parseChosenTests(row.chosen_tests);
+      if (tests) last[row.protocol_key] = tests;
+    }
+    return last;
+  } catch {
+    return {};
   }
 }

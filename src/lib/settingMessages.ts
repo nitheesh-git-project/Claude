@@ -174,7 +174,19 @@ export const SETTING_MESSAGES: Record<string, SettingMessage> = {
     describe: (v) =>
       `A session now reads as completed ${plural(v, "minute", "minutes")} after its start time.`,
   },
+  live_check_banner_after_minutes: {
+    kind: "number",
+    describe: (v) =>
+      v === 0
+        ? "The live check banner now goes at the session's end time."
+        : `The live check banner now goes ${plural(v, "minute", "minutes")} after the session's end time.`,
+  },
   booking_languages: { kind: "text", describe: () => "The booking languages are updated." },
+  booking_hindi_enabled: {
+    kind: "boolean",
+    on: "Visitors in India can now read the booking steps in Hindi.",
+    off: "Hindi is off. The booking steps show in English for everyone.",
+  },
   google_meet_enabled: {
     kind: "boolean",
     on: "Sessions now get a Google Meet link.",
@@ -315,6 +327,21 @@ export const SETTING_MESSAGES: Record<string, SettingMessage> = {
       v && v !== "null"
         ? "The six-minute walk's predicted distance now uses the equation you chose."
         : "No six-minute walk equation is chosen, so no percentage of predicted is shown.",
+  },
+  check_tests_off: {
+    kind: "text",
+    describe: () => "The tests the guided check offers are updated.",
+  },
+  exercises_off: {
+    kind: "text",
+    describe: () => "The home exercises therapists can give are updated.",
+  },
+  sternal_precautions_rule: {
+    kind: "text",
+    describe: (v) =>
+      v === "tube"
+        ? "After open-heart surgery, arm exercises kept in the tube are now allowed."
+        : "After open-heart surgery, arm exercises now stay ruled out until the surgeon's date.",
   },
   risk_signals_enabled: {
     kind: "boolean",

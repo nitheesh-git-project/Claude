@@ -29,6 +29,7 @@ export type QuickAction = {
 export default function DashboardOverview({
   banner,
   greeting,
+  headId,
   headline,
   lead,
   brief,
@@ -47,6 +48,12 @@ export default function DashboardOverview({
    *  under the figures is a warning below the fold on a phone. */
   banner?: ReactNode;
   greeting?: string;
+  /** An anchor on the greeting card itself, for a link that should land on
+   *  it whole -- the patient's "Go to the join button" lands here, so the
+   *  card's title, the session sentence and the button below it are read
+   *  together instead of the jump stopping at the button and leaving it
+   *  under the sticky header with the next block in view. */
+  headId?: string;
   /** One sentence naming the single most important fact right now - the
    *  next session, the next payout, the queue that is longest. */
   headline?: ReactNode;
@@ -86,7 +93,7 @@ export default function DashboardOverview({
     <section id="overview" className="overview-grid scroll-mt-24">
       {banner && <div className="ov-banner">{banner}</div>}
       {(greeting || headline) && (
-        <div className="ov-head rounded-2xl border border-slate-200 bg-gradient-to-br from-teal-50/80 via-white to-white p-5 shadow-sm sm:p-6">
+        <div id={headId} className="ov-head scroll-mt-24 rounded-2xl border border-slate-200 bg-gradient-to-br from-teal-50/80 via-white to-white p-5 shadow-sm sm:p-6">
           {greeting && (
             <p className="text-[13px] font-semibold uppercase tracking-wide text-teal-700">{greeting}</p>
           )}

@@ -22341,3 +22341,58 @@ alter table profiles add column if not exists partner_statement_month text
 alter table policy_acceptances drop constraint if exists policy_acceptances_context_check;
 alter table policy_acceptances add constraint policy_acceptances_context_check
   check (context in ('signup', 'reaccept', 'booking', 'booking_on_file'));
+
+-- ---------------------------------------------------------------------------
+-- Hindi in the booking wizard is an admin switch, and only ever offered to a
+-- visitor in India (owner's decision, Dec 2026). On by default, so turning
+-- the column on changes nothing for a visitor in India; the wizard reads it
+-- in its own query and treats an unreadable answer as off (English only),
+-- see src/lib/bookingCopy.ts hindiOffered.
+-- ---------------------------------------------------------------------------
+alter table site_settings add column if not exists booking_hindi_enabled boolean not null default true;
+
+-- ---------------------------------------------------------------------------
+-- Check, find, treat (owner-approved, Dec 2026; docs/rules/clinical.md
+-- "Choosing today's tests"). The physiotherapist ticks today's tests before
+-- a guided check starts; the run keeps the ordered list of test ids it was
+-- started with, and every reader composes the run's steps from it
+-- (src/lib/checkPlan.ts composeProtocol). Null is a run started before this
+-- (or with no list sent): the protocol's own steps, unchanged. It is set
+-- once, at the start: assessment_runs_guard already refuses any later
+-- change to a column other than the end.
+--
+-- Three clinic settings ride with it: the library tests and home exercises
+-- the clinic has switched off (lists of keys; empty is everything on), and
+-- the sternal-precautions rule the home plan follows after open-heart
+-- surgery - 'strict' (no arm loading at all, the default and the rule the
+-- app always followed) or 'tube' (movement kept close to the body, the
+-- newer approach, which allows the exercises marked tube-safe).
+-- ---------------------------------------------------------------------------
+alter table assessment_runs add column if not exists chosen_tests jsonb;
+alter table assessment_runs drop constraint if exists assessment_runs_chosen_tests_shape;
+alter table assessment_runs add constraint assessment_runs_chosen_tests_shape
+  check (chosen_tests is null or (jsonb_typeof(chosen_tests) = 'array' and jsonb_array_length(chosen_tests) <= 16));
+
+alter table site_settings add column if not exists check_tests_off jsonb not null default '[]'::jsonb;
+alter table site_settings add column if not exists exercises_off jsonb not null default '[]'::jsonb;
+alter table site_settings add column if not exists sternal_precautions_rule text not null default 'strict';
+alter table site_settings drop constraint if exists site_settings_check_lists_shape;
+alter table site_settings add constraint site_settings_check_lists_shape
+  check (jsonb_typeof(check_tests_off) = 'array' and jsonb_typeof(exercises_off) = 'array');
+alter table site_settings drop constraint if exists site_settings_sternal_rule_check;
+alter table site_settings add constraint site_settings_sternal_rule_check
+  check (sternal_precautions_rule in ('strict', 'tube'));
+
+-- ---------------------------------------------------------------------------
+-- The live check banner (owner-approved, Dec 2026; docs/rules/dashboards.md).
+-- While a guided check is live every patient page carries one banner to the
+-- live check. It goes when the physiotherapist ends the check, or this many
+-- minutes after the booked session's end time if nobody does - whichever
+-- comes first. 0-60, default 10; 0 hides it at the end time itself. Read
+-- through src/lib/adminSettings.ts (SITE_SETTINGS_SELECT) with the same
+-- default; set on Settings -> Clinic -> Booking.
+-- ---------------------------------------------------------------------------
+alter table site_settings add column if not exists live_check_banner_after_minutes integer not null default 10;
+alter table site_settings drop constraint if exists site_settings_live_check_banner_after_minutes_check;
+alter table site_settings add constraint site_settings_live_check_banner_after_minutes_check
+  check (live_check_banner_after_minutes between 0 and 60);

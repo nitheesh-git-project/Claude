@@ -99,6 +99,8 @@ describe("the registry", () => {
       "borg_cr10",
       "borg_rpe",
       "mds_updrs_3",
+      // Licensed through Mapi Research Trust since May 2023.
+      "koos12",
     ]) {
       expect(licensed, key).toContain(key);
     }
