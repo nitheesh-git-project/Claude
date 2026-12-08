@@ -82,6 +82,16 @@ Dates in the clinic's zone, voice, no browser default ever speaking to a person,
   year), never on a wrapper. `src/lib/hydrationSafety.test.ts` walks the
   client components for the first and holds the other two by file;
   `e2e/public-hydration.spec.ts` drives a browser with all three differences.
+  A fourth was the path itself: on Vercel the home page is prerendered under
+  the internal path `/index` (its flight data reads `"c":["","index"]`), so
+  `usePathname()` said "/index" on the server and "/" in the browser, and the
+  phone's booking bar (front pages only) was missing from the prerendered
+  home page and drawn on hydration - #418 on every deployed home page,
+  live included. A local `next build` prerenders it as "/", so only a
+  deployment shows it. Every client component reads the path through
+  `useRoutePathname` (`src/lib/`), which reads "/index" as "/"; there is no
+  `/index` route. `src/lib/routePathname.test.ts` fails on a direct
+  `usePathname` import anywhere under `src/`.
 - **An account says when it was created, with the time on it, wherever that
   account has a screen.** `profiles.created_at` was rendered three ways and
   not at all in two places: the People directory carried the date *and* the

@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
-import { usePathname, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { useRoutePathname } from "@/lib/useRoutePathname";
 import { usePendingWork } from "@/lib/pendingWork";
 
 // Every link says it heard you, wherever it was written.
@@ -59,7 +60,7 @@ function isPlainLeftClick(event: MouseEvent): boolean {
 
 export default function LinkProgress() {
   const { begin } = usePendingWork();
-  const pathname = usePathname();
+  const pathname = useRoutePathname();
   const searchParams = useSearchParams();
   const releaseRef = useRef<(() => void) | null>(null);
   const timerRef = useRef<number | null>(null);

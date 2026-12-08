@@ -3,7 +3,7 @@
 import { lockPageScroll } from "@/lib/pageScrollLock";
 import { useEffect, useRef, useState, type ComponentProps, type MouseEvent, type ReactNode } from "react";
 import TutorialInfoButton from "@/components/tutorial/TutorialInfoButton";
-import { usePathname } from "next/navigation";
+import { useRoutePathname } from "@/lib/useRoutePathname";
 import { createClient } from "@/lib/supabase/client";
 import AvatarThumbnail from "@/components/profile/AvatarThumbnail";
 import { useIdleTimeout } from "@/lib/useIdleTimeout";
@@ -102,7 +102,7 @@ export default function DashboardShell({
   realtimeTables?: string[];
   children: ReactNode;
 }) {
-  const pathname = usePathname();
+  const pathname = useRoutePathname();
   // Every nav entry below is a hard anchor on purpose (see renderHomeLink),
   // so React never learns the navigation happened. This marks the page as
   // leaving on click, so the teal bar is up for the whole wait.

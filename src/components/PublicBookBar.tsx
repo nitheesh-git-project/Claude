@@ -2,7 +2,7 @@
 
 import { usePricing } from "@/components/pricing/PricingProvider";
 import Link from "@/components/system/ProgressLink";
-import { usePathname } from "next/navigation";
+import { useRoutePathname } from "@/lib/useRoutePathname";
 import { isAuthCtaHiddenRoute, isAuthCtaSignedOutRoute, isBookBarRoute } from "@/lib/dashboardShellRoutes";
 import { useAccountDestination } from "@/lib/useAccountDestination";
 import { BOOK_CONNECTOR } from "@/lib/marketingNav";
@@ -31,7 +31,7 @@ export default function PublicBookBar({
   /** Only the links the clinic has filled in. */
   contact?: PublicContactLinks;
 }) {
-  const pathname = usePathname();
+  const pathname = useRoutePathname();
   // Off outside India unless an admin allows it (Countries & currency).
   const { homeVisitsOffered } = usePricing();
   const homeVisitEnabled = homeVisitSwitch && homeVisitsOffered;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { usePathname } from "next/navigation";
+import { useRoutePathname } from "@/lib/useRoutePathname";
 import { isFrontPageRoute } from "@/lib/dashboardShellRoutes";
 
 /**
@@ -17,7 +17,7 @@ import { isFrontPageRoute } from "@/lib/dashboardShellRoutes";
  * the browser.
  */
 export default function ScrollTopOnNavigate() {
-  const pathname = usePathname();
+  const pathname = useRoutePathname();
   const first = useRef(true);
 
   useEffect(() => {

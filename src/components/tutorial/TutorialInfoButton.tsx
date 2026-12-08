@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { useRoutePathname } from "@/lib/useRoutePathname";
 import { chapterForSection, tutorialSectionForPath } from "@/lib/tutorial";
 import { useTutorial } from "./TutorialProvider";
 
@@ -29,7 +29,7 @@ export default function TutorialInfoButton({
   className?: string;
 }) {
   const tutorial = useTutorial();
-  const pathname = usePathname();
+  const pathname = useRoutePathname();
   if (!tutorial) return null;
   const key = section ?? tutorialSectionForPath(pathname ?? "");
   if (key === null) return null;
