@@ -1992,11 +1992,18 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
   1. **Today's tests are chosen before Start, and fixed at Start.** The
      start panel shows "Today's tests" as one line with the minutes (amber
      over 15) and a "Change tests" list grouped by menu
-     (`TodaysTests.tsx`). Ticked for you: the protocol's own tests and the
+     (`TodaysTests.tsx`). The list is the **whole library for the patient's
+     kind** (`offeredLibraryTests`: every test whose `kinds` holds the
+     protocol's profile kind, less the switched-off ones): the protocol's own
+     menus first, then the rest folded under "More from the library"
+     (`CheckOption.wider`, never ticked for you), with "Search all tests"
+     over each test's name, what it finds and its area (`searchOptions`).
+     Another kind's test stays refused: its measure could not be recorded for
+     this patient. Ticked for you: the protocol's own tests and the
      area's recommended library tests (`checkChoices`, `src/lib/checkPlan.ts`)
      - or, on a return visit, the tests chosen last time for that protocol.
      The ids go to `/api/therapist/assessment-runs/start` as `tests`, are
-     checked there (`chosenTestsProblem`: known, offered for this protocol,
+     checked there (`chosenTestsProblem`: known, offered for this protocol's kind,
      not switched off, at most 16; otherwise 400 `bad_tests`) and stored in
      `assessment_runs.chosen_tests`, which the run guard makes immutable.
      Null is a run started without a list: the protocol unchanged.

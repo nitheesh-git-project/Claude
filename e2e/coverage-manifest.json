@@ -5356,7 +5356,7 @@
     {
       "id": "therapist.check-find-treat",
       "runner": "therapist",
-      "title": "Check, find, treat: the start panel shows today's tests as one line with the minutes and Change tests ticks and unticks them, with a way back to the suggested tests; the start route refuses a test that is not offered without opening a run; starting from the panel stores the ticked list on the run and the cockpit runs exactly those tests; Settings -> Clinical Questions shows the sternal rule and the test and exercise switches, and update-setting refuses an unknown key or rule",
+      "title": "Check, find, treat: the start panel shows today's tests as one line with the minutes and Change tests ticks and unticks them, with a way back to the suggested tests; Change tests opens the whole library for the patient's kind, the check's own area first and the rest folded under More from the library, with a search that finds a test from any area; the start route refuses a test that is not offered without opening a run; starting from the panel stores the ticked list on the run and the cockpit runs exactly those tests; Settings -> Clinical Questions shows the sternal rule and the test and exercise switches, and update-setting refuses an unknown key or rule",
       "required": true,
       "status": "covered",
       "coverage": [
@@ -5367,7 +5367,8 @@
             "CFT-002",
             "CFT-003",
             "CFT-004",
-            "CFT-005"
+            "CFT-005",
+            "CFT-006"
           ],
           "level": "browser"
         }
