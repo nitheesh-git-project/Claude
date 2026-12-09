@@ -22449,3 +22449,28 @@ create policy "assessment_camera_measure_select_admin" on assessment_camera_meas
   for select using (is_admin());
 
 revoke insert, update, delete on assessment_camera_measure from anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Promo codes for a patient's first session, and how they meet the First
+-- session offer (owner's decision, Dec 2026; docs/rules/discounts.md
+-- "A new patient's promo code").
+--
+-- promo_codes_first_timers_enabled: whether the checkout's code field is
+-- offered to a patient who has never paid for a session. On by default, so
+-- applying this changes nothing: the field showed to everybody before. Off
+-- hides the field from a new patient, and the quote refuses a code typed
+-- anyway (src/lib/checkoutQuote.ts), since a hidden field is not a rule.
+--
+-- first_session_promo_stacking: what happens when a new patient's promo code
+-- meets the First session offer. 'largest' (the default, and the only rule
+-- before this) charges the bigger discount alone; 'combine' adds the two
+-- together, capped at the session price. A combined discount is recorded
+-- with discount_source 'promo_code': the code is what made it combine, and
+-- both halves are clinic-funded marketing, so the therapist's share reads
+-- the same either way (src/lib/shareBase.ts).
+-- ---------------------------------------------------------------------------
+alter table site_settings add column if not exists promo_codes_first_timers_enabled boolean not null default true;
+alter table site_settings add column if not exists first_session_promo_stacking text not null default 'largest';
+alter table site_settings drop constraint if exists site_settings_first_session_promo_stacking_check;
+alter table site_settings add constraint site_settings_first_session_promo_stacking_check
+  check (first_session_promo_stacking in ('largest', 'combine'));

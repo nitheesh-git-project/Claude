@@ -175,11 +175,45 @@ The four acquisition discounts, promo codes, patient invites, and the one module
        Someone who genuinely sends ten patients is worth ten rewards;
        someone sending a hundred is running a scheme, and the refusal is
        worded so it does not tell the invitee about somebody else's account.
+     - **A new patient claims on the pay step, not only on Home.** The
+       dashboard's "Got a code from a friend?" was the only entry, and a
+       patient booking through the wizard reaches Home only after paying -
+       by which time `claim_invite()` refuses them as no longer new. Step 3
+       now offers the same claim (`InviteCodeField`, the same
+       `/api/patient/invite/claim`) when the quote says so
+       (`inviteCodeOpen`: invites on, a welcome above zero, a signed-in
+       patient who is still new); a claim re-quotes, and the welcome lands
+       on the bill if it is the largest discount. The inviter's card has
+       **Share invite link** (`/book?invite=CODE`, the phone's share sheet
+       where there is one): the link only fills the field in, it never
+       claims without the friend's tap.
   They never stack (`resolveDiscount`), and where more than one applies the
   patient pays the lowest - the clinic agreed to every one of those prices,
   so charging a higher one because an admin tried to help would be perverse.
   A tie goes to the more deliberate decision: goodwill, then the code the
   patient typed, then a campaign that runs itself.
+  **A new patient's promo code** is the one admin-chosen exception (owner's
+  decision, Dec 2026; Money -> Costs, beside the promo master switch):
+  - `promo_codes_first_timers_enabled` (on by default, which is how it
+    behaved before): off hides the code field from a patient who has never
+    committed to a session, and the quote and the promo preview both
+    refuse a code typed anyway with *"Promo codes are for returning
+    patients..."* - a hidden field is not a rule. The quote carries the
+    answer as `promoCodesEnabled`, so the wizard hides the field per
+    patient, not per page.
+  - `first_session_promo_stacking`: `largest` (default; the rule above)
+    or `combine` - the First session offer's discount plus the code's, each
+    worked on the list price, capped at the price, a sub-gateway remainder
+    given away (`combineFirstSessionAndPromo`). Only these two ever
+    combine; goodwill and invite halves still compete. A combined discount
+    is recorded as `promo_code` (the owner chose one line in the books over
+    a split), labelled *"First session offer + promo code"* on the bill,
+    and is clinic-funded like both its parts, so the therapist's share does
+    not move (`shareBase.ts`).
+  - Any change that leaves both running for new patients - the offer
+    turned on, codes opened to new patients, codes switched on, the
+    stacking rule changed - asks first, with the rule in force and a worked
+    figure on a real category price (`firstTimerPromoWarning.ts`).
   Three rules are load-bearing:
   - **Travel is never discounted.** It is a pass-through reimbursement paid
     to the therapist in full, so discounting it makes them fund their own

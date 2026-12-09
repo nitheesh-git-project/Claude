@@ -4,6 +4,9 @@ import { useOptimistic, useState, useTransition } from "react";
 import { useSaveSetting } from "@/lib/useSaveSetting";
 import { useRouter } from "@/lib/useRouter";
 import { formatRupees } from "@/lib/formatMoney";
+import { useConfirm } from "@/lib/useConfirm";
+import { firstTimerPromoWarning } from "@/lib/firstTimerPromoWarning";
+import type { FirstSessionPromoStacking } from "@/lib/discounts";
 
 /**
  * The one standing discount: what a patient pays for their first session.
@@ -21,6 +24,8 @@ export default function FirstSessionOfferForm({
   type,
   value,
   sampleListPricePaise,
+  promoOpenToNewPatients = false,
+  stacking = "largest",
 }: {
   enabled: boolean;
   type: "fixed" | "percent";
@@ -28,9 +33,15 @@ export default function FirstSessionOfferForm({
   /** A real category price, so the preview quotes a figure the admin
    *  recognises rather than an invented one. */
   sampleListPricePaise: number | null;
+  /** Promo codes are running and open to new patients (Money -> Costs), so
+   *  turning this offer on gives a new patient two discounts to meet. */
+  promoOpenToNewPatients?: boolean;
+  /** How those two meet, for the warning. */
+  stacking?: FirstSessionPromoStacking;
 }) {
   const saveSetting = useSaveSetting();
   const router = useRouter();
+  const { confirm, dialog } = useConfirm();
   const [optimisticEnabled, setOptimisticEnabled] = useOptimistic(enabled);
   const [isTogglePending, startToggle] = useTransition();
   const [toggleError, setToggleError] = useState<string | null>(null);
@@ -43,9 +54,22 @@ export default function FirstSessionOfferForm({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
-  function handleToggle() {
+  async function handleToggle() {
     const next = !optimisticEnabled;
     setToggleError(null);
+    // Two discounts for one new patient is a decision, not a side effect:
+    // say what a new patient with a code will pay before it starts.
+    if (next && promoOpenToNewPatients) {
+      const ok = await confirm(
+        firstTimerPromoWarning({
+          stacking,
+          offer: { enabled: true, type, value },
+          samplePricePaise: sampleListPricePaise,
+        }),
+        { confirmLabel: "Turn the offer on", cancelLabel: "Keep it off" }
+      );
+      if (!ok) return;
+    }
     startToggle(async () => {
       setOptimisticEnabled(next);
       try {
@@ -129,6 +153,7 @@ export default function FirstSessionOfferForm({
         </button>
       </div>
       {toggleError && <p className="text-[11px] text-red-600 mt-2">{toggleError}</p>}
+      {dialog}
 
       <div className="mt-5 border-t border-slate-100 pt-4">
         <div className="flex flex-wrap items-end gap-3">

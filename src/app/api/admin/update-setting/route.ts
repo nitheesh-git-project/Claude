@@ -48,6 +48,11 @@ const ALLOWED_COLUMNS = new Set([
   "first_session_offer_type",
   "first_session_offer_value",
   "promo_codes_enabled",
+  // Whether a patient who has never paid for a session is offered the code
+  // field, and how their code meets the First session offer. Both sit
+  // beside the master switch on Money -> Costs.
+  "promo_codes_first_timers_enabled",
+  "first_session_promo_stacking",
   // Whether the booking wizard offers its Hindi switch to visitors in India.
   "booking_hindi_enabled",
   // How long a trusted patient's balance may sit before the clinic calls it
@@ -253,6 +258,7 @@ export async function POST(request: NextRequest) {
   if (
     (key === "first_session_offer_enabled" ||
       key === "promo_codes_enabled" ||
+      key === "promo_codes_first_timers_enabled" ||
       key === "booking_hindi_enabled" ||
       key === "invite_rewards_enabled" ||
       key === "care_plan_requires_approval" ||
@@ -555,6 +561,12 @@ export async function POST(request: NextRequest) {
   ) {
     return NextResponse.json(
       { error: "value must be 'fixed' or 'percent'" },
+      { status: 400 }
+    );
+  }
+  if (key === "first_session_promo_stacking" && value !== "largest" && value !== "combine") {
+    return NextResponse.json(
+      { error: "value must be 'largest' or 'combine'" },
       { status: 400 }
     );
   }
@@ -910,6 +922,7 @@ export async function POST(request: NextRequest) {
     key === "online_cancellation_refund_hours" ||
     key === "payment_tries_before_access" ||
     key === "promo_codes_enabled" ||
+    key === "promo_codes_first_timers_enabled" ||
     key === "booking_hindi_enabled" ||
     key === "booking_horizon_days"
   ) {

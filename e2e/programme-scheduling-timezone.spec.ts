@@ -158,20 +158,26 @@ test("PST-003: a patient picks a time in the scheduler and it books", async ({ p
   const card = page.locator("div", { has: page.getByText(code ?? "", { exact: false }) }).filter({
     has: page.getByRole("button", { name: "Schedule sessions" }),
   }).last();
+  // The scheduler drops a suggested time no physiotherapist can take once
+  // the open hours arrive -- and if they arrive after its give-up wait (a
+  // slow server), that narrowing lands late. Wait for the answer itself, so
+  // the rows counted below are the ones that stay.
+  const openHours = page.waitForResponse((r) => r.url().includes("/api/appointments/open-hours"), { timeout: 60_000 });
   await card.getByRole("button", { name: "Schedule sessions" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
+  await openHours;
+  // The calendar is hidden (aria-hidden) until the free-hours check lands,
+  // and when it lands any suggested time no physiotherapist can take is
+  // dropped from the list -- counted before then, the loop below clicks a
+  // row that is about to disappear.
+  await expect(dialog.getByRole("group", { name: "Choose dates" })).toBeVisible({ timeout: 30_000 });
 
   // The scheduler opens with suggested times already filling every slot it
   // can; clear them so a time can be picked by hand, as a patient would.
   // Each removal waits for the list to shrink before counting again: read
   // straight after a click, the count can still include the row that click
   // removed, and the next click then waits on a button that is gone.
-  // First let the free-hours check land: the calendar is hidden (aria-hidden)
-  // until it does, and when it lands any suggested time no physiotherapist
-  // can take is dropped from the list -- counted before then, the loop
-  // below clicks a row that is about to disappear.
-  await expect(dialog.getByRole("group", { name: "Choose dates" })).toBeVisible({ timeout: 30_000 });
   const remove = dialog.getByRole("button", { name: "Remove" });
   for (let left = await remove.count(); left > 0; left--) {
     await remove.first().click();

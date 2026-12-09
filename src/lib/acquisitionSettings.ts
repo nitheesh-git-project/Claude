@@ -14,6 +14,11 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { INVITE_SETTINGS_DEFAULTS, type InviteSettings } from "@/lib/inviteRewards";
+import {
+  FIRST_SESSION_PROMO_STACKING_DEFAULT,
+  parseFirstSessionPromoStacking,
+  type FirstSessionPromoStacking,
+} from "@/lib/discounts";
 
 type AdminClient = SupabaseClient;
 
@@ -28,6 +33,39 @@ export async function readPromoCodesEnabled(admin: AdminClient): Promise<boolean
     return data?.promo_codes_enabled === true;
   } catch {
     return false;
+  }
+}
+
+export type FirstTimerPromoRules = {
+  /** Whether a patient who has never paid for a session is offered the
+   *  promo code field (and has a typed code honoured). */
+  firstTimersEnabled: boolean;
+  /** How their code meets the First session offer. */
+  stacking: FirstSessionPromoStacking;
+};
+
+/**
+ * The two rules for a new patient's promo code. Fails closed like the rest
+ * of this module: unreadable means no code for a new patient and the bigger
+ * discount alone -- the smaller give-away on both counts.
+ */
+export async function readFirstTimerPromoRules(admin: AdminClient): Promise<FirstTimerPromoRules> {
+  const closed: FirstTimerPromoRules = {
+    firstTimersEnabled: false,
+    stacking: FIRST_SESSION_PROMO_STACKING_DEFAULT,
+  };
+  try {
+    const { data, error } = await admin
+      .from("site_settings")
+      .select("promo_codes_first_timers_enabled, first_session_promo_stacking")
+      .maybeSingle();
+    if (error || !data) return closed;
+    return {
+      firstTimersEnabled: data.promo_codes_first_timers_enabled === true,
+      stacking: parseFirstSessionPromoStacking(data.first_session_promo_stacking),
+    };
+  } catch {
+    return closed;
   }
 }
 

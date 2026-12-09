@@ -67,4 +67,28 @@ describe("splitSessionSettlement", () => {
     expect(split.partnerSharePaise).toBe(0);
     expect(split.clinicSharePaise).toBe(0);
   });
+
+  it("pays the therapist on a clinic-funded offer, and records the offer's cost against the clinic", () => {
+    // A free first session: nothing collected, Rs 499 list, therapist 60%.
+    const split = splitSessionSettlement({
+      grossPaise: 0,
+      travelPaise: 0,
+      therapistSharePaise: 29940,
+      hospitalSharePercent: 20,
+      clinicFundedDiscountPaise: 49900,
+    });
+    expect(split.therapistSharePaise).toBe(29940);
+    expect(split.partnerSharePaise).toBe(0);
+    expect(split.clinicSharePaise).toBe(-29940);
+    expect(split.therapistSharePaise + split.partnerSharePaise + split.clinicSharePaise).toBe(0);
+    // Only up to the funded discount: a share above gross + discount is still clamped.
+    const capped = splitSessionSettlement({
+      grossPaise: 44910,
+      travelPaise: 0,
+      therapistSharePaise: 99999,
+      hospitalSharePercent: null,
+      clinicFundedDiscountPaise: 4990,
+    });
+    expect(capped.therapistSharePaise).toBe(49900);
+  });
 });

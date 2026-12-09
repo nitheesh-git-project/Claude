@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
+  combineFirstSessionAndPromo,
+  parseFirstSessionPromoStacking,
   decideGoodwillOnPrepaid,
   applyFirstSessionOffer,
   applyGoodwillDiscount,
@@ -468,5 +470,32 @@ describe("decideGoodwillOnPrepaid", () => {
     for (const source of ["first_session_offer", "promo_code", "invite_welcome", null]) {
       expect(decideGoodwillOnPrepaid({ currentSource: source, currentDiscountPaise: 50_000, newDiscountPaise: 1_000 }), String(source)).toEqual({ ok: true });
     }
+  });
+});
+
+describe("a new patient's promo code meeting the First session offer", () => {
+  const offerOutcome = { listPricePaise: 149900, discountPaise: 100000, payablePaise: 49900, source: "first_session" as const };
+  const promo = (off: number) => ({ listPricePaise: 149900, discountPaise: off, payablePaise: 149900 - off, source: "promo_code" as const });
+
+  it("adds the two together and records it as the code", () => {
+    const got = combineFirstSessionAndPromo(149900, offerOutcome, promo(14990));
+    expect(got).toEqual({ listPricePaise: 149900, discountPaise: 114990, payablePaise: 34910, source: "promo_code" });
+  });
+
+  it("caps at the session price, and gives away a remainder too small to charge", () => {
+    expect(combineFirstSessionAndPromo(149900, offerOutcome, promo(60000)).payablePaise).toBe(0);
+    expect(combineFirstSessionAndPromo(149900, offerOutcome, promo(49850)).payablePaise).toBe(0);
+  });
+
+  it("is just the one discount when the other takes nothing off", () => {
+    expect(combineFirstSessionAndPromo(149900, offerOutcome, promo(0))).toBe(offerOutcome);
+    const none = { listPricePaise: 149900, discountPaise: 0, payablePaise: 149900, source: null };
+    expect(combineFirstSessionAndPromo(149900, none, promo(5000)).discountPaise).toBe(5000);
+  });
+
+  it("reads anything unknown as the safe default", () => {
+    expect(parseFirstSessionPromoStacking("combine")).toBe("combine");
+    expect(parseFirstSessionPromoStacking("both")).toBe("largest");
+    expect(parseFirstSessionPromoStacking(null)).toBe("largest");
   });
 });

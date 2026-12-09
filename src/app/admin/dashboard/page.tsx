@@ -53,7 +53,7 @@ import RecommendationSettingsForm from "@/components/admin/RecommendationSetting
 import FirstSessionOfferForm from "@/components/admin/FirstSessionOfferForm";
 import InviteRewardsForm from "@/components/admin/InviteRewardsForm";
 import PromoCodeManager, { type PromoCodeRow } from "@/components/admin/PromoCodeManager";
-import { readInviteSettings, readPromoCodesEnabled } from "@/lib/acquisitionSettings";
+import { readFirstTimerPromoRules, readInviteSettings, readPromoCodesEnabled } from "@/lib/acquisitionSettings";
 import HomeVisitPriceList from "@/components/admin/HomeVisitPriceList";
 import HomeVisitAreaManager from "@/components/admin/HomeVisitAreaManager";
 import AdminCountryPricingTab from "@/components/admin/AdminCountryPricingTab";
@@ -1309,6 +1309,7 @@ export default async function AdminDashboardPage({
     offerRow,
     promoCodesEnabled,
     inviteSettings,
+    firstTimerPromo,
     categoryImageRows,
     categorySpecialtyRows,
     categoryFocalRows,
@@ -1387,6 +1388,7 @@ export default async function AdminDashboardPage({
     ),
     readPromoCodesEnabled(admin),
     readInviteSettings(admin),
+    readFirstTimerPromoRules(admin),
     guard(
       async () => (await admin.from("treatment_categories").select("id, image_url")).data,
       null as { id: string; image_url: string | null }[] | null
@@ -4461,6 +4463,8 @@ export default async function AdminDashboardPage({
         enabled={firstSessionOffer.enabled}
         type={firstSessionOffer.type}
         value={firstSessionOffer.value}
+        promoOpenToNewPatients={promoCodesEnabled && firstTimerPromo.firstTimersEnabled}
+        stacking={firstTimerPromo.stacking}
         sampleListPricePaise={
           (treatmentCategories ?? []).find((c) => c.active)?.price_paise ?? null
         }
@@ -6337,6 +6341,10 @@ export default async function AdminDashboardPage({
           <PromoCodeManager
             codes={promoCodeRows}
             enabled={promoCodesEnabled}
+            firstTimersEnabled={firstTimerPromo.firstTimersEnabled}
+            stacking={firstTimerPromo.stacking}
+            firstSessionOffer={firstSessionOffer}
+            samplePricePaise={(treatmentCategories ?? []).find((c) => c.active)?.price_paise ?? null}
             nowIso={new Date(nowTimestamp()).toISOString()}
           />
           {scopeCanManage(viewerScope, "money") && (

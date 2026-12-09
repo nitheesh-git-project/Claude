@@ -16,6 +16,7 @@ import SessionDetailDrawer, {
 import { formatSlotTime } from "@/lib/formatSlotTime";
 import { BASE_DURATION_MINUTES } from "@/lib/pricing";
 import { sessionListPricePaise } from "@/lib/sessionListPrice";
+import { describePriceBreakdown } from "@/lib/sessionPriceBreakdown";
 import { describeSessionPayment } from "@/lib/sessionPaymentState";
 import { sortSessionsNewestFirst } from "@/lib/sessionOrdering";
 import { rowActivationProps } from "@/lib/rowActivation";
@@ -154,8 +155,8 @@ export default function ProfileSessionList({
               </div>
               <p className="text-slate-500">
                 {variant === "therapist" ? `${a.concern ?? "General Consultation"} • ` : ""}
-                {formatSlotTime(a.slot_time, a.timezone)} • {durationMinutes} min • ₹
-                {formatRupees(feePaise)}
+                {formatSlotTime(a.slot_time, a.timezone)} • {durationMinutes} min •{" "}
+                {describePriceBreakdown(a).free ? "Free" : `₹${formatRupees(feePaise)}`}
                 {a.session_code && (
                   <span className="ml-1 font-mono text-slate-500">• {a.session_code}</span>
                 )}

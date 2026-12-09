@@ -2310,6 +2310,18 @@
       ],
       "integration": "local",
       "destructive": false
+    },
+    "booking-details-editable.spec.ts": {
+      "runner": "integrity",
+      "levels": [
+        "browser",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
     }
   },
   "flows": [
@@ -2533,6 +2545,13 @@
             "RES-005"
           ],
           "level": "browser"
+        },
+        {
+          "spec": "booking-details-editable.spec.ts",
+          "tests": [
+            "BDE-001"
+          ],
+          "level": "browser"
         }
       ],
       "rules": [
@@ -2602,7 +2621,10 @@
             "PRC-005",
             "INV-002",
             "INV-003",
-            "INV-005"
+            "INV-005",
+            "PRC-009",
+            "PRC-010",
+            "PRC-011"
           ],
           "level": "api"
         },
