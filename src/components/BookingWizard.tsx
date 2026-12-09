@@ -18,6 +18,8 @@ import {
 import { DEFAULT_ADMIN_SETTINGS } from "@/lib/adminSettings";
 import { escapeOffered, type PaymentTryAnswer, type PaymentTryOutcome } from "@/lib/paymentTries";
 import PromoCodeField from "@/components/booking/PromoCodeField";
+import InviteCodeField from "@/components/booking/InviteCodeField";
+import { isWellFormedInviteCode, normalizeInviteCode } from "@/lib/inviteRewards";
 import { checkReferralCode, type ReferralCodeCheck } from "@/lib/checkReferralCode";
 import { CANCELLATION_FULL_REFUND_HOURS } from "@/lib/pricing";
 import { isValidStoredPhone } from "@/lib/phoneNumber";
@@ -125,6 +127,12 @@ type CheckoutQuoteResponse = {
    *  figure above is the rupee amount Razorpay takes; this is how they are
    *  printed, so the screen shows what the server charged. */
   pricing?: CountryPricing | null;
+  /** Whether this patient is offered the code field: false for a new
+   *  patient while an admin keeps promo codes to returning patients. */
+  promoCodesEnabled?: boolean;
+  /** Whether to offer a friend's invite code (a signed-in new patient while
+   *  invites run). */
+  inviteCodeOpen?: boolean;
 };
 
 type SignupOutcome =
@@ -195,6 +203,13 @@ export default function BookingWizard({
   const refundWindowHours = cancellationRefundHours;
   const leadTimeMs = leadTimeMsFromHours(bookingLeadTimeHours);
   const searchParams = useSearchParams();
+  // A friend's invite link (/book?invite=CODE, from their dashboard's
+  // "Copy invite link"). Offered, already filled in, on the pay step; never
+  // applied without the patient's tap. Only a well-formed code is carried.
+  const [inviteFromLink] = useState(() => {
+    const raw = normalizeInviteCode(searchParams.get("invite"));
+    return isWellFormedInviteCode(raw) ? raw : "";
+  });
   const [step, setStep] = useState(1);
   // Step 1's Continue is asking the server whether the time clashes.
   const [slotChecking, setSlotChecking] = useState(false);
@@ -2485,7 +2500,11 @@ export default function BookingWizard({
               </p>
             )}
           </div>
-          {promoCodesEnabled && (
+          {/* The page's switch says whether the clinic runs codes at all;
+              the quote says whether this patient may use one (a new patient
+              only when an admin allows it). Until a quote lands, the page's
+              answer stands -- the claim re-asks either way. */}
+          {promoCodesEnabled && quote?.promoCodesEnabled !== false && (
             <div className="pt-1">
               <PromoCodeField
                 categoryId={selectedCategory?.id ?? null}
@@ -2498,6 +2517,14 @@ export default function BookingWizard({
                   // total has to be the one the order route will resolve.
                   void refreshQuote(appointmentId, code);
                 }}
+              />
+            </div>
+          )}
+          {quote?.inviteCodeOpen && (
+            <div className="pt-1">
+              <InviteCodeField
+                initialCode={inviteFromLink}
+                onClaimed={() => void refreshQuote(appointmentId, promoCode)}
               />
             </div>
           )}

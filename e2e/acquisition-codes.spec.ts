@@ -117,7 +117,13 @@ test.describe("Promo codes and invites", () => {
     if (!admin) return;
     await admin
       .from("site_settings")
-      .update({ promo_codes_enabled: false, invite_rewards_enabled: false })
+      .update({
+        promo_codes_enabled: false,
+        invite_rewards_enabled: false,
+        promo_codes_first_timers_enabled: true,
+        first_session_promo_stacking: "largest",
+        first_session_offer_enabled: false,
+      })
       .not("id", "is", null);
     // Unpaid bookings left behind become "Payment not completed" feed items
     // on a real fixture patient's dashboard, which is noise for the next run
@@ -371,6 +377,106 @@ test.describe("Promo codes and invites", () => {
       });
       expect(res.status(), who).toBe(403);
     }
+  });
+
+  // ------------------------------------------------- a new patient's code
+
+  /** The quote a signed-out visitor reads at Step 3 -- the new patient the
+   *  first-timer rules are about. */
+  async function anonymousQuote(promoCode: string | null) {
+    const ctx = await playwrightRequest.newContext();
+    const res = await ctx.post(`${BASE}/api/appointments/quote`, { data: { categoryId, promoCode } });
+    expect(res.ok(), await res.text()).toBeTruthy();
+    const body = await res.json();
+    await ctx.dispose();
+    return body;
+  }
+
+  async function setFirstTimerRules(over: Record<string, unknown>) {
+    const { error } = await admin.from("site_settings").update(over).not("id", "is", null);
+    expect(error, error?.message ?? "").toBeNull();
+  }
+
+  test("PRC-009: with codes kept to returning patients, a new patient is offered no field and a typed code is refused", async ({ request }) => {
+    const { code } = await seedCode("NEWOFF", { kind: "percent_off", value: 20 });
+    await setFirstTimerRules({ promo_codes_first_timers_enabled: false });
+    try {
+      const quote = await anonymousQuote(code);
+      expect(quote.promoCodesEnabled, JSON.stringify(quote)).toBe(false);
+      expect(quote.promoApplied).toBe(false);
+      expect(String(quote.promoError)).toContain("returning patients");
+      expect(quote.totalPaise).toBe(CATEGORY_PRICE_PAISE);
+
+      // The preview says the same, so the field never promises what the
+      // order then refuses.
+      const preview = await request.post(`${BASE}/api/patient/promo-code/preview`, {
+        data: { categoryId, code },
+      });
+      const body = await preview.json();
+      expect(body.applies, JSON.stringify(body)).toBe(false);
+      expect(String(body.message)).toContain("returning patients");
+
+      // A returning patient still has the field and the code.
+      const appointmentId = await freshBooking(patientId);
+      const ctx = await playwrightRequest.newContext({
+        extraHTTPHeaders: { cookie: await cookieHeaderFor(QA_EMAILS.patientA) },
+      });
+      const returning = await ctx.post(`${BASE}/api/appointments/quote`, { data: { appointmentId, promoCode: code } });
+      const rBody = await returning.json();
+      expect(rBody.promoCodesEnabled, JSON.stringify(rBody)).toBe(true);
+      expect(rBody.promoApplied).toBe(true);
+      await ctx.dispose();
+    } finally {
+      await setFirstTimerRules({ promo_codes_first_timers_enabled: true });
+    }
+  });
+
+  test("PRC-010: a new patient's code and the First session offer -- the bigger one, or both when an admin says so", async () => {
+    // 20% off ₹1,200 is ₹240; the offer at 10% is ₹120.
+    const { code } = await seedCode("STACK", { kind: "percent_off", value: 20 });
+    await setFirstTimerRules({
+      first_session_offer_enabled: true,
+      first_session_offer_type: "percent",
+      first_session_offer_value: 10,
+      first_session_promo_stacking: "largest",
+    });
+    try {
+      const bigger = await anonymousQuote(code);
+      expect(bigger.discountPaise, JSON.stringify(bigger)).toBe(24000);
+      expect(bigger.promoApplied).toBe(true);
+
+      await setFirstTimerRules({ first_session_promo_stacking: "combine" });
+      const both = await anonymousQuote(code);
+      expect(both.discountPaise, JSON.stringify(both)).toBe(36000);
+      expect(both.totalPaise).toBe(CATEGORY_PRICE_PAISE - 36000);
+      // Recorded as the code (one line in the books), named as both.
+      expect(both.promoApplied).toBe(true);
+      expect(String(both.discountLabel)).toContain("First session offer + promo code");
+
+      // Without a code, "both add up" is just the offer.
+      const offerOnly = await anonymousQuote(null);
+      expect(offerOnly.discountPaise).toBe(12000);
+    } finally {
+      await setFirstTimerRules({ first_session_offer_enabled: false, first_session_promo_stacking: "largest" });
+    }
+  });
+
+  test("PRC-011: only a money admin may change who can use a code or how codes stack", async ({ request }) => {
+    for (const [key, value] of [
+      ["promo_codes_first_timers_enabled", false],
+      ["first_session_promo_stacking", "combine"],
+    ] as const) {
+      const anon = await request.post(`${BASE}/api/admin/update-setting`, { data: { key, value } });
+      expect([401, 403], `${key} anonymous`).toContain(anon.status());
+    }
+    const ctx = await playwrightRequest.newContext({
+      extraHTTPHeaders: { cookie: await cookieHeaderFor(QA_EMAILS.admin) },
+    });
+    const bad = await ctx.post(`${BASE}/api/admin/update-setting`, {
+      data: { key: "first_session_promo_stacking", value: "everything" },
+    });
+    expect(bad.status(), await bad.text()).toBe(400);
+    await ctx.dispose();
   });
 
   // --------------------------------------------------------------- invites

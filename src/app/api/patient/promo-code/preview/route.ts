@@ -8,7 +8,10 @@ import { readAppointmentServicePrice } from "@/lib/appointmentPriceServer";
 import { pricingForRequest } from "@/lib/countryPricingServer";
 import { priceForCountry } from "@/lib/countryPricing";
 import { previewPromoCode } from "@/lib/promoCodesServer";
-import { readPromoCodesEnabled } from "@/lib/acquisitionSettings";
+import { readFirstTimerPromoRules, readPromoCodesEnabled } from "@/lib/acquisitionSettings";
+import { countPriorCommittedSessions } from "@/lib/priorSessionsServer";
+import { isFirstSessionEligible } from "@/lib/discounts";
+import { FIRST_TIMER_PROMO_REFUSAL } from "@/lib/promoCodes";
 import { isWellFormedPromoCode } from "@/lib/promoCodes";
 import { enforceRateLimit } from "@/lib/rateLimitServer";
 
@@ -101,6 +104,14 @@ export async function POST(request: NextRequest) {
   const admin = createAdminClient();
   if (!(await readPromoCodesEnabled(admin))) {
     return NextResponse.json({ applies: false, message: "That code isn't recognised." });
+  }
+  // A new patient may use a code only when an admin lets them (Money ->
+  // Costs). The same test the checkout quote applies, so the preview never
+  // promises what the order will refuse.
+  const rules = await readFirstTimerPromoRules(admin);
+  if (!rules.firstTimersEnabled) {
+    const isNew = user ? isFirstSessionEligible(await countPriorCommittedSessions(admin, user.id)) : true;
+    if (isNew) return NextResponse.json({ applies: false, message: FIRST_TIMER_PROMO_REFUSAL });
   }
 
   // A real booking belongs to somebody, and only they may ask about it.

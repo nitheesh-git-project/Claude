@@ -270,6 +270,18 @@ export const SETTING_MESSAGES: Record<string, SettingMessage> = {
     on: "Patients can now type a promo code at checkout.",
     off: "Promo codes are off. The code field is hidden at checkout.",
   },
+  promo_codes_first_timers_enabled: {
+    kind: "boolean",
+    on: "New patients can now use a promo code on their first session.",
+    off: "Promo codes are now for returning patients only.",
+  },
+  first_session_promo_stacking: {
+    kind: "text",
+    describe: (v) =>
+      v === "combine"
+        ? "A new patient's promo code now adds to the First session offer."
+        : "A new patient now gets the bigger of their promo code and the First session offer.",
+  },
   invite_rewards_enabled: {
     kind: "boolean",
     on: "Patients can now invite a friend and both get money off.",
