@@ -353,13 +353,27 @@ export default function LayerTool({
           </button>
         </p>
       )}
-      {layer === "pain_map" && rows && rows.length > 0 && (
-        <details className="rounded-xl border border-slate-200 px-3">
+      {/* Tap where it hurts: the spot becomes the quick score's area and the
+          exam pop-up opens on it, so adding details is one tap, not a button
+          and then a region list. Open by default; it folds away on a phone. */}
+      {layer === "pain_map" && rows && (
+        <details open data-testid="pain-map-tap" className="rounded-xl border border-slate-200 px-3">
           <summary className="flex min-h-[44px] cursor-pointer items-center text-sm font-semibold text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600">
-            Show the Pain Map
+            Tap where it hurts to add details
           </summary>
           <div className="max-h-72 overflow-auto pb-2">
-            <PainMapView assessments={rows as unknown as PainAssessmentRow[]} />
+            <PainMapView
+              assessments={rows as unknown as PainAssessmentRow[]}
+              onPick={
+                disabled
+                  ? undefined
+                  : (region, side) => {
+                      setArea({ region, side });
+                      setChoosingArea(false);
+                      setRecording(true);
+                    }
+              }
+            />
           </div>
         </details>
       )}

@@ -476,6 +476,20 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
   3.4/10, never rounded onto a button. Nothing is preselected: the slider
   sat at 0 and saved "no pain" for an area nobody had scored, so the dialog
   now asks for the number before it saves.
+- **The exam dialog is mostly taps, and opens where you tapped.** Six
+  questions show up front (`PAIN_EXAM_CORE_KEYS`: where, when it started,
+  kind of pain, worse, better, range); the other fourteen fold under "More
+  questions (n)", counted when answered - folded, never dropped, and an
+  admin-added question lands there too. Every free-text question offers
+  ready answers as chips (`presets` on the question template, code-defined
+  like `options`; an admin override changes only the wording). A chip adds
+  its words to the typed answer or takes them back out
+  (`togglePresetAnswer`), so the answer stays plain text and the box stays
+  editable for whatever the chips don't say. The way in is the figure: the
+  dialog opens on it, the guided check's pain step shows it ("Tap where it
+  hurts to add details") and a tap opens the dialog on that area and side,
+  and on the chart a tapped point's popup gains "Record an exam here" while
+  keeping its history.
 - **A permission gate belongs beside the thing it gates.** The therapist's
   "Request access to edit" card sat three sections above the Pain Map, the
   only thing it unlocks; it is now inside that card, stating what is
@@ -768,7 +782,14 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
     posts to the therapist route (or the admin route with `asAdmin`). Refusals
     go through `progressErrors.ts`: 503 is "couldn't check", 429 is "wait",
     409 `stale` says reload. The test time is the debug clock's now; there is
-    no backdating. `GoalMilestonePlanner` (therapist only) sets the goal and
+    no backdating. When that time is later than the database's clock (the
+    debug clock ahead, or a phone clock running fast), the table's
+    `outcome_measurements_not_in_future` CHECK refuses the row and the route
+    answers 409 `measured_at_ahead` with a question, not a dead end: the
+    dialog asks "Save anyway?" once, and on yes sends the reading again with
+    `saveAnyway: true`, which the route times at the server's own clock. The
+    CHECK stays as it is; the rest of that sitting's readings (a walk's
+    vitals, the next guided step) go the same way without asking again. `GoalMilestonePlanner` (therapist only) sets the goal and
     steps, templates are suggestions that fill the form, and Mark reached asks
     for the proving reading (`proofCandidates`) or says it is on clinical
     judgement. `ReopenMilestoneDialog` is mounted by `MilestoneCards` only when
@@ -1712,8 +1733,10 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
      server time.** `/patient/dashboard/session`: the step name small, **one**
      big instruction, one of seven simple position pictures (`PATIENT_PICTURES`),
      a giant clock when the step has one and one calming line; no button, link
-     or field while a check is live (the only thing that can be pressed is the
-     way back to the dashboard, on the waiting screen). Nothing but the
+     or field in the live area while a check is live. The way back to the
+     dashboard is always there - at the foot of the waiting screen, and in a
+     quiet row above the live area during a check (`companion-back`), so a
+     patient is never stuck on the screen. Nothing but the
      server's whitelisted text reaches it (rule 5), and a row that fails
      `validateLiveDisplay` is not drawn. It follows the patient's own display
      row on realtime and **falls back to polling `/api/patient/assessment-display`
@@ -2061,11 +2084,18 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
   1. **Today's tests are chosen before Start, and fixed at Start.** The
      start panel shows "Today's tests" as one line with the minutes (amber
      over 15) and a "Change tests" list grouped by menu
-     (`TodaysTests.tsx`). Ticked for you: the protocol's own tests and the
+     (`TodaysTests.tsx`). The list is the **whole library for the patient's
+     kind** (`offeredLibraryTests`: every test whose `kinds` holds the
+     protocol's profile kind, less the switched-off ones): the protocol's own
+     menus first, then the rest folded under "More from the library"
+     (`CheckOption.wider`, never ticked for you), with "Search all tests"
+     over each test's name, what it finds and its area (`searchOptions`).
+     Another kind's test stays refused: its measure could not be recorded for
+     this patient. Ticked for you: the protocol's own tests and the
      area's recommended library tests (`checkChoices`, `src/lib/checkPlan.ts`)
      - or, on a return visit, the tests chosen last time for that protocol.
      The ids go to `/api/therapist/assessment-runs/start` as `tests`, are
-     checked there (`chosenTestsProblem`: known, offered for this protocol,
+     checked there (`chosenTestsProblem`: known, offered for this protocol's kind,
      not switched off, at most 16; otherwise 400 `bad_tests`) and stored in
      `assessment_runs.chosen_tests`, which the run guard makes immutable.
      Null is a run started without a list: the protocol unchanged.

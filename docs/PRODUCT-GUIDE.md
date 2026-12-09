@@ -2618,7 +2618,10 @@ everything else.
   region. **It is orthopaedic only.** A neurological or paediatric profile
   does not merely hide it: the page never queries `pain_assessments`, and
   both exam-submit routes refuse such a patient rather than accumulating
-  rows nothing renders. Those two specialties get a progress line anyway,
+  rows nothing renders. Recording one starts from the figure - a tapped
+  point opens the exam dialog on that area and side - and the dialog shows
+  six questions with ready-answer chips (the box still takes free text),
+  folding the other fourteen under "More questions". Those two specialties get a progress line anyway,
   read back out of the approved submissions already on file - independence
   over time, or milestones reached. The paediatric examination layer now
   exists on the server (`peds_assessments`, phase 5a, below); until its

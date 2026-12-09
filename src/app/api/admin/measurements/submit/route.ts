@@ -21,7 +21,9 @@ import { checkLinkedAppointment, insertMeasurement, prepareMeasurement } from "@
 //           400 validation (and { code: "run_is_therapist_only" } for a
 //               runId or stepId: the back office has no assessment door),
 //           403 scope, 404 no such patient,
-//           409 { code: "no_condition_profile" }, 503 a check not run.
+//           409 { code: "no_condition_profile" | "measured_at_ahead" }
+//               (resend with saveAnyway: true to time it at the server clock),
+//           503 a check not run.
 export async function POST(request: NextRequest) {
   const adminUser = await requireAdminScope("people");
   if (!adminUser) {
@@ -32,6 +34,7 @@ export async function POST(request: NextRequest) {
     patientId?: unknown;
     appointmentId?: unknown;
     measurement?: unknown;
+    saveAnyway?: unknown;
     runId?: unknown;
     stepId?: unknown;
   }>(request);
@@ -76,6 +79,7 @@ export async function POST(request: NextRequest) {
     measurement: prepared.measurement,
     recordedBy: adminUser.id,
     recordedByRole: "admin",
+    saveAtServerTime: body.saveAnyway === true,
   });
   if (!inserted.ok) return inserted.response;
 

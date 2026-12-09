@@ -14,9 +14,11 @@ import { useCameraAsk } from "@/components/patient/session/camera/useCameraAsk";
  * The patient's companion screen for a guided check: dark, high
  * contrast, display only. It follows the physiotherapist live (realtime, with
  * a three-second poll as the fallback) and otherwise waits calmly. The only
- * thing on it that can be pressed is the way back to the dashboard, and that
- * appears only while nothing is in progress -- and, on a phone during a check,
- * the folded "Use a bigger screen" help below the live area.
+ * things on it that can be pressed are the way back to the dashboard -- at the
+ * foot while waiting, and in a quiet row above the live area during a check,
+ * so a patient is never stuck on this screen -- and, on a phone during a
+ * check, the folded "Use a bigger screen" help below the live area. The live
+ * area itself stays display only.
  *
  * The one exception: when the physiotherapist asks this screen to measure a
  * movement with its camera, the camera panel opens over the live screen
@@ -53,6 +55,15 @@ export default function CompanionScreen({ patientId, initial }: { patientId: str
       </div>
       {moment.kind === "live" ? (
         <>
+          <nav aria-label="Guided check" className="flex h-14 items-center px-2">
+            <Link
+              href="/patient/dashboard"
+              data-testid="companion-back"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 text-base font-semibold text-[#94a3b8] underline underline-offset-4 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5eead4]"
+            >
+              <span aria-hidden="true">←</span> Back to your dashboard
+            </Link>
+          </nav>
           <LiveScreen view={moment.view} clock={clock} />
           <BiggerScreenHelp />
           {showCamera && (

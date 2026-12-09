@@ -169,6 +169,50 @@ test("OHP-002: the page opens in the new order, and the First exam / Latest swit
   await context.close();
 });
 
+test("OHP-007: Record an exam opens on a tapped spot, with ready answers and the extra questions folded", async ({ browser }) => {
+  const { page, context } = await pageAs(browser, QA_EMAILS.therapistA, `/therapist/dashboard/health-profile/${patient!.id}`);
+  const root = page.getByTestId("ortho-profile");
+  await root.getByRole("button", { name: /Record an exam/ }).click(SEEN);
+  const dialog = page.getByRole("dialog");
+  // The figure is the first way in: tapping a point picks the area and side.
+  await expect(dialog.getByTestId("pain-exam-figure")).toBeVisible();
+  await dialog.getByRole("button", { name: /^Shoulder, left side/ }).first().click();
+  await expect(dialog.getByRole("heading", { name: /Shoulder - left/ })).toBeVisible();
+
+  // A handful of questions up front; the rest fold away, counted.
+  const core = dialog.getByTestId("pain-exam-core");
+  await expect(core.getByRole("group")).toHaveCount(6);
+  const more = dialog.getByTestId("pain-exam-more");
+  await expect(more).not.toHaveAttribute("open", "");
+  await expect(more.locator("summary")).toHaveText(/More questions \(14\)/);
+
+  // A ready answer goes into the box, which still takes typing, and a second
+  // tap takes it back out without touching what was typed.
+  const worse = core.getByTestId("pain-exam-presets-worse");
+  const box = core.getByRole("textbox", { name: /makes it worse/i });
+  await worse.getByRole("button", { name: "Sitting" }).click();
+  await expect(worse.getByRole("button", { name: "Sitting" })).toHaveAttribute("aria-pressed", "true");
+  await expect(box).toHaveValue("Sitting");
+  await box.fill("Sitting, long drives");
+  await worse.getByRole("button", { name: "Mornings" }).click();
+  await expect(box).toHaveValue("Sitting, long drives, Mornings");
+  await worse.getByRole("button", { name: "Sitting" }).click();
+  await expect(box).toHaveValue("long drives, Mornings");
+
+  // Answering inside the fold is counted on its summary.
+  await more.locator("summary").click();
+  await more.getByTestId("pain-exam-presets-history").getByRole("button", { name: "Old injury" }).click();
+  await expect(more.locator("summary")).toHaveText(/1 answered/);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
+
+  // On the chart a tapped point keeps its history popup and adds the door.
+  await root.getByRole("button", { name: /^Knee, right side/ }).first().click();
+  await root.getByTestId("pain-map-record-here").click();
+  await expect(page.getByRole("dialog").getByRole("heading", { name: /Knee - right/ })).toBeVisible();
+  await context.close();
+});
+
 test("OHP-003: Record a test offers the orthopaedic tests, with the landmarks, the other side and the last reading", async ({ browser }) => {
   const { page, context } = await pageAs(browser, QA_EMAILS.therapistA, `/therapist/dashboard/health-profile/${patient!.id}`);
   await page.getByRole("button", { name: "Record a test" }).click(SEEN);

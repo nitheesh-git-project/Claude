@@ -10,6 +10,8 @@ import ExercisePicture from "@/components/exercises/ExercisePicture";
  * one calming line. Display only: no button, no link, nothing to press. Every
  * word comes from the display row the server wrote (assessmentRun.ts
  * buildLiveDisplay), already checked against the patient-safe whitelist.
+ * The way back to the dashboard sits above it, outside this area
+ * (CompanionScreen), so the height leaves room for that one row.
  */
 export default function LiveScreen({ view, clock }: { view: LiveDisplayView; clock: ClockShown | null }) {
   const t = view.text;
@@ -18,7 +20,7 @@ export default function LiveScreen({ view, clock }: { view: LiveDisplayView; clo
     <div
       data-testid="companion-live"
       data-phase={view.phase}
-      className="flex min-h-dvh select-none flex-col items-center justify-center gap-[clamp(16px,3vw,32px)] px-[clamp(16px,4vw,48px)] py-[clamp(20px,4vw,48px)] text-center"
+      className="flex min-h-[calc(100dvh-3.5rem)] select-none flex-col items-center justify-center gap-[clamp(16px,3vw,32px)] px-[clamp(16px,4vw,48px)] py-[clamp(20px,4vw,48px)] text-center"
     >
       <p data-testid="companion-step" className="text-[clamp(15px,2vw,20px)] font-bold uppercase tracking-[0.06em] text-[#5eead4]">
         {t.progress} · {t.title}
@@ -55,7 +57,7 @@ function ExerciseDemo({ view, exercise }: { view: LiveDisplayView; exercise: Non
       data-testid="companion-live"
       data-phase={view.phase}
       data-exercise={exercise.key}
-      className="flex min-h-dvh select-none flex-col items-center justify-center gap-[clamp(14px,2.5vw,28px)] px-[clamp(16px,4vw,48px)] py-[clamp(20px,4vw,48px)] text-center"
+      className="flex min-h-[calc(100dvh-3.5rem)] select-none flex-col items-center justify-center gap-[clamp(14px,2.5vw,28px)] px-[clamp(16px,4vw,48px)] py-[clamp(20px,4vw,48px)] text-center"
     >
       <p data-testid="companion-step" className="text-[clamp(15px,2vw,20px)] font-bold uppercase tracking-[0.06em] text-[#5eead4]">
         <span data-testid="companion-counter">{exercise.counter}</span> · {t.title}
