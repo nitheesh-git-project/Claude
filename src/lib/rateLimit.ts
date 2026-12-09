@@ -438,7 +438,7 @@ export const RATE_LIMITS = {
     scope: "assessment-camera-read",
     limit: 2400,
     windowSeconds: 3600,
-    message: "This screen has asked about the camera a lot just now.",
+    message: "We couldn't check the camera request just now.",
   },
 
   /**
@@ -449,7 +449,7 @@ export const RATE_LIMITS = {
     scope: "assessment-camera-write",
     limit: 600,
     windowSeconds: 3600,
-    message: "Too many camera readings just now. Wait a moment and try again.",
+    message: "We couldn't send that camera reading just now.",
   },
 
   /**
