@@ -1724,7 +1724,7 @@
       "destructive": true
     },
     "ortho-health-profile.spec.ts": {
-      "runner": "therapist",
+      "runner": "hospital",
       "levels": [
         "browser",
         "api"
@@ -5147,7 +5147,7 @@
     {
       "id": "therapist.outcome-measurements",
       "runner": "therapist",
-      "title": "A therapist records an outcome measurement and marks a milestone reached with it; the gate, the neurological-exam boundary and the licence switch refuse; an admin reopens a milestone only with a reason",
+      "title": "A therapist records an outcome measurement and marks a milestone reached with it; the gate, the neurological-exam boundary and the licence switch refuse; a test timed after the clinic's clock asks and saves anyway at the clinic's time; an admin reopens a milestone only with a reason",
       "required": true,
       "status": "covered",
       "coverage": [
@@ -5158,7 +5158,8 @@
             "MS-002",
             "MS-003",
             "MS-004",
-            "MS-005"
+            "MS-005",
+            "MS-009"
           ],
           "level": "api"
         }
@@ -5168,7 +5169,7 @@
     {
       "id": "therapist.ortho-health-profile",
       "runner": "therapist",
-      "title": "The orthopaedic Health Profile opens in the shared layout for patient and therapist; the therapist records range, strength and LEFS and sees them reach the dial, bar and table; controls follow the assignment; the phase and an overrule with a reason reach the patient",
+      "title": "The orthopaedic Health Profile opens in the shared layout for patient and therapist; the therapist records range, strength and LEFS and sees them reach the dial, bar and table; controls follow the assignment; the phase and an overrule with a reason reach the patient; Record an exam opens on a tapped spot with ready answers and the extra questions folded",
       "required": true,
       "status": "covered",
       "coverage": [
@@ -5180,7 +5181,8 @@
             "OHP-003",
             "OHP-004",
             "OHP-005",
-            "OHP-006"
+            "OHP-006",
+            "OHP-007"
           ],
           "level": "browser"
         }
@@ -5394,7 +5396,7 @@
     {
       "id": "therapist.check-find-treat",
       "runner": "therapist",
-      "title": "Check, find, treat: the start panel shows today's tests as one line with the minutes and Change tests ticks and unticks them, with a way back to the suggested tests; the start route refuses a test that is not offered without opening a run; starting from the panel stores the ticked list on the run and the cockpit runs exactly those tests; Settings -> Clinical Questions shows the sternal rule and the test and exercise switches, and update-setting refuses an unknown key or rule",
+      "title": "Check, find, treat: the start panel shows today's tests as one line with the minutes and Change tests ticks and unticks them, with a way back to the suggested tests; Change tests opens the whole library for the patient's kind, the check's own area first and the rest folded under More from the library, with a search that finds a test from any area; the start route refuses a test that is not offered without opening a run; starting from the panel stores the ticked list on the run and the cockpit runs exactly those tests; Settings -> Clinical Questions shows the sternal rule and the test and exercise switches, and update-setting refuses an unknown key or rule",
       "required": true,
       "status": "covered",
       "coverage": [
@@ -5405,7 +5407,8 @@
             "CFT-002",
             "CFT-003",
             "CFT-004",
-            "CFT-005"
+            "CFT-005",
+            "CFT-006"
           ],
           "level": "browser"
         }

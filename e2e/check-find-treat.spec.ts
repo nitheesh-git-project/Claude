@@ -103,6 +103,31 @@ test.describe("today's tests", () => {
     await expect(page.getByTestId("test-step_down_control")).toBeChecked();
   });
 
+  test("CFT-006: Change tests opens the whole library, folded after the check's own area, and a search finds a test from any area", async ({ page }) => {
+    await startPanel(page);
+    await page.getByTestId("change-tests").click();
+    // The knee's own tests first, then the rest of the orthopaedic library.
+    await expect(page.getByTestId("tests-more-heading")).toBeVisible();
+    await expect(page.getByTestId("tests-group-neck")).toBeVisible();
+    await expect(page.getByTestId("tests-group-back")).toBeVisible();
+
+    const search = page.getByTestId("tests-search");
+    await search.fill("chin tuck");
+    const results = page.getByTestId("tests-search-results");
+    await expect(results).toContainText("found");
+    await expect(results).toContainText("Neck");
+    await page.getByTestId("test-chin_tuck_hold").check();
+    await expect(page.getByTestId("todays-tests-minutes")).toContainText("7 tests");
+    await search.fill("zzzz");
+    await expect(results).toContainText("No test matches that");
+    await search.fill("");
+    await expect(page.getByTestId("tests-search-results")).toHaveCount(0);
+    // The ticked neck test opens its group; back to the suggested list.
+    await expect(page.getByTestId("test-chin_tuck_hold")).toBeChecked();
+    await page.getByTestId("reset-tests").click();
+    await expect(page.getByTestId("todays-tests-minutes")).toContainText("6 tests");
+  });
+
   test("CFT-002: the start route refuses a test that is not offered, and opens no run", async ({ request }) => {
     const res = await request.post(`${BASE}/api/therapist/assessment-runs/start`, {
       headers: { cookie: await cookieHeaderFor(QA_EMAILS.therapistA), "content-type": "application/json" },
