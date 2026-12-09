@@ -76,7 +76,7 @@ and the verdict (which summaries must exist). Today:
 | `session` | 1 | ~165 s |
 | `platform` | 3 | ~140 s |
 | `therapist` | 2 | ~125 s |
-| `hospital` | 1 | ~165 s (phone-menu-scroll runs here: it needs a runner with room, not a hospital) |
+| `hospital` | 1 | ~210 s (phone-menu-scroll and camera-measure run here: they need a runner with room, not a hospital) |
 | `integrity` | 1 | ~40 s plus its scripts |
 
 A split file's slice also runs on several Playwright workers

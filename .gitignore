@@ -28,6 +28,10 @@
 # production
 /build
 
+# The body tracker's runtime, copied from node_modules before dev and build
+# (scripts/copy-pose-wasm.mjs): 28 MB that the lockfile already pins.
+/public/vendor/
+
 # misc
 .DS_Store
 *.pem
