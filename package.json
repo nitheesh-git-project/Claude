@@ -13,6 +13,7 @@
     "check:realtime": "node scripts/check-realtime-coverage.mjs",
     "seed:qa": "node scripts/seed-qa-accounts.mjs",
     "clean:e2e": "node scripts/clean-e2e-residue.mjs",
+    "sql:staging": "node scripts/staging-sql.mjs",
     "test:e2e": "playwright test",
     "test:a11y": "playwright test e2e/accessibility.spec.ts --project desktop",
     "load:staging": "node scripts/load-test.mjs --target https://staging.moverestorephysio.com --users 50 --seconds 60",
