@@ -11,6 +11,13 @@ export type ProgressApiFailure = {
   code?: unknown;
 };
 
+/** A reading timed later than the clinic's clock: a question, not a refusal.
+ *  The screen asks it and, on "Save anyway", sends the reading again with
+ *  `saveAnyway: true` to be stamped with the clinic's time now. */
+export const MEASURED_AT_AHEAD_CODE = "measured_at_ahead";
+export const MEASURED_AT_AHEAD_QUESTION =
+  "This test's time is later than the clinic's clock, so a phone or test clock may be running ahead. Save it anyway, timed at the clinic's time now?";
+
 export type ProgressAction = "measurement" | "goal" | "milestone" | "reached" | "reopen" | "status" | "diary" | "diary_confirm";
 
 const BY_CODE: Record<string, string> = {

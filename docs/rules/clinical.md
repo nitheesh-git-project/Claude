@@ -768,7 +768,14 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
     posts to the therapist route (or the admin route with `asAdmin`). Refusals
     go through `progressErrors.ts`: 503 is "couldn't check", 429 is "wait",
     409 `stale` says reload. The test time is the debug clock's now; there is
-    no backdating. `GoalMilestonePlanner` (therapist only) sets the goal and
+    no backdating. When that time is later than the database's clock (the
+    debug clock ahead, or a phone clock running fast), the table's
+    `outcome_measurements_not_in_future` CHECK refuses the row and the route
+    answers 409 `measured_at_ahead` with a question, not a dead end: the
+    dialog asks "Save anyway?" once, and on yes sends the reading again with
+    `saveAnyway: true`, which the route times at the server's own clock. The
+    CHECK stays as it is; the rest of that sitting's readings (a walk's
+    vitals, the next guided step) go the same way without asking again. `GoalMilestonePlanner` (therapist only) sets the goal and
     steps, templates are suggestions that fill the form, and Mark reached asks
     for the proving reading (`proofCandidates`) or says it is on clinical
     judgement. `ReopenMilestoneDialog` is mounted by `MilestoneCards` only when

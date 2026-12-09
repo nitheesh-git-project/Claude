@@ -475,3 +475,39 @@ test("MS-008: the six-minute walk equation is chosen by an admin from the table,
   const { data: cleared } = await db.from("site_settings").select("six_minute_walk_equation").eq("id", true).single();
   expect(cleared?.six_minute_walk_equation).toBeNull();
 });
+
+test("MS-009: a test timed after the clinic's clock is a question, and Save anyway times it now", async ({ request }) => {
+  // The debug bar's clock an hour ahead: the route's own "not in the future"
+  // check passes on the simulated clock, the table's CHECK (the database's
+  // real clock) does not. That is a 409 to ask about, never a dead end.
+  const ahead = {
+    ...parkinsonsTug(),
+    measuredAt: new Date(Date.now() + 30 * 60_000).toISOString(),
+    conditions: { setting: "in_person", medicationState: "on", lastDoseAt: minutesAgo(120), walkingAid: "Stick" },
+  };
+  const headers = {
+    cookie: await cookieHeaderFor(QA_EMAILS.therapistA),
+    "content-type": "application/json",
+    "x-debug-now-offset-ms": String(60 * 60_000),
+  };
+  const first = await request.post(`${BASE}/api/therapist/measurements/submit`, {
+    headers,
+    data: { patientId: parkinsons!.id, measurement: ahead },
+  });
+  expect(first.status()).toBe(409);
+  const asked = await first.json();
+  expect(asked.code).toBe("measured_at_ahead");
+  expect(asked.error).toContain("Save it anyway");
+
+  const beforeMs = Date.now();
+  const again = await request.post(`${BASE}/api/therapist/measurements/submit`, {
+    headers,
+    data: { patientId: parkinsons!.id, measurement: ahead, saveAnyway: true },
+  });
+  expect(again.status(), await again.text()).toBe(200);
+  const saved = (await again.json()).measurement as { id: string; measuredAt: string };
+  const savedMs = Date.parse(saved.measuredAt);
+  // Timed at the server's real clock, not the half hour ahead it was sent with.
+  expect(savedMs).toBeGreaterThanOrEqual(beforeMs - 60_000);
+  expect(savedMs).toBeLessThan(beforeMs + 5 * 60_000);
+});

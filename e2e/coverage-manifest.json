@@ -5131,7 +5131,7 @@
     {
       "id": "therapist.outcome-measurements",
       "runner": "therapist",
-      "title": "A therapist records an outcome measurement and marks a milestone reached with it; the gate, the neurological-exam boundary and the licence switch refuse; an admin reopens a milestone only with a reason",
+      "title": "A therapist records an outcome measurement and marks a milestone reached with it; the gate, the neurological-exam boundary and the licence switch refuse; a test timed after the clinic's clock asks and saves anyway at the clinic's time; an admin reopens a milestone only with a reason",
       "required": true,
       "status": "covered",
       "coverage": [
@@ -5142,7 +5142,8 @@
             "MS-002",
             "MS-003",
             "MS-004",
-            "MS-005"
+            "MS-005",
+            "MS-009"
           ],
           "level": "api"
         }

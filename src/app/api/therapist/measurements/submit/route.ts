@@ -47,12 +47,16 @@ import { checkMeasurementInRun, insertRunEvent } from "@/lib/assessmentRunServer
 //
 // Request:  { patientId: string, appointmentId?: string | null,
 //             measurement: MeasurementInput,   (see outcomeMeasures.ts)
-//             runId?: string, stepId?: string }
+//             runId?: string, stepId?: string,
+//             saveAnyway?: true }   (after the 409 measured_at_ahead question:
+//                                    time the reading at the server's clock)
 // Response: 200 { success: true, measurement: MeasurementPoint,
 //                 runEvent?: { recorded: boolean, eventId: string | null } }
 //           400 validation, 403 not this therapist's patient / session / run,
 //           404 no such run,
 //           409 { code: "session_not_started" | "no_condition_profile"
+//                 | "measured_at_ahead" (the test time is later than the
+//                   database's clock; the screen asks "Save anyway?")
 //                 | an assessment-run code (assessmentRun.ts RunRefusalCode) },
 //           503 a check that could not be run.
 export async function POST(request: NextRequest) {
@@ -63,6 +67,7 @@ export async function POST(request: NextRequest) {
     patientId?: unknown;
     appointmentId?: unknown;
     measurement?: unknown;
+    saveAnyway?: unknown;
     runId?: unknown;
     stepId?: unknown;
   }>(request);
@@ -153,6 +158,7 @@ export async function POST(request: NextRequest) {
     measurement: prepared.measurement,
     recordedBy: therapistId,
     recordedByRole: "therapist",
+    saveAtServerTime: body.saveAnyway === true,
   });
   if (!inserted.ok) return inserted.response;
 
