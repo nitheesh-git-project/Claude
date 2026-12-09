@@ -428,6 +428,31 @@ export const RATE_LIMITS = {
   },
 
   /**
+   * Camera measuring during a guided check (assessment_camera_measure): the
+   * cockpit asking for the patient's camera reading, and the patient's
+   * screen asking whether a measurement is wanted, each about every two
+   * seconds while a camera step is open. Keyed on the account, its own
+   * scope, failing open like the display read beside it.
+   */
+  assessmentCameraRead: {
+    scope: "assessment-camera-read",
+    limit: 2400,
+    windowSeconds: 3600,
+    message: "We couldn't check the camera request just now.",
+  },
+
+  /**
+   * Asking for a camera measurement, and the patient's screen sending its
+   * held number back: a few a minute at most while measuring.
+   */
+  assessmentCameraWrite: {
+    scope: "assessment-camera-write",
+    limit: 600,
+    windowSeconds: 3600,
+    message: "We couldn't send that camera reading just now.",
+  },
+
+  /**
    * Publishing a home exercise plan (/api/therapist/exercise-plans/publish,
    * phase 7d). A session publishes one or two versions; a correction is a
    * new version, so the ceiling only bounds a runaway client filling the

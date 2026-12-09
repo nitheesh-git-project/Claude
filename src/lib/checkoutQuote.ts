@@ -23,6 +23,9 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
+  applyFirstSessionOffer,
+  combineFirstSessionAndPromo,
+  describeCombinedDiscount,
   describeDiscount,
   isFirstSessionEligible,
   resolveDiscount,
@@ -33,8 +36,9 @@ import {
 } from "@/lib/discounts";
 import { applyInviteDiscount } from "@/lib/inviteRewards";
 import { claimPromoCode, previewPromoCode, releasePromoCode } from "@/lib/promoCodesServer";
+import { FIRST_TIMER_PROMO_REFUSAL } from "@/lib/promoCodes";
 import { claimInviteHalf, readInviteHalves } from "@/lib/inviteRewardsServer";
-import { readPromoCodesEnabled } from "@/lib/acquisitionSettings";
+import { readFirstTimerPromoRules, readPromoCodesEnabled } from "@/lib/acquisitionSettings";
 import { readAppointmentServicePrice } from "@/lib/appointmentPriceServer";
 import { countPriorCommittedSessions } from "@/lib/priorSessionsServer";
 import { priceForCountry, type CountryPricing } from "@/lib/countryPricing";
@@ -73,8 +77,13 @@ export type CheckoutQuote = {
    *  the order route refuses the whole checkout rather than quietly charging
    *  list price for a booking that was quoted lower. */
   promoError: string | null;
-  /** Whether the clinic is running any campaign at all. */
+  /** Whether this patient is offered the promo code field: the clinic is
+   *  running campaigns, and -- for a patient who has never paid for a
+   *  session -- an admin lets new patients use them too. */
   promoCodesEnabled: boolean;
+  /** Whether this patient has never committed to a session -- the test the
+   *  First session offer and a friend's invite code both use. */
+  newPatient: boolean;
   /** The country row the list price was made with, or null for rupees. The
    *  screen formats every figure above with it, so what it prints is what
    *  this quote charged. */
@@ -141,14 +150,20 @@ export async function resolveCheckoutQuote(
   const priorPaid: PriorSessionLookup = patientId
     ? await countPriorCommittedSessions(admin, patientId)
     : { count: 0, failed: false };
-  const [offer, goodwillPaise, promoCodesEnabled, halves] = await Promise.all([
+  const [offer, goodwillPaise, promoSwitchOn, halves, firstTimerPromo] = await Promise.all([
     readFirstSessionOffer(admin),
     patientId ? readGoodwillOnAppointment(admin, appointment.id) : Promise.resolve(null),
     readPromoCodesEnabled(admin),
     patientId
       ? readInviteHalves(admin, patientId)
       : Promise.resolve({ welcomePaise: 0, rewardPaise: 0 }),
+    readFirstTimerPromoRules(admin),
   ]);
+  const offerEligible = isFirstSessionEligible(priorPaid);
+  // A new patient is offered a code only when an admin lets them have one
+  // (Money -> Costs, "New patients can use promo codes"). Refused here as
+  // well as hidden on screen: a hidden field is not a rule.
+  const promoCodesEnabled = promoSwitchOn && (!offerEligible || firstTimerPromo.firstTimersEnabled);
 
   // An unspent invite half is honoured whether or not invites are still
   // switched on. The switch stops new claims; it does not withdraw a promise
@@ -167,7 +182,7 @@ export async function resolveCheckoutQuote(
   let promoClaimed = false;
   if (typedCode) {
     if (!promoCodesEnabled) {
-      promoError = "That code isn't recognised.";
+      promoError = promoSwitchOn ? FIRST_TIMER_PROMO_REFUSAL : "That code isn't recognised.";
     } else if (claim && patientId) {
       const claimResult = await claimPromoCode(admin, {
         code: typedCode,
@@ -201,12 +216,28 @@ export async function resolveCheckoutQuote(
     resolveDiscount({
       listPricePaise,
       offer,
-      offerEligible: isFirstSessionEligible(priorPaid),
+      offerEligible,
       goodwillPaise,
       candidates: list,
     });
 
-  let discount = resolveWith(candidates);
+  // The bigger of a new patient's promo code and the First session offer,
+  // or both added together when an admin chose "Both add up". Re-applied
+  // after any invite half falls away below, so it always describes the
+  // candidates that are actually left.
+  const combineWithOffer = (resolved: DiscountOutcome): DiscountOutcome => {
+    if (firstTimerPromo.stacking !== "combine" || !offerEligible) return resolved;
+    if (resolved.source !== "promo_code" && resolved.source !== "first_session") return resolved;
+    const promo = candidates.find((candidate) => candidate.source === "promo_code");
+    if (!promo) return resolved;
+    return combineFirstSessionAndPromo(listPricePaise, applyFirstSessionOffer(listPricePaise, offer), promo);
+  };
+  let discount = combineWithOffer(resolveWith(candidates));
+  const combined = () =>
+    discount.source === "promo_code" &&
+    firstTimerPromo.stacking === "combine" &&
+    offerEligible &&
+    applyFirstSessionOffer(listPricePaise, offer).discountPaise > 0;
 
   if (claim && patientId) {
     // Claim whichever invite half won, and fall back if another open
@@ -220,7 +251,7 @@ export async function resolveCheckoutQuote(
       const remaining = candidates.filter((candidate) => candidate.source !== dropped);
       candidates.length = 0;
       candidates.push(...remaining);
-      discount = resolveWith(candidates);
+      discount = combineWithOffer(resolveWith(candidates));
     }
 
     // A code that was claimed but lost to a larger discount is given back,
@@ -242,9 +273,12 @@ export async function resolveCheckoutQuote(
     travelFeePaise,
     totalPaise: discount.payablePaise + travelFeePaise,
     source: discount.source,
-    label: describeDiscount(discount.source, discount.discountPaise),
+    label: combined()
+      ? describeCombinedDiscount(discount.discountPaise)
+      : describeDiscount(discount.source, discount.discountPaise),
     promoError,
     promoCodesEnabled,
+    newPatient: offerEligible,
     pricing,
   };
 }

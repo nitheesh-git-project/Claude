@@ -76,8 +76,8 @@ and the verdict (which summaries must exist). Today:
 | `session` | 1 | ~165 s |
 | `platform` | 3 | ~140 s |
 | `therapist` | 2 | ~125 s |
-| `hospital` | 1 | ~165 s (phone-menu-scroll runs here: it needs a runner with room, not a hospital) |
-| `integrity` | 1 | ~40 s plus its scripts |
+| `hospital` | 1 | ~255 s (phone-menu-scroll, ortho-health-profile and camera-measure run here: they need a runner with room, not a hospital) |
+| `integrity` | 1 | ~190 s plus its scripts (booking-details-editable runs here: it needs a runner with room, and the hospital runner is full) |
 
 A split file's slice also runs on several Playwright workers
 (`GATE_SPLIT_WORKERS`, default 3; `run-runner.mjs`): it is read-only and its

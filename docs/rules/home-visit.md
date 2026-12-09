@@ -180,6 +180,13 @@ A delivery mode rather than a parallel booking system: service areas, the travel
   gates the Meet conferencing, not event creation, since the invite email is
   the one notification that cannot be switched off (the clinic's own booking
   email, admin.md, can be).
+- **A guest never sees the other guest.** Every insert and patch of a
+  session's event sends `SESSION_GUEST_PRIVACY` (`googleCalendar.ts`):
+  `guestsCanSeeOtherGuests: false` and `guestsCanInviteOthers: false`. The
+  invite is the event, guest list included, so a patient's calendar listed
+  their therapist's personal address (a QA walk saw both test accounts as
+  guests). An event made before this is corrected the next time it is
+  patched. `calendarGuestPrivacy.test.ts` fails on a write without it.
 - **Never tell anyone an invite went out unless Google said so.**
   `createMeetEventForConfirmedAppointment` returns a `CalendarInviteOutcome`
   (`src/lib/calendarInviteOutcome.ts`: sent, already sent, switched off,

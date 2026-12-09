@@ -59,6 +59,7 @@ import {
 } from "@/lib/analytics";
 import { MAX_NAME_LENGTH } from "@/lib/profileChangeValidation";
 import { forgetDraft } from "@/lib/textDrafts";
+import { useRouter } from "@/lib/useRouter";
 
 // What the picker lists: each condition the clinic treats, as one visit at
 // its home-visit price (src/lib/homeVisitRates.ts). The price is a quote;
@@ -132,6 +133,14 @@ export default function HomeVisitBookingWizard({
   const timerRef = useRef<CheckoutTimer | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  // Booking confirmed: clear the prefetched dashboard screens the browser
+  // holds, so "Go to Dashboard" opens Home with this visit on it (see the
+  // same effect in BookingWizard).
+  const router = useRouter();
+  useEffect(() => {
+    if (done) router.refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [done]);
   const [paymentResult, setPaymentResult] = useState<HomeVisitPaymentResult | null>(null);
   const [failedAttempts, setFailedAttempts] = useState(0);
   // Same lock as the online wizard: a new patient's dashboard opens on a

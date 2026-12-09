@@ -6,7 +6,7 @@ import PainExamDialog from "@/components/profile/PainExamDialog";
 import PainComparisonView from "@/components/profile/PainComparisonView";
 import RegionStandingsList from "@/components/profile/RegionStandingsList";
 import type { AreaPainEntry } from "@/lib/conditionIntake";
-import type { PainAssessmentRow, QuestionOverrideRow } from "@/lib/painMap";
+import type { PainAssessmentRow, PainMapRegionKey, QuestionOverrideRow } from "@/lib/painMap";
 import { firstAssessmentsByRegionSide } from "@/lib/orthoProfile";
 
 /**
@@ -57,7 +57,9 @@ export default function PainMapExplorer({
 }) {
   const canCompare = areaPain.length > 0;
   const [mode, setMode] = useState<"exam" | "compare">("exam");
-  const [recording, setRecording] = useState(false);
+  // The exam dialog, opened from the button (no area yet) or from a tapped
+  // point's "Record an exam here" (that area and side).
+  const [recording, setRecording] = useState<false | { region: PainMapRegionKey | null; side: "left" | "right" | null }>(false);
   const active = canCompare ? mode : "exam";
   const shown = snapshot === "first" ? firstAssessmentsByRegionSide(assessments) : assessments;
 
@@ -92,7 +94,7 @@ export default function PainMapExplorer({
       {record && (
         <button
           type="button"
-          onClick={() => setRecording(true)}
+          onClick={() => setRecording({ region: null, side: null })}
           className="min-h-[44px] rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white transition hover:bg-teal-800"
         >
           <i className="fa-solid fa-notes-medical mr-1.5" />
@@ -104,7 +106,12 @@ export default function PainMapExplorer({
       {active === "compare" ? (
         <PainComparisonView assessments={assessments} areaPain={areaPain} />
       ) : (
-        <PainMapView key={snapshot} assessments={shown} sideWords={sideWords} />
+        <PainMapView
+          key={snapshot}
+          assessments={shown}
+          sideWords={sideWords}
+          onRecord={record ? (region, side) => setRecording({ region, side: side === "na" ? null : side }) : undefined}
+        />
       )}
 
       {showStandings && active === "exam" && (
@@ -123,6 +130,8 @@ export default function PainMapExplorer({
           assessments={assessments}
           overridesByRegion={record.overridesByRegion}
           reportedAreas={areaPain}
+          initialRegion={recording.region}
+          initialSide={recording.side}
           onClose={() => setRecording(false)}
         />
       )}

@@ -443,7 +443,12 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   reason above is about *leaving* it -- so Back to Home, the hospital's
   sign-out and anything that is not under `basePath` stay plain anchors with
   `useLeavingPage`. Fresh by construction: every `router.refresh()` (a save,
-  a realtime event via `RealtimeRefresh`) empties that cache, and prefetching
+  a realtime event via `RealtimeRefresh`) empties that cache -- **so a flow
+  that changes data only through API routes must refresh when it finishes**.
+  Both booking wizards call `router.refresh()` once the booking is confirmed:
+  without it "Go to Dashboard" opened Home exactly as it was before the
+  booking, and the patient had to find Refresh to see the session they had
+  just paid for. Prefetching
   happens only in a production build, so `next dev` still shows the loader
   on a tap. The price is a server render per visible tab once per five
   minutes, which is the trade the admin dashboard already makes in one go.

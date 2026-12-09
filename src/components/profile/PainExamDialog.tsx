@@ -23,12 +23,18 @@ import {
   PAIN_BAND_LABEL,
   formatPainOutOfTen,
   regionRequiresSide,
+  presetChosen,
+  splitCoreQuestions,
+  togglePresetAnswer,
   type PainAssessmentRow,
+  type PainMapSide,
+  type QuestionTemplate,
   type PainMapRegionKey,
   type QuestionOverrideRow,
 } from "@/lib/painMap";
 import { painChangeWords, painPercentFromScore } from "@/lib/painScale";
 import PainScaleButtons from "@/components/profile/PainScaleButtons";
+import BodyMapDiagram from "@/components/profile/BodyMapDiagram";
 
 const BAND_STYLE: Record<string, string> = {
   low: "bg-emerald-100 text-emerald-700",
@@ -49,6 +55,11 @@ const BAND_STYLE: Record<string, string> = {
  * intake once and needs gentleness, while a therapist fills this after every
  * session and needs speed. Same principle - never a wall of fields - with
  * the treatment each audience actually benefits from.
+ *
+ * Six questions show up front (PAIN_EXAM_CORE_KEYS) and the rest fold under
+ * "More questions", and every free-text question offers ready answers as
+ * chips above its box (`presets`), so most of an exam is taps. The box stays
+ * for anything the chips don't say.
  */
 export default function PainExamDialog({
   endpoint,
@@ -96,15 +107,16 @@ export default function PainExamDialog({
   const needsSide = region ? regionRequiresSide(region) : false;
   const regionDef = region ? PAIN_MAP_REGIONS.find((r) => r.key === region) ?? null : null;
 
-  const grouped = useMemo(() => {
-    if (!region) return [];
-    return groupExamQuestions(
-      mergeQuestionOverrides(
-        getDefaultQuestionsForRegion(region),
-        overridesByRegion[region] ?? []
-      )
+  const { core, moreGrouped, moreCount } = useMemo(() => {
+    if (!region) return { core: [], moreGrouped: [], moreCount: 0 };
+    const split = splitCoreQuestions(
+      mergeQuestionOverrides(getDefaultQuestionsForRegion(region), overridesByRegion[region] ?? [])
     );
+    return { core: split.core, moreGrouped: groupExamQuestions(split.more), moreCount: split.more.length };
   }, [region, overridesByRegion]);
+  const moreAnswered = moreGrouped
+    .flatMap((g) => g.questions)
+    .filter((q) => (answers[q.key] ?? "").trim().length > 0).length;
 
   // What this region scored last time. Shown while recording, because the
   // whole reason these rows are append-only is to read a trend - and a
@@ -126,10 +138,20 @@ export default function PainExamDialog({
     setServerMismatch(null);
   }
 
+  // Tapping a point on the figure picks the area and the side in one go.
+  function pickPoint(next: PainMapRegionKey, tappedSide: PainMapSide) {
+    pickRegion(next);
+    if (tappedSide !== "na") setSide(tappedSide);
+  }
+
   function chooseSide(next: ExamSide) {
     setSide(next);
     setSideConfirmed(false);
     setServerMismatch(null);
+  }
+
+  function setAnswer(key: string, value: string) {
+    setAnswers((a) => ({ ...a, [key]: value }));
   }
 
   const reported = reportedSides(region, reportedAreas);
@@ -245,9 +267,15 @@ export default function PainExamDialog({
             {!region ? (
               <div className="space-y-5">
                 <p className="text-xs text-slate-500">
-                  Pick the area you examined. You can also close this and tap the spot directly on the
-                  body map.
+                  Tap the spot you examined on the figure, or pick the area below.
                 </p>
+                <div data-testid="pain-exam-figure" className="mx-auto max-w-sm">
+                  <BodyMapDiagram
+                    latestByKey={latestAssessmentByRegionSide(assessments)}
+                    interactive
+                    onSelect={(r, sd) => pickPoint(r, sd)}
+                  />
+                </div>
                 {[
                   ["Back of the body", backRegions],
                   ["Front of the body", frontRegions],
@@ -325,79 +353,36 @@ export default function PainExamDialog({
                   new reading rather than editing the last one, so the patient sees a trend.
                 </p>
 
-                {grouped.map(({ group, questions }) => (
-                  <section key={group.key}>
-                    <h3 className="text-sm font-bold text-slate-800">{group.title}</h3>
-                    <p className="mb-3 text-[11px] text-slate-500">{group.blurb}</p>
-                    <div className="space-y-3">
-                      {questions.map((q) => (
-                        <div key={q.key}>
-                          <label className="mb-1 block text-xs font-semibold text-slate-600">
-                            {q.text}
-                          </label>
-                          {q.inputType === "select" || q.inputType === "yes_no" ? (
-                            <div className="flex flex-wrap gap-2">
-                              {(q.inputType === "yes_no" ? ["Yes", "No"] : q.options ?? []).map(
-                                (opt) => {
-                                  const active = answers[q.key] === opt;
-                                  return (
-                                    <button
-                                      key={opt}
-                                      type="button"
-                                      aria-pressed={active}
-                                      onClick={() =>
-                                        setAnswers((a) => ({ ...a, [q.key]: active ? "" : opt }))
-                                      }
-                                      className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
-                                        active
-                                          ? "border-teal-600 bg-teal-50 text-teal-700"
-                                          : "border-slate-200 text-slate-600 hover:border-teal-300"
-                                      }`}
-                                    >
-                                      {opt}
-                                    </button>
-                                  );
-                                }
-                              )}
-                            </div>
-                          ) : q.inputType === "scale_0_10" ? (
-                            <div className="flex flex-wrap gap-1.5">
-                              {Array.from({ length: 11 }, (_, i) => String(i)).map((n) => {
-                                const active = answers[q.key] === n;
-                                return (
-                                  <button
-                                    key={n}
-                                    type="button"
-                                    aria-pressed={active}
-                                    onClick={() =>
-                                      setAnswers((a) => ({ ...a, [q.key]: active ? "" : n }))
-                                    }
-                                    className={`h-8 w-8 rounded-lg border text-xs font-bold transition ${
-                                      active
-                                        ? "border-teal-600 bg-teal-600 text-white"
-                                        : "border-slate-200 text-slate-600 hover:border-teal-300"
-                                    }`}
-                                  >
-                                    {n}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          ) : (
-                            <input
-                              type="text"
-                              value={answers[q.key] ?? ""}
-                              onChange={(e) =>
-                                setAnswers((a) => ({ ...a, [q.key]: e.target.value }))
-                              }
-                              className="w-full rounded-lg border border-slate-300 p-2 text-sm"
-                            />
-                          )}
-                        </div>
+                <section data-testid="pain-exam-core">
+                  <h3 className="text-sm font-bold text-slate-800">The essentials</h3>
+                  <p className="mb-3 text-[11px] text-slate-500">Tap a ready answer, type your own, or both.</p>
+                  <div className="space-y-4">
+                    {core.map((q) => (
+                      <QuestionField key={q.key} q={q} value={answers[q.key] ?? ""} onChange={(v) => setAnswer(q.key, v)} />
+                    ))}
+                  </div>
+                </section>
+
+                {moreCount > 0 && (
+                  <details data-testid="pain-exam-more" className="rounded-xl border border-slate-200 px-4">
+                    <summary className="flex min-h-[44px] cursor-pointer items-center text-sm font-semibold text-slate-800">
+                      More questions ({moreCount}){moreAnswered > 0 ? ` · ${moreAnswered} answered` : ""}
+                    </summary>
+                    <div className="space-y-6 pb-4 pt-2">
+                      {moreGrouped.map(({ group, questions }) => (
+                        <section key={group.title}>
+                          <h3 className="text-sm font-bold text-slate-800">{group.title}</h3>
+                          <p className="mb-3 text-[11px] text-slate-500">{group.blurb}</p>
+                          <div className="space-y-4">
+                            {questions.map((q) => (
+                              <QuestionField key={q.key} q={q} value={answers[q.key] ?? ""} onChange={(v) => setAnswer(q.key, v)} />
+                            ))}
+                          </div>
+                        </section>
                       ))}
                     </div>
-                  </section>
-                ))}
+                  </details>
+                )}
 
                 <section className="rounded-xl border border-slate-200 p-4">
                   <p id={painLabelId} className="mb-1 block text-sm font-bold text-slate-800">
@@ -451,5 +436,90 @@ export default function PainExamDialog({
         </div>
       </div>
     </OverlayPortal>
+  );
+}
+
+/** One exam question: chips for a choice, eleven buttons for a 0-10 score,
+ *  and for free text a row of ready answers above a box that stays editable. */
+function QuestionField({
+  q,
+  value,
+  onChange,
+}: {
+  q: QuestionTemplate;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const labelId = useId();
+  const chip = (active: boolean) =>
+    `min-h-[36px] rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+      active ? "border-teal-600 bg-teal-50 text-teal-700" : "border-slate-200 text-slate-600 hover:border-teal-300"
+    }`;
+  return (
+    <div role="group" aria-labelledby={labelId}>
+      <p id={labelId} className="mb-1.5 block text-xs font-semibold text-slate-600">
+        {q.text}
+      </p>
+      {q.inputType === "select" || q.inputType === "yes_no" ? (
+        <div className="flex flex-wrap gap-2">
+          {(q.inputType === "yes_no" ? ["Yes", "No"] : q.options ?? []).map((opt) => {
+            const active = value === opt;
+            return (
+              <button key={opt} type="button" aria-pressed={active} onClick={() => onChange(active ? "" : opt)} className={chip(active)}>
+                {opt}
+              </button>
+            );
+          })}
+        </div>
+      ) : q.inputType === "scale_0_10" ? (
+        <div className="flex flex-wrap gap-1.5">
+          {Array.from({ length: 11 }, (_, i) => String(i)).map((n) => {
+            const active = value === n;
+            return (
+              <button
+                key={n}
+                type="button"
+                aria-pressed={active}
+                onClick={() => onChange(active ? "" : n)}
+                className={`h-9 w-9 rounded-lg border text-xs font-bold transition ${
+                  active ? "border-teal-600 bg-teal-600 text-white" : "border-slate-200 text-slate-600 hover:border-teal-300"
+                }`}
+              >
+                {n}
+              </button>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {q.presets && q.presets.length > 0 && (
+            <div className="flex flex-wrap gap-2" data-testid={`pain-exam-presets-${q.key}`}>
+              {q.presets.map((preset) => {
+                const active = presetChosen(value, preset);
+                return (
+                  <button
+                    key={preset}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onChange(togglePresetAnswer(value, preset))}
+                    className={chip(active)}
+                  >
+                    {preset}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          <input
+            type="text"
+            value={value}
+            aria-label={`${q.text} - your own words`}
+            placeholder={q.presets?.length ? "Or type your own" : undefined}
+            onChange={(e) => onChange(e.target.value)}
+            className="w-full rounded-lg border border-slate-300 p-2 text-sm"
+          />
+        </div>
+      )}
+    </div>
   );
 }

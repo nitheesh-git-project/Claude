@@ -1724,7 +1724,7 @@
       "destructive": true
     },
     "ortho-health-profile.spec.ts": {
-      "runner": "therapist",
+      "runner": "hospital",
       "levels": [
         "browser",
         "api"
@@ -1882,6 +1882,22 @@
       "rules": [
         "docs/rules/clinical.md",
         "docs/rules/dashboards.md"
+      ],
+      "integration": "local",
+      "destructive": true
+    },
+    "camera-measure.spec.ts": {
+      "runner": "hospital",
+      "levels": [
+        "api",
+        "browser",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/clinical.md"
       ],
       "integration": "local",
       "destructive": true
@@ -2294,6 +2310,18 @@
       ],
       "integration": "local",
       "destructive": false
+    },
+    "booking-details-editable.spec.ts": {
+      "runner": "integrity",
+      "levels": [
+        "browser",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
     }
   },
   "flows": [
@@ -2517,6 +2545,13 @@
             "RES-005"
           ],
           "level": "browser"
+        },
+        {
+          "spec": "booking-details-editable.spec.ts",
+          "tests": [
+            "BDE-001"
+          ],
+          "level": "browser"
         }
       ],
       "rules": [
@@ -2586,7 +2621,10 @@
             "PRC-005",
             "INV-002",
             "INV-003",
-            "INV-005"
+            "INV-005",
+            "PRC-009",
+            "PRC-010",
+            "PRC-011"
           ],
           "level": "api"
         },
@@ -5131,7 +5169,7 @@
     {
       "id": "therapist.outcome-measurements",
       "runner": "therapist",
-      "title": "A therapist records an outcome measurement and marks a milestone reached with it; the gate, the neurological-exam boundary and the licence switch refuse; an admin reopens a milestone only with a reason",
+      "title": "A therapist records an outcome measurement and marks a milestone reached with it; the gate, the neurological-exam boundary and the licence switch refuse; a test timed after the clinic's clock asks and saves anyway at the clinic's time; an admin reopens a milestone only with a reason",
       "required": true,
       "status": "covered",
       "coverage": [
@@ -5142,7 +5180,8 @@
             "MS-002",
             "MS-003",
             "MS-004",
-            "MS-005"
+            "MS-005",
+            "MS-009"
           ],
           "level": "api"
         }
@@ -5152,7 +5191,7 @@
     {
       "id": "therapist.ortho-health-profile",
       "runner": "therapist",
-      "title": "The orthopaedic Health Profile opens in the shared layout for patient and therapist; the therapist records range, strength and LEFS and sees them reach the dial, bar and table; controls follow the assignment; the phase and an overrule with a reason reach the patient",
+      "title": "The orthopaedic Health Profile opens in the shared layout for patient and therapist; the therapist records range, strength and LEFS and sees them reach the dial, bar and table; controls follow the assignment; the phase and an overrule with a reason reach the patient; Record an exam opens on a tapped spot with ready answers and the extra questions folded",
       "required": true,
       "status": "covered",
       "coverage": [
@@ -5164,7 +5203,8 @@
             "OHP-003",
             "OHP-004",
             "OHP-005",
-            "OHP-006"
+            "OHP-006",
+            "OHP-007"
           ],
           "level": "browser"
         }
@@ -5353,9 +5393,32 @@
       ]
     },
     {
+      "id": "therapist.camera-measure",
+      "runner": "hospital",
+      "title": "Measuring with the patient's camera during a guided check: the cockpit may ask only for a movement the camera can measure in that step, with its side, and only in its own run; the patient's screen is asked only while it is on that step and sends back one whole number in range for that very ask (an older ask, a fraction, text or an out-of-range number is refused); the run's therapist reads it, another therapist reads nothing, and the patient can neither read nor write the table; a new ask clears the old reading; the screen explains the camera once per check, offers Not now, and tells a phone whose camera the call holds to pause its video, with the second-device QR; Stop asking closes it",
+      "required": true,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "camera-measure.spec.ts",
+          "tests": [
+            "CM-001",
+            "CM-002",
+            "CM-003",
+            "CM-004"
+          ],
+          "level": "browser"
+        }
+      ],
+      "limitation": "Writes append-only run events, so it runs only with E2E_ALLOW_APPEND_ONLY_WRITES=1 or on the disposable local stack. The camera itself is stubbed (getUserMedia answers NotReadableError), so the body tracker, the held reading and its send are not driven in a browser here: the angle, forward-bend and holding-still maths are src/lib/poseMeasure.test.ts, the panel's choices src/lib/cameraPanel.test.ts and the request and reading rules src/lib/cameraMeasure.test.ts; the tracker running on a real photo was checked by hand in headless Chromium against the self-hosted runtime. The cockpit's Ask the patient's camera and Use this buttons, and the image tool's Find the points for me, are checked by hand on two devices, not here.",
+      "rules": [
+        "docs/rules/clinical.md"
+      ]
+    },
+    {
       "id": "therapist.check-find-treat",
       "runner": "therapist",
-      "title": "Check, find, treat: the start panel shows today's tests as one line with the minutes and Change tests ticks and unticks them, with a way back to the suggested tests; the start route refuses a test that is not offered without opening a run; starting from the panel stores the ticked list on the run and the cockpit runs exactly those tests; Settings -> Clinical Questions shows the sternal rule and the test and exercise switches, and update-setting refuses an unknown key or rule",
+      "title": "Check, find, treat: the start panel shows today's tests as one line with the minutes and Change tests ticks and unticks them, with a way back to the suggested tests; Change tests opens the whole library for the patient's kind, the check's own area first and the rest folded under More from the library, with a search that finds a test from any area; the start route refuses a test that is not offered without opening a run; starting from the panel stores the ticked list on the run and the cockpit runs exactly those tests; Settings -> Clinical Questions shows the sternal rule and the test and exercise switches, and update-setting refuses an unknown key or rule",
       "required": true,
       "status": "covered",
       "coverage": [
@@ -5366,7 +5429,8 @@
             "CFT-002",
             "CFT-003",
             "CFT-004",
-            "CFT-005"
+            "CFT-005",
+            "CFT-006"
           ],
           "level": "browser"
         }

@@ -468,6 +468,24 @@ The revenue split and its two invariants, payouts, settlements, Business Health,
   alone, the share base for a session with `discount_source = 'goodwill'`
   would have to be the list price instead, in `shareBase.ts`, the Money split
   and the payout maths together.
+- **A marketing discount is the clinic's alone -- owner's decision, Dec
+  2026.** The first-session offer, a promo code and an invite's welcome or
+  reward are the clinic buying a patient, so the therapist's percentage is
+  taken as if the discount had been paid (`CLINIC_FUNDED_DISCOUNT_SOURCES`
+  and `clinicFundedDiscountPaise` in `shareBase.ts`, capped at the list
+  price). A free first session pays the therapist their share of the list
+  price, where it used to pay them nothing. The settlement record carries
+  it: `splitSessionSettlement` lets the therapist's share pass gross by the
+  funded discount and the clinic's share goes below zero by the same amount,
+  so the three shares still sum to gross. Goodwill stays shared, as above.
+  The share-base reads (`frozenTherapistRatesServer.ts`) now also return
+  discounted rows, with `discount_paise` and `discount_source`.
+- **A session a discount paid for in full reads "Free", with what it is made
+  of.** `describePriceBreakdown` (`sessionPriceBreakdown.ts`) gives the
+  drawer's "List ₹499 · First session offer −₹49.90" line, "Free" in the
+  admin lists, and "Free" / "Booked, nothing to pay" on the patient's
+  receipts. A free booking's confirmation says "Request received" and that
+  the discount covered it, never "Payment Confirmed".
 - **A received payment shows in Total Paid even before it closes a session.**
   The admin patient page summed only sessions marked paid, so a confirmed
   pay-later payment waiting to cover a whole session read "Total Paid Rs 0".

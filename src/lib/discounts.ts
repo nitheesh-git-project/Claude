@@ -359,6 +359,64 @@ export function resolveDiscount({
   return best;
 }
 
+/**
+ * How a new patient's promo code meets the First session offer, an admin's
+ * choice (owner's decision, Dec 2026; `site_settings.first_session_promo_stacking`).
+ *
+ *   largest  -- the bigger of the two applies on its own. The rule every
+ *               other pair of discounts follows (`resolveDiscount`), and the
+ *               default.
+ *   combine  -- both come off: the offer's discount plus the code's, each
+ *               worked out on the list price, capped at the price itself.
+ */
+export type FirstSessionPromoStacking = "largest" | "combine";
+
+export const FIRST_SESSION_PROMO_STACKING_DEFAULT: FirstSessionPromoStacking = "largest";
+
+export function parseFirstSessionPromoStacking(value: unknown): FirstSessionPromoStacking {
+  return value === "combine" ? "combine" : "largest";
+}
+
+/**
+ * The First session offer and a promo code added together.
+ *
+ * Only these two ever combine. A goodwill adjustment is an admin's own
+ * figure for this booking and an invite half is a promise with its own
+ * ledger; both still compete as `resolveDiscount` says. Recorded as
+ * `promo_code` -- the code is what made the two combine, and both are
+ * clinic-funded marketing, so the therapist's share reads the same either
+ * way (shareBase.ts).
+ *
+ * A remainder too small to send to a gateway is given away rather than
+ * charged: a quote of 40 paise would otherwise be refused by Razorpay at the
+ * last step, and the patient was told the session was almost free.
+ */
+export function combineFirstSessionAndPromo(
+  listPricePaise: number,
+  firstSession: DiscountOutcome,
+  promo: DiscountOutcome
+): DiscountOutcome {
+  const price = Math.max(0, Math.floor(listPricePaise));
+  const offerOff = firstSession.source === "first_session" ? Math.max(0, firstSession.discountPaise) : 0;
+  const promoOff = promo.source === "promo_code" ? Math.max(0, promo.discountPaise) : 0;
+  if (offerOff === 0 || promoOff === 0) {
+    return offerOff >= promoOff && offerOff > 0 ? firstSession : promo;
+  }
+  let payable = Math.max(0, price - offerOff - promoOff);
+  if (payable > 0 && !isGatewayPayable(payable)) payable = 0;
+  return {
+    listPricePaise: price,
+    discountPaise: price - payable,
+    payablePaise: payable,
+    source: "promo_code",
+  };
+}
+
+/** How a combined discount reads on the payment screen. */
+export function describeCombinedDiscount(discountPaise: number): string {
+  return `First session offer + promo code - ₹${formatRupees(discountPaise)} off`;
+}
+
 /** How the discount reads to the patient on a receipt or a payment screen. */
 export function describeDiscount(
   source: DiscountSource | null,

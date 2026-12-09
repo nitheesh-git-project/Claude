@@ -1,14 +1,26 @@
 "use client";
 
 import { useId, useState } from "react";
-import { CHECK_MINUTES_AMBER, CHOSEN_TESTS_MAX, chosenMinutes, optionGroups, type CheckChoices, type CheckOption } from "@/lib/checkPlan";
+import { CHECK_MENU_LABELS } from "@/lib/checkLibrary";
+import {
+  CHECK_MINUTES_AMBER,
+  CHOSEN_TESTS_MAX,
+  chosenMinutes,
+  optionGroups,
+  searchOptions,
+  type CheckChoices,
+  type CheckOption,
+} from "@/lib/checkPlan";
 
 /**
  * Today's tests, before Start ("Check, find, treat"): what is ticked, as one
  * line with the minutes, and Change to tick or untick. The ticked-for-you
  * tests are the protocol's own and the area's recommended ones; a test the
  * intake makes unsafe is never ticked and says why. The order is the list's
- * order, so the check runs top to bottom as it reads.
+ * order, so the check runs top to bottom as it reads. Change opens the whole
+ * library for this kind of patient: this check's own areas first, then "More
+ * from the library" (folded), with a search over every test's name, what it
+ * finds and its area.
  */
 export default function TodaysTests({
   choices,
@@ -20,7 +32,9 @@ export default function TodaysTests({
   onChange: (next: string[]) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
   const headingId = useId();
+  const searchId = useId();
   const picked = new Set(chosen);
   const minutes = chosenMinutes(choices.options, chosen);
   const long = minutes > CHECK_MINUTES_AMBER;
@@ -38,6 +52,9 @@ export default function TodaysTests({
   }
 
   const groups = optionGroups(choices.options);
+  const firstWider = groups.findIndex((g) => g.options.some((o) => o.wider));
+  const searching = query.trim().length > 0;
+  const matches = searching ? searchOptions(choices.options, query) : [];
 
   return (
     <section aria-labelledby={headingId} data-testid="todays-tests" className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
@@ -79,36 +96,94 @@ export default function TodaysTests({
       {open && (
         <div className="mt-2 space-y-2">
           {full && <p className="text-sm text-slate-700">That is the most one check can hold ({CHOSEN_TESTS_MAX}). Untick one to add another.</p>}
-          {groups.map((g) => {
-            const ticked = g.options.filter((o) => picked.has(o.id)).length;
-            return (
-              <details
-                key={g.menu ?? "own"}
-                open={g.menu === null || ticked > 0}
-                className="rounded-lg border border-slate-200 bg-white"
-                data-testid={`tests-group-${g.menu ?? "own"}`}
-              >
-                <summary className="flex min-h-[44px] cursor-pointer items-center justify-between gap-3 px-3 text-[15px] font-semibold text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600">
-                  <span>{g.label}</span>
-                  <span className="text-sm font-normal text-slate-600">
-                    {ticked} of {g.options.length}
-                  </span>
-                </summary>
+          <div>
+            <label htmlFor={searchId} className="block text-sm font-semibold text-slate-800">
+              Search all tests
+            </label>
+            <input
+              id={searchId}
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="A name, what it finds, or an area"
+              data-testid="tests-search"
+              autoComplete="off"
+              className="mt-1 min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 text-[15px] text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+            />
+          </div>
+          {searching ? (
+            <div data-testid="tests-search-results" className="rounded-lg border border-slate-200 bg-white">
+              <p role="status" className="px-3 py-2 text-sm text-slate-600">
+                {matches.length === 0
+                  ? "No test matches that. Try another word."
+                  : `${matches.length} ${matches.length === 1 ? "test" : "tests"} found`}
+              </p>
+              {matches.length > 0 && (
                 <ul className="divide-y divide-slate-100 border-t border-slate-100">
-                  {g.options.map((o) => (
-                    <TestRow key={o.id} option={o} checked={picked.has(o.id)} disabled={full && !picked.has(o.id)} onToggle={() => toggle(o.id)} />
+                  {matches.map((o) => (
+                    <TestRow
+                      key={o.id}
+                      option={o}
+                      area={o.menu ? CHECK_MENU_LABELS[o.menu] : "Usual for this check"}
+                      checked={picked.has(o.id)}
+                      disabled={full && !picked.has(o.id)}
+                      onToggle={() => toggle(o.id)}
+                    />
                   ))}
                 </ul>
-              </details>
-            );
-          })}
+              )}
+            </div>
+          ) : (
+            groups.map((g, i) => {
+              const ticked = g.options.filter((o) => picked.has(o.id)).length;
+              return (
+                <div key={g.menu ?? "own"}>
+                  {i === firstWider && (
+                    <h3 data-testid="tests-more-heading" className="mb-1.5 mt-3 text-sm font-bold uppercase tracking-wide text-slate-600">
+                      More from the library
+                    </h3>
+                  )}
+                  <details
+                    open={g.menu === null || ticked > 0}
+                    className="rounded-lg border border-slate-200 bg-white"
+                    data-testid={`tests-group-${g.menu ?? "own"}`}
+                  >
+                    <summary className="flex min-h-[44px] cursor-pointer items-center justify-between gap-3 px-3 text-[15px] font-semibold text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600">
+                      <span>{g.label}</span>
+                      <span className="text-sm font-normal text-slate-600">
+                        {ticked} of {g.options.length}
+                      </span>
+                    </summary>
+                    <ul className="divide-y divide-slate-100 border-t border-slate-100">
+                      {g.options.map((o) => (
+                        <TestRow key={o.id} option={o} checked={picked.has(o.id)} disabled={full && !picked.has(o.id)} onToggle={() => toggle(o.id)} />
+                      ))}
+                    </ul>
+                  </details>
+                </div>
+              );
+            })
+          )}
         </div>
       )}
     </section>
   );
 }
 
-function TestRow({ option, checked, disabled, onToggle }: { option: CheckOption; checked: boolean; disabled: boolean; onToggle: () => void }) {
+function TestRow({
+  option,
+  area,
+  checked,
+  disabled,
+  onToggle,
+}: {
+  option: CheckOption;
+  /** Named in search results, where the groups are not shown. */
+  area?: string;
+  checked: boolean;
+  disabled: boolean;
+  onToggle: () => void;
+}) {
   return (
     <li>
       <label className={`flex min-h-[52px] items-start gap-3 px-3 py-2.5 ${disabled ? "opacity-60" : "cursor-pointer"}`}>
@@ -125,6 +200,7 @@ function TestRow({ option, checked, disabled, onToggle }: { option: CheckOption;
             <span className="text-[15px] font-semibold text-slate-900">{option.title}</span>
             <span className="shrink-0 text-sm text-slate-600">{option.minutes} min</span>
           </span>
+          {area && <span className="block text-sm text-slate-600">{area}</span>}
           {option.finds && <span className="block text-sm leading-snug text-slate-700">Finds {option.finds}</span>}
           {option.needsHelper && <span className="block text-sm text-slate-600">Needs another adult beside them</span>}
           {option.caution && (

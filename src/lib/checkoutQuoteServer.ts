@@ -18,6 +18,7 @@ import { resolveCheckoutQuote, type QuotedAppointment } from "@/lib/checkoutQuot
 import { isGatewayPayable } from "@/lib/discounts";
 import { readPayLaterBookingEligibility } from "@/lib/payLaterSettingsServer";
 import type { CountryPricing } from "@/lib/countryPricing";
+import { readInviteSettings } from "@/lib/acquisitionSettings";
 
 export type CheckoutQuoteBody = {
   listPricePaise: number;
@@ -29,6 +30,10 @@ export type CheckoutQuoteBody = {
   promoApplied: boolean;
   promoError: string | null | undefined;
   promoCodesEnabled: boolean;
+  /** Whether to offer "Got a code from a friend?": invites are running with
+   *  a welcome worth having, and this signed-in patient is still new. The
+   *  claim re-asks every rule; this only decides whether the field shows. */
+  inviteCodeOpen: boolean;
   settlement: "free" | "pay_later" | "gateway";
   canPayNow: boolean;
   /** The country the figures were priced for, or null for rupees. Every
@@ -75,6 +80,9 @@ export async function buildCheckoutQuoteBody(
         })
       : { allowed: false as const, reason: "not_on_terms" as const };
 
+  const invites = userId && quote.newPatient ? await readInviteSettings(admin) : null;
+  const inviteCodeOpen = Boolean(invites?.enabled && invites.welcomePaise > 0);
+
   return {
     listPricePaise: quote.listPricePaise,
     discountPaise: quote.discountPaise,
@@ -85,6 +93,7 @@ export async function buildCheckoutQuoteBody(
     promoApplied: quote.source === "promo_code",
     promoError: quote.promoError,
     promoCodesEnabled: quote.promoCodesEnabled,
+    inviteCodeOpen,
     // What the button should do, named for the decision. **Free beats pay
     // later** -- a discount that reached zero leaves nothing to settle.
     settlement: !isGatewayPayable(quote.totalPaise)

@@ -18,6 +18,8 @@ import {
 import { DEFAULT_ADMIN_SETTINGS } from "@/lib/adminSettings";
 import { escapeOffered, type PaymentTryAnswer, type PaymentTryOutcome } from "@/lib/paymentTries";
 import PromoCodeField from "@/components/booking/PromoCodeField";
+import InviteCodeField from "@/components/booking/InviteCodeField";
+import { isWellFormedInviteCode, normalizeInviteCode } from "@/lib/inviteRewards";
 import { checkReferralCode, type ReferralCodeCheck } from "@/lib/checkReferralCode";
 import { CANCELLATION_FULL_REFUND_HOURS } from "@/lib/pricing";
 import { isValidStoredPhone } from "@/lib/phoneNumber";
@@ -77,6 +79,13 @@ import {
 } from "@/lib/analytics";
 import { MAX_NAME_LENGTH } from "@/lib/profileChangeValidation";
 import { forgetDraft } from "@/lib/textDrafts";
+import { useConfirm } from "@/lib/useConfirm";
+import { useRouter } from "@/lib/useRouter";
+import {
+  forgetBookingDetails,
+  readBookingDetails,
+  rememberBookingDetails,
+} from "@/lib/bookingDetailsMemory";
 
 // The four fields this wizard has always read, plus what the service picker
 // shows. Everything after `duration_minutes` is optional because it arrives
@@ -118,6 +127,12 @@ type CheckoutQuoteResponse = {
    *  figure above is the rupee amount Razorpay takes; this is how they are
    *  printed, so the screen shows what the server charged. */
   pricing?: CountryPricing | null;
+  /** Whether this patient is offered the code field: false for a new
+   *  patient while an admin keeps promo codes to returning patients. */
+  promoCodesEnabled?: boolean;
+  /** Whether to offer a friend's invite code (a signed-in new patient while
+   *  invites run). */
+  inviteCodeOpen?: boolean;
 };
 
 type SignupOutcome =
@@ -188,6 +203,13 @@ export default function BookingWizard({
   const refundWindowHours = cancellationRefundHours;
   const leadTimeMs = leadTimeMsFromHours(bookingLeadTimeHours);
   const searchParams = useSearchParams();
+  // A friend's invite link (/book?invite=CODE, from their dashboard's
+  // "Copy invite link"). Offered, already filled in, on the pay step; never
+  // applied without the patient's tap. Only a well-formed code is carried.
+  const [inviteFromLink] = useState(() => {
+    const raw = normalizeInviteCode(searchParams.get("invite"));
+    return isWellFormedInviteCode(raw) ? raw : "";
+  });
   const [step, setStep] = useState(1);
   // Step 1's Continue is asking the server whether the time clashes.
   const [slotChecking, setSlotChecking] = useState(false);
@@ -205,6 +227,16 @@ export default function BookingWizard({
   // The account a self-signup patient is making, started when they leave
   // Step 2 rather than when they tap Pay -- see beginSignup.
   const signupRef = useRef<Promise<SignupOutcome> | null>(null);
+  // An account this wizard made for a booking nobody has paid for yet. Its
+  // details stay editable on Step 2 until payment (owner's decision, Dec
+  // 2026): before, a typo made in Step 2 was fixed the moment the account was
+  // created, and Back or a refresh showed "Booking as ..." with nothing to
+  // change. The server re-checks all of this (/api/patient/booking-account).
+  const [bookingAccountEditable, setBookingAccountEditable] = useState(false);
+  // What the account holds now, so Continue only saves when something changed.
+  const savedDetailsRef = useRef<{ fullName: string; email: string; phone: string } | null>(null);
+  const [startingOver, setStartingOver] = useState(false);
+  const { confirm: confirmStartOver, dialog: startOverDialog } = useConfirm();
   const [signupPending, setSignupPending] = useState(false);
   // True while a Pay tap is being handled, so a background signup that fails
   // does not also bounce the screen: the tap reports it itself.
@@ -284,6 +316,9 @@ export default function BookingWizard({
   // is not a completed payment, and a screen that reads as one would be
   // telling somebody they did something they did not do.
   const [paidLater, setPaidLater] = useState(false);
+  // Confirmed with nothing to pay: a discount covered it in full. The
+  // confirmation must not say a payment went through when none was taken.
+  const [coveredInFull, setCoveredInFull] = useState(false);
   // The browser's Back button walks the wizard's steps instead of leaving the
   // page: Back from step 2 used to leave /book and lose the chosen slot and the
   // typed details. Moving forward adds a history entry; Back (or Forward)
@@ -652,13 +687,24 @@ export default function BookingWizard({
           setIsLoggedIn(true);
           const { data: profile } = await supabase
             .from("profiles")
-            .select("full_name, email, role, approved")
+            .select("full_name, email, phone, role, approved")
             .eq("id", data.user.id)
             .single();
           if (profile) {
             setAccountUnlocked(profile.approved === true);
             setFullName(profile.full_name);
             setEmail(profile.email);
+            if (profile.phone) setPhone(profile.phone);
+            const editable =
+              profile.approved !== true &&
+              (profile.role ?? "patient") === "patient" &&
+              data.user.user_metadata?.signup_source === "booking";
+            setBookingAccountEditable(editable);
+            savedDetailsRef.current = {
+              fullName: profile.full_name ?? "",
+              email: profile.email ?? "",
+              phone: profile.phone ?? "",
+            };
             // A session belongs to exactly one role (profiles.id is the auth
             // user's id and role is a single column), so a therapist,
             // hospital or admin signed in here cannot also be the patient
@@ -679,9 +725,40 @@ export default function BookingWizard({
       .catch(() => {
         // Not logged in / session check failed - proceed as a guest booking.
       })
-      .finally(() => setCheckingAuth(false));
+      .finally(() => {
+        // Signed out: what this visitor typed before a refresh comes back
+        // (never the password -- bookingDetailsMemory.ts).
+        const remembered = readBookingDetails();
+        if (remembered) {
+          setFullName((v) => v || remembered.fullName);
+          setEmail((v) => v || remembered.email);
+          setPhone((v) => v || remembered.phone);
+          setReferralCode((v) => v || remembered.referralCode);
+        }
+        setCheckingAuth(false);
+      });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // A confirmed booking makes every dashboard screen the browser already
+  // holds out of date. The dashboards' nav links are prefetched in full and
+  // kept for minutes (DashboardShell, `inApp`), and booking goes through API
+  // routes that never touch that cache -- so "Go to Dashboard" opened Home as
+  // it was before the booking, and the patient had to find Refresh to see
+  // the session they had just paid for. A refresh clears the cache, so the
+  // next screen they open is fetched as it is now.
+  const router = useRouter();
+  useEffect(() => {
+    if (done) router.refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [done]);
+
+  // Signed out: keep what is typed on Step 2 for this tab, so a refresh
+  // brings it back (bookingDetailsMemory.ts). Signed in, the account holds it.
+  useEffect(() => {
+    if (checkingAuth || isLoggedIn || done) return;
+    rememberBookingDetails({ fullName, email, phone, referralCode });
+  }, [checkingAuth, isLoggedIn, done, fullName, email, phone, referralCode]);
 
   useEffect(() => {
     if (!therapistIdParam) return;
@@ -916,6 +993,10 @@ export default function BookingWizard({
       setSignupPending(false);
       if (outcome.ok) {
         setIsLoggedIn(true);
+        // Made by this wizard and not paid for: still correctable on Step 2.
+        setBookingAccountEditable(true);
+        savedDetailsRef.current = { fullName: fullName.trim(), email: email.trim().toLowerCase(), phone: phone.trim() };
+        forgetBookingDetails();
         // The price on screen was the anonymous one ("a new patient"); now
         // there is an account, quote for it, so the Pay button already reads
         // the figure the order will charge.
@@ -937,7 +1018,7 @@ export default function BookingWizard({
 
   function goToStep3() {
     setError(null);
-    if (!isLoggedIn) {
+    if (!isLoggedIn || bookingAccountEditable) {
       if (!fullName.trim()) {
         failField("Please enter your full name.", "bw-fullname");
         return;
@@ -956,6 +1037,8 @@ export default function BookingWizard({
         failField("Please enter a valid phone number, or leave it for later.", "bw-phone");
         return;
       }
+    }
+    if (!isLoggedIn) {
       if (password.length < 6) {
         failField("Please choose a password of at least 6 characters.", "bw-password");
         return;
@@ -989,6 +1072,7 @@ export default function BookingWizard({
     }
     if (isLoggedIn) {
       void (async () => {
+        if (bookingAccountEditable && !(await saveBookingDetails())) return;
         const clash = await checkOwnSlot();
         if (clash) {
           setStep(1);
@@ -1000,6 +1084,104 @@ export default function BookingWizard({
       return;
     }
     enterStep3();
+  }
+
+  /**
+   * Saves a correction to the account this wizard made, when there is one.
+   * True when there was nothing to save or it saved; false after saying why.
+   */
+  async function saveBookingDetails(): Promise<boolean> {
+    const next = { fullName: fullName.trim(), email: email.trim().toLowerCase(), phone: phone.trim() };
+    const saved = savedDetailsRef.current;
+    if (saved && saved.fullName === next.fullName && saved.email.toLowerCase() === next.email && saved.phone === next.phone) {
+      return true;
+    }
+    setSlotChecking(true);
+    try {
+      const res = await fetch("/api/patient/booking-account", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "update", ...next }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string; field?: string };
+      if (res.status === 403) {
+        // Paid in the meantime (another tab): the details are the Profile's now.
+        setBookingAccountEditable(false);
+        setError(data.error ?? "Your details now change from your Profile.");
+        return false;
+      }
+      if (!res.ok) {
+        const fieldId =
+          data.field === "email" ? "bw-email" : data.field === "phone" ? "bw-phone" : data.field === "fullName" ? "bw-fullname" : null;
+        const message = data.error ?? "We couldn't save your details. Please try again.";
+        if (fieldId) failField(message, fieldId);
+        else setError(message);
+        return false;
+      }
+      savedDetailsRef.current = next;
+      setEmail(next.email);
+      return true;
+    } catch {
+      setError("Could not reach the server. Please check your connection and try again.");
+      return false;
+    } finally {
+      setSlotChecking(false);
+    }
+  }
+
+  /**
+   * "Start over": everything typed is cleared, and an account this wizard
+   * made for an unpaid booking is removed, so its email can be used again.
+   * The chosen service and time stay -- they were not the mistake.
+   */
+  async function startOver() {
+    const ok = await confirmStartOver(
+      bookingAccountEditable
+        ? "Clear your details and start again? The account made for this unpaid booking is removed, so you can use the same email again."
+        : "Clear your details and start again?",
+      { confirmLabel: "Start over", cancelLabel: "Keep my details" }
+    );
+    if (!ok) return;
+    setError(null);
+    if (bookingAccountEditable) {
+      setStartingOver(true);
+      try {
+        const res = await fetch("/api/patient/booking-account", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "discard" }),
+        });
+        if (!res.ok) {
+          const data = (await res.json().catch(() => ({}))) as { error?: string };
+          setError(data.error ?? "We couldn't clear that booking just now. Please try again.");
+          return;
+        }
+        // Local only: the account is already gone, so there is no server
+        // session left to revoke (a global sign-out answers 403).
+        await supabase.auth.signOut({ scope: "local" }).catch(() => {});
+      } catch {
+        setError("Could not reach the server. Please check your connection and try again.");
+        return;
+      } finally {
+        setStartingOver(false);
+      }
+      setIsLoggedIn(false);
+      setBookingAccountEditable(false);
+      setAccountUnlocked(false);
+      savedDetailsRef.current = null;
+      signupRef.current = null;
+      setAppointmentId(null);
+      setQuote(null);
+    }
+    forgetBookingDetails();
+    setFullName("");
+    setEmail("");
+    setPhone("");
+    setPassword("");
+    setReferralCode("");
+    setReferralCheck({ status: "idle" });
+    setWhoFor(EMPTY_WHO_IS_THIS_FOR);
+    requestAnimationFrame(() => revealField("bw-fullname"));
   }
 
   function enterStep3() {
@@ -1195,7 +1377,9 @@ export default function BookingWizard({
       }
       setLoading(false);
       track("booking_confirmed", { visit_mode: "video", settlement: "free" });
+      setCoveredInFull(true);
       setDone(true);
+      forgetBookingDetails();
       forgetDraft("booking:notes");
     } catch {
       setLoading(false);
@@ -1695,7 +1879,7 @@ export default function BookingWizard({
               confirm the time (step 1 below), and a tester read the old
               heading as a promise the clinic had not made yet. */}
           <h2 className="text-2xl font-bold text-slate-900">
-            {paidLater ? t.requestReceived : t.paymentConfirmed}
+            {paidLater || coveredInFull ? t.requestReceived : t.paymentConfirmed}
           </h2>
           {bookedWhen && (
             <p data-testid="booked-when" className="mt-3 text-lg font-bold text-teal-800">
@@ -1719,6 +1903,8 @@ export default function BookingWizard({
                 The session is added to what you owe once it has happened, and you can settle
                 whenever suits you.
               </>
+            ) : coveredInFull ? (
+              <span data-testid="booked-covered-in-full">{t.coveredInFull}</span>
             ) : (
               <>Your payment has gone through and your request is in.</>
             )}
@@ -1856,22 +2042,30 @@ export default function BookingWizard({
 
       {step === 2 && (
         <>
-          {isLoggedIn ? (
+          {isLoggedIn && !bookingAccountEditable ? (
             <div className="bg-teal-50 border border-teal-100 rounded-xl p-3 text-base text-teal-900">
               Booking as <strong>{fullName}</strong> ({email})
             </div>
           ) : (
             <>
+              {/* An account made for this booking and not yet paid for: the
+                  details are still the patient's to correct (see
+                  saveBookingDetails). */}
+              {isLoggedIn && (
+                <p data-testid="bw-details-editable" className="rounded-xl border border-teal-100 bg-teal-50 p-3 text-sm text-teal-900">
+                  Your details are saved. Anything wrong? Change it here - it stays editable until you pay.
+                </p>
+              )}
               {/* At the top, where a returning patient looks first: below a
                   long form it was a 11px sentence nobody reached. A real
                   button at the 44px tap size. */}
-              <Link
+              {!isLoggedIn && <Link
                 href="/patient/login"
                 data-testid="bw-sign-in"
                 className="flex min-h-11 w-full items-center justify-center rounded-xl border border-teal-600 bg-white px-4 py-2.5 text-base font-bold text-teal-800 transition hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
               >
                 {t.signIn}
-              </Link>
+              </Link>}
               {/* Locked while the account is being made in the background --
                   editing an email that is already being signed up would make
                   a second account. A disabled fieldset disables every control
@@ -1882,7 +2076,7 @@ export default function BookingWizard({
                   button, which is what actually prevents a mistyped
                   password, and a second box only doubles the typing on a
                   phone keyboard. */}
-              <fieldset disabled={signupPending} className="m-0 min-w-0 space-y-5 border-0 p-0">
+              <fieldset disabled={signupPending || startingOver} className="m-0 min-w-0 space-y-5 border-0 p-0">
                 <label className="block">
                   <span className="block font-semibold mb-1.5 text-slate-900">{t.yourName}</span>
                   <input
@@ -1908,7 +2102,7 @@ export default function BookingWizard({
                     className="w-full min-h-12 p-3 text-base rounded-xl border border-slate-300"
                   />
                 </label>
-                <label className="block">
+                {!isLoggedIn && <label className="block">
                   <span className="block font-semibold mb-1.5 text-slate-900">
                     {t.createPassword}{" "}
                     <span className="font-normal text-slate-600 text-sm">
@@ -1923,7 +2117,7 @@ export default function BookingWizard({
                     autoComplete="new-password"
                     className="w-full min-h-12 p-3 text-base rounded-xl border border-slate-300"
                   />
-                </label>
+                </label>}
                 <div id="bw-phone">
                   <PhoneNumberField
                     value={phone}
@@ -1932,7 +2126,7 @@ export default function BookingWizard({
                     labelClassName="block font-semibold mb-1.5 text-slate-900"
                   />
                 </div>
-                <label className="block">
+                {!isLoggedIn && <label className="block">
                   <span className="block font-semibold mb-1.5 text-slate-900">
                     Referral code{" "}
                     <span className="font-normal text-slate-600 text-sm">
@@ -1973,8 +2167,22 @@ export default function BookingWizard({
                       Code not recognized - double-check it or leave blank
                     </p>
                   )}
-                </label>
+                </label>}
               </fieldset>
+              {/* Quiet on purpose: a way out for someone whose details went
+                  wrong, not an action anyone else should be drawn to. */}
+              {(fullName || email || phone || isLoggedIn) && (
+                <button
+                  type="button"
+                  data-testid="bw-start-over"
+                  onClick={() => void startOver()}
+                  disabled={startingOver || signupPending}
+                  className="min-h-11 text-sm font-semibold text-slate-600 underline underline-offset-2 hover:text-slate-900 disabled:opacity-60"
+                >
+                  {startingOver ? "Clearing..." : "Start over"}
+                </button>
+              )}
+              {startOverDialog}
             </>
           )}
 
@@ -2292,7 +2500,11 @@ export default function BookingWizard({
               </p>
             )}
           </div>
-          {promoCodesEnabled && (
+          {/* The page's switch says whether the clinic runs codes at all;
+              the quote says whether this patient may use one (a new patient
+              only when an admin allows it). Until a quote lands, the page's
+              answer stands -- the claim re-asks either way. */}
+          {promoCodesEnabled && quote?.promoCodesEnabled !== false && (
             <div className="pt-1">
               <PromoCodeField
                 categoryId={selectedCategory?.id ?? null}
@@ -2305,6 +2517,14 @@ export default function BookingWizard({
                   // total has to be the one the order route will resolve.
                   void refreshQuote(appointmentId, code);
                 }}
+              />
+            </div>
+          )}
+          {quote?.inviteCodeOpen && (
+            <div className="pt-1">
+              <InviteCodeField
+                initialCode={inviteFromLink}
+                onClaimed={() => void refreshQuote(appointmentId, promoCode)}
               />
             </div>
           )}

@@ -21,6 +21,12 @@ import { JOINT_MODES, movementLabel, type JointMode } from "@/lib/jointLandmarks
 import AngleDiagram from "./AngleDiagram";
 import AngleStage, { type StagePoint } from "./AngleStage";
 import { useAngleImage } from "./useAngleImage";
+import { imageToolPoints } from "@/lib/poseMeasure";
+import { findPoseInPicture } from "@/components/camera/poseTracker";
+
+// The longest side the body finder looks at: plenty to find a joint, and a
+// phone photo's 4000 pixels would only slow it down.
+const FIND_MAX_SIDE = 1280;
 
 // "Measure from an image" for the Record a test dialog (clinician voice). Used
 // while the physiotherapist and patient are on a video call in another tab: the
@@ -70,6 +76,8 @@ export default function AngleTool({
   const [refKind, setRefKind] = useState<"level" | "upright">("level");
   const [pasteHint, setPasteHint] = useState<string | null>(null);
   const [dropping, setDropping] = useState(false);
+  const [finding, setFinding] = useState(false);
+  const [findNote, setFindNote] = useState<string | null>(null);
   const ptsRef = useRef(pts);
   useEffect(() => {
     ptsRef.current = pts;
@@ -120,6 +128,7 @@ export default function AngleTool({
     setOpposite(false);
     setRefOn(false);
     setMatrix(IDENTITY);
+    setFindNote(null);
   };
 
   const turn = () => {
@@ -136,6 +145,40 @@ export default function AngleTool({
     setPts((p) => p.map((q) => (q ? mirrorPoint(q, size) : q)));
     setMatrix(flipAcross(matrix, original));
   };
+
+  // "Find the points for me": the body tracker looks at the photo as it is
+  // shown (turned and flipped) on this device and places the landmarks;
+  // the physiotherapist checks them and drags any that are off. Undo puts
+  // back what was there.
+  async function findPoints() {
+    if (!image || !def) return;
+    setFinding(true);
+    setFindNote(null);
+    try {
+      const shrink = Math.min(1, FIND_MAX_SIDE / Math.max(picture.width, picture.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(picture.width * shrink);
+      canvas.height = Math.round(picture.height * shrink);
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("no canvas");
+      ctx.setTransform(matrix.a * shrink, matrix.b * shrink, matrix.c * shrink, matrix.d * shrink, matrix.e * shrink, matrix.f * shrink);
+      ctx.drawImage(image.el, 0, 0);
+      const landmarks = await findPoseInPicture(canvas);
+      const found = landmarks ? imageToolPoints({ movement, side, landmarks, frame: picture }) : null;
+      if (!found) {
+        setFindNote("Couldn't find the joint in this photo. Tap the points by hand.");
+        return;
+      }
+      begin();
+      setPts((p) => p.map((q, i) => (i < n ? found[i] : q)));
+      setActive(null);
+      setFindNote("Points placed. Check each one sits on the joint and drag any that are off.");
+    } catch {
+      setFindNote("The finder didn't run on this device. Tap the points by hand.");
+    } finally {
+      setFinding(false);
+    }
+  }
 
   const toggleRef = () => {
     if (refOn) {
@@ -375,6 +418,9 @@ export default function AngleTool({
                 point to move it.
               </p>
               <div className="mt-2 flex flex-wrap gap-2">
+                <button type="button" data-testid="angle-find" onClick={() => void findPoints()} disabled={finding} className={`${BTN} border-teal-700 text-teal-900`}>
+                  <i aria-hidden className="fa-solid fa-wand-magic-sparkles" /> {finding ? "Finding the points…" : "Find the points for me"}
+                </button>
                 <button type="button" onClick={turn} className={BTN}>
                   <i aria-hidden className="fa-solid fa-rotate-right" /> Turn the photo
                 </button>
@@ -410,6 +456,11 @@ export default function AngleTool({
                     </label>
                   ))}
                 </fieldset>
+              )}
+              {findNote && (
+                <p data-testid="angle-find-note" role="status" className="mt-2 text-sm font-semibold text-slate-900">
+                  {findNote}
+                </p>
               )}
             </div>
 

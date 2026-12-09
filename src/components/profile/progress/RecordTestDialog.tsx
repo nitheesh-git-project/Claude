@@ -19,6 +19,7 @@ import { sixMinuteWalkEquationKeyFor, type SixMinuteWalkEquationRead } from "@/l
 import type { OxygenStopLimit } from "@/lib/cardioSafety";
 import { afterWalkReadings, restingReadings, unsavedBloodPressure } from "@/lib/walkMeasurements";
 import AngleTool from "@/components/profile/progress/angle/AngleTool";
+import CameraAskControl from "@/components/therapist/assessment/CameraAskControl";
 import { canMeasureFromImage } from "@/lib/angleMeasure";
 import type { TimerClockEvent } from "@/lib/timerClock";
 import { carriedMedicationLine, type CarriedFacts } from "@/lib/cockpit";
@@ -40,7 +41,13 @@ import {
 import { isVitalsMeasure, JOINT_MOVEMENTS, type CleanMeasurement, maxTrialsFor, outcomeMeasure, READ_FROM_LABELS, STANDS_WITH_ARMS_KEY, usedArmsEntry, validateMeasurement, type OutcomeMeasure, type ProfileKind } from "@/lib/outcomeMeasures";
 import type { MeasurementPoint, MeasureSeries } from "@/lib/outcomeSeries";
 import { formatReading } from "@/lib/progressChart";
-import { NETWORK_ERROR_MESSAGE, progressErrorMessage, readProgressFailure, type ProgressApiFailure } from "@/lib/progressErrors";
+import { useConfirm } from "@/lib/useConfirm";
+import {
+  MEASURED_AT_AHEAD_CODE,
+  MEASURED_AT_AHEAD_QUESTION,
+  NETWORK_ERROR_MESSAGE,
+  progressErrorMessage,
+  readProgressFailure, type ProgressApiFailure } from "@/lib/progressErrors";
 import {
   EMPTY_CONDITION_DRAFT,
   buildConditions,
@@ -123,6 +130,10 @@ export type EmbeddedRecorder = {
   /** One cell of a row (the resting check's heart rate | blood pressure |
    *  oxygen): the label, the number box and "last time", nothing else. */
   compact?: boolean;
+  /** The movements the patient's camera can measure in this step
+   *  (cameraCapability.ts stepCamera): "Ask the patient's camera" shows
+   *  for these. Absent or empty, it does not. */
+  cameraMovements?: readonly string[];
 };
 
 /** "How it was done": a section in the dialog, and a folded-away one inside a
@@ -295,6 +306,32 @@ export default function RecordTestDialog({
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
   const [angleOpen, setAngleOpen] = useState(false);
   const savingRef = useRef(false);
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  // Once the person chose "Save anyway" for a clock that reads ahead, the
+  // rest of this sitting's readings (a walk's vitals, the next step) are
+  // timed at the clinic's time without asking again.
+  const saveAnywayRef = useRef(false);
+
+  /** POST one reading. When the route says its time is later than the
+   *  clinic's clock, ask once; on "Save anyway" send it again to be timed
+   *  now. Null means the person chose not to save it. */
+  async function postReading(url: string, payload: Record<string, unknown>): Promise<Response | null> {
+    const send = () =>
+      fetch(url, {
+        method: "POST",
+        // The therapist route judges "a session has started" on the debug
+        // bar's simulated clock, like the exam dialogs.
+        headers: { "Content-Type": "application/json", ...debugNowHeaders() },
+        body: JSON.stringify(saveAnywayRef.current ? { ...payload, saveAnyway: true } : payload),
+      });
+    const res = await send();
+    if (res.status !== 409 || saveAnywayRef.current) return res;
+    const body = (await res.clone().json().catch(() => null)) as { code?: unknown } | null;
+    if (body?.code !== MEASURED_AT_AHEAD_CODE) return res;
+    if (!(await confirm(MEASURED_AT_AHEAD_QUESTION, { confirmLabel: "Save anyway", cancelLabel: "Go back" }))) return null;
+    saveAnywayRef.current = true;
+    return send();
+  }
 
   const measure = measureKey ? outcomeMeasure(measureKey) : null;
   const fields = measure ? conditionFieldsFor(measure, profileKind) : null;
@@ -386,12 +423,13 @@ export default function RecordTestDialog({
         continue;
       }
       try {
-        const res = await fetch(asAdmin ? "/api/admin/measurements/submit" : "/api/therapist/measurements/submit", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", ...debugNowHeaders() },
-          body: JSON.stringify({ patientId, appointmentId, measurement: checked.measurement }),
+        const res = await postReading(asAdmin ? "/api/admin/measurements/submit" : "/api/therapist/measurements/submit", {
+          patientId,
+          appointmentId,
+          measurement: checked.measurement,
         });
-        if (!res.ok) failed.push(`${r.label} (${progressErrorMessage(await readProgressFailure(res), "measurement")})`);
+        if (!res) failed.push(`${r.label} (not saved)`);
+        else if (!res.ok) failed.push(`${r.label} (${progressErrorMessage(await readProgressFailure(res), "measurement")})`);
       } catch {
         failed.push(`${r.label} (${NETWORK_ERROR_MESSAGE})`);
       }
@@ -444,13 +482,13 @@ export default function RecordTestDialog({
     setSaving(true);
     setError(null);
     try {
-      const res = await fetch(asAdmin ? "/api/admin/measurements/submit" : "/api/therapist/measurements/submit", {
-        method: "POST",
-        // The therapist route judges "a session has started" on the debug
-        // bar's simulated clock, like the exam dialogs.
-        headers: { "Content-Type": "application/json", ...debugNowHeaders() },
-        body: JSON.stringify({ patientId, appointmentId, measurement: checked.measurement }),
+      const res = await postReading(asAdmin ? "/api/admin/measurements/submit" : "/api/therapist/measurements/submit", {
+        patientId,
+        appointmentId,
+        measurement: checked.measurement,
       });
+      // "Go back": nothing saved, nothing wrong, the reading stays on screen.
+      if (!res) return;
       if (!res.ok) {
         setError(progressErrorMessage(await readProgressFailure(res), "measurement"));
         return;
@@ -506,17 +544,14 @@ export default function RecordTestDialog({
     savingRef.current = true;
     setSaving(true);
     try {
-      const res = await fetch("/api/therapist/measurements/submit", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...debugNowHeaders() },
-        body: JSON.stringify({
-          patientId,
-          appointmentId,
-          measurement: prepared.measurement,
-          runId: embedded.run.runId,
-          stepId: embedded.run.stepId,
-        }),
+      const res = await postReading("/api/therapist/measurements/submit", {
+        patientId,
+        appointmentId,
+        measurement: prepared.measurement,
+        runId: embedded.run.runId,
+        stepId: embedded.run.stepId,
       });
+      if (!res) return { ok: false, kind: "local", message: "Not saved. The reading is still here to save when you are ready." };
       if (!res.ok) return { ok: false, kind: "server", failure: await readProgressFailure(res) };
       const body = (await res.json().catch(() => null)) as {
         measurement?: MeasurementPoint;
@@ -813,6 +848,32 @@ export default function RecordTestDialog({
   );
 
   const ownedNote = ownedElsewhereNote(profileKind);
+
+  // "Ask the patient's camera" (a guided step the camera can measure): the
+  // number it sends goes where a typed one would, marked as estimated over
+  // video, like the image tool's.
+  const cameraMovement = measure?.key === "joint_range" ? jointMovement : measure?.key ?? null;
+  const cameraAsk =
+    embedded && measure && cameraMovement && embedded.cameraMovements?.includes(cameraMovement) ? (
+      <CameraAskControl
+        runId={embedded.run.runId}
+        stepId={embedded.run.stepId}
+        movement={cameraMovement}
+        side={side === "left" || side === "right" ? side : null}
+        onUse={(value) => {
+          if (measure.capture === "trials" && measure.trials) {
+            const room = maxTrialsFor(measure);
+            const texts = Array.from({ length: room }, (_, i) => editor.trialTexts[i] ?? "");
+            const at = texts.findIndex((t) => t.trim() === "");
+            texts[at < 0 ? room - 1 : at] = String(value);
+            patchEditor({ trialTexts: texts });
+          } else {
+            patchEditor({ numberText: String(value) });
+          }
+          patchCond({ setting: "video", estimatedFromImage: true });
+        }}
+      />
+    ) : null;
 
   const angleTool =
     jointMovement && (side === "left" || side === "right") && jointMode ? (
@@ -1263,6 +1324,7 @@ export default function RecordTestDialog({
                 {/* 3. The result */}
                 <section className="space-y-3">
                   <h3 className="font-display text-base font-bold text-slate-900">The result</h3>
+                  {cameraAsk}
                   {resultSection(measure)}
                   {timer && !trialsOnly && timerOn && !editor.timer && (
                     <button
@@ -1367,6 +1429,7 @@ export default function RecordTestDialog({
             {entry.problem}
           </p>
         )}
+        {confirmDialog}
         {savedOnce ? (
           <p role="status" data-testid="embedded-saved" className="text-[13px] font-bold text-emerald-800">
             Saved to the record.
@@ -1384,6 +1447,7 @@ export default function RecordTestDialog({
     return (
       <div data-testid="embedded-recorder" className="space-y-5">
         {sections}
+        {confirmDialog}
         {angleOpen && jointMovement && (side === "left" || side === "right") && jointMode && measure && (
           <OverlayPortal>
             <div role="dialog" aria-modal="true" aria-label="Measure from an image" className="fixed inset-0 z-50 bg-white">
@@ -1478,6 +1542,7 @@ export default function RecordTestDialog({
           {angleOpen && jointMovement && (side === "left" || side === "right") && jointMode && angleTool}
         </div>
       </div>
+      {confirmDialog}
     </OverlayPortal>
   );
 }

@@ -35,6 +35,7 @@ export default function SlotRecorder({
   carry,
   onCarry,
   compact = false,
+  cameraMovements,
 }: {
   slotKey: string;
   measureKey: string;
@@ -58,6 +59,8 @@ export default function SlotRecorder({
   onCarry: (facts: CarriedFacts) => void;
   /** One cell of the resting check's row. */
   compact?: boolean;
+  /** What the patient's camera can measure in this step. */
+  cameraMovements?: readonly string[];
 }) {
   const register = useCallback((handle: EmbeddedHandle | null) => onRegister(slotKey, handle), [onRegister, slotKey]);
   const status = useCallback((s: EmbeddedStatus) => onStatus(slotKey, s), [onStatus, slotKey]);
@@ -84,6 +87,7 @@ export default function SlotRecorder({
         carry,
         onCarry,
         compact,
+        cameraMovements,
       }}
     />
   );

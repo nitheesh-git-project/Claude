@@ -20,6 +20,7 @@ import { RatingChip } from "@/components/feedback/RatingDisplay";
 import { formatSlotRange, istDateKey, istMinutesOfDay } from "@/lib/formatSlotRange";
 import { BASE_DURATION_MINUTES } from "@/lib/pricing";
 import { sessionListPricePaise } from "@/lib/sessionListPrice";
+import { describePriceBreakdown } from "@/lib/sessionPriceBreakdown";
 import DateField from "@/components/system/DateField";
 import { rowActivationProps } from "@/lib/rowActivation";
 import { formatRupees } from "@/lib/formatMoney";
@@ -845,8 +846,8 @@ export default function AdminAllSessionsTab({
                   {isVisit ? "Home visit" : "Online"} · {categoryTitle}
                 </span>
                 <span className="mt-1 flex flex-wrap items-center gap-2">
-                  <span className="font-semibold tabular-nums text-slate-700">
-                    ₹{formatRupees(price)}
+                  <span className="font-semibold tabular-nums text-slate-700" title={describePriceBreakdown(a).line ?? undefined}>
+                    {describePriceBreakdown(a).free ? "Free" : `₹${formatRupees(price)}`}
                     {a.payment_status !== "paid" && <span className="font-normal text-slate-500"> (est.)</span>}
                   </span>
                   {/* The shared reading (sessionPaymentState.ts), not the raw
@@ -980,8 +981,11 @@ export default function AdminAllSessionsTab({
                   </td>
                   <td className="py-2 pr-3 text-slate-600">{patientName}</td>
                   <td className="py-2 pr-3 text-slate-500">{categoryTitle}</td>
-                  <td className="py-2 pr-3 text-slate-700 font-semibold whitespace-nowrap tabular-nums">
-                    ₹{formatRupees(price)}
+                  <td
+                    className="py-2 pr-3 text-slate-700 font-semibold whitespace-nowrap tabular-nums"
+                    title={describePriceBreakdown(a).line ?? undefined}
+                  >
+                    {describePriceBreakdown(a).free ? "Free" : `₹${formatRupees(price)}`}
                     {a.payment_status !== "paid" && (
                       <span className="text-slate-500 font-normal"> (est.)</span>
                     )}

@@ -6,6 +6,7 @@ import { enabledLicensedSet } from "@/lib/licensedMeasures";
 import { loadEnabledLicensedMeasures, loadPatientProfileKind } from "@/lib/outcomeServer";
 import { OUTCOME_MEASUREMENT_SELECT, parseMeasurementRow, type MeasurementPoint } from "@/lib/outcomeSeries";
 import { serverError } from "@/lib/apiError";
+import { MEASURED_AT_AHEAD_CODE, MEASURED_AT_AHEAD_QUESTION } from "@/lib/progressErrors";
 
 // The half of a measurement write that the therapist's and the admin's
 // routes share: which kind of patient this is, whether a licensed scale is
@@ -116,9 +117,14 @@ export async function insertMeasurement(
     measurement: CleanMeasurement;
     recordedBy: string;
     recordedByRole: "therapist" | "admin";
+    /** The person was told the test time reads as later than the clinic's
+     *  clock and chose "Save anyway": stamp the reading with the server's
+     *  own clock instead, which the table's CHECK accepts as it stands. */
+    saveAtServerTime?: boolean;
   }
 ): Promise<{ ok: true; point: MeasurementPoint } | { ok: false; response: NextResponse }> {
   const m = input.measurement;
+  const measuredAt = input.saveAtServerTime ? new Date().toISOString() : m.measuredAt;
   const { data, error } = await admin
     .from("outcome_measurements")
     .insert({
@@ -132,22 +138,24 @@ export async function insertMeasurement(
       conditions: m.conditions,
       recorded_by: input.recordedBy,
       recorded_by_role: input.recordedByRole,
-      measured_at: m.measuredAt,
+      measured_at: measuredAt,
       schema_version: m.schemaVersion,
     })
     .select(OUTCOME_MEASUREMENT_SELECT)
     .single();
   if (error) {
-    // The table's own CHECK (a test time ahead of the database's clock --
-    // the debug bar's simulated clock can be ahead of it) is the caller's
-    // to fix, so it is a 400 with a sentence, not a 500.
+    // The table's own CHECK that a test is not timed after the database's
+    // clock (the debug bar's simulated clock, or a phone clock running
+    // fast, can be ahead of it). The check stands; the screen asks "Save
+    // anyway?" and, on yes, sends the reading again to be stamped with the
+    // server's own time (saveAtServerTime above).
     if (error.code === "23514") {
+      const aheadOfClock = String(error.message ?? "").includes("outcome_measurements_not_in_future");
       return {
         ok: false,
-        response: NextResponse.json(
-          { error: "The record refused this measurement. Check that the test time is not in the future." },
-          { status: 400 }
-        ),
+        response: aheadOfClock
+          ? NextResponse.json({ error: MEASURED_AT_AHEAD_QUESTION, code: MEASURED_AT_AHEAD_CODE }, { status: 409 })
+          : NextResponse.json({ error: "The record refused this measurement. Check what you entered and try again." }, { status: 400 }),
       };
     }
     return { ok: false, response: serverError(context, error) };

@@ -9,6 +9,7 @@ import {
   isFixedStep,
   menusForProtocol,
   offeredLibraryTests,
+  searchOptions,
   optionGroups,
   parseChosenTests,
   primaryMenu,
@@ -78,8 +79,13 @@ describe("composeProtocol", () => {
   });
 
   it("drops an id the protocol does not offer, and a repeat", () => {
-    const p = composeProtocol(protocol("ortho_neck"), ["chin_tuck_hold", "forward_bend", "chin_tuck_hold", "nope"]);
+    const p = composeProtocol(protocol("ortho_neck"), ["chin_tuck_hold", "grasp_objects", "chin_tuck_hold", "nope"]);
     expect(p.steps.map((s) => s.id)).toEqual(["safety", "pain", "chin_tuck_hold", "summary", "exercises"]);
+  });
+
+  it("keeps a test from another area of the same kind of patient (the whole library)", () => {
+    const p = composeProtocol(protocol("ortho_neck"), ["chin_tuck_hold", "forward_bend"]);
+    expect(p.steps.map((s) => s.id)).toEqual(["safety", "pain", "chin_tuck_hold", "forward_bend", "summary", "exercises"]);
   });
 
   it("never moves a spine step", () => {
@@ -97,9 +103,13 @@ describe("chosenTestsProblem", () => {
     expect(chosenTestsProblem(p, ["knee_bend", "step_down_control"])).toBeNull();
     expect(chosenTestsProblem(p, [])).toBeNull();
   });
-  it("refuses a non-list, an unknown or another area's test, a repeat, too many, and a test switched off", () => {
+  it("accepts a test from another area of the library for the same kind of patient", () => {
+    expect(chosenTestsProblem(p, ["forward_bend", "chin_tuck_hold"])).toBeNull();
+  });
+
+  it("refuses a non-list, an unknown or another kind's test, a repeat, too many, and a test switched off", () => {
     expect(chosenTestsProblem(p, "knee_bend")).not.toBeNull();
-    expect(chosenTestsProblem(p, ["forward_bend"])).not.toBeNull();
+    expect(chosenTestsProblem(p, ["grasp_objects"])).not.toBeNull();
     expect(chosenTestsProblem(p, [3])).not.toBeNull();
     expect(chosenTestsProblem(p, ["knee_bend", "knee_bend"])).not.toBeNull();
     expect(chosenTestsProblem(p, Array.from({ length: CHOSEN_TESTS_MAX + 1 }, () => "knee_bend"))).not.toBeNull();
@@ -146,7 +156,26 @@ describe("checkChoices", () => {
     const p = protocol("ortho_arm");
     const c = checkChoices(p);
     expect(chosenMinutes(c.options, ["range", "elbow_bend"])).toBe(4);
-    expect(optionGroups(c.options).map((g) => g.label)).toEqual(["Usual for this check", "Shoulder and upper arm", "Elbow, wrist and hand"]);
+    const groups = optionGroups(c.options);
+    // The check's own areas first, then the rest of the library.
+    expect(groups.slice(0, 3).map((g) => g.label)).toEqual(["Usual for this check", "Shoulder and upper arm", "Elbow, wrist and hand"]);
+    expect(groups.slice(3).map((g) => g.label)).toEqual(
+      expect.arrayContaining(["Lower back", "Neck", "Knee and thigh", "Ankle and foot"])
+    );
+    for (const g of groups.slice(3)) expect(g.options.every((o) => o.wider)).toBe(true);
+    for (const g of groups.slice(0, 3)) expect(g.options.every((o) => !o.wider)).toBe(true);
+    // Never ticked for you from beyond the check's own areas.
+    expect(c.recommended.every((id) => !c.options.find((o) => o.id === id)?.wider)).toBe(true);
+  });
+
+  it("searches by name, what a test finds and its area, every word", () => {
+    const c = checkChoices(protocol("ortho_knee"));
+    expect(searchOptions(c.options, "")).toEqual([]);
+    expect(searchOptions(c.options, "  ")).toEqual([]);
+    expect(searchOptions(c.options, "CHIN").map((o) => o.id)).toContain("chin_tuck_hold");
+    expect(searchOptions(c.options, "neck").every((o) => o.menu === "neck" || /neck/i.test(o.title + o.finds))).toBe(true);
+    expect(searchOptions(c.options, "neck").length).toBeGreaterThan(0);
+    expect(searchOptions(c.options, "zzzz")).toEqual([]);
   });
 });
 

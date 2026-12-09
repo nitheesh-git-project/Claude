@@ -99,10 +99,41 @@ export default function InviteCard({
     }
   }
 
+  const [linkCopied, setLinkCopied] = useState(false);
+
   function copy() {
     navigator.clipboard.writeText(code);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
+  }
+
+  /** The link a friend books from, with this code already in the pay step's
+   *  invite field. A friend who types the code instead still can -- the link
+   *  only saves them finding where. */
+  function inviteLink(): string {
+    return `${window.location.origin}/book?invite=${encodeURIComponent(code)}`;
+  }
+
+  async function shareLink() {
+    const url = inviteLink();
+    const text = offer ? `${offer} Book with my link:` : "Book a physiotherapy session with my link:";
+    // The phone's own share sheet where there is one (WhatsApp is where an
+    // invite actually travels); the clipboard everywhere else.
+    if (typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title: "MoveRestore", text, url });
+        return;
+      } catch {
+        // Dismissed, or refused: fall through to copying.
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      setLinkCopied(true);
+      setTimeout(() => setLinkCopied(false), 2000);
+    } catch {
+      setMessage(`Copy this link: ${url}`);
+    }
   }
 
   return (
@@ -121,6 +152,14 @@ export default function InviteCard({
           className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800"
         >
           {copied ? "Copied" : "Copy code"}
+        </button>
+        <button
+          type="button"
+          onClick={() => void shareLink()}
+          data-testid="invite-share-link"
+          className="rounded-lg border border-teal-700 px-4 py-2 text-sm font-semibold text-teal-800 hover:bg-teal-50"
+        >
+          {linkCopied ? "Link copied" : "Share invite link"}
         </button>
       </div>
 

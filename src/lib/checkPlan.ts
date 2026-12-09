@@ -120,16 +120,28 @@ export type CheckOption = {
   /** Shown beside it, and it is never ticked for you, when set. */
   caution: string | null;
   needsHelper: boolean;
+  /** From beyond this check's own areas: the rest of the library. */
+  wider: boolean;
 };
 
-/** The library tests a protocol offers: in one of its menus, recorded for
- *  its profile kind, and not switched off in Settings. */
+/** The library tests a protocol offers: the whole library for its profile
+ *  kind (the measure must be recordable for this kind of patient), less any
+ *  switched off in Settings. Its own menus' tests come first, in the
+ *  library's order; then the rest of the library, menu by menu, so the
+ *  physiotherapist can add any test the patient's kind allows. */
 export function offeredLibraryTests(protocol: SessionProtocol, off: ReadonlySet<string> = new Set()): CheckTest[] {
   const menus = menusForProtocol(protocol.key);
-  return CHECK_TESTS.filter(
-    (t) => !off.has(t.key) && t.kinds.includes(protocol.profileKind) && t.menus.some((m) => menus.includes(m))
-  );
+  const forKind = CHECK_TESTS.filter((t) => !off.has(t.key) && t.kinds.includes(protocol.profileKind));
+  const near = forKind.filter((t) => t.menus.some((m) => menus.includes(m)));
+  const rest = forKind
+    .filter((t) => !t.menus.some((m) => menus.includes(m)))
+    .map((t, i) => ({ t, i, rank: MENU_ORDER.indexOf(t.menus[0]) }))
+    .sort((a, b) => a.rank - b.rank || a.i - b.i)
+    .map((x) => x.t);
+  return [...near, ...rest];
 }
+
+const MENU_ORDER = Object.keys(CHECK_MENU_LABELS) as CheckMenu[];
 
 export type CheckChoices = {
   options: CheckOption[];
@@ -161,17 +173,20 @@ export function checkChoices(
       menu: null,
       caution: cautionFor(info?.risks ?? [], flags),
       needsHelper: s.needsHelper,
+      wider: false,
     };
   });
   for (const t of offeredLibraryTests(protocol, input.off)) {
+    const own = t.menus.find((m) => menus.includes(m));
     options.push({
       id: t.key,
       title: t.step.title,
       finds: t.finds,
       minutes: t.minutes,
-      menu: t.menus.find((m) => menus.includes(m)) ?? null,
+      menu: own ?? t.menus[0] ?? null,
       caution: cautionFor(t.risks ?? [], flags),
       needsHelper: t.step.needsHelper,
+      wider: !own,
     });
   }
   const primary = primaryMenu(protocol.key, input.intake);
@@ -203,6 +218,20 @@ export function optionGroups(options: readonly CheckOption[]): { menu: CheckMenu
     g.options.push(o);
   }
   return groups;
+}
+
+/**
+ * The picker's search: every word typed must appear in the test's name,
+ * what it finds or its area (any case). An empty query matches nothing, so
+ * the grouped list shows instead.
+ */
+export function searchOptions(options: readonly CheckOption[], query: string): CheckOption[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [];
+  return options.filter((o) => {
+    const hay = `${o.title} ${o.finds} ${o.menu ? CHECK_MENU_LABELS[o.menu] : "usual for this check"}`.toLowerCase();
+    return words.every((w) => hay.includes(w));
+  });
 }
 
 /**

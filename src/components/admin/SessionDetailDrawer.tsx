@@ -46,6 +46,7 @@ import {
 } from "@/lib/formatAddress";
 import { describeSessionPayment } from "@/lib/sessionPaymentState";
 import { formatRupees } from "@/lib/formatMoney";
+import { describePriceBreakdown } from "@/lib/sessionPriceBreakdown";
 
 const PAYMENT_CHIP_TONE: Record<string, string> = {
   good: "text-green-700 bg-green-50",
@@ -223,6 +224,7 @@ export default function SessionDetailDrawer({
     a,
     a.category_id ? categoryMap.get(a.category_id)?.price_paise : undefined
   );
+  const priceBreakdown = describePriceBreakdown(a);
   // Where this session's money stands, read once (refundState.ts) and used
   // by the cancellation line, the refund panel and the partial-refund form,
   // so the three cannot give three answers. The charge includes travel on a
@@ -682,7 +684,7 @@ export default function SessionDetailDrawer({
             <div>
               <p className="text-slate-500">Price</p>
               <p className="font-semibold text-slate-800">
-                ₹{formatRupees(feePaise)}
+                {priceBreakdown.free ? "Free" : `₹${formatRupees(feePaise)}`}
                 {a.payment_status !== "paid" && (
                   <span className="text-slate-500 font-normal"> (estimated)</span>
                 )}
@@ -699,6 +701,14 @@ export default function SessionDetailDrawer({
                   </span>
                 )}
               </p>
+              {/* What the figure is made of, so a discounted or free session
+                  does not read as a wrong price (sessionPriceBreakdown.ts). */}
+              {priceBreakdown.line && (
+                <p className="text-slate-600" data-testid="drawer-price-breakdown">
+                  {priceBreakdown.line}
+                  {priceBreakdown.free ? " · nothing to pay" : ""}
+                </p>
+              )}
               {canSeeMoney && a.razorpay_payment_id && (
                 <p className="mt-1 text-slate-600">
                   <CopyText value={a.razorpay_payment_id} label="Copy payment ID" />

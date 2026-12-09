@@ -282,3 +282,9 @@ export function promoCodeState(
 function formatRupees(paise: number): string {
   return `₹${Math.round(paise / 100).toLocaleString("en-IN")}`;
 }
+
+/** Said when a new patient types a code while an admin has promo codes
+ *  switched off for new patients (Money -> Costs). Their First session
+ *  offer, where one runs, still applies on its own. */
+export const FIRST_TIMER_PROMO_REFUSAL =
+  "Promo codes are for returning patients. Any first-session offer still applies.";

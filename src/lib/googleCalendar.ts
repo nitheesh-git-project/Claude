@@ -108,6 +108,23 @@ export type CreatedCalendarEvent = {
  * Returns the created event's id, plus a Meet link only when one was
  * requested and issued.
  */
+/**
+ * Each guest sees the clinic and themselves, never the other guest.
+ *
+ * The invite Google emails is the event itself, guest list included, so a
+ * patient opening it saw their therapist's personal address -- and a QA
+ * walk saw both test accounts listed as guests on the patient's own
+ * calendar. Nobody on a session needs the other person's email: they meet
+ * on the Meet link, and they message through the app. Sent on the insert
+ * and on every patch, so an event made before this is corrected the next
+ * time it is touched. Nor can a guest forward the invite to others: the
+ * link opens the session itself.
+ */
+export const SESSION_GUEST_PRIVACY = {
+  guestsCanSeeOtherGuests: false,
+  guestsCanInviteOthers: false,
+} as const;
+
 export async function createSessionCalendarEvent(
   input: CalendarEventInput
 ): Promise<CreatedCalendarEvent | { error: string }> {
@@ -147,6 +164,7 @@ export async function createSessionCalendarEvent(
         start: { dateTime: start.toISOString(), timeZone: tz },
         end: { dateTime: end.toISOString(), timeZone: tz },
         attendees: [{ email: patientEmail }, { email: therapistEmail }],
+        ...SESSION_GUEST_PRIVACY,
         ...(location ? { location } : {}),
         ...(description ? { description } : {}),
         ...(withMeet
@@ -293,6 +311,7 @@ export async function updateSessionMeetEvent(input: SessionEventUpdateInput): Pr
         start: { dateTime: start.toISOString(), timeZone: tz },
         end: { dateTime: end.toISOString(), timeZone: tz },
         attendees: [{ email: patientEmail }, { email: therapistEmail }],
+        ...SESSION_GUEST_PRIVACY,
         // Only sent when the caller supplied one -- PATCH leaves an omitted
         // field untouched, so online sessions are unaffected.
         ...(location !== undefined && location !== null ? { location } : {}),

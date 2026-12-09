@@ -14,7 +14,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { readAllRows } from "@/lib/supabase/readAllRows";
 
 /** How a session was priced, for the share base (shareBase.ts). */
-export type ShareBaseRow = { list_price_paise: number | null; home_list_price_paise: number | null };
+export type ShareBaseRow = {
+  list_price_paise: number | null;
+  home_list_price_paise: number | null;
+  /** A marketing discount is added back to the base (shareBase.ts). */
+  discount_paise?: number | null;
+  discount_source?: string | null;
+};
 
 export type FrozenTherapistRates =
   | { ok: true; byId: Map<string, number | null>; basesById: Map<string, ShareBaseRow> }
@@ -66,10 +72,12 @@ async function readShareBases(
   const result = await readAllRows<{ id: string } & ShareBaseRow>(() =>
     client
       .from("appointments")
-      .select("id, list_price_paise, home_list_price_paise")
+      .select("id, list_price_paise, home_list_price_paise, discount_paise, discount_source")
       .eq(by, id)
       .eq("status", "completed")
-      .not("home_list_price_paise", "is", null)
+      // Priced abroad, or discounted: the two cases whose base is not
+        // simply what was paid.
+        .or("home_list_price_paise.not.is.null,discount_paise.gt.0")
       .order("id", { ascending: true })
   );
   if (result.error) {
@@ -79,7 +87,12 @@ async function readShareBases(
   return {
     ok: true,
     byId: new Map(
-      result.rows.map((r) => [r.id, { list_price_paise: r.list_price_paise, home_list_price_paise: r.home_list_price_paise }])
+      result.rows.map((r) => [r.id, {
+          list_price_paise: r.list_price_paise,
+          home_list_price_paise: r.home_list_price_paise,
+          discount_paise: r.discount_paise ?? null,
+          discount_source: r.discount_source ?? null,
+        }])
     ),
   };
 }
@@ -119,14 +132,21 @@ export async function readAllShareBases(client: SupabaseClient): Promise<Map<str
     const result = await readAllRows<{ id: string } & ShareBaseRow>(() =>
       client
         .from("appointments")
-        .select("id, list_price_paise, home_list_price_paise")
+        .select("id, list_price_paise, home_list_price_paise, discount_paise, discount_source")
         .eq("status", "completed")
-        .not("home_list_price_paise", "is", null)
+        // Priced abroad, or discounted: the two cases whose base is not
+        // simply what was paid.
+        .or("home_list_price_paise.not.is.null,discount_paise.gt.0")
         .order("id", { ascending: true })
     );
     if (result.error || result.truncated) return new Map();
     return new Map(
-      result.rows.map((r) => [r.id, { list_price_paise: r.list_price_paise, home_list_price_paise: r.home_list_price_paise }])
+      result.rows.map((r) => [r.id, {
+          list_price_paise: r.list_price_paise,
+          home_list_price_paise: r.home_list_price_paise,
+          discount_paise: r.discount_paise ?? null,
+          discount_source: r.discount_source ?? null,
+        }])
     );
   } catch {
     return new Map();
