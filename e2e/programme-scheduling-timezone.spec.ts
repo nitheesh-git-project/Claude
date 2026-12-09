@@ -167,7 +167,11 @@ test("PST-003: a patient picks a time in the scheduler and it books", async ({ p
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
   await openHours;
-  await expect(dialog.getByRole("group", { name: "Choose dates" })).toBeVisible();
+  // The calendar is hidden (aria-hidden) until the free-hours check lands,
+  // and when it lands any suggested time no physiotherapist can take is
+  // dropped from the list -- counted before then, the loop below clicks a
+  // row that is about to disappear.
+  await expect(dialog.getByRole("group", { name: "Choose dates" })).toBeVisible({ timeout: 30_000 });
 
   // The scheduler opens with suggested times already filling every slot it
   // can; clear them so a time can be picked by hand, as a patient would.

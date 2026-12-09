@@ -111,6 +111,7 @@
       "geriatric-cardio-profile.spec.ts": 30,
       "angle-tool.spec.ts": 25,
       "assessment-run.spec.ts": 25,
+      "camera-measure.spec.ts": 45,
       "assessment-cockpit.spec.ts": 40,
       "check-find-treat.spec.ts": 45,
       "live-check-banner.spec.ts": 40,

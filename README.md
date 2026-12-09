@@ -126,8 +126,8 @@ Copy `.env.example` to `.env.local`. Server-only values must **never** take a `N
 
 | Command | What it does |
 | --- | --- |
-| `npm run dev` | Next.js dev server |
-| `npm run build` / `npm start` | Production build and server |
+| `npm run dev` | Next.js dev server (first copies the body tracker's runtime into `public/vendor/mediapipe/`) |
+| `npm run build` / `npm start` | Production build and server (the build copies the same runtime first) |
 | `npm run start:cluster` | Production on several Node workers |
 | `npm run lint` | Schema checks (realtime, grants, search_path, RLS initplan, icon styles), then ESLint |
 | `npm run test` | Vitest unit tests over the dependency-free `src/lib` modules and the CI plumbing |

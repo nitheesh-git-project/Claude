@@ -17,7 +17,11 @@ const SECURITY_HEADERS = [
   // A referral token and an appointment id both travel in URLs here, so a
   // full referrer to a third party would leak them.
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), interest-cohort=()" },
+  // The camera is this site's own, for one thing: measuring a movement on the
+  // patient's device during a guided check (the picture never leaves it --
+  // docs/rules/clinical.md "Measuring with the patient's camera"). No
+  // embedded frame from anywhere else gets it.
+  { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(), payment=(), interest-cohort=()" },
   {
     key: "Strict-Transport-Security",
     value: "max-age=63072000; includeSubDomains; preload",
@@ -28,11 +32,13 @@ const SECURITY_HEADERS = [
     key: "Content-Security-Policy-Report-Only",
     value: [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' https://checkout.razorpay.com https://www.googletagmanager.com",
+      // 'wasm-unsafe-eval': the camera panel's body tracker is WebAssembly,
+      // served from this site (public/vendor/mediapipe, copy-pose-wasm.mjs).
+      "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://checkout.razorpay.com https://www.googletagmanager.com",
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob: https://*.supabase.co https://*.razorpay.com https://*.google-analytics.com https://*.googletagmanager.com",
       "font-src 'self' data:",
-      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.razorpay.com https://lumberjack.razorpay.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com",
+      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.razorpay.com https://lumberjack.razorpay.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://storage.googleapis.com",
       "frame-src https://*.razorpay.com https://api.razorpay.com",
       "frame-ancestors 'none'",
       "base-uri 'self'",

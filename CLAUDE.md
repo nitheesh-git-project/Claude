@@ -239,6 +239,7 @@ npm run test:e2e             # the whole Playwright suite -- never per fix
 npm run check:merge-ready    # what CI's first jobs run, plus affected specs
 npm run seed:qa              # recreate the QA fixture accounts after a reset
 npm run clean:e2e            # clear fixture rows earlier e2e runs left behind
+npm run sql:staging -- "<sql>"   # SQL on staging only, no prompt (--file X --twice)
 ```
 
 **Testing.** Every change runs `npm run lint && npm test` (`verify` adds the
@@ -262,6 +263,12 @@ staging QA password, and never point any of it at production.
 **Never ask the owner before SQL or any other Supabase call on staging**
 (project `hqhhnkjkrpyhudmgmawm`, the one starting with `h`). It is a
 throwaway test database, approved for reads, writes, schema applies and
-cleanup (owner's standing rule). `.claude/hooks/supabase-staging-allow.mjs`
-auto-allows every Supabase MCP call aimed at it and always asks for one aimed
-at production (`cfyduzcvrnpmwfnoawuv`), which is never written to.
+cleanup (owner's standing rule). **Run staging SQL with
+`npm run sql:staging -- "<sql>"`** (or `-- --file supabase/schema.sql --twice`):
+it goes through the Supabase Management API, refuses every other project,
+and never prompts. The Supabase MCP connector asks the person to confirm any
+schema statement by its own rule, which no hook can switch off, so use the
+connector for reads only.
+`.claude/hooks/supabase-staging-allow.mjs` auto-allows the MCP calls aimed at
+staging and always asks for one aimed at production
+(`cfyduzcvrnpmwfnoawuv`), which is never written to.

@@ -22398,6 +22398,59 @@ alter table site_settings add constraint site_settings_live_check_banner_after_m
   check (live_check_banner_after_minutes between 0 and 60);
 
 -- ---------------------------------------------------------------------------
+-- Camera measuring during a guided check (owner-approved, Dec 2026;
+-- docs/rules/clinical.md "Measuring with the patient's camera"). The
+-- physiotherapist asks the patient's screen to measure one movement on one
+-- side; the patient's device tracks the body and works the number out
+-- itself (src/lib/poseMeasure.ts), and sends back that one number - never a
+-- picture or a body point. The physiotherapist then saves it through the
+-- ordinary measurement route, corrects it, or ignores it, so this row is a
+-- hand-off, not evidence: one per run, overwritten by the next request,
+-- mutable, no guard. Written only by the service role from the two routes
+-- after their own checks (the run's own therapist for a request, the run's
+-- own patient for a reading); read by the run's therapist and an admin. It
+-- cascades with its run, so the data reset's `truncate ... cascade` of
+-- assessment_runs reaches it without being named, like the companion
+-- heartbeat beside it.
+-- ---------------------------------------------------------------------------
+create table if not exists assessment_camera_measure (
+  run_id uuid primary key references assessment_runs(id) on delete cascade,
+  patient_id uuid not null references profiles(id) on delete cascade,
+  step_id text not null,
+  movement text not null,
+  side text,
+  requested_at timestamptz not null default now(),
+  reading_value integer,
+  reading_at timestamptz,
+  constraint assessment_camera_measure_side_check check (side is null or side in ('left', 'right')),
+  constraint assessment_camera_measure_text_check check (char_length(step_id) between 1 and 80 and char_length(movement) between 1 and 64),
+  constraint assessment_camera_measure_value_check check (reading_value is null or reading_value between -90 and 200),
+  constraint assessment_camera_measure_reading_shape check ((reading_value is null) = (reading_at is null))
+);
+
+create index if not exists assessment_camera_measure_patient_idx
+  on assessment_camera_measure (patient_id);
+
+alter table assessment_camera_measure enable row level security;
+
+drop policy if exists "assessment_camera_measure_select_run_therapist" on assessment_camera_measure;
+create policy "assessment_camera_measure_select_run_therapist" on assessment_camera_measure
+  for select using (
+    is_active_therapist()
+    and exists (
+      select 1 from assessment_runs r
+      where r.id = assessment_camera_measure.run_id
+        and r.therapist_id = (select auth.uid())
+    )
+  );
+
+drop policy if exists "assessment_camera_measure_select_admin" on assessment_camera_measure;
+create policy "assessment_camera_measure_select_admin" on assessment_camera_measure
+  for select using (is_admin());
+
+revoke insert, update, delete on assessment_camera_measure from anon, authenticated;
+
+-- ---------------------------------------------------------------------------
 -- Promo codes for a patient's first session, and how they meet the First
 -- session offer (owner's decision, Dec 2026; docs/rules/discounts.md
 -- "A new patient's promo code").

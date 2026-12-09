@@ -22,7 +22,9 @@ npm run dev
 
 Open http://localhost:3000.
 
-Scripts: `npm run dev`, `npm run build`, `npm start`, `npm run lint`,
+Scripts: `npm run dev`, `npm run build` (both first copy the body tracker's
+runtime into `public/vendor/mediapipe/`, `scripts/copy-pose-wasm.mjs`),
+`npm start`, `npm run lint`,
 `npm run test`, `npm run check:realtime`, `npm run check:grants`,
 `npm run check:search-path`, `npm run test:e2e`, `npm run seed:qa`,
 `npm run clean:e2e`, and
@@ -2849,6 +2851,22 @@ everything else.
   Check Banner*, default 10, 0 = at the end time). On a phone the check itself
   offers the second-device help behind *Use a bigger screen*: one device is
   the normal case.
+  **Measuring with the patient's camera.** On a step the camera can measure
+  (a joint range the body tracker draws, or the forward bend) the step's
+  recorder offers **Ask the patient's camera**. The patient's screen then
+  opens a camera panel over the check: the first time in a check it explains
+  that the picture stays on their device and only the number is sent, with
+  **Turn on camera** and **Not now**; later asks start the camera straight
+  away. The patient holds still at the end of the movement and the number
+  appears on the physiotherapist's step (*Patient's camera reads 112°*, an
+  estimate), who taps **Use this** to put it in the reading box - marked as
+  estimated over video - or ignores it; nothing is saved until the step is.
+  On a phone already in the call the panel says to turn the call's video off
+  for a moment, or to open the check on a second device. The image tool also
+  gains **Find the points for me**, which places the landmarks on the photo
+  for the physiotherapist to check. Rules: `docs/rules/clinical.md`
+  *Measuring with the patient's camera*; what every test and exercise can do
+  on camera: `docs/audit/CAMERA-LIBRARY-2026-12.md`.
   **Around the call.** From two days before a video session the patient's
   Overview shows *Get ready for your session*: the few things to have to hand
   for their condition (a sturdy chair against a wall, a towel, a clear path
