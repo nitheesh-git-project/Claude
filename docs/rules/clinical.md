@@ -2,7 +2,7 @@
 
 Per-specialty intake, the Pain Map, care plans and their review, session notes, patient files, who may read a record, and the vocabulary all three roles share.
 
-**Mostly lives in:** src/lib/checkLibrary.ts · checkPlan.ts · findingRules.ts · src/lib/conditionIntake.ts · painMap.ts · neuroExam.ts · outcomeMeasures.ts · milestones.ts · patientDiary.ts · careStatus.ts · geriatricRisk.ts · cardioSafety.ts · sessionProtocols.ts · assessmentRun.ts · exerciseLibrary.ts · exercisePlan.ts · carePlanAuthoring.ts · clinicalAccess.ts · healthProfileSummary.ts
+**Mostly lives in:** src/lib/checkLibrary.ts · checkPlan.ts · findingRules.ts · src/lib/conditionIntake.ts · painMap.ts · neuroExam.ts · outcomeMeasures.ts · milestones.ts · patientDiary.ts · careStatus.ts · geriatricRisk.ts · cardioSafety.ts · sessionProtocols.ts · assessmentRun.ts · poseMeasure.ts · cameraCapability.ts · cameraMeasure.ts · exerciseLibrary.ts · exercisePlan.ts · carePlanAuthoring.ts · clinicalAccess.ts · healthProfileSummary.ts
 
 > Part of `docs/rules/`. `CLAUDE.md` says which file a task needs; this one
 > is the detail. Keep it current in the same change that makes it wrong --
@@ -1830,6 +1830,84 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
   `e2e/assessment-run.spec.ts` and `e2e/assessment-cockpit.spec.ts` (written,
   not run); `scripts/append-only-sql-checks.sql`; QA `THR-HP-005q`,
   `THR-HP-005r`, `PAT-HP-006`.
+- **Measuring with the patient's camera: the picture stays on the patient's
+  device, only one number crosses, and the physiotherapist decides (owner's
+  items 11-13, 2026-12).** During a guided check over video the
+  physiotherapist can ask the patient's own screen to measure a movement
+  instead of reading it off the call. The owner's decisions: the device
+  measures and the physiotherapist confirms; a phone already in the call
+  either pauses the call's video for a moment or opens the check on a second
+  device; the camera is explained once per check.
+  1. **What the camera can measure is decided per step, in code.**
+     `cameraCapability.ts` `stepCamera` answers for every test in the library
+     and every step of the built-in checks: *measured* (a joint range the
+     body tracker can draw, or the forward bend), *watched* (the
+     physiotherapist judges it on the call), *said*, *device* (read off the
+     patient's own monitor) or *hands-on* (light touch, push and pull: never
+     over video). `exerciseCameraAudit` gives each of the 93 exercise
+     pictures its framing. `docs/audit/CAMERA-LIBRARY-2026-12.md` is the
+     generated table; `cameraCapability.test.ts` keeps it total.
+  2. **The maths is the image tool's.** `poseMeasure.ts` maps the tracker's
+     33 body points (MediaPipe's pose model, Apache-2.0) onto the image
+     tool's landmarks and reads them through `measureAngle`, so a camera
+     reading and a photo reading of the same knee agree by construction. It
+     adds the trunk's side bend and extension, the straight-leg raise and the
+     neck's side bend, and the forward bend's fingertip-to-floor distance,
+     scaled from the patient's height and one standing pose. A reading is
+     only taken once the patient **holds still** (`heldReading`: every sample
+     in 1.5 s within 3 degrees), and the best held reading is the one sent.
+     It refuses rather than guesses when a point it needs is hidden.
+  3. **One request per run, one number back, nothing else.**
+     `assessment_camera_measure` (end of `schema.sql`) holds one row per run:
+     the step, the movement, the side, when it was asked, and the reading.
+     The cockpit's `POST /api/therapist/assessment-runs/camera` asks (the
+     guided-check gate, then `validateCameraRequest`: the step is in the run,
+     the camera can measure that movement there, a side exactly when the
+     movement has one) or, with `cancel`, stops asking; a new ask clears the
+     old reading. The patient's `POST /api/patient/assessment-display/camera`
+     takes one whole number in range (`validateCameraReading`) for the very
+     ask it measured (its `requestedAt`), only while their own live screen is
+     on that step. No picture, body point or text is accepted or stored. The
+     patient's GET is told the ask without the reading. RLS: the run's
+     therapist (and an admin) read the row; nobody writes it from a browser.
+  4. **The number is a suggestion until the physiotherapist uses it.** The
+     step's recorder shows *Ask the patient's camera* only for a movement
+     `stepCamera` measures there (`CameraAskControl`). The reading appears
+     with "an estimate, check it against what you see"; *Use this* puts it in
+     the first empty reading box and marks it `estimatedFromImage` over
+     video, exactly as the image tool does, and nothing is saved until the
+     step's own Save. *Stop asking* closes the patient's camera.
+  5. **The patient's screen asks before the camera turns on, once per
+     check.** The companion's only pressable exception: the panel
+     (`CameraMeasurePanel`) opens over the live screen, explains that the
+     picture stays on the device and only the number goes to the
+     physiotherapist, and waits for *Turn on camera*; *Not now* closes that
+     ask. Later asks in the same check (`cameraNoticeKey(runId)`, session
+     storage) start the camera straight away. The forward bend asks the
+     patient's height once (kept on the device). When the call holds the
+     camera (`NotReadableError`), it says to turn the call's video off for a
+     moment and offers the second-device short link and QR
+     (`cameraStartProblem`); a refused permission and a missing camera are
+     said differently.
+  6. **The tracker runs on the device and is self-hosted.** Its WebAssembly
+     runtime is copied from `node_modules/@mediapipe/tasks-vision` (pinned
+     exactly) to `public/vendor/mediapipe/wasm` before `dev` and `build`
+     (`scripts/copy-pose-wasm.mjs`, gitignored: 28 MB the lockfile already
+     pins); the 5.6 MB "lite" model is Google's published file, fetched once
+     and cached. `next.config.ts` allows `camera=(self)` and nothing else
+     embedded, and the report-only CSP lists `'wasm-unsafe-eval'` and
+     `storage.googleapis.com`.
+  7. **The image tool can place the points itself.** *Find the points for
+     me* (`AngleTool.tsx`) runs the same tracker on the photo as shown
+     (turned or flipped), on the physiotherapist's device, and places the
+     landmarks (`imageToolPoints`); the physiotherapist checks and drags
+     them, and Undo puts back what was there. When a point is hidden it
+     says so and the points are tapped by hand.
+
+  What the camera cannot do, and what is not built yet, is in the audit
+  document. Tests: `poseMeasure.test.ts`, `cameraCapability.test.ts`,
+  `cameraMeasure.test.ts`, `cameraPanel.test.ts`;
+  `e2e/camera-measure.spec.ts`.
 - **Home exercises are taught live on video, watched, and only read by the
   patient (Health Profile redesign, phase 7d: the server side, then the
   screens: the cockpit's teach tool, the 93 pictures, the companion demo,

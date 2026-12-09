@@ -7,6 +7,8 @@ import LiveScreen from "@/components/patient/session/LiveScreen";
 import BiggerScreenHelp from "@/components/patient/session/BiggerScreenHelp";
 import WaitingState from "@/components/patient/session/WaitingState";
 import { useLiveDisplay, type LiveDisplayInitial } from "@/components/patient/session/useLiveDisplay";
+import CameraMeasurePanel from "@/components/patient/session/camera/CameraMeasurePanel";
+import { useCameraAsk } from "@/components/patient/session/camera/useCameraAsk";
 
 /**
  * The patient's companion screen for a guided check: dark, high
@@ -17,6 +19,11 @@ import { useLiveDisplay, type LiveDisplayInitial } from "@/components/patient/se
  * so a patient is never stuck on this screen -- and, on a phone during a
  * check, the folded "Use a bigger screen" help below the live area. The live
  * area itself stays display only.
+ *
+ * The one exception: when the physiotherapist asks this screen to measure a
+ * movement with its camera, the camera panel opens over the live screen
+ * (CameraMeasurePanel) -- the patient chooses to turn the camera on, and can
+ * say "Not now", which keeps that ask closed on this screen.
  */
 export default function CompanionScreen({ patientId, initial }: { patientId: string; initial: LiveDisplayInitial }) {
   const { view, offsetMs, failing, unreadable } = useLiveDisplay(patientId, initial);
@@ -37,6 +44,10 @@ export default function CompanionScreen({ patientId, initial }: { patientId: str
   const moment = companionMoment(view, now);
   const clock = moment.kind === "live" ? clockShown(moment.view, now, 0) : null;
 
+  const ask = useCameraAsk(moment.kind === "live");
+  const [declined, setDeclined] = useState<string | null>(null);
+  const showCamera = moment.kind === "live" && ask && ask.requestedAt !== declined ? ask : null;
+
   return (
     <main data-testid="companion" className="min-h-dvh bg-[#0f172a] text-white">
       <div role="status" aria-live="polite" className="sr-only">
@@ -55,6 +66,14 @@ export default function CompanionScreen({ patientId, initial }: { patientId: str
           </nav>
           <LiveScreen view={moment.view} clock={clock} />
           <BiggerScreenHelp />
+          {showCamera && (
+            <CameraMeasurePanel
+              key={showCamera.requestedAt}
+              runId={moment.view.runId}
+              ask={showCamera}
+              onNotNow={() => setDeclined(showCamera.requestedAt)}
+            />
+          )}
         </>
       ) : (
         <>

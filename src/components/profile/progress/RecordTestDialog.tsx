@@ -19,6 +19,7 @@ import { sixMinuteWalkEquationKeyFor, type SixMinuteWalkEquationRead } from "@/l
 import type { OxygenStopLimit } from "@/lib/cardioSafety";
 import { afterWalkReadings, restingReadings, unsavedBloodPressure } from "@/lib/walkMeasurements";
 import AngleTool from "@/components/profile/progress/angle/AngleTool";
+import CameraAskControl from "@/components/therapist/assessment/CameraAskControl";
 import { canMeasureFromImage } from "@/lib/angleMeasure";
 import type { TimerClockEvent } from "@/lib/timerClock";
 import { carriedMedicationLine, type CarriedFacts } from "@/lib/cockpit";
@@ -129,6 +130,10 @@ export type EmbeddedRecorder = {
   /** One cell of a row (the resting check's heart rate | blood pressure |
    *  oxygen): the label, the number box and "last time", nothing else. */
   compact?: boolean;
+  /** The movements the patient's camera can measure in this step
+   *  (cameraCapability.ts stepCamera): "Ask the patient's camera" shows
+   *  for these. Absent or empty, it does not. */
+  cameraMovements?: readonly string[];
 };
 
 /** "How it was done": a section in the dialog, and a folded-away one inside a
@@ -844,6 +849,32 @@ export default function RecordTestDialog({
 
   const ownedNote = ownedElsewhereNote(profileKind);
 
+  // "Ask the patient's camera" (a guided step the camera can measure): the
+  // number it sends goes where a typed one would, marked as estimated over
+  // video, like the image tool's.
+  const cameraMovement = measure?.key === "joint_range" ? jointMovement : measure?.key ?? null;
+  const cameraAsk =
+    embedded && measure && cameraMovement && embedded.cameraMovements?.includes(cameraMovement) ? (
+      <CameraAskControl
+        runId={embedded.run.runId}
+        stepId={embedded.run.stepId}
+        movement={cameraMovement}
+        side={side === "left" || side === "right" ? side : null}
+        onUse={(value) => {
+          if (measure.capture === "trials" && measure.trials) {
+            const room = maxTrialsFor(measure);
+            const texts = Array.from({ length: room }, (_, i) => editor.trialTexts[i] ?? "");
+            const at = texts.findIndex((t) => t.trim() === "");
+            texts[at < 0 ? room - 1 : at] = String(value);
+            patchEditor({ trialTexts: texts });
+          } else {
+            patchEditor({ numberText: String(value) });
+          }
+          patchCond({ setting: "video", estimatedFromImage: true });
+        }}
+      />
+    ) : null;
+
   const angleTool =
     jointMovement && (side === "left" || side === "right") && jointMode ? (
       <AngleTool
@@ -1293,6 +1324,7 @@ export default function RecordTestDialog({
                 {/* 3. The result */}
                 <section className="space-y-3">
                   <h3 className="font-display text-base font-bold text-slate-900">The result</h3>
+                  {cameraAsk}
                   {resultSection(measure)}
                   {timer && !trialsOnly && timerOn && !editor.timer && (
                     <button

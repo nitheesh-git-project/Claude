@@ -14,6 +14,7 @@ import type { AreaPainEntry } from "@/lib/conditionIntake";
 import RedFlagsTool from "@/components/therapist/assessment/RedFlagsTool";
 import SlotRecorder from "@/components/therapist/assessment/SlotRecorder";
 import TeachTool from "@/components/therapist/assessment/teach/TeachTool";
+import { stepCamera } from "@/lib/cameraCapability";
 import type { ComponentProps } from "react";
 
 // What the physiotherapist is told before the tool, by the kind of tool.
@@ -146,6 +147,8 @@ export default function ToolArea({
 
   const slots = toolSlots(step);
   const hint = TOOL_HINT[step.tool];
+  const camera = stepCamera(step);
+  const cameraMovements = camera.use === "measured" ? camera.measured : undefined;
   const recorder = (slot: (typeof slots)[number], compact: boolean) => (
     <SlotRecorder
       slotKey={slot.key}
@@ -168,6 +171,7 @@ export default function ToolArea({
       carry={measure.carry}
       onCarry={measure.onCarry}
       compact={compact}
+      cameraMovements={cameraMovements}
     />
   );
 

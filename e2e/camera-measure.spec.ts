@@ -1,0 +1,194 @@
+// Measuring with the patient's camera during a guided check
+// (docs/rules/clinical.md "Measuring with the patient's camera"): the
+// physiotherapist asks the patient's screen to measure one movement, the
+// patient's device works it out and sends back one number, and the cockpit
+// shows it for the physiotherapist to use or ignore.
+//
+// Driven at the API for the channel and its refusals (assessment_camera_measure,
+// the two camera routes), and on the patient's screen for the panel: the
+// notice shown once, "Not now", and the phone whose camera the video call
+// already holds (getUserMedia is stubbed to answer NotReadableError, so no
+// camera and no tracker download is needed).
+//
+// Fixtures: one throwaway orthopaedic patient (knee) with one completed video
+// session with QA Therapist A. Run events are append-only, so the rows stay --
+// disposable projects only; the cleanup ends the run.
+import { test, expect, type APIRequestContext } from "@playwright/test";
+import {
+  BASE,
+  QA_EMAILS,
+  adminClient,
+  browserCookiesFor,
+  cookieHeaderFor,
+  createFixtureAccount,
+  deleteFixtureAccount,
+  insertPastFixtureAppointment,
+  profileIdFor,
+  rlsClientFor,
+} from "./helpers";
+
+test.skip(
+  process.env.E2E_ALLOW_APPEND_ONLY_WRITES !== "1" && process.env.CI_LOCAL_STACK !== "1",
+  "writes append-only run events; set E2E_ALLOW_APPEND_ONLY_WRITES=1 on a disposable project"
+);
+test.describe.configure({ mode: "serial", timeout: 120_000 });
+
+const db = adminClient();
+const SEEN = { timeout: 60_000 };
+const MARKER = "E2E camera measure";
+const KNEE_RED_FLAGS = ["chest_pain_or_breathless", "unwell_or_fever", "knee_hot_swollen", "leg_numb_weak", "fall_since_last"];
+let patient: { id: string; email: string; name: string } | undefined;
+let runId = "";
+let requestedAt = "";
+
+async function post(request: APIRequestContext, path: string, email: string, data: unknown) {
+  return request.post(`${BASE}${path}`, {
+    headers: { cookie: await cookieHeaderFor(email), "content-type": "application/json" },
+    data,
+  });
+}
+async function get(request: APIRequestContext, path: string, email: string) {
+  return request.get(`${BASE}${path}`, { headers: { cookie: await cookieHeaderFor(email) } });
+}
+const ask = (request: APIRequestContext, data: Record<string, unknown>, email: string = QA_EMAILS.therapistA) =>
+  post(request, "/api/therapist/assessment-runs/camera", email, { runId, ...data });
+const show = (request: APIRequestContext, stepId: string) =>
+  post(request, "/api/therapist/assessment-runs/display", QA_EMAILS.therapistA, { runId, stepId, phase: "go" });
+const patientAsk = async (request: APIRequestContext) => (await (await get(request, "/api/patient/assessment-display/camera", patient!.email)).json()).ask;
+
+test.beforeAll(async ({ request }) => {
+  const therapistAId = await profileIdFor(db, QA_EMAILS.therapistA);
+  patient = await createFixtureAccount("Camera Measure");
+  const { error } = await db
+    .from("patient_condition_profiles")
+    .insert({ patient_id: patient.id, specialty: "ortho", status: "active", data: { pain_location: "Right knee" } });
+  expect(error, error?.message).toBeNull();
+  await insertPastFixtureAppointment(db, {
+    patient_id: patient.id,
+    therapist_id: therapistAId,
+    status: "completed",
+    payment_status: "paid",
+    visit_mode: "online",
+    duration_minutes: 30,
+    concern: MARKER,
+  });
+  const start = await post(request, "/api/therapist/assessment-runs/start", QA_EMAILS.therapistA, { patientId: patient.id });
+  expect(start.status(), await start.text()).toBe(200);
+  runId = (await start.json()).run.id;
+  const event = (kind: string, details: unknown) =>
+    post(request, "/api/therapist/assessment-runs/event", QA_EMAILS.therapistA, { runId, stepId: "safety", kind, details });
+  expect((await event("setup_confirmed", { items: ["clear_space"] })).status()).toBe(200);
+  expect((await event("safety_confirmed", { answers: Object.fromEntries(KNEE_RED_FLAGS.map((id) => [id, false])) })).status()).toBe(200);
+});
+
+test.afterAll(async ({ request }) => {
+  if (runId) await post(request, "/api/therapist/assessment-runs/end", QA_EMAILS.therapistA, { runId, outcome: "abandoned", reason: "other" });
+  await deleteFixtureAccount(patient?.id);
+});
+
+test("CM-001: the cockpit may ask only for what the camera can measure in that step, and only its own run", async ({ request }) => {
+  // A step whose movement the camera cannot see, a movement not in the step, a missing side.
+  expect((await ask(request, { stepId: "chair_stand", movement: "knee_flexion", side: "right" })).status()).toBe(400);
+  expect((await ask(request, { stepId: "knee_bend", movement: "hip_flexion", side: "right" })).status()).toBe(400);
+  const noSide = await ask(request, { stepId: "knee_bend", movement: "knee_flexion" });
+  expect(noSide.status()).toBe(400);
+  expect((await noSide.json()).error).toMatch(/side/i);
+  // Another therapist has no door.
+  expect((await ask(request, { stepId: "knee_bend", movement: "knee_flexion", side: "right" }, QA_EMAILS.therapistB)).status()).toBeGreaterThanOrEqual(403);
+
+  const ok = await ask(request, { stepId: "knee_bend", movement: "knee_flexion", side: "right" });
+  expect(ok.status(), await ok.text()).toBe(200);
+  const body = await ok.json();
+  expect(body.camera).toMatchObject({ stepId: "knee_bend", movement: "knee_flexion", side: "right", view: "side", reading: null });
+  requestedAt = body.camera.requestedAt;
+});
+
+test("CM-002: the patient's screen is asked only on that step, and sends one number for that very ask", async ({ request }) => {
+  // On another step the screen is asked nothing.
+  expect((await show(request, "pain")).status()).toBe(200);
+  expect(await patientAsk(request)).toBeNull();
+
+  expect((await show(request, "knee_bend")).status()).toBe(200);
+  const asked = await patientAsk(request);
+  expect(asked).toMatchObject({ stepId: "knee_bend", movement: "knee_flexion", side: "right", view: "side", requestedAt });
+  expect(asked).not.toHaveProperty("reading");
+
+  const send = (data: Record<string, unknown>) => post(request, "/api/patient/assessment-display/camera", patient!.email, { runId, requestedAt, ...data });
+  // An older ask, an out-of-range or fractional number, and text are refused.
+  expect((await send({ value: 100, requestedAt: "2020-01-01T00:00:00Z" })).status()).toBe(409);
+  expect((await send({ value: 500 })).status()).toBe(400);
+  expect((await send({ value: 98.5 })).status()).toBe(400);
+  expect((await send({ value: "112" })).status()).toBe(400);
+  const sent = await send({ value: 112 });
+  expect(sent.status(), await sent.text()).toBe(200);
+
+  const read = await (await get(request, `/api/therapist/assessment-runs/camera?runId=${runId}`, QA_EMAILS.therapistA)).json();
+  expect(read.known).toBe(true);
+  expect(read.camera.reading).toMatchObject({ value: 112 });
+  // Another therapist reads nothing for this run.
+  const other = await (await get(request, `/api/therapist/assessment-runs/camera?runId=${runId}`, QA_EMAILS.therapistB)).json();
+  if (other.known) expect(other.camera).toBeNull();
+
+  // The patient cannot read or write the table from a browser session.
+  const own = await rlsClientFor(patient!.email);
+  const { data: rows } = await own.from("assessment_camera_measure").select("run_id").eq("run_id", runId);
+  expect(rows ?? []).toHaveLength(0);
+  // An update is refused or touches nothing; either way the number stands.
+  await own.from("assessment_camera_measure").update({ reading_value: 150 }).eq("run_id", runId);
+  const { data: after } = await db.from("assessment_camera_measure").select("reading_value").eq("run_id", runId).single();
+  expect(after?.reading_value).toBe(112);
+
+  // A new ask clears the old reading.
+  const again = await ask(request, { stepId: "knee_bend", movement: "knee_flexion", side: "left" });
+  expect(again.status()).toBe(200);
+  expect((await again.json()).camera.reading).toBeNull();
+});
+
+test("CM-003: the patient's screen explains the camera once, and tells a phone in a call to pause its video", async ({ browser, request }) => {
+  const fresh = await ask(request, { stepId: "knee_bend", movement: "knee_flexion", side: "right" });
+  expect(fresh.status()).toBe(200);
+
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await context.addCookies(await browserCookiesFor(patient!.email));
+  // The video call holds the camera: every request for it fails as a busy device does.
+  await context.addInitScript(() => {
+    const busy = () => Promise.reject(new DOMException("Could not start video source", "NotReadableError"));
+    Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: busy } });
+  });
+  const page = await context.newPage();
+  await page.goto(`${BASE}/patient/dashboard/session`);
+
+  const panel = page.getByTestId("camera-panel");
+  await expect(panel).toBeVisible(SEEN);
+  await expect(page.getByTestId("camera-notice")).toContainText("The picture stays on this device");
+  await expect(page.getByTestId("camera-instruction")).toContainText("Bend your right knee");
+
+  await page.getByTestId("camera-start").click();
+  const problem = page.getByTestId("camera-problem");
+  await expect(problem).toHaveAttribute("data-kind", "busy");
+  await expect(problem).toContainText("Turn your video off in the call");
+  // The second-device way round it is offered with it.
+  await expect(problem.getByRole("img", { name: /QR code/ })).toBeVisible();
+  // No sideways scroll at phone width.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  await panel.getByRole("button", { name: "Not now" }).click();
+  await expect(panel).toBeHidden();
+  await expect(page.getByTestId("companion-live")).toBeVisible();
+
+  // The next ask in the same check skips the notice and goes straight to the camera.
+  const next = await ask(request, { stepId: "knee_bend", movement: "knee_flexion", side: "left" });
+  expect(next.status()).toBe(200);
+  await expect(page.getByTestId("camera-problem")).toHaveAttribute("data-kind", "busy", SEEN);
+  await expect(page.getByTestId("camera-notice")).toHaveCount(0);
+  await context.close();
+});
+
+test("CM-004: Stop asking closes the patient's camera", async ({ request }) => {
+  expect(await patientAsk(request)).not.toBeNull();
+  const stop = await ask(request, { cancel: true });
+  expect(stop.status(), await stop.text()).toBe(200);
+  expect(await patientAsk(request)).toBeNull();
+  const read = await (await get(request, `/api/therapist/assessment-runs/camera?runId=${runId}`, QA_EMAILS.therapistA)).json();
+  if (read.known) expect(read.camera).toBeNull();
+});

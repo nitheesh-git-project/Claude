@@ -18,6 +18,9 @@ const eslintConfig = defineConfig([
     // produced a permanently red `npm run lint`, which is the command this
     // repo relies on to verify a change.
     ".claude/**",
+    // The body tracker's runtime, copied from node_modules before dev and
+    // build (scripts/copy-pose-wasm.mjs): generated third-party code.
+    "public/vendor/**",
   ]),
   {
     // docs/rules/testing.md: a bare networkidle wait hung the gate for whole
