@@ -165,6 +165,13 @@ test/staging Supabase project plus
 Razorpay test keys, so `npm run build` and `npm run lint` remain the default
 verification for a change that can't reach one.
 
+**SQL on staging needs nobody's leave.** Staging's Supabase project
+(`hqhhnkjkrpyhudmgmawm`) is a throwaway test database: query it, seed it,
+apply `schema.sql` to it and clean it up without asking the owner. The
+project hook `.claude/hooks/supabase-staging-allow.mjs` auto-allows Supabase
+MCP calls aimed at it, and forces a prompt for any call aimed at production
+(`cfyduzcvrnpmwfnoawuv`), which no test or check ever writes to.
+
 **The money flows run against a fake Razorpay, never a real one.**
 `e2e/fake-razorpay.mjs` is a plain-Node HTTP server (no dependency) that
 implements exactly the five calls the app makes -- order create and fetch,

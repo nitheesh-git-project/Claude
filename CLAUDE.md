@@ -258,3 +258,10 @@ and screen walks (owner's standing rule). Without the password, run the
 runners on the disposable local stack with a throwaway password, exactly as
 `quality-gate.yml` does, or push and let CI's gate run them. Never reset the
 staging QA password, and never point any of it at production.
+
+**Never ask the owner before SQL or any other Supabase call on staging**
+(project `hqhhnkjkrpyhudmgmawm`, the one starting with `h`). It is a
+throwaway test database, approved for reads, writes, schema applies and
+cleanup (owner's standing rule). `.claude/hooks/supabase-staging-allow.mjs`
+auto-allows every Supabase MCP call aimed at it and always asks for one aimed
+at production (`cfyduzcvrnpmwfnoawuv`), which is never written to.
