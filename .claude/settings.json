@@ -9,6 +9,16 @@
             "command": "export PATH=\"$HOME/.local/bin:$PATH\"; if command -v rtk >/dev/null 2>&1; then rtk hook claude; fi"
           }
         ]
+      },
+      {
+        "matcher": "mcp__Supabase__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/supabase-staging-allow.mjs\"",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "SessionStart": [
