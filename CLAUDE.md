@@ -266,9 +266,9 @@ throwaway test database, approved for reads, writes, schema applies and
 cleanup (owner's standing rule). **Run staging SQL with
 `npm run sql:staging -- "<sql>"`** (or `-- --file supabase/schema.sql --twice`):
 it goes through the Supabase Management API, refuses every other project,
-and never shows the connector's confirmation. The Supabase MCP connector asks
-the person to confirm any schema statement by its own rule, which no hook can
-switch off, so use the connector for reads only.
+and never prompts. The Supabase MCP connector asks the person to confirm any
+schema statement by its own rule, which no hook can switch off, so use the
+connector for reads only.
 `.claude/hooks/supabase-staging-allow.mjs` auto-allows the MCP calls aimed at
 staging and always asks for one aimed at production
 (`cfyduzcvrnpmwfnoawuv`), which is never written to.
