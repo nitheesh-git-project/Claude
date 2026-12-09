@@ -215,7 +215,7 @@ test("AC-004: Stop test saves nothing and writes only a stopped event", async ({
   expect(readings.data ?? []).toHaveLength(0);
 });
 
-test("AC-005: the patient's screen shows only the step counter, its name and one patient-safe line, with nothing to press", async ({ browser }) => {
+test("AC-005: the patient's screen shows only the step counter, its name and one patient-safe line, nothing to press, and a way back above it", async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   await context.addCookies(await browserCookiesFor(patient!.email));
   const page = await context.newPage();
@@ -230,6 +230,11 @@ test("AC-005: the patient's screen shows only the step counter, its name and one
   await expect(live.getByRole("button")).toHaveCount(0);
   await expect(live.getByRole("link")).toHaveCount(0);
   await expect(live.locator("input, select, textarea, form")).toHaveCount(0);
+  // The way back sits above the live area, so the patient is never stuck here.
+  const back = page.getByTestId("companion-back");
+  await expect(back).toBeVisible();
+  await expect(back).toHaveAttribute("href", "/patient/dashboard");
+  await expect(page.getByTestId("companion").getByRole("link")).toHaveCount(1);
 
   // Patient-safe words only: no result, no clinic word, no back-office path.
   const text = (await page.getByTestId("companion").innerText()).toLowerCase();

@@ -1719,8 +1719,10 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
      server time.** `/patient/dashboard/session`: the step name small, **one**
      big instruction, one of seven simple position pictures (`PATIENT_PICTURES`),
      a giant clock when the step has one and one calming line; no button, link
-     or field while a check is live (the only thing that can be pressed is the
-     way back to the dashboard, on the waiting screen). Nothing but the
+     or field in the live area while a check is live. The way back to the
+     dashboard is always there - at the foot of the waiting screen, and in a
+     quiet row above the live area during a check (`companion-back`), so a
+     patient is never stuck on the screen. Nothing but the
      server's whitelisted text reaches it (rule 5), and a row that fails
      `validateLiveDisplay` is not drawn. It follows the patient's own display
      row on realtime and **falls back to polling `/api/patient/assessment-display`
