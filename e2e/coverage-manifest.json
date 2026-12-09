@@ -1724,7 +1724,7 @@
       "destructive": true
     },
     "ortho-health-profile.spec.ts": {
-      "runner": "therapist",
+      "runner": "hospital",
       "levels": [
         "browser",
         "api"
@@ -5153,7 +5153,7 @@
     {
       "id": "therapist.ortho-health-profile",
       "runner": "therapist",
-      "title": "The orthopaedic Health Profile opens in the shared layout for patient and therapist; the therapist records range, strength and LEFS and sees them reach the dial, bar and table; controls follow the assignment; the phase and an overrule with a reason reach the patient",
+      "title": "The orthopaedic Health Profile opens in the shared layout for patient and therapist; the therapist records range, strength and LEFS and sees them reach the dial, bar and table; controls follow the assignment; the phase and an overrule with a reason reach the patient; Record an exam opens on a tapped spot with ready answers and the extra questions folded",
       "required": true,
       "status": "covered",
       "coverage": [
@@ -5165,7 +5165,8 @@
             "OHP-003",
             "OHP-004",
             "OHP-005",
-            "OHP-006"
+            "OHP-006",
+            "OHP-007"
           ],
           "level": "browser"
         }

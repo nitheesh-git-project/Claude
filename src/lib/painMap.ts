@@ -161,6 +161,55 @@ export function groupExamQuestions(
 }
 
 /**
+ * The questions the exam form shows up front. The other fourteen fold under
+ * "More questions": a therapist recording after every session answers these
+ * few and opens the rest only when they examined something more. Nothing is
+ * dropped - every question still saves, and an admin-added one lands in the
+ * folded part rather than vanishing.
+ */
+export const PAIN_EXAM_CORE_KEYS = ["location", "onset", "pain_type", "worse", "better", "rom"] as const;
+
+/** Splits a merged question list into the up-front questions, in
+ *  PAIN_EXAM_CORE_KEYS order, and everything else in its own order. */
+export function splitCoreQuestions(questions: QuestionTemplate[]): {
+  core: QuestionTemplate[];
+  more: QuestionTemplate[];
+} {
+  const core = PAIN_EXAM_CORE_KEYS.map((key) => questions.find((q) => q.key === key)).filter(
+    (q): q is QuestionTemplate => !!q
+  );
+  const coreKeys = new Set<string>(PAIN_EXAM_CORE_KEYS);
+  return { core, more: questions.filter((q) => !coreKeys.has(q.key)) };
+}
+
+const PRESET_SEPARATOR = ", ";
+
+function answerParts(value: string): string[] {
+  return value
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
+/** Whether a ready answer is part of a typed answer (case ignored). */
+export function presetChosen(value: string, preset: string): boolean {
+  const wanted = preset.trim().toLowerCase();
+  return answerParts(value).some((part) => part.toLowerCase() === wanted);
+}
+
+/**
+ * Adds a ready answer to a free-text answer, or takes it out when it is
+ * already there. Whatever else was typed stays where it was: the chips are a
+ * shortcut into the text, never a replacement for it.
+ */
+export function togglePresetAnswer(value: string, preset: string): string {
+  const parts = answerParts(value);
+  const wanted = preset.trim().toLowerCase();
+  const kept = parts.filter((part) => part.toLowerCase() !== wanted);
+  return (kept.length === parts.length ? [...parts, preset.trim()] : kept).join(PRESET_SEPARATOR);
+}
+
+/**
  * An exam score, written the way the patient already reads pain.
  *
  * Assessments are stored 0-100 while a patient rates their own pain 0-10,
@@ -257,6 +306,12 @@ export type QuestionTemplate = {
   text: string;
   inputType: QuestionInputType;
   options?: string[];
+  /** Ready answers for a free-text question, offered as chips above the
+   *  box. Tapping one adds it to (or takes it out of) the typed answer, so
+   *  the answer stays plain text and the box stays editable for anything
+   *  the chips don't cover. Code-defined like `options`: an admin override
+   *  changes only the wording of the question. */
+  presets?: string[];
   order: number;
 };
 
@@ -265,22 +320,22 @@ export type QuestionTemplate = {
 type RegionSpecificKey = "trigger" | "function" | "movement_pain" | "special_test";
 
 const GENERIC_QUESTIONS: Omit<QuestionTemplate, "text">[] = [
-  { key: "location", inputType: "text", order: 1 },
-  { key: "onset", inputType: "text", order: 2 },
+  { key: "location", inputType: "text", presets: ["Centre", "One side", "Both sides", "Deep inside", "Near the surface", "Hard to pin down"], order: 1 },
+  { key: "onset", inputType: "text", presets: ["Sudden", "Gradual", "After an injury", "Days ago", "Weeks ago", "Months ago", "Over a year"], order: 2 },
   {
     key: "pain_type",
     inputType: "select",
     options: ["Sharp", "Dull ache", "Burning", "Throbbing", "Stiffness", "Numbness", "Tingling"],
     order: 3,
   },
-  { key: "trigger", inputType: "text", order: 4 },
-  { key: "worse", inputType: "text", order: 5 },
-  { key: "better", inputType: "text", order: 6 },
+  { key: "trigger", inputType: "text", presets: ["Yes", "No", "Sometimes", "Only at the end of the movement"], order: 4 },
+  { key: "worse", inputType: "text", presets: ["Movement", "Sitting", "Standing", "Walking", "Lifting", "Mornings", "Evenings", "Cold weather"], order: 5 },
+  { key: "better", inputType: "text", presets: ["Rest", "Ice", "Heat", "Medication", "Gentle movement", "Changing position", "Nothing helps"], order: 6 },
   { key: "pattern", inputType: "select", options: ["Constant", "Comes and goes"], order: 7 },
   { key: "radiates", inputType: "yes_no", order: 8 },
-  { key: "associated", inputType: "text", order: 9 },
-  { key: "history", inputType: "text", order: 10 },
-  { key: "function", inputType: "text", order: 11 },
+  { key: "associated", inputType: "text", presets: ["None", "Swelling", "Weakness", "Numbness", "Tingling", "Stiffness", "Clicking"], order: 9 },
+  { key: "history", inputType: "text", presets: ["None", "Old injury", "Fracture", "Surgery", "Same pain before"], order: 10 },
+  { key: "function", inputType: "text", presets: ["Yes, without pain", "Yes, with some pain", "Only partly", "Not at all"], order: 11 },
   { key: "rest_pain", inputType: "scale_0_10", order: 12 },
   { key: "movement_pain", inputType: "scale_0_10", order: 13 },
   { key: "night_pain", inputType: "yes_no", order: 14 },
@@ -297,9 +352,9 @@ const GENERIC_QUESTIONS: Omit<QuestionTemplate, "text">[] = [
     order: 16,
   },
   { key: "swelling", inputType: "yes_no", order: 17 },
-  { key: "palpation", inputType: "text", order: 18 },
+  { key: "palpation", inputType: "text", presets: ["Not tender", "Muscle", "Joint line", "Over the bone", "Tendon", "Trigger point"], order: 18 },
   { key: "special_test", inputType: "select", options: ["Positive", "Negative", "Not tested"], order: 19 },
-  { key: "movement_note", inputType: "text", order: 20 },
+  { key: "movement_note", inputType: "text", presets: ["Moves normally", "Guarding", "Limping", "Compensating", "Slow and careful"], order: 20 },
 ];
 
 const GENERIC_TEXT: Record<string, string> = {

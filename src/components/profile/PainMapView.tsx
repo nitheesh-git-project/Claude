@@ -69,7 +69,23 @@ const MIN_SPACE_ABOVE = 160; // rough floor for "popup fits above without help"
 // RegionStandingsList, rendered once by PainMapExplorer -- this component
 // is only ever the figure, so the comparison view can swap in beside it
 // without the list appearing twice.
-export default function PainMapView({ assessments, sideWords = "short" }: { assessments: PainAssessmentRow[]; sideWords?: "short" | "patient" }) {
+//
+// Two optional doors into recording, for a viewer allowed to record:
+// `onPick` makes every point tappable and hands the tap straight to the
+// caller (the guided check opens its exam pop-up on that spot), while
+// `onRecord` keeps the detail popup and adds a "Record an exam here" button
+// to it (the chart, where the history popup is the point of tapping).
+export default function PainMapView({
+  assessments,
+  sideWords = "short",
+  onPick,
+  onRecord,
+}: {
+  assessments: PainAssessmentRow[];
+  sideWords?: "short" | "patient";
+  onPick?: (region: PainMapRegionKey, side: PainMapSide) => void;
+  onRecord?: (region: PainMapRegionKey, side: PainMapSide) => void;
+}) {
   const [selection, setSelection] = useState<Selection | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
@@ -87,6 +103,10 @@ export default function PainMapView({ assessments, sideWords = "short" }: { asse
   }, [selection]);
 
   function handleSelect(region: PainMapRegionKey, side: PainMapSide, rect: DOMRect) {
+    if (onPick) {
+      onPick(region, side);
+      return;
+    }
     setSelection((current) => {
       if (current?.region === region && current?.side === side) return null; // tap same dot again to close
       const containerRect = containerRef.current?.getBoundingClientRect();
@@ -124,6 +144,7 @@ export default function PainMapView({ assessments, sideWords = "short" }: { asse
         <BodyMapDiagram
           latestByKey={latestByKey}
           selected={selection}
+          interactive={!!onPick || !!onRecord}
           onSelect={handleSelect}
           sideWords={sideWords}
         />
@@ -189,6 +210,20 @@ export default function PainMapView({ assessments, sideWords = "short" }: { asse
               </>
             ) : (
               <p className="text-xs text-slate-500 mt-1">Not assessed yet.</p>
+            )}
+            {onRecord && (
+              <button
+                type="button"
+                data-testid="pain-map-record-here"
+                onClick={() => {
+                  const picked = selection;
+                  setSelection(null);
+                  onRecord(picked.region, picked.side);
+                }}
+                className="mt-2 min-h-[44px] w-full rounded-lg bg-teal-700 px-3 text-xs font-semibold text-white transition hover:bg-teal-800"
+              >
+                Record an exam here
+              </button>
             )}
           </div>
         )}

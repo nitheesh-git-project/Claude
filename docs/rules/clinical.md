@@ -476,6 +476,20 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
   3.4/10, never rounded onto a button. Nothing is preselected: the slider
   sat at 0 and saved "no pain" for an area nobody had scored, so the dialog
   now asks for the number before it saves.
+- **The exam dialog is mostly taps, and opens where you tapped.** Six
+  questions show up front (`PAIN_EXAM_CORE_KEYS`: where, when it started,
+  kind of pain, worse, better, range); the other fourteen fold under "More
+  questions (n)", counted when answered - folded, never dropped, and an
+  admin-added question lands there too. Every free-text question offers
+  ready answers as chips (`presets` on the question template, code-defined
+  like `options`; an admin override changes only the wording). A chip adds
+  its words to the typed answer or takes them back out
+  (`togglePresetAnswer`), so the answer stays plain text and the box stays
+  editable for whatever the chips don't say. The way in is the figure: the
+  dialog opens on it, the guided check's pain step shows it ("Tap where it
+  hurts to add details") and a tap opens the dialog on that area and side,
+  and on the chart a tapped point's popup gains "Record an exam here" while
+  keeping its history.
 - **A permission gate belongs beside the thing it gates.** The therapist's
   "Request access to edit" card sat three sections above the Pain Map, the
   only thing it unlocks; it is now inside that card, stating what is
