@@ -925,7 +925,8 @@ beside everything else).
 
 **Security headers ship from `next.config.ts`.** `X-Frame-Options: DENY`,
 `X-Content-Type-Options`, `Referrer-Policy: strict-origin-when-cross-origin`,
-`Permissions-Policy` and HSTS, on every response. There were none, so the
+`Permissions-Policy` (the camera for this site only, for the guided check's
+camera panel; everything else off) and HSTS, on every response. There were none, so the
 admin dashboard and the patient's health profile were both framable by any
 site, and a referral token or an appointment id in a URL travelled as a full
 referrer to third parties. CSP is **report-only** on purpose and must not be

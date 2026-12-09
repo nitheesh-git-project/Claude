@@ -167,6 +167,11 @@ test("PST-003: a patient picks a time in the scheduler and it books", async ({ p
   // Each removal waits for the list to shrink before counting again: read
   // straight after a click, the count can still include the row that click
   // removed, and the next click then waits on a button that is gone.
+  // First let the free-hours check land: the calendar is hidden (aria-hidden)
+  // until it does, and when it lands any suggested time no physiotherapist
+  // can take is dropped from the list -- counted before then, the loop
+  // below clicks a row that is about to disappear.
+  await expect(dialog.getByRole("group", { name: "Choose dates" })).toBeVisible({ timeout: 30_000 });
   const remove = dialog.getByRole("button", { name: "Remove" });
   for (let left = await remove.count(); left > 0; left--) {
     await remove.first().click();
