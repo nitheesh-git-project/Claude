@@ -57,6 +57,7 @@
       "analytics-consent.spec.ts": 40,
       "assign-availability.spec.ts": 17,
       "booking-account-role.spec.ts": 34,
+      "booking-details-editable.spec.ts": 45,
       "booking-exit-link.spec.ts": 6,
       "booking-pay-button-live.spec.ts": 28,
       "booking-retry-after-cancel.spec.ts": 37,

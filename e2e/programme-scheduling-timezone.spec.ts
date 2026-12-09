@@ -158,9 +158,16 @@ test("PST-003: a patient picks a time in the scheduler and it books", async ({ p
   const card = page.locator("div", { has: page.getByText(code ?? "", { exact: false }) }).filter({
     has: page.getByRole("button", { name: "Schedule sessions" }),
   }).last();
+  // The scheduler drops a suggested time no physiotherapist can take once
+  // the open hours arrive -- and if they arrive after its give-up wait (a
+  // slow server), that narrowing lands late. Wait for the answer itself, so
+  // the rows counted below are the ones that stay.
+  const openHours = page.waitForResponse((r) => r.url().includes("/api/appointments/open-hours"), { timeout: 60_000 });
   await card.getByRole("button", { name: "Schedule sessions" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
+  await openHours;
+  await expect(dialog.getByRole("group", { name: "Choose dates" })).toBeVisible();
 
   // The scheduler opens with suggested times already filling every slot it
   // can; clear them so a time can be picked by hand, as a patient would.
