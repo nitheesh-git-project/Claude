@@ -66,6 +66,9 @@ describe("ranges", () => {
     expect(parseStatsTab("money")).toBe("money");
     expect(parseStatsTab("people")).toBe("people");
     expect(parseStatsTab("live")).toBe("live");
+    expect(parseStatsTab("catalog")).toBe("catalog");
+    expect(parseStatsTab("trust")).toBe("trust");
+    expect(parseStatsTab("health")).toBe("health");
     expect(parseStatsTab("nope")).toBe("overview");
   });
 

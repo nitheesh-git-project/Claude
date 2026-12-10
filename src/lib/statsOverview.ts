@@ -39,7 +39,7 @@ export function parseStatsRange(value: unknown): StatsRangeKey {
   return STATS_RANGES.some((r) => r.key === value) ? (value as StatsRangeKey) : DEFAULT_STATS_RANGE;
 }
 
-export const STATS_TABS = ["overview", "money", "people", "sessions", "live"] as const;
+export const STATS_TABS = ["overview", "money", "people", "sessions", "live", "catalog", "trust", "health"] as const;
 export type StatsTab = (typeof STATS_TABS)[number];
 
 export function parseStatsTab(value: unknown): StatsTab {
@@ -101,6 +101,12 @@ export type StatsAppointment = MetricsAppointment & {
   patient_rating_excluded?: boolean | null;
   /** How long the session runs; read by the Live tab's "right now". */
   duration_minutes?: number | null;
+  /** The home-visit area it was booked in (Catalog tab). */
+  visit_area_id?: string | null;
+  /** The promo code it used, when it used one (Catalog tab). */
+  promo_code_id?: string | null;
+  /** Whether a meeting link exists yet -- never the link itself (Health tab). */
+  has_meet_link?: boolean;
 };
 
 export type StatsPatient = {

@@ -7,7 +7,13 @@ import { DEFAULT_STATS_DOOR_COPY, STATS_DOOR_COOKIE, statsDoorNotSetUp } from "@
 import { statsDoorPassValid } from "@/lib/statsDoorSecret";
 import { loadStatsDoorControls, statsDoorAdminAllowed } from "@/lib/statsDoorServer";
 import StatsDoor from "./StatsDoor";
-import { loadStatsInputs } from "@/lib/statsDataServer";
+import {
+  loadStatsCatalogInputs,
+  loadStatsHealthInputs,
+  loadStatsInputs,
+  loadStatsTrustInputs,
+} from "@/lib/statsDataServer";
+import { buildStatsCatalog, buildStatsHealth, buildStatsTrust } from "@/lib/statsCatalogTrustHealth";
 import { buildStatsSnapshot, parseStatsRange, parseStatsTab } from "@/lib/statsOverview";
 import { buildStatsLive, buildStatsPeople, buildStatsSessions } from "@/lib/statsPeopleSessions";
 import StatsBoard from "./StatsBoard";
@@ -25,7 +31,8 @@ export const dynamic = "force-dynamic";
 
 /**
  * The stats page (/stats), behind its door. A browser with a valid pass sees
- * the page (Overview, Money, People, Sessions and Live; `?tab=` and `?range=`); anyone else sees the door. While "Also ask for an admin sign-in"
+ * the page (Overview, Money, People, Sessions, Live, Catalog, Trust and Health;
+ * `?tab=` and `?range=`); anyone else sees the door. While "Also ask for an admin sign-in"
  * is on, a viewer who is not an admin with Money access gets a plain 404 --
  * the door says nothing about who it is for.
  *
@@ -58,17 +65,27 @@ export default async function StatsPage({
     const range = parseStatsRange(params.range);
     const nowMs = nowTimestamp();
     // Read only once the pass is good: nobody at the door causes a read of the books.
-    const data = await loadStatsInputs(createAdminClient());
-    if (data.status !== "ok") {
-      return <StatsBoard snapshot={null} tab={tab} belowDebugBar={belowDebugBar} nowMs={nowMs} />;
-    }
+    const admin = createAdminClient();
+    const data = await loadStatsInputs(admin);
+    const unreadable = <StatsBoard snapshot={null} tab={tab} belowDebugBar={belowDebugBar} nowMs={nowMs} />;
+    if (data.status !== "ok") return unreadable;
     const snapshot = buildStatsSnapshot(data.inputs, range, nowMs);
+    // Catalog, Trust and Health read their own tables, only when shown.
+    const catalogInputs = tab === "catalog" ? await loadStatsCatalogInputs(admin, data.people.appointments) : null;
+    const trustInputs = tab === "trust" ? await loadStatsTrustInputs(admin) : null;
+    const healthInputs = tab === "health" ? await loadStatsHealthInputs(admin, data.people.appointments, range, nowMs) : null;
+    if ((tab === "catalog" && !catalogInputs) || (tab === "trust" && !trustInputs) || (tab === "health" && !healthInputs)) {
+      return unreadable;
+    }
     return (
       <StatsBoard
         snapshot={snapshot}
         people={tab === "people" ? buildStatsPeople(data.people, range, nowMs) : null}
         sessions={tab === "sessions" ? buildStatsSessions(data.people, range, nowMs) : null}
         live={tab === "live" ? buildStatsLive(data.people, nowMs) : null}
+        catalog={catalogInputs ? buildStatsCatalog(catalogInputs, range, nowMs) : null}
+        trust={trustInputs ? buildStatsTrust(trustInputs, range, nowMs) : null}
+        health={healthInputs ? buildStatsHealth(healthInputs, snapshot.rangeNoun, nowMs) : null}
         tab={tab}
         belowDebugBar={belowDebugBar}
         nowMs={nowMs}
