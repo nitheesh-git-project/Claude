@@ -233,7 +233,7 @@ rg -i "<the thing you are seeing>" docs/rules/
 
 ## The database, and talking to it
 
-`docs/rules/data-schema.md` -- 20 rules
+`docs/rules/data-schema.md` -- 21 rules
 
 - A new Supabase project may hold no table privileges for `anon`, `authenticated` or `service_role`, and `schema.sql` does not grant any
 - Session credits are a ledger, not a counter
@@ -245,6 +245,7 @@ rg -i "<the thing you are seeing>" docs/rules/
 - Time-based work runs lazily on render AND on a schedule, and never depends on either alone
 - Package (and home-visit package) detail is viewer-scoped, not role-branched
 - A human-readable ID is minted by the database under a lock, never by a route
+- A condition's link slug is permanent
 - Business math lives in dependency-free `src/lib/` modules
 - Isolated is not the same as sequential
 - Earn it from a real call site or a real policy

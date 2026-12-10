@@ -21,6 +21,9 @@ const PACKAGE_TITLE = "QA Detail Package";
 const FIXTURE_MINUTES = 35;
 
 let categoryId = "";
+/** What a card's booking link names the category by: its readable slug,
+ *  or its id on a database without the slug column yet (serviceOptions.ts). */
+let categoryLinkKey = "";
 let packageId = "";
 /** Which categories the clinic had ticked before this spec ran, so they can
  *  be put back. See the beforeAll note. */
@@ -49,6 +52,14 @@ test.describe("Catalog detail dialogs", () => {
       .single();
     categoryId = category?.id ?? "";
     expect(categoryId, "seeded category").not.toBe("");
+    // Read on its own, as the pages do, so a database without the slug
+    // column yet leaves the id link rather than failing the fixture.
+    const { data: slugRow } = await admin
+      .from("treatment_categories")
+      .select("slug")
+      .eq("id", categoryId)
+      .maybeSingle();
+    categoryLinkKey = (slugRow as { slug?: string | null } | null)?.slug || categoryId;
 
     const { data: pkg } = await admin
       .from("treatment_category_packages")
@@ -197,7 +208,7 @@ test.describe("Catalog detail dialogs", () => {
     // for something the server now refuses.
     await expect(page.locator(`a[href*="/book?package="]`)).toHaveCount(0);
 
-    const cardProgramme = page.locator(`a[href="/book?category=${categoryId}"]`);
+    const cardProgramme = page.locator(`a[href="/book?category=${categoryLinkKey}"]`);
     await expect(cardProgramme.first()).toBeVisible();
 
     // And inside the programme's own dialog, where the price list of
@@ -232,7 +243,7 @@ test.describe("Catalog detail dialogs", () => {
     // in (see AGENTS.md). The condition travels as `?category=`; the server
     // prices it again at checkout.
     await page.waitForURL(/\/book-home-visit(\?|$)/);
-    expect(new URL(page.url()).searchParams.get("category")).toBe(categoryId);
+    expect(new URL(page.url()).searchParams.get("category")).toBe(categoryLinkKey);
   });
 
   test("CD-007: a stale programme link explains itself instead of selling one session", async ({

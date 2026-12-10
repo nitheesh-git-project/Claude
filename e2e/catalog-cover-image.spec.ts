@@ -21,6 +21,9 @@ const FOCAL_X = 22;
 const FOCAL_Y = 78;
 
 let categoryId = "";
+/** What a card's booking link names the category by: its readable slug,
+ *  or its id on a database without the slug column yet (serviceOptions.ts). */
+let categoryLinkKey = "";
 
 // A real 1x1 PNG. Small enough to post inline, and genuinely a PNG so the
 // route's content-type check is being satisfied rather than fooled.
@@ -46,6 +49,14 @@ test.describe("Catalog cover images", () => {
       .single();
     categoryId = data?.id ?? "";
     expect(categoryId, "seeded category").not.toBe("");
+    // Read on its own, as the pages do, so a database without the slug
+    // column yet leaves the id link rather than failing the fixture.
+    const { data: slugRow } = await admin
+      .from("treatment_categories")
+      .select("slug")
+      .eq("id", categoryId)
+      .maybeSingle();
+    categoryLinkKey = (slugRow as { slug?: string | null } | null)?.slug || categoryId;
   });
 
   test.afterAll(async () => {
@@ -266,7 +277,7 @@ test.describe("Catalog cover images", () => {
     // condition (an online card and a home-visit card); either will do.
     await expect(page.getByText("Cover point one").first()).toBeVisible();
     await expect(
-      page.locator(`a[href="/book?category=${categoryId}"]`).first()
+      page.locator(`a[href="/book?category=${categoryLinkKey}"]`).first()
     ).toBeVisible();
 
     // A tap on the card opens the same detail pop-up a visitor gets on

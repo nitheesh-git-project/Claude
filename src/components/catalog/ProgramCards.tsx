@@ -16,9 +16,12 @@ import {
 } from "@/components/catalog/CatalogVisuals";
 import { knownMinutes, programmeOpensWithLine } from "@/lib/sessionLengthCopy";
 import { patientConditionTitles } from "@/lib/patientConditionLabels";
+import { categoryLinkKey } from "@/lib/serviceOptions";
 
 export type PublicProgram = {
   id: string;
+  /** The readable name its Book link carries; the id when absent. */
+  slug?: string | null;
   title: string;
   description: string | null;
   points?: unknown;
@@ -119,7 +122,7 @@ export default function ProgramCards({
                   points,
                   pricePaise: program.price_paise,
                   priceUnit: minutes !== null ? `/ ${minutes} min session` : "/ session",
-                  bookHref: `/book?category=${program.id}`,
+                  bookHref: `/book?category=${encodeURIComponent(categoryLinkKey(program))}`,
                   bookLabel: program.cta_label?.trim() || "Book this session",
                   art: PROGRAM_ART[i % PROGRAM_ART.length],
                 }}
@@ -225,7 +228,7 @@ function ProgramDetail({
                 {programmeOpensWithLine(program.duration_minutes)}
               </p>
               <Link
-                href={`/book?category=${program.id}`}
+                href={`/book?category=${encodeURIComponent(categoryLinkKey(program))}`}
                 onClick={onClose}
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-teal-900/15 transition hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2"
               >

@@ -45,7 +45,7 @@ import { checkReferralCode, type ReferralCodeCheck } from "@/lib/checkReferralCo
 import { rateLimitNotice } from "@/lib/rateLimit";
 import ServicePicker from "@/components/booking/ServicePicker";
 import ChosenServiceSummary from "@/components/booking/ChosenServiceSummary";
-import { homeVisitConditionOption, type HomeVisitConditionRow } from "@/lib/serviceOptions";
+import { canonicalCategorySearch, homeVisitConditionOption, type HomeVisitConditionRow } from "@/lib/serviceOptions";
 import { formatRupees } from "@/lib/formatMoney";
 import PasswordInput from "@/components/auth/PasswordInput";
 import TermsCheckbox, { TERMS_REQUIRED_MESSAGE } from "@/components/legal/TermsCheckbox";
@@ -173,6 +173,16 @@ export default function HomeVisitBookingWizard({
   const [categoryId, setCategoryId] = useState(() =>
     conditions.some((c) => c.id === initialCategoryId) ? initialCategoryId : ""
   );
+
+  // An old id link (`?category=<uuid>`) shows its readable slug in the
+  // address bar, so the link a patient copies from here is the readable one.
+  // Display only: the id form keeps working (serviceOptions.ts).
+  useEffect(() => {
+    const next = canonicalCategorySearch(window.location.search, conditions);
+    if (next) window.history.replaceState(window.history.state, "", `${window.location.pathname}${next}${window.location.hash}`);
+    // Once, on arrival: the rows do not change under an open wizard.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // Only arrival times a physiotherapist can make, with the clinic's travel
   // time kept clear around their other visits -- the rule the visit is
   // assigned by (openHours.ts). Until the answer arrives the calendar says

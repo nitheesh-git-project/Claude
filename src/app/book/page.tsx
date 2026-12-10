@@ -40,6 +40,7 @@ export default async function BookPage() {
     { data: joinRow },
     defaultServiceRead,
     { data: hindiRow },
+    { data: categorySlugs },
   ] = await Promise.all([
     // `description` and `points` are what the service picker's cards and
     // detail view read. They have existed on this table since it was
@@ -119,6 +120,11 @@ export default async function BookPage() {
     // newest column on site_settings, so its own query; unreadable reads as
     // off, which leaves the wizard in English -- never a broken page.
     supabase.from("site_settings").select("booking_hindi_enabled").maybeSingle(),
+
+    // Each condition's readable link name, so /book?category=back-pain opens
+    // it. Its own query: without the column the links carry the id, which
+    // the wizard reads as before.
+    supabase.from("treatment_categories").select("id, slug").eq("active", true),
   ]);
   // Whether the confirmation may promise a calendar invite (QA F-13, the
   // owner's rule): only when Google is configured and Meet links are on.
@@ -137,8 +143,12 @@ export default async function BookPage() {
       { image_focal_x: row.image_focal_x, image_focal_y: row.image_focal_y },
     ])
   );
+  const slugByCategoryId = new Map(
+    (categorySlugs ?? []).map((row) => [row.id, row.slug as string | null])
+  );
   const bookableCategories = (categories ?? []).map((c) => ({
     ...c,
+    slug: slugByCategoryId.get(c.id) ?? null,
     image_url: imageByCategoryId.get(c.id) ?? null,
     ...(focalByCategoryId.get(c.id) ?? {}),
   }));

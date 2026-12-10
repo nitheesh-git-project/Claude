@@ -281,6 +281,7 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
     { data: bookableCategories },
     { data: hubCategoryImages },
     { data: hubCategoryFocals },
+    { data: hubCategorySlugs },
   ] = await Promise.all([
     supabase.from("profiles").select("full_name, email, avatar_url").eq("id", user.id).single(),
 
@@ -497,6 +498,11 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
           .select("id, image_focal_x, image_focal_y")
           .eq("active", true)
       : emptyRows<{ id: string; image_focal_x: number | null; image_focal_y: number | null }>(),
+    // Each condition's readable link name (?category=back-pain), on its own
+    // for the same reason: without the column, the hub's links carry the id.
+    needHub
+      ? supabase.from("treatment_categories").select("id, slug").eq("active", true)
+      : emptyRows<{ id: string; slug: string | null }>(),
   ]);
 
   const adminSettings = parseAdminSettings(settingsRow);
@@ -1036,8 +1042,12 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
       { image_focal_x: r.image_focal_x, image_focal_y: r.image_focal_y },
     ])
   );
+  const hubCategorySlugById = new Map(
+    (hubCategorySlugs ?? []).map((r) => [r.id, r.slug as string | null])
+  );
   const hubCategoriesWithCovers = (bookableCategories ?? []).map((c) => ({
     ...c,
+    slug: hubCategorySlugById.get(c.id) ?? null,
     duration_minutes: c.duration_minutes ?? 60,
     points: Array.isArray(c.points) ? (c.points as string[]) : [],
     image_url: hubCategoryImageById.get(c.id) ?? null,
@@ -1250,6 +1260,7 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
     ? homeVisitRatesFor(hubCategoriesWithCovers, homeVisitPriceRows ?? []).map(
         ({ category, rate }) => ({
           id: category.id,
+          slug: category.slug,
           title: category.title,
           description: category.description,
           points: category.points,
