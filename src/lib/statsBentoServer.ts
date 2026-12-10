@@ -5,6 +5,7 @@ import { parseAdminSettings, SITE_SETTINGS_SELECT } from "@/lib/adminSettings";
 import { loadStatsInputs } from "@/lib/statsDataServer";
 import { buildStatsSnapshot } from "@/lib/statsOverview";
 import type { BAppt, BentoInputs } from "@/lib/statsBentoInputs";
+import { loadGaInput } from "@/lib/googleAnalyticsServer";
 
 // The rows behind the Bento stats page, read with the service role (the page
 // is behind its own door, not a Supabase sign-in).
@@ -65,6 +66,8 @@ async function safe<T>(p: PromiseLike<T>): Promise<T | null> {
 export async function loadBentoInputs(admin: AdminClient, nowMs: number): Promise<BentoInputs> {
   const since = new Date(nowMs - LOG_DAYS * 86_400_000).toISOString();
   const week = new Date(nowMs - 8 * 86_400_000).toISOString();
+  // Google Analytics, beside the database reads rather than after them.
+  const gaRead = loadGaInput(nowMs);
   const all = <T>(build: () => PromiseLike<{ data: T[] | null; error: unknown }>) =>
     safe(readAllRows<T>(build as never)).then((r) => (r ? rowsOrNull(r as Read<T>) : null));
 
@@ -234,5 +237,6 @@ export async function loadBentoInputs(admin: AdminClient, nowMs: number): Promis
     testimonial: testimonial && !testimonial.error && testimonial.data ? testimonial.data : null,
     settings,
     settingsChangedAt: lastSettingsChange,
+    ga: await gaRead,
   } as BentoInputs;
 }

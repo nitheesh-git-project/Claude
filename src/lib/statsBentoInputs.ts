@@ -7,6 +7,7 @@
 // nothing here carries an email, a phone number, a message body or a code a
 // patient could use.
 
+import type { GaInput } from "./googleAnalyticsReport";
 import type { AdminSettings } from "./adminSettings";
 import type { StatsSnapshot } from "./statsOverview";
 
@@ -169,6 +170,8 @@ export type BentoInputs = {
   /** The last 90 days of cookie-banner answers (one per visitor per answer). */
   cookies: { visitor_id: string; analytics: boolean; action: string; page_path: string | null; country: string | null; created_at: string }[] | null;
   cookiesAllTime: { total: number; analytics: number } | null;
+  /** Google Analytics 4 (googleAnalyticsServer.ts); absent in fixtures. */
+  ga?: GaInput;
   policyAcceptors: number | null;
   whatsappConsents: { patient_id: string; choice: string; created_at: string }[] | null;
   categories: { id: string; title: string; active: boolean; price_paise: number | null; is_default: boolean | null }[] | null;

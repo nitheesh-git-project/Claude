@@ -1,11 +1,11 @@
 // The Bento page's Live, Trust, Catalog, Health and Settings widgets.
 //
-// Visitors: this app has no analytics read access (the Google Analytics tag
-// only sends), so "visitors" here are what the site itself records -- the
+// Visitors: most "visitors" here are what the site itself records -- the
 // cookie banner every new visitor answers (with the country Vercel saw and
-// the page they were on) and what signed-in people did. Where a widget needs
-// Google Analytics (cities, traffic sources, devices) it says so rather than
-// showing a figure it does not have.
+// the page they were on) and what signed-in people did. Two widgets read
+// Google Analytics 4 (googleAnalyticsServer.ts): where visitors are (cities,
+// and who is on the site now) and how they found us (channels). Until GA is
+// connected they say so rather than show a figure the page does not have.
 
 import { countryInfo, priceForCountry, type PriceRounding } from "./countryPricing";
 import { formatClinicDateShort, formatClinicTime } from "./formatDateTime";
@@ -56,7 +56,7 @@ function countryName(code: string | null | undefined): string {
   return countryInfo(code)?.name ?? code.toUpperCase();
 }
 
-const GA_NOTE = "This needs Google Analytics read access, which the site doesn't have yet. The figures elsewhere on this page come from the site's own records.";
+export const GA_NOTE = "Google Analytics isn't connected to this page yet. The figures elsewhere on this page come from the site's own records.";
 
 // ---------------------------------------------------------------- live visitors
 
@@ -117,20 +117,86 @@ export function liveNow(c: BentoCtx): BentoWidgetData {
   };
 }
 
-// ---------------------------------------------------------------- GA-only widgets
+// ---------------------------------------------------------------- Google Analytics widgets
 
-export function locations(): BentoWidgetData {
-  return { id: "locations", title: "Where visitors are", subtitle: "From Google Analytics", panes: [{ label: "", blocks: [{ k: "empty", text: GA_NOTE }] }] };
+/** The GA figures for this widget's range, or the widget to show instead. */
+function gaWindow(c: BentoCtx, id: "locations" | "sources", title: string, subtitle: string) {
+  const ga = c.inputs.ga;
+  if (!ga || ga.state === "not-set-up") {
+    return { blocked: { id, title, subtitle, panes: [{ label: "", blocks: [{ k: "empty", text: GA_NOTE }] }] } as BentoWidgetData };
+  }
+  if (ga.state !== "ok" || !ga.data?.byRange?.[c.f.range]) return { blocked: unreadableWidget(id, title) };
+  return { data: ga.data, window: ga.data.byRange[c.f.range] };
+}
+
+export function locations(c: BentoCtx): BentoWidgetData {
+  const title = "Where visitors are";
+  const subtitle = "From Google Analytics";
+  const g = gaWindow(c, "locations", title, subtitle);
+  if (g.blocked) return g.blocked;
+  const blocks: BentoBlock[] = [];
+  if (g.data.now) {
+    blocks.push({
+      k: "big",
+      value: countText(g.data.now.users),
+      label: "on the site in the last 30 minutes",
+      size: "lg",
+      chips: g.data.now.countries.slice(0, 3).map((x) => ({ text: `${x.country} ${countText(x.users)}`, tone: "soft" as const })),
+    });
+  }
+  const top = g.window.cities.slice(0, 6);
+  if (top.length === 0) {
+    blocks.push({ k: "note", text: `No visits recorded ${bentoRangeNoun(c.f.range)}.` });
+  } else {
+    const widths = scaled(top, (x) => x.users);
+    blocks.push({
+      k: "meters",
+      items: top.map((x, i) => ({ label: `${x.city}, ${x.country}`, value: countText(x.users), pct: widths[i], tone: TONES[i % TONES.length] })),
+    });
+    blocks.push({ k: "note", text: `Visitors by city ${bentoRangeNoun(c.f.range)}; a visitor seen in two cities counts in each.` });
+  }
+  return { id: "locations", title, subtitle, panes: [{ label: "", blocks }] };
 }
 
 export function sources(c: BentoCtx): BentoWidgetData {
-  const blocks: BentoBlock[] = [{ k: "empty", text: GA_NOTE }];
-  if (c.inputs.cookies) {
-    const b = bounds(c);
-    const list = c.inputs.cookies.filter((x) => within(x.created_at, b));
-    blocks.push({ k: "note", text: `Meanwhile: ${plural(new Set(list.map((x) => x.visitor_id)).size, "new visitor")} answered the cookie banner ${bentoRangeNoun(c.f.range)}.` });
+  const title = "How visitors found us";
+  const subtitle = "From Google Analytics";
+  const g = gaWindow(c, "sources", title, subtitle);
+  if (g.blocked) {
+    if (c.inputs.cookies && g.blocked.panes[0].blocks[0]?.k === "empty" && g.blocked.panes[0].blocks[0].text === GA_NOTE) {
+      const b = bounds(c);
+      const list = c.inputs.cookies.filter((x) => within(x.created_at, b));
+      g.blocked.panes[0].blocks.push({ k: "note", text: `Meanwhile: ${plural(new Set(list.map((x) => x.visitor_id)).size, "new visitor")} answered the cookie banner ${bentoRangeNoun(c.f.range)}.` });
+    }
+    return g.blocked;
   }
-  return { id: "sources", title: "How visitors found us", subtitle: "From Google Analytics", panes: [{ label: "", blocks }] };
+  const { channels, sessions } = g.window;
+  if (channels.length === 0) {
+    return { id: "sources", title, subtitle, panes: [{ label: "", blocks: [{ k: "note", text: `No visits recorded ${bentoRangeNoun(c.f.range)}.` }] }] };
+  }
+  const top = channels.slice(0, 5);
+  const rest = channels.slice(5).reduce((t, x) => t + x.sessions, 0);
+  const parts = [...top.map((x) => [x.channel, x.sessions] as const), ...(rest ? [["Other", rest] as const] : [])];
+  return {
+    id: "sources",
+    title,
+    subtitle,
+    panes: [
+      {
+        label: "",
+        blocks: [
+          {
+            k: "donut",
+            label: `Visits by how they arrived: ${parts.map(([n, v]) => `${n} ${pctText(v, sessions)}`).join(", ")}`,
+            center: countText(sessions),
+            sub: sessions === 1 ? "visit" : "visits",
+            items: parts.map(([n, v], i) => ({ label: n, value: v, amount: pctText(v, sessions), tone: TONES[i % TONES.length] })),
+          },
+          { k: "note", text: `Visits ${bentoRangeNoun(c.f.range)}, by Google Analytics' channel: search, social, direct, a link from another site.` },
+        ],
+      },
+    ],
+  };
 }
 
 // ---------------------------------------------------------------- visitor countries
