@@ -5,6 +5,7 @@ import { parseAdminSettings, SITE_SETTINGS_SELECT } from "@/lib/adminSettings";
 import type { MoneyRates } from "@/lib/adminMetrics";
 import type { ExpenseRow } from "@/lib/operatingCosts";
 import type { StatsAppointment, StatsInputs, StatsPatient } from "@/lib/statsOverview";
+import type { StatsActivity, StatsCategory, StatsPeopleInputs, StatsProfile } from "@/lib/statsPeopleSessions";
 
 // The rows behind the stats page, read with the service role (the page is
 // behind its own door, not behind a Supabase sign-in).
@@ -48,10 +49,11 @@ type AppointmentRow = {
   home_list_price_paise: number | null;
   discount_paise: number | null;
   discount_source: string | null;
+  duration_minutes: number | null;
 };
 
 const APPOINTMENT_SELECT =
-  "id, slot_time, status, payment_status, amount_paid_paise, amount_due_paise, payment_terms, category_id, therapist_id, patient_id, created_at, paid_at, no_show, refund_status, refund_amount_paise, refunded_at, patient_rating, patient_rating_excluded, visit_mode, travel_fee_paise, payment_method, therapist_share_percent_at_completion, hospital_share_percent_at_completion, hospital_id_at_completion, list_price_paise, home_list_price_paise, discount_paise, discount_source";
+  "id, slot_time, status, payment_status, amount_paid_paise, amount_due_paise, payment_terms, category_id, therapist_id, patient_id, created_at, paid_at, no_show, refund_status, refund_amount_paise, refunded_at, patient_rating, patient_rating_excluded, visit_mode, travel_fee_paise, payment_method, therapist_share_percent_at_completion, hospital_share_percent_at_completion, hospital_id_at_completion, list_price_paise, home_list_price_paise, discount_paise, discount_source, duration_minutes";
 
 type ProfileRow = {
   id: string;
@@ -60,10 +62,16 @@ type ProfileRow = {
   home_visit_revenue_share_percent: number | null;
   referred_by_hospital_id: string | null;
   active: boolean | null;
+  approved: boolean | null;
   created_at: string | null;
 };
 
-export type StatsDataRead = { status: "ok"; inputs: StatsInputs } | { status: "unreadable" };
+export type StatsDataRead =
+  | { status: "ok"; inputs: StatsInputs; people: StatsPeopleInputs }
+  | { status: "unreadable" };
+
+/** How many of the newest activity-log rows the Live tab reads. */
+const ACTIVITY_ROWS = 40;
 
 /** One appointment row, shaped as the admin dashboard hands it to the Money maths. */
 export function toStatsAppointment(r: AppointmentRow): StatsAppointment {
@@ -101,6 +109,7 @@ export function toStatsAppointment(r: AppointmentRow): StatsAppointment {
     home_list_price_paise: r.status === "completed" ? r.home_list_price_paise : null,
     discount_paise: r.discount_paise,
     discount_source: r.discount_source,
+    duration_minutes: r.duration_minutes,
     // Not read on this page.
     concern: null,
     razorpay_payment_id: null,
@@ -153,14 +162,14 @@ export function moneyRatesFor(profiles: ProfileRow[]): MoneyRates {
 
 export async function loadStatsInputs(admin: ReturnType<typeof createAdminClient>): Promise<StatsDataRead> {
   try {
-    const [appointments, profiles, purchases, expenses, settings] = await Promise.all([
+    const [appointments, profiles, purchases, expenses, settings, categories, activity] = await Promise.all([
       readAllRows<AppointmentRow>(() =>
         admin.from("appointments").select(APPOINTMENT_SELECT).order("id", { ascending: true })
       ),
       readAllRows<ProfileRow>(() =>
         admin
           .from("profiles")
-          .select("id, role, revenue_share_percent, home_visit_revenue_share_percent, referred_by_hospital_id, active, created_at")
+          .select("id, role, revenue_share_percent, home_visit_revenue_share_percent, referred_by_hospital_id, active, approved, created_at")
           .in("role", ["patient", "therapist", "hospital"])
           .order("id", { ascending: true })
       ),
@@ -178,23 +187,40 @@ export async function loadStatsInputs(admin: ReturnType<typeof createAdminClient
           .order("id", { ascending: true })
       ),
       admin.from("site_settings").select(SITE_SETTINGS_SELECT).maybeSingle(),
+      readAllRows<StatsCategory>(() =>
+        admin.from("treatment_categories").select("id, title").order("id", { ascending: true })
+      ),
+      // The Live feed: the newest rows only, and only what it says, never who.
+      admin
+        .from("user_activity_log")
+        .select("actor_role, action, created_at")
+        .order("created_at", { ascending: false })
+        .limit(ACTIVITY_ROWS),
     ]);
 
-    for (const read of [appointments, profiles, purchases, expenses]) {
+    for (const read of [appointments, profiles, purchases, expenses, categories]) {
       if (read.error || read.truncated) return { status: "unreadable" };
     }
     // The gateway fee is a setting: unreadable is "we couldn't check", not the default.
-    if (settings.error) return { status: "unreadable" };
+    if (settings.error || activity.error) return { status: "unreadable" };
     const adminSettings = parseAdminSettings(settings.data as Parameters<typeof parseAdminSettings>[0]);
 
     const patients: StatsPatient[] = profiles.rows
       .filter((p) => p.role === "patient")
-      .map((p) => ({ id: p.id, created_at: p.created_at }));
+      .map((p) => ({ id: p.id, created_at: p.created_at, referred: !!p.referred_by_hospital_id }));
+    const statsAppointments = appointments.rows.map(toStatsAppointment);
 
     return {
       status: "ok",
+      people: {
+        appointments: statsAppointments,
+        patients,
+        profiles: profiles.rows.map((p): StatsProfile => ({ role: p.role, approved: p.approved, active: p.active })),
+        categories: categories.rows,
+        activity: (activity.data ?? []) as StatsActivity[],
+      },
       inputs: {
-        appointments: appointments.rows.map(toStatsAppointment),
+        appointments: statsAppointments,
         patients,
         packagePurchases: purchases.rows,
         expenses: expenses.rows,

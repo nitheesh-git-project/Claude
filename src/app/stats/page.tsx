@@ -9,6 +9,7 @@ import { loadStatsDoorControls, statsDoorAdminAllowed } from "@/lib/statsDoorSer
 import StatsDoor from "./StatsDoor";
 import { loadStatsInputs } from "@/lib/statsDataServer";
 import { buildStatsSnapshot, parseStatsRange, parseStatsTab } from "@/lib/statsOverview";
+import { buildStatsLive, buildStatsPeople, buildStatsSessions } from "@/lib/statsPeopleSessions";
 import StatsBoard from "./StatsBoard";
 import "./stats-door.css";
 
@@ -24,7 +25,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * The stats page (/stats), behind its door. A browser with a valid pass sees
- * the page (Overview and Money, `?tab=` and `?range=`); anyone else sees the door. While "Also ask for an admin sign-in"
+ * the page (Overview, Money, People, Sessions and Live; `?tab=` and `?range=`); anyone else sees the door. While "Also ask for an admin sign-in"
  * is on, a viewer who is not an admin with Money access gets a plain 404 --
  * the door says nothing about who it is for.
  *
@@ -58,8 +59,21 @@ export default async function StatsPage({
     const nowMs = nowTimestamp();
     // Read only once the pass is good: nobody at the door causes a read of the books.
     const data = await loadStatsInputs(createAdminClient());
-    const snapshot = data.status === "ok" ? buildStatsSnapshot(data.inputs, range, nowMs) : null;
-    return <StatsBoard snapshot={snapshot} tab={tab} belowDebugBar={belowDebugBar} nowMs={nowMs} />;
+    if (data.status !== "ok") {
+      return <StatsBoard snapshot={null} tab={tab} belowDebugBar={belowDebugBar} nowMs={nowMs} />;
+    }
+    const snapshot = buildStatsSnapshot(data.inputs, range, nowMs);
+    return (
+      <StatsBoard
+        snapshot={snapshot}
+        people={tab === "people" ? buildStatsPeople(data.people, range, nowMs) : null}
+        sessions={tab === "sessions" ? buildStatsSessions(data.people, range, nowMs) : null}
+        live={tab === "live" ? buildStatsLive(data.people, nowMs) : null}
+        tab={tab}
+        belowDebugBar={belowDebugBar}
+        nowMs={nowMs}
+      />
+    );
   }
   return <StatsDoor copy={controls.copy} belowDebugBar={belowDebugBar} />;
 }
