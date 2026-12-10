@@ -177,6 +177,11 @@ admin runner's tests 32. Now:
   parallel (the CLI alone pulls one after another), and only the services
   the app uses are started. The provisioning step then waits for its
   verdict, applies the schema and seeds.
+- **Docker Hub sign-in (optional).** Each runner signs in before the pulls
+  with the repository secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`
+  (a read-only token for public repositories), because anonymous pulls share
+  a rate limit per runner IP. With no secrets, as on a fork's pull request,
+  or a bad token, the step only warns and the pulls go anonymous.
 - **The runners start as soon as `plan` has run**, beside `verify` rather
   than after it.
 - **Caches**: Chromium (keyed on the installed Playwright version), the
