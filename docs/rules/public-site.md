@@ -483,7 +483,7 @@ Eight pages from one design system, the word budgets, why every photograph carri
   visit three ways. Nothing on them carries a count ("Single visit", "4
   visits", "each"), a validity or a day: one visit, and "if you need more,
   your therapist will recommend them". Book links
-  `/book-home-visit?category=<id>`. A condition with no price (no own price
+  `/book-home-visit?category=<slug>`. A condition with no price (no own price
   and no clinic-wide one) is left out rather than shown at a guess, and the
   old multi-visit rows are never cards.
 
@@ -977,7 +977,7 @@ Eight pages from one design system, the word budgets, why every photograph carri
   (`patientConditionLabels.ts`: After surgery; Back, neck & joint pain; Stroke
   & Parkinson's; Children) - the rows are never renamed, a title nothing
   claims is printed as typed, and two cards never share a mapped name. The
-  home hero's chips deep-link into `/book?category=<id>` and a group the
+  home hero's chips deep-link into `/book?category=<slug>` and a group the
   catalogue has no condition for gets no chip. Copy avoids "Musculoskeletal",
   "range-of-motion testing", "protocol", "Virtual Physical Therapy" and
   "certified ... in clinic".

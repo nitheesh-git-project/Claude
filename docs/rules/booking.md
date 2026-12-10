@@ -338,7 +338,10 @@ Lead time, the whole-hour rule, the one month grid, the service picker, and aski
   at its home-visit rate (`src/lib/homeVisitRates.ts`: the condition's own
   price, else the clinic-wide one; `homeVisitConditionOption` maps it, with
   no count, no "each", no validity and no days). Cards on `/home-visit` and
-  the booking hub link `?category=<id>`. An old `?package=<id>` link is
+  the booking hub link `?category=<slug>` (the condition's permanent
+  readable slug, or its id until it has one; both forms resolve, and an id
+  link shows the slug in the address bar once the wizard opens -- see
+  `data-schema.md`). An old `?package=<id>` link is
   resolved by the page: a condition's own price opens that condition, the
   clinic-wide row the general consultation, and a course of visits gets the
   programme answer rather than one visit. The browser sends a condition;

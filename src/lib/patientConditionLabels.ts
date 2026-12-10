@@ -73,13 +73,13 @@ const CHIP_ORDER: PatientConditionKey[] = ["surgery", "back-joint", "neuro", "ch
  * send a visitor to a picker that cannot answer them, so it is left out
  * rather than pointing at a generic /book.
  */
-export function conditionChips(rows: { id: string; title: string | null }[]): ConditionChip[] {
+export function conditionChips(rows: { id: string; slug?: string | null; title: string | null }[]): ConditionChip[] {
   const out: ConditionChip[] = [];
   for (const key of CHIP_ORDER) {
     const group = PATIENT_CONDITION_GROUPS.find((g) => g.key === key)!;
     const row = rows.find((r) => patientConditionGroup(r.title)?.key === key);
     if (row) {
-      out.push({ key, label: shortChipLabel(group), href: `/book?category=${encodeURIComponent(row.id)}` });
+      out.push({ key, label: shortChipLabel(group), href: `/book?category=${encodeURIComponent(row.slug || row.id)}` });
     }
   }
   return out;

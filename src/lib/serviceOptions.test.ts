@@ -3,6 +3,9 @@ import {
   categoryServiceOption,
   homeVisitConditionOption,
   defaultCategoryId,
+  requestedCategory,
+  categoryLinkKey,
+  canonicalCategorySearch,
   DEFAULT_SERVICE_DURATION_MINUTES,
   GENERAL_CONSULTATION_CATEGORY_ID,
 } from "./serviceOptions";
@@ -261,5 +264,43 @@ describe("homeVisitConditionOption", () => {
     const option = homeVisitConditionOption(visit);
     expect(option.meta.join(" ")).not.toMatch(/\bdays?\b/);
     expect(option.stats.find((s) => s.label === "Book within")).toBeUndefined();
+  });
+});
+
+describe("readable booking links", () => {
+  const rows = [
+    { id: "11111111-1111-1111-1111-111111111111", slug: "knee-pain" },
+    { id: "22222222-2222-2222-2222-222222222222", slug: null },
+  ];
+
+  it("resolves a link by its id or by its slug, case and spaces aside", () => {
+    expect(requestedCategory(rows, rows[0].id)?.id).toBe(rows[0].id);
+    expect(requestedCategory(rows, "knee-pain")?.id).toBe(rows[0].id);
+    expect(requestedCategory(rows, " Knee-Pain ")?.id).toBe(rows[0].id);
+    expect(requestedCategory(rows, "back-pain")).toBeNull();
+    expect(requestedCategory(rows, "")).toBeNull();
+    expect(requestedCategory(rows, null)).toBeNull();
+  });
+
+  it("opens the wizard on a slug link", () => {
+    expect(defaultCategoryId(rows, "knee-pain", null)).toBe(rows[0].id);
+  });
+
+  it("builds links from the slug, and from the id until a service has one", () => {
+    expect(categoryLinkKey(rows[0])).toBe("knee-pain");
+    expect(categoryLinkKey(rows[1])).toBe(rows[1].id);
+  });
+
+  it("tidies an old id link to its slug and keeps every other parameter", () => {
+    expect(canonicalCategorySearch(`?category=${rows[0].id}&therapist=t1`, rows)).toBe(
+      "?category=knee-pain&therapist=t1"
+    );
+  });
+
+  it("leaves a slug link, an unknown id, a slugless service and no category alone", () => {
+    expect(canonicalCategorySearch("?category=knee-pain", rows)).toBeNull();
+    expect(canonicalCategorySearch("?category=33333333-3333-3333-3333-333333333333", rows)).toBeNull();
+    expect(canonicalCategorySearch(`?category=${rows[1].id}`, rows)).toBeNull();
+    expect(canonicalCategorySearch("?therapist=t1", rows)).toBeNull();
   });
 });

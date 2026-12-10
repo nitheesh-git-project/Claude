@@ -9,6 +9,7 @@ import Modal, { useLastNonNull } from "@/components/Modal";
 import { CheckList, ProseSection, StatTiles, rupees } from "@/components/catalog/CatalogVisuals";
 import { homeVisitConditionOption, type HomeVisitConditionRow } from "@/lib/serviceOptions";
 import { homeVisitBookHref } from "@/lib/homeVisitRates";
+import { categoryLinkKey } from "@/lib/serviceOptions";
 
 export type PublicHomeVisitCondition = HomeVisitConditionRow & {
   /** Whether the condition leads the page. */
@@ -57,7 +58,7 @@ export default function HomeVisitConditions({
                   pricePaise: option.pricePaise,
                   rupeesOnly: true,
                   priceUnit: option.priceUnit,
-                  bookHref: homeVisitBookHref(condition.id),
+                  bookHref: homeVisitBookHref(categoryLinkKey(condition)),
                   bookLabel: "Book a home visit",
                   icon: option.icon,
                 }}
@@ -137,7 +138,7 @@ function HomeVisitConditionDetail({
                 {"One visit. If you need more, your therapist will recommend them."}
               </p>
               <Link
-                href={homeVisitBookHref(condition.id)}
+                href={homeVisitBookHref(categoryLinkKey(condition))}
                 onClick={onClose}
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-teal-900/15 transition hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2"
               >

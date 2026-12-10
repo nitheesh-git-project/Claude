@@ -78,7 +78,7 @@ export async function loadHomeVisitConditions(
   };
 
   type CategoryRow = { id: string; title: string; description: string | null; points: unknown };
-  const [categories, images, focals, featured, priceRows] = await Promise.all([
+  const [categories, images, focals, featured, slugs, priceRows] = await Promise.all([
     soft<CategoryRow[]>(() =>
       client
         .from("treatment_categories")
@@ -96,6 +96,11 @@ export async function loadHomeVisitConditions(
     soft<{ id: string; featured: boolean | null }[]>(() =>
       client.from("treatment_categories").select("id, featured").eq("active", true)
     ),
+    // The readable link name (/book-home-visit?category=back-pain). Its own
+    // read like the three above: without the column, links carry the id.
+    soft<{ id: string; slug: string | null }[]>(() =>
+      client.from("treatment_categories").select("id, slug").eq("active", true)
+    ),
     loadHomeVisitPriceRows(client),
   ]);
 
@@ -104,9 +109,11 @@ export async function loadHomeVisitConditions(
   const imageById = new Map((images ?? []).map((r) => [r.id, r.image_url]));
   const focalById = new Map((focals ?? []).map((r) => [r.id, r]));
   const featuredById = new Map((featured ?? []).map((r) => [r.id, r.featured === true]));
+  const slugById = new Map((slugs ?? []).map((r) => [r.id, r.slug]));
 
   const conditions = homeVisitRatesFor(categories, priceRows).map(({ category, rate }) => ({
     id: category.id,
+    slug: slugById.get(category.id) ?? null,
     title: category.title,
     description: category.description,
     points: Array.isArray(category.points) ? category.points : [],

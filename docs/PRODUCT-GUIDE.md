@@ -1608,10 +1608,14 @@ recommendations that point at them.
 clinical recommendation, so `/` and `/conditions` carry no programme
 catalogue at all: they show treatment categories with their consultation
 price, and a programme's detail dialog no longer lists the courses it leads
-to. Programme cards go to `/book?category=<id>`. `/home-visit` lists every
+to. Programme cards go to `/book?category=<slug>`. `/home-visit` lists every
 condition as **one** home visit at its home-visit price, booked directly
-(`/book-home-visit?category=<id>`), because that visit is the home-visit
+(`/book-home-visit?category=<slug>`), because that visit is the home-visit
 consultation and the only way in for a patient who needs to be seen at home.
+The slug (`general-consultation`, `knee-pain`) is made from the condition's
+title when it is created and never changes after, a rename included, so a
+link already shared keeps working; an older link by id
+(`?category=<uuid>`) still works and shows the slug once the page opens.
 Multi-visit home programmes are recommended, not sold; an old
 `?package=<id>` link still resolves (to its condition, or to the general
 consultation) and a link to a course of visits is answered, not sold. The

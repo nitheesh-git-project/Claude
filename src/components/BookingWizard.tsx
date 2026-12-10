@@ -63,7 +63,7 @@ import { useBookingLocale } from "@/lib/useBookingLocale";
 import { consentCheckboxText } from "@/lib/consentTerms";
 import TermsCheckbox, { TERMS_REQUIRED_MESSAGE } from "@/components/legal/TermsCheckbox";
 import { signupTermsMetadata } from "@/lib/policyAcceptance";
-import { categoryServiceOption, defaultCategoryId } from "@/lib/serviceOptions";
+import { categoryServiceOption, defaultCategoryId, canonicalCategorySearch } from "@/lib/serviceOptions";
 import { specialtyLabel } from "@/lib/therapistSpecialties";
 import { formatRupees } from "@/lib/formatMoney";
 import { usePricing } from "@/components/pricing/PricingProvider";
@@ -93,6 +93,7 @@ import {
 // without the cover columns must still be bookable, it just looks plainer.
 type Category = {
   id: string;
+  slug?: string | null;
   title: string;
   price_paise: number;
   duration_minutes: number;
@@ -509,6 +510,16 @@ export default function BookingWizard({
   const [categoryId, setCategoryId] = useState(() =>
     defaultCategoryId(initialCategories, searchParams.get("category"), defaultServiceId)
   );
+
+  // An old id link (`?category=<uuid>`) shows its readable slug in the
+  // address bar, so the link a patient copies from here is the readable one.
+  // Display only: the id form keeps working (serviceOptions.ts).
+  useEffect(() => {
+    const next = canonicalCategorySearch(window.location.search, initialCategories);
+    if (next) window.history.replaceState(window.history.state, "", `${window.location.pathname}${next}${window.location.hash}`);
+    // Once, on arrival: the rows do not change under an open wizard.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [notes, setNotes] = useState("");
   const [consent, setConsent] = useState(false);
   // The telehealth consent already on file for this service at today's

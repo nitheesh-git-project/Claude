@@ -686,6 +686,20 @@ before.
   unique index behind it. The new columns are read in isolated calls
   (`adminProgrammesServer.ts`, `programmeTagsServer.ts`), so a database
   without them shows the old SP/HS codes rather than an empty screen.
+- **A condition's link slug is permanent.** `treatment_categories.slug`
+  (`general-consultation`, `knee-pain`) is what booking links name a service
+  by, so a link shared on WhatsApp is readable. The `trg_assign_condition_slug`
+  trigger picks it from the title when a row is created (lower case, letters
+  and digits joined by hyphens, `-2`, `-3` on a clash, `service` for a title
+  with no Latin letters), under `pg_advisory_xact_lock`, with a partial unique
+  index and a format CHECK behind it. **Once set it never changes**: the
+  trigger keeps the old slug on any update, a rename included, because a
+  link already sent must not break. The id form (`?category=<uuid>`) keeps
+  resolving too (`requestedCategory` in `serviceOptions.ts`). The column is
+  read in its own soft query on every page that builds a link
+  (`categorySlugsServer.ts`, `homeVisitRatesServer.ts`, `/book`, the patient
+  dashboard), so a database without it links by id rather than losing the
+  page.
 - **Business math lives in dependency-free `src/lib/` modules** (`pricing`,
   `adminMetrics`, `therapistEarnings`, `therapistPayouts`, `ratingAggregate`,
   `packageProgress`, `homeVisitPricing`, `homeVisitProgress`,
