@@ -59,6 +59,15 @@ export const STATS_DOOR_COOKIE = "mr_stats_door";
 /** How long a pass lasts before the door asks again. */
 export const STATS_DOOR_PASS_HOURS = 12;
 
+/**
+ * "Show names" on the stats page: a second, short pass, given only to a
+ * signed-in admin who can manage People, and only once the reveal has been
+ * written to the admin activity log. It names that admin, so it is worth
+ * nothing to anyone else, and it lapses on its own.
+ */
+export const STATS_NAMES_COOKIE = "mr_stats_names";
+export const STATS_NAMES_MINUTES = 15;
+
 export type StatsDoorCopy = {
   heading: string;
   helper: string;

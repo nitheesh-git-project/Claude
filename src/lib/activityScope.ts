@@ -173,6 +173,8 @@ export const ACTION_DOMAIN: Record<string, ActionDomain> = {
   "dev_reachout.update_note": "settings",
   "dev_reachout.add_note": "settings",
   "data_request.update": "people",
+  // Showing full names on the stats page: whose they are decides who may read it.
+  "stats.names_revealed": "people",
   "grievance.update": "people",
   "dev_reachout.edit_note": "settings",
   "dev_reachout.delete_note": "settings",

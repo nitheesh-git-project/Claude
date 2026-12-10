@@ -66,6 +66,37 @@ export function statsDoorPassValid(pass: string | null | undefined, key: string,
   return sameHex(passMac(expiresSec, key), match[2]);
 }
 
+function namesMac(adminId: string, expiresSec: number, key: string): string {
+  return createHmac("sha256", key).update(`stats-names:${adminId}:${expiresSec}`).digest("hex");
+}
+
+const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+
+/** The "names shown" pass: "<admin id>.<expiry>.<mac>", signed with the door's key. */
+export function signStatsNamesPass(adminId: string, expiresAtMs: number, key: string): string {
+  const expiresSec = Math.floor(expiresAtMs / 1000);
+  return `${adminId}.${expiresSec}.${namesMac(adminId, expiresSec, key)}`;
+}
+
+/**
+ * Whose names pass this is, if it is genuine and in date: the admin it was
+ * given to, and when it lapses. The page also checks that the same admin is
+ * still signed in, so a pass copied to another browser shows nothing.
+ */
+export function readStatsNamesPass(
+  pass: string | null | undefined,
+  key: string,
+  nowMs: number
+): { adminId: string; expiresAtMs: number } | null {
+  if (typeof pass !== "string") return null;
+  const match = new RegExp(`^(${UUID})\\.(\\d{9,12})\\.([0-9a-f]{64})$`).exec(pass);
+  if (!match) return null;
+  const expiresSec = Number(match[2]);
+  if (!Number.isSafeInteger(expiresSec) || expiresSec * 1000 <= nowMs) return null;
+  if (!sameHex(namesMac(match[1], expiresSec, key), match[3])) return null;
+  return { adminId: match[1], expiresAtMs: expiresSec * 1000 };
+}
+
 /** Who a try counts against: a digest of the caller's address, never the address. */
 export function statsDoorCallerHash(identifier: string | null | undefined): string {
   return createHash("sha256")

@@ -501,22 +501,18 @@ Settings -> Sign-in & security -> Stats page door; the live site refuses
 12 hours; a wrong one shows the door's own words and counts towards a pause.
 `POST /api/stats-door` checks it, `DELETE` closes the door again,
 `POST /api/admin/stats-door` saves the settings. Behind the door is the
-stats page: **Overview** (money in, sessions done, new patients, rating,
-what is coming up, show-up and cancellation rates) and **Money** (money in
-by period, where it went, what is left after costs, session packs sold),
-**People** (who has signed up, who is waiting for approval, where new
-patients came from, how many came back, ratings) and **Sessions** (what
-became of every booking, video or home, busiest days, time of day, top
-treatments), for the last 7 days, 30 days, 90 days or 12 months; and
-**Live** (what is running now, the next session, today's timeline and a
-nameless feed of what just happened), refreshed every minute; **Catalog**
-(what the clinic offers and what of it people use: conditions, home-visit
-areas and the waitlist, promo codes), **Trust** (risk flags, complaints,
-data requests, deleted accounts, trusted-patient codes, consent choices)
-and **Health** (is it all running: emails, WhatsApp, checkout errors, video
-links, checkout speed, the safety scan). Every money
-figure matches Admin -> Money -> Summary for the same dates; no name or id
-reaches the page. Rules:
+stats page, a Bento board of 56 widgets in nine sections (Overview, Live,
+People, Sessions, Money, Catalog & pricing, Trust & safety, Settings, System
+health). One range (Today, 7D, 30D, 90D, All), one mode (online or home
+visit) and one country filter (India or outside) apply to every widget, and
+a widget's funnel button overrides them for that widget alone. Home leads
+with money in and orders; "Add widget" pins more to Home in that browser,
+and "Create report" saves the chosen sections as a PDF or as CSVs (one per
+section). People appear as initials; a signed-in admin who can manage
+People can show full names for 15 minutes (`POST /api/admin/stats-names`),
+and every reveal is written to the admin activity log first. The header says whether these
+are Staging or Production figures. Profit & loss matches Admin -> Money ->
+Summary for the same dates. Rules:
 `docs/rules/ops-security.md` "The stats page door".
 
 **Legal (public):** `/privacy`, `/terms`, `/refunds`, `/cookies`,

@@ -284,8 +284,8 @@ client is the only writer and the log is append-only from any session.
 - **The stats page door checks a hashed identity on the server, counts
   every try, and says "we couldn't check" rather than "wrong".** `/stats`
   (stats.moverestorephysio.com once the domain points at it) shows one
-  field, "Type in your identity"; behind it is the stats page (Overview and
-  Money, below) with a "Close the door" button. Everything is one row, `stats_door_controls`, read on
+  field, "Type in your identity"; behind it is the stats page (the Bento
+  board, below) with a "Close the door" button. Everything is one row, `stats_door_controls`, read on
   its own and never through `SITE_SETTINGS_SELECT`, because `site_settings`
   is readable by anybody and this row holds a secret: Settings -> Who gets
   in -> Sign-in & security -> Stats page door (`/api/admin/stats-door`,
@@ -324,44 +324,66 @@ client is the only writer and the log is append-only from any session.
     else.** When on, only a signed-in admin who can open Money sees the
     door at all; the page and the route say nothing about who it is for.
     Off by default; recommended once the page shows real figures.
-  - **Behind the door, every figure is one the back office already shows.**
-    Overview (money in, sessions done, new patients, rating, what is coming
-    up, show-up and cancellation rates) and Money (money in by period, where
-    it went, what is left after costs, session packs sold) are built in
-    `src/lib/statsOverview.ts` from `moneyByBucketFor`,
-    `packageRevenueInRange`, `gatewayFeePaise` / `operatingResult` and the
-    no-show and cancellation rates, over rows `src/lib/statsDataServer.ts`
-    prepares the way the admin dashboard does (same rate maps, same
-    home-visit rule). People (patients, therapists, partner hospitals,
-    who is waiting for approval, where new patients came from, how many came
-    back, the star ratings), Sessions (what became of every booking, video
-    or home, busiest weekday, time of day, top treatments) and Live (what is
-    running now, the next session, today's timeline, a feed of what just
-    happened) are built in `src/lib/statsPeopleSessions.ts` over the same
-    rows. Catalog (conditions, home-visit areas, other countries priced,
-    promo codes running and used, the home-visit waitlist), Trust (risk flags
-    waiting, complaints, data requests, deleted accounts, trusted-patient
-    codes, cookie and WhatsApp choices) and Health (emails, WhatsApp,
-    checkout errors, video links, checkout speed and the safety scan, each
-    with a status word) are built in `src/lib/statsCatalogTrustHealth.ts`;
-    each reads its own tables only when it is the tab shown, and only the
-    columns it counts -- never a name, email, message or note. The message
-    logs are read for the range only. Ranges (`?range=7d|30d|90d|12m`,
-    `?tab=overview|money|people|sessions|live|catalog|trust|health`) run from IST midnight N days
-    ago to the end of today, so "90 days" is Money -> Summary's default
-    range to the paisa; Live ignores the range and is always today in IST,
-    re-reading itself once a minute while the tab is visible. Only totals,
-    per-period series and times reach the browser -- no names, no ids. The
-    Live feed reads the activity log's role and action only ("A patient
-    booked a session"), never who; an admin's own actions and anything not
-    in `USER_ACTIVITY_META` are left out. The books are
-    read only once the pass is good; any failed or cut-short read shows "We
-    couldn't read the figures", never smaller totals. The page names no
-    back-office screen or path: whoever holds the identity may not be an
-    admin.
+  - **Behind the door is the Bento board, and every figure is one the back
+    office already holds.** Nine sections in a labelled sidebar (`?s=`:
+    Overview, Live, People, Sessions, Money, Catalog & pricing, Trust &
+    safety, Settings, System health), one set of filters for every widget
+    (`?range=today|7d|30d|90d|all`, `?mode=online|home`,
+    `?country=india|abroad`; India is `pricing_country` null or `IN`) and a
+    widget's own override (`?f_<widget>=mode.country`). Ranges run in whole
+    IST days ending with today; "Today" compares with the same weekday last
+    week. Home leads with money and orders; the widgets listed in
+    `BENTO_NOT_HOME` show there only once pinned with "Add widget" (saved in
+    that browser's `localStorage`, as is the dark theme). "Create report"
+    prints the chosen sections as a PDF or downloads one CSV per section in
+    a zip, built in the browser from the same figures the page shows, with
+    a formula guard on every cell.
+  - **How it is built.** `src/lib/statsBentoServer.ts` reads every source
+    in parallel with the service role, each one on its own: a failed or
+    cut-short read is `null`, and only the widgets that need it say "We
+    couldn't read this one just now" -- never a smaller total, and never
+    the whole page. Logs are read for the last 90 days, message logs for 8.
+    The widgets are pure builders over those rows (`statsBentoMoney.ts`,
+    `statsBentoSessions.ts`, `statsBentoLive.ts`, assembled in
+    `statsBentoWidgets.ts`, which turns a builder that throws into that
+    widget's "couldn't read"), drawn by one renderer
+    (`src/app/stats/BentoBlocks.tsx`). Profit & loss reuses
+    `buildStatsSnapshot` (`src/lib/statsOverview.ts`) over
+    `src/lib/statsDataServer.ts`, so it matches Admin -> Money -> Summary
+    for the same days to the paisa.
+  - **Names are initials, built on the server, unless an admin shows them --
+    and every reveal is logged first.** A person reaches the page only
+    through `person` / `therapist` (`src/lib/statsBentoCommon.ts`), which
+    mask ("A••• R•••", "Dr. K••• S•••") unless the render was asked for names.
+    It is asked only for a signed-in admin who can manage People
+    (`scopeCanManage(scope, "people")`), and only that admin sees "Show
+    names" and the eye on each widget with names. Showing them is
+    `POST /api/admin/stats-names` (`requireAdminScope("people")`, a valid
+    door pass required): it writes `stats.names_revealed` to
+    `admin_activity_log` (append-only by trigger) and gives the pass only
+    if that write succeeded -- otherwise 503 and names stay hidden. The pass
+    (`mr_stats_names`, httpOnly, 15 minutes) names that admin and is signed
+    with the door's `cookie_key`, so a new door identity ends it, and the
+    page honours it only while the same admin is still signed in: copied to
+    another browser it shows initials. `DELETE` hides names again, and so
+    does closing the door. The Admin activity widget counts the reveals.
+    No
+    email, phone, message, note, Meet link (reduced to "has one") or trusted
+    code value is read for the page. Partner hospitals show their
+    organisation's name and sessions their session code. A profile change
+    request shows which fields, never the new values; Settings hides the
+    clinic's contact values. Visitor locations and traffic sources need
+    Google Analytics read access the site does not have, and say so;
+    visitor figures elsewhere come from the cookie-banner answers and the
+    activity log. The page names no back-office screen or path and links
+    into none: whoever holds the identity may not be an admin.
+  - **Where it is.** The header shows Staging or Production as a label only
+    (from `NEXT_PUBLIC_SHOW_DEBUG_NAV`, the debug bar's own signal) and
+    "Test data" on staging; each deployment reads its own database. Home
+    and Live re-read once a minute while the tab is visible.
   - The page stands alone (`isStatsRoute`: no Navbar, no Footer) but keeps
     the debug bar, and is `noindex`.
-  Tests: `statsDoor.test.ts`, `statsOverview.test.ts`, `statsPeopleSessions.test.ts`, `statsCatalogTrustHealth.test.ts`; `e2e/stats-door.spec.ts`; `/stats` is in the
+  Tests: `statsDoor.test.ts` (the names pass too), `statsOverview.test.ts`, `statsBento.test.ts`; `e2e/stats-door.spec.ts`; `/stats` is in the
   accessibility scan's `PAGES`.
 - **Rate limiting is Postgres, not Redis, and it fails open.** 173 route
   handlers had nothing throttled. `src/lib/rateLimit.ts` holds the named
