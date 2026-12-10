@@ -5,6 +5,7 @@ import { type HomeVisitConditionRow } from "@/lib/serviceOptions";
 
 export type HubCategory = {
   id: string;
+  slug?: string | null;
   title: string;
   description: string | null;
   points?: string[];

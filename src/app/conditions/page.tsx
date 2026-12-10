@@ -7,6 +7,7 @@ import Section from "@/components/marketing/Section";
 import ExploreSection from "@/components/marketing/ExploreSection";
 import ClosingCta from "@/components/marketing/ClosingCta";
 import { readHomeVisitBookable } from "@/lib/homeVisitFlag";
+import { loadCategorySlugs } from "@/lib/categorySlugsServer";
 import { programmesLede } from "@/lib/sessionLengthCopy";
 
 export const metadata: Metadata = {
@@ -70,8 +71,13 @@ export default async function ConditionsPage() {
     ])
   );
 
+  // Each condition's readable link name, in its own call like the two
+  // above: without the column, the Book buttons carry the id.
+  const slugByCategoryId = await loadCategorySlugs(supabase);
+
   const programs = rows.map((c) => ({
     ...c,
+    slug: slugByCategoryId.get(c.id) ?? null,
     image_url: imageByCategoryId.get(c.id) ?? null,
     ...(focalByCategoryId.get(c.id) ?? {}),
   }));

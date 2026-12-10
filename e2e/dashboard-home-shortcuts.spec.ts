@@ -26,6 +26,9 @@ const HOUR = 3_600_000;
 let fresh: { id: string; email: string; name: string };
 let returning: { id: string; email: string; name: string };
 let category: { id: string; title: string };
+/** How Chat to book's link names the category: its readable slug, or its id
+ *  on a database without the slug column yet (serviceOptions.ts). */
+let categoryLinkKey: string;
 let pastSessionId: string;
 
 test.beforeAll(async () => {
@@ -39,6 +42,9 @@ test.beforeAll(async () => {
     .limit(1);
   if (catError || !cats?.[0]) throw new Error(`no active category to book: ${catError?.message ?? "none"}`);
   category = cats[0];
+  // Its own read, as the dashboard's is, so a missing column leaves the id.
+  const { data: slugRow } = await db.from("treatment_categories").select("slug").eq("id", category.id).maybeSingle();
+  categoryLinkKey = (slugRow as { slug?: string | null } | null)?.slug || category.id;
   const therapistId = await profileIdFor(db, QA_EMAILS.therapistA);
   const slot = new Date(Date.now() - 50 * HOUR);
   slot.setMinutes(0, 0, 0);
@@ -174,7 +180,7 @@ test("HS-003: Chat to book ends on a link into the real booking wizard", async (
     await mode.getByRole("button", { name: /Video consultation/ }).click();
   }
   await expect(pick).toBeVisible({ timeout: 10_000 });
-  await expect(pick).toHaveAttribute("href", `/book?from=dashboard&category=${category.id}`);
+  await expect(pick).toHaveAttribute("href", `/book?from=dashboard&category=${categoryLinkKey}`);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: "e2e/screenshots/home-shortcuts/chat-to-book-phone.png" });
 });

@@ -231,7 +231,7 @@ export default function ChatToBook({
           </ul>
           <ProgressLink
             href={chatBookingHref({
-              categoryId: chosen.id,
+              categoryId: chosen.linkKey,
               mode,
               therapistId: askTherapist && answers.sameTherapist ? lastTherapist!.id : null,
             })}

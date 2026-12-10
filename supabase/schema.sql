@@ -22576,3 +22576,123 @@ drop trigger if exists trg_stats_door_attempts_append_only on stats_door_attempt
 create trigger trg_stats_door_attempts_append_only
   before update or delete on stats_door_attempts
   for each row execute function public.stats_door_attempts_is_append_only();
+
+-- ===========================================================================
+-- Readable booking links: /book?category=back-pain
+-- ===========================================================================
+-- Every condition gets a slug: lowercase words joined by hyphens, picked from
+-- its title when it is created and never changed afterwards. A link someone
+-- shared on WhatsApp must keep opening the same condition after an admin
+-- renames it, so the trigger below keeps the first slug a row was given,
+-- whatever an update asks for. The id still works in every link: old links,
+-- and a database without this column, are read exactly as before.
+alter table treatment_categories add column if not exists slug text;
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'treatment_categories_slug_format') then
+    alter table treatment_categories add constraint treatment_categories_slug_format
+      check (slug is null or (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and char_length(slug) <= 80));
+  end if;
+end $$;
+
+create unique index if not exists treatment_categories_slug_unique
+  on treatment_categories (slug) where slug is not null;
+
+-- "Back & Neck Pain" -> "back-neck-pain". A title with no Latin letters or
+-- digits at all reads as "service" (and then "service-2", ...).
+create or replace function public.condition_slug_base(p_title text)
+returns text
+language sql
+immutable
+set search_path = public
+as $$
+  select coalesce(
+    nullif(
+      trim(both '-' from left(
+        trim(both '-' from regexp_replace(lower(coalesce(p_title, '')), '[^a-z0-9]+', '-', 'g')),
+        60
+      )),
+      ''
+    ),
+    'service'
+  );
+$$;
+
+revoke all on function public.condition_slug_base(text) from public;
+revoke all on function public.condition_slug_base(text) from anon;
+revoke all on function public.condition_slug_base(text) from authenticated;
+
+-- The base if it is free, else base-2, base-3, ...
+create or replace function public.pick_condition_slug(p_title text, p_self uuid)
+returns text
+language plpgsql
+stable
+set search_path = public
+as $$
+declare
+  v_base text := condition_slug_base(p_title);
+  v_try text := v_base;
+  v_n integer := 1;
+begin
+  while exists (
+    select 1 from treatment_categories where slug = v_try and id is distinct from p_self
+  ) loop
+    v_n := v_n + 1;
+    v_try := v_base || '-' || v_n;
+  end loop;
+  return v_try;
+end;
+$$;
+
+revoke all on function public.pick_condition_slug(text, uuid) from public;
+revoke all on function public.pick_condition_slug(text, uuid) from anon;
+revoke all on function public.pick_condition_slug(text, uuid) from authenticated;
+
+-- A new condition gets a slug; a condition that has one keeps it. Under an
+-- advisory lock, so two conditions created at once cannot both pick the
+-- same free slug (the unique index would refuse the second; this makes it
+-- wait instead).
+create or replace function public.assign_condition_slug()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if tg_op = 'UPDATE' and old.slug is not null then
+    new.slug := old.slug;
+    return new;
+  end if;
+  new.slug := nullif(lower(btrim(coalesce(new.slug, ''))), '');
+  if new.slug is null then
+    perform pg_advisory_xact_lock(hashtext('treatment_categories.slug'));
+    new.slug := pick_condition_slug(new.title, new.id);
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function public.assign_condition_slug() from public;
+revoke all on function public.assign_condition_slug() from anon;
+revoke all on function public.assign_condition_slug() from authenticated;
+
+drop trigger if exists trg_assign_condition_slug on treatment_categories;
+create trigger trg_assign_condition_slug
+  before insert or update of slug on treatment_categories
+  for each row execute function public.assign_condition_slug();
+
+-- Backfill, one row per statement so each sees the slugs given before it.
+-- The general consultation goes first, so it is "general-consultation"
+-- however many conditions share a word with it; the rest in creation order.
+do $$
+declare
+  r record;
+begin
+  for r in
+    select id from treatment_categories
+    where slug is null
+    order by (id = '00000000-0000-0000-0000-000000000001'::uuid) desc, created_at asc, id asc
+  loop
+    update treatment_categories set slug = null where id = r.id;
+  end loop;
+end $$;

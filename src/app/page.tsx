@@ -33,6 +33,7 @@ import { readConsentedStoryIds } from "@/lib/testimonialConsentServer";
 import { readPublicTeam } from "@/lib/publicTeam";
 import { readPublicContact } from "@/lib/publicContact";
 import { conditionChips } from "@/lib/patientConditionLabels";
+import { loadCategorySlugs } from "@/lib/categorySlugsServer";
 import { RealBenefitsList, SubHeading, WhyChooseUsGrid } from "@/components/marketing/WhyChooseUs";
 import { readMissionCopy, readMissionPrinciples } from "@/lib/missionCopy";
 import { readPublicSectionVisibility } from "@/lib/publicSectionVisibilityServer";
@@ -169,8 +170,13 @@ export default async function Home() {
     (categoryFeatured ?? []).map((row) => [row.id, row.featured])
   );
 
+  // Each condition's readable link name (/book?category=back-pain). Its own
+  // call like the three above: without the column, links carry the id.
+  const slugByCategoryId = await loadCategorySlugs(supabase);
+
   const allPrograms = (categories ?? []).map((c) => ({
     ...c,
+    slug: slugByCategoryId.get(c.id) ?? null,
     image_url: imageByCategoryId.get(c.id) ?? null,
     ...(focalByCategoryId.get(c.id) ?? {}),
     featured: featuredByCategoryId.get(c.id) ?? false,
@@ -270,7 +276,9 @@ export default async function Home() {
   // Tappable starting points, in the words a patient uses for what is wrong.
   // Each deep-links into booking with that condition chosen, and a group the
   // catalogue has no condition for gets no chip (patientConditionLabels.ts).
-  const chips = conditionChips(categories ?? []);
+  const chips = conditionChips(
+    (categories ?? []).map((c) => ({ ...c, slug: slugByCategoryId.get(c.id) ?? null }))
+  );
   const weVisit = homeVisitWeVisitLine(offer);
 
   return (

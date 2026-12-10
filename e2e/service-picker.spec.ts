@@ -373,6 +373,39 @@ test.describe("Public booking service picker", () => {
     ).toBeVisible();
   });
 
+  test("SP-014: a readable link opens the same service, and an old id link shows it", async ({
+    page,
+  }) => {
+    // Booking links name a service by its slug, fixed when the service is
+    // created and never changed by a rename, so a link already shared on
+    // WhatsApp keeps working. The old id form keeps working too.
+    const admin = adminClient();
+    const { data: row, error } = await admin
+      .from("treatment_categories")
+      .select("slug")
+      .eq("id", coveredId)
+      .maybeSingle();
+    test.skip(!!error || !row?.slug, "this database has no category slugs yet");
+    const slug = (row as { slug: string }).slug;
+    expect(slug).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+
+    await page.goto(`${BASE}/book?category=${slug}`);
+    await expect(page.getByRole("heading", { name: WITH_COVER })).toBeVisible();
+
+    // The id link lands on the same service, and the address bar then shows
+    // the readable form, other parameters kept, so a copied link is readable.
+    await page.goto(`${BASE}/book?category=${coveredId}&from=spec`);
+    await expect(page.getByRole("heading", { name: WITH_COVER })).toBeVisible();
+    await expect
+      .poll(() => new URL(page.url()).searchParams.get("category"))
+      .toBe(slug);
+    expect(new URL(page.url()).searchParams.get("from")).toBe("spec");
+
+    // The home-visit wizard reads the same links.
+    await page.goto(`${BASE}/book-home-visit?category=${slug}`);
+    await expect(page.getByRole("heading", { name: WITH_COVER })).toBeVisible();
+  });
+
   test("SP-009: the home visit states which condition it is for, with no count", async ({ page }) => {
     // The home-visit picker lists conditions now, each as one visit at its
     // home-visit price (its own, else the clinic-wide one -- global-setup
