@@ -499,6 +499,11 @@ identity". The right one (`123456` until an admin sets their own under
 Settings -> Sign-in & security -> Stats page door; the live site refuses
 `123456` and stays shut until one is set) lets that browser in for
 12 hours; a wrong one shows the door's own words and counts towards a pause.
+It is drawn to the canvas's "Login 1 · Editorial": the question large and
+left-aligned, one roomy field with a show/hide eye, a dark Enter button, a
+light/dark switch shared with the stats page, and the clinic's clock large
+and faint in the corner on a wide screen. A wrong try keeps what was typed,
+turns the field rose and says how many tries are left.
 `POST /api/stats-door` checks it, `DELETE` closes the door again,
 `POST /api/admin/stats-door` saves the settings. Behind the door is the
 stats page, a Bento board of 56 widgets in nine sections (Overview, Live,

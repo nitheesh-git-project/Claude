@@ -1,58 +1,261 @@
-/* The stats page door (/stats): the few movements Tailwind has no name for.
-   Every one of them stops for a visitor who asked for less motion. */
+/* The stats page door (/stats), design 1 "Editorial", to the canvas's
+   measurements: colours, sizes and movements as drawn there. Light and dark
+   share one theme key with the stats board (mr-stats-theme). Every movement
+   stops for a visitor who asked for less motion. */
+
+.sd-door {
+  --sd-bg: #f8fafc;
+  --sd-card: #ffffff;
+  --sd-ink: #0f172a;
+  --sd-muted: #64748b;
+  --sd-line: #e2e8f0;
+  --sd-soft: #f1f5f9;
+  --sd-brand: #0f766e;
+  --sd-on-brand: #ffffff;
+  --sd-ink-btn: #0f172a;
+  --sd-on-ink: #ffffff;
+  --sd-err: #be123c;
+  --sd-ok: #047857;
+  --sd-warn: #b45309;
+  --sd-ring: rgba(15, 118, 110, 0.18);
+  --sd-err-ring: rgba(190, 18, 60, 0.14);
+  --sd-ok-ring: rgba(4, 120, 87, 0.16);
+  --sd-warn-ring: rgba(180, 83, 9, 0.14);
+  --sd-blob-a: #99f6e4;
+  --sd-blob-c: #fde68a;
+  --sd-pad: 20px;
+
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: var(--sd-pad);
+  background: var(--sd-bg);
+  color: var(--sd-ink);
+  font-family: var(--font-sans);
+  container-type: inline-size;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.sd-door[data-theme="dark"] {
+  --sd-bg: #0b1220;
+  --sd-card: #111a2e;
+  --sd-ink: #e2e8f0;
+  --sd-muted: #94a3b8;
+  --sd-line: #26334c;
+  --sd-soft: #1c2840;
+  --sd-brand: #2dd4bf;
+  --sd-on-brand: #042f2e;
+  --sd-ink-btn: #e2e8f0;
+  --sd-on-ink: #0b1220;
+  --sd-err: #fb7185;
+  --sd-ok: #34d399;
+  --sd-warn: #fbbf24;
+  --sd-ring: rgba(45, 212, 191, 0.28);
+  --sd-err-ring: rgba(251, 113, 133, 0.25);
+  --sd-ok-ring: rgba(52, 211, 153, 0.25);
+  --sd-warn-ring: rgba(251, 191, 36, 0.2);
+  --sd-blob-a: #0f766e;
+  --sd-blob-c: #92400e;
+}
+
+@media (min-width: 640px) { .sd-door { --sd-pad: 40px; } }
+@media (min-width: 1024px) { .sd-door { --sd-pad: 56px; } }
+
+.sd-door *, .sd-door *::before, .sd-door *::after { box-sizing: border-box; }
+
+/* The two slow lights. */
+.sd-blob {
+  position: absolute;
+  z-index: -1;
+  aspect-ratio: 1 / 1;
+  border-radius: 999px;
+  filter: blur(10px);
+  pointer-events: none;
+}
+.sd-blob-a {
+  left: -14%;
+  bottom: -38%;
+  width: 70%;
+  background: radial-gradient(circle, var(--sd-blob-a) 0%, transparent 62%);
+  opacity: 0.55;
+  animation: sd-float-a 22s ease-in-out infinite;
+}
+.sd-blob-c {
+  right: -18%;
+  top: -30%;
+  width: 60%;
+  background: radial-gradient(circle, var(--sd-blob-c) 0%, transparent 60%);
+  opacity: 0.4;
+  animation: sd-float-b 26s ease-in-out infinite;
+}
+
+/* Top row: the brand, and the light/dark switch. */
+.sd-top { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sd-brand { margin: 0; display: flex; align-items: center; gap: 10px; }
+.sd-logo {
+  width: 36px; height: 36px; flex-shrink: 0; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--sd-brand); color: var(--sd-on-brand);
+}
+.sd-brand-text { display: flex; flex-direction: column; line-height: 1.15; }
+.sd-brand-name { font-family: var(--font-display); font-weight: 700; font-size: 15px; color: var(--sd-ink); }
+.sd-brand-sub { font-size: 12px; color: var(--sd-muted); }
+
+.sd-icon {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  border-radius: 999px; background: transparent; cursor: pointer; padding: 0;
+}
+.sd-icon:focus-visible, .sd-btn:focus-visible, .sd-link:focus-visible { outline: 3px solid #2dd4bf; outline-offset: 3px; }
+.sd-theme { width: 40px; height: 40px; border: 1px solid var(--sd-line); color: var(--sd-ink); }
+
+/* The clinic's clock, large and faint, on a wide screen only. */
+.sd-clock {
+  display: none;
+  position: absolute;
+  right: var(--sd-pad);
+  bottom: calc(var(--sd-pad) + 40px);
+  flex-direction: column; align-items: flex-end; gap: 6px; text-align: right;
+}
+@media (min-width: 1024px) { .sd-clock { display: flex; } }
+.sd-clock-time {
+  font-family: var(--font-display); font-weight: 500;
+  font-size: clamp(56px, 8cqi, 120px); line-height: 1; letter-spacing: -0.04em;
+  color: var(--sd-ink); opacity: 0.09;
+  font-variant-numeric: tabular-nums;
+}
+.sd-clock-day { font-size: 13px; color: var(--sd-muted); }
+
+/* The question. */
+.sd-main { position: relative; flex: 1; display: flex; align-items: center; padding: 32px 0; }
+.sd-form {
+  width: 100%; max-width: 640px;
+  display: flex; flex-direction: column; gap: 20px;
+  animation: sd-up 520ms ease-out both;
+}
+.sd-eyebrow { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--sd-brand); }
+.sd-heading {
+  margin: 0; font-family: var(--font-display); font-weight: 600;
+  font-size: clamp(40px, 8.4cqi, 92px); line-height: 1; letter-spacing: -0.04em;
+  color: var(--sd-ink);
+}
+.sd-welcome { display: inline-block; color: var(--sd-ok); animation: sd-up 420ms ease-out both; }
+.sd-helper { margin: 0; font-size: 16px; line-height: 1.5; color: var(--sd-muted); }
+
+.sd-stack { display: flex; flex-direction: column; gap: 14px; }
+
+/* The field: one roomy box with a bold ring, the eye inside it. */
+.sd-field {
+  --sd-edge: var(--sd-line);
+  --sd-halo: transparent;
+  display: flex; align-items: center; gap: 4px;
+  min-height: 68px; padding: 0 8px 0 22px;
+  border-radius: 22px; border: 2px solid var(--sd-edge);
+  box-shadow: 0 0 0 6px var(--sd-halo);
+  background: var(--sd-card);
+  transition: border-color 0.2s ease, box-shadow 0.25s ease, background-color 0.2s ease;
+}
+.sd-field[data-tone="focus"] { --sd-edge: var(--sd-brand); --sd-halo: var(--sd-ring); }
+.sd-field[data-tone="warn"] { --sd-edge: var(--sd-warn); --sd-halo: var(--sd-warn-ring); }
+.sd-field[data-tone="err"] { --sd-edge: var(--sd-err); --sd-halo: var(--sd-err-ring); }
+.sd-field[data-tone="ok"] { --sd-edge: var(--sd-ok); --sd-halo: var(--sd-ok-ring); }
+.sd-input {
+  flex: 1; min-width: 0; height: 64px; border: 0; padding: 0; outline: none;
+  background: transparent; color: var(--sd-ink);
+  font-family: var(--font-sans); font-size: 20px; letter-spacing: 0.04em;
+}
+.sd-input::placeholder { color: currentColor; opacity: 0.38; }
+.sd-input:disabled { opacity: 1; -webkit-text-fill-color: var(--sd-ink); }
+.sd-eye { width: 44px; height: 44px; border: 0; color: var(--sd-muted); }
+.sd-field-spin { margin: 0 10px; width: 20px; height: 20px; color: var(--sd-brand); }
+.sd-okdot {
+  width: 36px; height: 36px; margin-right: 4px; flex-shrink: 0; border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--sd-ok); color: #ffffff;
+  animation: sd-pop 380ms ease-out both;
+}
+
+/* What happened, said under the field. */
+.sd-status { min-height: 44px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.sd-msg {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: 14px; font-weight: 600; color: var(--sd-muted);
+  animation: sd-up 260ms ease-out both;
+}
+.sd-status[data-tone="warn"] .sd-msg { color: var(--sd-warn); }
+.sd-status[data-tone="err"] .sd-msg { color: var(--sd-err); }
+.sd-status[data-tone="ok"] .sd-msg { color: var(--sd-ok); }
+.sd-sub { font-size: 12px; color: var(--sd-muted); animation: sd-up 300ms 80ms ease-out both; }
+.sd-caps { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--sd-warn); }
+
+/* The one button: dark ink, a pill. */
+.sd-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  width: 100%; min-height: 56px; padding: 0 26px;
+  border-radius: 999px; border: 0;
+  background: var(--sd-ink-btn); color: var(--sd-on-ink);
+  font-family: var(--font-sans); font-size: 15px; font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.15s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+.sd-btn:hover:not(:disabled) { transform: translateY(-1px); }
+.sd-btn:active:not(:disabled) { transform: translateY(0) scale(0.98); }
+.sd-btn:disabled { cursor: default; }
+.sd-btn[data-state="ok"] { background: var(--sd-ok); color: #ffffff; }
+.sd-btn[data-state="paused"] { background: var(--sd-soft); color: var(--sd-muted); }
+.sd-btn[aria-busy="true"] { opacity: 0.85; }
+
+.sd-spin {
+  display: inline-block; flex-shrink: 0; width: 17px; height: 17px;
+  border-radius: 999px; border: 2px solid currentColor; border-right-color: transparent;
+  animation: sd-spin 700ms linear infinite;
+}
+.sd-draw { stroke-dasharray: 28; animation: sd-draw 420ms 120ms ease-out both; }
+
+/* Opening: a thin bar fills, with a way through if it stalls. */
+.sd-opening { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; width: 100%; animation: sd-up 320ms ease-out both; }
+.sd-track { width: 100%; height: 4px; border-radius: 999px; background: var(--sd-soft); overflow: hidden; }
+.sd-bar { height: 100%; border-radius: 999px; background: var(--sd-brand); transform-origin: left center; animation: sd-bar 1600ms cubic-bezier(0.65, 0, 0.35, 1) both; }
+.sd-link {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px;
+  font-size: 14px; font-weight: 600; color: var(--sd-brand); text-decoration: none;
+}
+
+.sd-foot { position: relative; }
+.sd-foot p { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--sd-muted); }
 
 @keyframes sd-shake {
   0%, 100% { transform: translateX(0); }
-  20% { transform: translateX(-8px); }
-  40% { transform: translateX(7px); }
-  60% { transform: translateX(-5px); }
-  80% { transform: translateX(3px); }
+  18% { transform: translateX(-11px); }
+  36% { transform: translateX(9px); }
+  54% { transform: translateX(-6px); }
+  72% { transform: translateX(4px); }
+  90% { transform: translateX(-2px); }
 }
-
-@keyframes sd-up {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes sd-float-a {
-  0%, 100% { transform: translate(0, 0) scale(1); }
-  50% { transform: translate(24px, -18px) scale(1.06); }
-}
-
-@keyframes sd-float-b {
-  0%, 100% { transform: translate(0, 0) scale(1); }
-  50% { transform: translate(-20px, 16px) scale(0.95); }
-}
-
-@keyframes sd-bar {
-  from { transform: scaleX(0); }
-  to { transform: scaleX(1); }
-}
-
-@keyframes sd-pop {
-  0% { transform: scale(0.6); opacity: 0; }
-  70% { transform: scale(1.08); opacity: 1; }
-  100% { transform: scale(1); }
-}
+@keyframes sd-up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes sd-float-a { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(60px, -40px) scale(1.08); } }
+@keyframes sd-float-b { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(-50px, 50px) scale(0.94); } }
+@keyframes sd-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes sd-pop { 0% { transform: scale(0); } 65% { transform: scale(1.3); } 100% { transform: scale(1); } }
+@keyframes sd-spin { to { transform: rotate(360deg); } }
+@keyframes sd-draw { from { stroke-dashoffset: 28; } to { stroke-dashoffset: 0; } }
 
 .sd-shake { animation: sd-shake 440ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both; }
-.sd-up { animation: sd-up 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-.sd-float-a { animation: sd-float-a 14s ease-in-out infinite; }
-.sd-float-b { animation: sd-float-b 18s ease-in-out infinite; }
-.sd-bar { transform-origin: left center; animation: sd-bar 1400ms cubic-bezier(0.4, 0, 0.2, 1) both; }
-.sd-pop { animation: sd-pop 380ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
 /* The Live tab's "a session is running" dot. */
 @keyframes sd-live-ping { 75%, 100% { transform: scale(2.2); opacity: 0; } }
 .sd-live-ping { animation: sd-live-ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite; }
 
 @media (prefers-reduced-motion: reduce) {
-  .sd-shake,
-  .sd-up,
-  .sd-float-a,
-  .sd-float-b,
-  .sd-bar,
-  .sd-pop,
+  .sd-door *,
+  .sd-door *::before,
+  .sd-door *::after,
   .sd-live-ping {
-    animation: none;
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0s !important;
+    transition: none !important;
   }
 }
