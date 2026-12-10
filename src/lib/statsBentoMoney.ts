@@ -21,6 +21,7 @@ import {
 import {
   ageText,
   apptMatches,
+  type BentoCtx,
   bounds,
   capturedPaise,
   DAY_MS,
@@ -36,13 +37,14 @@ import {
   paymentFacts,
   paymentMatches,
   perDay,
+  person,
   previousBounds,
+  therapist,
   whenText,
   within,
-  type BentoCtx,
 } from "./statsBentoCommon";
 import type { BAppt, BentoInputs, BPayment } from "./statsBentoInputs";
-import { bentoRangeNoun, istDayStart, maskName, maskTherapist } from "./statsBento";
+import { bentoRangeNoun, istDayStart } from "./statsBento";
 import type { StatsSnapshot } from "./statsOverview";
 
 function maps(inputs: BentoInputs) {
@@ -222,7 +224,7 @@ function ordersPane(c: BentoCtx, range: "today" | "7d" | "30d", label: string): 
         const facts = paymentFacts(p, apptById, packCountry);
         return {
           title: `${paymentCode(p, c)} · ${paymentWhat(p, c)}`,
-          sub: [facts.mode ? modeWord(facts.mode) : null, maskName(names.get(p.patient_id)?.full_name), whenText(p.created_at, c.nowMs)].filter(Boolean).join(" · "),
+          sub: [facts.mode ? modeWord(facts.mode) : null, person(c, names.get(p.patient_id)?.full_name), whenText(p.created_at, c.nowMs)].filter(Boolean).join(" · "),
           right: inr(isCaptured(p) ? capturedPaise(p) : p.amount_paise),
           chip: isCaptured(p) ? { text: "Paid", tone: "hi" as const } : p.status === "failed" ? { text: "Failed", tone: "rose" as const } : { text: "Pending", tone: "indigo" as const },
         };
@@ -274,7 +276,7 @@ export function owed(c: BentoCtx): BentoWidgetData {
   const top = [...by.entries()].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 3);
   const open = c.inputs.payoutRequests.filter((r) => r.status === "pending" || r.status === "reviewing").length;
   const blocks: BentoBlock[] = [{ k: "big", value: inr(total), size: "lg" }];
-  if (top.length) blocks.push({ k: "rows", items: top.map(([id, v]) => ({ label: maskTherapist(names.get(id)?.full_name), value: inr(v) })) });
+  if (top.length) blocks.push({ k: "rows", items: top.map(([id, v]) => ({ label: therapist(c, names.get(id)?.full_name), value: inr(v) })) });
   blocks.push({ k: "chips", items: [{ text: plural([...by.values()].filter((v) => v > 0).length, "therapist") }, { text: `${plural(open, "request")} open`, tone: open ? "amber" : "soft" }] });
   return { id: "owed", title, subtitle: "Delivered sessions not paid out yet", panes: [{ label: "", blocks }], hasNames: true };
 }
@@ -417,13 +419,13 @@ function refundsPane(c: BentoCtx, all: boolean): { blocks: BentoBlock[]; subtitl
   const list = [
     ...done.slice().sort((x, y) => (ms(y.processed_at) ?? 0) - (ms(x.processed_at) ?? 0)).slice(0, 2).map((r) => {
       const a = r.appointment_id ? apptById.get(r.appointment_id) : undefined;
-      return { title: `${a?.session_code ?? "Refund"} · ${maskName(names.get(r.patient_id ?? "")?.full_name)}`, sub: `refunded ${whenText(r.processed_at, c.nowMs)}`, right: inr(r.amount_paise) };
+      return { title: `${a?.session_code ?? "Refund"} · ${person(c, names.get(r.patient_id ?? "")?.full_name)}`, sub: `refunded ${whenText(r.processed_at, c.nowMs)}`, right: inr(r.amount_paise) };
     }),
     ...failedTries.slice(0, 1).map((r) => {
       const a = r.appointment_id ? apptById.get(r.appointment_id) : undefined;
       return { title: `${a?.session_code ?? "Refund"} · try failed`, sub: `${ageText(r.created_at, c.nowMs)} ago`, chip: { text: "Failed", tone: "rose" as const } };
     }),
-    ...unrefunded.slice(0, 1).map((a) => ({ title: `${a.session_code ?? "Session"} · ${maskName(names.get(a.patient_id)?.full_name)}`, sub: "Cancelled after paying · no refund logged", chip: { text: "Check", tone: "amber" as const } })),
+    ...unrefunded.slice(0, 1).map((a) => ({ title: `${a.session_code ?? "Session"} · ${person(c, names.get(a.patient_id)?.full_name)}`, sub: "Cancelled after paying · no refund logged", chip: { text: "Check", tone: "amber" as const } })),
   ];
   if (list.length) blocks.push({ k: "list", items: list });
   else blocks.push({ k: "note", text: "No refunds in this window." });
@@ -744,7 +746,7 @@ export function payouts(c: BentoCtx): BentoWidgetData {
     },
   ];
   if (open.length) {
-    reqBlocks.push({ k: "list", items: open.slice(0, 3).map((r) => ({ title: maskTherapist(names.get(r.therapist_id)?.full_name), sub: `Requested ${ageText(r.requested_at, c.nowMs) === "today" ? "today" : `${ageText(r.requested_at, c.nowMs)} ago`}`, right: inr(r.requested_amount_paise ?? 0) })) });
+    reqBlocks.push({ k: "list", items: open.slice(0, 3).map((r) => ({ title: therapist(c, names.get(r.therapist_id)?.full_name), sub: `Requested ${ageText(r.requested_at, c.nowMs) === "today" ? "today" : `${ageText(r.requested_at, c.nowMs)} ago`}`, right: inr(r.requested_amount_paise ?? 0) })) });
   } else {
     reqBlocks.push({ k: "note", text: "No payout requests waiting." });
   }
@@ -752,7 +754,7 @@ export function payouts(c: BentoCtx): BentoWidgetData {
   const batchBlocks: BentoBlock[] = batches.length
     ? [
         { k: "big", value: inr(batches.filter((x) => within(x.created_at, month)).reduce((s, x) => s + x.amount_paise, 0)), label: "paid out in 30 days", size: "md" },
-        { k: "rows", items: batches.slice(0, 5).map((x) => ({ label: `${maskTherapist(names.get(x.therapist_id ?? "")?.full_name)} · ${whenText(x.created_at, c.nowMs)}`, value: inr(x.amount_paise) })) },
+        { k: "rows", items: batches.slice(0, 5).map((x) => ({ label: `${therapist(c, names.get(x.therapist_id ?? "")?.full_name)} · ${whenText(x.created_at, c.nowMs)}`, value: inr(x.amount_paise) })) },
       ]
     : [{ k: "note", text: "No payouts recorded yet." }];
   return { id: "payouts", title, panes: [{ label: "Requests", blocks: reqBlocks }, { label: "Batches", blocks: batchBlocks }], hasNames: true };

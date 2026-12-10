@@ -6,6 +6,7 @@ import {
   STATS_DOOR_COOKIE,
   STATS_DOOR_NOT_SET_UP_TEXT,
   STATS_DOOR_PASS_HOURS,
+  STATS_NAMES_COOKIE,
   normalizeStatsDoorIdentity,
   statsDoorNotSetUp,
   statsDoorPause,
@@ -24,7 +25,8 @@ import { loadRecentWrongTries, loadStatsDoorControls, statsDoorAdminAllowed } fr
 //   503 { code: "not_set_up", error }             the live site, before an admin has set an identity
 //                                                 of their own: the placeholder is refused, nothing counted
 //   503 { code: "unavailable" }                   we couldn't check -- never reported as wrong
-// DELETE -> 200, clears the pass ("Close the door" on the stats page).
+// DELETE -> 200, clears the pass ("Close the door" on the stats page), and
+//           any "names shown" pass with it.
 //
 // Every try is written to stats_door_attempts before it is answered. The
 // pause is counted from that table, so a try that cannot be written is
@@ -105,6 +107,9 @@ export async function POST(request: NextRequest) {
 
 export async function DELETE() {
   const response = NextResponse.json({ ok: true });
-  response.cookies.set(STATS_DOOR_COOKIE, "", { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 0 });
+  const gone = { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax" as const, path: "/", maxAge: 0 };
+  response.cookies.set(STATS_DOOR_COOKIE, "", gone);
+  // Closing the door also hides any names shown behind it.
+  response.cookies.set(STATS_NAMES_COOKIE, "", gone);
   return response;
 }

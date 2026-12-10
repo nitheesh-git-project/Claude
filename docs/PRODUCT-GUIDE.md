@@ -508,7 +508,9 @@ visit) and one country filter (India or outside) apply to every widget, and
 a widget's funnel button overrides them for that widget alone. Home leads
 with money in and orders; "Add widget" pins more to Home in that browser,
 and "Create report" saves the chosen sections as a PDF or as CSVs (one per
-section). People appear as initials only; the header says whether these
+section). People appear as initials; a signed-in admin who can manage
+People can show full names for 15 minutes (`POST /api/admin/stats-names`),
+and every reveal is written to the admin activity log first. The header says whether these
 are Staging or Production figures. Profit & loss matches Admin -> Money ->
 Summary for the same dates. Rules:
 `docs/rules/ops-security.md` "The stats page door".

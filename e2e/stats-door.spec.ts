@@ -194,6 +194,53 @@ test("SD-010 no section of the stats page names anybody", async () => {
   }
 });
 
+test("SD-011 only a signed-in admin can show names, every reveal is logged, and the pass is theirs alone", async () => {
+  const door = passCookie(await tryDoor("123456", testAddress()));
+  const admin = await cookieHeaderFor(QA_EMAILS.admin);
+  const patient = await cookieHeaderFor(QA_EMAILS.patientA);
+  const reveal = (cookie: string) =>
+    fetch(`${BASE}/api/admin/stats-names`, { method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie }, body: JSON.stringify({ from: "feed" }) });
+
+  // A door holder who is not an admin sees initials and no way to show names.
+  const plain = await (await fetch(`${BASE}/stats`, { headers: { Cookie: door } })).text();
+  expect(plain).toContain("stats-board");
+  expect(plain).not.toContain("Show names");
+  expect((await reveal(`${patient}; ${door}`)).status).toBe(403);
+  // An admin still needs the door.
+  expect((await reveal(admin)).status).toBe(403);
+
+  const before = new Date(Date.now() - 5_000).toISOString();
+  const res = await reveal(`${admin}; ${door}`);
+  expect(res.status).toBe(200);
+  const names = /mr_stats_names=([^;]+)/.exec(res.headers.get("set-cookie") ?? "");
+  expect(names, "the reveal sets its pass").not.toBeNull();
+  const namesCookie = `mr_stats_names=${names![1]}`;
+
+  // Logged before it was given.
+  const { data: me } = await db.from("profiles").select("id").eq("email", QA_EMAILS.admin).single();
+  const { data: rows, error } = await db
+    .from("admin_activity_log")
+    .select("details")
+    .eq("action", "stats.names_revealed")
+    .eq("actor_id", me!.id)
+    .gte("created_at", before);
+  expect(error, error?.message).toBeNull();
+  expect(rows ?? []).toContainEqual({ details: { minutes: 15, from: "feed" } });
+
+  const shown = await (await fetch(`${BASE}/stats`, { headers: { Cookie: `${admin}; ${door}; ${namesCookie}` } })).text();
+  expect(shown).toContain("stats-names-on");
+  expect(shown).toContain("Hide names");
+
+  // The same pass in a browser without that admin's sign-in shows nothing.
+  const copied = await (await fetch(`${BASE}/stats`, { headers: { Cookie: `${door}; ${namesCookie}` } })).text();
+  expect(copied).toContain("stats-board");
+  expect(copied).not.toContain("stats-names-on");
+
+  const hidden = await fetch(`${BASE}/api/admin/stats-names`, { method: "DELETE", headers: { Cookie: `${admin}; ${door}; ${namesCookie}` } });
+  expect(hidden.status).toBe(200);
+  expect(hidden.headers.get("set-cookie") ?? "").toMatch(/mr_stats_names=;/);
+});
+
 test("SD-006 only an admin with Settings may change the door", async () => {
   expect((await saveSettings(DEFAULT_BODY)).status).toBe(403);
   expect((await saveSettings(DEFAULT_BODY, await cookieHeaderFor(QA_EMAILS.patientA))).status).toBe(403);

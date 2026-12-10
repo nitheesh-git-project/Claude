@@ -19,6 +19,7 @@ import {
 import {
   ageText,
   apptMatches,
+  type BentoCtx,
   bounds,
   DAY_MS,
   HOUR_MS,
@@ -28,13 +29,14 @@ import {
   istWeekday,
   modeWord,
   ms,
+  person,
   sessionStateWord,
+  therapist,
   whenText,
   within,
-  type BentoCtx,
 } from "./statsBentoCommon";
 import type { BAppt } from "./statsBentoInputs";
-import { bentoRangeNoun, istDayStart, maskName, maskTherapist, modeMatches, type BentoMode } from "./statsBento";
+import { bentoRangeNoun, istDayStart, modeMatches, type BentoMode } from "./statsBento";
 import { formatClinicDateShort, formatClinicTime } from "./formatDateTime";
 
 function lookups(c: BentoCtx) {
@@ -154,7 +156,7 @@ export function notesOverdue(c: BentoCtx): BentoWidgetData {
       k: "list",
       items: rows.map(([id, list]) => {
         const oldest = Math.min(...list.map(doneAt));
-        return { title: maskTherapist(names.get(id)?.full_name), sub: `${plural(list.length, "session")} · oldest ${ageText(new Date(oldest).toISOString(), c.nowMs)}` };
+        return { title: therapist(c, names.get(id)?.full_name), sub: `${plural(list.length, "session")} · oldest ${ageText(new Date(oldest).toISOString(), c.nowMs)}` };
       }),
     });
   } else {
@@ -336,7 +338,7 @@ function modesPane(c: BentoCtx, byRevenue: boolean): BentoBlock[] {
       caption: "Share of each mode's bookings by time of day",
     },
     ...(recent.length
-      ? [{ k: "list" as const, items: recent.map((a) => ({ title: maskName(names.get(a.patient_id)?.full_name), sub: `${modeWord(a.visit_mode)} · ${whenText(a.created_at, c.nowMs)}`, right: inr(a.amount_paid_paise ?? a.list_price_paise ?? 0) })) }]
+      ? [{ k: "list" as const, items: recent.map((a) => ({ title: person(c, names.get(a.patient_id)?.full_name), sub: `${modeWord(a.visit_mode)} · ${whenText(a.created_at, c.nowMs)}`, right: inr(a.amount_paid_paise ?? a.list_price_paise ?? 0) })) }]
       : []),
   ];
 }
@@ -425,8 +427,8 @@ function sessionsPane(c: BentoCtx, keep: (a: BAppt) => boolean): { blocks: Bento
             columns: ["Session", "Patient", "Therapist", "Condition", "Mode", "When (IST)", "Status", "Amount"],
             rows: recent.map((a) => [
               a.session_code ?? "-",
-              maskName(names.get(a.patient_id)?.full_name),
-              a.therapist_id ? maskTherapist(names.get(a.therapist_id)?.full_name) : "—",
+              person(c, names.get(a.patient_id)?.full_name),
+              a.therapist_id ? therapist(c, names.get(a.therapist_id)?.full_name) : "—",
               catOf(a, cats),
               modeWord(a.visit_mode),
               whenText(a.slot_time, c.nowMs),
@@ -507,7 +509,7 @@ export function approvals(c: BentoCtx): BentoWidgetData {
         {
           k: "list",
           items: waiting.slice(0, 3).map((p) => ({
-            title: p.role === "hospital" ? p.organization_name || "A hospital" : maskTherapist(p.full_name),
+            title: p.role === "hospital" ? p.organization_name || "A hospital" : therapist(c, p.full_name),
             sub: [p.role === "hospital" ? "Hospital" : "Therapist", p.specialization, ageText(p.created_at, c.nowMs)].filter(Boolean).join(" · "),
           })),
         },
@@ -558,7 +560,7 @@ function changesPane(c: BentoCtx, all: boolean): BentoBlock[] {
           k: "list",
           items: pending.slice(0, 2).map((r) => {
             const p = names.get(r.user_id);
-            const who = p?.role === "therapist" ? maskTherapist(p.full_name) : maskName(p?.full_name);
+            const who = p?.role === "therapist" ? therapist(c, p.full_name) : person(c, p?.full_name);
             const fields = [...new Set(r.fields.map((f) => FIELD_WORDS[f] ?? f.replace(/_/g, " ")))].slice(0, 2).join(", ");
             return { title: who, sub: `${p?.role === "therapist" ? "Therapist" : p?.role === "hospital" ? "Hospital" : "Patient"} · ${fields || "details"}`, chip: { text: "Pending", tone: "amber" as const } };
           }),
@@ -584,7 +586,7 @@ export function healthReviews(c: BentoCtx): BentoWidgetData {
     ...c.inputs.conditionChanges.filter((r) => r.status === "pending").map((r) => ({ who: r.patient_id, at: r.created_at, what: `${SPECIALTY_WORDS[r.proposed_specialty ?? ""] ?? "Health Profile"} · changed answers` })),
   ].sort((x, y) => (ms(x.at) ?? 0) - (ms(y.at) ?? 0));
   const blocks: BentoBlock[] = items.length
-    ? [{ k: "list", items: items.slice(0, 4).map((i) => ({ title: maskName(names.get(i.who)?.full_name), sub: `${i.what} · ${ageText(i.at, c.nowMs)}` })) }]
+    ? [{ k: "list", items: items.slice(0, 4).map((i) => ({ title: person(c, names.get(i.who)?.full_name), sub: `${i.what} · ${ageText(i.at, c.nowMs)}` })) }]
     : [{ k: "note", text: "No Health Profiles waiting for review." }];
   return { id: "healthReviews", title: "Health Profile reviews", subtitle: items.length ? `${countText(items.length)} waiting · oldest ${ageText(items[0].at, c.nowMs)}` : "None waiting", panes: [{ label: "", blocks }], hasNames: true };
 }
@@ -683,7 +685,7 @@ export function trustedPatients(c: BentoCtx): BentoWidgetData {
     const o = owedBy(x.redeemed_by);
     const when = x.status === "revoked" ? `revoked ${formatClinicDateShort(x.revoked_at)}` : x.status === "redeemed" ? `redeemed ${formatClinicDateShort(x.redeemed_at)}` : `issued ${ageText(x.created_at, c.nowMs) === "today" ? "today" : formatClinicDateShort(x.created_at)}`;
     return {
-      title: maskName(x.patient_name),
+      title: person(c, x.patient_name),
       sub: `${when}${o ? ` · owes ${inr(o)}` : x.status === "redeemed" ? " · nothing owed" : ""}`,
       chip: { text: x.status === "active" ? "Active" : x.status === "redeemed" ? "Redeemed" : "Revoked", tone: (x.status === "active" ? "hi" : x.status === "revoked" ? "rose" : "soft") as "hi" | "rose" | "soft" },
     };

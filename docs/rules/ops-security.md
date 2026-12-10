@@ -351,8 +351,23 @@ client is the only writer and the log is append-only from any session.
     `buildStatsSnapshot` (`src/lib/statsOverview.ts`) over
     `src/lib/statsDataServer.ts`, so it matches Admin -> Money -> Summary
     for the same days to the paisa.
-  - **Names are initials, built on the server.** A person reaches the page
-    only through `maskName` / `maskTherapist` ("A••• R•••", "Dr. K••• S•••"); no
+  - **Names are initials, built on the server, unless an admin shows them --
+    and every reveal is logged first.** A person reaches the page only
+    through `person` / `therapist` (`src/lib/statsBentoCommon.ts`), which
+    mask ("A••• R•••", "Dr. K••• S•••") unless the render was asked for names.
+    It is asked only for a signed-in admin who can manage People
+    (`scopeCanManage(scope, "people")`), and only that admin sees "Show
+    names" and the eye on each widget with names. Showing them is
+    `POST /api/admin/stats-names` (`requireAdminScope("people")`, a valid
+    door pass required): it writes `stats.names_revealed` to
+    `admin_activity_log` (append-only by trigger) and gives the pass only
+    if that write succeeded -- otherwise 503 and names stay hidden. The pass
+    (`mr_stats_names`, httpOnly, 15 minutes) names that admin and is signed
+    with the door's `cookie_key`, so a new door identity ends it, and the
+    page honours it only while the same admin is still signed in: copied to
+    another browser it shows initials. `DELETE` hides names again, and so
+    does closing the door. The Admin activity widget counts the reveals.
+    No
     email, phone, message, note, Meet link (reduced to "has one") or trusted
     code value is read for the page. Partner hospitals show their
     organisation's name and sessions their session code. A profile change
@@ -368,7 +383,7 @@ client is the only writer and the log is append-only from any session.
     and Live re-read once a minute while the tab is visible.
   - The page stands alone (`isStatsRoute`: no Navbar, no Footer) but keeps
     the debug bar, and is `noindex`.
-  Tests: `statsDoor.test.ts`, `statsOverview.test.ts`, `statsBento.test.ts`; `e2e/stats-door.spec.ts`; `/stats` is in the
+  Tests: `statsDoor.test.ts` (the names pass too), `statsOverview.test.ts`, `statsBento.test.ts`; `e2e/stats-door.spec.ts`; `/stats` is in the
   accessibility scan's `PAGES`.
 - **Rate limiting is Postgres, not Redis, and it fails open.** 173 route
   handlers had nothing throttled. `src/lib/rateLimit.ts` holds the named

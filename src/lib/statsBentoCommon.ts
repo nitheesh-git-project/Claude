@@ -11,6 +11,8 @@ import {
   bentoRangeBounds,
   countryMatches,
   istDayStart,
+  maskName,
+  maskTherapist,
   modeMatches,
   type BentoFilters,
 } from "./statsBento";
@@ -25,7 +27,26 @@ export type BentoCtx = {
   /** The filters this widget reads: the page's, or its own override. */
   f: BentoFilters;
   nowMs: number;
+  /**
+   * Full names instead of initials: only while a signed-in admin has shown
+   * them, which is logged (src/app/api/admin/stats-names). Off by default.
+   */
+  names?: boolean;
 };
+
+/** A person as this page shows them: initials, or the full name while names are shown. */
+export function person(c: Pick<BentoCtx, "names">, name: string | null | undefined): string {
+  if (!c.names) return maskName(name);
+  return name?.trim() || "Someone";
+}
+
+/** A therapist as this page shows them, always with the "Dr." the canvas shows. */
+export function therapist(c: Pick<BentoCtx, "names">, name: string | null | undefined): string {
+  if (!c.names) return maskTherapist(name);
+  const full = name?.trim();
+  if (!full) return "A therapist";
+  return /^dr\.?\s/i.test(full) ? full : `Dr. ${full}`;
+}
 
 export function ms(value: string | null | undefined): number | null {
   if (!value) return null;

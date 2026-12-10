@@ -12,7 +12,7 @@ import { formatClinicDateShort, formatClinicTime } from "./formatDateTime";
 import { promoCodeState } from "./promoCodes";
 import { RISK_SEVERITY_LABELS, type RiskSeverity } from "./riskSignals";
 import { isUserActivityAction, USER_ACTIVITY_META } from "./userActivity";
-import { bentoRangeNoun, istDayStart, maskName, maskTherapist } from "./statsBento";
+import { bentoRangeNoun, istDayStart } from "./statsBento";
 import {
   countText,
   pctOf,
@@ -28,6 +28,7 @@ import {
 import {
   ageText,
   apptMatches,
+  type BentoCtx,
   bounds,
   DAY_MS,
   inr,
@@ -37,9 +38,10 @@ import {
   lastDays,
   MINUTE_MS,
   ms,
+  person,
+  therapist,
   whenText,
   within,
-  type BentoCtx,
 } from "./statsBentoCommon";
 import type { BActivity } from "./statsBentoInputs";
 
@@ -281,7 +283,7 @@ export function feed(c: BentoCtx): BentoWidgetData {
           k: "list",
           items: list.map((a) => {
             const meta = USER_ACTIVITY_META[a.action as keyof typeof USER_ACTIVITY_META];
-            const who = a.actor_role === "therapist" ? maskTherapist(a.actor_name) : a.actor_role === "system" ? "The system" : maskName(a.actor_name);
+            const who = a.actor_role === "therapist" ? therapist(c, a.actor_name) : a.actor_role === "system" ? "The system" : person(c, a.actor_name);
             return {
               title: `${who} · ${ROLE_WORD[a.actor_role] ?? "Someone"}`,
               sub: `${formatClinicTime(a.created_at)} · ${meta.verb}${a.condition_name ? ` · ${a.condition_name}` : ""}${a.session_code ? ` · ${a.session_code}` : ""}`,
@@ -289,7 +291,7 @@ export function feed(c: BentoCtx): BentoWidgetData {
             };
           }),
         },
-        { k: "note", text: "Names stay masked on this page: initials only." },
+        { k: "note", text: c.names ? "Names are shown to you for now; each reveal is logged." : "Names show as initials; each reveal is logged." },
       ]
     : [{ k: "note", text: "Nothing has happened yet." }];
   return { id: "feed", title: "Recent activity", panes: [{ label: "", blocks }], hasNames: true };

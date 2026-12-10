@@ -85,12 +85,13 @@ export function buildBentoWidget(
   inputs: BentoInputs,
   filters: BentoFilters,
   overrides: WidgetOverrides,
-  nowMs: number
+  nowMs: number,
+  names = false
 ): BentoWidgetData {
   const own = overrides[id];
   const f: BentoFilters = own ? { ...filters, mode: own.mode, country: own.country } : filters;
   try {
-    return BUILDERS[id]({ inputs, f, nowMs });
+    return BUILDERS[id]({ inputs, f, nowMs, names });
   } catch {
     return unreadableWidget(id, BENTO_WIDGET_TITLES[id]);
   }
@@ -100,10 +101,12 @@ export function buildAllBentoWidgets(
   inputs: BentoInputs,
   filters: BentoFilters,
   overrides: WidgetOverrides,
-  nowMs: number
+  nowMs: number,
+  /** Full names, only while a signed-in admin has shown them (logged). */
+  names = false
 ): Record<BentoWidgetId, BentoWidgetData> {
   const out = {} as Record<BentoWidgetId, BentoWidgetData>;
-  for (const id of BENTO_WIDGET_IDS) out[id] = buildBentoWidget(id, inputs, filters, overrides, nowMs);
+  for (const id of BENTO_WIDGET_IDS) out[id] = buildBentoWidget(id, inputs, filters, overrides, nowMs, names);
   return out;
 }
 

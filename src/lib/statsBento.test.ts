@@ -27,6 +27,7 @@ import { crc32, widgetsCsv, zipFiles, type BentoWidgetData } from "./statsBentoB
 import { buildAllBentoWidgets, bentoBadges } from "./statsBentoWidgets";
 import type { BentoInputs } from "./statsBentoInputs";
 import { parseAdminSettings } from "./adminSettings";
+import { person, therapist } from "./statsBentoCommon";
 
 const DAY = 86_400_000;
 // 10 Dec 2026, 14:46 IST.
@@ -134,6 +135,18 @@ describe("names", () => {
   });
 });
 
+describe("names shown by an admin", () => {
+  it("initials by default; full names only with the flag", () => {
+    expect(person({}, "Asha Rao")).toBe("A••• R•••");
+    expect(person({ names: true }, " Asha Rao ")).toBe("Asha Rao");
+    expect(person({ names: true }, "")).toBe("Someone");
+    expect(therapist({}, "Kiran Sharma")).toBe("Dr. K••• S•••");
+    expect(therapist({ names: true }, "Kiran Sharma")).toBe("Dr. Kiran Sharma");
+    expect(therapist({ names: true }, "Dr. Kiran Sharma")).toBe("Dr. Kiran Sharma");
+    expect(therapist({ names: true }, null)).toBe("A therapist");
+  });
+});
+
 describe("the report", () => {
   const widget: BentoWidgetData = {
     id: "moneyHero",
@@ -216,5 +229,9 @@ describe("building every widget", () => {
     const text = JSON.stringify(widgets);
     for (const part of ["Asha", "Ramanathan", "Kiran", "Venkatesh"]) expect(text).not.toContain(part);
     expect(bentoBadges(widgets, full, NOW).people).toBe("1");
+    // While an admin has shown names, the same rows carry them.
+    const shown = JSON.stringify(buildAllBentoWidgets(full, { range: "all", mode: "all", country: "all" }, {}, NOW, true));
+    expect(shown).toContain("Asha Ramanathan");
+    expect(shown).toContain("Dr. Kiran Venkatesh");
   });
 });

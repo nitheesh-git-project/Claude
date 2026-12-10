@@ -12,7 +12,9 @@ import {
 import {
   newStatsDoorCookieKey,
   newStatsDoorIdentityHash,
+  readStatsNamesPass,
   signStatsDoorPass,
+  signStatsNamesPass,
   statsDoorCallerHash,
   statsDoorIdentityMatches,
   statsDoorPassValid,
@@ -110,6 +112,35 @@ describe("the door pass", () => {
     expect(statsDoorPassValid(undefined, KEY, now)).toBe(false);
     expect(statsDoorPassValid("", KEY, now)).toBe(false);
     expect(statsDoorPassValid("123.abc", KEY, now)).toBe(false);
+  });
+});
+
+describe("the names-shown pass", () => {
+  const now = Date.UTC(2026, 11, 10, 9, 0, 0);
+  const ADMIN = "11111111-2222-4333-8444-555555555555";
+  const OTHER = "99999999-2222-4333-8444-555555555555";
+
+  it("names the admin it was given to, until it lapses", () => {
+    const pass = signStatsNamesPass(ADMIN, now + 15 * 60_000, KEY);
+    expect(readStatsNamesPass(pass, KEY, now)).toEqual({ adminId: ADMIN, expiresAtMs: Math.floor((now + 15 * 60_000) / 1000) * 1000 });
+    expect(readStatsNamesPass(pass, KEY, now + 16 * 60_000)).toBeNull();
+  });
+
+  it("cannot be moved to another admin, re-dated, or kept past a new door identity", () => {
+    const pass = signStatsNamesPass(ADMIN, now + 60_000, KEY);
+    const [, exp, mac] = pass.split(".");
+    expect(readStatsNamesPass(`${OTHER}.${exp}.${mac}`, KEY, now)).toBeNull();
+    expect(readStatsNamesPass(`${ADMIN}.${Number(exp) + 9999}.${mac}`, KEY, now)).toBeNull();
+    expect(readStatsNamesPass(pass, newStatsDoorCookieKey(), now)).toBeNull();
+  });
+
+  it("is not a door pass, and a door pass is not one of these", () => {
+    const names = signStatsNamesPass(ADMIN, now + 60_000, KEY);
+    const door = signStatsDoorPass(now + 60_000, KEY);
+    expect(statsDoorPassValid(names, KEY, now)).toBe(false);
+    expect(readStatsNamesPass(door, KEY, now)).toBeNull();
+    expect(readStatsNamesPass(undefined, KEY, now)).toBeNull();
+    expect(readStatsNamesPass("not-a-pass", KEY, now)).toBeNull();
   });
 });
 

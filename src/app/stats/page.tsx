@@ -3,8 +3,8 @@ import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isDebugNavVisible } from "@/lib/debugNavVisible";
-import { DEFAULT_STATS_DOOR_COPY, STATS_DOOR_COOKIE, statsDoorNotSetUp } from "@/lib/statsDoor";
-import { statsDoorPassValid } from "@/lib/statsDoorSecret";
+import { DEFAULT_STATS_DOOR_COPY, STATS_DOOR_COOKIE, STATS_NAMES_COOKIE, statsDoorNotSetUp } from "@/lib/statsDoor";
+import { readStatsNamesPass, statsDoorPassValid } from "@/lib/statsDoorSecret";
 import { loadStatsDoorControls, statsDoorAdminAllowed } from "@/lib/statsDoorServer";
 import StatsDoor from "./StatsDoor";
 import {
@@ -18,6 +18,8 @@ import {
 import { loadBentoInputs } from "@/lib/statsBentoServer";
 import { bentoBadges, buildAllBentoWidgets, type WidgetOverrides } from "@/lib/statsBentoWidgets";
 import { livePulse } from "@/lib/statsBentoLive";
+import { scopeCanManage } from "@/lib/adminScope";
+import type { AdminContext } from "@/lib/supabase/requireAdmin";
 import BentoBoard from "./BentoBoard";
 import "./stats-door.css";
 import "./stats-bento.css";
@@ -62,7 +64,8 @@ export default async function StatsPage({
     return <StatsDoor copy={controls.copy} notSetUp belowDebugBar={belowDebugBar} />;
   }
 
-  const pass = (await cookies()).get(STATS_DOOR_COOKIE)?.value;
+  const jar = await cookies();
+  const pass = jar.get(STATS_DOOR_COOKIE)?.value;
   if (statsDoorPassValid(pass, controls.cookieKey, nowTimestamp())) {
     const params = await searchParams;
     const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -79,8 +82,15 @@ export default async function StatsPage({
     const nowMs = nowTimestamp();
     // Read only once the pass is good: nobody at the door causes a read of the
     // books. Each source that fails to read greys out its own widgets only.
-    const inputs = await loadBentoInputs(createAdminClient(), nowMs);
-    const widgets = buildAllBentoWidgets(inputs, filters, overrides, nowMs);
+    const [inputs, viewer] = await Promise.all([loadBentoInputs(createAdminClient(), nowMs), signedInAdmin()]);
+    // Names: initials for everyone, full names only for a signed-in admin who
+    // can manage People, while the pass they were given (after the reveal was
+    // logged) is in date and names them. Anyone else holding it sees initials.
+    const canReveal = !!viewer && scopeCanManage(viewer.scope, "people");
+    const namesPass = readStatsNamesPass(jar.get(STATS_NAMES_COOKIE)?.value, controls.cookieKey, nowMs);
+    const names = canReveal && !!namesPass && namesPass.adminId === viewer?.id;
+    const widgets = buildAllBentoWidgets(inputs, filters, overrides, nowMs, names);
+    const viewerName = viewer ? inputs.profiles?.find((p) => p.id === viewer.id)?.full_name ?? viewer.email ?? null : null;
     const pulse = livePulse({ inputs, nowMs });
     return (
       <BentoBoard
@@ -92,10 +102,30 @@ export default async function StatsPage({
         live={pulse ? { now: pulse.now } : null}
         nowMs={nowMs}
         belowDebugBar={belowDebugBar}
+        canReveal={canReveal}
+        namesUntil={names && namesPass ? namesPass.expiresAtMs : null}
+        viewerInitials={viewer ? initialsOf(viewerName) : null}
       />
     );
   }
   return <StatsDoor copy={controls.copy} belowDebugBar={belowDebugBar} />;
+}
+
+/** The signed-in admin looking at the page, if any. Any failure is "nobody": it only ever hides the reveal. */
+async function signedInAdmin(): Promise<AdminContext | null> {
+  try {
+    const { getAdminContext } = await import("@/lib/supabase/requireAdmin");
+    return await getAdminContext();
+  } catch {
+    return null;
+  }
+}
+
+/** "Asha Rao" -> "AR", for the header's avatar. */
+function initialsOf(name: string | null): string {
+  const words = (name ?? "").replace(/^dr\.?\s+/i, "").split(/[\s@.]+/).filter(Boolean);
+  const letters = words.slice(0, 2).map((w) => Array.from(w)[0]?.toUpperCase() ?? "").join("");
+  return letters || "A";
 }
 
 // Read per request, outside render's own body (react-hooks/purity).

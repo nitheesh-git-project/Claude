@@ -25,7 +25,7 @@ import {
   type BentoWidgetId,
 } from "@/lib/statsBento";
 import { widgetsCsv, zipFiles, type BentoWidgetData } from "@/lib/statsBentoBlocks";
-import { formatClinicDateTime } from "@/lib/formatDateTime";
+import { formatClinicDateTime, formatClinicTime } from "@/lib/formatDateTime";
 import { BentoBlocks } from "./BentoBlocks";
 import StatsCloseDoor from "./StatsCloseDoor";
 
@@ -57,6 +57,8 @@ const ICONS: Record<string, string> = {
   plus: "M12 5v14M5 12h14",
   logo: "M4 17c3-1 4.5-4 6-7s3-6 6-6M8 20c2.5 0 4.5-2 6-5s3-5 6-5",
   moon: "M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z",
+  eye: "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12M12 15a3 3 0 100-6 3 3 0 000 6",
+  eyeOff: "M3 3l18 18M10.6 5.1A10.7 10.7 0 0112 5c6.4 0 10 7 10 7a17.4 17.4 0 01-3.2 4.1M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7c1.8 0 3.4-.5 4.8-1.3M9.9 9.9a3 3 0 004.2 4.2",
   sun: "M12 16a4 4 0 100-8 4 4 0 000 8M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4",
 };
 
@@ -84,16 +86,25 @@ export type BentoBoardProps = {
   live: { now: number } | null;
   nowMs: number;
   belowDebugBar: boolean;
+  /** A signed-in admin who can manage People: may show full names (logged). */
+  canReveal: boolean;
+  /** While names are shown, when that ends; null while initials show. */
+  namesUntil: number | null;
+  /** The signed-in admin's initials for the header, or null (door only). */
+  viewerInitials: string | null;
 };
 
-export default function BentoBoard({ widgets, filters, overrides, badges, envName, live, nowMs, belowDebugBar }: BentoBoardProps) {
+export default function BentoBoard({ widgets, filters, overrides, badges, envName, live, nowMs, belowDebugBar, canReveal, namesUntil, viewerInitials }: BentoBoardProps) {
   const router = useRouter();
   const params = useSearchParams();
   const [pending, startTransition] = useTransition();
   const section = parseBentoSection(params.get("s"));
   const [dark, setDark] = useState(false);
   const [pins, setPins] = useState<BentoWidgetId[]>([]);
-  const [panel, setPanel] = useState<"" | "add" | "report">("");
+  const [panel, setPanel] = useState<"" | "add" | "report" | "names">("");
+  const [revealFrom, setRevealFrom] = useState<BentoWidgetId | "page">("page");
+  const [namesBusy, setNamesBusy] = useState(false);
+  const [namesError, setNamesError] = useState("");
   const [filterOpen, setFilterOpen] = useState<BentoWidgetId | "">("");
   const [repSecs, setRepSecs] = useState<Exclude<BentoSection, "overview">[]>(["money", "sessions", "people"]);
   const [repFmt, setRepFmt] = useState<"pdf" | "csv">("pdf");
@@ -119,6 +130,14 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
     }, REFRESH_MS);
     return () => window.clearInterval(tick);
   }, [router, section]);
+
+  // Names shown lapse on their own: read again the moment the pass ends.
+  useEffect(() => {
+    if (!namesUntil) return;
+    const wait = Math.max(1000, namesUntil - Date.now() + 1000);
+    const t = window.setTimeout(() => router.refresh(), Math.min(wait, 2_147_000_000));
+    return () => window.clearTimeout(t);
+  }, [namesUntil, router]);
 
   // "Create report" as a PDF: print only the chosen sections, then put the page back.
   useEffect(() => {
@@ -163,6 +182,50 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
       if (v) p.set(`f_${id}`, v);
       else p.delete(`f_${id}`);
     }, true);
+
+  const askToShowNames = (from: BentoWidgetId | "page") => {
+    setRevealFrom(from);
+    setNamesError("");
+    setPanel("names");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const showNames = async () => {
+    setNamesBusy(true);
+    setNamesError("");
+    try {
+      const res = await fetch("/api/admin/stats-names", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ from: revealFrom }),
+      });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as { error?: string } | null;
+        setNamesError(res.status === 403 ? "You can't show names from this sign-in." : body?.error ?? "We couldn't show names just now. Please try again.");
+        return;
+      }
+      setPanel("");
+      startTransition(() => router.refresh());
+    } catch {
+      setNamesError("We couldn't reach the site. Names stay hidden - please try again.");
+    } finally {
+      setNamesBusy(false);
+    }
+  };
+
+  const hideNames = async () => {
+    setNamesBusy(true);
+    try {
+      await fetch("/api/admin/stats-names", { method: "DELETE" });
+    } catch {
+      // The pass lapses on its own within minutes either way.
+    } finally {
+      setNamesBusy(false);
+      startTransition(() => router.refresh());
+    }
+  };
+
+  const namesOn = namesUntil !== null;
 
   const toggleDark = () => {
     const next = !dark;
@@ -235,6 +298,7 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
         onToggleFilter={() => setFilterOpen(filterOpen === id ? "" : id)}
         onSetFilter={(m, c) => setWidgetFilter(id, m, c)}
         idPrefix={inPrint ? "p-" : ""}
+        eye={canReveal && !inPrint && widgets[id].hasNames ? { on: namesOn, busy: namesBusy, onClick: () => (namesOn ? hideNames() : askToShowNames(id)) } : null}
       />
     );
   };
@@ -275,6 +339,11 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
               <button type="button" className="bx-iconbtn sq" aria-label={dark ? "Switch to light mode" : "Switch to dark mode"} onClick={toggleDark}>
                 <Icon d={dark ? ICONS.sun : ICONS.moon} />
               </button>
+              {viewerInitials ? (
+                <span className="bx-avatar" role="img" aria-label="Signed in as an admin">{viewerInitials}</span>
+              ) : (
+                <span className="bx-avatar" role="img" aria-label="MoveRestore">MR</span>
+              )}
               <StatsCloseDoor />
             </div>
           </header>
@@ -301,6 +370,7 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
                     <span>{envName}</span>
                     <span aria-hidden="true">→</span>
                     <span>{bentoRangeLabel(filters.range)}</span>
+                    {namesOn && <span className="bx-chip amber" data-testid="stats-names-on">{`Names shown until ${formatClinicTime(namesUntil)}`}</span>}
                   </span>
                   <h1 className="bx-title">{title}</h1>
                 </div>
@@ -326,6 +396,18 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
                       </button>
                     ))}
                   </div>
+                  {canReveal && (
+                    <button
+                      type="button"
+                      className="bx-pillbtn"
+                      aria-pressed={namesOn}
+                      disabled={namesBusy}
+                      onClick={() => (namesOn ? hideNames() : askToShowNames("page"))}
+                    >
+                      <Icon d={namesOn ? ICONS.eyeOff : ICONS.eye} size={16} />
+                      {namesOn ? "Hide names" : "Show names"}
+                    </button>
+                  )}
                   <button type="button" className="bx-pillbtn" aria-expanded={panel === "add"} onClick={() => setPanel(panel === "add" ? "" : "add")}>
                     <Icon d={ICONS.plus} size={16} />
                     Add widget
@@ -335,6 +417,22 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
                   </button>
                 </div>
               </div>
+
+              {panel === "names" && canReveal && !namesOn && (
+                <section className="bx-panel bx-noprint" aria-labelledby="bx-names-title">
+                  <h2 id="bx-names-title">Show full names?</h2>
+                  <p>{`Full names replace initials for you, in this browser, for the next 15 minutes. Your name and the time go in the admin activity log.`}</p>
+                  <div className="bx-row">
+                    <button type="button" className="bx-pillbtn dark" onClick={showNames} disabled={namesBusy}>
+                      {namesBusy ? "Showing…" : "Show names"}
+                    </button>
+                    <button type="button" className="bx-pillbtn" onClick={() => setPanel("")} disabled={namesBusy}>
+                      Cancel
+                    </button>
+                  </div>
+                  {namesError && <p role="alert">{namesError}</p>}
+                </section>
+              )}
 
               {panel === "add" && (
                 <section className="bx-panel bx-noprint" aria-labelledby="bx-add-title">
@@ -428,6 +526,7 @@ function BentoCard({
   onToggleFilter,
   onSetFilter,
   idPrefix,
+  eye,
 }: {
   data: BentoWidgetData;
   span: number;
@@ -440,6 +539,7 @@ function BentoCard({
   onToggleFilter: () => void;
   onSetFilter: (m: BentoMode, c: BentoCountry) => void;
   idPrefix: string;
+  eye: { on: boolean; busy: boolean; onClick: () => void } | null;
 }) {
   const [pane, setPane] = useState(0);
   const current = data.panes[Math.min(pane, data.panes.length - 1)];
@@ -456,6 +556,11 @@ function BentoCard({
           {subtitle && <span className="bx-sub">{subtitle}</span>}
         </div>
         <span className="bx-cardbtns">
+          {eye && (
+            <button type="button" className={`bx-iconbtn${eye.on ? " on" : ""}`} aria-pressed={eye.on} disabled={eye.busy} aria-label={eye.on ? "Hide names" : `Show names in ${data.title}`} onClick={eye.onClick}>
+              <Icon d={eye.on ? ICONS.eyeOff : ICONS.eye} size={17} />
+            </button>
+          )}
           {data.filterable && (
             <button type="button" className={`bx-iconbtn${override ? " on" : ""}`} aria-expanded={filterOpen} aria-label={`Filter ${data.title}`} onClick={onToggleFilter}>
               <Icon d={ICONS.filter} size={17} />
