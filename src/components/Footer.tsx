@@ -5,7 +5,7 @@ import CountryPicker from "@/components/pricing/CountryPicker";
 import { usePricing } from "@/components/pricing/PricingProvider";
 import Link from "next/link";
 import { useRoutePathname } from "@/lib/useRoutePathname";
-import { isDashboardShellRoute, isDeveloperRoute } from "@/lib/dashboardShellRoutes";
+import { isDashboardShellRoute, isDeveloperRoute, isStatsRoute } from "@/lib/dashboardShellRoutes";
 import { BOOK_CONNECTOR, visibleMarketingPages } from "@/lib/marketingNav";
 import { LEGAL_PAGES } from "@/lib/legal/legalDocs";
 import { digitsOnly, hasRealEmail, hasRealPhone } from "@/lib/contactLinks";
@@ -78,6 +78,10 @@ export default function Footer({
   }
   // The developer pages stand alone -- see isDeveloperRoute.
   if (isDeveloperRoute(pathname)) {
+    return null;
+  }
+  // The stats page stands alone too -- see isStatsRoute.
+  if (isStatsRoute(pathname)) {
     return null;
   }
 

@@ -201,6 +201,7 @@ import ProfileWidgetSettings from "@/components/admin/ProfileWidgetSettings";
 import EmailSettings from "@/components/admin/EmailSettings";
 import WhatsAppSettings from "@/components/admin/WhatsAppSettings";
 import PhoneLoginSettings from "@/components/admin/PhoneLoginSettings";
+import StatsDoorSettings from "@/components/admin/StatsDoorSettings";
 import AnnouncementSettings from "@/components/admin/AnnouncementSettings";
 import ImpersonationLogSettings from "@/components/admin/ImpersonationLogSettings";
 import RefundsSettings from "@/components/admin/RefundsSettings";
@@ -4606,6 +4607,8 @@ export default async function AdminDashboardPage({
       />
       {/* Self-fetching; its route is requireAdminScope("settings"). */}
       <PhoneLoginSettings />
+      {/* Self-fetching; its route is requireAdminScope("settings"). */}
+      <StatsDoorSettings />
     </>
   );
 

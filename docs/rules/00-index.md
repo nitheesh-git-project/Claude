@@ -386,10 +386,11 @@ rg -i "<the thing you are seeing>" docs/rules/
 
 ## Roles, security and operations
 
-`docs/rules/ops-security.md` -- 33 rules
+`docs/rules/ops-security.md` -- 34 rules
 
 - Two ways to a new password, and each asks for exactly what proves who you are
 - Phone sign-in is for patients, therapists and hospitals; an admin is never sent a code and a code-started session never opens the back office
+- The stats page door checks a hashed identity on the server, counts every try, and says "we couldn't check" rather than "wrong"
 - Rate limiting is Postgres, not Redis, and it fails open
 - The guided video assessment has three limits of its own
 - Publishing home exercises has its own limit

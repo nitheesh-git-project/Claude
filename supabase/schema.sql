@@ -22474,3 +22474,105 @@ alter table site_settings add column if not exists first_session_promo_stacking 
 alter table site_settings drop constraint if exists site_settings_first_session_promo_stacking_check;
 alter table site_settings add constraint site_settings_first_session_promo_stacking_check
   check (first_session_promo_stacking in ('largest', 'combine'));
+
+-- ---------------------------------------------------------------------------
+-- The stats page door (/stats; docs/rules/admin.md "The stats page door").
+--
+-- stats_door_controls is ONE row: the identity a person types to open the
+-- stats page, the words on the door, and how many wrong tries buy a pause.
+-- It is read on its own, never through SITE_SETTINGS_SELECT, because
+-- site_settings is readable by anybody and this row holds a secret.
+--
+-- identity_hash / identity_salt are an scrypt hash written by the server
+-- (src/lib/statsDoor.ts). Both null means "never changed": the door then
+-- accepts the default identity in code, 123456, and the admin screen says so
+-- until somebody sets their own. cookie_key signs the door pass the browser
+-- keeps after a right identity; the server replaces it every time the
+-- identity changes, so changing the identity also closes every door already
+-- opened with the old one.
+--
+-- Admins read it through RLS (the admin screen still reads it with the
+-- service role and never sends the hash or the key to a browser); only the
+-- service role writes it.
+-- ---------------------------------------------------------------------------
+create table if not exists stats_door_controls (
+  id smallint primary key default 1 check (id = 1),
+  identity_hash text,
+  identity_salt text,
+  cookie_key text not null default (replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '')),
+  heading text not null default 'Type in your identity',
+  helper text not null default 'Only the MoveRestore team has one.',
+  button_label text not null default 'Enter',
+  wrong_text text not null default 'No such identity.',
+  ok_text text not null default 'Welcome in.',
+  max_tries integer not null default 5,
+  pause_minutes integer not null default 10,
+  require_admin boolean not null default false,
+  updated_by uuid references profiles(id) on delete set null,
+  updated_at timestamptz not null default now(),
+  constraint stats_door_controls_identity_shape check ((identity_hash is null) = (identity_salt is null)),
+  constraint stats_door_controls_key_check check (char_length(cookie_key) >= 32),
+  constraint stats_door_controls_text_check check (
+    char_length(heading) between 1 and 80
+    and char_length(helper) between 0 and 160
+    and char_length(button_label) between 1 and 24
+    and char_length(wrong_text) between 1 and 120
+    and char_length(ok_text) between 1 and 120
+  ),
+  constraint stats_door_controls_tries_check check (max_tries between 1 and 20),
+  constraint stats_door_controls_pause_check check (pause_minutes between 1 and 1440)
+);
+
+insert into stats_door_controls (id) values (1) on conflict (id) do nothing;
+
+alter table stats_door_controls enable row level security;
+
+drop policy if exists "stats_door_controls_select_admin" on stats_door_controls;
+create policy "stats_door_controls_select_admin" on stats_door_controls
+  for select using (is_admin());
+
+revoke insert, update, delete on stats_door_controls from anon, authenticated;
+
+-- stats_door_attempts: every identity typed at the door, right or wrong.
+-- The door's pause is counted from it (wrong tries from one address inside
+-- the pause window), so a try that could not be written is refused rather
+-- than let through uncounted. caller_hash is a SHA-256 of the caller's
+-- address, never the address itself. Append-only by trigger, not by RLS:
+-- every write here comes from the service role, which RLS does not bind.
+create table if not exists stats_door_attempts (
+  id bigint generated always as identity primary key,
+  caller_hash text not null,
+  ok boolean not null,
+  created_at timestamptz not null default now(),
+  constraint stats_door_attempts_caller_check check (char_length(caller_hash) between 16 and 128)
+);
+
+create index if not exists stats_door_attempts_caller_idx
+  on stats_door_attempts (caller_hash, created_at desc);
+
+alter table stats_door_attempts enable row level security;
+
+drop policy if exists "stats_door_attempts_select_admin" on stats_door_attempts;
+create policy "stats_door_attempts_select_admin" on stats_door_attempts
+  for select using (is_admin());
+
+revoke insert, update, delete on stats_door_attempts from anon, authenticated;
+
+create or replace function public.stats_door_attempts_is_append_only()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  raise exception 'stats_door_attempts is append-only: a try at the stats door is a record of what happened';
+end;
+$$;
+
+revoke all on function public.stats_door_attempts_is_append_only() from public;
+revoke all on function public.stats_door_attempts_is_append_only() from anon;
+revoke all on function public.stats_door_attempts_is_append_only() from authenticated;
+
+drop trigger if exists trg_stats_door_attempts_append_only on stats_door_attempts;
+create trigger trg_stats_door_attempts_append_only
+  before update or delete on stats_door_attempts
+  for each row execute function public.stats_door_attempts_is_append_only();

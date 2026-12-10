@@ -44,7 +44,8 @@ export function isNavHiddenRoute(pathname: string | null): boolean {
     pathname !== null &&
     (isDashboardShellRoute(pathname) ||
       NAV_HIDDEN_EXTRA.has(pathname) ||
-      isDeveloperRoute(pathname))
+      isDeveloperRoute(pathname) ||
+      isStatsRoute(pathname))
   );
 }
 
@@ -57,6 +58,16 @@ const DEVELOPER_ROUTE = /^\/developer(\/|$)/;
 
 export function isDeveloperRoute(pathname: string | null): boolean {
   return pathname !== null && DEVELOPER_ROUTE.test(pathname);
+}
+
+// The stats page and its door (/stats). It stands alone like the developer
+// pages: no Navbar and no Footer, because a person here came to type an
+// identity, not to browse the clinic's site. Unlike the developer pages it
+// keeps the debug bar, which is drawn on every page it has always been.
+const STATS_ROUTE = /^\/stats(\/|$)/;
+
+export function isStatsRoute(pathname: string | null): boolean {
+  return pathname !== null && STATS_ROUTE.test(pathname);
 }
 
 // Routes where the nav keeps its links but drops its auth call-to-action

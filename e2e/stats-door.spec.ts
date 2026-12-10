@@ -1,0 +1,202 @@
+// The stats page door (/stats; src/lib/statsDoor.ts, docs/rules/admin.md
+// "The stats page door").
+//
+// Every try is written to stats_door_attempts, which is append-only, and the
+// door's pause is counted per caller address from it. So each case that
+// types at the door sends its own made-up address (x-real-ip, from the
+// TEST-NET-3 range, never routed), and a run never pauses the door for the
+// next one. The door's row is saved first and put back at the end, the
+// identity included.
+import { test, expect, type Page } from "@playwright/test";
+import { BASE, QA_EMAILS, adminClient, cookieHeaderFor, waitForSplashToClear } from "./helpers";
+
+test.describe.configure({ mode: "serial" });
+
+const db = adminClient();
+const SEEN = { timeout: 60_000 };
+const FIELDS =
+  "identity_hash, identity_salt, cookie_key, heading, helper, button_label, wrong_text, ok_text, max_tries, pause_minutes, require_admin";
+
+let saved: Record<string, unknown> | null = null;
+
+function testAddress(): string {
+  return `203.0.113.${Math.floor(Math.random() * 250) + 2}-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+}
+
+async function tryDoor(identity: string, address: string, cookie?: string) {
+  return fetch(`${BASE}/api/stats-door`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-real-ip": address, ...(cookie ? { Cookie: cookie } : {}) },
+    body: JSON.stringify({ identity }),
+  });
+}
+
+function passCookie(res: Response): string {
+  const set = res.headers.get("set-cookie") ?? "";
+  const match = /mr_stats_door=([^;]+)/.exec(set);
+  expect(match, "the door sets its pass").not.toBeNull();
+  return `mr_stats_door=${match![1]}`;
+}
+
+async function saveSettings(body: Record<string, unknown>, cookie?: string) {
+  return fetch(`${BASE}/api/admin/stats-door`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...(cookie ? { Cookie: cookie } : {}) },
+    body: JSON.stringify(body),
+  });
+}
+
+const DEFAULT_BODY = {
+  heading: "Type in your identity",
+  helper: "Only the MoveRestore team has one.",
+  buttonLabel: "Enter",
+  wrongText: "No such identity.",
+  okText: "Welcome in.",
+  maxTries: 5,
+  pauseMinutes: 10,
+  requireAdmin: false,
+};
+
+async function openDoor(page: Page) {
+  await page.setExtraHTTPHeaders({ "x-real-ip": testAddress() });
+  await page.goto(`${BASE}/stats`);
+  await waitForSplashToClear(page);
+}
+
+test.beforeAll(async () => {
+  const { data, error } = await db.from("stats_door_controls").select(FIELDS).eq("id", 1).single();
+  expect(error, error?.message).toBeNull();
+  saved = data;
+  // Every case starts from the placeholder identity and the original words.
+  const { error: resetError } = await db
+    .from("stats_door_controls")
+    .update({
+      identity_hash: null,
+      identity_salt: null,
+      heading: DEFAULT_BODY.heading,
+      helper: DEFAULT_BODY.helper,
+      button_label: DEFAULT_BODY.buttonLabel,
+      wrong_text: DEFAULT_BODY.wrongText,
+      ok_text: DEFAULT_BODY.okText,
+      max_tries: 5,
+      pause_minutes: 10,
+      require_admin: false,
+    })
+    .eq("id", 1);
+  expect(resetError, resetError?.message).toBeNull();
+});
+
+test.afterAll(async () => {
+  if (saved) await db.from("stats_door_controls").update(saved).eq("id", 1);
+});
+
+test("SD-001 the door stands alone, asks one question and is not indexed", async ({ page }) => {
+  await openDoor(page);
+  await expect(page.getByRole("heading", { level: 1, name: "Type in your identity" })).toBeVisible(SEEN);
+  await expect(page.getByLabel("Your identity", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Enter" })).toBeVisible();
+  // No site nav and no footer: the page is the door.
+  await expect(page.locator("footer")).toHaveCount(0);
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+});
+
+test("SD-002 a wrong identity says the door's words and counts down", async ({ page }) => {
+  await openDoor(page);
+  await page.getByLabel("Your identity", { exact: true }).fill("not-it");
+  await page.getByRole("button", { name: "Enter" }).click();
+  const status = page.getByRole("status").filter({ hasText: "No such identity." });
+  await expect(status).toBeVisible(SEEN);
+  await expect(status).toContainText("4 tries left");
+});
+
+test("SD-003 nothing typed is asked for, and nothing is counted", async ({ page }) => {
+  await openDoor(page);
+  await page.getByRole("button", { name: "Enter" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Type your identity first." })).toBeVisible(SEEN);
+});
+
+test("SD-004 the fifth wrong try pauses that address, and only that one", async () => {
+  const address = testAddress();
+  for (let i = 1; i <= 4; i++) {
+    const res = await tryDoor(`wrong-${i}`, address);
+    expect(res.status).toBe(403);
+    expect((await res.json()).triesLeft).toBe(5 - i);
+  }
+  const fifth = await tryDoor("wrong-5", address);
+  expect(fifth.status).toBe(429);
+  expect(Number(fifth.headers.get("retry-after"))).toBeGreaterThan(0);
+  // Paused means paused: even the right identity waits.
+  expect((await tryDoor("123456", address)).status).toBe(429);
+  // Another address is untouched.
+  expect((await tryDoor("123456", testAddress())).status).toBe(200);
+});
+
+test("SD-005 the right identity opens the stats page; closing the door drops the pass", async ({ page, context }) => {
+  await openDoor(page);
+  await page.getByLabel("Your identity", { exact: true }).fill("123456");
+  await page.getByRole("button", { name: "Enter" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Welcome in." })).toBeVisible(SEEN);
+  await expect(page.getByTestId("stats-coming-soon")).toBeVisible(SEEN);
+  const cookies = await context.cookies();
+  const pass = cookies.find((c) => c.name === "mr_stats_door");
+  expect(pass?.httpOnly).toBe(true);
+
+  await page.getByRole("button", { name: "Close the door" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Type in your identity" })).toBeVisible(SEEN);
+});
+
+test("SD-006 only an admin with Settings may change the door", async () => {
+  expect((await saveSettings(DEFAULT_BODY)).status).toBe(403);
+  expect((await saveSettings(DEFAULT_BODY, await cookieHeaderFor(QA_EMAILS.patientA))).status).toBe(403);
+  const admin = await cookieHeaderFor(QA_EMAILS.admin);
+  const short = await saveSettings({ ...DEFAULT_BODY, newIdentity: "12345" }, admin);
+  expect(short.status).toBe(400);
+  const placeholder = await saveSettings({ ...DEFAULT_BODY, newIdentity: "123456" }, admin);
+  expect(placeholder.status).toBe(400);
+});
+
+test("SD-007 a new identity works at once, retires 123456 and every pass it gave", async ({ page }) => {
+  const admin = await cookieHeaderFor(QA_EMAILS.admin);
+  const opened = await tryDoor("123456", testAddress());
+  expect(opened.status).toBe(200);
+  const oldPass = passCookie(opened);
+
+  const words = { ...DEFAULT_BODY, heading: "Who goes there?", wrongText: "Not on the list." };
+  const res = await saveSettings({ ...words, newIdentity: "e2e-door-identity" }, admin);
+  expect(res.status, await res.clone().text()).toBe(200);
+  expect((await res.json()).identityChanged).toBe(true);
+
+  // The stored row holds a hash, never what was typed.
+  const { data } = await db.from("stats_door_controls").select("identity_hash").eq("id", 1).single();
+  expect(data?.identity_hash).toBeTruthy();
+  expect(String(data?.identity_hash)).not.toContain("e2e-door-identity");
+
+  const address = testAddress();
+  const old = await tryDoor("123456", address);
+  expect(old.status).toBe(403);
+  expect((await old.json()).error).toBe("Not on the list.");
+  expect((await tryDoor("e2e-door-identity", address)).status).toBe(200);
+
+  // The pass the old identity gave no longer opens the page.
+  const html = await (await fetch(`${BASE}/stats`, { headers: { Cookie: oldPass } })).text();
+  expect(html).not.toContain("stats-coming-soon");
+  expect(html).toContain("Who goes there?");
+
+  await openDoor(page);
+  await expect(page.getByRole("heading", { level: 1, name: "Who goes there?" })).toBeVisible(SEEN);
+});
+
+test("SD-008 asking for an admin sign-in hides the door from everyone else", async () => {
+  const { error } = await db.from("stats_door_controls").update({ require_admin: true }).eq("id", 1);
+  expect(error, error?.message).toBeNull();
+  try {
+    expect((await fetch(`${BASE}/stats`)).status).toBe(404);
+    expect((await tryDoor("e2e-door-identity", testAddress())).status).toBe(404);
+    const patient = await cookieHeaderFor(QA_EMAILS.patientA);
+    expect((await fetch(`${BASE}/stats`, { headers: { Cookie: patient } })).status).toBe(404);
+    const admin = await cookieHeaderFor(QA_EMAILS.admin);
+    expect((await fetch(`${BASE}/stats`, { headers: { Cookie: admin } })).status).toBe(200);
+  } finally {
+    await db.from("stats_door_controls").update({ require_admin: false }).eq("id", 1);
+  }
+});

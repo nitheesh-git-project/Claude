@@ -494,6 +494,15 @@ admin action.
 `/mission`, `/hospitals`, `/faq`, `/get-started`, `/book`, `/home-visit`,
 `/book-home-visit`.
 
+**Stats door:** `/stats` (not linked anywhere, `noindex`) asks "Type in your
+identity". The right one (`123456` until an admin sets their own under
+Settings -> Sign-in & security -> Stats page door) lets that browser in for
+12 hours; a wrong one shows the door's own words and counts towards a pause.
+`POST /api/stats-door` checks it, `DELETE` closes the door again,
+`POST /api/admin/stats-door` saves the settings. Behind the door is a
+"coming soon" page until the stats page itself is built. Rules:
+`docs/rules/ops-security.md` "The stats page door".
+
 **Legal (public):** `/privacy`, `/terms`, `/refunds`, `/cookies`,
 `/medical-disclaimer`, `/grievances` - linked from the footer's Legal row on
 every public page. Content in `src/lib/legal/legalDocs.ts`; the owner-only
