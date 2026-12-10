@@ -91,7 +91,7 @@ env:
 
 jobs:
   context-budget:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
@@ -102,7 +102,7 @@ jobs:
         run: node scripts/ci/check-context-budget.mjs
 
   coverage-manifest:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
@@ -118,7 +118,7 @@ jobs:
   # workflow cannot be `needs`ed. Nothing waits on it but the verdict: the
   # runners start beside it.
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -156,7 +156,7 @@ jobs:
   # split runner that owns SQL checks, too many jobs), so a bad edit stops
   # here rather than on eighteen machines.
   plan:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
@@ -172,7 +172,7 @@ jobs:
   runner:
     name: runner (${{ matrix.label }})
     needs: [plan]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -333,7 +333,7 @@ jobs:
   quality-gate:
     needs: [context-budget, coverage-manifest, verify, plan, runner]
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4

@@ -479,6 +479,16 @@ bump keeps them working. A new dependency whose binary comes from an install
 script needs adding there (`npm install-scripts ls` lists what is waiting);
 without it `npm ci` succeeds and the package fails later.
 
+## Runner image
+
+Every workflow runs on **`ubuntu-24.04`**, never `ubuntu-latest`. GitHub
+moves `ubuntu-latest` to a new release gradually, so for weeks a run gets
+either image at random -- and on `ubuntu-26.04` Playwright's
+`install --with-deps` fails before any test starts (`Unable to locate
+package fonts-unifont` and three other font packages), turning one runner
+red for no reason in the diff. Move to a newer image on purpose: change
+every `runs-on` together, once the browser install works there.
+
 ## Changing the gate
 
 - **A new spec** must be added to `e2e/coverage-manifest.json` (`specs` and
