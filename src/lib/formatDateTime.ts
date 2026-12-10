@@ -98,6 +98,16 @@ export function formatClinicDateLong(value: string | number | Date | null | unde
   return `${parts.weekday}, ${parts.day} ${parts.month} ${parts.year}`;
 }
 
+/** "Thursday, 10 December": today written out without the year, under a
+ *  clock (the stats page door). */
+export function formatClinicWeekdayDate(value: string | number | Date | null | undefined) {
+  if (value === null || value === undefined || value === "") return "-";
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return "-";
+  const parts = Object.fromEntries(DATE_LONG.formatToParts(date).map((part) => [part.type, part.value]));
+  return `${parts.weekday}, ${parts.day} ${parts.month}`;
+}
+
 export function formatClinicDateTime(value: string | number | Date | null | undefined) {
   return safe(value, DATE_TIME);
 }

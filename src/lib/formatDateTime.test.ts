@@ -7,6 +7,7 @@ import {
   formatClinicDateTime,
   formatClinicDateTimeWithZone,
   formatClinicTime,
+  formatClinicWeekdayDate,
 } from "@/lib/formatDateTime";
 
 // 6 PM IST is 12:30 UTC. Any formatter without an explicit zone renders this
@@ -144,5 +145,16 @@ describe("clinicDayParts", () => {
   });
   it("is dashes for a missing date", () => {
     expect(clinicDayParts(null)).toEqual({ weekday: "-", day: "-", month: "-" });
+  });
+});
+
+describe("formatClinicWeekdayDate", () => {
+  it("writes the clinic's day out, without the year", () => {
+    // 23:00 UTC on 9 Dec is already Thursday 10 Dec in India.
+    expect(formatClinicWeekdayDate("2026-12-09T23:00:00Z")).toBe("Thursday, 10 December");
+  });
+  it("is a dash for a missing or unreadable date", () => {
+    expect(formatClinicWeekdayDate(null)).toBe("-");
+    expect(formatClinicWeekdayDate("not a date")).toBe("-");
   });
 });

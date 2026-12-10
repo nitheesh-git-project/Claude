@@ -2,20 +2,45 @@
 
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
-import PasswordInput from "@/components/auth/PasswordInput";
-import { formatClinicTime } from "@/lib/formatDateTime";
-import { STATS_DOOR_NOT_SET_UP_TEXT, STATS_DOOR_PASS_HOURS, formatStatsDoorWait, type StatsDoorCopy } from "@/lib/statsDoor";
+import { formatClinicTime, formatClinicWeekdayDate } from "@/lib/formatDateTime";
+import { STATS_DOOR_NOT_SET_UP_TEXT, formatStatsDoorWait, type StatsDoorCopy } from "@/lib/statsDoor";
 
-// The stats page door: design 1, "Editorial" (the canvas's Login page). One
-// big question, one field, one button. Every state says itself in the line
-// under the field, which is a live region, so a screen reader hears what a
-// sighted person sees: empty, checking, wrong with the tries left, paused
-// with a countdown, welcome, opening.
+// The stats page door: design 1, "Editorial" (the canvas's Login page),
+// built to the canvas. One big question, one roomy field, one dark button,
+// the clinic's clock large and faint in the corner on a wide screen. Every
+// state says itself in the lines under the field, which are one live
+// region, so a screen reader hears what a sighted person sees: empty,
+// checking, wrong with the tries left, paused with a countdown, welcome,
+// opening.
 
 type Stage = "idle" | "empty" | "checking" | "wrong" | "paused" | "ok" | "opening" | "unavailable";
 
 const FIELD_ID = "stats-door-identity";
 const OPEN_AFTER_MS = 1400;
+// Shared with the stats board, so the door and the page behind it agree.
+const THEME_KEY = "mr-stats-theme";
+
+const ICON = {
+  logo: "M4 17c3-1 4.5-4 6-7s3-6 6-6M8 20c2.5 0 4.5-2 6-5s3-5 6-5",
+  moon: "M20 14.5A8 8 0 119.5 4a6.5 6.5 0 0010.5 10.5",
+  sun: "M12 16a4 4 0 100-8 4 4 0 000 8M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4",
+  arrow: "M5 12h14M13 6l6 6-6 6",
+  check: "M5 12.5l4.5 4.5L19 7.5",
+  cross: "M6 6l12 12M18 6L6 18",
+  warn: "M12 4l9 16H3zM12 10v4M12 17.5v.5",
+  lock: "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 017 0v3",
+  eye: "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12M12 15a3 3 0 100-6 3 3 0 000 6",
+  eyeOff:
+    "M3 3l18 18M10.6 6.1A9.8 9.8 0 0112 6c6.4 0 10 6 10 6a17 17 0 01-3.2 3.9M6.6 7.6A17 17 0 002 12s3.6 6 10 6a9.6 9.6 0 004.3-1M9.9 10a3 3 0 004.1 4.1",
+};
+
+function Svg({ d, size, width = 1.9, draw = false }: { d: string; size: number; width?: number; draw?: boolean }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={d} className={draw ? "sd-draw" : undefined} />
+    </svg>
+  );
+}
 
 export default function StatsDoor({
   copy,
@@ -41,12 +66,22 @@ export default function StatsDoor({
   const [nowMs, setNowMs] = useState<number | null>(null);
   const [capsLock, setCapsLock] = useState(false);
   const [shakeKey, setShakeKey] = useState(0);
+  const [focused, setFocused] = useState(false);
+  const [show, setShow] = useState(false);
+  const [dark, setDark] = useState(false);
   const openTimer = useRef<number | null>(null);
 
-  // The clock and the pause countdown. Started after mount so the server's
-  // render and the browser's first render agree.
+  // The clock, the pause countdown and the saved theme. Started after mount
+  // so the server's render and the browser's first render agree.
   useEffect(() => {
-    const first = window.setTimeout(() => setNowMs(Date.now()), 0);
+    const first = window.setTimeout(() => {
+      setNowMs(Date.now());
+      try {
+        setDark(window.localStorage.getItem(THEME_KEY) === "dark");
+      } catch {
+        // Storage refused (private mode): the door stays light.
+      }
+    }, 0);
     const tick = window.setInterval(() => setNowMs(Date.now()), 1000);
     return () => {
       window.clearTimeout(first);
@@ -55,14 +90,26 @@ export default function StatsDoor({
     };
   }, []);
 
+  function toggleDark() {
+    const next = !dark;
+    setDark(next);
+    try {
+      window.localStorage.setItem(THEME_KEY, next ? "dark" : "light");
+    } catch {
+      // Not saved; this visit still switches.
+    }
+  }
+
   const pauseLeftSeconds = pausedUntil && nowMs ? Math.max(0, Math.ceil((pausedUntil - nowMs) / 1000)) : 0;
   // A pause ends on its own: once the countdown reaches zero the door reads
   // as idle again, without waiting for anybody to type.
   const pauseOver = stage === "paused" && pauseLeftSeconds === 0;
-  const shownStage: Stage = pauseOver ? "idle" : stage;
+  const shown: Stage = pauseOver ? "idle" : stage;
 
-  const busy = stage === "checking" || stage === "ok" || stage === "opening";
-  const paused = stage === "paused" && !pauseOver;
+  const checking = shown === "checking";
+  const ok = shown === "ok" || shown === "opening";
+  const paused = shown === "paused";
+  const disabled = checking || ok || paused;
 
   function focusField() {
     document.getElementById(FIELD_ID)?.focus();
@@ -70,7 +117,7 @@ export default function StatsDoor({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || paused) return;
+    if (disabled) return;
     if (!identity.trim()) {
       setStage("empty");
       setMessage("Type your identity first.");
@@ -79,7 +126,7 @@ export default function StatsDoor({
       return;
     }
     setStage("checking");
-    setMessage("Checking…");
+    setMessage("");
     let response: Response;
     let body: Record<string, unknown> = {};
     try {
@@ -98,10 +145,9 @@ export default function StatsDoor({
     if (response.ok && body.ok === true) {
       setStage("ok");
       setMessage(typeof body.okText === "string" ? body.okText : copy.okText);
-      setIdentity("");
       openTimer.current = window.setTimeout(() => {
         setStage("opening");
-        setMessage("Opening your stats…");
+        setIdentity("");
         router.refresh();
       }, OPEN_AFTER_MS);
       return;
@@ -113,7 +159,6 @@ export default function StatsDoor({
       setStage("paused");
       setPausedUntil(Date.now() + wait * 1000);
       setMessage("Too many tries.");
-      setIdentity("");
       setShakeKey((k) => k + 1);
       return;
     }
@@ -121,7 +166,6 @@ export default function StatsDoor({
       setStage("wrong");
       setMessage(error ?? copy.wrongText);
       setTriesLeft(typeof body.triesLeft === "number" ? body.triesLeft : null);
-      setIdentity("");
       setShakeKey((k) => k + 1);
       focusField();
       return;
@@ -129,6 +173,7 @@ export default function StatsDoor({
     if (response.status === 400 && body.code === "empty") {
       setStage("empty");
       setMessage(error ?? "Type your identity first.");
+      setShakeKey((k) => k + 1);
       focusField();
       return;
     }
@@ -149,129 +194,167 @@ export default function StatsDoor({
     setCapsLock(event.getModifierState?.("CapsLock") ?? false);
   }
 
-  const bad = shownStage === "wrong" || shownStage === "paused" || shownStage === "empty";
-  const fieldRing = bad
-    ? "border-rose-400 ring-4 ring-rose-100"
-    : shownStage === "ok" || shownStage === "opening"
-      ? "border-emerald-500 ring-4 ring-emerald-100"
-      : "border-slate-200 focus:border-teal-600 focus:ring-4 focus:ring-teal-100";
-  const statusTone =
-    shownStage === "ok" || shownStage === "opening"
-      ? "text-emerald-700"
-      : shownStage === "empty"
-        ? "text-amber-700"
-        : bad
-          ? "text-rose-700"
-          : "text-slate-600";
+  // One tone for the field's edge, its ring and the status line.
+  const tone =
+    shown === "empty" ? "warn" : shown === "wrong" || paused || shown === "unavailable" ? "err" : ok ? "ok" : focused ? "focus" : "";
+  const msg = paused ? `Too many tries. Try again in ${formatStatsDoorWait(pauseLeftSeconds)}.` : pauseOver ? "" : message;
+  const sub =
+    shown === "wrong" && triesLeft !== null
+      ? `${triesLeft === 1 ? "1 try" : `${triesLeft} tries`} left · every try is logged`
+      : paused
+        ? "Each try is logged in History."
+        : shown === "ok"
+          ? "Identity matched."
+          : "";
+  const crossed = shown === "wrong" || paused || shown === "unavailable";
+  const shaking = shakeKey > 0 && (shown === "wrong" || shown === "empty" || paused);
 
   return (
     <div
-      className="relative isolate flex flex-col overflow-hidden bg-slate-50"
+      className="sd-door"
+      data-theme={dark ? "dark" : "light"}
       style={{ minHeight: belowDebugBar ? "calc(100dvh - 41px)" : "100dvh" }}
     >
-      {/* Two slow shapes behind everything. Decoration only. */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
-        <div className="sd-float-a absolute -left-24 -top-24 h-80 w-80 rounded-full bg-teal-200/50 blur-3xl" />
-        <div className="sd-float-b absolute -bottom-32 right-[-6rem] h-96 w-96 rounded-full bg-sky-200/40 blur-3xl" />
-      </div>
+      {/* Two slow lights behind everything. Decoration only. */}
+      <div aria-hidden="true" className="sd-blob sd-blob-a" />
+      <div aria-hidden="true" className="sd-blob sd-blob-c" />
 
-      <header className="flex items-center justify-between px-5 pt-5 sm:px-10 sm:pt-8">
-        <p className="flex items-center gap-2 text-sm font-semibold text-slate-800">
-          <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-xl bg-teal-700 text-white">
-            <i className="fa-solid fa-chart-simple text-sm"></i>
+      <header className="sd-top">
+        <p className="sd-brand">
+          <span aria-hidden="true" className="sd-logo">
+            <Svg d={ICON.logo} size={20} width={1.8} />
           </span>
-          MoveRestore Stats
+          <span className="sd-brand-text">
+            <span className="sd-brand-name">MoveRestore</span>
+            <span className="sd-brand-sub">Stats</span>
+          </span>
         </p>
-        {nowMs !== null && (
-          <p className="hidden text-sm tabular-nums text-slate-500 md:block" aria-hidden="true">
-            {formatClinicTime(nowMs)} IST
-          </p>
-        )}
+        <button type="button" className="sd-icon sd-theme" onClick={toggleDark} aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}>
+          <Svg d={dark ? ICON.sun : ICON.moon} size={17} width={1.8} />
+        </button>
       </header>
 
-      <div className="flex flex-1 items-center px-5 py-10 sm:px-10">
-        <div className="sd-up mx-auto w-full max-w-xl">
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-teal-700">The stats door</p>
-          <h1 className="mt-3 font-display text-4xl font-bold leading-[1.05] tracking-tight text-slate-900 sm:text-6xl">
-            {copy.heading}
+      {nowMs !== null && (
+        <div aria-hidden="true" className="sd-clock">
+          <span className="sd-clock-time">{formatClinicTime(nowMs).toUpperCase()}</span>
+          <span className="sd-clock-day">{formatClinicWeekdayDate(nowMs)} · clinic time (IST)</span>
+        </div>
+      )}
+
+      <main className="sd-main">
+        <form onSubmit={submit} className="sd-form" noValidate aria-busy={checking}>
+          <p className="sd-eyebrow">The stats door</p>
+          <h1 className="sd-heading">
+            {ok ? (
+              <span key="welcome" className="sd-welcome">
+                {copy.okText}
+              </span>
+            ) : (
+              copy.heading
+            )}
           </h1>
-          {copy.helper && <p className="mt-4 text-base text-slate-600 sm:text-lg">{copy.helper}</p>}
+          {copy.helper && <p className="sd-helper">{copy.helper}</p>}
 
-          <form onSubmit={submit} className="mt-8 sm:mt-10" noValidate aria-busy={stage === "checking"}>
-            <label htmlFor={FIELD_ID} className="sr-only">
-              Your identity
-            </label>
-            <div key={shakeKey} className={shakeKey > 0 && bad ? "sd-shake" : undefined}>
-              <PasswordInput
-                id={FIELD_ID}
-                name="identity"
-                autoComplete="off"
-                autoFocus
-                value={identity}
-                maxLength={128}
-                disabled={busy || paused}
-                aria-invalid={bad || undefined}
-                aria-describedby="stats-door-status"
-                placeholder="Your identity"
-                onChange={(event) => {
-                  setIdentity(event.target.value);
-                  if (stage === "wrong" || stage === "empty" || stage === "unavailable" || pauseOver) {
-                    setStage("idle");
-                    setMessage("");
-                  }
-                }}
-                onKeyUp={readCapsLock}
-                onKeyDown={readCapsLock}
-                className={`h-16 w-full rounded-2xl border-2 bg-white px-5 text-xl tracking-[0.2em] text-slate-900 shadow-sm outline-none transition placeholder:tracking-normal placeholder:text-slate-400 disabled:opacity-60 sm:h-[68px] sm:text-2xl ${fieldRing}`}
-              />
+          {shown === "opening" ? (
+            <div className="sd-opening">
+              <div aria-hidden="true" className="sd-track">
+                <div className="sd-bar" />
+              </div>
+              <p role="status" aria-live="polite" className="sr-only">
+                Opening your stats…
+              </p>
+              <a className="sd-link" href="/stats">
+                Go to your stats <Svg d={ICON.arrow} size={16} width={2} />
+              </a>
             </div>
-
-            <div className="mt-3 min-h-6 text-sm">
-              <p id="stats-door-status" role="status" aria-live="polite" className={`font-medium ${statusTone}`}>
-                {stage === "checking" && (
-                  <i aria-hidden="true" className="fa-solid fa-circle-notch fa-spin mr-2"></i>
-                )}
-                {(stage === "ok" || stage === "opening") && (
-                  <i aria-hidden="true" className="sd-pop fa-solid fa-circle-check mr-2 inline-block"></i>
-                )}
-                {pauseOver ? "" : message}
-                {stage === "wrong" && triesLeft !== null && (
-                  <span className="font-normal text-slate-500">
-                    {" "}
-                    {triesLeft === 1 ? "1 try left" : `${triesLeft} tries left`} · every try is logged
+          ) : (
+            <div className="sd-stack">
+              <label htmlFor={FIELD_ID} className="sr-only">
+                Your identity
+              </label>
+              <div key={shakeKey} className={`sd-field${shaking ? " sd-shake" : ""}`} data-tone={tone || undefined}>
+                <input
+                  id={FIELD_ID}
+                  name="identity"
+                  className="sd-input"
+                  type={show ? "text" : "password"}
+                  autoComplete="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  autoFocus
+                  value={identity}
+                  maxLength={128}
+                  disabled={disabled}
+                  aria-invalid={shown === "wrong" || shown === "empty" || paused || undefined}
+                  aria-describedby="stats-door-status"
+                  placeholder="Your identity"
+                  onFocus={() => setFocused(true)}
+                  onBlur={() => setFocused(false)}
+                  onChange={(event) => {
+                    setIdentity(event.target.value);
+                    if (stage === "wrong" || stage === "empty" || stage === "unavailable" || pauseOver) {
+                      setStage("idle");
+                      setMessage("");
+                    }
+                  }}
+                  onKeyUp={readCapsLock}
+                  onKeyDown={readCapsLock}
+                />
+                {checking && <span aria-hidden="true" className="sd-spin sd-field-spin" />}
+                {ok && (
+                  <span aria-hidden="true" className="sd-okdot">
+                    <Svg d={ICON.check} size={18} width={2.4} draw />
                   </span>
                 )}
-                {paused && <span className="font-normal text-slate-500"> Try again in {formatStatsDoorWait(pauseLeftSeconds)}.</span>}
-              </p>
-              {capsLock && !busy && (
-                <p className="mt-1 text-amber-700">
-                  <i aria-hidden="true" className="fa-solid fa-triangle-exclamation mr-1"></i>
-                  Caps Lock is on.
-                </p>
-              )}
-            </div>
-
-            {stage === "opening" ? (
-              <div className="mt-6 h-14 overflow-hidden rounded-2xl bg-teal-100" aria-hidden="true">
-                <div className="sd-bar h-full w-full bg-teal-700" />
+                <button
+                  type="button"
+                  className="sd-icon sd-eye"
+                  onClick={() => setShow((s) => !s)}
+                  aria-label={show ? "Hide what you typed" : "Show what you typed"}
+                  aria-pressed={show}
+                >
+                  <Svg d={show ? ICON.eyeOff : ICON.eye} size={19} />
+                </button>
               </div>
-            ) : (
-              <button
-                type="submit"
-                disabled={busy || paused}
-                className="mt-6 flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-teal-700 text-lg font-semibold text-white shadow-sm transition hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal-200 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {stage === "checking" ? "Checking…" : copy.buttonLabel}
-                {stage !== "checking" && <i aria-hidden="true" className="fa-solid fa-arrow-right text-base"></i>}
-              </button>
-            )}
-          </form>
 
-          <p className="mt-8 text-xs text-slate-500">
-            <i aria-hidden="true" className="fa-solid fa-lock mr-1.5"></i>
-            Every try is logged. Opening the door keeps this browser in for {STATS_DOOR_PASS_HOURS} hours.
-          </p>
-        </div>
+              <div id="stats-door-status" role="status" aria-live="polite" className="sd-status" data-tone={tone || undefined}>
+                {checking && <span className="sr-only">Checking…</span>}
+                {msg && (
+                  <span key={`${shown}-${msg}`} className="sd-msg">
+                    {ok && <Svg d={ICON.check} size={17} width={2.4} draw />}
+                    {crossed && <Svg d={ICON.cross} size={15} width={2.4} />}
+                    {msg}
+                  </span>
+                )}
+                {sub && (
+                  <span key={`sub-${shown}`} className="sd-sub">
+                    {sub}
+                  </span>
+                )}
+                {capsLock && !ok && (
+                  <span className="sd-caps">
+                    <Svg d={ICON.warn} size={13} />
+                    Caps Lock is on
+                  </span>
+                )}
+              </div>
+
+              <button type="submit" className="sd-btn" data-state={ok ? "ok" : paused ? "paused" : undefined} disabled={disabled} aria-busy={checking}>
+                {checking && <span aria-hidden="true" className="sd-spin" />}
+                {ok && <Svg d={ICON.check} size={18} width={2.4} draw />}
+                {checking ? "Checking…" : ok ? "Welcome in" : paused ? "Paused" : copy.buttonLabel}
+                {!checking && !ok && !crossed && <Svg d={ICON.arrow} size={17} width={2} />}
+              </button>
+            </div>
+          )}
+        </form>
+      </main>
+
+      <div className="sd-foot">
+        <p>
+          <Svg d={ICON.lock} size={14} />
+          Every try is logged · stats.moverestorephysio.com
+        </p>
       </div>
     </div>
   );
