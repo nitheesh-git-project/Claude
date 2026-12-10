@@ -23,10 +23,11 @@ export const REQUIRED_JOBS = ["context-budget", "coverage-manifest", "verify", "
  * @param {Record<string, object|null|undefined>} summaries shard label -> parsed summary.json
  * @param {{requiredJobs?: string[], shardConfig?: object,
  *          requiredShards?: {runner: string, shard: number, total: number, label: string}[],
- *          manifest?: object}} [options]
+ *          manifest?: object, requiredSpecs?: Record<string, string[]>}} [options]
  *        `requiredShards` defaults to every runner × shard in `shardConfig`
  *        (scripts/ci/runner-shards.json). With `manifest`, the shards of each
- *        runner must between them have been given every spec it owns.
+ *        runner must between them have been given every spec it owns -- or,
+ *        in the quick tier, every spec `requiredSpecs` names for it.
  * @returns {{ok: boolean, rows: {name: string, ok: boolean, detail: string}[]}}
  */
 export function evaluateGate(needs, summaries, options = {}) {
@@ -79,7 +80,8 @@ export function evaluateGate(needs, summaries, options = {}) {
   if (options.manifest) {
     const runners = [...new Set(requiredShards.map((r) => r.runner))];
     for (const runner of runners) {
-      const owned = Object.keys(options.manifest.specs ?? {}).filter((f) => options.manifest.specs[f]?.runner === runner);
+      const ownedAll = Object.keys(options.manifest.specs ?? {}).filter((f) => options.manifest.specs[f]?.runner === runner);
+      const owned = options.requiredSpecs ? ownedAll.filter((f) => (options.requiredSpecs[runner] ?? []).includes(f)) : ownedAll;
       const given = new Set(
         requiredShards
           .filter((r) => r.runner === runner)
@@ -91,7 +93,7 @@ export function evaluateGate(needs, summaries, options = {}) {
         ok: missing.length === 0,
         detail:
           missing.length === 0
-            ? `all ${owned.length} owned specs were given to a shard`
+            ? `all ${owned.length} ${options.requiredSpecs ? "selected" : "owned"} specs were given to a shard`
             : `${missing.length} owned spec(s) ran in no shard: ${missing.slice(0, 5).join(", ")}${missing.length > 5 ? ", ..." : ""}`,
       });
     }

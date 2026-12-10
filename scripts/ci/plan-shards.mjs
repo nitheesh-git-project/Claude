@@ -1,41 +1,58 @@
 #!/usr/bin/env node
-// The quality gate's `plan` job: turns scripts/ci/runner-shards.json into the
-// runner job matrix, so the number of jobs per runner is set in one file that
-// run-runner.mjs and the gate's verdict also read (lib/shards.mjs).
+// The quality gate's `plan` job: decides the tier (lib/quickGate.mjs,
+// tier.mjs) and turns it into the runner job matrix.
 //
-//   node scripts/ci/plan-shards.mjs            prints the matrix and each shard's estimate
-//   (in Actions it also writes `matrix=<json>` to $GITHUB_OUTPUT)
+//   full   scripts/ci/runner-shards.json's every runner x shard
+//   quick  only the runners that own a spec the change can reach, or one in
+//          the smoke set, sharded for about two minutes of spec time each
+//
+//   node scripts/ci/plan-shards.mjs                         the full matrix
+//   node scripts/ci/plan-shards.mjs --quick <base-sha>      what a PR into staging gets
+//   (in Actions it reads the event from the environment and writes
+//   `matrix` and `tier` to $GITHUB_OUTPUT)
 //
 // It refuses a config that validateShardConfig rejects -- an unknown runner,
 // a split runner that owns SQL checks, more jobs than the plan allows, an
 // empty shard -- so a bad edit fails here, before eighteen machines start.
 
-import { appendFileSync, readdirSync, readFileSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { buildMatrix, estimateShardSeconds, validateShardConfig } from "./lib/shards.mjs";
+import { appendFileSync } from "node:fs";
+import { estimateShardSeconds, validateShardConfig } from "./lib/shards.mjs";
+import { eventFromEnv, planTier, readJson, specSources } from "./tier.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const config = JSON.parse(readFileSync(path.join(root, "scripts", "ci", "runner-shards.json"), "utf8"));
-const manifest = JSON.parse(readFileSync(path.join(root, "e2e", "coverage-manifest.json"), "utf8"));
-const e2eDir = path.join(root, "e2e");
-const sources = Object.fromEntries(
-  readdirSync(e2eDir)
-    .filter((f) => f.endsWith(".spec.ts"))
-    .map((f) => [f, readFileSync(path.join(e2eDir, f), "utf8")])
-);
+const config = readJson("scripts/ci/runner-shards.json");
+const manifest = readJson("e2e/coverage-manifest.json");
+const specs = specSources();
 
-const check = validateShardConfig(config, manifest, sources);
+const check = validateShardConfig(config, manifest, specs);
 if (!check.ok) {
   for (const e of check.errors) console.log(`::error title=runner-shards.json::${e}`);
   process.exit(1);
 }
 
-const matrix = buildMatrix(config, manifest);
-console.log(`${matrix.include.length} runner jobs`);
-const estimates = new Map(estimateShardSeconds(manifest, config).map((e) => [e.label, e]));
-for (const { label } of matrix.include) {
-  const e = estimates.get(label);
-  console.log(`  ${e.label.padEnd(16)} ${String(e.files).padStart(3)} spec file(s)  ~${e.seconds}s of spec time (measured)`);
+const quickAt = process.argv.indexOf("--quick");
+const event = process.env.GITHUB_ACTIONS
+  ? eventFromEnv()
+  : quickAt > 0
+    ? { event: "pull_request", baseRef: "staging", baseSha: process.argv[quickAt + 1] }
+    : { event: "workflow_dispatch" };
+const plan = planTier({ ...event, config, manifest, specs });
+
+console.log(`${plan.mode === "quick" ? "Quick" : "Full"} tier: ${plan.reason}.`);
+if (plan.mode === "quick") {
+  console.log(`${plan.changed.length} file(s) changed; ${plan.selected.length} spec file(s) selected:`);
+  for (const spec of plan.selected) console.log(`  ${spec.padEnd(44)} <- ${plan.reasons[spec].join("; ")}`);
 }
-if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${JSON.stringify(matrix)}\n`);
+console.log(`${plan.matrix.include.length} runner jobs`);
+const estimates = new Map(estimateShardSeconds(manifest, config).map((e) => [e.label, e]));
+for (const e of plan.matrix.include) {
+  const est = plan.mode === "full" ? estimates.get(e.label) : null;
+  console.log(`  ${e.label.padEnd(16)}${est ? ` ${String(est.files).padStart(3)} spec file(s)  ~${est.seconds}s of spec time (measured)` : ""}`);
+}
+
+if (process.env.GITHUB_OUTPUT) {
+  appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${JSON.stringify(plan.matrix)}\ntier=${plan.mode}\n`);
+}
+if (process.env.GITHUB_STEP_SUMMARY) {
+  const list = plan.mode === "quick" ? `\n${plan.selected.length} spec file(s) on ${plan.matrix.include.length} job(s): ${plan.selected.join(", ")}\n` : "";
+  appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Gate tier: ${plan.mode}\n\n${plan.reason}.\n${list}\n`);
+}

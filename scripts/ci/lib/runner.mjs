@@ -46,7 +46,10 @@ const NEVER_RUN = new Set(["scripts/debug-reset-sql-checks.sql"]);
  * (`playwrightShard[file]`). The integrity scripts run on shard 1 only; a
  * runner that owns any cannot be split at all (validateShardConfig).
  *
- * @param {{index?: number, total?: number, config?: object}} [shard]
+ * With `shard.only`, the quick tier's set of files for this runner, only
+ * those are planned and no integrity script runs.
+ *
+ * @param {{index?: number, total?: number, config?: object, only?: Set<string>}} [shard]
  * @returns {{runner: string, label: string, shard: {index: number, total: number},
  *            projects: {project: string, files: string[], destructive: string[]}[],
  *            playwrightShard: Record<string, string>, specs: string[],
@@ -56,7 +59,11 @@ const NEVER_RUN = new Set(["scripts/debug-reset-sql-checks.sql"]);
 export function planRunner(manifest, runner, shard = {}) {
   const total = Number.isInteger(shard.total) && shard.total > 1 ? shard.total : 1;
   const index = total > 1 && Number.isInteger(shard.index) ? shard.index : 1;
-  const mine = assignShards(runnerSpecs(manifest, runner), total, shard.config)[index - 1] ?? [];
+  // The quick tier (lib/quickGate.mjs) names the files this runner runs;
+  // they are sharded exactly as the plan job sharded them.
+  const only = shard.only instanceof Set && shard.only.size > 0 ? shard.only : null;
+  const pool = runnerSpecs(manifest, runner).filter((s) => !only || only.has(s.file));
+  const mine = assignShards(pool, total, shard.config)[index - 1] ?? [];
   const playwrightShard = {};
   for (const s of mine) if (s.split) playwrightShard[s.file] = `${index}/${total}`;
 
@@ -69,8 +76,11 @@ export function planRunner(manifest, runner, shard = {}) {
     };
   }).filter((p) => p.files.length + p.destructive.length > 0);
 
+  // The integrity scripts and SQL checks belong to the full tier: the quick
+  // tier never runs them (a change that could break one -- the schema, a
+  // check file, a script -- is always answered with the full suite).
   const scripts = [];
-  if (index === 1) {
+  if (index === 1 && !only) {
     for (const flow of manifest?.flows ?? []) {
       if (flow.runner !== runner) continue;
       for (const script of flow.scripts ?? []) {
@@ -86,6 +96,7 @@ export function planRunner(manifest, runner, shard = {}) {
     projects,
     playwrightShard,
     specs: mine.map((s) => s.file),
+    tier: only ? "quick" : "full",
     scriptsBeforeSpecs: scripts.filter((s) => !AFTER_SPECS.has(s)),
     scriptsAfterSpecs: scripts.filter((s) => AFTER_SPECS.has(s)),
     total: count,
@@ -217,6 +228,7 @@ export function summarize(input) {
     // What this shard was given to run, so the gate can prove the shards
     // together ran every spec the manifest gives the runner.
     specs: plan?.specs ?? [],
+    tier: plan?.tier ?? "full",
     status,
     passed: status === "passed",
     notes,

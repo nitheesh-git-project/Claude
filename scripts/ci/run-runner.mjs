@@ -47,6 +47,7 @@ import { fileURLToPath } from "node:url";
 import { RUNNERS } from "./lib/manifest.mjs";
 import { planRunner, renderSummaryMarkdown, summarize } from "./lib/runner.mjs";
 import { parseShardArg, shardLabel } from "./lib/shards.mjs";
+import { parseOnly } from "./lib/quickGate.mjs";
 import { sanitize, sanitizeDeep, truncate } from "./lib/sanitize.mjs";
 import { runPreflight, reportPreflight } from "./preflight.mjs";
 
@@ -306,7 +307,11 @@ if (existsSync(provisionDir)) {
 }
 
 const manifest = JSON.parse(readFileSync(path.join(root, "e2e", "coverage-manifest.json"), "utf8"));
-const plan = planRunner(manifest, runner, { ...shard, config: shardConfig });
+// The quick tier passes the runner's selected files (the matrix's `only`,
+// lib/quickGate.mjs); without it the runner runs everything it owns.
+const only = parseOnly(process.env.GATE_ONLY_SPECS);
+const plan = planRunner(manifest, runner, { ...shard, config: shardConfig, only });
+if (only) console.log(`quick tier: ${plan.specs.length} of this runner's ${only.size} selected spec file(s) in this shard`);
 const id = identity();
 
 const preflight = runPreflight(process.env);
