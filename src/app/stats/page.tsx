@@ -7,7 +7,9 @@ import { DEFAULT_STATS_DOOR_COPY, STATS_DOOR_COOKIE } from "@/lib/statsDoor";
 import { statsDoorPassValid } from "@/lib/statsDoorSecret";
 import { loadStatsDoorControls, statsDoorAdminAllowed } from "@/lib/statsDoorServer";
 import StatsDoor from "./StatsDoor";
-import StatsComingSoon from "./StatsComingSoon";
+import { loadStatsInputs } from "@/lib/statsDataServer";
+import { buildStatsSnapshot, parseStatsRange, parseStatsTab } from "@/lib/statsOverview";
+import StatsBoard from "./StatsBoard";
 import "./stats-door.css";
 
 export const metadata: Metadata = {
@@ -22,14 +24,18 @@ export const dynamic = "force-dynamic";
 
 /**
  * The stats page (/stats), behind its door. A browser with a valid pass sees
- * the page; anyone else sees the door. While "Also ask for an admin sign-in"
+ * the page (Overview and Money, `?tab=` and `?range=`); anyone else sees the door. While "Also ask for an admin sign-in"
  * is on, a viewer who is not an admin with Money access gets a plain 404 --
  * the door says nothing about who it is for.
  *
  * A failed read of the door's settings shows the door with "we couldn't open
  * it", never the page: a check that could not run is not a pass.
  */
-export default async function StatsPage() {
+export default async function StatsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string | string[]; range?: string | string[] }>;
+}) {
   const belowDebugBar = isDebugNavVisible();
   const read = await loadStatsDoorControls(createAdminClient());
   if (read.status !== "ok") {
@@ -40,7 +46,14 @@ export default async function StatsPage() {
 
   const pass = (await cookies()).get(STATS_DOOR_COOKIE)?.value;
   if (statsDoorPassValid(pass, controls.cookieKey, nowTimestamp())) {
-    return <StatsComingSoon belowDebugBar={belowDebugBar} />;
+    const params = await searchParams;
+    const tab = parseStatsTab(params.tab);
+    const range = parseStatsRange(params.range);
+    const nowMs = nowTimestamp();
+    // Read only once the pass is good: nobody at the door causes a read of the books.
+    const data = await loadStatsInputs(createAdminClient());
+    const snapshot = data.status === "ok" ? buildStatsSnapshot(data.inputs, range, nowMs) : null;
+    return <StatsBoard snapshot={snapshot} tab={tab} belowDebugBar={belowDebugBar} nowMs={nowMs} />;
   }
   return <StatsDoor copy={controls.copy} belowDebugBar={belowDebugBar} />;
 }
