@@ -2,7 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseJsonBody } from "@/lib/parseJsonBody";
 import { enforceRateLimit, requestIdentifier } from "@/lib/rateLimitServer";
-import { STATS_DOOR_COOKIE, STATS_DOOR_PASS_HOURS, normalizeStatsDoorIdentity, statsDoorPause } from "@/lib/statsDoor";
+import {
+  STATS_DOOR_COOKIE,
+  STATS_DOOR_NOT_SET_UP_TEXT,
+  STATS_DOOR_PASS_HOURS,
+  normalizeStatsDoorIdentity,
+  statsDoorNotSetUp,
+  statsDoorPause,
+} from "@/lib/statsDoor";
 import { signStatsDoorPass, statsDoorCallerHash, statsDoorIdentityMatches } from "@/lib/statsDoorSecret";
 import { loadRecentWrongTries, loadStatsDoorControls, statsDoorAdminAllowed } from "@/lib/statsDoorServer";
 
@@ -14,6 +21,8 @@ import { loadRecentWrongTries, loadStatsDoorControls, statsDoorAdminAllowed } fr
 //   403 { code: "wrong", error, triesLeft }       the door's own words for a wrong identity
 //   404                                           the door also asks for an admin sign-in and this viewer has none
 //   429 { code: "paused", retryAfterSeconds }     too many wrong tries from this address
+//   503 { code: "not_set_up", error }             the live site, before an admin has set an identity
+//                                                 of their own: the placeholder is refused, nothing counted
 //   503 { code: "unavailable" }                   we couldn't check -- never reported as wrong
 // DELETE -> 200, clears the pass ("Close the door" on the stats page).
 //
@@ -41,6 +50,12 @@ export async function POST(request: NextRequest) {
 
   if (controls.requireAdmin && !(await statsDoorAdminAllowed())) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+
+  // The live site never opens for the placeholder (statsDoor.ts). Nothing is
+  // checked, so nothing is counted.
+  if (statsDoorNotSetUp(controls.identitySet, process.env.VERCEL_ENV)) {
+    return NextResponse.json({ code: "not_set_up", error: STATS_DOOR_NOT_SET_UP_TEXT }, { status: 503 });
   }
 
   const typed = normalizeStatsDoorIdentity(body.identity);

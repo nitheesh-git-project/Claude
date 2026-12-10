@@ -34,6 +34,8 @@ export default function StatsDoorForm(props: {
   pauseMinutes: number;
   requireAdmin: boolean;
   identitySet: boolean;
+  /** The live site with no identity of the admin's own: the door is shut to everyone. */
+  notSetUp?: boolean;
   updatedAt: string | null;
   wrongToday: number | null;
 }) {
@@ -105,6 +107,10 @@ export default function StatsDoorForm(props: {
             {props.identitySet ? (
               <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
                 Your own{props.updatedAt ? ` · last saved ${formatClinicDateTime(props.updatedAt)}` : ""}
+              </span>
+            ) : props.notSetUp ? (
+              <span className="rounded-full bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-800">
+                Not set · the live door opens for nobody until you set one
               </span>
             ) : (
               <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900">

@@ -295,8 +295,14 @@ client is the only writer and the log is append-only from any session.
   `src/lib/statsDoorSecret.ts` (scrypt with a per-row salt, compared in
   constant time; the HMAC-signed pass).
   - **The default identity is `123456`, in code, until an admin sets their
-    own.** A row with no hash accepts it, and the admin screen says
-    "Default · 123456 · change it before you share the page". A new
+    own -- except on the live site.** A row with no hash accepts it, and the
+    admin screen says "Default · 123456 · change it before you share the
+    page". On a production deploy (`VERCEL_ENV=production`, the signal
+    `razorpayApiBase.ts` uses) the placeholder is refused instead
+    (`statsDoorNotSetUp`): the route answers 503 `not_set_up` without
+    counting a try, the page shows "This door isn't set up yet." and honours
+    no pass, and the admin screen says "Not set · the live door opens for
+    nobody until you set one". Staging and previews keep `123456`. A new
     identity must be 6+ characters and may not be the placeholder; it is
     hashed in the route and never stored or logged as typed.
   - **A new identity closes every door it opened.** The pass cookie
