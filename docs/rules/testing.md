@@ -240,10 +240,11 @@ gears:
    over the same screen or the same money rule. Two or three files, not
    the whole suite. A change that cannot reach a test project stops at `verify`,
    as above.
-2. **Once before the merge -- `npm run test:e2e` in full**, on the branch as
-   it will land. That is the run whose six known failures get read (see the
-   no-egress note above), and the only one that catches a spec broken by a
-   change in a file it does not name.
+2. **The whole suite is CI's, not a local step.** The quick tier on the PR
+   runs what the change can reach plus the smoke set; the full tier on the
+   merge to `staging` (and on the release PR into `main`) is the run that
+   catches a spec broken by a change in a file it does not name. Locally,
+   `npm run test:e2e` in full is for reproducing a CI run, never routine.
 
 **Updating the suite is part of the change, not part of the merge.** A fix
 that changes what a person sees, a rule, a route or a row updates or adds its
@@ -683,8 +684,17 @@ conversion, which `openSlotStarts` now does twice a day instead of per hour
 
 ## The pre-merge quality gate
 
-**A pull request into `staging` runs the whole suite in CI now, on a stack
-that cannot be a real one.** `.github/workflows/quality-gate.yml` splits the
+**The gate runs in two tiers (owner's decision, Dec 2026).** A pull request
+into `staging` gets the **quick** tier: the specs the change can reach plus
+a smoke set, about five minutes. Every merge to `staging`, every release PR
+into `main`, and any PR touching the schema, a script, a workflow, the e2e
+harness, dependencies or the auth proxy get the **full** suite. Never merge
+to `main` unless the last full run on `staging` is green; a red full run on
+`staging` is fixed before anything else. Detail: `docs/ci/QUALITY-GATE.md`,
+"Two tiers".
+
+**The full tier runs the whole suite in CI, on a stack that cannot be a
+real one.** `.github/workflows/quality-gate.yml` splits the
 specs across eight runners (owner of each spec: `e2e/coverage-manifest.json`),
 which `scripts/ci/runner-shards.json` splits again into parallel jobs, and
 each job builds its own disposable Supabase stack on its own machine
@@ -785,19 +795,18 @@ which must not hold real patients. Add `--append-only` only when that project
 may keep append-only rows. The destructive specs stay on CI's stack, and
 `admin-degraded-schema` never runs locally. It prints failing tests and their
 first error lines; full logs are in `.merge-ready/`.
-**What runs locally before a push depends on the size of the change.** A
-small PR -- up to five fixes, no `supabase/schema.sql` change -- gets
-`npm run lint && npm test` plus the one to three specs that cover what moved
-(`npx playwright test e2e/X.spec.ts`), and is pushed; CI's gate, about six
-minutes, runs the rest. A big batch or any schema change gets every runner
-locally first, because a red round costs a push and a log read per attempt:
+**Locally, every change gets `npm run lint && npm test` plus the one to
+three specs that cover what moved (`npx playwright test e2e/X.spec.ts`),
+and is pushed; CI is the regression run (owner's decision, Dec 2026).** The
+whole suite is never run locally as a matter of course, whatever the size of
+the change or a schema change: CI's full tier does that, and a schema change
+always gets it. When CI is red, re-run only the failing spec locally to fix
+it. To reproduce one CI runner by hand,
 `npm run check:merge-ready -- --e2e --append-only --skip-static
---runner <name>` runs exactly the specs the manifest gives that CI runner
+--runner <name>` runs exactly the specs the manifest gives that runner
 (patient, money, therapist, session, admin, hospital, platform, integrity --
-all of a split runner's shards at once), one runner at a time against the
-project in `.env.local`. It stands in for CI's disposable stack when Docker
-is not available. Only when all are green does the branch get pushed, and it
-gets pushed once. Start a fresh
+all of a split runner's shards at once) against the project in
+`.env.local`. Start a fresh
 `npm run dev` before each runner, as CI does: one dev server kept up across
 the whole suite grew to 13 GB and was OOM-killed mid-run, and every spec
 after that failed as ECONNREFUSED - the server's death, not the app's. When CI is

@@ -3,9 +3,10 @@
 // passes in GATE_NEEDS (`toJSON(needs)`) and every runner's summary.json
 // from the directory given as the first argument (the downloaded
 // `summary-*` artifacts), then exits 0 only if lib/gate.mjs says every
-// required check reported success -- every job, every runner × shard that
-// scripts/ci/runner-shards.json names, and every spec the manifest gives a
-// runner. The rules are unit-tested there.
+// required check reported success -- every job, every runner × shard the
+// tier requires (scripts/ci/runner-shards.json in full; the quick tier's own
+// matrix, re-derived here), and every spec the manifest gives a runner (or,
+// in the quick tier, every selected one). The rules are unit-tested there.
 //
 //   GATE_NEEDS='{"verify":{"result":"success"},...}' node scripts/ci/gate.mjs gate-summaries/
 
@@ -13,6 +14,7 @@ import { appendFileSync, existsSync, readdirSync, readFileSync, statSync } from 
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { evaluateGate, renderGateMarkdown } from "./lib/gate.mjs";
+import { eventFromEnv, planTier } from "./tier.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -64,7 +66,28 @@ function readJson(file) {
 const shardConfig = readJson("scripts/ci/runner-shards.json");
 const manifest = readJson("e2e/coverage-manifest.json") ?? { specs: { "(manifest unreadable)": { runner: "patient" } } };
 
-const verdict = evaluateGate(needs ?? {}, findSummaries(process.argv[2]), { shardConfig, manifest });
+// The tier, re-derived from this commit and the event exactly as the plan
+// job derived it (tier.mjs): which shards must report, and in the quick tier
+// which specs between them, is never taken from the plan's own output.
+let tierOptions = {};
+let tierLine = "";
+try {
+  const plan = planTier({ ...eventFromEnv(), config: shardConfig, manifest });
+  tierLine = `Tier: **${plan.mode}** -- ${plan.reason}.`;
+  if (plan.mode === "quick") {
+    const requiredSpecs = {};
+    for (const e of plan.matrix.include) requiredSpecs[e.runner] = e.only.split(",");
+    tierOptions = { requiredShards: plan.matrix.include, requiredSpecs };
+  }
+} catch (error) {
+  // Could not re-derive: the full tier's requirements stand, which a quick
+  // run cannot meet, so this is red rather than a guess.
+  tierLine = `Tier could not be re-derived (${error?.message ?? error}); holding the run to the full tier.`;
+}
+
+const verdict = evaluateGate(needs ?? {}, findSummaries(process.argv[2]), { shardConfig, manifest, ...tierOptions });
+console.log(tierLine);
+if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${tierLine}\n\n`);
 const markdown = renderGateMarkdown(verdict);
 console.log(markdown);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, markdown);

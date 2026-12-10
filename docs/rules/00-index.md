@@ -567,7 +567,7 @@ rg -i "<the thing you are seeing>" docs/rules/
 
 ## Verifying a change
 
-`docs/rules/testing.md` -- 25 rules
+`docs/rules/testing.md` -- 26 rules
 
 - The QA accounts are never empty, so a spec that seeds a row and looks for it must not assume the row is on page one, or in a free slot
 - A spec that needs the *browser* to reach Supabase cannot pass here
@@ -589,6 +589,7 @@ rg -i "<the thing you are seeing>" docs/rules/
 - Never run `prettier --write` on a file here
 - `next build` and `next dev` share `.next`
 - A red CI job that dies installing Playwright's browser deps
+- The gate runs in two tiers (owner's decision, Dec 2026)
 - The preflight is the safety, not the variable name
 - A fresh stack is not staging, and running the whole suite on one found a dozen stale checks and no product bug
 - A skip is a failure unless the manifest declares it
