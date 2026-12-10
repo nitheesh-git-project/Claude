@@ -151,6 +151,12 @@ export function __resetRateLimitIdentifierStats(): void {
  * Unparseable or negative resolves to 0, which is the safe direction: it
  * trusts the nearest hop only.
  */
+/** Who a request counts against, read the same way the limiter reads it:
+ *  null when the host sets neither address header. */
+export function requestIdentifier(request: NextRequest): string | null {
+  return clientIdentifier(request.headers, { trustedProxyHops: trustedProxyHops() });
+}
+
 function trustedProxyHops(): number {
   const raw = process.env.RATE_LIMIT_TRUSTED_PROXY_HOPS;
   if (!raw) return 0;

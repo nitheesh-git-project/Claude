@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isBookBarRoute, isDeveloperRoute, isNavHiddenRoute } from "./dashboardShellRoutes";
+import { isBookBarRoute, isDeveloperRoute, isNavHiddenRoute, isStatsRoute } from "./dashboardShellRoutes";
 
 describe("isDeveloperRoute", () => {
   it("matches the developer pages and nothing that merely starts the same", () => {
@@ -46,5 +46,19 @@ describe("isBookBarRoute", () => {
       expect(isBookBarRoute(p), p).toBe(false);
     }
     expect(isBookBarRoute(null)).toBe(false);
+  });
+});
+
+describe("isStatsRoute", () => {
+  it("matches the stats page and only it", () => {
+    expect(isStatsRoute("/stats")).toBe(true);
+    expect(isStatsRoute("/stats/")).toBe(true);
+    expect(isStatsRoute("/statsx")).toBe(false);
+    expect(isStatsRoute("/admin/stats")).toBe(false);
+    expect(isStatsRoute(null)).toBe(false);
+  });
+
+  it("hides the site's nav there", () => {
+    expect(isNavHiddenRoute("/stats")).toBe(true);
   });
 });

@@ -281,6 +281,48 @@ client is the only writer and the log is append-only from any session.
   Local stack only: `supabase/config.toml` answers three fictional numbers
   with a fixed code and sends nothing. Going live: `docs/auth/PHONE-SIGN-IN.md`.
   Tests: `phoneLogin.test.ts`; `e2e/phone-login.spec.ts`.
+- **The stats page door checks a hashed identity on the server, counts
+  every try, and says "we couldn't check" rather than "wrong".** `/stats`
+  (stats.moverestorephysio.com once the domain points at it) shows one
+  field, "Type in your identity"; the stats page itself is still to be
+  built, so for now the door opens onto a "coming soon" page with a "Close
+  the door" button. Everything is one row, `stats_door_controls`, read on
+  its own and never through `SITE_SETTINGS_SELECT`, because `site_settings`
+  is readable by anybody and this row holds a secret: Settings -> Who gets
+  in -> Sign-in & security -> Stats page door (`/api/admin/stats-door`,
+  `requireAdminScope("settings")`, audit row `stats_door.set` naming what
+  changed and never the identity). The rules are `src/lib/statsDoor.ts`
+  (runs in the browser too, so nothing secret in it) and
+  `src/lib/statsDoorSecret.ts` (scrypt with a per-row salt, compared in
+  constant time; the HMAC-signed pass).
+  - **The default identity is `123456`, in code, until an admin sets their
+    own.** A row with no hash accepts it, and the admin screen says
+    "Default · 123456 · change it before you share the page". A new
+    identity must be 6+ characters and may not be the placeholder; it is
+    hashed in the route and never stored or logged as typed.
+  - **A new identity closes every door it opened.** The pass cookie
+    (`mr_stats_door`, httpOnly, 12 hours) is signed with `cookie_key`, which
+    the route replaces whenever the identity changes. Nothing else has to
+    be revoked.
+  - **Every try is written before it is answered, and the pause is counted
+    from that log.** `stats_door_attempts` (append-only by trigger; the
+    caller's address only as a SHA-256) holds every try; the configured
+    number of wrong tries from one address inside the configured minutes
+    pauses that address (429 with `Retry-After`), right identity included.
+    A try that cannot be written is refused with a 503 rather than let
+    through uncounted. Above that sits the coarse `statsDoor` rate limit,
+    closed on failure.
+  - **A check that could not run is not a wrong identity.** An unreadable
+    row shows the door with "We couldn't open the door just now", never the
+    page and never "No such identity."
+  - **"Also ask for an admin sign-in" makes the door a 404 to everyone
+    else.** When on, only a signed-in admin who can open Money sees the
+    door at all; the page and the route say nothing about who it is for.
+    Off by default; recommended once the page shows real figures.
+  - The page stands alone (`isStatsRoute`: no Navbar, no Footer) but keeps
+    the debug bar, and is `noindex`.
+  Tests: `statsDoor.test.ts`; `e2e/stats-door.spec.ts`; `/stats` is in the
+  accessibility scan's `PAGES`.
 - **Rate limiting is Postgres, not Redis, and it fails open.** 173 route
   handlers had nothing throttled. `src/lib/rateLimit.ts` holds the named
   limits and the pure judgements (which caller a request counts against, how

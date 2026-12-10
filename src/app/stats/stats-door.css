@@ -1,0 +1,54 @@
+/* The stats page door (/stats): the few movements Tailwind has no name for.
+   Every one of them stops for a visitor who asked for less motion. */
+
+@keyframes sd-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(7px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(3px); }
+}
+
+@keyframes sd-up {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes sd-float-a {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(24px, -18px) scale(1.06); }
+}
+
+@keyframes sd-float-b {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(-20px, 16px) scale(0.95); }
+}
+
+@keyframes sd-bar {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+@keyframes sd-pop {
+  0% { transform: scale(0.6); opacity: 0; }
+  70% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); }
+}
+
+.sd-shake { animation: sd-shake 440ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both; }
+.sd-up { animation: sd-up 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.sd-float-a { animation: sd-float-a 14s ease-in-out infinite; }
+.sd-float-b { animation: sd-float-b 18s ease-in-out infinite; }
+.sd-bar { transform-origin: left center; animation: sd-bar 1400ms cubic-bezier(0.4, 0, 0.2, 1) both; }
+.sd-pop { animation: sd-pop 380ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sd-shake,
+  .sd-up,
+  .sd-float-a,
+  .sd-float-b,
+  .sd-bar,
+  .sd-pop {
+    animation: none;
+  }
+}
