@@ -253,12 +253,12 @@ run per fix. A change that cannot reach a test Supabase project stops at
 `npm run verify`. Detail, and the cases that cannot pass without browser
 egress: `docs/rules/testing.md`, `e2e/README.md`.
 
-**Never ask the owner for `E2E_QA_PASSWORD`, or for leave to test on
-staging.** Staging holds test data only and is approved for e2e, QA sign-ins
-and screen walks (owner's standing rule). Without the password, run the
-runners on the disposable local stack with a throwaway password, exactly as
-`quality-gate.yml` does, or push and let CI's gate run them. Never reset the
-staging QA password, and never point any of it at production.
+**No `E2E_QA_PASSWORD`? Run the browser tests yourself** on the disposable
+local stack with a throwaway password, exactly as `quality-gate.yml` does
+(steps and cloud-session fixes: `docs/rules/testing.md`), or push and let
+CI's gate run them; don't stop and wait for it. Staging holds test data only,
+so e2e, QA sign-ins and screen walks there are fine. Don't reset the staging
+QA password, and never point any of it at production.
 
 **Never ask the owner before SQL or any other Supabase call on staging**
 (project `hqhhnkjkrpyhudmgmawm`, the one starting with `h`). It is a

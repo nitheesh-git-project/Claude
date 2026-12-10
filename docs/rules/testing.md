@@ -811,11 +811,9 @@ staging as the QA admin. Specs use `TEST_PASSWORD` from `e2e/helpers.ts`,
 `seed:qa` and global setup refuse to run without the variable, and
 `quality-gate.yml` generates a fresh one per run for the disposable stack.
 
-**Never ask the owner for that password, or for permission to test on
-staging** (owner's standing rule, 2026-12-06). Staging is test data only and
-is approved for the e2e suite, QA-account sign-ins and screen walks. A
-session without `E2E_QA_PASSWORD` does not stop and ask; it takes one of
-these, in order:
+**Without that password, run the browser tests yourself; don't stop and
+wait for it.** Staging is test data only, so the e2e suite, QA-account
+sign-ins and screen walks there are fine. Take one of these, in order:
 1. **The disposable local stack**, the same one CI builds. The password is
    any throwaway value you export yourself (CI uses
    `Gate-<run>-<attempt>!Qa`), because global setup creates the QA accounts
@@ -825,12 +823,33 @@ these, in order:
    images pull with `SUPABASE_INTERNAL_IMAGE_REGISTRY=docker.io`), the
    Supabase CLI at the version `quality-gate.yml` pins (the release binary;
    npm refuses a global install) and `psql`. Then
-   `node scripts/ci/run-runner.mjs <runner>` per runner.
+   `node scripts/ci/run-runner.mjs <runner>` per runner, or one spec with
+   `npx playwright test e2e/<spec> --project=desktop` after sourcing the
+   `.gate.env` the provisioning wrote. In a cloud session, three more
+   things, each of which stopped a run on 2026-12-10:
+   - **No IPv6 in the container.** Realtime listens on IPv6 only
+     (`socket_opts: [:inet6]` in its `runtime.exs`) and exits with
+     `eafnosupport`, so `supabase start` fails at "Initialising schema".
+     Rebuild the pinned image locally under its own tag with that line
+     changed to `[:inet]` (a two-line Dockerfile: `FROM` the image, `RUN sed`
+     on `/app/releases/<version>/runtime.exs`), start the stack with
+     `supabase start -x <the script's EXCLUDED_SERVICES>` first, then run the
+     provisioning script: its pre-pull re-tags the upstream image, but the
+     running container keeps the patched one.
+   - **The session's own credentials.** The preflight refuses a
+     `SUPABASE_ACCESS_TOKEN` or Google Calendar credentials in the
+     environment, and a cloud session may carry both, plus staging's
+     Supabase and Razorpay keys. Run provisioning and Playwright under
+     `env -u <each of them>`, never with them unset by editing a file.
+   - **The browser.** The session's preinstalled Chromium is not the build
+     the lockfile's Playwright expects; set
+     `PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium` rather than
+     downloading one.
 2. **CI's gate**: push, and every runner runs on its own disposable stack.
    Read a red runner from its failure bundle.
 
 Never reset the staging QA accounts' password to get in: CI does not need
-it, but the owner's own local runs do. A screen walk on staging signs QA
+it, but other local runs against staging do. A screen walk on staging signs QA
 accounts in with one-time codes from the admin API (`generateLink` then
 `verifyOtp`), never with a password, from a scratch helper that refuses any
 project but staging and any address but `qa.*@example.test`, and is deleted
