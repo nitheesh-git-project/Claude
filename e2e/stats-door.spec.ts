@@ -194,6 +194,17 @@ test("SD-010 no section of the stats page names anybody", async () => {
   }
 });
 
+test("SD-012 the Google Analytics widgets say GA is not connected, never a zero", async () => {
+  // The gate and the local stack set no GA4_* variables (googleAnalyticsServer.ts),
+  // which is exactly a clinic before the service account is added.
+  test.skip(!!process.env.GA4_PROPERTY_ID, "GA4 is configured here");
+  const cookie = passCookie(await tryDoor("123456", testAddress()));
+  const html = await (await fetch(`${BASE}/stats?s=live&range=7d`, { headers: { Cookie: cookie } })).text();
+  expect(html).toContain("Where visitors are");
+  expect(html).toContain("How visitors found us");
+  expect(html).toMatch(/Google Analytics isn(&#x27;|&#39;|')t connected to this page yet/);
+});
+
 test("SD-011 only a signed-in admin can show names, every reveal is logged, and the pass is theirs alone", async () => {
   const door = passCookie(await tryDoor("123456", testAddress()));
   const admin = await cookieHeaderFor(QA_EMAILS.admin);

@@ -372,10 +372,13 @@ client is the only writer and the log is append-only from any session.
     code value is read for the page. Partner hospitals show their
     organisation's name and sessions their session code. A profile change
     request shows which fields, never the new values; Settings hides the
-    clinic's contact values. Visitor locations and traffic sources need
-    Google Analytics read access the site does not have, and say so;
-    visitor figures elsewhere come from the cookie-banner answers and the
-    activity log. The page names no back-office screen or path and links
+    clinic's contact values. Visitor locations and traffic sources come
+    from Google Analytics through a read-only service account
+    (`googleAnalyticsServer.ts`; `GA4_*`, server-only) and are aggregates
+    only -- cities, countries, channels, counts; no user or client id is
+    requested. Unset, the two widgets say GA is not connected; a failed
+    read says so, never a zero. Visitor figures elsewhere come from the
+    cookie-banner answers and the activity log. The page names no back-office screen or path and links
     into none: whoever holds the identity may not be an admin.
   - **Where it is.** The header shows Staging or Production as a label only
     (from `NEXT_PUBLIC_SHOW_DEBUG_NAV`, the debug bar's own signal) and

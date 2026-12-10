@@ -189,6 +189,8 @@ function emptyInputs(): BentoInputs {
     settingsChangedAt: null,
     moneyMonth: null,
     moneyQuarter: null,
+    // A clinic before Google Analytics is connected: the GA widgets say so.
+    ga: { state: "not-set-up" },
   };
   return new Proxy(base, { get: (t, k: string) => (k in t ? t[k] : []) }) as unknown as BentoInputs;
 }

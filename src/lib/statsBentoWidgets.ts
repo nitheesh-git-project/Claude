@@ -52,7 +52,7 @@ const BUILDERS: Record<BentoWidgetId, (c: BentoCtx) => BentoWidgetData> = {
   trustedPatients: ops.trustedPatients,
   ratings: ops.ratings,
   liveNow: live.liveNow,
-  locations: () => live.locations(),
+  locations: live.locations,
   countries: live.countries,
   sources: live.sources,
   actions: live.actions,
