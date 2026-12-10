@@ -136,10 +136,20 @@ test("SD-005 the right identity opens the stats page; closing the door drops the
   await page.getByLabel("Your identity", { exact: true }).fill("123456");
   await page.getByRole("button", { name: "Enter" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Welcome in." })).toBeVisible(SEEN);
-  await expect(page.getByTestId("stats-coming-soon")).toBeVisible(SEEN);
+  await expect(page.getByTestId("stats-board")).toBeVisible(SEEN);
+  await expect(page.getByRole("heading", { level: 1, name: "Clinic stats" })).toBeVisible();
+  await expect(page.getByTestId("stats-money-in")).toContainText("₹");
   const cookies = await context.cookies();
   const pass = cookies.find((c) => c.name === "mr_stats_door");
   expect(pass?.httpOnly).toBe(true);
+
+  // Money tab and a different range are plain links: the URL carries them.
+  await page.getByRole("link", { name: "Money" }).click();
+  await expect(page).toHaveURL(/tab=money/);
+  await expect(page.getByRole("region", { name: "Where the money went" })).toBeVisible(SEEN);
+  await page.getByRole("link", { name: "7 days" }).click();
+  await expect(page).toHaveURL(/tab=money&range=7d/);
+  await expect(page.getByRole("link", { name: "7 days" })).toHaveAttribute("aria-current", "true");
 
   await page.getByRole("button", { name: "Close the door" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Type in your identity" })).toBeVisible(SEEN);
@@ -179,11 +189,18 @@ test("SD-007 a new identity works at once, retires 123456 and every pass it gave
 
   // The pass the old identity gave no longer opens the page.
   const html = await (await fetch(`${BASE}/stats`, { headers: { Cookie: oldPass } })).text();
-  expect(html).not.toContain("stats-coming-soon");
+  expect(html).not.toContain("stats-board");
   expect(html).toContain("Who goes there?");
 
   await openDoor(page);
   await expect(page.getByRole("heading", { level: 1, name: "Who goes there?" })).toBeVisible(SEEN);
+});
+
+test("SD-009 without a pass, asking for a tab shows the door and no figures", async () => {
+  const html = await (await fetch(`${BASE}/stats?tab=money&range=12m`)).text();
+  expect(html).not.toContain("stats-board");
+  expect(html).not.toContain("Where the money went");
+  expect(html).toContain("stats-door-identity");
 });
 
 test("SD-008 asking for an admin sign-in hides the door from everyone else", async () => {

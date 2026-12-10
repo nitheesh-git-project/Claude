@@ -499,8 +499,12 @@ identity". The right one (`123456` until an admin sets their own under
 Settings -> Sign-in & security -> Stats page door) lets that browser in for
 12 hours; a wrong one shows the door's own words and counts towards a pause.
 `POST /api/stats-door` checks it, `DELETE` closes the door again,
-`POST /api/admin/stats-door` saves the settings. Behind the door is a
-"coming soon" page until the stats page itself is built. Rules:
+`POST /api/admin/stats-door` saves the settings. Behind the door is the
+stats page: **Overview** (money in, sessions done, new patients, rating,
+what is coming up, show-up and cancellation rates) and **Money** (money in
+by period, where it went, what is left after costs, session packs sold),
+for the last 7 days, 30 days, 90 days or 12 months. Every figure matches
+Admin -> Money -> Summary for the same dates. Rules:
 `docs/rules/ops-security.md` "The stats page door".
 
 **Legal (public):** `/privacy`, `/terms`, `/refunds`, `/cookies`,

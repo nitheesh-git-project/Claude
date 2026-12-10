@@ -284,9 +284,8 @@ client is the only writer and the log is append-only from any session.
 - **The stats page door checks a hashed identity on the server, counts
   every try, and says "we couldn't check" rather than "wrong".** `/stats`
   (stats.moverestorephysio.com once the domain points at it) shows one
-  field, "Type in your identity"; the stats page itself is still to be
-  built, so for now the door opens onto a "coming soon" page with a "Close
-  the door" button. Everything is one row, `stats_door_controls`, read on
+  field, "Type in your identity"; behind it is the stats page (Overview and
+  Money, below) with a "Close the door" button. Everything is one row, `stats_door_controls`, read on
   its own and never through `SITE_SETTINGS_SELECT`, because `site_settings`
   is readable by anybody and this row holds a secret: Settings -> Who gets
   in -> Sign-in & security -> Stats page door (`/api/admin/stats-door`,
@@ -319,9 +318,25 @@ client is the only writer and the log is append-only from any session.
     else.** When on, only a signed-in admin who can open Money sees the
     door at all; the page and the route say nothing about who it is for.
     Off by default; recommended once the page shows real figures.
+  - **Behind the door, every figure is one the back office already shows.**
+    Overview (money in, sessions done, new patients, rating, what is coming
+    up, show-up and cancellation rates) and Money (money in by period, where
+    it went, what is left after costs, session packs sold) are built in
+    `src/lib/statsOverview.ts` from `moneyByBucketFor`,
+    `packageRevenueInRange`, `gatewayFeePaise` / `operatingResult` and the
+    no-show and cancellation rates, over rows `src/lib/statsDataServer.ts`
+    prepares the way the admin dashboard does (same rate maps, same
+    home-visit rule). Ranges (`?range=7d|30d|90d|12m`, `?tab=overview|money`)
+    run from IST midnight N days ago to the end of today, so "90 days" is
+    Money -> Summary's default range to the paisa. Only totals and
+    per-period series reach the browser -- no names, no ids. The books are
+    read only once the pass is good; any failed or cut-short read shows "We
+    couldn't read the figures", never smaller totals. The page names no
+    back-office screen or path: whoever holds the identity may not be an
+    admin.
   - The page stands alone (`isStatsRoute`: no Navbar, no Footer) but keeps
     the debug bar, and is `noindex`.
-  Tests: `statsDoor.test.ts`; `e2e/stats-door.spec.ts`; `/stats` is in the
+  Tests: `statsDoor.test.ts`, `statsOverview.test.ts`; `e2e/stats-door.spec.ts`; `/stats` is in the
   accessibility scan's `PAGES`.
 - **Rate limiting is Postgres, not Redis, and it fails open.** 173 route
   handlers had nothing throttled. `src/lib/rateLimit.ts` holds the named
