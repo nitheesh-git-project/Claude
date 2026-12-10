@@ -29,6 +29,21 @@
 /** The placeholder identity, until an admin sets their own. */
 export const DEFAULT_STATS_DOOR_IDENTITY = "123456";
 
+/**
+ * Whether the door must stay shut because nobody has set an identity of
+ * their own yet. The placeholder is for staging and local work: on the live
+ * site (`VERCEL_ENV=production`, the same signal razorpayApiBase.ts uses)
+ * a door anyone could guess opens onto real figures, so until an admin saves
+ * their own identity the live door accepts nothing and says it is not set up.
+ * Staging and every other deploy keep accepting the placeholder.
+ */
+export function statsDoorNotSetUp(identitySet: boolean, vercelEnv: string | undefined): boolean {
+  return !identitySet && vercelEnv === "production";
+}
+
+/** What the live door says until an admin sets an identity of their own. */
+export const STATS_DOOR_NOT_SET_UP_TEXT = "This door isn't set up yet.";
+
 /** The shortest identity the admin screen accepts. */
 export const STATS_DOOR_IDENTITY_MIN = 6;
 /** The longest, on both sides: nothing longer is hashed. */

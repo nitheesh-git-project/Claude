@@ -496,7 +496,8 @@ admin action.
 
 **Stats door:** `/stats` (not linked anywhere, `noindex`) asks "Type in your
 identity". The right one (`123456` until an admin sets their own under
-Settings -> Sign-in & security -> Stats page door) lets that browser in for
+Settings -> Sign-in & security -> Stats page door; the live site refuses
+`123456` and stays shut until one is set) lets that browser in for
 12 hours; a wrong one shows the door's own words and counts towards a pause.
 `POST /api/stats-door` checks it, `DELETE` closes the door again,
 `POST /api/admin/stats-door` saves the settings. Behind the door is the

@@ -177,3 +177,18 @@ describe("parseStatsDoorSettings", () => {
     expect(parseStatsDoorSettings({ ...good, helper: "" }).ok).toBe(true);
   });
 });
+
+describe("statsDoorNotSetUp", () => {
+  it("shuts the live door until an admin sets an identity of their own", async () => {
+    const { statsDoorNotSetUp } = await import("@/lib/statsDoor");
+    expect(statsDoorNotSetUp(false, "production")).toBe(true);
+    expect(statsDoorNotSetUp(true, "production")).toBe(false);
+  });
+
+  it("keeps the placeholder on staging, previews and local work", async () => {
+    const { statsDoorNotSetUp } = await import("@/lib/statsDoor");
+    expect(statsDoorNotSetUp(false, "preview")).toBe(false);
+    expect(statsDoorNotSetUp(false, "development")).toBe(false);
+    expect(statsDoorNotSetUp(false, undefined)).toBe(false);
+  });
+});

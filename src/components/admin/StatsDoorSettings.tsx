@@ -1,6 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { countWrongTriesToday, loadStatsDoorControls } from "@/lib/statsDoorServer";
-import { STATS_DOOR_PASS_HOURS } from "@/lib/statsDoor";
+import { STATS_DOOR_PASS_HOURS, statsDoorNotSetUp } from "@/lib/statsDoor";
 import StatsDoorForm from "@/components/admin/StatsDoorForm";
 
 // Settings -> Who gets in -> Sign-in & security -> Stats page door.
@@ -32,6 +32,7 @@ export default async function StatsDoorSettings() {
           pauseMinutes={read.controls.pauseMinutes}
           requireAdmin={read.controls.requireAdmin}
           identitySet={read.controls.identitySet}
+          notSetUp={statsDoorNotSetUp(read.controls.identitySet, process.env.VERCEL_ENV)}
           updatedAt={read.controls.updatedAt}
           wrongToday={wrongToday}
         />

@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isDebugNavVisible } from "@/lib/debugNavVisible";
-import { DEFAULT_STATS_DOOR_COPY, STATS_DOOR_COOKIE } from "@/lib/statsDoor";
+import { DEFAULT_STATS_DOOR_COPY, STATS_DOOR_COOKIE, statsDoorNotSetUp } from "@/lib/statsDoor";
 import { statsDoorPassValid } from "@/lib/statsDoorSecret";
 import { loadStatsDoorControls, statsDoorAdminAllowed } from "@/lib/statsDoorServer";
 import StatsDoor from "./StatsDoor";
@@ -43,6 +43,12 @@ export default async function StatsPage({
   }
   const controls = read.controls;
   if (controls.requireAdmin && !(await statsDoorAdminAllowed())) notFound();
+
+  // The live site never opens for the placeholder: until an admin sets an
+  // identity of their own, no pass is honoured and the door says so.
+  if (statsDoorNotSetUp(controls.identitySet, process.env.VERCEL_ENV)) {
+    return <StatsDoor copy={controls.copy} notSetUp belowDebugBar={belowDebugBar} />;
+  }
 
   const pass = (await cookies()).get(STATS_DOOR_COOKIE)?.value;
   if (statsDoorPassValid(pass, controls.cookieKey, nowTimestamp())) {

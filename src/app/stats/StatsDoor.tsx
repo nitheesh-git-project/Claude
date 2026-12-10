@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import { useRouter } from "next/navigation";
 import PasswordInput from "@/components/auth/PasswordInput";
 import { formatClinicTime } from "@/lib/formatDateTime";
-import { STATS_DOOR_PASS_HOURS, formatStatsDoorWait, type StatsDoorCopy } from "@/lib/statsDoor";
+import { STATS_DOOR_NOT_SET_UP_TEXT, STATS_DOOR_PASS_HOURS, formatStatsDoorWait, type StatsDoorCopy } from "@/lib/statsDoor";
 
 // The stats page door: design 1, "Editorial" (the canvas's Login page). One
 // big question, one field, one button. Every state says itself in the line
@@ -20,17 +20,22 @@ const OPEN_AFTER_MS = 1400;
 export default function StatsDoor({
   copy,
   unreadable = false,
+  notSetUp = false,
   belowDebugBar = false,
 }: {
   copy: StatsDoorCopy;
   unreadable?: boolean;
+  /** The live site before an admin has set an identity of their own. */
+  notSetUp?: boolean;
   /** The debug bar (staging) sits above the page, 41px tall. */
   belowDebugBar?: boolean;
 }) {
   const router = useRouter();
   const [identity, setIdentity] = useState("");
-  const [stage, setStage] = useState<Stage>(unreadable ? "unavailable" : "idle");
-  const [message, setMessage] = useState(unreadable ? "We couldn't open the door just now. Refresh to try again." : "");
+  const [stage, setStage] = useState<Stage>(unreadable || notSetUp ? "unavailable" : "idle");
+  const [message, setMessage] = useState(
+    unreadable ? "We couldn't open the door just now. Refresh to try again." : notSetUp ? STATS_DOOR_NOT_SET_UP_TEXT : ""
+  );
   const [triesLeft, setTriesLeft] = useState<number | null>(null);
   const [pausedUntil, setPausedUntil] = useState<number | null>(null);
   const [nowMs, setNowMs] = useState<number | null>(null);
