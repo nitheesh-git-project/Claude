@@ -332,17 +332,28 @@ client is the only writer and the log is append-only from any session.
     `packageRevenueInRange`, `gatewayFeePaise` / `operatingResult` and the
     no-show and cancellation rates, over rows `src/lib/statsDataServer.ts`
     prepares the way the admin dashboard does (same rate maps, same
-    home-visit rule). Ranges (`?range=7d|30d|90d|12m`, `?tab=overview|money`)
-    run from IST midnight N days ago to the end of today, so "90 days" is
-    Money -> Summary's default range to the paisa. Only totals and
-    per-period series reach the browser -- no names, no ids. The books are
+    home-visit rule). People (patients, therapists, partner hospitals,
+    who is waiting for approval, where new patients came from, how many came
+    back, the star ratings), Sessions (what became of every booking, video
+    or home, busiest weekday, time of day, top treatments) and Live (what is
+    running now, the next session, today's timeline, a feed of what just
+    happened) are built in `src/lib/statsPeopleSessions.ts` over the same
+    rows. Ranges (`?range=7d|30d|90d|12m`,
+    `?tab=overview|money|people|sessions|live`) run from IST midnight N days
+    ago to the end of today, so "90 days" is Money -> Summary's default
+    range to the paisa; Live ignores the range and is always today in IST,
+    re-reading itself once a minute while the tab is visible. Only totals,
+    per-period series and times reach the browser -- no names, no ids. The
+    Live feed reads the activity log's role and action only ("A patient
+    booked a session"), never who; an admin's own actions and anything not
+    in `USER_ACTIVITY_META` are left out. The books are
     read only once the pass is good; any failed or cut-short read shows "We
     couldn't read the figures", never smaller totals. The page names no
     back-office screen or path: whoever holds the identity may not be an
     admin.
   - The page stands alone (`isStatsRoute`: no Navbar, no Footer) but keeps
     the debug bar, and is `noindex`.
-  Tests: `statsDoor.test.ts`, `statsOverview.test.ts`; `e2e/stats-door.spec.ts`; `/stats` is in the
+  Tests: `statsDoor.test.ts`, `statsOverview.test.ts`, `statsPeopleSessions.test.ts`; `e2e/stats-door.spec.ts`; `/stats` is in the
   accessibility scan's `PAGES`.
 - **Rate limiting is Postgres, not Redis, and it fails open.** 173 route
   handlers had nothing throttled. `src/lib/rateLimit.ts` holds the named

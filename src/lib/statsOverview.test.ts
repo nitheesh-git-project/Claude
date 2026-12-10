@@ -64,7 +64,9 @@ describe("ranges", () => {
     expect(parseStatsRange("1y")).toBe("30d");
     expect(parseStatsRange(undefined)).toBe("30d");
     expect(parseStatsTab("money")).toBe("money");
-    expect(parseStatsTab("people")).toBe("overview");
+    expect(parseStatsTab("people")).toBe("people");
+    expect(parseStatsTab("live")).toBe("live");
+    expect(parseStatsTab("nope")).toBe("overview");
   });
 
   it("runs from IST midnight N days ago to the end of today, like Money -> Summary", () => {

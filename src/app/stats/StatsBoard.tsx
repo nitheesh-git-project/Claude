@@ -4,16 +4,20 @@ import { formatClinicTime } from "@/lib/formatDateTime";
 import {
   STATS_RANGES,
   formatInrCompact,
-  type StatsChange,
   type StatsRangeKey,
   type StatsSnapshot,
   type StatsTab,
 } from "@/lib/statsOverview";
 import StatsBars from "./StatsBars";
+import type { StatsLive, StatsPeople, StatsSessions } from "@/lib/statsPeopleSessions";
 import StatsCloseDoor from "./StatsCloseDoor";
+import StatsLiveTab from "./StatsLiveTab";
+import StatsPeopleTab from "./StatsPeopleTab";
+import StatsSessionsTab from "./StatsSessionsTab";
+import { Card, Change, Eyebrow, Meter, Stars, countText, plural } from "./StatsParts";
 
 // The stats page behind the door: the clinic at a glance, for someone who
-// wants to understand it rather than operate it. Two tabs and four ranges,
+// wants to understand it rather than operate it. Five tabs and four ranges,
 // all plain links, so the page is a server render with one button of script
 // (closing the door). Every figure is one Admin -> Money -> Summary shows for
 // the same dates; statsOverview.ts is where that is made true.
@@ -21,14 +25,17 @@ import StatsCloseDoor from "./StatsCloseDoor";
 const TABS: { key: StatsTab; label: string; icon: string }[] = [
   { key: "overview", label: "Overview", icon: "fa-house-chimney-medical" },
   { key: "money", label: "Money", icon: "fa-indian-rupee-sign" },
+  { key: "people", label: "People", icon: "fa-users" },
+  { key: "sessions", label: "Sessions", icon: "fa-calendar-check" },
+  { key: "live", label: "Live", icon: "fa-tower-broadcast" },
 ];
 
 // The three parts money splits into, in this order everywhere it is drawn.
 // Indigo / amber / teal: checked with the dataviz validator for colour-blind
-// separation (adjacent pairs ΔE ≥ 16), and each is named in the legend, never
+// separation (adjacent pairs ΔE ≥ 16; indigo-600 so white text on it passes), and each is named in the legend, never
 // left to colour alone.
 const SPLIT = {
-  therapists: { label: "Therapists", swatch: "bg-indigo-500" },
+  therapists: { label: "Therapists", swatch: "bg-indigo-600" },
   hospitals: { label: "Partner hospitals", swatch: "bg-amber-500" },
   clinic: { label: "Clinic keeps", swatch: "bg-teal-600" },
   unsplit: { label: "Not split yet", swatch: "bg-slate-300" },
@@ -38,23 +45,21 @@ function href(tab: StatsTab, range: StatsRangeKey) {
   return `/stats?tab=${tab}&range=${range}`;
 }
 
-function plural(n: number, one: string, many: string) {
-  return `${n.toLocaleString("en-IN")} ${n === 1 ? one : many}`;
-}
-
-function percentText(value: number | null) {
-  if (value === null) return "-";
-  return `${Math.round(value)}%`;
-}
-
 export default function StatsBoard({
   snapshot,
+  people,
+  sessions,
+  live,
   tab,
   belowDebugBar = false,
   nowMs,
 }: {
   /** Null when the figures could not be read: the page says so instead of showing zeros. */
   snapshot: StatsSnapshot | null;
+  /** Built only for the tab being shown; null alongside a null snapshot. */
+  people?: StatsPeople | null;
+  sessions?: StatsSessions | null;
+  live?: StatsLive | null;
   tab: StatsTab;
   belowDebugBar?: boolean;
   nowMs: number;
@@ -73,7 +78,7 @@ export default function StatsBoard({
         </header>
 
         <nav aria-label="Stats" className="mt-6 flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex rounded-xl bg-slate-200/70 p-1">
+          <div className="inline-flex flex-wrap gap-0.5 rounded-xl bg-slate-200/70 p-1">
             {TABS.map((t) => {
               const active = t.key === tab;
               return (
@@ -91,6 +96,12 @@ export default function StatsBoard({
               );
             })}
           </div>
+          {tab === "live" ? (
+            <p className="inline-flex min-h-10 items-center gap-2 text-sm text-slate-600">
+              <i aria-hidden="true" className="fa-solid fa-rotate text-xs text-teal-700"></i>
+              Today, in IST · updates every minute
+            </p>
+          ) : (
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Dates">
             {STATS_RANGES.map((r) => {
               const active = r.key === range;
@@ -110,6 +121,7 @@ export default function StatsBoard({
               );
             })}
           </div>
+          )}
         </nav>
 
         {snapshot === null ? (
@@ -122,63 +134,18 @@ export default function StatsBoard({
           </div>
         ) : tab === "money" ? (
           <MoneyTab s={snapshot} />
+        ) : tab === "people" && people ? (
+          <StatsPeopleTab s={snapshot} p={people} />
+        ) : tab === "sessions" && sessions ? (
+          <StatsSessionsTab x={sessions} rangeNoun={snapshot.rangeNoun} />
+        ) : tab === "live" && live ? (
+          <StatsLiveTab live={live} />
         ) : (
           <OverviewTab s={snapshot} />
         )}
       </div>
     </div>
   );
-}
-
-function Card({ children, className = "", label }: { children: React.ReactNode; className?: string; label: string }) {
-  return (
-    <section aria-label={label} className={`rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 ${className}`}>
-      {children}
-    </section>
-  );
-}
-
-function Eyebrow({ icon, children }: { icon: string; children: React.ReactNode }) {
-  return (
-    <p className="flex items-center gap-2 text-sm font-medium text-slate-600">
-      <i aria-hidden="true" className={`fa-solid ${icon} w-4 text-center text-teal-700`}></i>
-      {children}
-    </p>
-  );
-}
-
-/** "▲ 12% vs the 30 days before": the arrow and the words carry it, not the colour. */
-function Change({ change, noun, upIsGood = true }: { change: StatsChange; noun: string; upIsGood?: boolean }) {
-  const before = `vs the ${noun} before`;
-  if (change.percent === null) {
-    return (
-      <p className="text-xs text-slate-500">
-        {change.direction === "up" ? `Nothing in the ${noun} before` : `Nothing in either period`}
-      </p>
-    );
-  }
-  if (change.direction === "flat") {
-    return <p className="text-xs text-slate-500">{`About the same ${before}`}</p>;
-  }
-  const good = (change.direction === "up") === upIsGood;
-  return (
-    <p className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
-      <span
-        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold ${
-          good ? "bg-emerald-50 text-emerald-800" : "bg-rose-50 text-rose-800"
-        }`}
-      >
-        <i aria-hidden="true" className={`fa-solid ${change.direction === "up" ? "fa-arrow-up" : "fa-arrow-down"} text-[10px]`}></i>
-        <span className="sr-only">{change.direction === "up" ? "Up" : "Down"}</span>
-        {`${Math.round(Math.abs(change.percent))}%`}
-      </span>
-      {before}
-    </p>
-  );
-}
-
-function countText(n: number) {
-  return n.toLocaleString("en-IN");
 }
 
 function OverviewTab({ s }: { s: StatsSnapshot }) {
@@ -280,63 +247,6 @@ function OverviewTab({ s }: { s: StatsSnapshot }) {
   );
 }
 
-function Stars({ average }: { average: number }) {
-  return (
-    <div aria-hidden="true" className="relative mt-2 inline-block text-lg leading-none">
-      <div className="flex gap-0.5 text-slate-200">
-        {[0, 1, 2, 3, 4].map((i) => (
-          <i key={i} className="fa-solid fa-star"></i>
-        ))}
-      </div>
-      <div className="absolute inset-0 flex gap-0.5 overflow-hidden text-amber-500" style={{ width: `${(average / 5) * 100}%` }}>
-        {[0, 1, 2, 3, 4].map((i) => (
-          <i key={i} className="fa-solid fa-star shrink-0"></i>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function Meter({
-  label,
-  value,
-  fill,
-  track,
-  note,
-}: {
-  label: string;
-  value: number | null;
-  fill: string;
-  track: string;
-  note: string;
-}) {
-  return (
-    <div>
-      <div className="flex items-baseline justify-between gap-3">
-        <p className="text-sm font-medium text-slate-800">{label}</p>
-        <p className="text-2xl font-semibold text-slate-900">{percentText(value)}</p>
-      </div>
-      {/* A meter with nothing to measure is no meter: the words below say so. */}
-      <div
-        {...(value === null
-          ? { "aria-hidden": true }
-          : {
-              role: "meter",
-              "aria-label": label,
-              "aria-valuemin": 0,
-              "aria-valuemax": 100,
-              "aria-valuenow": Math.round(value),
-              "aria-valuetext": `${Math.round(value)}%`,
-            })}
-        className={`mt-2 h-2.5 w-full overflow-hidden rounded-full ${track}`}
-      >
-        {value !== null && value > 0 && <div className={`h-full rounded-full ${fill}`} style={{ width: `${Math.min(100, value)}%` }} />}
-      </div>
-      <p className="mt-1.5 text-xs text-slate-500">{value === null ? "No sessions to measure yet" : note}</p>
-    </div>
-  );
-}
-
 function MoneyTab({ s }: { s: StatsSnapshot }) {
   const m = s.money;
   // The split bar's whole is money in; whatever has no split worked out
@@ -401,7 +311,8 @@ function MoneyTab({ s }: { s: StatsSnapshot }) {
                 .filter((p) => p.value > 0)
                 .map((p) => {
                   const pct = share(p.value);
-                  const darkText = p.key === "hospitals" || p.key === "unsplit";
+                  // White only on indigo-600; near-black on the rest (both pass 4.5:1).
+                  const darkText = p.key !== "therapists";
                   return (
                     <div
                       key={p.key}

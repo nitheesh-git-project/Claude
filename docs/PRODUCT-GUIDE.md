@@ -504,8 +504,14 @@ Settings -> Sign-in & security -> Stats page door; the live site refuses
 stats page: **Overview** (money in, sessions done, new patients, rating,
 what is coming up, show-up and cancellation rates) and **Money** (money in
 by period, where it went, what is left after costs, session packs sold),
-for the last 7 days, 30 days, 90 days or 12 months. Every figure matches
-Admin -> Money -> Summary for the same dates. Rules:
+**People** (who has signed up, who is waiting for approval, where new
+patients came from, how many came back, ratings) and **Sessions** (what
+became of every booking, video or home, busiest days, time of day, top
+treatments), for the last 7 days, 30 days, 90 days or 12 months; and
+**Live** (what is running now, the next session, today's timeline and a
+nameless feed of what just happened), refreshed every minute. Every money
+figure matches Admin -> Money -> Summary for the same dates; no name or id
+reaches the page. Rules:
 `docs/rules/ops-security.md` "The stats page door".
 
 **Legal (public):** `/privacy`, `/terms`, `/refunds`, `/cookies`,

@@ -39,10 +39,11 @@ export function parseStatsRange(value: unknown): StatsRangeKey {
   return STATS_RANGES.some((r) => r.key === value) ? (value as StatsRangeKey) : DEFAULT_STATS_RANGE;
 }
 
-export type StatsTab = "overview" | "money";
+export const STATS_TABS = ["overview", "money", "people", "sessions", "live"] as const;
+export type StatsTab = (typeof STATS_TABS)[number];
 
 export function parseStatsTab(value: unknown): StatsTab {
-  return value === "money" ? "money" : "overview";
+  return STATS_TABS.includes(value as StatsTab) ? (value as StatsTab) : "overview";
 }
 
 const DAY_MS = 86_400_000;
@@ -98,9 +99,16 @@ export function statsBuckets(fromMs: number, toMs: number): PeriodBucket[] {
 
 export type StatsAppointment = MetricsAppointment & {
   patient_rating_excluded?: boolean | null;
+  /** How long the session runs; read by the Live tab's "right now". */
+  duration_minutes?: number | null;
 };
 
-export type StatsPatient = { id: string; created_at: string | null };
+export type StatsPatient = {
+  id: string;
+  created_at: string | null;
+  /** Came through a partner hospital (referred_by_hospital_id is set). */
+  referred?: boolean;
+};
 
 export type StatsInputs = {
   appointments: StatsAppointment[];
@@ -194,8 +202,8 @@ function createdMs(p: StatsPatient): number | null {
   return Number.isNaN(ms) ? null : ms;
 }
 
-/** A session that is going ahead: booked and paid (or on agreed terms), not cancelled. */
-function isUpcomingSession(a: StatsAppointment): boolean {
+/** A session that is going ahead: booked and paid (or on agreed terms), not cancelled, not done yet. */
+export function isUpcomingSession(a: Pick<StatsAppointment, "status" | "payment_status" | "payment_terms">): boolean {
   if (a.status === "cancelled" || a.status === "completed") return false;
   return a.payment_status === "paid" || a.payment_terms === "pay_later";
 }

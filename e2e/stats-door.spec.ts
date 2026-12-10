@@ -151,8 +151,34 @@ test("SD-005 the right identity opens the stats page; closing the door drops the
   await expect(page).toHaveURL(/tab=money&range=7d/);
   await expect(page.getByRole("link", { name: "7 days" })).toHaveAttribute("aria-current", "true");
 
+  // People, Sessions and Live keep the range in the URL; Live is always today.
+  await page.getByRole("link", { name: "People" }).click();
+  await expect(page).toHaveURL(/tab=people&range=7d/);
+  await expect(page.getByTestId("stats-people-patients")).toBeVisible(SEEN);
+  await page.getByRole("link", { name: "Sessions" }).click();
+  await expect(page).toHaveURL(/tab=sessions/);
+  await expect(page.getByTestId("stats-sessions-total")).toBeVisible(SEEN);
+  await page.getByRole("link", { name: "Live" }).click();
+  await expect(page).toHaveURL(/tab=live/);
+  await expect(page.getByTestId("stats-live-now")).toBeVisible(SEEN);
+  await expect(page.getByText("Today, in IST")).toBeVisible();
+  await expect(page.getByRole("link", { name: "7 days" })).toHaveCount(0);
+
   await page.getByRole("button", { name: "Close the door" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Type in your identity" })).toBeVisible(SEEN);
+});
+
+test("SD-010 People, Sessions and Live name nobody", async () => {
+  const cookie = passCookie(await tryDoor("123456", testAddress()));
+  const { data, error } = await db.from("profiles").select("full_name, email").in("email", Object.values(QA_EMAILS));
+  expect(error, error?.message).toBeNull();
+  const names = (data ?? []).map((p) => String(p.full_name ?? "").trim()).filter((n) => n.length > 3);
+  for (const tab of ["people", "sessions", "live"]) {
+    const html = await (await fetch(`${BASE}/stats?tab=${tab}&range=12m`, { headers: { Cookie: cookie } })).text();
+    expect(html, tab).toContain("stats-board");
+    for (const email of Object.values(QA_EMAILS)) expect(html, `${tab} names ${email}`).not.toContain(email);
+    for (const name of names) expect(html, `${tab} names a QA account`).not.toContain(name);
+  }
 });
 
 test("SD-006 only an admin with Settings may change the door", async () => {
