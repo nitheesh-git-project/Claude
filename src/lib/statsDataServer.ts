@@ -4,7 +4,9 @@ import { readAllRows } from "@/lib/supabase/readAllRows";
 import { parseAdminSettings, SITE_SETTINGS_SELECT } from "@/lib/adminSettings";
 import type { MoneyRates } from "@/lib/adminMetrics";
 import type { ExpenseRow } from "@/lib/operatingCosts";
-import type { StatsAppointment, StatsInputs, StatsPatient } from "@/lib/statsOverview";
+import { statsRangeBounds, type StatsAppointment, type StatsInputs, type StatsPatient, type StatsRangeKey } from "@/lib/statsOverview";
+import type { StatsCatalogInputs, StatsHealthInputs, StatsTrustInputs } from "@/lib/statsCatalogTrustHealth";
+import { readCheckoutSpeed } from "@/lib/checkoutSpeedServer";
 import type { StatsActivity, StatsCategory, StatsPeopleInputs, StatsProfile } from "@/lib/statsPeopleSessions";
 
 // The rows behind the stats page, read with the service role (the page is
@@ -50,10 +52,13 @@ type AppointmentRow = {
   discount_paise: number | null;
   discount_source: string | null;
   duration_minutes: number | null;
+  visit_area_id: string | null;
+  promo_code_id: string | null;
+  meet_link: string | null;
 };
 
 const APPOINTMENT_SELECT =
-  "id, slot_time, status, payment_status, amount_paid_paise, amount_due_paise, payment_terms, category_id, therapist_id, patient_id, created_at, paid_at, no_show, refund_status, refund_amount_paise, refunded_at, patient_rating, patient_rating_excluded, visit_mode, travel_fee_paise, payment_method, therapist_share_percent_at_completion, hospital_share_percent_at_completion, hospital_id_at_completion, list_price_paise, home_list_price_paise, discount_paise, discount_source, duration_minutes";
+  "id, slot_time, status, payment_status, amount_paid_paise, amount_due_paise, payment_terms, category_id, therapist_id, patient_id, created_at, paid_at, no_show, refund_status, refund_amount_paise, refunded_at, patient_rating, patient_rating_excluded, visit_mode, travel_fee_paise, payment_method, therapist_share_percent_at_completion, hospital_share_percent_at_completion, hospital_id_at_completion, list_price_paise, home_list_price_paise, discount_paise, discount_source, duration_minutes, visit_area_id, promo_code_id, meet_link";
 
 type ProfileRow = {
   id: string;
@@ -110,6 +115,10 @@ export function toStatsAppointment(r: AppointmentRow): StatsAppointment {
     discount_paise: r.discount_paise,
     discount_source: r.discount_source,
     duration_minutes: r.duration_minutes,
+    visit_area_id: homeVisit ? r.visit_area_id : null,
+    promo_code_id: r.promo_code_id,
+    // Whether a link exists; the link itself never leaves this function.
+    has_meet_link: !!r.meet_link,
     // Not read on this page.
     concern: null,
     razorpay_payment_id: null,
@@ -230,5 +239,137 @@ export async function loadStatsInputs(admin: ReturnType<typeof createAdminClient
     };
   } catch {
     return { status: "unreadable" };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Catalog, Trust and Health: each tab reads its own tables, and only when it
+// is the tab being shown. The same rule as above -- any failed or cut-short
+// read is "we couldn't read the figures", never a smaller count.
+
+type AdminClient = ReturnType<typeof createAdminClient>;
+
+type Read<T> = { rows: T[]; truncated: boolean; error: unknown };
+
+function allOk(...reads: Read<unknown>[]): boolean {
+  return reads.every((r) => !r.error && !r.truncated);
+}
+
+export async function loadStatsCatalogInputs(
+  admin: AdminClient,
+  appointments: StatsAppointment[]
+): Promise<StatsCatalogInputs | null> {
+  try {
+    const [categories, areas, countries, promos, waitlist] = await Promise.all([
+      readAllRows<StatsCatalogInputs["categories"][number]>(() =>
+        admin.from("treatment_categories").select("id, title, active").order("id", { ascending: true })
+      ),
+      readAllRows<StatsCatalogInputs["areas"][number]>(() =>
+        admin.from("home_visit_areas").select("id, area_name, city, active").order("id", { ascending: true })
+      ),
+      readAllRows<StatsCatalogInputs["countries"][number]>(() =>
+        admin.from("country_pricing").select("country_code, enabled").order("country_code", { ascending: true })
+      ),
+      readAllRows<StatsCatalogInputs["promos"][number]>(() =>
+        admin.from("promo_codes").select("id, code, active, starts_at, ends_at").order("id", { ascending: true })
+      ),
+      // Status and date only: who joined the waitlist never leaves the database.
+      readAllRows<StatsCatalogInputs["waitlist"][number]>(() =>
+        admin.from("home_visit_waitlist").select("status, created_at").order("id", { ascending: true })
+      ),
+    ]);
+    if (!allOk(categories, areas, countries, promos, waitlist)) return null;
+    return {
+      appointments,
+      categories: categories.rows,
+      areas: areas.rows,
+      countries: countries.rows,
+      promos: promos.rows,
+      waitlist: waitlist.rows,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function loadStatsTrustInputs(admin: AdminClient): Promise<StatsTrustInputs | null> {
+  try {
+    // Only the columns that are counted: no name, email, message or note is read.
+    const [risks, grievances, dataRequests, deletions, trustedCodes, cookieConsents, whatsappConsents] = await Promise.all([
+      readAllRows<StatsTrustInputs["risks"][number]>(() =>
+        admin.from("risk_signals").select("severity, status, detected_at").order("id", { ascending: true })
+      ),
+      readAllRows<StatsTrustInputs["grievances"][number]>(() =>
+        admin.from("grievances").select("category, status, created_at, resolved_at").order("id", { ascending: true })
+      ),
+      readAllRows<StatsTrustInputs["dataRequests"][number]>(() =>
+        admin.from("data_requests").select("kind, status, created_at, resolved_at").order("id", { ascending: true })
+      ),
+      readAllRows<StatsTrustInputs["deletions"][number]>(() =>
+        admin.from("account_deletions").select("reason, deleted_at").order("user_id", { ascending: true })
+      ),
+      readAllRows<StatsTrustInputs["trustedCodes"][number]>(() =>
+        admin.from("trusted_patient_codes").select("status").order("id", { ascending: true })
+      ),
+      readAllRows<StatsTrustInputs["cookieConsents"][number]>(() =>
+        admin.from("cookie_consents").select("action, created_at").order("id", { ascending: true })
+      ),
+      readAllRows<StatsTrustInputs["whatsappConsents"][number]>(() =>
+        admin.from("whatsapp_consents").select("patient_id, choice, created_at").order("id", { ascending: true })
+      ),
+    ]);
+    if (!allOk(risks, grievances, dataRequests, deletions, trustedCodes, cookieConsents, whatsappConsents)) return null;
+    return {
+      risks: risks.rows,
+      grievances: grievances.rows,
+      dataRequests: dataRequests.rows,
+      deletions: deletions.rows,
+      trustedCodes: trustedCodes.rows,
+      cookieConsents: cookieConsents.rows,
+      whatsappConsents: whatsappConsents.rows,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function loadStatsHealthInputs(
+  admin: AdminClient,
+  appointments: StatsAppointment[],
+  range: StatsRangeKey,
+  nowMs: number
+): Promise<StatsHealthInputs | null> {
+  try {
+    const since = new Date(statsRangeBounds(range, nowMs).fromMs).toISOString();
+    // The message logs are the biggest tables here, so only the range is read,
+    // and only the status -- never who a message went to.
+    const [emails, whatsapp, tries, failures, sweep, speed] = await Promise.all([
+      readAllRows<{ status: string }>(() =>
+        admin.from("email_log").select("status").gte("created_at", since).order("id", { ascending: true })
+      ),
+      readAllRows<{ status: string }>(() =>
+        admin.from("whatsapp_log").select("status").gte("created_at", since).order("id", { ascending: true })
+      ),
+      readAllRows<{ outcome: string }>(() =>
+        admin.from("checkout_payment_tries").select("outcome").gte("created_at", since).order("id", { ascending: true })
+      ),
+      admin.from("payment_failure_log").select("id", { count: "exact", head: true }).gte("created_at", since),
+      admin.from("risk_sweep_runs").select("finished_at, complete").eq("id", 1).maybeSingle(),
+      readCheckoutSpeed(admin, nowMs),
+    ]);
+    if (!allOk(emails, whatsapp, tries)) return null;
+    if (failures.error || sweep.error) return null;
+    return {
+      appointments,
+      emails: emails.rows,
+      whatsapp: whatsapp.rows,
+      paymentTries: tries.rows,
+      paymentFailures: failures.count ?? 0,
+      // An unreadable timing table is "can't tell", which the check says itself.
+      checkoutSpeed: speed,
+      sweep: sweep.data ? { finished_at: sweep.data.finished_at, complete: sweep.data.complete === true } : null,
+    };
+  } catch {
+    return null;
   }
 }

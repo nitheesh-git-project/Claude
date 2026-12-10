@@ -164,16 +164,28 @@ test("SD-005 the right identity opens the stats page; closing the door drops the
   await expect(page.getByText("Today, in IST")).toBeVisible();
   await expect(page.getByRole("link", { name: "7 days" })).toHaveCount(0);
 
+  // Catalog, Trust and Health read their own tables, only when shown.
+  await page.getByRole("link", { name: "Catalog" }).click();
+  await expect(page).toHaveURL(/tab=catalog/);
+  await expect(page.getByTestId("stats-catalog-conditions")).toBeVisible(SEEN);
+  await page.getByRole("link", { name: "Trust" }).click();
+  await expect(page).toHaveURL(/tab=trust/);
+  await expect(page.getByTestId("stats-trust-flags")).toBeVisible(SEEN);
+  await page.getByRole("link", { name: "Health" }).click();
+  await expect(page).toHaveURL(/tab=health/);
+  await expect(page.getByTestId("stats-health-summary")).toHaveText(/^\d+ of 6$/, SEEN);
+  await expect(page.getByTestId("stats-health-checks").getByRole("listitem")).toHaveCount(6);
+
   await page.getByRole("button", { name: "Close the door" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Type in your identity" })).toBeVisible(SEEN);
 });
 
-test("SD-010 People, Sessions and Live name nobody", async () => {
+test("SD-010 People, Sessions, Live, Catalog, Trust and Health name nobody", async () => {
   const cookie = passCookie(await tryDoor("123456", testAddress()));
   const { data, error } = await db.from("profiles").select("full_name, email").in("email", Object.values(QA_EMAILS));
   expect(error, error?.message).toBeNull();
   const names = (data ?? []).map((p) => String(p.full_name ?? "").trim()).filter((n) => n.length > 3);
-  for (const tab of ["people", "sessions", "live"]) {
+  for (const tab of ["people", "sessions", "live", "catalog", "trust", "health"]) {
     const html = await (await fetch(`${BASE}/stats?tab=${tab}&range=12m`, { headers: { Cookie: cookie } })).text();
     expect(html, tab).toContain("stats-board");
     for (const email of Object.values(QA_EMAILS)) expect(html, `${tab} names ${email}`).not.toContain(email);

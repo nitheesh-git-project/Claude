@@ -509,7 +509,12 @@ patients came from, how many came back, ratings) and **Sessions** (what
 became of every booking, video or home, busiest days, time of day, top
 treatments), for the last 7 days, 30 days, 90 days or 12 months; and
 **Live** (what is running now, the next session, today's timeline and a
-nameless feed of what just happened), refreshed every minute. Every money
+nameless feed of what just happened), refreshed every minute; **Catalog**
+(what the clinic offers and what of it people use: conditions, home-visit
+areas and the waitlist, promo codes), **Trust** (risk flags, complaints,
+data requests, deleted accounts, trusted-patient codes, consent choices)
+and **Health** (is it all running: emails, WhatsApp, checkout errors, video
+links, checkout speed, the safety scan). Every money
 figure matches Admin -> Money -> Summary for the same dates; no name or id
 reaches the page. Rules:
 `docs/rules/ops-security.md` "The stats page door".

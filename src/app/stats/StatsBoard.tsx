@@ -10,6 +10,10 @@ import {
 } from "@/lib/statsOverview";
 import StatsBars from "./StatsBars";
 import type { StatsLive, StatsPeople, StatsSessions } from "@/lib/statsPeopleSessions";
+import type { StatsCatalog, StatsHealth, StatsTrust } from "@/lib/statsCatalogTrustHealth";
+import StatsCatalogTab from "./StatsCatalogTab";
+import StatsHealthTab from "./StatsHealthTab";
+import StatsTrustTab from "./StatsTrustTab";
 import StatsCloseDoor from "./StatsCloseDoor";
 import StatsLiveTab from "./StatsLiveTab";
 import StatsPeopleTab from "./StatsPeopleTab";
@@ -17,7 +21,7 @@ import StatsSessionsTab from "./StatsSessionsTab";
 import { Card, Change, Eyebrow, Meter, Stars, countText, plural } from "./StatsParts";
 
 // The stats page behind the door: the clinic at a glance, for someone who
-// wants to understand it rather than operate it. Five tabs and four ranges,
+// wants to understand it rather than operate it. Eight tabs and four ranges,
 // all plain links, so the page is a server render with one button of script
 // (closing the door). Every figure is one Admin -> Money -> Summary shows for
 // the same dates; statsOverview.ts is where that is made true.
@@ -28,6 +32,9 @@ const TABS: { key: StatsTab; label: string; icon: string }[] = [
   { key: "people", label: "People", icon: "fa-users" },
   { key: "sessions", label: "Sessions", icon: "fa-calendar-check" },
   { key: "live", label: "Live", icon: "fa-tower-broadcast" },
+  { key: "catalog", label: "Catalog", icon: "fa-tags" },
+  { key: "trust", label: "Trust", icon: "fa-shield-halved" },
+  { key: "health", label: "Health", icon: "fa-heart-pulse" },
 ];
 
 // The three parts money splits into, in this order everywhere it is drawn.
@@ -50,6 +57,9 @@ export default function StatsBoard({
   people,
   sessions,
   live,
+  catalog,
+  trust,
+  health,
   tab,
   belowDebugBar = false,
   nowMs,
@@ -60,6 +70,9 @@ export default function StatsBoard({
   people?: StatsPeople | null;
   sessions?: StatsSessions | null;
   live?: StatsLive | null;
+  catalog?: StatsCatalog | null;
+  trust?: StatsTrust | null;
+  health?: StatsHealth | null;
   tab: StatsTab;
   belowDebugBar?: boolean;
   nowMs: number;
@@ -140,6 +153,12 @@ export default function StatsBoard({
           <StatsSessionsTab x={sessions} rangeNoun={snapshot.rangeNoun} />
         ) : tab === "live" && live ? (
           <StatsLiveTab live={live} />
+        ) : tab === "catalog" && catalog ? (
+          <StatsCatalogTab c={catalog} rangeNoun={snapshot.rangeNoun} />
+        ) : tab === "trust" && trust ? (
+          <StatsTrustTab t={trust} rangeNoun={snapshot.rangeNoun} />
+        ) : tab === "health" && health ? (
+          <StatsHealthTab h={health} rangeNoun={snapshot.rangeNoun} />
         ) : (
           <OverviewTab s={snapshot} />
         )}

@@ -338,8 +338,16 @@ client is the only writer and the log is append-only from any session.
     or home, busiest weekday, time of day, top treatments) and Live (what is
     running now, the next session, today's timeline, a feed of what just
     happened) are built in `src/lib/statsPeopleSessions.ts` over the same
-    rows. Ranges (`?range=7d|30d|90d|12m`,
-    `?tab=overview|money|people|sessions|live`) run from IST midnight N days
+    rows. Catalog (conditions, home-visit areas, other countries priced,
+    promo codes running and used, the home-visit waitlist), Trust (risk flags
+    waiting, complaints, data requests, deleted accounts, trusted-patient
+    codes, cookie and WhatsApp choices) and Health (emails, WhatsApp,
+    checkout errors, video links, checkout speed and the safety scan, each
+    with a status word) are built in `src/lib/statsCatalogTrustHealth.ts`;
+    each reads its own tables only when it is the tab shown, and only the
+    columns it counts -- never a name, email, message or note. The message
+    logs are read for the range only. Ranges (`?range=7d|30d|90d|12m`,
+    `?tab=overview|money|people|sessions|live|catalog|trust|health`) run from IST midnight N days
     ago to the end of today, so "90 days" is Money -> Summary's default
     range to the paisa; Live ignores the range and is always today in IST,
     re-reading itself once a minute while the tab is visible. Only totals,
@@ -353,7 +361,7 @@ client is the only writer and the log is append-only from any session.
     admin.
   - The page stands alone (`isStatsRoute`: no Navbar, no Footer) but keeps
     the debug bar, and is `noindex`.
-  Tests: `statsDoor.test.ts`, `statsOverview.test.ts`, `statsPeopleSessions.test.ts`; `e2e/stats-door.spec.ts`; `/stats` is in the
+  Tests: `statsDoor.test.ts`, `statsOverview.test.ts`, `statsPeopleSessions.test.ts`, `statsCatalogTrustHealth.test.ts`; `e2e/stats-door.spec.ts`; `/stats` is in the
   accessibility scan's `PAGES`.
 - **Rate limiting is Postgres, not Redis, and it fails open.** 173 route
   handlers had nothing throttled. `src/lib/rateLimit.ts` holds the named
