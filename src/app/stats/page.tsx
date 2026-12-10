@@ -8,16 +8,19 @@ import { statsDoorPassValid } from "@/lib/statsDoorSecret";
 import { loadStatsDoorControls, statsDoorAdminAllowed } from "@/lib/statsDoorServer";
 import StatsDoor from "./StatsDoor";
 import {
-  loadStatsCatalogInputs,
-  loadStatsHealthInputs,
-  loadStatsInputs,
-  loadStatsTrustInputs,
-} from "@/lib/statsDataServer";
-import { buildStatsCatalog, buildStatsHealth, buildStatsTrust } from "@/lib/statsCatalogTrustHealth";
-import { buildStatsSnapshot, parseStatsRange, parseStatsTab } from "@/lib/statsOverview";
-import { buildStatsLive, buildStatsPeople, buildStatsSessions } from "@/lib/statsPeopleSessions";
-import StatsBoard from "./StatsBoard";
+  BENTO_WIDGET_IDS,
+  parseBentoCountry,
+  parseBentoMode,
+  parseBentoRange,
+  parseWidgetFilter,
+  type BentoFilters,
+} from "@/lib/statsBento";
+import { loadBentoInputs } from "@/lib/statsBentoServer";
+import { bentoBadges, buildAllBentoWidgets, type WidgetOverrides } from "@/lib/statsBentoWidgets";
+import { livePulse } from "@/lib/statsBentoLive";
+import BentoBoard from "./BentoBoard";
 import "./stats-door.css";
+import "./stats-bento.css";
 
 export const metadata: Metadata = {
   title: "Stats | MoveRestore",
@@ -31,8 +34,9 @@ export const dynamic = "force-dynamic";
 
 /**
  * The stats page (/stats), behind its door. A browser with a valid pass sees
- * the page (Overview, Money, People, Sessions, Live, Catalog, Trust and Health;
- * `?tab=` and `?range=`); anyone else sees the door. While "Also ask for an admin sign-in"
+ * the Bento board: nine sections (`?s=`), one set of filters for every widget
+ * (`?range=`, `?mode=`, `?country=`) and a widget's own override
+ * (`?f_<widget>=mode.country`); anyone else sees the door. While "Also ask for an admin sign-in"
  * is on, a viewer who is not an admin with Money access gets a plain 404 --
  * the door says nothing about who it is for.
  *
@@ -42,7 +46,7 @@ export const dynamic = "force-dynamic";
 export default async function StatsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string | string[]; range?: string | string[] }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const belowDebugBar = isDebugNavVisible();
   const read = await loadStatsDoorControls(createAdminClient());
@@ -61,34 +65,33 @@ export default async function StatsPage({
   const pass = (await cookies()).get(STATS_DOOR_COOKIE)?.value;
   if (statsDoorPassValid(pass, controls.cookieKey, nowTimestamp())) {
     const params = await searchParams;
-    const tab = parseStatsTab(params.tab);
-    const range = parseStatsRange(params.range);
-    const nowMs = nowTimestamp();
-    // Read only once the pass is good: nobody at the door causes a read of the books.
-    const admin = createAdminClient();
-    const data = await loadStatsInputs(admin);
-    const unreadable = <StatsBoard snapshot={null} tab={tab} belowDebugBar={belowDebugBar} nowMs={nowMs} />;
-    if (data.status !== "ok") return unreadable;
-    const snapshot = buildStatsSnapshot(data.inputs, range, nowMs);
-    // Catalog, Trust and Health read their own tables, only when shown.
-    const catalogInputs = tab === "catalog" ? await loadStatsCatalogInputs(admin, data.people.appointments) : null;
-    const trustInputs = tab === "trust" ? await loadStatsTrustInputs(admin) : null;
-    const healthInputs = tab === "health" ? await loadStatsHealthInputs(admin, data.people.appointments, range, nowMs) : null;
-    if ((tab === "catalog" && !catalogInputs) || (tab === "trust" && !trustInputs) || (tab === "health" && !healthInputs)) {
-      return unreadable;
+    const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+    const filters: BentoFilters = {
+      range: parseBentoRange(one(params.range)),
+      mode: parseBentoMode(one(params.mode)),
+      country: parseBentoCountry(one(params.country)),
+    };
+    const overrides: WidgetOverrides = {};
+    for (const id of BENTO_WIDGET_IDS) {
+      const own = parseWidgetFilter(one(params[`f_${id}`]));
+      if (own) overrides[id] = own;
     }
+    const nowMs = nowTimestamp();
+    // Read only once the pass is good: nobody at the door causes a read of the
+    // books. Each source that fails to read greys out its own widgets only.
+    const inputs = await loadBentoInputs(createAdminClient(), nowMs);
+    const widgets = buildAllBentoWidgets(inputs, filters, overrides, nowMs);
+    const pulse = livePulse({ inputs, nowMs });
     return (
-      <StatsBoard
-        snapshot={snapshot}
-        people={tab === "people" ? buildStatsPeople(data.people, range, nowMs) : null}
-        sessions={tab === "sessions" ? buildStatsSessions(data.people, range, nowMs) : null}
-        live={tab === "live" ? buildStatsLive(data.people, nowMs) : null}
-        catalog={catalogInputs ? buildStatsCatalog(catalogInputs, range, nowMs) : null}
-        trust={trustInputs ? buildStatsTrust(trustInputs, range, nowMs) : null}
-        health={healthInputs ? buildStatsHealth(healthInputs, snapshot.rangeNoun, nowMs) : null}
-        tab={tab}
-        belowDebugBar={belowDebugBar}
+      <BentoBoard
+        widgets={widgets}
+        filters={filters}
+        overrides={overrides}
+        badges={bentoBadges(widgets, inputs, nowMs)}
+        envName={belowDebugBar ? "Staging" : "Production"}
+        live={pulse ? { now: pulse.now } : null}
         nowMs={nowMs}
+        belowDebugBar={belowDebugBar}
       />
     );
   }

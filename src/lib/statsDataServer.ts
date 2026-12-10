@@ -4,10 +4,7 @@ import { readAllRows } from "@/lib/supabase/readAllRows";
 import { parseAdminSettings, SITE_SETTINGS_SELECT } from "@/lib/adminSettings";
 import type { MoneyRates } from "@/lib/adminMetrics";
 import type { ExpenseRow } from "@/lib/operatingCosts";
-import { statsRangeBounds, type StatsAppointment, type StatsInputs, type StatsPatient, type StatsRangeKey } from "@/lib/statsOverview";
-import type { StatsCatalogInputs, StatsHealthInputs, StatsTrustInputs } from "@/lib/statsCatalogTrustHealth";
-import { readCheckoutSpeed } from "@/lib/checkoutSpeedServer";
-import type { StatsActivity, StatsCategory, StatsPeopleInputs, StatsProfile } from "@/lib/statsPeopleSessions";
+import type { StatsAppointment, StatsInputs, StatsPatient } from "@/lib/statsOverview";
 
 // The rows behind the stats page, read with the service role (the page is
 // behind its own door, not behind a Supabase sign-in).
@@ -72,11 +69,8 @@ type ProfileRow = {
 };
 
 export type StatsDataRead =
-  | { status: "ok"; inputs: StatsInputs; people: StatsPeopleInputs }
+  | { status: "ok"; inputs: StatsInputs }
   | { status: "unreadable" };
-
-/** How many of the newest activity-log rows the Live tab reads. */
-const ACTIVITY_ROWS = 40;
 
 /** One appointment row, shaped as the admin dashboard hands it to the Money maths. */
 export function toStatsAppointment(r: AppointmentRow): StatsAppointment {
@@ -171,7 +165,7 @@ export function moneyRatesFor(profiles: ProfileRow[]): MoneyRates {
 
 export async function loadStatsInputs(admin: ReturnType<typeof createAdminClient>): Promise<StatsDataRead> {
   try {
-    const [appointments, profiles, purchases, expenses, settings, categories, activity] = await Promise.all([
+    const [appointments, profiles, purchases, expenses, settings] = await Promise.all([
       readAllRows<AppointmentRow>(() =>
         admin.from("appointments").select(APPOINTMENT_SELECT).order("id", { ascending: true })
       ),
@@ -196,22 +190,13 @@ export async function loadStatsInputs(admin: ReturnType<typeof createAdminClient
           .order("id", { ascending: true })
       ),
       admin.from("site_settings").select(SITE_SETTINGS_SELECT).maybeSingle(),
-      readAllRows<StatsCategory>(() =>
-        admin.from("treatment_categories").select("id, title").order("id", { ascending: true })
-      ),
-      // The Live feed: the newest rows only, and only what it says, never who.
-      admin
-        .from("user_activity_log")
-        .select("actor_role, action, created_at")
-        .order("created_at", { ascending: false })
-        .limit(ACTIVITY_ROWS),
     ]);
 
-    for (const read of [appointments, profiles, purchases, expenses, categories]) {
+    for (const read of [appointments, profiles, purchases, expenses]) {
       if (read.error || read.truncated) return { status: "unreadable" };
     }
     // The gateway fee is a setting: unreadable is "we couldn't check", not the default.
-    if (settings.error || activity.error) return { status: "unreadable" };
+    if (settings.error) return { status: "unreadable" };
     const adminSettings = parseAdminSettings(settings.data as Parameters<typeof parseAdminSettings>[0]);
 
     const patients: StatsPatient[] = profiles.rows
@@ -221,13 +206,6 @@ export async function loadStatsInputs(admin: ReturnType<typeof createAdminClient
 
     return {
       status: "ok",
-      people: {
-        appointments: statsAppointments,
-        patients,
-        profiles: profiles.rows.map((p): StatsProfile => ({ role: p.role, approved: p.approved, active: p.active })),
-        categories: categories.rows,
-        activity: (activity.data ?? []) as StatsActivity[],
-      },
       inputs: {
         appointments: statsAppointments,
         patients,
@@ -239,137 +217,5 @@ export async function loadStatsInputs(admin: ReturnType<typeof createAdminClient
     };
   } catch {
     return { status: "unreadable" };
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Catalog, Trust and Health: each tab reads its own tables, and only when it
-// is the tab being shown. The same rule as above -- any failed or cut-short
-// read is "we couldn't read the figures", never a smaller count.
-
-type AdminClient = ReturnType<typeof createAdminClient>;
-
-type Read<T> = { rows: T[]; truncated: boolean; error: unknown };
-
-function allOk(...reads: Read<unknown>[]): boolean {
-  return reads.every((r) => !r.error && !r.truncated);
-}
-
-export async function loadStatsCatalogInputs(
-  admin: AdminClient,
-  appointments: StatsAppointment[]
-): Promise<StatsCatalogInputs | null> {
-  try {
-    const [categories, areas, countries, promos, waitlist] = await Promise.all([
-      readAllRows<StatsCatalogInputs["categories"][number]>(() =>
-        admin.from("treatment_categories").select("id, title, active").order("id", { ascending: true })
-      ),
-      readAllRows<StatsCatalogInputs["areas"][number]>(() =>
-        admin.from("home_visit_areas").select("id, area_name, city, active").order("id", { ascending: true })
-      ),
-      readAllRows<StatsCatalogInputs["countries"][number]>(() =>
-        admin.from("country_pricing").select("country_code, enabled").order("country_code", { ascending: true })
-      ),
-      readAllRows<StatsCatalogInputs["promos"][number]>(() =>
-        admin.from("promo_codes").select("id, code, active, starts_at, ends_at").order("id", { ascending: true })
-      ),
-      // Status and date only: who joined the waitlist never leaves the database.
-      readAllRows<StatsCatalogInputs["waitlist"][number]>(() =>
-        admin.from("home_visit_waitlist").select("status, created_at").order("id", { ascending: true })
-      ),
-    ]);
-    if (!allOk(categories, areas, countries, promos, waitlist)) return null;
-    return {
-      appointments,
-      categories: categories.rows,
-      areas: areas.rows,
-      countries: countries.rows,
-      promos: promos.rows,
-      waitlist: waitlist.rows,
-    };
-  } catch {
-    return null;
-  }
-}
-
-export async function loadStatsTrustInputs(admin: AdminClient): Promise<StatsTrustInputs | null> {
-  try {
-    // Only the columns that are counted: no name, email, message or note is read.
-    const [risks, grievances, dataRequests, deletions, trustedCodes, cookieConsents, whatsappConsents] = await Promise.all([
-      readAllRows<StatsTrustInputs["risks"][number]>(() =>
-        admin.from("risk_signals").select("severity, status, detected_at").order("id", { ascending: true })
-      ),
-      readAllRows<StatsTrustInputs["grievances"][number]>(() =>
-        admin.from("grievances").select("category, status, created_at, resolved_at").order("id", { ascending: true })
-      ),
-      readAllRows<StatsTrustInputs["dataRequests"][number]>(() =>
-        admin.from("data_requests").select("kind, status, created_at, resolved_at").order("id", { ascending: true })
-      ),
-      readAllRows<StatsTrustInputs["deletions"][number]>(() =>
-        admin.from("account_deletions").select("reason, deleted_at").order("user_id", { ascending: true })
-      ),
-      readAllRows<StatsTrustInputs["trustedCodes"][number]>(() =>
-        admin.from("trusted_patient_codes").select("status").order("id", { ascending: true })
-      ),
-      readAllRows<StatsTrustInputs["cookieConsents"][number]>(() =>
-        admin.from("cookie_consents").select("action, created_at").order("id", { ascending: true })
-      ),
-      readAllRows<StatsTrustInputs["whatsappConsents"][number]>(() =>
-        admin.from("whatsapp_consents").select("patient_id, choice, created_at").order("id", { ascending: true })
-      ),
-    ]);
-    if (!allOk(risks, grievances, dataRequests, deletions, trustedCodes, cookieConsents, whatsappConsents)) return null;
-    return {
-      risks: risks.rows,
-      grievances: grievances.rows,
-      dataRequests: dataRequests.rows,
-      deletions: deletions.rows,
-      trustedCodes: trustedCodes.rows,
-      cookieConsents: cookieConsents.rows,
-      whatsappConsents: whatsappConsents.rows,
-    };
-  } catch {
-    return null;
-  }
-}
-
-export async function loadStatsHealthInputs(
-  admin: AdminClient,
-  appointments: StatsAppointment[],
-  range: StatsRangeKey,
-  nowMs: number
-): Promise<StatsHealthInputs | null> {
-  try {
-    const since = new Date(statsRangeBounds(range, nowMs).fromMs).toISOString();
-    // The message logs are the biggest tables here, so only the range is read,
-    // and only the status -- never who a message went to.
-    const [emails, whatsapp, tries, failures, sweep, speed] = await Promise.all([
-      readAllRows<{ status: string }>(() =>
-        admin.from("email_log").select("status").gte("created_at", since).order("id", { ascending: true })
-      ),
-      readAllRows<{ status: string }>(() =>
-        admin.from("whatsapp_log").select("status").gte("created_at", since).order("id", { ascending: true })
-      ),
-      readAllRows<{ outcome: string }>(() =>
-        admin.from("checkout_payment_tries").select("outcome").gte("created_at", since).order("id", { ascending: true })
-      ),
-      admin.from("payment_failure_log").select("id", { count: "exact", head: true }).gte("created_at", since),
-      admin.from("risk_sweep_runs").select("finished_at, complete").eq("id", 1).maybeSingle(),
-      readCheckoutSpeed(admin, nowMs),
-    ]);
-    if (!allOk(emails, whatsapp, tries)) return null;
-    if (failures.error || sweep.error) return null;
-    return {
-      appointments,
-      emails: emails.rows,
-      whatsapp: whatsapp.rows,
-      paymentTries: tries.rows,
-      paymentFailures: failures.count ?? 0,
-      // An unreadable timing table is "can't tell", which the check says itself.
-      checkoutSpeed: speed,
-      sweep: sweep.data ? { finished_at: sweep.data.finished_at, complete: sweep.data.complete === true } : null,
-    };
-  } catch {
-    return null;
   }
 }

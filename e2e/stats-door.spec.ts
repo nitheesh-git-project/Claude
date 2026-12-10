@@ -137,59 +137,60 @@ test("SD-005 the right identity opens the stats page; closing the door drops the
   await page.getByRole("button", { name: "Enter" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Welcome in." })).toBeVisible(SEEN);
   await expect(page.getByTestId("stats-board")).toBeVisible(SEEN);
-  await expect(page.getByRole("heading", { level: 1, name: "Clinic stats" })).toBeVisible();
-  await expect(page.getByTestId("stats-money-in")).toContainText("₹");
+  await expect(page.getByRole("heading", { level: 1, name: "Stats dashboard" })).toBeVisible();
+  // Home opens on money and orders, today's figures.
+  await expect(page.locator('[data-widget="moneyHero"]')).toContainText("₹");
+  await expect(page.locator('[data-widget="orders"]')).toBeVisible();
   const cookies = await context.cookies();
   const pass = cookies.find((c) => c.name === "mr_stats_door");
   expect(pass?.httpOnly).toBe(true);
 
-  // Money tab and a different range are plain links: the URL carries them.
-  await page.getByRole("link", { name: "Money" }).click();
-  await expect(page).toHaveURL(/tab=money/);
-  await expect(page.getByRole("region", { name: "Where the money went" })).toBeVisible(SEEN);
-  await page.getByRole("link", { name: "7 days" }).click();
-  await expect(page).toHaveURL(/tab=money&range=7d/);
-  await expect(page.getByRole("link", { name: "7 days" })).toHaveAttribute("aria-current", "true");
+  // One range for every widget; the URL carries it.
+  await page.getByRole("group", { name: "Time range for every widget" }).getByRole("button", { name: "7D" }).click();
+  await expect(page).toHaveURL(/range=7d/);
+  await expect(page.getByRole("group", { name: "Time range for every widget" }).getByRole("button", { name: "7D" })).toHaveAttribute("aria-pressed", "true");
 
-  // People, Sessions and Live keep the range in the URL; Live is always today.
-  await page.getByRole("link", { name: "People" }).click();
-  await expect(page).toHaveURL(/tab=people&range=7d/);
-  await expect(page.getByTestId("stats-people-patients")).toBeVisible(SEEN);
-  await page.getByRole("link", { name: "Sessions" }).click();
-  await expect(page).toHaveURL(/tab=sessions/);
-  await expect(page.getByTestId("stats-sessions-total")).toBeVisible(SEEN);
-  await page.getByRole("link", { name: "Live" }).click();
-  await expect(page).toHaveURL(/tab=live/);
-  await expect(page.getByTestId("stats-live-now")).toBeVisible(SEEN);
-  await expect(page.getByText("Today, in IST")).toBeVisible();
-  await expect(page.getByRole("link", { name: "7 days" })).toHaveCount(0);
+  // Every section from the sidebar, each with its own widgets.
+  const nav = page.getByRole("navigation", { name: "Stats sections" });
+  for (const [label, id, widget] of [
+    ["Money", "money", "pl"],
+    ["People", "people", "approvals"],
+    ["Sessions", "sessions", "sessions"],
+    ["Live", "live", "liveNow"],
+    ["Catalog & pricing", "catalog", "pricing"],
+    ["Trust & safety", "trust", "risk"],
+    ["Settings", "settings", "settings"],
+    ["System health", "health", "ops"],
+  ] as const) {
+    await nav.getByRole("button", { name: new RegExp(`^${label}`) }).click();
+    await expect(page).toHaveURL(new RegExp(`s=${id}`));
+    await expect(page.getByTestId(`stats-section-${id}`)).toBeVisible(SEEN);
+    await expect(page.locator(`[data-widget="${widget}"]`)).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: label })).toBeVisible();
+  }
 
-  // Catalog, Trust and Health read their own tables, only when shown.
-  await page.getByRole("link", { name: "Catalog" }).click();
-  await expect(page).toHaveURL(/tab=catalog/);
-  await expect(page.getByTestId("stats-catalog-conditions")).toBeVisible(SEEN);
-  await page.getByRole("link", { name: "Trust" }).click();
-  await expect(page).toHaveURL(/tab=trust/);
-  await expect(page.getByTestId("stats-trust-flags")).toBeVisible(SEEN);
-  await page.getByRole("link", { name: "Health" }).click();
-  await expect(page).toHaveURL(/tab=health/);
-  await expect(page.getByTestId("stats-health-summary")).toHaveText(/^\d+ of 6$/, SEEN);
-  await expect(page.getByTestId("stats-health-checks").getByRole("listitem")).toHaveCount(6);
+  // A widget's own filter overrides the page's, for that widget alone.
+  await nav.getByRole("button", { name: /^Money/ }).click();
+  await page.getByRole("button", { name: "Filter Money in", exact: true }).click();
+  await page.getByRole("group", { name: "Filters for Money in" }).getByRole("button", { name: "Online" }).click();
+  await expect(page).toHaveURL(/f_moneyHero=online\.all/);
+  await page.getByRole("button", { name: "Filter Money in", exact: true }).click();
+  await expect(page.locator('[data-widget="moneyHero"]')).toContainText("Only this widget: Online");
 
   await page.getByRole("button", { name: "Close the door" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Type in your identity" })).toBeVisible(SEEN);
 });
 
-test("SD-010 People, Sessions, Live, Catalog, Trust and Health name nobody", async () => {
+test("SD-010 no section of the stats page names anybody", async () => {
   const cookie = passCookie(await tryDoor("123456", testAddress()));
   const { data, error } = await db.from("profiles").select("full_name, email").in("email", Object.values(QA_EMAILS));
   expect(error, error?.message).toBeNull();
   const names = (data ?? []).map((p) => String(p.full_name ?? "").trim()).filter((n) => n.length > 3);
-  for (const tab of ["people", "sessions", "live", "catalog", "trust", "health"]) {
-    const html = await (await fetch(`${BASE}/stats?tab=${tab}&range=12m`, { headers: { Cookie: cookie } })).text();
-    expect(html, tab).toContain("stats-board");
-    for (const email of Object.values(QA_EMAILS)) expect(html, `${tab} names ${email}`).not.toContain(email);
-    for (const name of names) expect(html, `${tab} names a QA account`).not.toContain(name);
+  for (const section of ["overview", "live", "people", "sessions", "money", "catalog", "trust", "settings", "health"]) {
+    const html = await (await fetch(`${BASE}/stats?s=${section}&range=all`, { headers: { Cookie: cookie } })).text();
+    expect(html, section).toContain("stats-board");
+    for (const email of Object.values(QA_EMAILS)) expect(html, `${section} names ${email}`).not.toContain(email);
+    for (const name of names) expect(html, `${section} names a QA account`).not.toContain(name);
   }
 });
 
@@ -234,10 +235,10 @@ test("SD-007 a new identity works at once, retires 123456 and every pass it gave
   await expect(page.getByRole("heading", { level: 1, name: "Who goes there?" })).toBeVisible(SEEN);
 });
 
-test("SD-009 without a pass, asking for a tab shows the door and no figures", async () => {
-  const html = await (await fetch(`${BASE}/stats?tab=money&range=12m`)).text();
+test("SD-009 without a pass, asking for a section shows the door and no figures", async () => {
+  const html = await (await fetch(`${BASE}/stats?s=money&range=all`)).text();
   expect(html).not.toContain("stats-board");
-  expect(html).not.toContain("Where the money went");
+  expect(html).not.toContain("stats-section-money");
   expect(html).toContain("stats-door-identity");
 });
 
