@@ -34,7 +34,7 @@ on:
 
 jobs:
   apply:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # SUPABASE_ACCESS_TOKEN and NEXT_PUBLIC_SUPABASE_URL are stored as
     # *environment* secrets on "Production" rather than as repository secrets,
     # and an environment secret is only visible to a job that names its

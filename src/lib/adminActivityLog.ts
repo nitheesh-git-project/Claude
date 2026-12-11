@@ -209,6 +209,12 @@ export type AdminActivityAction =
   // Settings -> Sign-in & Security: patients, therapists and hospitals may
   // (or may no longer) sign in with a phone code. Details: from, to.
   | "phone_login.set"
+  // The stats page door: its identity, words, tries and pause.
+  | "stats_door.set"
+  // "Show names" on the stats page: full names instead of initials, for a
+  // short while, to this admin only. Written before the names are shown;
+  // if it cannot be written, they are not. Details: minutes, from (widget).
+  | "stats.names_revealed"
   | "clinical_questions.update_intake"
   | "clinical_questions.update_pain_map"
   | "risk.review"
@@ -454,6 +460,8 @@ export const ADMIN_ACTIVITY_LABELS: Record<AdminActivityAction, string> = {
   "email.test_send": "Sent a test email",
   "whatsapp_controls.set": "Changed a WhatsApp switch",
   "phone_login.set": "Switched phone sign-in on or off",
+  "stats_door.set": "Changed the stats page door",
+  "stats.names_revealed": "Showed names on the stats page",
   "clinical_questions.update_intake": "Reworded an intake question",
   "clinical_questions.update_pain_map": "Reworded a Pain Map question",
   "risk.review": "Reviewed a risk signal",

@@ -233,7 +233,7 @@ rg -i "<the thing you are seeing>" docs/rules/
 
 ## The database, and talking to it
 
-`docs/rules/data-schema.md` -- 20 rules
+`docs/rules/data-schema.md` -- 21 rules
 
 - A new Supabase project may hold no table privileges for `anon`, `authenticated` or `service_role`, and `schema.sql` does not grant any
 - Session credits are a ledger, not a counter
@@ -245,6 +245,7 @@ rg -i "<the thing you are seeing>" docs/rules/
 - Time-based work runs lazily on render AND on a schedule, and never depends on either alone
 - Package (and home-visit package) detail is viewer-scoped, not role-branched
 - A human-readable ID is minted by the database under a lock, never by a route
+- A condition's link slug is permanent
 - Business math lives in dependency-free `src/lib/` modules
 - Isolated is not the same as sequential
 - Earn it from a real call site or a real policy
@@ -386,10 +387,11 @@ rg -i "<the thing you are seeing>" docs/rules/
 
 ## Roles, security and operations
 
-`docs/rules/ops-security.md` -- 33 rules
+`docs/rules/ops-security.md` -- 34 rules
 
 - Two ways to a new password, and each asks for exactly what proves who you are
 - Phone sign-in is for patients, therapists and hospitals; an admin is never sent a code and a code-started session never opens the back office
+- The stats page door checks a hashed identity on the server, counts every try, and says "we couldn't check" rather than "wrong"
 - Rate limiting is Postgres, not Redis, and it fails open
 - The guided video assessment has three limits of its own
 - Publishing home exercises has its own limit
@@ -565,7 +567,7 @@ rg -i "<the thing you are seeing>" docs/rules/
 
 ## Verifying a change
 
-`docs/rules/testing.md` -- 25 rules
+`docs/rules/testing.md` -- 26 rules
 
 - The QA accounts are never empty, so a spec that seeds a row and looks for it must not assume the row is on page one, or in a free slot
 - A spec that needs the *browser* to reach Supabase cannot pass here
@@ -587,6 +589,7 @@ rg -i "<the thing you are seeing>" docs/rules/
 - Never run `prettier --write` on a file here
 - `next build` and `next dev` share `.next`
 - A red CI job that dies installing Playwright's browser deps
+- The gate runs in two tiers (owner's decision, Dec 2026)
 - The preflight is the safety, not the variable name
 - A fresh stack is not staging, and running the whole suite on one found a dozen stale checks and no product bug
 - A skip is a failure unless the manifest declares it

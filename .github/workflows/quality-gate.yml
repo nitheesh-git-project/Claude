@@ -1,6 +1,18 @@
-# The pre-merge quality gate for pull requests into `staging` and `main`.
-# (`main` is the owner's release PR from staging; the gate is for
-# proving what is about to go live, not for releasing it.)
+# The quality gate, in two tiers (scripts/ci/lib/quickGate.mjs):
+#
+#   quick  a pull request into `staging`: only the specs the change can
+#          reach (by name and through the import graph) plus a fixed smoke
+#          set -- sign-in, access, booking, a payment capture, a phone walk.
+#          About five minutes.
+#   full   every spec and every SQL check: a pull request into `main` (the
+#          owner's release, so nothing goes live without it), every push to
+#          `staging` (each merge, after the fact), a manual run, and any pull
+#          request touching what cannot be traced by file -- the schema, the
+#          gate, dependencies, the e2e harness, the auth proxy.
+#
+# The quick tier is the fast first answer; the full run on every merge to
+# `staging` is what catches a break it did not pick. docs/ci/QUALITY-GATE.md,
+# "Two tiers".
 #
 #   context-budget ─────┐
 #   coverage-manifest ──┤
@@ -11,7 +23,7 @@
 # into the matrix (seconds); they do not wait for verify, which runs beside
 # them. The same file tells run-runner.mjs which spec files each shard runs
 # and tells the gate which summaries it must see (scripts/ci/lib/shards.mjs).
-# The target is a whole gate in about six minutes; the budget is in
+# The target is a full gate in about six minutes, a quick one in five; the budget is in
 # docs/ci/QUALITY-GATE.md, "Timing".
 #
 # Every runner builds its own disposable Supabase stack on its own machine
@@ -49,7 +61,15 @@ name: Quality gate
 on:
   pull_request:
     branches: [staging, main]
+  # Every merge to staging gets the full suite, after the fact.
+  push:
+    branches: [staging]
   workflow_dispatch:
+    inputs:
+      tier:
+        description: "full (default) or quick (against staging)"
+        required: false
+        default: full
 
 permissions:
   contents: read
@@ -88,10 +108,15 @@ env:
   # Signs the one-tap Join links (src/lib/joinLink.ts) for the app and for
   # e2e/join-link.spec.ts alike. Generated per run, like the values above.
   JOIN_LINK_SECRET: "Gate-${{ github.run_id }}-${{ github.run_attempt }}-join-link-secret-0123456789"
+  # What the plan job and the verdict decide the tier from (scripts/ci/tier.mjs).
+  # A manual quick run compares against staging's tip.
+  GATE_BASE_REF: ${{ github.base_ref }}
+  GATE_BASE_SHA: ${{ github.event.pull_request.base.sha || (github.event_name == 'workflow_dispatch' && 'origin/staging' || '') }}
+  GATE_REQUESTED_TIER: ${{ inputs.tier }}
 
 jobs:
   context-budget:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
@@ -102,7 +127,7 @@ jobs:
         run: node scripts/ci/check-context-budget.mjs
 
   coverage-manifest:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
@@ -118,7 +143,7 @@ jobs:
   # workflow cannot be `needs`ed. Nothing waits on it but the verdict: the
   # runners start beside it.
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -156,23 +181,27 @@ jobs:
   # split runner that owns SQL checks, too many jobs), so a bad edit stops
   # here rather than on eighteen machines.
   plan:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
+      tier: ${{ steps.plan.outputs.tier }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The quick tier diffs against the base branch.
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-      - name: Runner × shard matrix
+      - name: Tier and runner × shard matrix
         id: plan
         run: node scripts/ci/plan-shards.mjs
 
   runner:
     name: runner (${{ matrix.label }})
     needs: [plan]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -200,6 +229,23 @@ jobs:
       # Written to GITHUB_ENV so it overrides the action's setting.
       - name: Pull the Supabase images from Docker Hub
         run: echo "SUPABASE_INTERNAL_IMAGE_REGISTRY=docker.io" >> "$GITHUB_ENV"
+
+      # Anonymous pulls from Docker Hub share a rate limit per runner IP, and
+      # a busy hour can refuse them. Signing in with a read-only token for
+      # public images lifts that limit. It is optional: with no secrets (a
+      # fork's pull request never gets them) or a bad token the step only
+      # warns, and the pulls go anonymous as before.
+      - name: Sign in to Docker Hub (optional)
+        continue-on-error: true
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          if [ -z "$DOCKERHUB_USERNAME" ] || [ -z "$DOCKERHUB_TOKEN" ]; then
+            echo "::notice::No Docker Hub secrets here; pulling anonymously."
+            exit 0
+          fi
+          echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
 
       # The image pulls are most of the provisioning time, so they start
       # first and overlap npm ci, the browser and the caches. No secrets
@@ -255,6 +301,8 @@ jobs:
         run: node scripts/ci/run-runner.mjs ${{ matrix.runner }} --shard ${{ matrix.shard }}/${{ matrix.total }}
         env:
           GATE_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          # The quick tier's files for this runner; empty in the full tier.
+          GATE_ONLY_SPECS: ${{ matrix.only }}
           NEXT_PUBLIC_RAZORPAY_KEY_ID: ${{ secrets.RAZORPAY_TEST_KEY_ID }}
           RAZORPAY_KEY_SECRET: ${{ secrets.RAZORPAY_TEST_KEY_SECRET }}
 
@@ -276,7 +324,7 @@ jobs:
         if: failure()
         run: node scripts/ci/make-failure-bundle.mjs ${{ matrix.runner }} --shard ${{ matrix.shard }}/${{ matrix.total }}
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
 
       # Uploaded whatever happened. summary.json is what the gate reads; a
       # shard that never wrote one is counted as not finished. overwrite:
@@ -333,10 +381,13 @@ jobs:
   quality-gate:
     needs: [context-budget, coverage-manifest, verify, plan, runner]
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The verdict re-derives the tier, which diffs against the base.
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}

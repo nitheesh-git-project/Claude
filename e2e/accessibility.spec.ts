@@ -35,6 +35,8 @@ const PAGES = [
   "/reset-password",
   // The one-tap Join link's page, as anyone without a valid link sees it.
   "/j/not-a-real-link",
+  // The stats page door, as anyone without a door pass sees it.
+  "/stats",
 ];
 
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];

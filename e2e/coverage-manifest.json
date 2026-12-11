@@ -2322,6 +2322,19 @@
       ],
       "integration": "local",
       "destructive": false
+    },
+    "stats-door.spec.ts": {
+      "runner": "admin",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
     }
   },
   "flows": [
@@ -3877,6 +3890,36 @@
       "limitation": "Never texts anyone: the local stack answers three fictional numbers with a fixed code (supabase/config.toml). Linking a number from the profile and the reset-by-code path are covered in the QA plan (ADM-SET-043); the rules are unit-tested in src/lib/phoneLogin.test.ts.",
       "rules": [
         "docs/rules/ops-security.md"
+      ]
+    },
+    {
+      "id": "admin.stats-door",
+      "runner": "admin",
+      "title": "The stats page door: one identity opens /stats on that browser, showing the Bento board (nine sections from the sidebar, one range for every widget, a widget's own filter) with no QA account named anywhere; only a signed-in admin who can manage People can show full names, each reveal is logged first and the pass works for that admin alone; asking for a section without a pass shows only the door; a wrong one shows the door's own words and counts down; the fifth wrong try pauses that address only; a new identity from Settings works at once and retires the old one and every pass it gave; asking for an admin sign-in hides the door from everyone else",
+      "required": true,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "stats-door.spec.ts",
+          "tests": [
+            "SD-001",
+            "SD-002",
+            "SD-003",
+            "SD-004",
+            "SD-005",
+            "SD-006",
+            "SD-007",
+            "SD-008",
+            "SD-009",
+            "SD-010",
+            "SD-011"
+          ],
+          "level": "browser"
+        }
+      ],
+      "limitation": "Each case sends its own made-up caller address, because the log of tries is append-only and the pause is counted from it. The hashing, the pass and the pause maths are unit-tested in src/lib/statsDoor.test.ts.",
+      "rules": [
+        "docs/rules/admin.md"
       ]
     },
     {

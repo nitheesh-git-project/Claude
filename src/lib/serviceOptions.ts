@@ -71,6 +71,9 @@ export type ServiceOption = {
  *  mid-migration must still produce a bookable option. */
 export type CategoryServiceRow = {
   id: string;
+  /** The readable name in a booking link (`/book?category=back-pain`);
+   *  absent on a database without the column, where links use the id. */
+  slug?: string | null;
   title: string;
   price_paise: number;
   duration_minutes?: number | null;
@@ -87,6 +90,7 @@ export type CategoryServiceRow = {
  *  the condition's online consultation price. */
 export type HomeVisitConditionRow = {
   id: string;
+  slug?: string | null;
   title: string;
   price_paise: number;
   visit_duration_minutes?: number | null;
@@ -165,11 +169,12 @@ export const GENERAL_CONSULTATION_CATEGORY_ID =
  *    switches every default off gets the picker unanswered, which is honest.
  */
 export function defaultCategoryId(
-  rows: { id: string; title?: string | null }[],
+  rows: { id: string; slug?: string | null; title?: string | null }[],
   requestedId?: string | null,
   configuredDefaultId?: string | null
 ): string {
-  if (requestedId && rows.some((r) => r.id === requestedId)) return requestedId;
+  const requested = requestedCategory(rows, requestedId);
+  if (requested) return requested.id;
   if (configuredDefaultId !== undefined) {
     return configuredDefaultId && rows.some((r) => r.id === configuredDefaultId)
       ? configuredDefaultId
@@ -264,4 +269,45 @@ export function homeVisitConditionOption(row: HomeVisitConditionRow): ServiceOpt
     ],
     icon: "fa-house-medical",
   };
+}
+
+/**
+ * The condition a booking link names. `?category=` carries the condition's
+ * slug (`back-pain`) on every link this app builds, and its id on older
+ * links and on a database without the slug column; both are honoured.
+ */
+export function requestedCategory<T extends { id: string; slug?: string | null }>(
+  rows: T[],
+  requested?: string | null
+): T | null {
+  const key = (requested ?? "").trim();
+  if (!key) return null;
+  return rows.find((r) => r.id === key) ?? rows.find((r) => !!r.slug && r.slug === key.toLowerCase()) ?? null;
+}
+
+/** What a booking link carries for a condition: its slug when it has one,
+ *  else its id (a database without the column yet). */
+export function categoryLinkKey(row: { id: string; slug?: string | null }): string {
+  return row.slug || row.id;
+}
+
+/**
+ * The address bar's query string with an old id link (`?category=<uuid>`)
+ * swapped for that service's readable slug, every other parameter kept; null
+ * when there is nothing to tidy (no `category`, already a slug, an unknown
+ * id, or a service with no slug yet). Only the display changes: both forms
+ * keep resolving through `requestedCategory`, so a link already shared never
+ * breaks.
+ */
+export function canonicalCategorySearch(
+  search: string,
+  rows: Array<{ id: string; slug?: string | null }>
+): string | null {
+  const params = new URLSearchParams(search);
+  const raw = (params.get("category") ?? "").trim();
+  if (!raw) return null;
+  const row = rows.find((r) => r.id === raw);
+  if (!row?.slug) return null;
+  params.set("category", row.slug);
+  return `?${params.toString()}`;
 }

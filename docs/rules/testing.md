@@ -240,10 +240,11 @@ gears:
    over the same screen or the same money rule. Two or three files, not
    the whole suite. A change that cannot reach a test project stops at `verify`,
    as above.
-2. **Once before the merge -- `npm run test:e2e` in full**, on the branch as
-   it will land. That is the run whose six known failures get read (see the
-   no-egress note above), and the only one that catches a spec broken by a
-   change in a file it does not name.
+2. **The whole suite is CI's, not a local step.** The quick tier on the PR
+   runs what the change can reach plus the smoke set; the full tier on the
+   merge to `staging` (and on the release PR into `main`) is the run that
+   catches a spec broken by a change in a file it does not name. Locally,
+   `npm run test:e2e` in full is for reproducing a CI run, never routine.
 
 **Updating the suite is part of the change, not part of the merge.** A fix
 that changes what a person sees, a rule, a route or a row updates or adds its
@@ -683,8 +684,17 @@ conversion, which `openSlotStarts` now does twice a day instead of per hour
 
 ## The pre-merge quality gate
 
-**A pull request into `staging` runs the whole suite in CI now, on a stack
-that cannot be a real one.** `.github/workflows/quality-gate.yml` splits the
+**The gate runs in two tiers (owner's decision, Dec 2026).** A pull request
+into `staging` gets the **quick** tier: the specs the change can reach plus
+a smoke set, about five minutes. Every merge to `staging`, every release PR
+into `main`, and any PR touching the schema, a script, a workflow, the e2e
+harness, dependencies or the auth proxy get the **full** suite. Never merge
+to `main` unless the last full run on `staging` is green; a red full run on
+`staging` is fixed before anything else. Detail: `docs/ci/QUALITY-GATE.md`,
+"Two tiers".
+
+**The full tier runs the whole suite in CI, on a stack that cannot be a
+real one.** `.github/workflows/quality-gate.yml` splits the
 specs across eight runners (owner of each spec: `e2e/coverage-manifest.json`),
 which `scripts/ci/runner-shards.json` splits again into parallel jobs, and
 each job builds its own disposable Supabase stack on its own machine
@@ -785,19 +795,18 @@ which must not hold real patients. Add `--append-only` only when that project
 may keep append-only rows. The destructive specs stay on CI's stack, and
 `admin-degraded-schema` never runs locally. It prints failing tests and their
 first error lines; full logs are in `.merge-ready/`.
-**What runs locally before a push depends on the size of the change.** A
-small PR -- up to five fixes, no `supabase/schema.sql` change -- gets
-`npm run lint && npm test` plus the one to three specs that cover what moved
-(`npx playwright test e2e/X.spec.ts`), and is pushed; CI's gate, about six
-minutes, runs the rest. A big batch or any schema change gets every runner
-locally first, because a red round costs a push and a log read per attempt:
+**Locally, every change gets `npm run lint && npm test` plus the one to
+three specs that cover what moved (`npx playwright test e2e/X.spec.ts`),
+and is pushed; CI is the regression run (owner's decision, Dec 2026).** The
+whole suite is never run locally as a matter of course, whatever the size of
+the change or a schema change: CI's full tier does that, and a schema change
+always gets it. When CI is red, re-run only the failing spec locally to fix
+it. To reproduce one CI runner by hand,
 `npm run check:merge-ready -- --e2e --append-only --skip-static
---runner <name>` runs exactly the specs the manifest gives that CI runner
+--runner <name>` runs exactly the specs the manifest gives that runner
 (patient, money, therapist, session, admin, hospital, platform, integrity --
-all of a split runner's shards at once), one runner at a time against the
-project in `.env.local`. It stands in for CI's disposable stack when Docker
-is not available. Only when all are green does the branch get pushed, and it
-gets pushed once. Start a fresh
+all of a split runner's shards at once) against the project in
+`.env.local`. Start a fresh
 `npm run dev` before each runner, as CI does: one dev server kept up across
 the whole suite grew to 13 GB and was OOM-killed mid-run, and every spec
 after that failed as ECONNREFUSED - the server's death, not the app's. When CI is
@@ -811,11 +820,9 @@ staging as the QA admin. Specs use `TEST_PASSWORD` from `e2e/helpers.ts`,
 `seed:qa` and global setup refuse to run without the variable, and
 `quality-gate.yml` generates a fresh one per run for the disposable stack.
 
-**Never ask the owner for that password, or for permission to test on
-staging** (owner's standing rule, 2026-12-06). Staging is test data only and
-is approved for the e2e suite, QA-account sign-ins and screen walks. A
-session without `E2E_QA_PASSWORD` does not stop and ask; it takes one of
-these, in order:
+**Without that password, run the browser tests yourself; don't stop and
+wait for it.** Staging is test data only, so the e2e suite, QA-account
+sign-ins and screen walks there are fine. Take one of these, in order:
 1. **The disposable local stack**, the same one CI builds. The password is
    any throwaway value you export yourself (CI uses
    `Gate-<run>-<attempt>!Qa`), because global setup creates the QA accounts
@@ -825,12 +832,33 @@ these, in order:
    images pull with `SUPABASE_INTERNAL_IMAGE_REGISTRY=docker.io`), the
    Supabase CLI at the version `quality-gate.yml` pins (the release binary;
    npm refuses a global install) and `psql`. Then
-   `node scripts/ci/run-runner.mjs <runner>` per runner.
+   `node scripts/ci/run-runner.mjs <runner>` per runner, or one spec with
+   `npx playwright test e2e/<spec> --project=desktop` after sourcing the
+   `.gate.env` the provisioning wrote. In a cloud session, three more
+   things, each of which stopped a run on 2026-12-10:
+   - **No IPv6 in the container.** Realtime listens on IPv6 only
+     (`socket_opts: [:inet6]` in its `runtime.exs`) and exits with
+     `eafnosupport`, so `supabase start` fails at "Initialising schema".
+     Rebuild the pinned image locally under its own tag with that line
+     changed to `[:inet]` (a two-line Dockerfile: `FROM` the image, `RUN sed`
+     on `/app/releases/<version>/runtime.exs`), start the stack with
+     `supabase start -x <the script's EXCLUDED_SERVICES>` first, then run the
+     provisioning script: its pre-pull re-tags the upstream image, but the
+     running container keeps the patched one.
+   - **The session's own credentials.** The preflight refuses a
+     `SUPABASE_ACCESS_TOKEN` or Google Calendar credentials in the
+     environment, and a cloud session may carry both, plus staging's
+     Supabase and Razorpay keys. Run provisioning and Playwright under
+     `env -u <each of them>`, never with them unset by editing a file.
+   - **The browser.** The session's preinstalled Chromium is not the build
+     the lockfile's Playwright expects; set
+     `PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium` rather than
+     downloading one.
 2. **CI's gate**: push, and every runner runs on its own disposable stack.
    Read a red runner from its failure bundle.
 
 Never reset the staging QA accounts' password to get in: CI does not need
-it, but the owner's own local runs do. A screen walk on staging signs QA
+it, but other local runs against staging do. A screen walk on staging signs QA
 accounts in with one-time codes from the admin API (`generateLink` then
 `verifyOtp`), never with a password, from a scratch helper that refuses any
 project but staging and any address but `qa.*@example.test`, and is deleted

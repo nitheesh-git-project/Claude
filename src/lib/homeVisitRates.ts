@@ -275,9 +275,11 @@ export function categoryForLegacyPackageLink(
 }
 
 /** Where a home-visit card's Book button goes: the wizard, opened on that
- *  condition. One shape for /home-visit and the booking hub. */
-export function homeVisitBookHref(categoryId: string): string {
-  return `/book-home-visit?category=${encodeURIComponent(categoryId)}`;
+ *  condition. One shape for /home-visit and the booking hub. Pass the
+ *  condition's slug when it has one (`categoryLinkKey`), so the link reads
+ *  `?category=back-pain`; the id still works. */
+export function homeVisitBookHref(categoryKey: string): string {
+  return `/book-home-visit?category=${encodeURIComponent(categoryKey)}`;
 }
 
 /** A rupee figure typed into the admin form, as integer paise; null when it

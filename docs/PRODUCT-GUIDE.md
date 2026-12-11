@@ -321,6 +321,7 @@ Copy `.env.example` to `.env.local` and fill in:
 | `GOOGLE_CALENDAR_ID` | Calendar the session events are created on; its authorizing account is the meeting organizer, and the account whose Meet permission opens each meeting |
 | `NEXT_PUBLIC_SHOW_DEBUG_NAV` | Optional kill switch for the pre-launch debug bar. The bar is on in every environment; set to exactly `false` to hide it. Its **Test accounts** panel follows the same flag, so set it to `false` on the live site |
 | `NEXT_PUBLIC_GA_MEASUREMENT_ID` | Optional. Google Analytics 4 ID (`G-...`, public by design). Blank switches analytics off: no Analytics choice, no script. Loads only after a visitor accepts in the cookie pop-up, only on public pages and the booking widget |
+| `GA4_PROPERTY_ID`, `GA4_SERVICE_ACCOUNT_EMAIL`, `GA4_SERVICE_ACCOUNT_PRIVATE_KEY` | Optional, **server-only**. Let `/stats` read Google Analytics (Data API, read-only): "Where visitors are" (cities, and who is on the site in the last 30 minutes) and "How visitors found us" (channels). A service account added as Viewer on the GA4 property; the property id is the number, not the `G-...` id. Blank: those two widgets say GA is not connected. Answers are kept per server for 10 minutes (realtime: 1), within GA's daily request budget |
 | `RESEND_API_KEY` / `EMAIL_FROM` | Optional, server-only. Email for the legal workflows through Resend: receipts for complaints and deletion requests, the Grievance Officer's alerts, and closing notes. `EMAIL_FROM` must be on a domain verified in Resend. Unset sends nothing; every case is still on People -> Data requests. With it set, Settings -> Emails switches what is sent (master switch, test mode to one inbox, per-kind switches) and lists the last 100 attempts; test addresses are never mailed |
 | `WHATSAPP_ACCESS_TOKEN` / `WHATSAPP_PHONE_NUMBER_ID` / `WHATSAPP_APP_SECRET` / `WHATSAPP_VERIFY_TOKEN` (`WHATSAPP_GRAPH_VERSION`) | Optional, server-only (token and secret are secrets). WhatsApp session messages through Meta's Cloud API, built and switched off: set from the clinic's WhatsApp Business account once the templates are approved, then Settings -> WhatsApp. Only patients who said yes on their profile; a STOP reply stops them. Steps: `docs/whatsapp/TEMPLATES.md` |
 | `NEXT_PUBLIC_MARKETING_CONSENT_ENABLED` | Optional. `"true"` adds a Marketing choice (ad pixels) to the cookie pop-up. Leave blank until an ad pixel is actually added. The pop-up shows only while this or the GA ID is set |
@@ -493,6 +494,32 @@ admin action.
 **Public marketing:** `/` (home), `/conditions`, `/how-it-works`, `/team`,
 `/mission`, `/hospitals`, `/faq`, `/get-started`, `/book`, `/home-visit`,
 `/book-home-visit`.
+
+**Stats door:** `/stats` (not linked anywhere, `noindex`) asks "Type in your
+identity". The right one (`123456` until an admin sets their own under
+Settings -> Sign-in & security -> Stats page door; the live site refuses
+`123456` and stays shut until one is set) lets that browser in for
+12 hours; a wrong one shows the door's own words and counts towards a pause.
+It is drawn to the canvas's "Login 1 · Editorial": the question large and
+left-aligned, one roomy field with a show/hide eye, a dark Enter button, a
+light/dark switch shared with the stats page, and the clinic's clock large
+and faint in the corner on a wide screen. A wrong try keeps what was typed,
+turns the field rose and says how many tries are left.
+`POST /api/stats-door` checks it, `DELETE` closes the door again,
+`POST /api/admin/stats-door` saves the settings. Behind the door is the
+stats page, a Bento board of 56 widgets in nine sections (Overview, Live,
+People, Sessions, Money, Catalog & pricing, Trust & safety, Settings, System
+health). One range (Today, 7D, 30D, 90D, All), one mode (online or home
+visit) and one country filter (India or outside) apply to every widget, and
+a widget's funnel button overrides them for that widget alone. Home leads
+with money in and orders; "Add widget" pins more to Home in that browser,
+and "Create report" saves the chosen sections as a PDF or as CSVs (one per
+section). People appear as initials; a signed-in admin who can manage
+People can show full names for 15 minutes (`POST /api/admin/stats-names`),
+and every reveal is written to the admin activity log first. The header says whether these
+are Staging or Production figures. Profit & loss matches Admin -> Money ->
+Summary for the same dates. Rules:
+`docs/rules/ops-security.md` "The stats page door".
 
 **Legal (public):** `/privacy`, `/terms`, `/refunds`, `/cookies`,
 `/medical-disclaimer`, `/grievances` - linked from the footer's Legal row on
@@ -1582,10 +1609,14 @@ recommendations that point at them.
 clinical recommendation, so `/` and `/conditions` carry no programme
 catalogue at all: they show treatment categories with their consultation
 price, and a programme's detail dialog no longer lists the courses it leads
-to. Programme cards go to `/book?category=<id>`. `/home-visit` lists every
+to. Programme cards go to `/book?category=<slug>`. `/home-visit` lists every
 condition as **one** home visit at its home-visit price, booked directly
-(`/book-home-visit?category=<id>`), because that visit is the home-visit
+(`/book-home-visit?category=<slug>`), because that visit is the home-visit
 consultation and the only way in for a patient who needs to be seen at home.
+The slug (`general-consultation`, `knee-pain`) is made from the condition's
+title when it is created and never changes after, a rename included, so a
+link already shared keeps working; an older link by id
+(`?category=<uuid>`) still works and shows the slug once the page opens.
 Multi-visit home programmes are recommended, not sold; an old
 `?package=<id>` link still resolves (to its condition, or to the general
 consultation) and a link to a course of visits is answered, not sold. The

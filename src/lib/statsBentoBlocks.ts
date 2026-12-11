@@ -1,0 +1,257 @@
+// What a Bento widget is made of, as plain data: a header and a list of
+// blocks (a big number, a stacked bar, meters, rows, a donut...). The page
+// draws every widget with one renderer, and "Create report" walks the same
+// blocks to write its CSV -- so a figure in a report is the figure on screen.
+//
+// Dependency-free. Text only: no name, email or phone ever goes into a block
+// unmasked (statsBento.maskName), and no id or link.
+
+import type { BentoWidgetId } from "./statsBento";
+
+/** Colours, as roles; the page maps each to a validated palette entry. */
+export type BentoTone = "brand" | "indigo" | "amber" | "rose" | "slate" | "teal2" | "soft" | "hi";
+
+export type BentoChip = { text: string; tone?: BentoTone };
+
+export type BentoBlock =
+  | { k: "big"; value: string; label?: string; size?: "hero" | "lg" | "md"; chips?: BentoChip[] }
+  | { k: "label"; text: string }
+  | { k: "chips"; items: BentoChip[] }
+  | { k: "stack"; label: string; parts: { label: string; value: string; weight: number; tone: BentoTone }[] }
+  | { k: "meters"; items: { label: string; value: string; pct: number; tone?: BentoTone }[] }
+  | { k: "rows"; items: { label: string; value: string; tone?: BentoTone; chip?: BentoChip }[] }
+  | { k: "list"; items: { title: string; sub: string; right?: string; chip?: BentoChip }[] }
+  | { k: "tiles"; min?: number; items: { label: string; value: string; tone?: BentoTone }[] }
+  | { k: "stages"; items: { label: string; value: string; note?: string; tone?: BentoTone }[] }
+  | { k: "bubbles"; label: string; items: { value: string; label: string; weight: number; tone: BentoTone }[] }
+  | { k: "donut"; label: string; center: string; sub: string; items: { label: string; value: number; amount: string; tone: BentoTone }[] }
+  | { k: "bars"; label: string; values: number[]; tone: BentoTone; axis: string[]; height?: number; highlightLast?: boolean; paise?: boolean }
+  | { k: "table"; columns: string[]; rows: string[][]; caption: string }
+  | { k: "heat"; columns: string[]; rows: { label: string; cells: { text: string; level: number }[] }[]; caption: string }
+  | { k: "quote"; text: string; who: string }
+  | { k: "gantt"; ticks: string[]; todayPct: number | null; rows: { label: string; sub: string; chip: BentoChip; used: string; usedPct: number; startPct: number; widthPct: number }[] }
+  | { k: "groups"; items: { title: string; blocks: BentoBlock[] }[] }
+  | { k: "note"; text: string }
+  | { k: "empty"; text: string };
+
+export type BentoPane = { label: string; subtitle?: string; blocks: BentoBlock[] };
+
+export type BentoWidgetData = {
+  id: BentoWidgetId;
+  title: string;
+  subtitle?: string;
+  /** One pane, or several behind the widget's own pills. */
+  panes: BentoPane[];
+  /** Shows masked names, so it carries the eye. */
+  hasNames?: boolean;
+  /** Reads the mode and country filters, so it carries the funnel. */
+  filterable?: boolean;
+};
+
+/** The one sentence a widget shows when its rows could not be read. */
+export const BENTO_UNREADABLE = "We couldn't read this one just now. Every other figure on the page is unaffected.";
+
+export function unreadableWidget(id: BentoWidgetId, title: string): BentoWidgetData {
+  return { id, title, panes: [{ label: "", blocks: [{ k: "empty", text: BENTO_UNREADABLE }] }] };
+}
+
+// ---------------------------------------------------------------- numbers
+
+/** A count in the Indian grouping a reader here counts in: 1,24,800. */
+export function countText(n: number): string {
+  return Math.round(Number.isFinite(n) ? n : 0).toLocaleString("en-IN");
+}
+
+/** "1 session" / "3 sessions". */
+export function plural(n: number, one: string, many = `${one}s`): string {
+  return `${countText(n)} ${n === 1 ? one : many}`;
+}
+
+/** A share of a whole, 0-100, rounded; a whole of zero is 0. */
+export function pctOf(part: number, whole: number): number {
+  if (!(whole > 0)) return 0;
+  return Math.max(0, Math.min(100, (part / whole) * 100));
+}
+
+export function pctText(part: number, whole: number): string {
+  return `${Math.round(pctOf(part, whole))}%`;
+}
+
+/** Meter widths for a list, scaled to its largest value (the biggest is full). */
+export function scaled<T>(items: T[], value: (t: T) => number): number[] {
+  const max = Math.max(0, ...items.map(value));
+  return items.map((t) => (max > 0 ? (value(t) / max) * 100 : 0));
+}
+
+/** Counts by key, biggest first; ties in the order first seen. */
+export function tally<T>(rows: T[], key: (t: T) => string | null | undefined): [string, number][] {
+  const m = new Map<string, number>();
+  for (const r of rows) {
+    const k = key(r);
+    if (!k) continue;
+    m.set(k, (m.get(k) ?? 0) + 1);
+  }
+  return [...m.entries()].sort((a, b) => b[1] - a[1]);
+}
+
+// ---------------------------------------------------------------- report
+
+/** Every figure a widget shows, as (what, value) lines, in reading order. */
+export function blockLines(blocks: BentoBlock[]): [string, string][] {
+  const out: [string, string][] = [];
+  for (const b of blocks) {
+    switch (b.k) {
+      case "big":
+        out.push([b.label ?? "Total", b.value]);
+        for (const c of b.chips ?? []) out.push(["Note", c.text]);
+        break;
+      case "label":
+      case "note":
+        out.push(["Note", b.text]);
+        break;
+      case "chips":
+        for (const c of b.items) out.push(["Note", c.text]);
+        break;
+      case "stack":
+        for (const p of b.parts) out.push([p.label, p.value]);
+        break;
+      case "meters":
+      case "rows":
+      case "tiles":
+      case "stages":
+        for (const i of b.items) out.push([i.label, "value" in i ? i.value : ""]);
+        break;
+      case "list":
+        for (const i of b.items) out.push([`${i.title} (${i.sub})`, [i.right, i.chip?.text].filter(Boolean).join(" ")]);
+        break;
+      case "bubbles":
+        for (const i of b.items) out.push([i.label, i.value]);
+        break;
+      case "donut":
+        for (const i of b.items) out.push([i.label, i.amount]);
+        break;
+      case "bars":
+        // Money bars are paise: the report writes them in rupees, like everything else.
+        out.push([b.label, b.values.map((v) => (b.paise ? (v / 100).toFixed(2) : String(v))).join(" ")]);
+        break;
+      case "table":
+        for (const r of b.rows) out.push([r[0] ?? "", r.slice(1).join(" · ")]);
+        break;
+      case "heat":
+        for (const r of b.rows) out.push([r.label, r.cells.map((c, i) => `${b.columns[i] ?? ""} ${c.text}`).join(" · ")]);
+        break;
+      case "quote":
+        out.push([b.who, b.text]);
+        break;
+      case "gantt":
+        for (const r of b.rows) out.push([r.label, `${r.chip.text} · ${r.used} · ${r.sub}`]);
+        break;
+      case "groups":
+        for (const g of b.items) for (const [k, v] of blockLines(g.blocks)) out.push([`${g.title}: ${k}`, v]);
+        break;
+      case "empty":
+        out.push(["Note", b.text]);
+        break;
+    }
+  }
+  return out;
+}
+
+function csvCell(value: string): string {
+  // A leading = + - @ would be read as a formula by a spreadsheet: quote it
+  // behind an apostrophe so a figure can never run as one.
+  const safe = /^[=+\-@\t\r]/.test(value) && !/^-?[\d₹]/.test(value) ? `'${value}` : value;
+  return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+}
+
+/** One CSV for a list of widgets: widget, view, what, value. */
+export function widgetsCsv(widgets: BentoWidgetData[], scope: string): string {
+  const lines: string[] = [["Widget", "View", "What", "Value"].map(csvCell).join(",")];
+  lines.push([csvCell("Report"), csvCell(""), csvCell("Scope"), csvCell(scope)].join(","));
+  for (const w of widgets) {
+    for (const pane of w.panes) {
+      for (const [what, value] of blockLines(pane.blocks)) {
+        lines.push([w.title, pane.label, what, value].map(csvCell).join(","));
+      }
+    }
+  }
+  return `${lines.join("\r\n")}\r\n`;
+}
+
+// ---------------------------------------------------------------- zip
+
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+
+export function crc32(bytes: Uint8Array): number {
+  let c = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+/**
+ * A plain (stored, uncompressed) zip of a few small text files -- "CSV, one
+ * file per section" as a single download. Names are ASCII; dates are left
+ * at the zip epoch, since a report's own first line says when it was made.
+ */
+export function zipFiles(files: { name: string; text: string }[]): Uint8Array {
+  const enc = new TextEncoder();
+  const parts: Uint8Array[] = [];
+  const central: Uint8Array[] = [];
+  let offset = 0;
+  for (const f of files) {
+    const name = enc.encode(f.name);
+    // A UTF-8 byte-order mark so a spreadsheet reads ₹ and • correctly.
+    const body = enc.encode(`﻿${f.text}`);
+    const crc = crc32(body);
+    const local = new Uint8Array(30 + name.length);
+    const lv = new DataView(local.buffer);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(6, 0x0800, true);
+    lv.setUint16(8, 0, true);
+    lv.setUint32(14, crc, true);
+    lv.setUint32(18, body.length, true);
+    lv.setUint32(22, body.length, true);
+    lv.setUint16(26, name.length, true);
+    local.set(name, 30);
+    const cen = new Uint8Array(46 + name.length);
+    const cv = new DataView(cen.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, body.length, true);
+    cv.setUint32(24, body.length, true);
+    cv.setUint16(28, name.length, true);
+    cv.setUint32(42, offset, true);
+    cen.set(name, 46);
+    parts.push(local, body);
+    central.push(cen);
+    offset += local.length + body.length;
+  }
+  const centralSize = central.reduce((s, c) => s + c.length, 0);
+  const end = new Uint8Array(22);
+  const ev = new DataView(end.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(8, files.length, true);
+  ev.setUint16(10, files.length, true);
+  ev.setUint32(12, centralSize, true);
+  ev.setUint32(16, offset, true);
+  const all = [...parts, ...central, end];
+  const out = new Uint8Array(all.reduce((s, p) => s + p.length, 0));
+  let at = 0;
+  for (const p of all) {
+    out.set(p, at);
+    at += p.length;
+  }
+  return out;
+}

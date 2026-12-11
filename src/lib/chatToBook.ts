@@ -7,6 +7,8 @@ export type ChatMode = "video" | "home";
 
 export type ChatCareOption = {
   id: string;
+  /** What the booking link carries: the readable slug, else the id. */
+  linkKey: string;
   title: string;
   imageUrl: string | null;
   videoPricePaise: number;
@@ -38,12 +40,13 @@ export function chatBookingHref({
 /** The care the chat offers: what the Book hub offers, in the same order,
  *  with a home-visit price where the clinic has one. */
 export function chatCareOptions(
-  categories: { id: string; title: string; price_paise: number; image_url?: string | null }[],
+  categories: { id: string; slug?: string | null; title: string; price_paise: number; image_url?: string | null }[],
   homeVisitConditions: { id: string; price_paise: number }[]
 ): ChatCareOption[] {
   const home = new Map(homeVisitConditions.map((c) => [c.id, c.price_paise]));
   return categories.map((c) => ({
     id: c.id,
+    linkKey: c.slug || c.id,
     title: c.title,
     imageUrl: c.image_url ?? null,
     videoPricePaise: c.price_paise,

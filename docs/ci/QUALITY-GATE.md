@@ -1,8 +1,8 @@
 # The pre-merge quality gate
 
 `.github/workflows/quality-gate.yml` runs on every pull request into
-`staging` and into `main` (the owner's release PR). It is the one check
-that should block a merge. This file covers
+`staging` and into `main` (the owner's release PR), and again after every
+merge to `staging`. It is the one check that should block a merge. This file covers
 how it works, what it proves and what it does not, how to set it up as
 required, and how to reproduce a red run. It is read on demand: nothing
 loads it into a session automatically.
@@ -12,6 +12,51 @@ that the application has no bugs.** `docs/ci/COVERAGE.md` lists, per
 runner, what is covered, what is only partly covered, and what nothing
 proves yet.
 
+## Two tiers
+
+The gate runs in one of two tiers (`scripts/ci/lib/quickGate.mjs`, decided
+by `scripts/ci/tier.mjs`):
+
+| Tier | When | What runs | Aim |
+| --- | --- | --- | --- |
+| **quick** | a pull request into `staging` | the specs the change can reach, plus the smoke set; no SQL checks | about 5 min |
+| **full** | a pull request into `main`; every push to `staging` (each merge); a manual run; a PR that touches what cannot be traced by file | every spec on every runner, every SQL check and integrity script | about 10 min |
+
+- **What the quick tier picks.** The specs that name a changed file's URL or
+  module (`lib/affectedSpecs.mjs`, the same rule `check:merge-ready` uses),
+  and, through the import graph, the specs that visit any page or route a
+  changed component or app file ends up in. `src/lib` is not followed up the
+  graph: it holds the business logic, which is kept dependency-free so its
+  unit tests (always run, in `verify`) cover it, and a shared helper there
+  reaches every page. A change to the root layout or a stylesheet adds the
+  layout audit and the phone walk. Docs, markdown and unit tests pick
+  nothing.
+- **The smoke set** runs on every quick gate whatever changed: admin sign-in,
+  the back-office guard, multi-admin realtime, patient and hospital data
+  isolation, booking rules, a payment capture, a resumed checkout, the phone
+  walk (`SMOKE` in `quickGate.mjs`).
+- **What forces the full tier on a pull request** (`FULL_PATHS`): the schema,
+  a SQL check, any script under `scripts/`, a workflow, the e2e harness
+  (anything in `e2e/` that is not a spec or markdown), dependencies, build or
+  test config, the auth proxy, the Supabase clients and guards. Their reach
+  cannot be traced by file.
+- **Sharding.** Each runner that owns a selected spec gets enough jobs for
+  about two minutes of spec time each (`QUICK_SHARD_SECONDS`), never more
+  jobs than files and never more than `maxRunnerJobs` in all. A runner job
+  spends about three minutes on setup, so that is the five.
+- **The verdict re-derives the tier** from the same commit and event rather
+  than reading the plan job's output, so a quick matrix that lost a job
+  cannot pass. In the quick tier each runner's shards must between them have
+  run every *selected* spec it owns.
+- **What the quick tier can miss**, and what catches it: a break in a spec it
+  did not pick shows up in the full run on the merge to `staging`, which is
+  test data only. The release PR into `main` always runs the full tier, so
+  nothing reaches production without it. **Do not merge to `main` unless the
+  last full run on `staging` is green.**
+- **A manual quick run** (`workflow_dispatch` with `tier: quick`) compares the
+  branch against `staging`'s tip; it is how a change to the quick tier
+  itself is proven, since such a change forces the full tier on its own PR.
+
 ## Pipeline
 
 ```
@@ -20,15 +65,17 @@ pull request -> staging | main
   ├─ coverage-manifest   every e2e spec owned by a runner; no runner empty; no silent coverage loss;
   │                      scripts/ci/runner-shards.json fits the manifest
   ├─ verify              npm run lint + npm test + npm run build (stub Supabase), as in ci.yml
-  └─ plan                runner-shards.json -> the job matrix (seconds)
+  └─ plan                the tier (quick | full) and its job matrix (seconds)
         │  (only `plan` gates the runners; the other three run beside them)
         ▼
-  runner (<runner> or <runner>-<i>of<n>)   19 parallel jobs: 8 runners, some split into shards
+  runner (<runner> or <runner>-<i>of<n>)   full: 19 parallel jobs, 8 runners, some split into shards
+        │                                  quick: only the runners that own a selected spec
         │  each on its own machine with its own disposable Supabase stack
         ▼
   quality-gate           if: always(); green only if every job above succeeded
                          AND every runner × shard uploaded a `passed` summary with tests in it
                          AND each runner's shards were, between them, given every spec it owns
+                         (quick: every selected spec it owns)
         ▼
   human review, then merge (never automated; a release to main is the owner's, by hand)
 ```
@@ -120,7 +167,7 @@ drifted.
 
 ## Timing
 
-The target is a whole gate, pull request to verdict, in about six minutes.
+The target is a full gate, pull request to verdict, in about six minutes (measured nearer ten in Dec 2026), and a quick one in about five.
 Per runner job, before this change, setup took about three minutes and the
 admin runner's tests 32. Now:
 
@@ -130,6 +177,11 @@ admin runner's tests 32. Now:
   parallel (the CLI alone pulls one after another), and only the services
   the app uses are started. The provisioning step then waits for its
   verdict, applies the schema and seeds.
+- **Docker Hub sign-in (optional).** Each runner signs in before the pulls
+  with the repository secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`
+  (a read-only token for public repositories), because anonymous pulls share
+  a rate limit per runner IP. With no secrets, as on a fork's pull request,
+  or a bad token, the step only warns and the pulls go anonymous.
 - **The runners start as soon as `plan` has run**, beside `verify` rather
   than after it.
 - **Caches**: Chromium (keyed on the installed Playwright version), the
@@ -408,8 +460,9 @@ to use with Claude Code. No CI job calls an AI service.
 
 ## Before the push
 
-`npm run check:merge-ready` runs the static jobs and lists the specs the
-change can reach. `-- --e2e` runs those specs against the project in
+Locally, run only the 1-3 specs covering what changed; CI's gate is the
+regression run (see Two tiers). `npm run check:merge-ready` runs the static
+jobs and lists the specs the change can reach. `-- --e2e` runs those specs against the project in
 `.env.local` and prints only the failures. Rules and flags:
 `docs/rules/testing.md`, "The pre-merge quality gate". It catches most of
 what a runner would, so a PR's first CI run is a confirmation rather than a
@@ -478,6 +531,16 @@ package's install script only when `package.json` `allowScripts` names it:
 bump keeps them working. A new dependency whose binary comes from an install
 script needs adding there (`npm install-scripts ls` lists what is waiting);
 without it `npm ci` succeeds and the package fails later.
+
+## Runner image
+
+Every workflow runs on **`ubuntu-24.04`**, never `ubuntu-latest`. GitHub
+moves `ubuntu-latest` to a new release gradually, so for weeks a run gets
+either image at random -- and on `ubuntu-26.04` Playwright's
+`install --with-deps` fails before any test starts (`Unable to locate
+package fonts-unifont` and three other font packages), turning one runner
+red for no reason in the diff. Move to a newer image on purpose: change
+every `runs-on` together, once the browser install works there.
 
 ## Changing the gate
 

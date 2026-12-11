@@ -19,7 +19,7 @@ describe("chatCareOptions", () => {
   it("keeps the hub's order and adds a home-visit price where there is one", () => {
     const opts = chatCareOptions(
       [
-        { id: "a", title: "Orthopaedic care", price_paise: 199900, image_url: "/a.jpg" },
+        { id: "a", title: "Orthopaedic care", price_paise: 199900, image_url: "/a.jpg", slug: "orthopaedic-care" },
         { id: "b", title: "Neurological care", price_paise: 249900 },
       ],
       [{ id: "a", price_paise: 249900 }]
@@ -28,5 +28,7 @@ describe("chatCareOptions", () => {
     expect(opts[0].homeVisit).toEqual({ pricePaise: 249900 });
     expect(opts[1].homeVisit).toBeNull();
     expect(opts[1].imageUrl).toBeNull();
+    // The booking link carries the readable slug, or the id until one exists.
+    expect(opts.map((o) => o.linkKey)).toEqual(["orthopaedic-care", "b"]);
   });
 });

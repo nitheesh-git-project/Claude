@@ -183,6 +183,18 @@ export const RATE_LIMITS = {
     message: "That is several codes tried in a row, so this is paused for a while.",
   },
 
+  /** Typing an identity at the stats page door (/api/stats-door). This is
+   *  the coarse ceiling only: the door's own pause, counted from wrong tries
+   *  and set on the admin screen, is what a person normally meets. Per
+   *  address; closed, because the cap bounds guessing the identity. */
+  statsDoor: {
+    scope: "stats-door",
+    limit: 30,
+    windowSeconds: 900,
+    onCheckFailure: "closed",
+    message: "That is a lot of tries at this door in a row, so it is paused for a while.",
+  },
+
   devReachout: {
     scope: "dev-reachout",
     limit: 5,

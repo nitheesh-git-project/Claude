@@ -47,9 +47,9 @@ the production Supabase project, and the owner does it by hand, deliberately.
 with a merge: `supabase/schema.sql` reaches staging's database only when a
 person applies it.
 
-**Before a push to a PR:** see **Testing** below - a big batch or a schema
-change runs every CI runner locally first. Fix every red, push once; read a
-red CI run from its failure bundle, never the raw log.
+**Before a push to a PR:** see **Testing** below - locally only the specs
+covering the change; CI is the regression run. Read a red CI run from its
+failure bundle, never the raw log.
 
 **Before every merge to `staging`, run `npm run test:a11y`** (axe WCAG 2.2
 AA scan plus a keyboard walk over the public pages and sign-in doors,
@@ -244,21 +244,21 @@ npm run sql:staging -- "<sql>"   # SQL on staging only, no prompt (--file X --tw
 
 **Testing.** Every change runs `npm run lint && npm test` (`verify` adds the
 build) plus the 1-3 specs covering what moved, and amends its spec in the
-same commit when it changes what a person sees, a rule, a route or a row. A
-small PR (up to 5 fixes, no schema change) is then pushed and CI's gate runs
-the whole suite. A big batch or a schema change first runs
-`npm run check:merge-ready -- --e2e --append-only --skip-static --runner <name>`
-for every runner in `scripts/ci/runner-shards.json`. The whole suite is never
-run per fix. A change that cannot reach a test Supabase project stops at
+same commit when it changes what a person sees, a rule, a route or a row,
+then is pushed. **The whole suite never runs locally (owner's rule); CI
+is the regression run:** a PR into `staging` gets the quick tier (affected
+specs + smoke); a schema/script/workflow change, each merge to `staging`
+and a PR into `main` get the full suite. Never merge to `main` unless
+staging's last full run is green. A change that cannot reach a test Supabase project stops at
 `npm run verify`. Detail, and the cases that cannot pass without browser
 egress: `docs/rules/testing.md`, `e2e/README.md`.
 
-**Never ask the owner for `E2E_QA_PASSWORD`, or for leave to test on
-staging.** Staging holds test data only and is approved for e2e, QA sign-ins
-and screen walks (owner's standing rule). Without the password, run the
-runners on the disposable local stack with a throwaway password, exactly as
-`quality-gate.yml` does, or push and let CI's gate run them. Never reset the
-staging QA password, and never point any of it at production.
+**No `E2E_QA_PASSWORD`? Run the browser tests yourself** on the disposable
+local stack with a throwaway password, exactly as `quality-gate.yml` does
+(steps and cloud-session fixes: `docs/rules/testing.md`), or push and let
+CI's gate run them; don't stop and wait for it. Staging holds test data only,
+so e2e, QA sign-ins and screen walks there are fine. Don't reset the staging
+QA password, and never point any of it at production.
 
 **Never ask the owner before SQL or any other Supabase call on staging**
 (project `hqhhnkjkrpyhudmgmawm`, the one starting with `h`). It is a
