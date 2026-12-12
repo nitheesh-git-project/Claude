@@ -252,6 +252,77 @@ test("SD-011 only a signed-in admin can show names, every reveal is logged, and 
   expect(hidden.headers.get("set-cookie") ?? "").toMatch(/mr_stats_names=;/);
 });
 
+test("SD-013 Edit mode arranges Home, Done keeps it in this browser, Reset puts it back", async ({ page }) => {
+  await openDoor(page);
+  await page.getByLabel("Your identity", { exact: true }).fill("123456");
+  await page.getByRole("button", { name: "Enter" }).click();
+  await expect(page.getByTestId("stats-board")).toBeVisible(SEEN);
+  const first = () => page.locator("[data-widget]").first();
+  await expect(first()).toHaveAttribute("data-widget", "moneyHero");
+
+  await page.getByTestId("stats-edit").click();
+  const bar = page.getByTestId("stats-editbar");
+  await expect(bar.getByRole("heading", { name: "Editing Home" })).toBeVisible();
+  // While editing, a widget's own controls give way to its arranging tools.
+  await expect(page.getByRole("button", { name: "Filter Money in", exact: true })).toBeHidden();
+  await page.getByRole("button", { name: "Move Money in later" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Money in moved to place 2" })).toBeAttached();
+  await page.getByRole("button", { name: "Remove Live visitors from Home" }).click();
+  await bar.getByRole("button", { name: "Add widgets" }).click();
+  await page.getByRole("button", { name: "Add Refunds to Home" }).click();
+  await page.getByRole("group", { name: "Size of Orders" }).getByRole("button", { name: "Full width" }).click();
+  await bar.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(bar).toBeHidden();
+
+  // Kept across a reload, and only in this browser.
+  await page.reload();
+  await expect(page.getByTestId("stats-board")).toBeVisible(SEEN);
+  await expect(first()).toHaveAttribute("data-widget", "orders");
+  await expect(page.locator('[data-widget="orders"]')).toHaveClass(/bx-s12/);
+  await expect(page.locator('[data-widget="liveNow"]')).toHaveCount(0);
+  await expect(page.locator('[data-widget="refunds"]')).toBeVisible();
+
+  // Cancel throws an edit away; Reset to default brings back the shipped Home.
+  await page.getByTestId("stats-edit").click();
+  await page.getByRole("button", { name: "Remove Orders from Home" }).click();
+  await page.getByTestId("stats-editbar").getByRole("button", { name: "Cancel" }).click();
+  await expect(page.locator('[data-widget="orders"]')).toBeVisible();
+  await page.getByTestId("stats-edit").click();
+  await page.getByTestId("stats-editbar").getByRole("button", { name: "Reset to default" }).click();
+  await page.getByTestId("stats-editbar").getByRole("button", { name: "Done", exact: true }).click();
+  await expect(first()).toHaveAttribute("data-widget", "moneyHero");
+  await expect(page.locator('[data-widget="refunds"]')).toHaveCount(0);
+  expect(await page.evaluate(() => window.localStorage.getItem("mr-stats-home"))).toBeNull();
+
+  // Refresh reads the figures again from the header.
+  await page.getByTestId("stats-refresh").click();
+  await expect(page.getByTestId("stats-live-pill")).toContainText(/updated/, SEEN);
+});
+
+test("SD-014 the report PDF is built on the server, behind the door, on the export letterhead", async () => {
+  const report = (cookie: string | null, body: Record<string, unknown>) =>
+    fetch(`${BASE}/api/stats-report`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-real-ip": testAddress(), ...(cookie ? { Cookie: cookie } : {}) },
+      body: JSON.stringify(body),
+    });
+  const asked = { range: "30d", mode: "all", country: "all", overrides: { moneyHero: "online.all" }, sections: ["money", "sessions"] };
+  // No pass: not a read of the books.
+  expect((await report(null, asked)).status).toBe(401);
+  const door = passCookie(await tryDoor("123456", testAddress()));
+  expect((await report(door, { ...asked, sections: [] })).status).toBe(400);
+  expect((await report(door, { ...asked, sections: ["nope"] })).status).toBe(400);
+  const bad = await fetch(`${BASE}/api/stats-report`, { method: "POST", headers: { "Content-Type": "application/json", Cookie: door }, body: "{not json" });
+  expect(bad.status).toBe(400);
+
+  const res = await report(door, asked);
+  expect(res.status, await res.clone().text().catch(() => "")).toBe(200);
+  expect(res.headers.get("content-type")).toBe("application/pdf");
+  expect(res.headers.get("content-disposition")).toMatch(/attachment; filename="moverestore-stats-[a-z]+-30d-\d{4}-\d{2}-\d{2}\.pdf"/);
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  expect(new TextDecoder().decode(bytes.slice(0, 5))).toBe("%PDF-");
+});
+
 test("SD-006 only an admin with Settings may change the door", async () => {
   expect((await saveSettings(DEFAULT_BODY)).status).toBe(403);
   expect((await saveSettings(DEFAULT_BODY, await cookieHeaderFor(QA_EMAILS.patientA))).status).toBe(403);
@@ -306,6 +377,9 @@ test("SD-008 asking for an admin sign-in hides the door from everyone else", asy
   try {
     expect((await fetch(`${BASE}/stats`)).status).toBe(404);
     expect((await tryDoor("e2e-door-identity", testAddress())).status).toBe(404);
+    // The report route answers the same 404, and says nothing about who it is for.
+    const report = await fetch(`${BASE}/api/stats-report`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sections: ["money"] }) });
+    expect(report.status).toBe(404);
     const patient = await cookieHeaderFor(QA_EMAILS.patientA);
     expect((await fetch(`${BASE}/stats`, { headers: { Cookie: patient } })).status).toBe(404);
     const admin = await cookieHeaderFor(QA_EMAILS.admin);

@@ -333,11 +333,40 @@ client is the only writer and the log is append-only from any session.
     widget's own override (`?f_<widget>=mode.country`). Ranges run in whole
     IST days ending with today; "Today" compares with the same weekday last
     week. Home leads with money and orders; the widgets listed in
-    `BENTO_NOT_HOME` show there only once pinned with "Add widget" (saved in
-    that browser's `localStorage`, as is the dark theme). "Create report"
-    prints the chosen sections as a PDF or downloads one CSV per section in
-    a zip, built in the browser from the same figures the page shows, with
-    a formula guard on every cell.
+    `BENTO_NOT_HOME` are held back from the shipped Home. "Edit" (Home only)
+    arranges it on a copy -- drag or arrow buttons to move, S/M/L/Full,
+    remove, "Add widgets" from any section, "Reset to default" -- and Done
+    keeps it in that browser's `localStorage` (`mr-stats-home`; the older
+    pins in `mr-stats-pins` are folded in once), as is the dark theme. The
+    layout rules are pure (`HomeLayout` in `statsBento.ts`); a stored layout
+    is read defensively. A Home as shipped keeps the phone's shorter list;
+    an edited one shows exactly what was chosen on every device.
+  - **"Create report" as a PDF is the admin data export's document, built
+    on the server.** `POST /api/stats-report` takes only the filters and the
+    sections, checks the door exactly as the page does
+    (`checkStatsDoorPass`: 503 unreadable or not set up, 404 when the door
+    also asks for an admin sign-in the viewer lacks, 401 without a valid
+    pass), re-reads every source and typesets the figures with
+    `buildTablePdf` (`tablePdf.ts`: the same letterhead, table and footer
+    as every admin export), one row per figure (`statsReportRows`, a chart
+    as its total and highest point). It always prints initials: a document
+    leaves the page, and full names are a logged, 15-minute, on-screen
+    reveal. Bounded by the `statsReport` rate limit. The CSV is still built
+    in the browser from the figures on screen, with a formula guard on
+    every cell.
+  - **The page says when it is loading, and when it couldn't load.** A
+    browser with a valid pass gets a grey skeleton of the board while the
+    sources are read: a `Suspense` fallback inside `page.tsx`, after every
+    check that can answer 404, because a route `loading.tsx` would start the
+    stream first and turn that 404 into a 200 for everyone. A filter, a
+    refresh or a retry runs a thin bar across the top. The header's refresh
+    button reads again and, when nothing new came back (offline, a failed
+    render, 20 seconds), says "Couldn't refresh · figures from <time>"
+    rather than leaving old figures looking new. A widget with nothing to
+    show says which of three things it is -- no rows yet, a failed read
+    (with "Try again"), or a source not connected -- by icon and words. The
+    Google Analytics widgets say how fresh their kept reports are ("as of
+    <time> IST"), and the crumbs say "All times IST".
   - **How it is built.** `src/lib/statsBentoServer.ts` reads every source
     in parallel with the service role, each one on its own: a failed or
     cut-short read is `null`, and only the widgets that need it say "We

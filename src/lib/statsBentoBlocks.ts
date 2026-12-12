@@ -98,8 +98,13 @@ export function tally<T>(rows: T[], key: (t: T) => string | null | undefined): [
 
 // ---------------------------------------------------------------- report
 
-/** Every figure a widget shows, as (what, value) lines, in reading order. */
-export function blockLines(blocks: BentoBlock[]): [string, string][] {
+/**
+ * Every figure a widget shows, as (what, value) lines, in reading order.
+ * `summariseBars` writes a chart's series as its total and highest point
+ * rather than every point -- what a printed page can be read for; the CSV
+ * keeps every point for a spreadsheet.
+ */
+export function blockLines(blocks: BentoBlock[], opts: { summariseBars?: boolean } = {}): [string, string][] {
   const out: [string, string][] = [];
   for (const b of blocks) {
     switch (b.k) {
@@ -132,10 +137,18 @@ export function blockLines(blocks: BentoBlock[]): [string, string][] {
       case "donut":
         for (const i of b.items) out.push([i.label, i.amount]);
         break;
-      case "bars":
+      case "bars": {
         // Money bars are paise: the report writes them in rupees, like everything else.
-        out.push([b.label, b.values.map((v) => (b.paise ? (v / 100).toFixed(2) : String(v))).join(" ")]);
+        const shown = (v: number) => (b.paise ? `₹${(v / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : countText(v));
+        if (opts.summariseBars) {
+          const total = b.values.reduce((t, v) => t + v, 0);
+          const peak = Math.max(0, ...b.values);
+          out.push([b.label, `${b.values.length} points · total ${shown(total)} · highest ${shown(peak)}`]);
+        } else {
+          out.push([b.label, b.values.map((v) => (b.paise ? (v / 100).toFixed(2) : String(v))).join(" ")]);
+        }
         break;
+      }
       case "table":
         for (const r of b.rows) out.push([r[0] ?? "", r.slice(1).join(" · ")]);
         break;
@@ -149,7 +162,7 @@ export function blockLines(blocks: BentoBlock[]): [string, string][] {
         for (const r of b.rows) out.push([r.label, `${r.chip.text} · ${r.used} · ${r.sub}`]);
         break;
       case "groups":
-        for (const g of b.items) for (const [k, v] of blockLines(g.blocks)) out.push([`${g.title}: ${k}`, v]);
+        for (const g of b.items) for (const [k, v] of blockLines(g.blocks, opts)) out.push([`${g.title}: ${k}`, v]);
         break;
       case "empty":
         out.push(["Note", b.text]);
@@ -175,7 +188,7 @@ export function statsReportRows(sections: { label: string; widgets: BentoWidgetD
       let firstOfWidget = true;
       for (const pane of w.panes) {
         let firstOfPane = true;
-        for (const [what, value] of blockLines(pane.blocks)) {
+        for (const [what, value] of blockLines(pane.blocks, { summariseBars: true })) {
           rows.push([firstOfSection ? s.label : "", firstOfWidget ? w.title : "", firstOfPane ? pane.label : "", what, value]);
           firstOfSection = false;
           firstOfWidget = false;

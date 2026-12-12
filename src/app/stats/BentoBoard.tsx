@@ -628,10 +628,10 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
                       {namesOn ? "Hide names" : "Show names"}
                     </button>
                   )}
-                  {section === "overview" && (
-                    <button type="button" className="bx-pillbtn" aria-pressed={editing} onClick={() => (editing ? finishEditing() : startEditing())} data-testid="stats-edit">
+                  {section === "overview" && !editing && (
+                    <button type="button" className="bx-pillbtn" onClick={startEditing} data-testid="stats-edit">
                       <Icon d={ICONS.edit} size={16} />
-                      {editing ? "Done" : "Edit"}
+                      Edit
                     </button>
                   )}
                   <button type="button" className="bx-pillbtn dark" aria-expanded={panel === "report"} disabled={editing} onClick={() => { setPanel(panel === "report" ? "" : "report"); setRepDone(""); setRepError(""); }}>
