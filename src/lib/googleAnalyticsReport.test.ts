@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gaBatchRequest, gaDateRanges, gaLabel, istDate, parseGa, type GaInput } from "./googleAnalyticsReport";
+import { gaBatchRequest, gaConfig, gaDateRanges, gaLabel, istDate, parseGa, type GaInput } from "./googleAnalyticsReport";
 import { GA_NOTE, locations, sources } from "./statsBentoLive";
 import { BENTO_UNREADABLE } from "./statsBentoBlocks";
 import type { BentoCtx } from "./statsBentoCommon";
@@ -120,5 +120,50 @@ describe("the two GA widgets", () => {
   it("say so when the range has no visits", () => {
     const w = sources(ctx({ state: "ok", data: parseGa(BATCH, REALTIME) }, "30d"));
     expect(text(w)).toContain("No visits recorded");
+  });
+});
+
+describe("how the page signs in to Google Analytics", () => {
+  const sa = {
+    GA4_PROPERTY_ID: "properties/412345678",
+    GA4_SERVICE_ACCOUNT_EMAIL: "r@p.iam.gserviceaccount.com",
+    GA4_SERVICE_ACCOUNT_PRIVATE_KEY: "-----BEGIN PRIVATE KEY-----\\nabc\\n-----END PRIVATE KEY-----\\n",
+  };
+  const oauth = {
+    GA4_PROPERTY_ID: "412345678",
+    GA4_OAUTH_CLIENT_ID: "id.apps.googleusercontent.com",
+    GA4_OAUTH_CLIENT_SECRET: "secret",
+    GA4_OAUTH_REFRESH_TOKEN: "1//token",
+  };
+
+  it("is not set up with nothing, or without a numeric property id", () => {
+    expect(gaConfig({})).toBeNull();
+    expect(gaConfig({ ...sa, GA4_PROPERTY_ID: "G-ABC123" })).toBeNull();
+    expect(gaConfig({ ...oauth, GA4_PROPERTY_ID: "" })).toBeNull();
+  });
+
+  it("takes a service account, unescaping the key's line breaks and the properties/ prefix", () => {
+    const c = gaConfig(sa);
+    expect(c?.propertyId).toBe("412345678");
+    expect(c?.auth.kind).toBe("service-account");
+    if (c?.auth.kind === "service-account") expect(c.auth.key).toContain("\nabc\n");
+  });
+
+  it("takes an OAuth refresh token when there is no service account", () => {
+    expect(gaConfig(oauth)?.auth).toEqual({
+      kind: "oauth",
+      clientId: "id.apps.googleusercontent.com",
+      clientSecret: "secret",
+      refreshToken: "1//token",
+    });
+  });
+
+  it("is not set up when the OAuth sign-in is only partly there", () => {
+    expect(gaConfig({ ...oauth, GA4_OAUTH_REFRESH_TOKEN: "" })).toBeNull();
+    expect(gaConfig({ ...oauth, GA4_OAUTH_CLIENT_SECRET: " " })).toBeNull();
+  });
+
+  it("prefers the service account when both are complete", () => {
+    expect(gaConfig({ ...oauth, ...sa })?.auth.kind).toBe("service-account");
   });
 });

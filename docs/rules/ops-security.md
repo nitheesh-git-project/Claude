@@ -373,7 +373,7 @@ client is the only writer and the log is append-only from any session.
     organisation's name and sessions their session code. A profile change
     request shows which fields, never the new values; Settings hides the
     clinic's contact values. Visitor locations and traffic sources come
-    from Google Analytics through a read-only service account
+    from Google Analytics through read-only access (a service account, or an OAuth refresh token for a person who can see the property)
     (`googleAnalyticsServer.ts`; `GA4_*`, server-only) and are aggregates
     only -- cities, countries, channels, counts; no user or client id is
     requested. Unset, the two widgets say GA is not connected; a failed
