@@ -114,6 +114,30 @@ then apply the grant block in `docs/rules/data-schema.md` (the "new Supabase
 project may hold no table privileges" bullet under Schema conventions). It is
 safe to re-run. Do this **before** the first sign-in, not after.
 
+## The 30-minute maintenance timer lives in each database's Vault
+
+The housekeeping sweep (`/api/cron/maintenance`: session reminders, Meet
+retries and waiting rooms, expiry, the risk scan) is called every 30 minutes
+by pg_cron inside each Supabase project: the `maintenance-sweep` job at the
+end of `supabase/schema.sql`. The schema creates the job; it cannot carry the
+target or the secret, so each project needs two Vault entries, set once by a
+person in its SQL editor:
+
+| | Staging | Production |
+| --- | --- | --- |
+| `maintenance_url` | `https://staging.moverestorephysio.com` (already set, 2026-12-12) | `https://moverestorephysio.com` |
+| `cron_secret` | the Vercel **Preview** `CRON_SECRET` | the Vercel **Production** `CRON_SECRET` |
+
+```sql
+select vault.create_secret('<value>', 'cron_secret');
+select public.call_maintenance_sweep();  -- "queued: ..." once both exist
+select status_code, content from net._http_response order by created desc limit 1;  -- 200 {"ok":true,...}
+```
+
+Until both exist the job runs and does nothing. `.github/workflows/maintenance.yml`
+remains as a backup timer; GitHub delays its schedule (13 runs instead of
+~336 in the week to 2026-12-12), which is why it is not the main one.
+
 ## What else keys on the default branch
 
 - **`docs-freshness.yml`** warns on a pull request that changes the app and
