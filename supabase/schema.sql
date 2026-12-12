@@ -22727,8 +22727,28 @@ end $$;
 -- net._http_response (kept about six hours), and every run is listed in
 -- cron.job_run_details:
 --   select status_code, content, created from net._http_response order by created desc limit 5;
-create extension if not exists pg_cron;
-create extension if not exists pg_net with schema extensions;
+--
+-- Creating the two extensions needs a role Supabase lets do so: the hosted
+-- projects (applied through the Management API, by schema-apply.yml and
+-- `npm run sql:staging`) allow it, but the quality gate's local stack
+-- applies this file as a role that may not (Supabase's extension hook reads
+-- a file it lacks permission for). There the timer is skipped with a
+-- WARNING rather than failing the whole file; the gate has no use for a
+-- 30-minute timer anyway. Production applying it is confirmed by
+-- `select * from cron.job`.
+do $$
+begin
+  create extension if not exists pg_cron;
+exception when others then
+  raise warning 'pg_cron not created (%); the maintenance timer is not scheduled on this database', sqlerrm;
+end $$;
+
+do $$
+begin
+  create extension if not exists pg_net with schema extensions;
+exception when others then
+  raise warning 'pg_net not created (%); the maintenance timer cannot call out from this database', sqlerrm;
+end $$;
 
 create or replace function public.call_maintenance_sweep()
 returns text
@@ -22745,6 +22765,9 @@ begin
   -- database without Vault, rather than failing every run.
   if to_regclass('vault.decrypted_secrets') is null then
     return 'skipped: Vault is not available on this database';
+  end if;
+  if not exists (select 1 from pg_extension where extname = 'pg_net') then
+    return 'skipped: pg_net is not installed on this database';
   end if;
   execute $q$select decrypted_secret from vault.decrypted_secrets
              where name = 'maintenance_url' order by created_at desc limit 1$q$ into target;
@@ -22776,9 +22799,17 @@ revoke all on function public.call_maintenance_sweep() from authenticated;
 grant execute on function public.call_maintenance_sweep() to service_role;
 
 -- cron.schedule replaces a job of the same name, so re-running this keeps
--- exactly one.
-select cron.schedule(
-  'maintenance-sweep',
-  '*/30 * * * *',
-  'select public.call_maintenance_sweep()'
-);
+-- exactly one. Only where both extensions exist (see above).
+do $$
+begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron')
+     and exists (select 1 from pg_extension where extname = 'pg_net') then
+    perform cron.schedule(
+      'maintenance-sweep',
+      '*/30 * * * *',
+      'select public.call_maintenance_sweep()'
+    );
+  else
+    raise warning 'maintenance-sweep not scheduled: pg_cron or pg_net is missing on this database';
+  end if;
+end $$;
