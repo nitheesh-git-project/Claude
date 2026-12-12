@@ -123,17 +123,22 @@ export function liveNow(c: BentoCtx): BentoWidgetData {
 function gaWindow(c: BentoCtx, id: "locations" | "sources", title: string, subtitle: string) {
   const ga = c.inputs.ga;
   if (!ga || ga.state === "not-set-up") {
-    return { blocked: { id, title, subtitle, panes: [{ label: "", blocks: [{ k: "empty", text: GA_NOTE }] }] } as BentoWidgetData };
+    return { blocked: { id, title, subtitle, panes: [{ label: "", blocks: [{ k: "empty", text: GA_NOTE, tone: "off" }] }] } as BentoWidgetData };
   }
   if (ga.state !== "ok" || !ga.data?.byRange?.[c.f.range]) return { blocked: unreadableWidget(id, title) };
   return { data: ga.data, window: ga.data.byRange[c.f.range] };
 }
 
+/** "From Google Analytics · as of 10:52 am IST" -- its reports are kept for minutes, so say how fresh. */
+function gaSubtitle(asOfMs: number | undefined): string {
+  return asOfMs ? `From Google Analytics · as of ${formatClinicTime(asOfMs)} IST` : "From Google Analytics";
+}
+
 export function locations(c: BentoCtx): BentoWidgetData {
   const title = "Where visitors are";
-  const subtitle = "From Google Analytics";
-  const g = gaWindow(c, "locations", title, subtitle);
+  const g = gaWindow(c, "locations", title, "From Google Analytics");
   if (g.blocked) return g.blocked;
+  const subtitle = gaSubtitle(g.data.asOfMs);
   const blocks: BentoBlock[] = [];
   if (g.data.now) {
     blocks.push({
@@ -160,8 +165,7 @@ export function locations(c: BentoCtx): BentoWidgetData {
 
 export function sources(c: BentoCtx): BentoWidgetData {
   const title = "How visitors found us";
-  const subtitle = "From Google Analytics";
-  const g = gaWindow(c, "sources", title, subtitle);
+  const g = gaWindow(c, "sources", title, "From Google Analytics");
   if (g.blocked) {
     if (c.inputs.cookies && g.blocked.panes[0].blocks[0]?.k === "empty" && g.blocked.panes[0].blocks[0].text === GA_NOTE) {
       const b = bounds(c);
@@ -170,6 +174,7 @@ export function sources(c: BentoCtx): BentoWidgetData {
     }
     return g.blocked;
   }
+  const subtitle = gaSubtitle(g.data.asOfMs);
   const { channels, sessions } = g.window;
   if (channels.length === 0) {
     return { id: "sources", title, subtitle, panes: [{ label: "", blocks: [{ k: "note", text: `No visits recorded ${bentoRangeNoun(c.f.range)}.` }] }] };

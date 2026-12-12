@@ -1,6 +1,7 @@
 import "server-only";
 import type { createAdminClient } from "@/lib/supabase/admin";
-import { parseStatsDoorRow, STATS_DOOR_SELECT, type StatsDoorControls } from "@/lib/statsDoor";
+import { parseStatsDoorRow, STATS_DOOR_SELECT, statsDoorNotSetUp, type StatsDoorControls } from "@/lib/statsDoor";
+import { statsDoorPassValid } from "@/lib/statsDoorSecret";
 
 // The stats door's one row, read on its own and only with the service role
 // (it holds the identity's hash and the pass-signing key). Unlike phone
@@ -74,4 +75,34 @@ export async function statsDoorAdminAllowed(): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/**
+ * Whether a request behind the stats page may read its figures: the same
+ * four gates the page applies, as an answer a route handler can return.
+ * 503 when the door's row cannot be read or the live door is not set up
+ * (we couldn't check, not "no"), 404 when the door also asks for an admin
+ * sign-in this viewer does not have (it says nothing about who it is for),
+ * 401 with no valid pass.
+ */
+export type StatsDoorCheck =
+  | { ok: true; controls: StatsDoorControls }
+  | { ok: false; status: 401 | 404 | 503; error: string };
+
+export async function checkStatsDoorPass(
+  admin: ReturnType<typeof createAdminClient>,
+  pass: string | undefined,
+  nowMs: number
+): Promise<StatsDoorCheck> {
+  const read = await loadStatsDoorControls(admin);
+  if (read.status !== "ok") return { ok: false, status: 503, error: "We couldn't check your pass just now. Please try again." };
+  const { controls } = read;
+  if (controls.requireAdmin && !(await statsDoorAdminAllowed())) return { ok: false, status: 404, error: "Not found" };
+  if (statsDoorNotSetUp(controls.identitySet, process.env.VERCEL_ENV)) {
+    return { ok: false, status: 503, error: "This door isn't set up yet." };
+  }
+  if (!statsDoorPassValid(pass, controls.cookieKey, nowMs)) {
+    return { ok: false, status: 401, error: "Your pass to the stats page has ended. Open the page again." };
+  }
+  return { ok: true, controls };
 }

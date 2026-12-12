@@ -350,3 +350,140 @@ export function maskTherapist(name: string | null | undefined): string {
   if (masked === "Someone") return "A therapist";
   return masked.startsWith("Dr. ") ? masked : `Dr. ${masked}`;
 }
+
+// ---------------------------------------------------------------- Home, as edited
+
+/**
+ * The sizes a widget can take on Home in Edit mode, as columns of 12. A
+ * tablet and a phone fold these the way they fold every tile.
+ */
+export const HOME_SIZES = [
+  { key: "s", label: "S", name: "Small", span: 3 },
+  { key: "m", label: "M", name: "Medium", span: 6 },
+  { key: "l", label: "L", name: "Large", span: 8 },
+  { key: "xl", label: "Full", name: "Full width", span: 12 },
+] as const satisfies readonly { key: string; label: string; name: string; span: BentoSpan }[];
+
+/** One widget on Home: which one, and how wide (columns of 12). */
+export type HomeItem = { id: BentoWidgetId; span: BentoSpan };
+
+/**
+ * Home as this browser has arranged it. `custom` is false while it is still
+ * the chosen default, which keeps the phone's shorter Home; once the viewer
+ * has edited it, every device shows exactly what they chose.
+ */
+export type HomeLayout = { custom: boolean; items: HomeItem[] };
+
+const SPANS: readonly BentoSpan[] = [3, 4, 5, 6, 7, 8, 12];
+
+/** Home as shipped: the chosen Bento order, without the held-back widgets. */
+export function defaultHomeLayout(): HomeLayout {
+  return {
+    custom: false,
+    items: BENTO_HOME.filter((w) => !BENTO_NOT_HOME.includes(w.id)).map((w) => ({ id: w.id, span: w.span })),
+  };
+}
+
+/**
+ * The layout saved in this browser, read defensively: an unknown widget, a
+ * repeat or an odd width is dropped rather than trusted. With nothing saved,
+ * the widgets pinned before Edit mode existed (`legacyPins`) join the default
+ * at their usual place, so nobody loses what they had pinned.
+ */
+export function parseHomeLayout(raw: string | null, legacyPins: string | null = null): HomeLayout {
+  if (raw) {
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      const list = parsed && typeof parsed === "object" && Array.isArray((parsed as { items?: unknown }).items) ? (parsed as { items: unknown[] }).items : null;
+      if (list) {
+        const items: HomeItem[] = [];
+        for (const v of list) {
+          if (!v || typeof v !== "object") continue;
+          const { id, span } = v as { id?: unknown; span?: unknown };
+          if (!isBentoWidgetId(id) || items.some((x) => x.id === id)) continue;
+          items.push({ id, span: SPANS.includes(span as BentoSpan) ? (span as BentoSpan) : bentoTile(id).span });
+        }
+        return { custom: true, items };
+      }
+    } catch {
+      // Unreadable: fall through to the default.
+    }
+  }
+  const pins = parsePinnedWidgets(legacyPins);
+  if (pins.length === 0) return defaultHomeLayout();
+  return {
+    custom: false,
+    items: BENTO_HOME.filter((w) => !BENTO_NOT_HOME.includes(w.id) || pins.includes(w.id)).map((w) => ({ id: w.id, span: w.span })),
+  };
+}
+
+/** What goes into this browser's storage for a layout. */
+export function serializeHomeLayout(layout: HomeLayout): string {
+  return JSON.stringify({ v: 1, items: layout.items.map(({ id, span }) => ({ id, span })) });
+}
+
+function edited(items: HomeItem[]): HomeLayout {
+  return { custom: true, items };
+}
+
+/** Moves a widget one place earlier (-1) or later (+1); at an end it stays. */
+export function moveHomeItem(layout: HomeLayout, id: BentoWidgetId, delta: -1 | 1): HomeLayout {
+  const i = layout.items.findIndex((x) => x.id === id);
+  const j = i + delta;
+  if (i < 0 || j < 0 || j >= layout.items.length) return layout;
+  const items = [...layout.items];
+  [items[i], items[j]] = [items[j], items[i]];
+  return edited(items);
+}
+
+/** Moves a widget to just before another (a drag dropped on that card). */
+export function moveHomeItemBefore(layout: HomeLayout, id: BentoWidgetId, beforeId: BentoWidgetId): HomeLayout {
+  if (id === beforeId) return layout;
+  const moving = layout.items.find((x) => x.id === id);
+  if (!moving || !layout.items.some((x) => x.id === beforeId)) return layout;
+  const rest = layout.items.filter((x) => x.id !== id);
+  const at = rest.findIndex((x) => x.id === beforeId);
+  return edited([...rest.slice(0, at), moving, ...rest.slice(at)]);
+}
+
+export function removeHomeItem(layout: HomeLayout, id: BentoWidgetId): HomeLayout {
+  if (!layout.items.some((x) => x.id === id)) return layout;
+  return edited(layout.items.filter((x) => x.id !== id));
+}
+
+/** Adds a widget at the end of Home, at its usual width. */
+export function addHomeItem(layout: HomeLayout, id: BentoWidgetId): HomeLayout {
+  if (layout.items.some((x) => x.id === id)) return layout;
+  return edited([...layout.items, { id, span: bentoTile(id).span }]);
+}
+
+export function resizeHomeItem(layout: HomeLayout, id: BentoWidgetId, span: BentoSpan): HomeLayout {
+  if (!SPANS.includes(span)) return layout;
+  return edited(layout.items.map((x) => (x.id === id ? { ...x, span } : x)));
+}
+
+/** The size button a width lights up: the nearest of S, M, L, Full. */
+export function homeSizeOf(span: BentoSpan): (typeof HOME_SIZES)[number]["key"] {
+  let best: (typeof HOME_SIZES)[number] = HOME_SIZES[0];
+  for (const s of HOME_SIZES) if (Math.abs(s.span - span) < Math.abs(best.span - span)) best = s;
+  return best.key;
+}
+
+/** Every widget not on Home, by the section it lives in, for "Add widgets". */
+export function widgetsOffHome(layout: HomeLayout): { section: Exclude<BentoSection, "overview">; ids: BentoWidgetId[] }[] {
+  const on = new Set(layout.items.map((x) => x.id));
+  const seen = new Set<BentoWidgetId>();
+  const out: { section: Exclude<BentoSection, "overview">; ids: BentoWidgetId[] }[] = [];
+  for (const [section, ids] of Object.entries(BENTO_SECTION_WIDGETS) as [Exclude<BentoSection, "overview">, BentoWidgetId[]][]) {
+    const off = ids.filter((id) => !on.has(id) && !seen.has(id));
+    off.forEach((id) => seen.add(id));
+    if (off.length) out.push({ section, ids: off });
+  }
+  return out;
+}
+
+/** Whether a layout is the same as the default (Reset has nothing to do). */
+export function isDefaultHomeLayout(layout: HomeLayout): boolean {
+  const d = defaultHomeLayout().items;
+  return layout.items.length === d.length && layout.items.every((x, i) => x.id === d[i].id && x.span === d[i].span);
+}

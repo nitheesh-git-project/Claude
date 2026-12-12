@@ -25,17 +25,26 @@ function heatLevel(level: number): number {
   return 4;
 }
 
-export function BentoBlocks({ blocks }: { blocks: BentoBlock[] }) {
+/** `onRetry` reads the figures again; a widget that could not be read offers it. */
+export function BentoBlocks({ blocks, onRetry }: { blocks: BentoBlock[]; onRetry?: () => void }) {
   return (
     <>
       {blocks.map((b, i) => (
-        <Block key={i} b={b} />
+        <Block key={i} b={b} onRetry={onRetry} />
       ))}
     </>
   );
 }
 
-function Block({ b }: { b: BentoBlock }) {
+// The three ways a widget can have nothing to show, told apart by more than
+// colour: an icon, the sentence, and (for a failed read) a way to try again.
+const EMPTY_ICONS = {
+  error: "M12 8v5M12 16.5v.01M10.3 3.9L2.6 17.5A2 2 0 004.3 20.5h15.4a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z",
+  off: "M9 7V3M15 7V3M6 7h12v4a6 6 0 01-12 0zM12 17v4",
+  none: "M4 13h4l2 3h4l2-3h4M5.5 6.5L4 13v5h16v-5l-1.5-6.5A1.5 1.5 0 0017 5.5H7a1.5 1.5 0 00-1.5 1z",
+};
+
+function Block({ b, onRetry }: { b: BentoBlock; onRetry?: () => void }) {
   switch (b.k) {
     case "big":
       return (
@@ -49,8 +58,24 @@ function Block({ b }: { b: BentoBlock }) {
       return <span className="bx-label">{b.text}</span>;
     case "note":
       return <p className="bx-note">{b.text}</p>;
-    case "empty":
-      return <p className="bx-empty">{b.text}</p>;
+    case "empty": {
+      const tone = b.tone ?? "none";
+      return (
+        <div className={`bx-empty bx-empty-${tone}`}>
+          <svg className="bx-empty-icon" width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+            <path d={EMPTY_ICONS[tone]} />
+          </svg>
+          <div className="bx-empty-body">
+            <p>{b.text}</p>
+            {tone === "error" && onRetry && (
+              <button type="button" className="bx-pick bx-empty-retry" onClick={onRetry}>
+                Try again
+              </button>
+            )}
+          </div>
+        </div>
+      );
+    }
     case "chips":
       return (
         <div className="bx-chips">
@@ -337,7 +362,7 @@ function Block({ b }: { b: BentoBlock }) {
           {b.items.map((g, i) => (
             <div className="bx-group" key={i}>
               <h3>{g.title}</h3>
-              <BentoBlocks blocks={g.blocks} />
+              <BentoBlocks blocks={g.blocks} onRetry={onRetry} />
             </div>
           ))}
         </div>

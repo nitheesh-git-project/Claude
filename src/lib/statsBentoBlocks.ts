@@ -32,7 +32,9 @@ export type BentoBlock =
   | { k: "gantt"; ticks: string[]; todayPct: number | null; rows: { label: string; sub: string; chip: BentoChip; used: string; usedPct: number; startPct: number; widthPct: number }[] }
   | { k: "groups"; items: { title: string; blocks: BentoBlock[] }[] }
   | { k: "note"; text: string }
-  | { k: "empty"; text: string };
+  /** A widget with nothing to show. `error`: its rows could not be read (it
+   *  offers a retry). `off`: the source is not connected. Neither is a zero. */
+  | { k: "empty"; text: string; tone?: "error" | "off" };
 
 export type BentoPane = { label: string; subtitle?: string; blocks: BentoBlock[] };
 
@@ -52,7 +54,7 @@ export type BentoWidgetData = {
 export const BENTO_UNREADABLE = "We couldn't read this one just now. Every other figure on the page is unaffected.";
 
 export function unreadableWidget(id: BentoWidgetId, title: string): BentoWidgetData {
-  return { id, title, panes: [{ label: "", blocks: [{ k: "empty", text: BENTO_UNREADABLE }] }] };
+  return { id, title, panes: [{ label: "", blocks: [{ k: "empty", text: BENTO_UNREADABLE, tone: "error" }] }] };
 }
 
 // ---------------------------------------------------------------- numbers
@@ -155,6 +157,34 @@ export function blockLines(blocks: BentoBlock[]): [string, string][] {
     }
   }
   return out;
+}
+
+/** The columns of the stats report PDF, the same table shape every admin data export prints. */
+export const REPORT_COLUMNS = ["Section", "Widget", "View", "What", "Value"];
+
+/**
+ * The stats report as table rows for the shared export PDF (tablePdf.ts):
+ * one row per figure, the section and widget written once where they start
+ * so the printed table reads in groups rather than as a wall of repeats.
+ */
+export function statsReportRows(sections: { label: string; widgets: BentoWidgetData[] }[]): string[][] {
+  const rows: string[][] = [];
+  for (const s of sections) {
+    let firstOfSection = true;
+    for (const w of s.widgets) {
+      let firstOfWidget = true;
+      for (const pane of w.panes) {
+        let firstOfPane = true;
+        for (const [what, value] of blockLines(pane.blocks)) {
+          rows.push([firstOfSection ? s.label : "", firstOfWidget ? w.title : "", firstOfPane ? pane.label : "", what, value]);
+          firstOfSection = false;
+          firstOfWidget = false;
+          firstOfPane = false;
+        }
+      }
+    }
+  }
+  return rows;
 }
 
 function csvCell(value: string): string {

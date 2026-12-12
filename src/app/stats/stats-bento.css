@@ -276,7 +276,16 @@
 .bx-quote blockquote { margin: 0; font-size: 13px; line-height: 1.5; }
 .bx-quote figcaption { margin-top: 6px; font-size: 12px; color: var(--b-muted); }
 .bx-note { font-size: 12px; color: var(--b-muted); margin: 0; line-height: 1.45; }
-.bx-empty { font-size: 13px; color: var(--b-muted); padding: 12px; border-radius: 16px; background: var(--b-soft); line-height: 1.5; margin: 0; }
+/* Nothing to show, three ways: no rows yet, a failed read (with a retry), a
+   source not connected. Told apart by icon and words, not colour alone. */
+.bx-empty { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; color: var(--b-muted); padding: 12px; border-radius: 16px; background: var(--b-soft); line-height: 1.5; margin: 0; }
+.bx-empty p { margin: 0; }
+.bx-empty-icon { flex-shrink: 0; margin-top: 1px; }
+.bx-empty-body { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; min-width: 0; }
+.bx-empty-error { background: var(--b-chip-amber-bg); color: var(--b-chip-amber); }
+.bx-empty-error .bx-empty-retry { border-color: currentColor; color: inherit; min-height: 32px; }
+.bx-empty-off { border: 1px dashed var(--b-line); background: transparent; }
+.bx-error { color: var(--b-chip-rose); font-weight: 600; }
 
 .bx-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; align-items: start; }
 .bx-group { display: flex; flex-direction: column; padding: 14px; border-radius: 18px; background: var(--b-soft); min-width: 0; }
@@ -293,7 +302,46 @@
 .bx-gantt-head { display: grid; grid-template-columns: minmax(96px, 1.1fr) 88px minmax(84px, 1fr) minmax(0, 2.4fr); gap: 8px; font-size: 11px; color: var(--b-muted); font-weight: 600; }
 
 .bx-unreadable { margin: 0 32px 32px; }
-.bx-print-only { display: none; }
+.bx-cardbody { display: contents; }
+
+/* The thin bar across the top while figures are on their way. */
+.bx-shell { position: relative; }
+.bx-progress { position: absolute; top: 0; left: 0; right: 0; height: 3px; overflow: hidden; border-radius: 3px 3px 0 0; opacity: 0; transition: opacity 150ms; pointer-events: none; z-index: 5; }
+.bx-progress.on { opacity: 1; }
+.bx-progress::before { content: ""; position: absolute; top: 0; bottom: 0; width: 35%; background: var(--b-brand); animation: bx-slide 1.1s ease-in-out infinite; }
+@keyframes bx-slide { from { left: -35%; } to { left: 100%; } }
+.bx-iconbtn.spin svg { animation: bx-spin 0.9s linear infinite; }
+@keyframes bx-spin { to { transform: rotate(360deg); } }
+.bx-iconbtn:disabled { opacity: 0.4; cursor: default; }
+
+/* The skeleton while a first read is under way. */
+.bx-skel-bar { display: block; border-radius: 10px; background: var(--b-soft); animation: bx-pulse 1.4s ease-in-out infinite; }
+.bx-skel-card { min-height: 150px; }
+@keyframes bx-pulse { 50% { opacity: 0.55; } }
+
+/* Edit mode on Home. */
+.bx-editbar { border: 1px solid var(--b-brand); position: sticky; top: 8px; z-index: 4; box-shadow: var(--b-float); }
+.bx-editbar-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+.bx-addlist { display: flex; flex-direction: column; gap: 12px; max-height: 260px; overflow-y: auto; padding-top: 4px; }
+.bx-addgroup { display: flex; flex-direction: column; gap: 6px; }
+.bx-addgroup .bx-pick { display: inline-flex; align-items: center; gap: 4px; }
+.bx-card-edit { outline: 2px dashed var(--b-line); outline-offset: -2px; cursor: grab; }
+.bx-card-edit .bx-cardbody { opacity: 0.55; }
+.bx-edittools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px; margin: -6px -6px 0; border-radius: 16px; background: var(--b-card); border: 1px solid var(--b-line); }
+.bx-edittools .bx-iconbtn { width: 32px; height: 32px; }
+.bx-edittools .bx-label { margin-right: auto; font-size: 12px; }
+.bx-grip { display: inline-flex; color: var(--b-muted); cursor: grab; }
+.bx-sizes { padding: 2px; }
+.bx-sizes button { min-height: 28px; min-width: 32px; padding: 0 8px; font-size: 12px; }
+.bx-remove { color: var(--b-chip-rose); }
+.bx-dragging { opacity: 0.4; }
+.bx-dropping { box-shadow: 0 0 0 3px var(--b-brand); }
+.bx-dropend { min-height: 64px; display: flex; align-items: center; justify-content: center; border-radius: 20px; border: 2px dashed var(--b-line); color: var(--b-muted); font-size: 13px; text-align: center; padding: 12px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .bx-progress::before { animation: none; left: 0; width: 100%; opacity: 0.6; }
+  .bx-iconbtn.spin svg, .bx-skel-bar { animation: none; }
+}
 .bx-srnote { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* Tablet: 6 columns, the sidebar becomes a scrolling row. */
@@ -331,6 +379,6 @@
   .bx-outer { padding: 0; }
   .bx-shell { box-shadow: none; }
   .bx-card { break-inside: avoid; }
-  .bx-print-hide { display: none !important; }
-  .bx-print-only { display: flex; flex-direction: column; gap: 24px; }
+  .bx-progress, .bx-editbar, .bx-edittools { display: none !important; }
 }
+.bx-cardbtns[hidden] { display: none; }

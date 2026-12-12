@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
@@ -21,6 +22,7 @@ import { livePulse } from "@/lib/statsBentoLive";
 import { scopeCanManage } from "@/lib/adminScope";
 import type { AdminContext } from "@/lib/supabase/requireAdmin";
 import BentoBoard from "./BentoBoard";
+import BoardSkeleton from "./BoardSkeleton";
 import "./stats-door.css";
 import "./stats-bento.css";
 
@@ -67,48 +69,68 @@ export default async function StatsPage({
   const jar = await cookies();
   const pass = jar.get(STATS_DOOR_COOKIE)?.value;
   if (statsDoorPassValid(pass, controls.cookieKey, nowTimestamp())) {
-    const params = await searchParams;
-    const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
-    const filters: BentoFilters = {
-      range: parseBentoRange(one(params.range)),
-      mode: parseBentoMode(one(params.mode)),
-      country: parseBentoCountry(one(params.country)),
-    };
-    const overrides: WidgetOverrides = {};
-    for (const id of BENTO_WIDGET_IDS) {
-      const own = parseWidgetFilter(one(params[`f_${id}`]));
-      if (own) overrides[id] = own;
-    }
-    const nowMs = nowTimestamp();
-    // Read only once the pass is good: nobody at the door causes a read of the
-    // books. Each source that fails to read greys out its own widgets only.
-    const [inputs, viewer] = await Promise.all([loadBentoInputs(createAdminClient(), nowMs), signedInAdmin()]);
-    // Names: initials for everyone, full names only for a signed-in admin who
-    // can manage People, while the pass they were given (after the reveal was
-    // logged) is in date and names them. Anyone else holding it sees initials.
-    const canReveal = !!viewer && scopeCanManage(viewer.scope, "people");
-    const namesPass = readStatsNamesPass(jar.get(STATS_NAMES_COOKIE)?.value, controls.cookieKey, nowMs);
-    const names = canReveal && !!namesPass && namesPass.adminId === viewer?.id;
-    const widgets = buildAllBentoWidgets(inputs, filters, overrides, nowMs, names);
-    const viewerName = viewer ? inputs.profiles?.find((p) => p.id === viewer.id)?.full_name ?? viewer.email ?? null : null;
-    const pulse = livePulse({ inputs, nowMs });
+    // Every check that can answer 404 has run: from here the board streams,
+    // and the grey skeleton stands in while its sources are read.
     return (
-      <BentoBoard
-        widgets={widgets}
-        filters={filters}
-        overrides={overrides}
-        badges={bentoBadges(widgets, inputs, nowMs)}
-        envName={belowDebugBar ? "Staging" : "Production"}
-        live={pulse ? { now: pulse.now } : null}
-        nowMs={nowMs}
-        belowDebugBar={belowDebugBar}
-        canReveal={canReveal}
-        namesUntil={names && namesPass ? namesPass.expiresAtMs : null}
-        viewerInitials={viewer ? initialsOf(viewerName) : null}
-      />
+      <Suspense fallback={<BoardSkeleton belowDebugBar={belowDebugBar} />}>
+        <StatsBoard searchParams={searchParams} cookieKey={controls.cookieKey} belowDebugBar={belowDebugBar} />
+      </Suspense>
     );
   }
   return <StatsDoor copy={controls.copy} belowDebugBar={belowDebugBar} />;
+}
+
+/** The board, once the pass is good: reads every source, then draws. */
+async function StatsBoard({
+  searchParams,
+  cookieKey,
+  belowDebugBar,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  cookieKey: string;
+  belowDebugBar: boolean;
+}) {
+  const jar = await cookies();
+  const params = await searchParams;
+  const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+  const filters: BentoFilters = {
+    range: parseBentoRange(one(params.range)),
+    mode: parseBentoMode(one(params.mode)),
+    country: parseBentoCountry(one(params.country)),
+  };
+  const overrides: WidgetOverrides = {};
+  for (const id of BENTO_WIDGET_IDS) {
+    const own = parseWidgetFilter(one(params[`f_${id}`]));
+    if (own) overrides[id] = own;
+  }
+  const nowMs = nowTimestamp();
+  // Read only once the pass is good: nobody at the door causes a read of the
+  // books. Each source that fails to read greys out its own widgets only.
+  const [inputs, viewer] = await Promise.all([loadBentoInputs(createAdminClient(), nowMs), signedInAdmin()]);
+  // Names: initials for everyone, full names only for a signed-in admin who
+  // can manage People, while the pass they were given (after the reveal was
+  // logged) is in date and names them. Anyone else holding it sees initials.
+  const canReveal = !!viewer && scopeCanManage(viewer.scope, "people");
+  const namesPass = readStatsNamesPass(jar.get(STATS_NAMES_COOKIE)?.value, cookieKey, nowMs);
+  const names = canReveal && !!namesPass && namesPass.adminId === viewer?.id;
+  const widgets = buildAllBentoWidgets(inputs, filters, overrides, nowMs, names);
+  const viewerName = viewer ? inputs.profiles?.find((p) => p.id === viewer.id)?.full_name ?? viewer.email ?? null : null;
+  const pulse = livePulse({ inputs, nowMs });
+  return (
+    <BentoBoard
+      widgets={widgets}
+      filters={filters}
+      overrides={overrides}
+      badges={bentoBadges(widgets, inputs, nowMs)}
+      envName={belowDebugBar ? "Staging" : "Production"}
+      live={pulse ? { now: pulse.now } : null}
+      nowMs={nowMs}
+      belowDebugBar={belowDebugBar}
+      canReveal={canReveal}
+      namesUntil={names && namesPass ? namesPass.expiresAtMs : null}
+      viewerInitials={viewer ? initialsOf(viewerName) : null}
+    />
+  );
 }
 
 /** The signed-in admin looking at the page, if any. Any failure is "nobody": it only ever hides the reveal. */
