@@ -10,7 +10,7 @@ import { useRouter } from "@/lib/useRouter";
 //
 // The button appears for anyone who can see the debug bar, but seeing it and
 // being able to use it are different things -- /api/admin/debug-reset answers
-// 404 unless ALLOW_DEBUG_DATA_RESET is set on the server, and 403 to anyone
+// 404 unless ALLOW_DEBUG_DATA_RESET is exactly "true" on the server, and 403 to anyone
 // who is not a full-scope admin. The UI never decides this.
 
 const PHRASE = "RESET ALL DATA";
@@ -36,7 +36,7 @@ export default function DebugResetButton() {
       if (!res.ok) {
         setError(
           res.status === 404
-            ? "Reset is switched off on this server (ALLOW_DEBUG_DATA_RESET is not set)."
+            ? "Reset is switched off on this server (ALLOW_DEBUG_DATA_RESET is not \"true\" here)."
             : data.error ?? "Could not reset."
         );
         return;

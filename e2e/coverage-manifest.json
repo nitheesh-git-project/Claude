@@ -4723,7 +4723,7 @@
       "required": false,
       "status": "gap",
       "coverage": [],
-      "limitation": "ALLOW_DEBUG_DATA_RESET must stay unset everywhere, including CI, and debug-reset-sql-checks.sql takes AccessExclusiveLock on every table. It is deliberately not run by the gate.",
+      "limitation": "ALLOW_DEBUG_DATA_RESET must stay unset in CI, and debug-reset-sql-checks.sql takes AccessExclusiveLock on every table. It is deliberately not run by the gate.",
       "rules": [
         "docs/rules/ops-security.md"
       ]

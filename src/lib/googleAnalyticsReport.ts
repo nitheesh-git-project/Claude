@@ -172,3 +172,25 @@ export function parseGa(batch: unknown, realtime: unknown): GaData {
   }
   return { byRange, now };
 }
+
+// How the stats page signs in to Google Analytics, read from the server's
+// environment. Pure, so it can be tested. A service account (email + key)
+// wins when both are complete. The OAuth form is for when Google Analytics
+// refuses a service account's address: a refresh token for a person who can
+// already see the property, with the OAuth client it was issued to.
+export type GaAuth =
+  | { kind: "service-account"; email: string; key: string }
+  | { kind: "oauth"; clientId: string; clientSecret: string; refreshToken: string };
+
+export function gaConfig(env: Record<string, string | undefined> = {}): { propertyId: string; auth: GaAuth } | null {
+  const propertyId = (env.GA4_PROPERTY_ID ?? "").trim().replace(/^properties\//, "");
+  if (!/^\d+$/.test(propertyId)) return null;
+  const email = (env.GA4_SERVICE_ACCOUNT_EMAIL ?? "").trim();
+  const key = (env.GA4_SERVICE_ACCOUNT_PRIVATE_KEY ?? "").replace(/\\n/g, "\n").trim();
+  if (email && key.includes("PRIVATE KEY")) return { propertyId, auth: { kind: "service-account", email, key } };
+  const clientId = (env.GA4_OAUTH_CLIENT_ID ?? "").trim();
+  const clientSecret = (env.GA4_OAUTH_CLIENT_SECRET ?? "").trim();
+  const refreshToken = (env.GA4_OAUTH_REFRESH_TOKEN ?? "").trim();
+  if (clientId && clientSecret && refreshToken) return { propertyId, auth: { kind: "oauth", clientId, clientSecret, refreshToken } };
+  return null;
+}

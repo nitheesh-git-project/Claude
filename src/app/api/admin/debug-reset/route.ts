@@ -23,9 +23,10 @@ import { serverError } from "@/lib/apiError";
 //   4. The request must carry the exact confirmation phrase below, which the
 //      UI makes the admin type by hand rather than sending automatically.
 //
-// REMOVE ALLOW_DEBUG_DATA_RESET FROM PRODUCTION BEFORE REAL PATIENTS EXIST.
-// With it unset, this route answers 404 -- not 403 -- so a probe cannot even
-// learn that a reset endpoint is here.
+// Vercel holds ALLOW_DEBUG_DATA_RESET as "false" on production and "true" on
+// staging, deliberately (STAGING.md). Production must never be "true".
+// Anything but exactly "true" (unset, "false") answers 404 -- not 403 -- so
+// a probe cannot even learn that a reset endpoint is here.
 
 export const CONFIRMATION_PHRASE = "RESET ALL DATA";
 

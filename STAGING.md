@@ -31,12 +31,22 @@ with `GH013`, which is the rule working rather than a credential problem.
 | Branch | `staging` | `main` |
 | Data | Test data only. Anything may be created, changed or reset for testing. | Real patients and real data. Never touched by testing. |
 | Debug bar | On: `NEXT_PUBLIC_SHOW_DEBUG_NAV=true` in Vercel | Off: `NEXT_PUBLIC_SHOW_DEBUG_NAV=false` in Vercel |
+| Reset data | Armed: `ALLOW_DEBUG_DATA_RESET=true` in Vercel (Preview target) | Disarmed: `ALLOW_DEBUG_DATA_RESET=false` in Vercel (Production target) |
 
 **The debug bar stays.** It is how staging is tested -- the page jumper, the
 simulated clock, the country override, test accounts, Reset data. Do not
 remove it, change its default, or list deleting it as a launch task: the
-Vercel variable is what keeps it out of production. (`ALLOW_DEBUG_DATA_RESET`
-is separate and must still never be set where real patients are.)
+Vercel variable is what keeps it out of production.
+
+**`ALLOW_DEBUG_DATA_RESET` is set in both, on purpose (owner's standing
+setup -- settled, not a launch task).** Production holds it as `false`,
+staging (Vercel's Preview target, so PR previews too) as `true`. The route
+arms only on exactly `"true"`, so the production variable existing is not a
+risk and is not to be deleted or flagged. Production's copy is a Vercel
+"sensitive" variable whose value the API never returns: "I could not read
+it" is expected there, not a finding. Checked 2026-12-12: Preview reads
+`true`; Production is sensitive, confirmed `false` by the owner. The one
+change that matters is that value: production must never be set to `true`.
 
 **Fixing wording seen on the live site.** Production shows what `main` holds.
 When a tester reports wrong wording on `moverestorephysio.com`:
