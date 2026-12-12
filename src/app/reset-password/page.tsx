@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { NO_RECOVERY_ARRIVAL, readRecoveryArrival } from "@/lib/recoveryArrival";
+import { NO_RECOVERY_ARRIVAL, codeWasExchanged, readRecoveryArrival } from "@/lib/recoveryArrival";
 import { createClient } from "@/lib/supabase/client";
 import ConfirmPasswordField from "@/components/auth/ConfirmPasswordField";
 import PasswordField from "@/components/auth/PasswordField";
@@ -49,14 +49,21 @@ export default function ResetPasswordPage() {
       // handle both so this works regardless of the project's auth flow
       // setting.
       const url = new URL(window.location.href);
-      const { code, tokenHash, viaLink } = arrival;
+      const { code, tokenHash, hashSaysRecovery, viaLink } = arrival;
       let exchanged = false;
       if (tokenHash) {
         const { error } = await supabase.auth.verifyOtp({ type: "recovery", token_hash: tokenHash });
         exchanged = !error;
       } else if (code) {
-        const { error } = await supabase.auth.exchangeCodeForSession(code);
-        exchanged = !error;
+        // The client has usually exchanged it already during init (and then
+        // this call fails, the code being spent); either success counts.
+        const { error: initError } = await supabase.auth.initialize();
+        if (!initError && codeWasExchanged(code, window.location.href)) {
+          exchanged = true;
+        } else {
+          const { error } = await supabase.auth.exchangeCodeForSession(code);
+          exchanged = !error;
+        }
       }
       if (viaLink) {
         // Single-use either way; keep it out of history and screenshots.
@@ -67,10 +74,10 @@ export default function ResetPasswordPage() {
       } = await supabase.auth.getUser();
       let marked = false;
       try {
-        if (user && (exchanged || viaLink)) window.sessionStorage.setItem(RECOVERY_MARK, user.id);
+        if (user && (exchanged || hashSaysRecovery)) window.sessionStorage.setItem(RECOVERY_MARK, user.id);
         marked = !!user && window.sessionStorage.getItem(RECOVERY_MARK) === user.id;
       } catch {
-        marked = !!user && (exchanged || viaLink);
+        marked = !!user && (exchanged || hashSaysRecovery);
       }
       setHasSession(!!user);
       setFromLink(marked);

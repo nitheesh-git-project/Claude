@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NO_RECOVERY_ARRIVAL, readRecoveryArrival } from "./recoveryArrival";
+import { NO_RECOVERY_ARRIVAL, codeWasExchanged, readRecoveryArrival } from "./recoveryArrival";
 
 const base = "https://example.test/reset-password";
 
@@ -32,5 +32,19 @@ describe("readRecoveryArrival", () => {
 
   it("survives a malformed address", () => {
     expect(readRecoveryArrival("not a url", "")).toEqual(NO_RECOVERY_ARRIVAL);
+  });
+});
+
+describe("codeWasExchanged", () => {
+  it("is true once the client has stripped the code it arrived with", () => {
+    expect(codeWasExchanged("abc", base)).toBe(true);
+  });
+
+  it("is false while the code is still in the address (no verifier, or a made-up code)", () => {
+    expect(codeWasExchanged("abc", `${base}?code=abc`)).toBe(false);
+  });
+
+  it("is false when the page never had a code", () => {
+    expect(codeWasExchanged(null, base)).toBe(false);
   });
 });

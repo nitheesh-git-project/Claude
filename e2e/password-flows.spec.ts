@@ -78,7 +78,7 @@ test.describe("passwords", () => {
     }
   });
 
-  test("PW-003: /reset-password typed in shows no password form, signed in or not", async ({ browser }) => {
+  test("PW-003: /reset-password typed in (or with a code this browser never asked for) shows no password form, signed in or not", async ({ browser }) => {
     const who = await createFixtureAccount("reset typed");
     try {
       const anon = await browser.newContext();
@@ -93,6 +93,12 @@ test.describe("passwords", () => {
       const b = await signed.newPage();
       await b.goto(`${BASE}/reset-password`);
       await expect(b.getByTestId("reset-not-from-link")).toContainText("Change password");
+      await expect(b.locator('input[type="password"]')).toHaveCount(0);
+      // A "?code=" this browser never asked for (typed, or a link requested
+      // elsewhere) is not exchanged, so the session already here is not a
+      // reset -- still no form without the current password.
+      await b.goto(`${BASE}/reset-password?code=made-up-code`);
+      await expect(b.getByTestId("reset-not-from-link")).toContainText("Change password", { timeout: 30_000 });
       await expect(b.locator('input[type="password"]')).toHaveCount(0);
       await signed.close();
     } finally {
