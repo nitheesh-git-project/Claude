@@ -34,6 +34,8 @@
   --b-chip-rose: #9f1239;
   --b-chip-amber-bg: #fef3c7;
   --b-chip-amber: #92400e;
+  --b-chip-good-bg: #d1fae5;
+  --b-chip-good: #065f46;
   --b-chip-indigo-bg: #e0e7ff;
   --b-chip-indigo: #3730a3;
   /* Bubbles and heat cells. */
@@ -83,6 +85,8 @@
   --b-chip-rose: #fda4af;
   --b-chip-amber-bg: #3a2a0a;
   --b-chip-amber: #fcd34d;
+  --b-chip-good-bg: #0b3326;
+  --b-chip-good: #6ee7b7;
   --b-chip-indigo-bg: #1e1b4b;
   --b-chip-indigo: #c7d2fe;
   --b-bub-brand: #134e4a;
@@ -382,3 +386,69 @@
   .bx-progress, .bx-editbar, .bx-edittools { display: none !important; }
 }
 .bx-cardbtns[hidden] { display: none; }
+
+/* ---- Phase 2: a figure against the stretch before, and its trend */
+.bx-delta { display: inline-flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.bx-delta-chip { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; background: var(--b-soft); color: var(--b-ink); white-space: nowrap; }
+.bx-delta-chip.good { background: var(--b-chip-good-bg); color: var(--b-chip-good); }
+.bx-delta-chip.bad { background: var(--b-chip-rose-bg); color: var(--b-chip-rose); }
+.bx-delta-vs { font-size: 12px; color: var(--b-muted); white-space: nowrap; }
+.bx-spark { display: block; width: 96px; height: 28px; color: var(--b-brand); flex: none; }
+.bx-spark polyline { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.bx-spark circle { fill: currentColor; }
+.bx-bigline { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 12px; width: 100%; min-width: 0; }
+.bx-bigline .bx-bigrow { flex: 1 1 12em; min-width: 0; }
+.bx-spark { max-width: 100%; }
+/* A narrow card keeps the figure and its change, and drops the trend line. */
+@container (max-width: 300px) { .bx-bigline .bx-spark { display: none; } }
+
+/* ---- Phase 2: the filter bar */
+.bx-count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--b-hi); color: var(--b-hi-ink); font-size: 11px; font-weight: 700; }
+.bx-activebar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.bx-activebar p:empty { display: none; }
+.bx-fchips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.bx-fchip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px 0 12px; border-radius: 999px; border: 1px solid var(--b-line); background: var(--b-t-indigo); color: var(--b-ink); font-size: 13px; font-weight: 600; cursor: pointer; }
+.bx-fchip.plain { background: transparent; color: var(--b-muted); padding: 0 12px; }
+.bx-fchip:hover { border-color: var(--b-muted); }
+.bx-fieldset { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.bx-fieldset legend { padding: 0; margin-bottom: 8px; }
+.bx-dates { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.bx-datefield { display: flex; flex-direction: column; min-width: 160px; }
+.bx-datefield > label { margin: 0 0 4px; font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--b-muted); }
+/* DateField's own trigger, in the board's colours (this sheet is unlayered, so it wins over the utilities). */
+.bx-dates .bx-datebtn { min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--b-line); background: var(--b-card); color: var(--b-ink); font: inherit; font-size: 14px; font-weight: 500; }
+.bx-dates .bx-datebtn span, .bx-dates .bx-datebtn svg { color: inherit; }
+
+/* ---- Phase 2: a widget's menu, its expanded view, and a figure that opens its list */
+.bx-menuwrap { position: relative; display: inline-flex; }
+.bx-card.bx-menuopen { position: relative; z-index: 6; }
+.bx-menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 7; min-width: 232px; margin: 0; padding: 6px; list-style: none; border-radius: 16px; background: var(--b-card); border: 1px solid var(--b-line); box-shadow: var(--b-float); }
+.bx-menu a, .bx-menu button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0 10px; border: 0; border-radius: 10px; background: transparent; color: var(--b-ink); font: inherit; font-size: 13px; font-weight: 600; text-align: left; text-decoration: none; cursor: pointer; }
+.bx-menu a:hover, .bx-menu button:hover { background: var(--b-soft); }
+.bx-biglink { color: inherit; text-decoration: none; border-bottom: 2px dotted color-mix(in srgb, currentColor 35%, transparent); }
+.bx-biglink:hover { border-bottom-style: solid; }
+.bx-undo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; border-radius: 14px; background: var(--b-card); border: 1px solid var(--b-line); font-size: 13px; }
+.bx-undo span { flex: 1; min-width: 12em; }
+.bx-modal { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 24px; background: rgba(15, 23, 42, 0.5); }
+.bx-modal-panel { width: min(1100px, 100%); max-height: calc(100dvh - 48px); overflow-y: auto; overscroll-behavior: contain; box-shadow: var(--b-float); }
+@media (max-width: 640px) { .bx-modal { padding: 8px; } .bx-modal-panel { max-height: calc(100dvh - 16px); } }
+@media print { .bx-menuwrap, .bx-undo, .bx-activebar, .bx-modal { display: none !important; } }
+
+/* ---- Phase 2: chart colours checked for colour-blind readers
+   (dataviz validate_palette.js, all pairs: CVD separation, normal-vision
+   floor, lightness band, chroma, 3:1 against the card, light and dark).
+   Only the marks change; --b-brand stays the page's own teal for focus and links. */
+.bento { --c-brand: #0d9488; --c-indigo: #4f46e5; --c-amber: #d97706; --c-rose: #be123c; }
+.bento[data-theme="dark"] { --c-brand: #14a396; --c-indigo: #818cf8; --c-amber: #d97706; --c-rose: #e11d48; }
+.tone-brand { background: var(--c-brand); } .tone-indigo { background: var(--c-indigo); }
+.tone-amber { background: var(--c-amber); } .tone-rose { background: var(--c-rose); }
+.stroke-brand { stroke: var(--c-brand); } .stroke-indigo { stroke: var(--c-indigo); }
+.stroke-amber { stroke: var(--c-amber); } .stroke-rose { stroke: var(--c-rose); }
+.bx-spark { color: var(--c-brand); }
+
+/* ---- Phase 2: a bar's exact value, on hover, tap or the arrow keys */
+.bx-barswrap { position: relative; border-radius: 8px; cursor: crosshair; touch-action: pan-y; }
+.bx-bars span.on { opacity: 1; outline: 2px solid var(--b-ink); outline-offset: 1px; }
+.bx-tip { position: absolute; bottom: calc(100% + 6px); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 10px; border-radius: 10px; background: var(--b-ink-btn); color: var(--b-on-ink); font-size: 12px; white-space: nowrap; pointer-events: none; z-index: 3; box-shadow: var(--b-float); }
+.bx-tip strong { font-size: 14px; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: no-preference) { .bx-bars span { transition: opacity 120ms ease; } }

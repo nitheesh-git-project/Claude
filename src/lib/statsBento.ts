@@ -27,6 +27,17 @@ export function bentoSectionLabel(section: BentoSection): string {
   return BENTO_SECTIONS.find((s) => s.id === section)?.label ?? "Overview";
 }
 
+/** What each sidebar number counts, said beside it ("8 unassigned"). */
+export const BADGE_MEANINGS: Partial<Record<string, string>> = {
+  money: "taken today",
+  live: "active now",
+  people: "waiting for approval",
+  sessions: "unassigned",
+  trust: "open",
+  catalog: "conditions on sale",
+  health: "failed payments in 24 hours",
+};
+
 // ---------------------------------------------------------------- filters
 
 export const BENTO_RANGES = [
@@ -52,22 +63,143 @@ export const BENTO_COUNTRIES = [
 ] as const;
 export type BentoCountry = (typeof BENTO_COUNTRIES)[number]["key"];
 
-export type BentoFilters = { range: BentoRange; mode: BentoMode; country: BentoCountry };
+/** A preset range, or dates the viewer picked (`?range=custom&from=&to=`). */
+export type BentoRangeKey = BentoRange | "custom";
+
+/** Picked dates, whole IST days, both ends included: "YYYY-MM-DD". */
+export type BentoCustomRange = { from: string; to: string };
+
+export type BentoFilters = { range: BentoRangeKey; mode: BentoMode; country: BentoCountry; custom?: BentoCustomRange | null };
 
 export const DEFAULT_BENTO_FILTERS: BentoFilters = { range: "today", mode: "all", country: "all" };
+
+/**
+ * How far back picked dates may start. The page reads its logs for the last
+ * 90 days (statsBentoServer.ts), so a stretch further back would show some
+ * figures smaller than they were -- the 90D button's reach, and no further.
+ */
+export const CUSTOM_RANGE_MAX_DAYS = 90;
 
 function pick<T extends string>(list: readonly { key: T }[], value: unknown, fallback: T): T {
   return list.some((x) => x.key === value) ? (value as T) : fallback;
 }
 
 export function parseBentoRange(value: unknown): BentoRange {
-  return pick(BENTO_RANGES, value, DEFAULT_BENTO_FILTERS.range);
+  return pick(BENTO_RANGES, value, "today");
 }
 export function parseBentoMode(value: unknown): BentoMode {
   return pick(BENTO_MODES, value, "all");
 }
 export function parseBentoCountry(value: unknown): BentoCountry {
   return pick(BENTO_COUNTRIES, value, "all");
+}
+
+/** The IST calendar date of an instant, "YYYY-MM-DD". */
+export function istDateKey(ms: number): string {
+  return new Date(istDayStart(ms) + IST_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+/** Midnight IST of a "YYYY-MM-DD", or null for anything that is not a real date. */
+export function istDayStartOfKey(key: unknown): number | null {
+  if (typeof key !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(key)) return null;
+  const utc = Date.parse(`${key}T00:00:00Z`);
+  if (!Number.isFinite(utc) || new Date(utc).toISOString().slice(0, 10) !== key) return null;
+  return utc - IST_OFFSET_MS;
+}
+
+/** The earliest and latest date a custom range may name, as of now. */
+export function customRangeLimits(nowMs: number): { min: string; max: string } {
+  const today = istDayStart(nowMs);
+  return { min: istDateKey(today - (CUSTOM_RANGE_MAX_DAYS - 1) * DAY_MS), max: istDateKey(today) };
+}
+
+/**
+ * Picked dates, checked: real dates, in order, inside the window the page can
+ * count. Anything else is null and the page keeps its preset range -- a
+ * hand-edited link never shows a stretch the page would undercount.
+ */
+export function parseCustomRange(from: unknown, to: unknown, nowMs: number): BentoCustomRange | null {
+  const a = istDayStartOfKey(from);
+  const b = istDayStartOfKey(to);
+  if (a === null || b === null || a > b) return null;
+  const { min, max } = customRangeLimits(nowMs);
+  const lo = istDayStartOfKey(min) as number;
+  const hi = istDayStartOfKey(max) as number;
+  if (a < lo || b > hi) return null;
+  return { from: from as string, to: to as string };
+}
+
+/** The page's filters from its query string (or the report's body). */
+export function parseBentoFilters(get: (key: string) => unknown, nowMs: number): BentoFilters {
+  const mode = parseBentoMode(get("mode"));
+  const country = parseBentoCountry(get("country"));
+  if (get("range") === "custom") {
+    const custom = parseCustomRange(get("from"), get("to"), nowMs);
+    if (custom) return { range: "custom", mode, country, custom };
+  }
+  return { range: parseBentoRange(get("range")), mode, country };
+}
+
+function customDays(c: BentoCustomRange): number {
+  return Math.round(((istDayStartOfKey(c.to) as number) - (istDayStartOfKey(c.from) as number)) / DAY_MS) + 1;
+}
+
+/** "3 Nov" from "2026-11-03", in the clinic's words. */
+function dayWords(key: string): string {
+  const [, m, d] = key.split("-").map(Number);
+  const month = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][m - 1];
+  return `${d} ${month}`;
+}
+
+/** "3 Nov – 15 Nov", or "3 Nov" for one day. */
+export function customRangeLabel(c: BentoCustomRange): string {
+  return c.from === c.to ? dayWords(c.from) : `${dayWords(c.from)} – ${dayWords(c.to)}`;
+}
+
+/** The range's name for a heading: "Last 7 days", "3 Nov – 15 Nov". */
+export function bentoFiltersLabel(f: BentoFilters): string {
+  if (f.range === "custom" && f.custom) return customRangeLabel(f.custom);
+  return bentoRangeLabel(f.range === "custom" ? "today" : f.range);
+}
+
+/** The range inside a sentence: "in 7 days", "between 3 Nov and 15 Nov", "on 3 Nov". */
+export function bentoFiltersNoun(f: BentoFilters): string {
+  if (f.range === "custom" && f.custom) {
+    return f.custom.from === f.custom.to ? `on ${dayWords(f.custom.from)}` : `between ${dayWords(f.custom.from)} and ${dayWords(f.custom.to)}`;
+  }
+  return bentoRangeNoun(f.range === "custom" ? "today" : f.range);
+}
+
+/** A file-name-safe word for the range: "7d", "2026-11-03-to-2026-11-15". */
+export function bentoFiltersSlug(f: BentoFilters): string {
+  if (f.range === "custom" && f.custom) return f.custom.from === f.custom.to ? f.custom.from : `${f.custom.from}-to-${f.custom.to}`;
+  return f.range === "custom" ? "today" : f.range;
+}
+
+/** The instants the filters cover: a preset, or the picked days. */
+export function bentoFilterBounds(f: BentoFilters, nowMs: number): { fromMs: number; toMs: number } {
+  if (f.range === "custom" && f.custom) {
+    return { fromMs: istDayStartOfKey(f.custom.from) as number, toMs: (istDayStartOfKey(f.custom.to) as number) + DAY_MS };
+  }
+  return bentoRangeBounds(f.range === "custom" ? "today" : f.range, nowMs);
+}
+
+/** What the filters' stretch is compared with; picked days against as many days just before. */
+export function bentoFilterPreviousBounds(f: BentoFilters, nowMs: number): { fromMs: number; toMs: number; label: string } | null {
+  if (f.range === "custom" && f.custom) {
+    const { fromMs, toMs } = bentoFilterBounds(f, nowMs);
+    const n = customDays(f.custom);
+    return { fromMs: fromMs - (toMs - fromMs), toMs: fromMs, label: n === 1 ? "vs the day before" : `vs the ${n} days before` };
+  }
+  return bentoPreviousBounds(f.range === "custom" ? "today" : f.range, nowMs);
+}
+
+/** How many whole days the filters cover, capped for a chart (All counts 30). */
+export function bentoFilterDays(f: BentoFilters): number {
+  if (f.range === "custom" && f.custom) return customDays(f.custom);
+  if (f.range === "today" || f.range === "custom") return 1;
+  if (f.range === "all") return 30;
+  return Number(f.range.replace("d", ""));
 }
 
 export function bentoRangeLabel(range: BentoRange): string {

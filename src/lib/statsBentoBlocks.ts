@@ -7,6 +7,7 @@
 // unmasked (statsBento.maskName), and no id or link.
 
 import type { BentoWidgetId } from "./statsBento";
+import type { BentoDelta } from "./statsCompare";
 
 /** Colours, as roles; the page maps each to a validated palette entry. */
 export type BentoTone = "brand" | "indigo" | "amber" | "rose" | "slate" | "teal2" | "soft" | "hi";
@@ -14,7 +15,17 @@ export type BentoTone = "brand" | "indigo" | "amber" | "rose" | "slate" | "teal2
 export type BentoChip = { text: string; tone?: BentoTone };
 
 export type BentoBlock =
-  | { k: "big"; value: string; label?: string; size?: "hero" | "lg" | "md"; chips?: BentoChip[] }
+  | {
+      k: "big";
+      value: string;
+      label?: string;
+      size?: "hero" | "lg" | "md";
+      chips?: BentoChip[];
+      /** Against the stretch before (statsCompare.ts). */
+      delta?: BentoDelta;
+      /** A small trend line beside the figure: its last days, oldest first. */
+      spark?: { values: number[]; label: string; paise?: boolean };
+    }
   | { k: "label"; text: string }
   | { k: "chips"; items: BentoChip[] }
   | { k: "stack"; label: string; parts: { label: string; value: string; weight: number; tone: BentoTone }[] }
@@ -25,7 +36,18 @@ export type BentoBlock =
   | { k: "stages"; items: { label: string; value: string; note?: string; tone?: BentoTone }[] }
   | { k: "bubbles"; label: string; items: { value: string; label: string; weight: number; tone: BentoTone }[] }
   | { k: "donut"; label: string; center: string; sub: string; items: { label: string; value: number; amount: string; tone: BentoTone }[] }
-  | { k: "bars"; label: string; values: number[]; tone: BentoTone; axis: string[]; height?: number; highlightLast?: boolean; paise?: boolean }
+  | {
+      k: "bars";
+      label: string;
+      values: number[];
+      tone: BentoTone;
+      axis: string[];
+      height?: number;
+      highlightLast?: boolean;
+      paise?: boolean;
+      /** Each bar's own name for its tooltip ("3 Dec", "6 PM"); the axis holds only three. */
+      points?: string[];
+    }
   | { k: "table"; columns: string[]; rows: string[][]; caption: string }
   | { k: "heat"; columns: string[]; rows: { label: string; cells: { text: string; level: number }[] }[]; caption: string }
   | { k: "quote"; text: string; who: string }
@@ -110,6 +132,7 @@ export function blockLines(blocks: BentoBlock[], opts: { summariseBars?: boolean
     switch (b.k) {
       case "big":
         out.push([b.label ?? "Total", b.value]);
+        if (b.delta) out.push(["Change", b.delta.aria]);
         for (const c of b.chips ?? []) out.push(["Note", c.text]);
         break;
       case "label":

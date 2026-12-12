@@ -509,9 +509,15 @@ turns the field rose and says how many tries are left.
 `POST /api/admin/stats-door` saves the settings. Behind the door is the
 stats page, a Bento board of 56 widgets in nine sections (Overview, Live,
 People, Sessions, Money, Catalog & pricing, Trust & safety, Settings, System
-health). One range (Today, 7D, 30D, 90D, All), one mode (online or home
-visit) and one country filter (India or outside) apply to every widget, and
-a widget's funnel button overrides them for that widget alone. Home leads
+health). One range (Today, 7D, 30D, 90D, All, or picked dates within the
+last 90 days), one mode (online or home visit) and one country filter
+(India or outside) apply to every widget; they sit behind one Filters button,
+show as removable tags, and "Copy link" copies the view. A widget's ⋯ menu
+overrides them for that widget alone, expands it, downloads it as a CSV or
+removes it from Home (with Undo). Headline figures show how they moved
+against the period before (▲/▼ and a percentage) and charts name each bar's
+value on hover, tap or arrow keys. A signed-in admin also gets links from a
+figure to the matching admin list, for the screens their scope opens. Home leads
 with money in and orders; "Edit" arranges Home in that browser (move by
 drag or arrows, S/M/L/Full sizes, remove, add any widget, reset to the
 default), and "Create report" downloads the chosen sections as a PDF on the

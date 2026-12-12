@@ -332,7 +332,24 @@ client is the only writer and the log is append-only from any session.
     `?country=india|abroad`; India is `pricing_country` null or `IN`) and a
     widget's own override (`?f_<widget>=mode.country`). Ranges run in whole
     IST days ending with today; "Today" compares with the same weekday last
-    week. Home leads with money and orders; the widgets listed in
+    week. Picked dates are `?range=custom&from=YYYY-MM-DD&to=YYYY-MM-DD`,
+    whole IST days inside the last 90 (`CUSTOM_RANGE_MAX_DAYS`, the logs'
+    read window), compared with as many days just before; dates outside
+    that, reversed or unreadable fall back to Today (`parseBentoFilters`).
+    Google Analytics reports are kept per preset range, so on picked dates
+    its widgets say to pick a preset rather than show another range's
+    visits. The mode, country and dates sit behind one "Filters" button
+    and show as removable tags; "Copy link" copies the address, which
+    already holds every filter (the link still asks for the identity).
+    A headline figure says how it moved against the period before
+    (`compareFigures` in `statsCompare.ts`: ▲/▼ with a percentage, "New",
+    "No change", read aloud as "Up 12% vs ..."), coloured by whether up is
+    good for that figure, and some carry a small trend line. Every bar
+    chart names each bar's value and time on hover, tap or the arrow keys.
+    Each widget's ⋯ menu holds Expand (a dialog), its own filter, "Download
+    as CSV" and, on Home, "Remove from Home" with Undo. Chart colours come
+    from one palette checked for colour-blind separation in both themes
+    (`--c-*` in `stats-bento.css`), and every mark is named in text. Home leads with money and orders; the widgets listed in
     `BENTO_NOT_HOME` are held back from the shipped Home. "Edit" (Home only)
     arranges it on a copy -- drag or arrow buttons to move, S/M/L/Full,
     remove, "Add widgets" from any section, "Reset to default" -- and Done
@@ -408,14 +425,19 @@ client is the only writer and the log is append-only from any session.
     requested. Unset, the two widgets say GA is not connected; a failed
     read says so, never a zero. Visitor figures elsewhere come from the
     cookie-banner answers and the activity log. The page names no back-office screen or path and links
-    into none: whoever holds the identity may not be an admin.
+    into none for a door holder: whoever holds the identity may not be an
+    admin. Only a signed-in admin gets links from a figure to the admin list
+    it counts (`STATS_DRILL` in `statsDrill.ts`: the headline figure, the
+    widget's menu and the expanded view, opening in a new tab), and only to
+    screens that admin's scope opens (`statsDrillLinks`, through
+    `visibleScreenKeys`); everyone else's render carries none.
   - **Where it is.** The header shows Staging or Production as a label only
     (from `NEXT_PUBLIC_SHOW_DEBUG_NAV`, the debug bar's own signal) and
     "Test data" on staging; each deployment reads its own database. Home
     and Live re-read once a minute while the tab is visible.
   - The page stands alone (`isStatsRoute`: no Navbar, no Footer) but keeps
     the debug bar, and is `noindex`.
-  Tests: `statsDoor.test.ts` (the names pass too), `statsOverview.test.ts`, `statsBento.test.ts`; `e2e/stats-door.spec.ts`; `/stats` is in the
+  Tests: `statsDoor.test.ts` (the names pass too), `statsOverview.test.ts`, `statsBento.test.ts` (picked dates too), `statsCompare.test.ts`, `statsDrill.test.ts`; `e2e/stats-door.spec.ts`; `/stats` is in the
   accessibility scan's `PAGES`.
 - **Rate limiting is Postgres, not Redis, and it fails open.** 173 route
   handlers had nothing throttled. `src/lib/rateLimit.ts` holds the named

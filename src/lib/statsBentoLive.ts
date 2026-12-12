@@ -12,7 +12,7 @@ import { formatClinicDateShort, formatClinicTime } from "./formatDateTime";
 import { promoCodeState } from "./promoCodes";
 import { RISK_SEVERITY_LABELS, type RiskSeverity } from "./riskSignals";
 import { isUserActivityAction, USER_ACTIVITY_META } from "./userActivity";
-import { bentoRangeNoun, istDayStart } from "./statsBento";
+import { bentoFiltersNoun, istDayStart } from "./statsBento";
 import {
   countText,
   pctOf,
@@ -49,7 +49,11 @@ import type { BActivity } from "./statsBentoInputs";
 export const LIVE_WINDOW_MS = 15 * MINUTE_MS;
 
 const ROLE_WORD: Record<string, string> = { patient: "Patient", therapist: "Therapist", hospital: "Hospital", system: "System" };
-const TONES: BentoTone[] = ["brand", "amber", "indigo", "slate", "rose", "teal2"];
+// Four hues checked for colour-blind readers, in a fixed order; a fifth or
+// later item is slate, never a repeated or a near-duplicate hue (teal2 sat
+// too close to brand to tell apart). Every item is named beside its mark.
+const TONES: BentoTone[] = ["brand", "amber", "indigo", "rose", "slate"];
+const toneAt = (i: number): BentoTone => TONES[Math.min(i, TONES.length - 1)];
 
 function countryName(code: string | null | undefined): string {
   if (!code) return "Unknown";
@@ -102,7 +106,7 @@ export function liveNow(c: BentoCtx): BentoWidgetData {
           { label: "Signed in", value: countText(pulse.signedIn), tone: "brand" },
         ],
       },
-      { k: "bars", label: "Activity on the site, last 30 minutes", values: bucket(events), tone: "indigo", axis: ["30 min ago", "15", "now"], height: 64, highlightLast: true },
+      { k: "bars", label: "Activity on the site, last 30 minutes", values: bucket(events), points: Array.from({ length: 30 }, (_, i) => (i === 29 ? "This minute" : `${29 - i} min ago`)), tone: "indigo", axis: ["30 min ago", "15", "now"], height: 64, highlightLast: true },
     ],
   });
   return {
@@ -119,14 +123,23 @@ export function liveNow(c: BentoCtx): BentoWidgetData {
 
 // ---------------------------------------------------------------- Google Analytics widgets
 
+/** What a Google Analytics widget says while the page shows picked dates. */
+export const GA_CUSTOM_NOTE = "Google Analytics figures follow the Today, 7D, 30D, 90D and All buttons. Pick one of those to see visits.";
+
 /** The GA figures for this widget's range, or the widget to show instead. */
 function gaWindow(c: BentoCtx, id: "locations" | "sources", title: string, subtitle: string) {
   const ga = c.inputs.ga;
   if (!ga || ga.state === "not-set-up") {
     return { blocked: { id, title, subtitle, panes: [{ label: "", blocks: [{ k: "empty", text: GA_NOTE, tone: "off" }] }] } as BentoWidgetData };
   }
-  if (ga.state !== "ok" || !ga.data?.byRange?.[c.f.range]) return { blocked: unreadableWidget(id, title) };
-  return { data: ga.data, window: ga.data.byRange[c.f.range] };
+  // Google Analytics' reports are fetched for the preset ranges only; picked
+  // dates say so rather than show another window's visits as theirs.
+  if (c.f.range === "custom") {
+    return { blocked: { id, title, subtitle, panes: [{ label: "", blocks: [{ k: "empty", text: GA_CUSTOM_NOTE, tone: "off" }] }] } as BentoWidgetData };
+  }
+  const range = c.f.range;
+  if (ga.state !== "ok" || !ga.data?.byRange?.[range]) return { blocked: unreadableWidget(id, title) };
+  return { data: ga.data, window: ga.data.byRange[range] };
 }
 
 /** "From Google Analytics · as of 10:52 am IST" -- its reports are kept for minutes, so say how fresh. */
@@ -151,14 +164,14 @@ export function locations(c: BentoCtx): BentoWidgetData {
   }
   const top = g.window.cities.slice(0, 6);
   if (top.length === 0) {
-    blocks.push({ k: "note", text: `No visits recorded ${bentoRangeNoun(c.f.range)}.` });
+    blocks.push({ k: "note", text: `No visits recorded ${bentoFiltersNoun(c.f)}.` });
   } else {
     const widths = scaled(top, (x) => x.users);
     blocks.push({
       k: "meters",
-      items: top.map((x, i) => ({ label: `${x.city}, ${x.country}`, value: countText(x.users), pct: widths[i], tone: TONES[i % TONES.length] })),
+      items: top.map((x, i) => ({ label: `${x.city}, ${x.country}`, value: countText(x.users), pct: widths[i], tone: toneAt(i) })),
     });
-    blocks.push({ k: "note", text: `Visitors by city ${bentoRangeNoun(c.f.range)}; a visitor seen in two cities counts in each.` });
+    blocks.push({ k: "note", text: `Visitors by city ${bentoFiltersNoun(c.f)}; a visitor seen in two cities counts in each.` });
   }
   return { id: "locations", title, subtitle, panes: [{ label: "", blocks }] };
 }
@@ -170,14 +183,14 @@ export function sources(c: BentoCtx): BentoWidgetData {
     if (c.inputs.cookies && g.blocked.panes[0].blocks[0]?.k === "empty" && g.blocked.panes[0].blocks[0].text === GA_NOTE) {
       const b = bounds(c);
       const list = c.inputs.cookies.filter((x) => within(x.created_at, b));
-      g.blocked.panes[0].blocks.push({ k: "note", text: `Meanwhile: ${plural(new Set(list.map((x) => x.visitor_id)).size, "new visitor")} answered the cookie banner ${bentoRangeNoun(c.f.range)}.` });
+      g.blocked.panes[0].blocks.push({ k: "note", text: `Meanwhile: ${plural(new Set(list.map((x) => x.visitor_id)).size, "new visitor")} answered the cookie banner ${bentoFiltersNoun(c.f)}.` });
     }
     return g.blocked;
   }
   const subtitle = gaSubtitle(g.data.asOfMs);
   const { channels, sessions } = g.window;
   if (channels.length === 0) {
-    return { id: "sources", title, subtitle, panes: [{ label: "", blocks: [{ k: "note", text: `No visits recorded ${bentoRangeNoun(c.f.range)}.` }] }] };
+    return { id: "sources", title, subtitle, panes: [{ label: "", blocks: [{ k: "note", text: `No visits recorded ${bentoFiltersNoun(c.f)}.` }] }] };
   }
   const top = channels.slice(0, 5);
   const rest = channels.slice(5).reduce((t, x) => t + x.sessions, 0);
@@ -195,9 +208,9 @@ export function sources(c: BentoCtx): BentoWidgetData {
             label: `Visits by how they arrived: ${parts.map(([n, v]) => `${n} ${pctText(v, sessions)}`).join(", ")}`,
             center: countText(sessions),
             sub: sessions === 1 ? "visit" : "visits",
-            items: parts.map(([n, v], i) => ({ label: n, value: v, amount: pctText(v, sessions), tone: TONES[i % TONES.length] })),
+            items: parts.map(([n, v], i) => ({ label: n, value: v, amount: pctText(v, sessions), tone: toneAt(i) })),
           },
-          { k: "note", text: `Visits ${bentoRangeNoun(c.f.range)}, by Google Analytics' channel: search, social, direct, a link from another site.` },
+          { k: "note", text: `Visits ${bentoFiltersNoun(c.f)}, by Google Analytics' channel: search, social, direct, a link from another site.` },
         ],
       },
     ],
@@ -222,7 +235,7 @@ function countriesPane(c: BentoCtx, b: { fromMs: number; toMs: number }): BentoB
       label: `Visitors by country: ${top.map(([n, v]) => `${n} ${pctText(v, total)}`).join(", ")}`,
       center: countText(top.length),
       sub: top.length === 1 ? "country" : "countries",
-      items: top.map(([n, v], i) => ({ label: n, value: v, amount: pctText(v, total), tone: TONES[i % TONES.length] })),
+      items: top.map(([n, v], i) => ({ label: n, value: v, amount: pctText(v, total), tone: toneAt(i) })),
     },
     { k: "note", text: `${plural(total, "new visitor")}, by the country they browsed from.` },
   ];
@@ -296,7 +309,7 @@ export function actions(c: BentoCtx): BentoWidgetData {
 }
 
 function bentoRangeLabelShort(c: BentoCtx): string {
-  const noun = bentoRangeNoun(c.f.range);
+  const noun = bentoFiltersNoun(c.f);
   return noun.charAt(0).toUpperCase() + noun.slice(1);
 }
 
@@ -326,9 +339,9 @@ export function dashboards(c: BentoCtx): BentoWidgetData {
       {
         k: "bubbles",
         label: `In dashboards now: ${roles.map((r) => `${now[r]} ${r}s`).join(", ")}`,
-        items: roles.map((r, i) => ({ value: countText(now[r]), label: `${r}s now`, weight: Math.max(0.35, now[r] / max), tone: (["amber", "brand", "indigo"] as BentoTone[])[["patient", "therapist", "hospital"].indexOf(r)] ?? TONES[i] })),
+        items: roles.map((r, i) => ({ value: countText(now[r]), label: `${r}s now`, weight: Math.max(0.35, now[r] / max), tone: (["amber", "brand", "indigo"] as BentoTone[])[["patient", "therapist", "hospital"].indexOf(r)] ?? toneAt(i) })),
       },
-      { k: "bars", label: "People active in their dashboards per day, last 7 days", values: perDayActive, tone: "indigo", axis: [formatClinicDateShort(days[0]), "", "Today"], height: 48, highlightLast: true },
+      { k: "bars", label: "People active in their dashboards per day, last 7 days", values: perDayActive, points: days.map((d, i) => (i === days.length - 1 ? "Today" : formatClinicDateShort(d))), tone: "indigo", axis: [formatClinicDateShort(days[0]), "", "Today"], height: 48, highlightLast: true },
       { k: "rows", items: roles.map((r) => ({ label: `${ROLE_WORD[r]}s active today`, value: countText(day[r]) })) },
     ],
   });
@@ -653,14 +666,14 @@ export function conditions(c: BentoCtx): BentoWidgetData {
       label,
       blocks: top.length
         ? [{ k: "meters", items: top.map((r, i) => ({ label: r[0], value: `${countText(r[1].n)} · ${inrShort(r[1].paise)}`, pct: widths[i], tone: "brand" })) }]
-        : [{ k: "note", text: `No sessions ${bentoRangeNoun(c.f.range)}.` }],
+        : [{ k: "note", text: `No sessions ${bentoFiltersNoun(c.f)}.` }],
     };
   };
   const byCountry = tally(list, (a) => countryName(a.pricing_country ?? "IN"));
   return {
     id: "conditions",
     title: "Conditions",
-    subtitle: `${countText(on)} on · ${countText(off)} off · ${bentoRangeNoun(c.f.range)}`,
+    subtitle: `${countText(on)} on · ${countText(off)} off · ${bentoFiltersNoun(c.f)}`,
     filterable: true,
     panes: [
       pane("Sessions", (r) => r[1].n),

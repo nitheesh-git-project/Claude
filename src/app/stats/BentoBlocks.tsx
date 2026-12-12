@@ -1,4 +1,9 @@
+"use client";
+
+import { useState } from "react";
 import type { BentoBlock, BentoChip, BentoTone } from "@/lib/statsBentoBlocks";
+import { countText } from "@/lib/statsBentoBlocks";
+import type { BentoDelta } from "@/lib/statsCompare";
 
 // Draws a widget's blocks. Every mark is named in text beside it (a legend,
 // a label, an aria-label), so no figure is told by colour alone.
@@ -25,12 +30,19 @@ function heatLevel(level: number): number {
   return 4;
 }
 
-/** `onRetry` reads the figures again; a widget that could not be read offers it. */
-export function BentoBlocks({ blocks, onRetry }: { blocks: BentoBlock[]; onRetry?: () => void }) {
+type FigureLink = { href: string; label: string };
+
+/**
+ * `onRetry` reads the figures again; a widget that could not be read offers
+ * it. `figureLink` makes the widget's headline figure open the list it
+ * counts, in the admin (a signed-in admin's own screens only).
+ */
+export function BentoBlocks({ blocks, onRetry, figureLink }: { blocks: BentoBlock[]; onRetry?: () => void; figureLink?: FigureLink | null }) {
+  const first = figureLink ? blocks.findIndex((b) => b.k === "big") : -1;
   return (
     <>
       {blocks.map((b, i) => (
-        <Block key={i} b={b} onRetry={onRetry} />
+        <Block key={i} b={b} onRetry={onRetry} link={i === first ? figureLink : null} />
       ))}
     </>
   );
@@ -44,16 +56,142 @@ const EMPTY_ICONS = {
   none: "M4 13h4l2 3h4l2-3h4M5.5 6.5L4 13v5h16v-5l-1.5-6.5A1.5 1.5 0 0017 5.5H7a1.5 1.5 0 00-1.5 1z",
 };
 
-function Block({ b, onRetry }: { b: BentoBlock; onRetry?: () => void }) {
+/**
+ * A bar chart whose every bar tells its exact value: on hover, on a tap, and
+ * from the keyboard (focus the chart, then the arrow keys walk the bars).
+ * The tooltip only adds to what is already there -- the chart's label says
+ * what it shows, and the CSV and the report carry every value.
+ */
+function Bars({ b }: { b: Extract<BentoBlock, { k: "bars" }> }) {
+  const [active, setActive] = useState<number | null>(null);
+  const max = Math.max(0, ...b.values);
+  const n = b.values.length;
+  const shown = (v: number) => (b.paise ? `₹${(v / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 })}` : countText(v));
+  const nameOf = (i: number) => b.points?.[i] ?? `Point ${i + 1} of ${n}`;
+  const indexAt = (e: React.PointerEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    if (r.width <= 0 || n === 0) return null;
+    return Math.max(0, Math.min(n - 1, Math.floor(((e.clientX - r.left) / r.width) * n)));
+  };
+  const onKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (n === 0) return;
+    const at = active ?? (e.key === "ArrowLeft" || e.key === "End" ? n : -1);
+    let next: number | null = null;
+    if (e.key === "ArrowRight") next = Math.min(n - 1, at + 1);
+    else if (e.key === "ArrowLeft") next = Math.max(0, at - 1);
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = n - 1;
+    else if (e.key === "Escape") next = null;
+    else return;
+    e.preventDefault();
+    setActive(next);
+  };
+  const tipLeft = active === null ? 0 : ((active + 0.5) / n) * 100;
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      <div
+        className="bx-barswrap"
+        role="group"
+        tabIndex={0}
+        aria-label={`${b.label}. Use the left and right arrow keys to read each bar.`}
+        onPointerMove={(e) => e.pointerType === "mouse" && setActive(indexAt(e))}
+        onPointerDown={(e) => setActive(indexAt(e))}
+        onPointerLeave={(e) => e.pointerType === "mouse" && setActive(null)}
+        onBlur={() => setActive(null)}
+        onKeyDown={onKey}
+      >
+        <div className="bx-bars" aria-hidden="true" style={{ height: b.height ?? 64 }}>
+          {b.values.map((v, i) => {
+            const h = max > 0 && v > 0 ? Math.max(6, Math.round((v / max) * 100)) : 4;
+            const last = b.highlightLast && i === n - 1;
+            return <span key={i} className={`${v > 0 ? `${toneClass(b.tone)}${last ? " last" : ""}` : "zero"}${i === active ? " on" : ""}`} style={{ height: `${h}%` }} />;
+          })}
+        </div>
+        {active !== null && (
+          <span className="bx-tip" style={{ left: `clamp(48px, ${tipLeft}%, calc(100% - 48px))` }} aria-hidden="true" data-testid="stats-bar-tip">
+            <strong>{shown(b.values[active])}</strong>
+            <span>{nameOf(active)}</span>
+          </span>
+        )}
+        <span className="bx-srnote" aria-live="polite">
+          {active !== null ? `${nameOf(active)}: ${shown(b.values[active])}` : ""}
+        </span>
+      </div>
+      {b.axis.length > 0 && (
+        <div className="bx-axis" aria-hidden="true">
+          {b.axis.map((a, i) => (
+            <span key={i}>{a}</span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** "▲ 12% vs the 7 days before": the arrow and the words, never colour alone. */
+function Delta({ d }: { d: BentoDelta }) {
+  return (
+    <span className="bx-delta" data-testid="stats-delta">
+      <span className={`bx-delta-chip ${d.sense}`} aria-hidden="true">
+        {d.text}
+      </span>
+      <span className="bx-delta-vs" aria-hidden="true">
+        {d.against}
+      </span>
+      <span className="bx-srnote">{d.aria}</span>
+    </span>
+  );
+}
+
+function money(paise: number): string {
+  return `₹${Math.round(paise / 100).toLocaleString("en-IN")}`;
+}
+
+/** A small trend line: the shape of the last days, named in words for a reader. */
+function Spark({ values, label, paise }: { values: number[]; label: string; paise?: boolean }) {
+  if (values.length < 2) return null;
+  const max = Math.max(0, ...values);
+  const w = 96;
+  const h = 28;
+  const step = w / (values.length - 1);
+  const y = (v: number) => (max > 0 ? h - 3 - ((h - 6) * v) / max : h - 3);
+  const points = values.map((v, i) => `${(i * step).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+  const shown = (v: number) => (paise ? money(v) : countText(v));
+  const last = values[values.length - 1];
+  return (
+    <svg className="bx-spark" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" role="img" aria-label={`${label}: ${shown(values[0])} to ${shown(last)}, highest ${shown(max)}`}>
+      <polyline points={points} />
+      <circle cx={(values.length - 1) * step} cy={y(last)} r="2.2" />
+    </svg>
+  );
+}
+
+function Block({ b, onRetry, link }: { b: BentoBlock; onRetry?: () => void; link?: FigureLink | null }) {
   switch (b.k) {
-    case "big":
-      return (
+    case "big": {
+      const row = (
         <div className="bx-bigrow">
-          <span className={`bx-big ${b.size ?? "lg"}`}>{b.value}</span>
+          {link ? (
+            <a className={`bx-big bx-biglink ${b.size ?? "lg"}`} href={link.href} target="_blank" rel="noopener noreferrer" title={`Open ${link.label} in the admin`}>
+              {b.value}
+              <span className="bx-srnote">{`, open ${link.label} in the admin (new tab)`}</span>
+            </a>
+          ) : (
+            <span className={`bx-big ${b.size ?? "lg"}`}>{b.value}</span>
+          )}
           {b.label && <span className="bx-label">{b.label}</span>}
+          {b.delta && <Delta d={b.delta} />}
           {b.chips?.map((c, i) => <Chip key={i} chip={c} />)}
         </div>
       );
+      if (!b.spark) return row;
+      return (
+        <div className="bx-bigline">
+          {row}
+          <Spark values={b.spark.values} label={b.spark.label} paise={b.spark.paise} />
+        </div>
+      );
+    }
     case "label":
       return <span className="bx-label">{b.text}</span>;
     case "note":
@@ -243,27 +381,8 @@ function Block({ b, onRetry }: { b: BentoBlock; onRetry?: () => void }) {
         </div>
       );
     }
-    case "bars": {
-      const max = Math.max(0, ...b.values);
-      return (
-        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          <div className="bx-bars" role="img" aria-label={b.label} style={{ height: b.height ?? 64 }}>
-            {b.values.map((v, i) => {
-              const h = max > 0 && v > 0 ? Math.max(6, Math.round((v / max) * 100)) : 4;
-              const last = b.highlightLast && i === b.values.length - 1;
-              return <span key={i} className={v > 0 ? `${toneClass(b.tone)}${last ? " last" : ""}` : "zero"} style={{ height: `${h}%` }} />;
-            })}
-          </div>
-          {b.axis.length > 0 && (
-            <div className="bx-axis" aria-hidden="true">
-              {b.axis.map((a, i) => (
-                <span key={i}>{a}</span>
-              ))}
-            </div>
-          )}
-        </div>
-      );
-    }
+    case "bars":
+      return <Bars b={b} />;
     case "table":
       return (
         <div className="bx-tablewrap" tabIndex={0} role="region" aria-label={b.caption}>

@@ -10,9 +10,7 @@ import { loadStatsDoorControls, statsDoorAdminAllowed } from "@/lib/statsDoorSer
 import StatsDoor from "./StatsDoor";
 import {
   BENTO_WIDGET_IDS,
-  parseBentoCountry,
-  parseBentoMode,
-  parseBentoRange,
+  parseBentoFilters,
   parseWidgetFilter,
   type BentoFilters,
 } from "@/lib/statsBento";
@@ -20,6 +18,7 @@ import { loadBentoInputs } from "@/lib/statsBentoServer";
 import { bentoBadges, buildAllBentoWidgets, type WidgetOverrides } from "@/lib/statsBentoWidgets";
 import { livePulse } from "@/lib/statsBentoLive";
 import { scopeCanManage } from "@/lib/adminScope";
+import { statsDrillLinks } from "@/lib/statsDrill";
 import type { AdminContext } from "@/lib/supabase/requireAdmin";
 import BentoBoard from "./BentoBoard";
 import BoardSkeleton from "./BoardSkeleton";
@@ -93,17 +92,13 @@ async function StatsBoard({
   const jar = await cookies();
   const params = await searchParams;
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
-  const filters: BentoFilters = {
-    range: parseBentoRange(one(params.range)),
-    mode: parseBentoMode(one(params.mode)),
-    country: parseBentoCountry(one(params.country)),
-  };
+  const nowMs = nowTimestamp();
+  const filters: BentoFilters = parseBentoFilters((key) => one(params[key]), nowMs);
   const overrides: WidgetOverrides = {};
   for (const id of BENTO_WIDGET_IDS) {
     const own = parseWidgetFilter(one(params[`f_${id}`]));
     if (own) overrides[id] = own;
   }
-  const nowMs = nowTimestamp();
   // Read only once the pass is good: nobody at the door causes a read of the
   // books. Each source that fails to read greys out its own widgets only.
   const [inputs, viewer] = await Promise.all([loadBentoInputs(createAdminClient(), nowMs), signedInAdmin()]);
@@ -129,6 +124,9 @@ async function StatsBoard({
       canReveal={canReveal}
       namesUntil={names && namesPass ? namesPass.expiresAtMs : null}
       viewerInitials={viewer ? initialsOf(viewerName) : null}
+      // Links into the back office: a signed-in admin's own screens only, and
+      // nothing at all for anyone else who got through the door.
+      drills={statsDrillLinks(viewer?.scope ?? null)}
     />
   );
 }

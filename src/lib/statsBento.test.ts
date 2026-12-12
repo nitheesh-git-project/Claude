@@ -6,8 +6,17 @@ import {
   BENTO_SECTION_WIDGETS,
   BENTO_SECTIONS,
   BENTO_WIDGET_IDS,
+  bentoFilterBounds,
+  bentoFilterDays,
+  bentoFilterPreviousBounds,
+  bentoFiltersLabel,
+  bentoFiltersNoun,
+  bentoFiltersSlug,
   bentoPreviousBounds,
   bentoRangeBounds,
+  customRangeLimits,
+  parseBentoFilters,
+  parseCustomRange,
   bentoVisibleWidgets,
   bentoWidgetSection,
   countryMatches,
@@ -325,5 +334,56 @@ describe("building every widget", () => {
     const shown = JSON.stringify(buildAllBentoWidgets(full, { range: "all", mode: "all", country: "all" }, {}, NOW, true));
     expect(shown).toContain("Asha Ramanathan");
     expect(shown).toContain("Dr. Kiran Venkatesh");
+  });
+});
+
+describe("picked dates (?range=custom&from=&to=)", () => {
+  // 12 Dec 2026, 6 pm IST.
+  const NOW = Date.parse("2026-12-12T12:30:00Z");
+
+  it("reads real dates in order inside the last 90 days", () => {
+    expect(parseCustomRange("2026-11-03", "2026-11-15", NOW)).toEqual({ from: "2026-11-03", to: "2026-11-15" });
+    expect(parseCustomRange("2026-12-12", "2026-12-12", NOW)).toEqual({ from: "2026-12-12", to: "2026-12-12" });
+  });
+
+  it("refuses anything the page would show wrong: reversed, future, too old, not a date", () => {
+    expect(parseCustomRange("2026-11-15", "2026-11-03", NOW)).toBeNull();
+    expect(parseCustomRange("2026-12-01", "2026-12-13", NOW)).toBeNull();
+    expect(parseCustomRange("2026-09-13", "2026-10-01", NOW)).toBeNull();
+    expect(parseCustomRange("2026-02-30", "2026-03-01", NOW)).toBeNull();
+    expect(parseCustomRange("12/11/2026", "2026-12-12", NOW)).toBeNull();
+    expect(customRangeLimits(NOW)).toEqual({ min: "2026-09-14", max: "2026-12-12" });
+  });
+
+  it("falls back to the preset range when the dates don't parse", () => {
+    const q: Record<string, string> = { range: "custom", from: "2026-11-15", to: "2026-11-03", mode: "online" };
+    expect(parseBentoFilters((k) => q[k], NOW)).toEqual({ range: "today", mode: "online", country: "all" });
+  });
+
+  it("covers whole IST days, and compares with as many days just before", () => {
+    const f = parseBentoFilters((k) => ({ range: "custom", from: "2026-11-03", to: "2026-11-05" })[k], NOW);
+    const b = bentoFilterBounds(f, NOW);
+    expect(new Date(b.fromMs).toISOString()).toBe("2026-11-02T18:30:00.000Z");
+    expect(new Date(b.toMs).toISOString()).toBe("2026-11-05T18:30:00.000Z");
+    const prev = bentoFilterPreviousBounds(f, NOW);
+    expect(prev).toMatchObject({ toMs: b.fromMs, fromMs: b.fromMs - 3 * 86_400_000, label: "vs the 3 days before" });
+    expect(bentoFilterDays(f)).toBe(3);
+  });
+
+  it("names the stretch in words and in a file name", () => {
+    const f = parseBentoFilters((k) => ({ range: "custom", from: "2026-11-03", to: "2026-11-15" })[k], NOW);
+    expect(bentoFiltersLabel(f)).toBe("3 Nov – 15 Nov");
+    expect(bentoFiltersNoun(f)).toBe("between 3 Nov and 15 Nov");
+    expect(bentoFiltersSlug(f)).toBe("2026-11-03-to-2026-11-15");
+    const one = parseBentoFilters((k) => ({ range: "custom", from: "2026-11-03", to: "2026-11-03" })[k], NOW);
+    expect(bentoFiltersNoun(one)).toBe("on 3 Nov");
+    expect(bentoFilterPreviousBounds(one, NOW)?.label).toBe("vs the day before");
+  });
+
+  it("leaves the presets as they were", () => {
+    const f = parseBentoFilters((k) => ({ range: "7d" })[k as "range"], NOW);
+    expect(bentoFiltersLabel(f)).toBe("Last 7 days");
+    expect(bentoFiltersSlug(f)).toBe("7d");
+    expect(bentoFilterBounds(f, NOW)).toEqual(bentoRangeBounds("7d", NOW));
   });
 });

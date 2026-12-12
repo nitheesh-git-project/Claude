@@ -7,8 +7,8 @@ import { formatClinicDateShort, formatClinicTime } from "./formatDateTime";
 import { formatInr } from "./formatMoney";
 import { formatInrCompact } from "./statsOverview";
 import {
-  bentoPreviousBounds,
-  bentoRangeBounds,
+  bentoFilterBounds,
+  bentoFilterPreviousBounds,
   countryMatches,
   istDayStart,
   maskName,
@@ -17,6 +17,7 @@ import {
   type BentoFilters,
 } from "./statsBento";
 import type { BAppt, BentoInputs, BPayment } from "./statsBentoInputs";
+import { compareFigures, type BentoDelta, type BetterWay } from "./statsCompare";
 
 export const DAY_MS = 86_400_000;
 export const HOUR_MS = 3_600_000;
@@ -60,11 +61,28 @@ export function within(value: string | null | undefined, b: { fromMs: number; to
 }
 
 export function bounds(c: BentoCtx) {
-  return bentoRangeBounds(c.f.range, c.nowMs);
+  return bentoFilterBounds(c.f, c.nowMs);
 }
 
 export function previousBounds(c: BentoCtx) {
-  return bentoPreviousBounds(c.f.range, c.nowMs);
+  return bentoFilterPreviousBounds(c.f, c.nowMs);
+}
+
+/**
+ * A figure against the stretch before it, the same way: `figure` is asked
+ * for the page's range and for the comparison's. Nothing to compare with
+ * ("All time") is undefined, and the figure shows without a change.
+ */
+export function deltaFor(c: BentoCtx, figure: (b: { fromMs: number; toMs: number }) => number, better: BetterWay): BentoDelta | undefined {
+  const prev = previousBounds(c);
+  if (!prev) return undefined;
+  return compareFigures(figure(bounds(c)), figure(prev), prev.label, better);
+}
+
+/** A fixed stretch (the last 14 days) against the one before it. */
+export function deltaForSpan(span: { fromMs: number; toMs: number }, figure: (b: { fromMs: number; toMs: number }) => number, better: BetterWay, against: string): BentoDelta {
+  const len = span.toMs - span.fromMs;
+  return compareFigures(figure(span), figure({ fromMs: span.fromMs - len, toMs: span.fromMs }), against, better);
 }
 
 export const inr = formatInr;
@@ -107,9 +125,21 @@ export function lastDays(n: number, nowMs: number): number[] {
   return Array.from({ length: n }, (_, i) => today - (n - 1 - i) * DAY_MS);
 }
 
-export function dayAxis(days: number[]): string[] {
+export function dayAxis(days: number[], lastIsToday = true): string[] {
   if (days.length === 0) return [];
-  return [formatClinicDateShort(days[0]), formatClinicDateShort(days[Math.floor(days.length / 2)]), "Today"];
+  const last = lastIsToday ? "Today" : formatClinicDateShort(days[days.length - 1]);
+  return [formatClinicDateShort(days[0]), formatClinicDateShort(days[Math.floor(days.length / 2)]), last];
+}
+
+/** Each day's own name, for a bar's tooltip: "3 Dec", and "Today" for today. */
+export function dayPoints(days: number[], lastIsToday = true): string[] {
+  return days.map((d, i) => (lastIsToday && i === days.length - 1 ? "Today" : formatClinicDateShort(d)));
+}
+
+/** "6 AM", "12 PM": an hour of the day as a bar's name. */
+export function hourPoint(hour: number): string {
+  const h = ((hour % 24) + 24) % 24;
+  return `${h % 12 === 0 ? 12 : h % 12} ${h < 12 ? "AM" : "PM"}`;
 }
 
 export function perDay(times: (number | null)[], days: number[], weights?: number[]): number[] {

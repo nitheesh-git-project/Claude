@@ -7,11 +7,10 @@ import { STATS_DOOR_COOKIE } from "@/lib/statsDoor";
 import {
   BENTO_SECTION_WIDGETS,
   BENTO_WIDGET_IDS,
-  bentoRangeLabel,
+  bentoFiltersLabel,
+  bentoFiltersSlug,
   bentoSectionLabel,
-  parseBentoCountry,
-  parseBentoMode,
-  parseBentoRange,
+  parseBentoFilters,
   parseWidgetFilter,
   type BentoFilters,
   type BentoSection,
@@ -56,11 +55,8 @@ export async function POST(request: NextRequest) {
   const sections = REPORT_SECTIONS.filter((s) => asked.includes(s));
   if (sections.length === 0) return NextResponse.json({ error: "Pick at least one section." }, { status: 400 });
 
-  const filters: BentoFilters = {
-    range: parseBentoRange(body.range),
-    mode: parseBentoMode(body.mode),
-    country: parseBentoCountry(body.country),
-  };
+  // The same reading as the page's query string, picked dates included.
+  const filters: BentoFilters = parseBentoFilters((key) => body[key], nowMs);
   const overrides: WidgetOverrides = {};
   const askedOverrides = body.overrides && typeof body.overrides === "object" ? (body.overrides as Record<string, unknown>) : {};
   for (const id of BENTO_WIDGET_IDS) {
@@ -79,7 +75,7 @@ export async function POST(request: NextRequest) {
   ].filter(Boolean);
   const subtitle = [
     envName,
-    bentoRangeLabel(filters.range),
+    bentoFiltersLabel(filters),
     filterWords.join(" · ") || "every mode and country",
     sections.map(bentoSectionLabel).join(", "),
     "All times IST",
@@ -106,7 +102,7 @@ export async function POST(request: NextRequest) {
   return new NextResponse(pdf.slice().buffer as ArrayBuffer, {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="${tablePdfFilename(`moverestore-stats-${envName.toLowerCase()}-${filters.range}`, generatedAt)}"`,
+      "Content-Disposition": `attachment; filename="${tablePdfFilename(`moverestore-stats-${envName.toLowerCase()}-${bentoFiltersSlug(filters)}`, generatedAt)}"`,
       "Cache-Control": "private, no-store",
     },
   });
