@@ -60,9 +60,10 @@ AA scan plus a keyboard walk over the public pages and sign-in doors,
 
 `SUPABASE_SERVICE_ROLE_KEY`, `RAZORPAY_KEY_SECRET` and the Google
 credentials are **server-only**. Never add a `NEXT_PUBLIC_` prefix to one and
-never commit a real value. `ALLOW_DEBUG_DATA_RESET` stays **unset** - it arms
-a button that truncates every table. `.env.example` documents every variable;
-a real value belongs in `.env.local` (gitignored) or a server environment.
+never commit a real value. `ALLOW_DEBUG_DATA_RESET` (a full wipe) is
+**`false` on prod, `true` on staging** - settled (`STAGING.md`).
+`.env.example` documents every variable; a real value belongs in
+`.env.local` (gitignored) or a server environment.
 
 ### Destructive tooling
 
