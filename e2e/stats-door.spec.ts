@@ -15,7 +15,7 @@ test.describe.configure({ mode: "serial" });
 const db = adminClient();
 const SEEN = { timeout: 60_000 };
 const FIELDS =
-  "identity_hash, identity_salt, cookie_key, heading, helper, button_label, wrong_text, ok_text, max_tries, pause_minutes, require_admin";
+  "identity_hash, identity_salt, cookie_key, heading, helper, button_label, wrong_text, ok_text, max_tries, pause_minutes, require_admin, goal_money_paise, goal_sessions, weekly_summary_admin_ids, weekly_summary_last_week";
 
 let saved: Record<string, unknown> | null = null;
 
@@ -446,6 +446,81 @@ test("SD-016 picked dates and filters show as tags, travel in the link and the r
   });
   expect(res.status, await res.clone().text().catch(() => "")).toBe(200);
   expect(res.headers.get("content-disposition")).toContain(`-${from}-to-${max}-`);
+});
+
+test("SD-017 Home shows the month against its goals, says plainly when none are set, and a phone stacks it by priority", async ({ browser }) => {
+  const door = passCookie(await tryDoor("123456", testAddress()));
+  const home = async () => (await fetch(`${BASE}/stats`, { headers: { Cookie: door } })).text();
+
+  await db.from("stats_door_controls").update({ goal_money_paise: null, goal_sessions: null }).eq("id", 1);
+  const none = await home();
+  expect(none).toMatch(/This month(&#x27;|&#39;|')s goals/);
+  expect(none).toContain("No monthly goals are set yet.");
+  // Says nothing about where goals are set: the door holder may not be an admin.
+  expect(none).not.toMatch(/Sign-in &amp; security|Settings → /);
+
+  const { error } = await db.from("stats_door_controls").update({ goal_money_paise: 5_000_000, goal_sessions: 40 }).eq("id", 1);
+  expect(error, error?.message).toBeNull();
+  const set = await home();
+  expect(set).toMatch(/of ₹50K · \d+%/);
+  expect(set).toMatch(/of 40 · \d+%/);
+  expect(set).toMatch(/On pace|Behind|Goal reached/);
+  expect(set).toContain("where an even pace would be by the end of today");
+
+  // A phone keeps Home's essentials, most urgent first, and the header's door button keeps its name.
+  const phone = await browser.newContext({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+  const page = await phone.newPage();
+  await openDoor(page);
+  await page.getByLabel("Your identity", { exact: true }).fill("123456");
+  await page.getByRole("button", { name: "Enter" }).click();
+  await expect(page.getByTestId("stats-board")).toBeVisible(SEEN);
+  const shown = page.locator("[data-widget]:visible");
+  await expect(shown.nth(1)).toHaveAttribute("data-widget", "goals");
+  await expect(shown.nth(0)).toHaveAttribute("data-widget", "moneyHero");
+  await expect(shown.nth(2)).toHaveAttribute("data-widget", "today");
+  await expect(page.getByRole("button", { name: "Close the door" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Report" })).toBeVisible();
+  await phone.close();
+});
+
+test("SD-018 only a Settings admin sets the goals, and the weekly summary only goes to active admins", async () => {
+  const save = (body: Record<string, unknown>, cookie?: string) =>
+    fetch(`${BASE}/api/admin/stats-goals`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(cookie ? { Cookie: cookie } : {}) },
+      body: JSON.stringify(body),
+    });
+  const { data: people, error } = await db.from("profiles").select("id, email").in("email", [QA_EMAILS.admin, QA_EMAILS.patientA]);
+  expect(error, error?.message).toBeNull();
+  const adminId = people!.find((p) => p.email === QA_EMAILS.admin)!.id as string;
+  const patientId = people!.find((p) => p.email === QA_EMAILS.patientA)!.id as string;
+  const ok = { goalMoneyRupees: 75000, goalSessions: 30, summaryAdminIds: [adminId] };
+
+  expect((await save(ok)).status).toBe(403);
+  expect((await save(ok, await cookieHeaderFor(QA_EMAILS.patientA))).status).toBe(403);
+  const admin = await cookieHeaderFor(QA_EMAILS.admin);
+  expect((await save({ ...ok, goalMoneyRupees: 10.5 }, admin)).status).toBe(400);
+  expect((await save({ ...ok, summaryAdminIds: [patientId] }, admin)).status).toBe(400);
+  const bad = await fetch(`${BASE}/api/admin/stats-goals`, { method: "POST", headers: { "Content-Type": "application/json", Cookie: admin }, body: "{not json" });
+  expect(bad.status).toBe(400);
+
+  const before = new Date(Date.now() - 5_000).toISOString();
+  const res = await save(ok, admin);
+  expect(res.status, await res.clone().text()).toBe(200);
+  const { data: row } = await db.from("stats_door_controls").select("goal_money_paise, goal_sessions, weekly_summary_admin_ids").eq("id", 1).single();
+  expect(row).toEqual({ goal_money_paise: 7_500_000, goal_sessions: 30, weekly_summary_admin_ids: [adminId] });
+  const { data: logged } = await db
+    .from("admin_activity_log")
+    .select("details")
+    .eq("action", "stats_goals.set")
+    .eq("actor_id", adminId)
+    .gte("created_at", before);
+  expect((logged ?? []).length).toBeGreaterThan(0);
+
+  // The screen that sets them, beside the door's own settings.
+  const screen = await (await fetch(`${BASE}/admin/dashboard?section=settings&tab=access&sub=security`, { headers: { Cookie: admin } })).text();
+  expect(screen).toContain("stats-goals-settings");
+  expect(screen).toContain("Weekly summary email");
 });
 
 test("SD-006 only an admin with Settings may change the door", async () => {

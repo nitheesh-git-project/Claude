@@ -193,7 +193,7 @@ describe("Home, as edited (Edit mode)", () => {
   it("keeps the widgets pinned before Edit mode existed, at their usual place", () => {
     const pinned = parseHomeLayout(null, JSON.stringify(["refunds"]));
     expect(pinned.items.map((x) => x.id)).toContain("refunds");
-    expect(pinned.items.map((x) => x.id).indexOf("refunds")).toBeLessThan(pinned.items.map((x) => x.id).indexOf("trusted"));
+    expect(pinned.items.map((x) => x.id).indexOf("refunds")).toBeLessThan(pinned.items.map((x) => x.id).indexOf("recs"));
   });
 
   it("lights the nearest size", () => {

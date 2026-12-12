@@ -292,7 +292,7 @@ export type BentoWidgetMeta = {
 };
 
 export const BENTO_WIDGET_IDS = [
-  "moneyHero", "orders", "liveNow", "today", "unassigned", "owed", "moneyIn", "moneyStatus",
+  "moneyHero", "orders", "goals", "liveNow", "today", "unassigned", "owed", "moneyIn", "moneyStatus",
   "refunds", "abandoned", "trusted", "recs", "clinical", "trustedPatients", "packages", "notesOverdue",
   "sessions", "funnel", "moneyOut", "payLater", "settlements", "pl", "business", "healthReviews",
   "payouts", "modes", "approvals", "countries", "locations", "sources", "actions", "dashboards",
@@ -312,7 +312,7 @@ export const BENTO_SECTION_WIDGETS: Record<Exclude<BentoSection, "overview">, Be
   live: ["liveNow", "locations", "countries", "sources", "actions", "dashboards", "dashRecords", "feed", "funnel"],
   people: ["people", "approvals", "healthReviews", "profileChanges", "declined", "referrals", "trusted", "trustedPatients", "ratings"],
   sessions: ["sessions", "today", "unassigned", "notesOverdue", "recs", "packages", "availability", "modes", "clinical"],
-  money: ["moneyHero", "orders", "owed", "moneyIn", "moneyStatus", "refunds", "abandoned", "moneyOut", "payLater", "settlements", "pl", "business", "payouts"],
+  money: ["moneyHero", "orders", "goals", "owed", "moneyIn", "moneyStatus", "refunds", "abandoned", "moneyOut", "payLater", "settlements", "pl", "business", "payouts"],
   catalog: ["conditions", "condCountry", "homeAreas", "waitlist", "pricing", "promos"],
   trust: ["risk", "grievances", "deletions", "downloads", "trusted", "trustedPatients", "adminActivity", "consents"],
   settings: ["settings", "announcements"],
@@ -329,6 +329,7 @@ export function bentoWidgetSection(id: BentoWidgetId): Exclude<BentoSection, "ov
 
 export const BENTO_WIDGET_TITLES: Record<BentoWidgetId, string> = {
   moneyHero: "Money in",
+  goals: "This month's goals",
   orders: "Orders",
   liveNow: "Live visitors",
   today: "Sessions today",
@@ -394,9 +395,10 @@ export const BENTO_WIDGET_TITLES: Record<BentoWidgetId, string> = {
 export const BENTO_HOME: { id: BentoWidgetId; span: BentoSpan; tint: BentoTint }[] = [
   { id: "moneyHero", span: 6, tint: "teal" }, { id: "orders", span: 6, tint: "card" },
   { id: "liveNow", span: 3, tint: "indigo" }, { id: "today", span: 3, tint: "card" }, { id: "unassigned", span: 3, tint: "sand" }, { id: "owed", span: 3, tint: "teal" },
-  { id: "moneyIn", span: 8, tint: "card" }, { id: "moneyStatus", span: 4, tint: "teal" },
+  { id: "goals", span: 4, tint: "teal" }, { id: "moneyIn", span: 8, tint: "card" },
+  { id: "moneyStatus", span: 4, tint: "teal" }, { id: "trusted", span: 8, tint: "card" },
   { id: "refunds", span: 8, tint: "card" }, { id: "abandoned", span: 4, tint: "sand" },
-  { id: "trusted", span: 6, tint: "card" }, { id: "recs", span: 3, tint: "card" }, { id: "clinical", span: 3, tint: "teal" },
+  { id: "recs", span: 6, tint: "card" }, { id: "clinical", span: 6, tint: "teal" },
   { id: "trustedPatients", span: 6, tint: "card" }, { id: "packages", span: 3, tint: "card" }, { id: "notesOverdue", span: 3, tint: "sand" },
   { id: "sessions", span: 8, tint: "card" }, { id: "funnel", span: 4, tint: "indigo" },
   { id: "moneyOut", span: 3, tint: "card" }, { id: "payLater", span: 3, tint: "sand" }, { id: "settlements", span: 3, tint: "teal" }, { id: "pl", span: 3, tint: "card" },
@@ -421,10 +423,26 @@ export const BENTO_NOT_HOME: BentoWidgetId[] = [
   "abandoned", "business", "waitlist", "adminActivity", "consents", "settings", "announcements", "messages",
 ];
 
-/** On a phone or tablet Home keeps to the essentials (plus anything pinned). */
+/**
+ * On a phone or tablet Home keeps to the essentials (plus anything pinned),
+ * and on a phone stacks them in this order -- what needs a person first --
+ * rather than the wide screen's left-to-right reading order.
+ */
 export const BENTO_HOME_COMPACT: BentoWidgetId[] = [
-  "moneyHero", "orders", "liveNow", "today", "unassigned", "moneyIn", "owed", "moneyStatus", "trusted", "recs", "feed",
+  "moneyHero", "goals", "today", "unassigned", "orders", "liveNow", "owed", "moneyIn", "moneyStatus", "recs", "trusted", "feed",
 ];
+
+/**
+ * Home as a phone stacks it: the essentials in BENTO_HOME_COMPACT's order,
+ * then anything else (pinned widgets) in the page's own order.
+ */
+export function bentoPhoneStack(ids: readonly BentoWidgetId[]): BentoWidgetId[] {
+  const rank = (id: BentoWidgetId) => {
+    const i = BENTO_HOME_COMPACT.indexOf(id);
+    return i < 0 ? BENTO_HOME_COMPACT.length : i;
+  };
+  return ids.map((id, i) => ({ id, i })).sort((a, b) => rank(a.id) - rank(b.id) || a.i - b.i).map((x) => x.id);
+}
 
 /** The tile a widget gets in its own section: as on Home, or a sensible width. */
 export function bentoTile(id: BentoWidgetId): { span: BentoSpan; tint: BentoTint } {

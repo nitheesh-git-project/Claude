@@ -251,6 +251,7 @@ function Block({ b, onRetry, link }: { b: BentoBlock; onRetry?: () => void; link
               </div>
               <div className="bx-track" aria-hidden="true">
                 <div className={`bx-fill ${toneClass(m.tone)}`} style={{ width: `${Math.max(0, Math.min(100, m.pct))}%` }} />
+                {m.mark !== undefined && <span className="bx-mark" style={{ left: `${Math.max(0, Math.min(100, m.mark))}%` }} />}
               </div>
             </div>
           ))}
@@ -278,9 +279,11 @@ function Block({ b, onRetry, link }: { b: BentoBlock; onRetry?: () => void; link
         <div className="bx-list">
           {b.items.map((r, i) => (
             <div className="bx-li" key={i}>
-              <span className="bx-av" aria-hidden="true">
-                {initial(r.title)}
-              </span>
+              {!b.plain && (
+                <span className="bx-av" aria-hidden="true">
+                  {initial(r.title)}
+                </span>
+              )}
               <span className="bx-li-main">
                 <strong>{r.title}</strong>
                 <span>{r.sub}</span>

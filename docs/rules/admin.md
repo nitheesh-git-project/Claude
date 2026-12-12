@@ -1387,6 +1387,25 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   nothing. No health detail, no money figure. Rules and wording:
   `programmes.md` ("A referral takes thirty seconds").
 
+- **The stats page's weekly summary goes to chosen admins only, once a
+  week, and names nobody.** Kind `summary` ("Weekly stats summary", its own
+  switch). The `weeklyStatsSummary` step of `runMaintenanceSweep`
+  (`src/lib/statsWeeklyServer.ts`; figures and wording pure in
+  `statsWeekly.ts`): from 8 AM IST on Monday until Tuesday ends, last
+  Monday-to-Sunday week's money in (captured plus cash at the door),
+  completed sessions, new patients and the sessions booked for the week
+  ahead, each against the week before, and the month's goals as the week
+  ended. Recipients are chosen on Settings -> Sign-in & security -> "Stats
+  page goals and weekly summary" (`POST /api/admin/stats-goals`,
+  `requireAdminScope("settings")`, audit `stats_goals.set`); the route
+  refuses any id that is not an active, undeleted admin, and the sender
+  re-reads them before each send. The step reads the figures and the
+  recipients first, then claims the week (`weekly_summary_last_week`, a
+  conditional update), so a failed read retries 30 minutes later and two
+  sweeps never send twice; one switched on mid-week waits for Monday rather
+  than send a stale week. Tests: `statsWeekly.test.ts`,
+  `statsGoals.test.ts`; `e2e/stats-door.spec.ts` SD-018.
+
 - **WhatsApp is built and switched off; it messages only a patient who said
   yes, never a test account, and never about their health.** The same
   events as the booking emails (received, confirmed, cancelled, the two

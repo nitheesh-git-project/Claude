@@ -517,7 +517,13 @@ overrides them for that widget alone, expands it, downloads it as a CSV or
 removes it from Home (with Undo). Headline figures show how they moved
 against the period before (▲/▼ and a percentage) and charts name each bar's
 value on hover, tap or arrow keys. A signed-in admin also gets links from a
-figure to the matching admin list, for the screens their scope opens. Home leads
+figure to the matching admin list, for the screens their scope opens.
+"This month's goals" on Home shows money in and completed sessions against
+the monthly goals set on Settings -> Sign-in & security -> "Stats page goals
+and weekly summary" (`POST /api/admin/stats-goals`), which also picks the
+admins who get a weekly summary email every Monday morning (figures only,
+"Weekly stats summary" on Settings -> Emails). On a phone, Home stacks its
+essentials most urgent first. Home leads
 with money in and orders; "Edit" arranges Home in that browser (move by
 drag or arrows, S/M/L/Full sizes, remove, add any widget, reset to the
 default), and "Create report" downloads the chosen sections as a PDF on the

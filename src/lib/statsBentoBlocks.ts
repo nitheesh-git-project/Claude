@@ -29,9 +29,9 @@ export type BentoBlock =
   | { k: "label"; text: string }
   | { k: "chips"; items: BentoChip[] }
   | { k: "stack"; label: string; parts: { label: string; value: string; weight: number; tone: BentoTone }[] }
-  | { k: "meters"; items: { label: string; value: string; pct: number; tone?: BentoTone }[] }
+  | { k: "meters"; items: { label: string; value: string; pct: number; tone?: BentoTone; /** A thin line across the track at this percentage (a pace, a target), told in text elsewhere. */ mark?: number }[] }
   | { k: "rows"; items: { label: string; value: string; tone?: BentoTone; chip?: BentoChip }[] }
-  | { k: "list"; items: { title: string; sub: string; right?: string; chip?: BentoChip }[] }
+  | { k: "list"; items: { title: string; sub: string; right?: string; chip?: BentoChip }[]; /** No initial badge: the rows are not people or things with names. */ plain?: boolean }
   | { k: "tiles"; min?: number; items: { label: string; value: string; tone?: BentoTone }[] }
   | { k: "stages"; items: { label: string; value: string; note?: string; tone?: BentoTone }[] }
   | { k: "bubbles"; label: string; items: { value: string; label: string; weight: number; tone: BentoTone }[] }

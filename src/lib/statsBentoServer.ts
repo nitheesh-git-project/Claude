@@ -6,6 +6,7 @@ import { loadStatsInputs } from "@/lib/statsDataServer";
 import { buildStatsSnapshot } from "@/lib/statsOverview";
 import type { BAppt, BentoInputs } from "@/lib/statsBentoInputs";
 import { loadGaInput } from "@/lib/googleAnalyticsServer";
+import { parseStatsGoalsRow } from "@/lib/statsGoals";
 
 // The rows behind the Bento stats page, read with the service role (the page
 // is behind its own door, not a Supabase sign-in).
@@ -77,7 +78,7 @@ export async function loadBentoInputs(admin: AdminClient, nowMs: number): Promis
     notes, conditionProfiles, conditionChanges, profileChanges, declined, referrals, availability, overrides, risks,
     riskRules, sweep, grievances, dataRequests, deletionsDone, adminLog, impersonations, cookies, cookiesTotal,
     cookiesAnalytics, policy, whatsappConsents, categories, areas, countryPricing, promos, waitlist, emails, whatsapp,
-    webhooks, announcements, activity, testimonial, settingsRow, money,
+    webhooks, announcements, activity, testimonial, settingsRow, money, goalsRow,
   ] = await Promise.all([
     all<ApptRow>(() => admin.from("appointments").select(APPT_SELECT).order("id", { ascending: true })),
     all<BentoInputs["profiles"] extends (infer U)[] | null ? U : never>(() =>
@@ -148,6 +149,8 @@ export async function loadBentoInputs(admin: AdminClient, nowMs: number): Promis
     safe(admin.from("testimonials").select("quote, rating, condition_label").eq("active", true).not("consent_recorded_at", "is", null).order("display_order", { ascending: true }).limit(1).maybeSingle()),
     safe(admin.from("site_settings").select(SITE_SETTINGS_SELECT).maybeSingle()),
     safe(loadStatsInputs(admin)),
+    // The goals only: the same row holds the door's secrets, which are never read here.
+    safe(admin.from("stats_door_controls").select("goal_money_paise, goal_sessions").eq("id", 1).maybeSingle()),
   ]);
 
   // Announcement reach: recipients and reads for the newest few only.
@@ -237,6 +240,7 @@ export async function loadBentoInputs(admin: AdminClient, nowMs: number): Promis
     testimonial: testimonial && !testimonial.error && testimonial.data ? testimonial.data : null,
     settings,
     settingsChangedAt: lastSettingsChange,
+    goals: goalsRow && !goalsRow.error && goalsRow.data ? (({ moneyPaise, sessions }) => ({ moneyPaise, sessions }))(parseStatsGoalsRow(goalsRow.data)) : null,
     ga: await gaRead,
   } as BentoInputs;
 }

@@ -1,13 +1,25 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import DateField from "@/components/system/DateField";
+
+const PHONE_QUERY = "(max-width: 639px)";
+function subscribePhone(onChange: () => void): () => void {
+  if (typeof window === "undefined" || !window.matchMedia) return () => {};
+  const media = window.matchMedia(PHONE_QUERY);
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+}
+const phoneNow = () => (typeof window !== "undefined" && window.matchMedia ? window.matchMedia(PHONE_QUERY).matches : false);
+// The server cannot know the width: it renders the wide order, and a phone re-stacks after hydrating.
+const phoneOnServer = () => false;
 import {
   BADGE_MEANINGS,
   BENTO_COUNTRIES,
   BENTO_MODES,
   BENTO_NOT_HOME,
+  bentoPhoneStack,
   BENTO_RANGES,
   BENTO_SECTION_WIDGETS,
   BENTO_SECTIONS,
@@ -132,9 +144,18 @@ export type BentoBoardProps = {
 
 export default function BentoBoard({ widgets, filters, overrides, badges, envName, live, nowMs, belowDebugBar, canReveal, namesUntil, viewerInitials, drills = {} }: BentoBoardProps) {
   const router = useRouter();
+  const onPhone = useSyncExternalStore(subscribePhone, phoneNow, phoneOnServer);
   const params = useSearchParams();
   const [pending, startTransition] = useTransition();
   const section = parseBentoSection(params.get("s"));
+  // On a narrow screen the section list scrolls sideways: keep the open one in view.
+  useEffect(() => {
+    const nav = document.querySelector<HTMLElement>(".bx-nav");
+    const on = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!nav || !on || nav.scrollWidth <= nav.clientWidth) return;
+    const left = on.offsetLeft - nav.offsetLeft;
+    if (left < nav.scrollLeft || left + on.offsetWidth > nav.scrollLeft + nav.clientWidth) nav.scrollLeft = Math.max(0, left - 16);
+  }, [section]);
   const [dark, setDark] = useState(false);
   const [home, setHome] = useState<HomeLayout>(defaultHomeLayout);
   // Edit mode works on a copy: Done keeps it, Cancel throws it away.
@@ -484,6 +505,9 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
   const editing = section === "overview" && draft !== null;
   const homeNow = editing && draft ? draft : home;
   const visible: BentoWidgetId[] = section === "overview" ? homeNow.items.map((x) => x.id) : BENTO_SECTION_WIDGETS[section];
+  // A phone stacks Home as shipped by what needs a person first. The elements
+  // themselves move (not CSS order), so the keyboard meets them as seen.
+  const stacked = section === "overview" && onPhone && !editing && !home.custom ? bentoPhoneStack(visible) : visible;
   const filterWords = [
     filters.mode === "online" ? "Online" : filters.mode === "home" ? "Home visits" : null,
     filters.country === "india" ? "India" : filters.country === "abroad" ? "Outside India" : null,
@@ -762,7 +786,8 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
                     </button>
                   )}
                   <button type="button" className="bx-pillbtn dark" aria-expanded={panel === "report"} disabled={editing} onClick={() => { setPanel(panel === "report" ? "" : "report"); setRepDone(""); setRepError(""); }}>
-                    Create report
+                    <span className="bx-wide-text">Create report</span>
+                    <span className="bx-phone-text">Report</span>
                   </button>
                 </div>
               </div>
@@ -956,7 +981,7 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
               )}
 
               <div className={`bx-grid${editing ? " bx-editing" : ""}`} data-testid={`stats-section-${section}`}>
-                {visible.map((id, i) => card(id, i))}
+                {stacked.map((id) => card(id, visible.indexOf(id)))}
                 {editing && (
                   <div
                     className={`bx-dropend bx-s12${dropId === "end" ? " bx-dropping" : ""}`}

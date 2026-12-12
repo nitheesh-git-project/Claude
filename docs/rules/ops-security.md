@@ -347,7 +347,21 @@ client is the only writer and the log is append-only from any session.
     good for that figure, and some carry a small trend line. Every bar
     chart names each bar's value and time on hover, tap or the arrow keys.
     Each widget's ⋯ menu holds Expand (a dialog), its own filter, "Download
-    as CSV" and, on Home, "Remove from Home" with Undo. Chart colours come
+    as CSV" and, on Home, "Remove from Home" with Undo. "This month's goals"
+    (`statsBentoGoals.ts`, maths in `statsGoals.ts`) sets the IST calendar
+    month's money in (captured plus cash at the door) and completed sessions
+    against the goals on the door's row (`goal_money_paise`,
+    `goal_sessions`, set on Settings -> Sign-in & security -> "Stats page
+    goals and weekly summary"), with a line where an even pace would be by
+    today and the words "On pace", "Behind" (and what each day left needs)
+    or "Goal reached"; it ignores the page's range and filters. With no goal
+    set it says so, and never says where goals are set. The page reads only
+    the goal columns of that row, never its secrets. On a phone, Home as
+    shipped stacks its essentials most urgent first (`BENTO_HOME_COMPACT`,
+    `bentoPhoneStack`): the elements move, not CSS `order`, so the keyboard
+    meets them as seen; the header keeps to two rows (the door button keeps
+    its name, drawn as an icon), and the open section stays in view in the
+    sideways section list. Chart colours come
     from one palette checked for colour-blind separation in both themes
     (`--c-*` in `stats-bento.css`), and every mark is named in text. Home leads with money and orders; the widgets listed in
     `BENTO_NOT_HOME` are held back from the shipped Home. "Edit" (Home only)
@@ -437,7 +451,7 @@ client is the only writer and the log is append-only from any session.
     and Live re-read once a minute while the tab is visible.
   - The page stands alone (`isStatsRoute`: no Navbar, no Footer) but keeps
     the debug bar, and is `noindex`.
-  Tests: `statsDoor.test.ts` (the names pass too), `statsOverview.test.ts`, `statsBento.test.ts` (picked dates too), `statsCompare.test.ts`, `statsDrill.test.ts`; `e2e/stats-door.spec.ts`; `/stats` is in the
+  Tests: `statsDoor.test.ts` (the names pass too), `statsOverview.test.ts`, `statsBento.test.ts` (picked dates too), `statsCompare.test.ts`, `statsDrill.test.ts`, `statsGoals.test.ts`, `statsWeekly.test.ts`; `e2e/stats-door.spec.ts`; `/stats` is in the
   accessibility scan's `PAGES`.
 - **Rate limiting is Postgres, not Redis, and it fails open.** 173 route
   handlers had nothing throttled. `src/lib/rateLimit.ts` holds the named
