@@ -245,9 +245,12 @@ client is the only writer and the log is append-only from any session.
   patient, therapist and hospital sign-in cards, and "Email me a reset link"
   on the profile) emails a link to `/reset-password`, which needs no current
   password because the inbox is the proof. **`/reset-password` shows its form
-  only to somebody who arrived through a link** this tab exchanged (a code,
-  a token hash, or a `type=recovery` fragment; a sessionStorage mark keeps
-  it across a refresh): typed in while signed in, it sent a person to set a
+  only to somebody who arrived through a link** (a code, a token hash, or a
+  `type=recovery` fragment, read from the address at first render
+  (`src/lib/recoveryArrival.ts`) because the browser Supabase client
+  exchanges a `?code=` itself during init and strips it, so the page's own
+  exchange cannot be the test; a sessionStorage mark keeps it across a
+  refresh): typed in while signed in, it sent a person to set a
   new password without the current one. The admin sign-in has no
   pre-auth "Forgot password?" by decision (`AdminLoginCard`): another admin
   issues a set-password link. Supabase's own `updateUser({ password })`
