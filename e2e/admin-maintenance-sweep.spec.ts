@@ -27,6 +27,7 @@ const STEPS = [
   "bookingReminders",
   "partnerReferralUpdates",
   "partnerStatements",
+  "weeklyStatsSummary",
   "exchangeRates",
 ];
 const DAY = 86_400_000;

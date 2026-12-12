@@ -34,6 +34,8 @@
   --b-chip-rose: #9f1239;
   --b-chip-amber-bg: #fef3c7;
   --b-chip-amber: #92400e;
+  --b-chip-good-bg: #d1fae5;
+  --b-chip-good: #065f46;
   --b-chip-indigo-bg: #e0e7ff;
   --b-chip-indigo: #3730a3;
   /* Bubbles and heat cells. */
@@ -83,6 +85,8 @@
   --b-chip-rose: #fda4af;
   --b-chip-amber-bg: #3a2a0a;
   --b-chip-amber: #fcd34d;
+  --b-chip-good-bg: #0b3326;
+  --b-chip-good: #6ee7b7;
   --b-chip-indigo-bg: #1e1b4b;
   --b-chip-indigo: #c7d2fe;
   --b-bub-brand: #134e4a;
@@ -276,7 +280,16 @@
 .bx-quote blockquote { margin: 0; font-size: 13px; line-height: 1.5; }
 .bx-quote figcaption { margin-top: 6px; font-size: 12px; color: var(--b-muted); }
 .bx-note { font-size: 12px; color: var(--b-muted); margin: 0; line-height: 1.45; }
-.bx-empty { font-size: 13px; color: var(--b-muted); padding: 12px; border-radius: 16px; background: var(--b-soft); line-height: 1.5; margin: 0; }
+/* Nothing to show, three ways: no rows yet, a failed read (with a retry), a
+   source not connected. Told apart by icon and words, not colour alone. */
+.bx-empty { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; color: var(--b-muted); padding: 12px; border-radius: 16px; background: var(--b-soft); line-height: 1.5; margin: 0; }
+.bx-empty p { margin: 0; }
+.bx-empty-icon { flex-shrink: 0; margin-top: 1px; }
+.bx-empty-body { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; min-width: 0; }
+.bx-empty-error { background: var(--b-chip-amber-bg); color: var(--b-chip-amber); }
+.bx-empty-error .bx-empty-retry { border-color: currentColor; color: inherit; min-height: 32px; }
+.bx-empty-off { border: 1px dashed var(--b-line); background: transparent; }
+.bx-error { color: var(--b-chip-rose); font-weight: 600; }
 
 .bx-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; align-items: start; }
 .bx-group { display: flex; flex-direction: column; padding: 14px; border-radius: 18px; background: var(--b-soft); min-width: 0; }
@@ -293,7 +306,46 @@
 .bx-gantt-head { display: grid; grid-template-columns: minmax(96px, 1.1fr) 88px minmax(84px, 1fr) minmax(0, 2.4fr); gap: 8px; font-size: 11px; color: var(--b-muted); font-weight: 600; }
 
 .bx-unreadable { margin: 0 32px 32px; }
-.bx-print-only { display: none; }
+.bx-cardbody { display: contents; }
+
+/* The thin bar across the top while figures are on their way. */
+.bx-shell { position: relative; }
+.bx-progress { position: absolute; top: 0; left: 0; right: 0; height: 3px; overflow: hidden; border-radius: 3px 3px 0 0; opacity: 0; transition: opacity 150ms; pointer-events: none; z-index: 5; }
+.bx-progress.on { opacity: 1; }
+.bx-progress::before { content: ""; position: absolute; top: 0; bottom: 0; width: 35%; background: var(--b-brand); animation: bx-slide 1.1s ease-in-out infinite; }
+@keyframes bx-slide { from { left: -35%; } to { left: 100%; } }
+.bx-iconbtn.spin svg { animation: bx-spin 0.9s linear infinite; }
+@keyframes bx-spin { to { transform: rotate(360deg); } }
+.bx-iconbtn:disabled { opacity: 0.4; cursor: default; }
+
+/* The skeleton while a first read is under way. */
+.bx-skel-bar { display: block; border-radius: 10px; background: var(--b-soft); animation: bx-pulse 1.4s ease-in-out infinite; }
+.bx-skel-card { min-height: 150px; }
+@keyframes bx-pulse { 50% { opacity: 0.55; } }
+
+/* Edit mode on Home. */
+.bx-editbar { border: 1px solid var(--b-brand); position: sticky; top: 8px; z-index: 4; box-shadow: var(--b-float); }
+.bx-editbar-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+.bx-addlist { display: flex; flex-direction: column; gap: 12px; max-height: 260px; overflow-y: auto; padding-top: 4px; }
+.bx-addgroup { display: flex; flex-direction: column; gap: 6px; }
+.bx-addgroup .bx-pick { display: inline-flex; align-items: center; gap: 4px; }
+.bx-card-edit { outline: 2px dashed var(--b-line); outline-offset: -2px; cursor: grab; }
+.bx-card-edit .bx-cardbody { opacity: 0.55; }
+.bx-edittools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px; margin: -6px -6px 0; border-radius: 16px; background: var(--b-card); border: 1px solid var(--b-line); }
+.bx-edittools .bx-iconbtn { width: 32px; height: 32px; }
+.bx-edittools .bx-label { margin-right: auto; font-size: 12px; }
+.bx-grip { display: inline-flex; color: var(--b-muted); cursor: grab; }
+.bx-sizes { padding: 2px; }
+.bx-sizes button { min-height: 28px; min-width: 32px; padding: 0 8px; font-size: 12px; }
+.bx-remove { color: var(--b-chip-rose); }
+.bx-dragging { opacity: 0.4; }
+.bx-dropping { box-shadow: 0 0 0 3px var(--b-brand); }
+.bx-dropend { min-height: 64px; display: flex; align-items: center; justify-content: center; border-radius: 20px; border: 2px dashed var(--b-line); color: var(--b-muted); font-size: 13px; text-align: center; padding: 12px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .bx-progress::before { animation: none; left: 0; width: 100%; opacity: 0.6; }
+  .bx-iconbtn.spin svg, .bx-skel-bar { animation: none; }
+}
 .bx-srnote { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* Tablet: 6 columns, the sidebar becomes a scrolling row. */
@@ -331,6 +383,100 @@
   .bx-outer { padding: 0; }
   .bx-shell { box-shadow: none; }
   .bx-card { break-inside: avoid; }
-  .bx-print-hide { display: none !important; }
-  .bx-print-only { display: flex; flex-direction: column; gap: 24px; }
+  .bx-progress, .bx-editbar, .bx-edittools { display: none !important; }
+}
+.bx-cardbtns[hidden] { display: none; }
+
+/* ---- Phase 2: a figure against the stretch before, and its trend */
+.bx-delta { display: inline-flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.bx-delta-chip { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; background: var(--b-soft); color: var(--b-ink); white-space: nowrap; }
+.bx-delta-chip.good { background: var(--b-chip-good-bg); color: var(--b-chip-good); }
+.bx-delta-chip.bad { background: var(--b-chip-rose-bg); color: var(--b-chip-rose); }
+.bx-delta-vs { font-size: 12px; color: var(--b-muted); white-space: nowrap; }
+.bx-spark { display: block; width: 96px; height: 28px; color: var(--b-brand); flex: none; }
+.bx-spark polyline { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.bx-spark circle { fill: currentColor; }
+.bx-bigline { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 12px; width: 100%; min-width: 0; }
+.bx-bigline .bx-bigrow { flex: 1 1 12em; min-width: 0; }
+.bx-spark { max-width: 100%; }
+/* A narrow card keeps the figure and its change, and drops the trend line. */
+@container (max-width: 300px) { .bx-bigline .bx-spark { display: none; } }
+
+/* ---- Phase 2: the filter bar */
+.bx-count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--b-hi); color: var(--b-hi-ink); font-size: 11px; font-weight: 700; }
+.bx-activebar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.bx-activebar p:empty { display: none; }
+.bx-fchips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.bx-fchip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px 0 12px; border-radius: 999px; border: 1px solid var(--b-line); background: var(--b-t-indigo); color: var(--b-ink); font-size: 13px; font-weight: 600; cursor: pointer; }
+.bx-fchip.plain { background: transparent; color: var(--b-muted); padding: 0 12px; }
+.bx-fchip:hover { border-color: var(--b-muted); }
+.bx-fieldset { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.bx-fieldset legend { padding: 0; margin-bottom: 8px; }
+.bx-dates { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.bx-datefield { display: flex; flex-direction: column; min-width: 160px; }
+.bx-datefield > label { margin: 0 0 4px; font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--b-muted); }
+/* DateField's own trigger, in the board's colours (this sheet is unlayered, so it wins over the utilities). */
+.bx-dates .bx-datebtn { min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--b-line); background: var(--b-card); color: var(--b-ink); font: inherit; font-size: 14px; font-weight: 500; }
+.bx-dates .bx-datebtn span, .bx-dates .bx-datebtn svg { color: inherit; }
+
+/* ---- Phase 2: a widget's menu, its expanded view, and a figure that opens its list */
+.bx-menuwrap { position: relative; display: inline-flex; }
+.bx-card.bx-menuopen { position: relative; z-index: 6; }
+.bx-menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 7; min-width: 232px; margin: 0; padding: 6px; list-style: none; border-radius: 16px; background: var(--b-card); border: 1px solid var(--b-line); box-shadow: var(--b-float); }
+.bx-menu a, .bx-menu button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0 10px; border: 0; border-radius: 10px; background: transparent; color: var(--b-ink); font: inherit; font-size: 13px; font-weight: 600; text-align: left; text-decoration: none; cursor: pointer; }
+.bx-menu a:hover, .bx-menu button:hover { background: var(--b-soft); }
+.bx-biglink { color: inherit; text-decoration: none; border-bottom: 2px dotted color-mix(in srgb, currentColor 35%, transparent); }
+.bx-biglink:hover { border-bottom-style: solid; }
+.bx-undo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; border-radius: 14px; background: var(--b-card); border: 1px solid var(--b-line); font-size: 13px; }
+.bx-undo span { flex: 1; min-width: 12em; }
+.bx-modal { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 24px; background: rgba(15, 23, 42, 0.5); }
+.bx-modal-panel { width: min(1100px, 100%); max-height: calc(100dvh - 48px); overflow-y: auto; overscroll-behavior: contain; box-shadow: var(--b-float); }
+@media (max-width: 640px) { .bx-modal { padding: 8px; } .bx-modal-panel { max-height: calc(100dvh - 16px); } }
+@media print { .bx-menuwrap, .bx-undo, .bx-activebar, .bx-modal { display: none !important; } }
+
+/* ---- Phase 2: chart colours checked for colour-blind readers
+   (dataviz validate_palette.js, all pairs: CVD separation, normal-vision
+   floor, lightness band, chroma, 3:1 against the card, light and dark).
+   Only the marks change; --b-brand stays the page's own teal for focus and links. */
+.bento { --c-brand: #0d9488; --c-indigo: #4f46e5; --c-amber: #d97706; --c-rose: #be123c; }
+.bento[data-theme="dark"] { --c-brand: #14a396; --c-indigo: #818cf8; --c-amber: #d97706; --c-rose: #e11d48; }
+.tone-brand { background: var(--c-brand); } .tone-indigo { background: var(--c-indigo); }
+.tone-amber { background: var(--c-amber); } .tone-rose { background: var(--c-rose); }
+.stroke-brand { stroke: var(--c-brand); } .stroke-indigo { stroke: var(--c-indigo); }
+.stroke-amber { stroke: var(--c-amber); } .stroke-rose { stroke: var(--c-rose); }
+.bx-spark { color: var(--c-brand); }
+
+/* ---- Phase 2: a bar's exact value, on hover, tap or the arrow keys */
+.bx-barswrap { position: relative; border-radius: 8px; cursor: crosshair; touch-action: pan-y; }
+.bx-bars span.on { opacity: 1; outline: 2px solid var(--b-ink); outline-offset: 1px; }
+.bx-tip { position: absolute; bottom: calc(100% + 6px); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 10px; border-radius: 10px; background: var(--b-ink-btn); color: var(--b-on-ink); font-size: 12px; white-space: nowrap; pointer-events: none; z-index: 3; box-shadow: var(--b-float); }
+.bx-tip strong { font-size: 14px; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: no-preference) { .bx-bars span { transition: opacity 120ms ease; } }
+
+/* ---- Phase 3: a goal's pace line on its meter */
+.bx-track { position: relative; }
+.bx-mark { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--b-ink); opacity: 0.55; border-radius: 1px; }
+
+/* ---- Phase 3: the phone pass. The header keeps to two short rows: the
+   logo with its buttons, then which site's figures and how live they are. */
+.bx-phone-text { display: none; }
+@media (max-width: 639px) {
+  .bx-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 8px; }
+  .bx-header > .bx-row:first-child { display: contents; }
+  .bx-logo { grid-column: 1; grid-row: 1; min-width: 0; }
+  .bx-header > .bx-row:last-child { grid-column: 2; grid-row: 1; flex-wrap: nowrap; gap: 6px !important; }
+  .bx-header > .bx-row:last-child .bx-avatar { display: none; }
+  .bx-env { grid-column: 1; grid-row: 2; }
+  .bx-env span { min-height: 36px; padding: 0 12px; }
+  .bx-header > .bx-row:first-child > .bx-chip { grid-column: 2; grid-row: 2; justify-self: end; }
+  .bx-livepill { grid-column: 1 / -1; grid-row: 3; justify-self: start; min-height: 32px; padding: 0 12px; font-size: 12px; flex-wrap: wrap; }
+  .bx-closetext { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+  .bx-header button:has(.bx-closetext) { min-width: 44px; min-height: 44px; justify-content: center; padding: 0 12px; }
+  .bx-title { font-size: 26px; }
+  .bx-top { gap: 12px; }
+  .bx-controls .bx-seg { display: flex; width: 100%; }
+  .bx-controls .bx-seg button { flex: 1 1 0; }
+  .bx-wide-text { display: none; }
+  .bx-phone-text { display: inline; }
+  .bx-nav { margin: 0 -16px; padding: 0 16px; scroll-padding-inline: 16px; }
 }

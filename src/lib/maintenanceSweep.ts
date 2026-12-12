@@ -8,6 +8,7 @@ import { parseAdminSettings, SITE_SETTINGS_SELECT } from "@/lib/adminSettings";
 import { sendDueBookingReminders } from "@/lib/bookingReminders";
 import { refreshExchangeRatesIfDue } from "@/lib/exchangeRateRefresh";
 import { sendPartnerReferralUpdates, sendPartnerStatements } from "@/lib/partnerUpdatesServer";
+import { sendWeeklyStatsSummary } from "@/lib/statsWeeklyServer";
 
 /**
  * The housekeeping this deployment runs: programme expiry, Calendar/Meet retries, opening
@@ -75,6 +76,9 @@ export async function runMaintenanceSweep(
     // Settings -> Emails switches both off.
     ["partnerReferralUpdates", () => sendPartnerReferralUpdates(admin)],
     ["partnerStatements", () => sendPartnerStatements(admin)],
+    // The stats page's weekly summary, once a week from Monday 8 AM IST, to
+    // the admins chosen for it (statsWeeklyServer.ts).
+    ["weeklyStatsSummary", () => sendWeeklyStatsSummary(admin)],
     // Exchange rates, once a day (exchangeRatePlan.ts): a switched-on
     // country whose rate moved more than 10% keeps its current rate and the
     // new one waits on admin Home, so nothing here can move a charge far

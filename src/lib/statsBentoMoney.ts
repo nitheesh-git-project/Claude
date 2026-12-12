@@ -26,6 +26,10 @@ import {
   capturedPaise,
   DAY_MS,
   dayAxis,
+  dayPoints,
+  deltaFor,
+  deltaForSpan,
+  hourPoint,
   filterNote,
   inr,
   inrShort,
@@ -44,8 +48,9 @@ import {
   within,
 } from "./statsBentoCommon";
 import type { BAppt, BentoInputs, BPayment } from "./statsBentoInputs";
-import { bentoRangeNoun, istDayStart } from "./statsBento";
+import { bentoFilterDays, bentoFiltersNoun, bentoRangeNoun, istDayStart } from "./statsBento";
 import type { StatsSnapshot } from "./statsOverview";
+import { compareFigures } from "./statsCompare";
 
 function maps(inputs: BentoInputs) {
   const apptById = new Map((inputs.appointments ?? []).map((a) => [a.id, a]));
@@ -77,13 +82,6 @@ function sumCash(appts: BAppt[]): number {
   return appts.reduce((s, a) => s + (a.cash_collected_amount_paise ?? 0), 0);
 }
 
-function changeText(now: number, before: number, label: string): string {
-  if (before <= 0) return now > 0 ? `New ${label.replace(/^vs /, "against ")}` : `Flat ${label}`;
-  const pct = ((now - before) / before) * 100;
-  if (Math.abs(pct) < 0.5) return `Flat ${label}`;
-  return `${pct > 0 ? "↑" : "↓"} ${Math.abs(Math.round(pct))}% ${label}`;
-}
-
 /** What a payment was for, in a word or two. */
 function paymentWhat(p: BPayment, c: BentoCtx): string {
   const { apptById, cats } = maps(c.inputs);
@@ -113,14 +111,9 @@ export function moneyHero(c: BentoCtx): BentoWidgetData {
   const orders = (c.inputs.payments ?? []).filter((p) => within(p.created_at, b) && paymentMatches(p, c.f, apptById, packCountry));
   const paidCount = paid.length + cash.length;
   const blocks: BentoBlock[] = [];
-  const chips = [] as { text: string; tone?: "hi" | "soft" }[];
-  if (prev) {
-    const before = sumPaid(capturedIn(c, prev)) + sumCash(cashIn(c, prev));
-    chips.push({ text: changeText(total, before, prev.label), tone: "hi" });
-  } else {
-    chips.push({ text: "Since launch", tone: "hi" });
-  }
-  blocks.push({ k: "big", value: inr(total), size: "hero", chips });
+  // Against the stretch before; "All time" has none, and says so.
+  const delta = deltaFor(c, (x) => sumPaid(capturedIn(c, x)) + sumCash(cashIn(c, x)), "up");
+  blocks.push({ k: "big", value: inr(total), size: "hero", delta, chips: prev ? [] : [{ text: "Since launch", tone: "hi" }] });
   blocks.push({
     k: "tiles",
     min: 96,
@@ -143,16 +136,17 @@ export function moneyHero(c: BentoCtx): BentoWidgetData {
     }
     const nowHour = istHour(c.nowMs);
     const from = Math.min(6, nowHour);
-    blocks.push({ k: "bars", label: `Money in by hour today, ${inr(total)} in all`, values: hours.slice(from, nowHour + 1), tone: "brand", axis: [`${from === 0 ? "12" : from} AM`, "", "Now"], height: 56, highlightLast: true, paise: true });
+    blocks.push({ k: "bars", label: `Money in by hour today, ${inr(total)} in all`, values: hours.slice(from, nowHour + 1), points: Array.from({ length: nowHour + 1 - from }, (_, i) => hourPoint(from + i)), tone: "brand", axis: [`${from === 0 ? "12" : from} AM`, "", "Now"], height: 56, highlightLast: true, paise: true });
   } else {
-    const n = c.f.range === "all" ? 30 : Math.min(30, Number(c.f.range.replace("d", "")));
-    const days = lastDays(n, c.nowMs);
+    // The range's own last days (picked dates end where they end, not today), at most 30 bars.
+    const n = Math.max(1, Math.min(30, bentoFilterDays(c.f)));
+    const days = lastDays(n, Math.min(c.nowMs, b.toMs - 1));
     const values = perDay(
       [...paid.map((p) => ms(p.captured_at)), ...cash.map((a) => ms(a.cash_collected_at))],
       days,
       [...paid.map(capturedPaise), ...cash.map((a) => a.cash_collected_amount_paise ?? 0)]
     );
-    blocks.push({ k: "bars", label: `Money in per day, last ${n} days`, values, tone: "brand", axis: dayAxis(days), height: 56, highlightLast: true, paise: true });
+    blocks.push({ k: "bars", label: c.f.range === "custom" ? `Money in per day, ${bentoFiltersNoun(c.f)}${n < bentoFilterDays(c.f) ? ` (the last ${n} days)` : ""}` : `Money in per day, last ${n} days`, values, points: dayPoints(days, b.toMs > c.nowMs), tone: "brand", axis: dayAxis(days, b.toMs > c.nowMs), height: 56, highlightLast: true, paise: true });
   }
   // Top earners: what the money was for.
   const byWhat = new Map<string, number>();
@@ -164,7 +158,7 @@ export function moneyHero(c: BentoCtx): BentoWidgetData {
   if (cash.length) byWhat.set("Cash at the door", (byWhat.get("Cash at the door") ?? 0) + sumCash(cash));
   const top = [...byWhat.entries()].sort((x, y) => y[1] - x[1]).slice(0, 3);
   if (top.length) {
-    blocks.push({ k: "label", text: `Top earners ${bentoRangeNoun(c.f.range)}` });
+    blocks.push({ k: "label", text: `Top earners ${bentoFiltersNoun(c.f)}` });
     blocks.push({ k: "tiles", min: 96, items: top.map(([label, v]) => ({ label, value: inr(v) })) });
   }
   // A best-day note, only when it is true.
@@ -205,7 +199,14 @@ function ordersPane(c: BentoCtx, range: "today" | "7d" | "30d", label: string): 
   const failTries = failed.length + tries.length;
   const total = Math.max(1, paid.length + pending.length + failTries);
   const blocks: BentoBlock[] = [
-    { k: "big", value: countText(orders.length), label: `orders ${bentoRangeNoun(range)} · ${inr(sumPaid(paid))} paid`, size: "lg" },
+    {
+      k: "big",
+      value: countText(orders.length),
+      label: `orders ${bentoRangeNoun(range)} · ${inr(sumPaid(paid))} paid`,
+      size: "lg",
+      delta: deltaFor(sub, (x) => all.filter((p) => within(p.created_at, x)).length, "up"),
+      spark: { values: perDay(all.map((p) => ms(p.created_at)), lastDays(14, c.nowMs)), label: "Orders per day, last 14 days" },
+    },
     {
       k: "stack",
       label: "Orders by status",
@@ -234,7 +235,7 @@ function ordersPane(c: BentoCtx, range: "today" | "7d" | "30d", label: string): 
     blocks.push({ k: "note", text: `No orders ${bentoRangeNoun(range)} yet.` });
   }
   const days = lastDays(14, c.nowMs);
-  blocks.push({ k: "bars", label: "Orders per day, last 14 days", values: perDay(all.map((p) => ms(p.created_at)), days), tone: "brand", axis: dayAxis(days), height: 56, highlightLast: true });
+  blocks.push({ k: "bars", label: "Orders per day, last 14 days", values: perDay(all.map((p) => ms(p.created_at)), days), points: dayPoints(days), tone: "brand", axis: dayAxis(days), height: 56, highlightLast: true });
   const month = all.filter((p) => within(p.created_at, { fromMs: days[days.length - 1] - 29 * DAY_MS, toMs: days[days.length - 1] + DAY_MS }));
   blocks.push({ k: "note", text: `30 days: ${plural(month.length, "order")} · ${inr(sumPaid(month.filter(isCaptured)))} captured` });
   void label;
@@ -307,8 +308,15 @@ export function moneyIn(c: BentoCtx): BentoWidgetData {
     return {
       label,
       blocks: [
-        { k: "big", value: inr(total), label: "Last 14 days", size: "lg", chips: [{ text: `${inr(values[values.length - 1])} today`, tone: "hi" }] },
-        { k: "bars", label: `${label === "14D" ? "Revenue" : label} per day, last 14 days`, values, tone: "brand", axis: dayAxis(days), height: 96, highlightLast: true, paise: true },
+        {
+          k: "big",
+          value: inr(total),
+          label: "Last 14 days",
+          size: "lg",
+          delta: deltaForSpan(span, (x) => sumPaid(capturedIn(c, x).filter(keep)) + (withCash ? sumCash(cashIn(c, x)) : 0), "up", "vs the 14 days before"),
+          chips: [{ text: `${inr(values[values.length - 1])} today`, tone: "hi" }],
+        },
+        { k: "bars", label: `${label === "14D" ? "Revenue" : label} per day, last 14 days`, values, points: dayPoints(days), tone: "brand", axis: dayAxis(days), height: 96, highlightLast: true, paise: true },
       ],
     };
   };
@@ -460,7 +468,9 @@ function abandonedPane(c: BentoCtx, days: 7 | 30): BentoBlock[] {
   const { apptById, packCountry } = maps(c.inputs);
   const pays = (c.inputs.payments ?? []).filter((p) => paymentMatches(p, c.f, apptById, packCountry));
   // Started paying and never finished: an order still open half an hour on.
-  const abandoned = pays.filter((p) => (p.status === "created" || p.status === "failed") && within(p.created_at, b) && c.nowMs - (ms(p.created_at) ?? c.nowMs) > ABANDON_AFTER_MS);
+  const abandonedIn = (x: { fromMs: number; toMs: number }) =>
+    pays.filter((p) => (p.status === "created" || p.status === "failed") && within(p.created_at, x) && c.nowMs - (ms(p.created_at) ?? c.nowMs) > ABANDON_AFTER_MS);
+  const abandoned = abandonedIn(b);
   const later = (p: BPayment) => pays.filter((q) => q.patient_id === p.patient_id && (ms(q.created_at) ?? 0) > (ms(p.created_at) ?? 0));
   const tried = abandoned.filter((p) => later(p).length > 0);
   const recovered = abandoned.filter((p) => later(p).some(isCaptured));
@@ -468,7 +478,13 @@ function abandonedPane(c: BentoCtx, days: 7 | 30): BentoBlock[] {
   const left = abandoned.reduce((s, p) => s + p.amount_paise, 0);
   const reasons = tally((c.inputs.failures ?? []).filter((f) => within(f.created_at, b)), (f) => f.error_reason ?? f.error_description);
   const blocks: BentoBlock[] = [
-    { k: "big", value: countText(abandoned.length), label: `checkouts · ${inr(left)} left on the table`, size: "lg" },
+    {
+      k: "big",
+      value: countText(abandoned.length),
+      label: `checkouts · ${inr(left)} left on the table`,
+      size: "lg",
+      delta: deltaForSpan(b, (x) => abandonedIn(x).length, "down", `vs the ${days} days before`),
+    },
     {
       k: "stages",
       items: [
@@ -595,16 +611,25 @@ export function payLater(c: BentoCtx): BentoWidgetData {
 
 // ---------------------------------------------------------------- settlements
 
-function settlementsPane(c: BentoCtx, b: { fromMs: number; toMs: number }, noun: string): BentoBlock[] {
-  const paid = capturedIn(c, b, { ...c.f, mode: "all", country: "all" });
-  const gross = sumPaid(paid);
+function settlementsPane(c: BentoCtx, b: { fromMs: number; toMs: number }, noun: string, prev: { fromMs: number; toMs: number; label: string }): BentoBlock[] {
   const feePct = c.inputs.settings?.paymentGatewayFeePercent ?? 0;
-  const fees = Math.round((gross * feePct) / 100);
-  const refunded = (c.inputs.razorpayRefunds ?? []).filter((r) => r.status === "processed" && within(r.processed_at ?? r.first_seen_at, b)).reduce((s, r) => s + r.amount_paise, 0);
+  const net = (x: { fromMs: number; toMs: number }) => {
+    const g = sumPaid(capturedIn(c, x, { ...c.f, mode: "all", country: "all" }));
+    const f = Math.round((g * feePct) / 100);
+    const r = (c.inputs.razorpayRefunds ?? []).filter((z) => z.status === "processed" && within(z.processed_at ?? z.first_seen_at, x)).reduce((t, z) => t + z.amount_paise, 0);
+    return { gross: g, fees: f, refunded: r, net: Math.max(0, g - f - r) };
+  };
+  const { gross, fees, refunded, net: toBank } = net(b);
   // Captured today reaches the bank on the next settlement run.
   const inTransit = sumPaid(capturedIn(c, { fromMs: istDayStart(c.nowMs), toMs: istDayStart(c.nowMs) + DAY_MS }, { ...c.f, mode: "all", country: "all" }));
   return [
-    { k: "big", value: inr(Math.max(0, gross - fees - refunded)), label: `to the bank ${noun}, after fees and refunds`, size: "lg" },
+    {
+      k: "big",
+      value: inr(toBank),
+      label: `to the bank ${noun}, after fees and refunds`,
+      size: "lg",
+      delta: compareFigures(toBank, net(prev).net, prev.label, "up"),
+    },
     {
       k: "rows",
       items: [
@@ -624,8 +649,22 @@ export function settlements(c: BentoCtx): BentoWidgetData {
     id: "settlements",
     title: "Razorpay settlements",
     panes: [
-      { label: "30D", blocks: settlementsPane(c, { fromMs: istDayStart(c.nowMs) - 29 * DAY_MS, toMs: istDayStart(c.nowMs) + DAY_MS }, "in 30 days") },
-      { label: "Today", blocks: settlementsPane(c, { fromMs: istDayStart(c.nowMs), toMs: istDayStart(c.nowMs) + DAY_MS }, "today") },
+      {
+        label: "30D",
+        blocks: settlementsPane(c, { fromMs: istDayStart(c.nowMs) - 29 * DAY_MS, toMs: istDayStart(c.nowMs) + DAY_MS }, "in 30 days", {
+          fromMs: istDayStart(c.nowMs) - 59 * DAY_MS,
+          toMs: istDayStart(c.nowMs) - 29 * DAY_MS,
+          label: "vs the 30 days before",
+        }),
+      },
+      {
+        label: "Today",
+        blocks: settlementsPane(c, { fromMs: istDayStart(c.nowMs), toMs: istDayStart(c.nowMs) + DAY_MS }, "today", {
+          fromMs: istDayStart(c.nowMs) - 7 * DAY_MS,
+          toMs: istDayStart(c.nowMs) - 6 * DAY_MS,
+          label: "vs the same day last week",
+        }),
+      },
     ],
   };
 }
