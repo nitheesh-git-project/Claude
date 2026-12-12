@@ -222,7 +222,9 @@ test("SD-011 only a signed-in admin can show names, every reveal is logged, and 
   // Nor any way into the back office: a figure links to its admin list only for an admin.
   const doorMoney = await (await fetch(`${BASE}/stats?s=money`, { headers: { Cookie: door } })).text();
   expect(doorMoney).toContain("stats-board");
-  expect(doorMoney).not.toContain("/admin/dashboard");
+  // The staging debug bar lists /admin/dashboard as a page to jump to, so look
+  // for a drill-down link itself rather than the bare path.
+  expect(doorMoney).not.toMatch(/\/admin\/dashboard\?section=/);
   const adminMoney = await (await fetch(`${BASE}/stats?s=money`, { headers: { Cookie: `${admin}; ${door}` } })).text();
   expect(adminMoney).toMatch(/\/admin\/dashboard\?section=money(&amp;|&)tab=/);
   expect((await reveal(`${patient}; ${door}`)).status).toBe(403);
