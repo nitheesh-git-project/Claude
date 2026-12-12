@@ -314,7 +314,7 @@ Copy `.env.example` to `.env.local` and fill in:
 | `NEXT_PUBLIC_RAZORPAY_KEY_ID` | Razorpay Key ID, sent to the browser to open checkout |
 | `RAZORPAY_KEY_SECRET` | Razorpay secret, server-only (order creation, signature verification, refunds) |
 | `RAZORPAY_WEBHOOK_SECRET` | Razorpay **webhook** signing secret, server-only - a different secret from the one above. Without it `/api/razorpay/webhook` answers 503 and payment confirmation falls back to the browser callback alone |
-| `CRON_SECRET` | Shared secret for `/api/cron/maintenance`, server-only. The scheduled housekeeping (`.github/workflows/maintenance.yml`, every 30 minutes) sends it as a bearer token; set the same value as the `CRON_SECRET` repository secret plus `MAINTENANCE_URL`. Unset, the route answers 503 and the sweep runs only when an admin opens the dashboard |
+| `CRON_SECRET` | Shared secret for `/api/cron/maintenance`, server-only. The scheduled housekeeping sends it as a bearer token. The timer is pg_cron in each Supabase project (`maintenance-sweep`, every 30 minutes, end of `supabase/schema.sql`): put the same value in that project's Vault as `cron_secret`, beside `maintenance_url` (the site's origin), once per project. `.github/workflows/maintenance.yml` is a backup timer using the `CRON_SECRET` and `MAINTENANCE_URL` repository secrets. Unset, the route answers 503 and the sweep runs only when an admin opens the dashboard |
 | `JOIN_LINK_SECRET` | Signs the one-tap Join link in the hour-before reminder (`/j/<token>`, `src/lib/joinLink.ts`), server-only, at least 32 random characters. Unset, reminders link to the dashboard. Changing it voids links already sent. Get the `mr_reminder_join_v1` WhatsApp template approved before setting it where WhatsApp is live |
 | `GOOGLE_CALENDAR_CLIENT_ID` / `GOOGLE_CALENDAR_CLIENT_SECRET` | OAuth2 Web application credentials from Google Cloud Console |
 | `GOOGLE_CALENDAR_REFRESH_TOKEN` | Obtained once via `node scripts/get-google-refresh-token.mjs` (see that file's header for the one-time setup) |
@@ -509,12 +509,29 @@ turns the field rose and says how many tries are left.
 `POST /api/admin/stats-door` saves the settings. Behind the door is the
 stats page, a Bento board of 56 widgets in nine sections (Overview, Live,
 People, Sessions, Money, Catalog & pricing, Trust & safety, Settings, System
-health). One range (Today, 7D, 30D, 90D, All), one mode (online or home
-visit) and one country filter (India or outside) apply to every widget, and
-a widget's funnel button overrides them for that widget alone. Home leads
-with money in and orders; "Add widget" pins more to Home in that browser,
-and "Create report" saves the chosen sections as a PDF or as CSVs (one per
-section). People appear as initials; a signed-in admin who can manage
+health). One range (Today, 7D, 30D, 90D, All, or picked dates within the
+last 90 days), one mode (online or home visit) and one country filter
+(India or outside) apply to every widget; they sit behind one Filters button,
+show as removable tags, and "Copy link" copies the view. A widget's ⋯ menu
+overrides them for that widget alone, expands it, downloads it as a CSV or
+removes it from Home (with Undo). Headline figures show how they moved
+against the period before (▲/▼ and a percentage) and charts name each bar's
+value on hover, tap or arrow keys. A signed-in admin also gets links from a
+figure to the matching admin list, for the screens their scope opens.
+"This month's goals" on Home shows money in and completed sessions against
+the monthly goals set on Settings -> Sign-in & security -> "Stats page goals
+and weekly summary" (`POST /api/admin/stats-goals`), which also picks the
+admins who get a weekly summary email every Monday morning (figures only,
+"Weekly stats summary" on Settings -> Emails). On a phone, Home stacks its
+essentials most urgent first. Home leads
+with money in and orders; "Edit" arranges Home in that browser (move by
+drag or arrows, S/M/L/Full sizes, remove, add any widget, reset to the
+default), and "Create report" downloads the chosen sections as a PDF on the
+clinic letterhead, laid out like the admin data exports
+(`POST /api/stats-report`, figures re-read on the server, names as
+initials), or as CSVs (one per section). The header's refresh button reads
+the figures again and says so when it couldn't; a first load shows grey
+placeholder cards. People appear as initials; a signed-in admin who can manage
 People can show full names for 15 minutes (`POST /api/admin/stats-names`),
 and every reveal is written to the admin activity log first. The header says whether these
 are Staging or Production figures. Profit & loss matches Admin -> Money ->

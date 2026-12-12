@@ -8,6 +8,7 @@ import { parseAdminSettings, SITE_SETTINGS_SELECT } from "@/lib/adminSettings";
 import { sendDueBookingReminders } from "@/lib/bookingReminders";
 import { refreshExchangeRatesIfDue } from "@/lib/exchangeRateRefresh";
 import { sendPartnerReferralUpdates, sendPartnerStatements } from "@/lib/partnerUpdatesServer";
+import { sendWeeklyStatsSummary } from "@/lib/statsWeeklyServer";
 
 /**
  * The housekeeping this deployment runs: programme expiry, Calendar/Meet retries, opening
@@ -18,7 +19,9 @@ import { sendPartnerReferralUpdates, sendPartnerStatements } from "@/lib/partner
  * It used to run only from the admin dashboard's `after()`, so a failed
  * Meet link waited for somebody to open the back office -- overnight, at a
  * weekend, never. It now also runs from `/api/cron/maintenance` on a
- * schedule (see `.github/workflows/maintenance.yml`), and the dashboard keeps
+ * schedule (pg_cron's `maintenance-sweep` job at the end of
+ * supabase/schema.sql, with `.github/workflows/maintenance.yml` as a backup),
+ * and the dashboard keeps
  * calling it too. Every step is idempotent and bounded, so the two meeting
  * costs nothing; each step's failure is contained so the next still runs.
  */
@@ -73,6 +76,9 @@ export async function runMaintenanceSweep(
     // Settings -> Emails switches both off.
     ["partnerReferralUpdates", () => sendPartnerReferralUpdates(admin)],
     ["partnerStatements", () => sendPartnerStatements(admin)],
+    // The stats page's weekly summary, once a week from Monday 8 AM IST, to
+    // the admins chosen for it (statsWeeklyServer.ts).
+    ["weeklyStatsSummary", () => sendWeeklyStatsSummary(admin)],
     // Exchange rates, once a day (exchangeRatePlan.ts): a switched-on
     // country whose rate moved more than 10% keeps its current rate and the
     // new one waits on admin Home, so nothing here can move a charge far

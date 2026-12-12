@@ -17,10 +17,12 @@ import type { BentoCtx } from "./statsBentoCommon";
 import type { BentoInputs } from "./statsBentoInputs";
 import * as live from "./statsBentoLive";
 import * as money from "./statsBentoMoney";
+import * as goalsWidget from "./statsBentoGoals";
 import * as ops from "./statsBentoSessions";
 
 const BUILDERS: Record<BentoWidgetId, (c: BentoCtx) => BentoWidgetData> = {
   moneyHero: money.moneyHero,
+  goals: goalsWidget.goals,
   orders: money.orders,
   owed: money.owed,
   moneyIn: money.moneyIn,
