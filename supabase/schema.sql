@@ -22813,3 +22813,32 @@ begin
     raise warning 'maintenance-sweep not scheduled: pg_cron or pg_net is missing on this database';
   end if;
 end $$;
+
+-- =====================================================================
+-- Stats page goals and its weekly summary email (docs/rules/ops-security.md
+-- "The stats page door"; src/lib/statsGoals.ts, src/lib/statsWeeklyServer.ts).
+--
+-- On the door's one row, because the same Settings screen owns them and the
+-- row is already service-role-only to write:
+--   goal_money_paise / goal_sessions: this calendar month's (IST) money-in
+--     and completed-sessions goals; null is "no goal".
+--   weekly_summary_admin_ids: the admin accounts the Monday summary goes to.
+--     The sender re-reads each as an active, undeleted admin before sending,
+--     so an id here never reaches anybody by itself.
+--   weekly_summary_last_week: the Monday (IST) of the last week summarised.
+--     The sweep claims a week by moving it forward with a conditional update,
+--     so two overlapping sweeps send one email, not two.
+alter table stats_door_controls add column if not exists goal_money_paise bigint;
+alter table stats_door_controls add column if not exists goal_sessions integer;
+alter table stats_door_controls add column if not exists weekly_summary_admin_ids uuid[] not null default '{}';
+alter table stats_door_controls add column if not exists weekly_summary_last_week date;
+
+do $$
+begin
+  alter table stats_door_controls add constraint stats_door_controls_goals_check check (
+    (goal_money_paise is null or goal_money_paise between 100 and 100000000000)
+    and (goal_sessions is null or goal_sessions between 1 and 100000)
+    and cardinality(weekly_summary_admin_ids) <= 10
+  );
+exception when duplicate_object then null;
+end $$;

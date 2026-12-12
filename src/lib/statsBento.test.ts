@@ -6,8 +6,17 @@ import {
   BENTO_SECTION_WIDGETS,
   BENTO_SECTIONS,
   BENTO_WIDGET_IDS,
+  bentoFilterBounds,
+  bentoFilterDays,
+  bentoFilterPreviousBounds,
+  bentoFiltersLabel,
+  bentoFiltersNoun,
+  bentoFiltersSlug,
   bentoPreviousBounds,
   bentoRangeBounds,
+  customRangeLimits,
+  parseBentoFilters,
+  parseCustomRange,
   bentoVisibleWidgets,
   bentoWidgetSection,
   countryMatches,
@@ -22,8 +31,19 @@ import {
   parsePinnedWidgets,
   parseWidgetFilter,
   widgetFilterParam,
+  addHomeItem,
+  defaultHomeLayout,
+  homeSizeOf,
+  isDefaultHomeLayout,
+  moveHomeItem,
+  moveHomeItemBefore,
+  parseHomeLayout,
+  removeHomeItem,
+  resizeHomeItem,
+  serializeHomeLayout,
+  widgetsOffHome,
 } from "./statsBento";
-import { crc32, widgetsCsv, zipFiles, type BentoWidgetData } from "./statsBentoBlocks";
+import { BENTO_UNREADABLE, REPORT_COLUMNS, crc32, statsReportRows, unreadableWidget, widgetsCsv, zipFiles, type BentoWidgetData } from "./statsBentoBlocks";
 import { buildAllBentoWidgets, bentoBadges } from "./statsBentoWidgets";
 import type { BentoInputs } from "./statsBentoInputs";
 import { parseAdminSettings } from "./adminSettings";
@@ -124,6 +144,69 @@ describe("layout", () => {
   });
 });
 
+describe("Home, as edited (Edit mode)", () => {
+  it("starts as the shipped Home, which is the same list the page always showed", () => {
+    const d = defaultHomeLayout();
+    expect(d.custom).toBe(false);
+    expect(d.items.map((x) => x.id)).toEqual(bentoVisibleWidgets("overview", [], false));
+    expect(isDefaultHomeLayout(d)).toBe(true);
+  });
+
+  it("moves, resizes, removes and adds, and every edit marks it custom", () => {
+    const d = defaultHomeLayout();
+    const [a, b] = d.items;
+    const moved = moveHomeItem(d, a.id, 1);
+    expect(moved.items.slice(0, 2).map((x) => x.id)).toEqual([b.id, a.id]);
+    expect(moved.custom).toBe(true);
+    // At an end it stays, unchanged.
+    expect(moveHomeItem(d, a.id, -1)).toBe(d);
+    const last = d.items[d.items.length - 1].id;
+    expect(moveHomeItemBefore(d, last, a.id).items[0].id).toBe(last);
+    expect(resizeHomeItem(d, a.id, 12).items[0].span).toBe(12);
+    const removed = removeHomeItem(d, a.id);
+    expect(removed.items.some((x) => x.id === a.id)).toBe(false);
+    const added = addHomeItem(removed, a.id);
+    expect(added.items[added.items.length - 1].id).toBe(a.id);
+    expect(addHomeItem(added, a.id)).toBe(added);
+    expect(isDefaultHomeLayout(added)).toBe(false);
+  });
+
+  it("offers every widget that is off Home, once, by its section", () => {
+    const off = widgetsOffHome(defaultHomeLayout()).flatMap((g) => g.ids);
+    expect(new Set(off).size).toBe(off.length);
+    for (const id of BENTO_NOT_HOME) expect(off).toContain(id);
+    expect(off).not.toContain("moneyHero");
+    const everything = BENTO_WIDGET_IDS.reduce((l, id) => addHomeItem(l, id), defaultHomeLayout());
+    expect(widgetsOffHome(everything)).toEqual([]);
+  });
+
+  it("round-trips through storage, and reads it defensively", () => {
+    const edited = resizeHomeItem(removeHomeItem(defaultHomeLayout(), "orders"), "moneyHero", 12);
+    expect(parseHomeLayout(serializeHomeLayout(edited))).toEqual(edited);
+    const odd = JSON.stringify({ items: [{ id: "moneyHero", span: 9 }, { id: "moneyHero", span: 3 }, { id: "nope", span: 3 }, "x", { id: "pl" }] });
+    expect(parseHomeLayout(odd).items).toEqual([{ id: "moneyHero", span: 6 }, { id: "pl", span: 3 }]);
+    expect(parseHomeLayout("{not json")).toEqual(defaultHomeLayout());
+    // An emptied Home is a choice, not a fault.
+    expect(parseHomeLayout(JSON.stringify({ items: [] }))).toEqual({ custom: true, items: [] });
+  });
+
+  it("keeps the widgets pinned before Edit mode existed, at their usual place", () => {
+    const pinned = parseHomeLayout(null, JSON.stringify(["refunds"]));
+    expect(pinned.items.map((x) => x.id)).toContain("refunds");
+    expect(pinned.items.map((x) => x.id).indexOf("refunds")).toBeLessThan(pinned.items.map((x) => x.id).indexOf("recs"));
+  });
+
+  it("lights the nearest size", () => {
+    expect(homeSizeOf(3)).toBe("s");
+    expect(homeSizeOf(4)).toBe("s");
+    expect(homeSizeOf(5)).toBe("m");
+    // A tie goes to the smaller size.
+    expect(homeSizeOf(7)).toBe("m");
+    expect(homeSizeOf(8)).toBe("l");
+    expect(homeSizeOf(12)).toBe("xl");
+  });
+});
+
 describe("names", () => {
   it("shows initials only", () => {
     expect(maskName("Asha Rao")).toBe("A••• R•••");
@@ -162,6 +245,22 @@ describe("the report", () => {
     expect(csv).toContain("₹1,000");
     expect(csv).not.toMatch(/(^|,)=HYPERLINK/m);
     expect(csv).toContain("'=HYPERLINK");
+  });
+
+  it("the PDF is the export table: one row per figure, each section and widget named where it starts", () => {
+    expect(REPORT_COLUMNS).toEqual(["Section", "Widget", "View", "What", "Value"]);
+    const two: BentoWidgetData = { id: "orders", title: "Orders", panes: [{ label: "Today", blocks: [{ k: "rows", items: [{ label: "Paid", value: "3" }, { label: "Open", value: "1" }] }] }] };
+    const rows = statsReportRows([{ label: "Money", widgets: [widget, two] }, { label: "Health", widgets: [unreadableWidget("ops", "System health")] }]);
+    expect(rows[0]).toEqual(["Money", "Money in", "", "Total", "₹1,000"]);
+    expect(rows[1].slice(0, 2)).toEqual(["", ""]);
+    expect(rows[2]).toEqual(["", "Orders", "Today", "Paid", "3"]);
+    expect(rows[3]).toEqual(["", "", "", "Open", "1"]);
+    // A widget that couldn't be read says so in the report too -- never a zero.
+    expect(rows[4]).toEqual(["Health", "System health", "", "Note", BENTO_UNREADABLE]);
+    for (const r of rows) expect(r).toHaveLength(REPORT_COLUMNS.length);
+    // A chart prints as its total and highest point, not every point.
+    const chart: BentoWidgetData = { id: "sessions", title: "Sessions booked", panes: [{ label: "", blocks: [{ k: "bars", label: "Per day", values: [1, 0, 4], tone: "brand", axis: [] }] }] };
+    expect(statsReportRows([{ label: "Sessions", widgets: [chart] }])[0][4]).toBe("3 points · total 5 · highest 4");
   });
 
   it("zips the files with the right checksums", () => {
@@ -235,5 +334,56 @@ describe("building every widget", () => {
     const shown = JSON.stringify(buildAllBentoWidgets(full, { range: "all", mode: "all", country: "all" }, {}, NOW, true));
     expect(shown).toContain("Asha Ramanathan");
     expect(shown).toContain("Dr. Kiran Venkatesh");
+  });
+});
+
+describe("picked dates (?range=custom&from=&to=)", () => {
+  // 12 Dec 2026, 6 pm IST.
+  const NOW = Date.parse("2026-12-12T12:30:00Z");
+
+  it("reads real dates in order inside the last 90 days", () => {
+    expect(parseCustomRange("2026-11-03", "2026-11-15", NOW)).toEqual({ from: "2026-11-03", to: "2026-11-15" });
+    expect(parseCustomRange("2026-12-12", "2026-12-12", NOW)).toEqual({ from: "2026-12-12", to: "2026-12-12" });
+  });
+
+  it("refuses anything the page would show wrong: reversed, future, too old, not a date", () => {
+    expect(parseCustomRange("2026-11-15", "2026-11-03", NOW)).toBeNull();
+    expect(parseCustomRange("2026-12-01", "2026-12-13", NOW)).toBeNull();
+    expect(parseCustomRange("2026-09-13", "2026-10-01", NOW)).toBeNull();
+    expect(parseCustomRange("2026-02-30", "2026-03-01", NOW)).toBeNull();
+    expect(parseCustomRange("12/11/2026", "2026-12-12", NOW)).toBeNull();
+    expect(customRangeLimits(NOW)).toEqual({ min: "2026-09-14", max: "2026-12-12" });
+  });
+
+  it("falls back to the preset range when the dates don't parse", () => {
+    const q: Record<string, string> = { range: "custom", from: "2026-11-15", to: "2026-11-03", mode: "online" };
+    expect(parseBentoFilters((k) => q[k], NOW)).toEqual({ range: "today", mode: "online", country: "all" });
+  });
+
+  it("covers whole IST days, and compares with as many days just before", () => {
+    const f = parseBentoFilters((k) => ({ range: "custom", from: "2026-11-03", to: "2026-11-05" })[k], NOW);
+    const b = bentoFilterBounds(f, NOW);
+    expect(new Date(b.fromMs).toISOString()).toBe("2026-11-02T18:30:00.000Z");
+    expect(new Date(b.toMs).toISOString()).toBe("2026-11-05T18:30:00.000Z");
+    const prev = bentoFilterPreviousBounds(f, NOW);
+    expect(prev).toMatchObject({ toMs: b.fromMs, fromMs: b.fromMs - 3 * 86_400_000, label: "vs the 3 days before" });
+    expect(bentoFilterDays(f)).toBe(3);
+  });
+
+  it("names the stretch in words and in a file name", () => {
+    const f = parseBentoFilters((k) => ({ range: "custom", from: "2026-11-03", to: "2026-11-15" })[k], NOW);
+    expect(bentoFiltersLabel(f)).toBe("3 Nov – 15 Nov");
+    expect(bentoFiltersNoun(f)).toBe("between 3 Nov and 15 Nov");
+    expect(bentoFiltersSlug(f)).toBe("2026-11-03-to-2026-11-15");
+    const one = parseBentoFilters((k) => ({ range: "custom", from: "2026-11-03", to: "2026-11-03" })[k], NOW);
+    expect(bentoFiltersNoun(one)).toBe("on 3 Nov");
+    expect(bentoFilterPreviousBounds(one, NOW)?.label).toBe("vs the day before");
+  });
+
+  it("leaves the presets as they were", () => {
+    const f = parseBentoFilters((k) => ({ range: "7d" })[k as "range"], NOW);
+    expect(bentoFiltersLabel(f)).toBe("Last 7 days");
+    expect(bentoFiltersSlug(f)).toBe("7d");
+    expect(bentoFilterBounds(f, NOW)).toEqual(bentoRangeBounds("7d", NOW));
   });
 });

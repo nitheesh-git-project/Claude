@@ -169,6 +169,7 @@ export const ACTION_DOMAIN: Record<string, ActionDomain> = {
   "whatsapp_controls.set": "settings",
   "phone_login.set": "settings",
   "stats_door.set": "settings",
+  "stats_goals.set": "settings",
   "dev_reachout.update_status": "settings",
   "dev_reachout.update_note": "settings",
   "dev_reachout.add_note": "settings",

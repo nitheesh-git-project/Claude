@@ -641,8 +641,9 @@ before.
   depends on either alone.** `src/lib/maintenanceSweep.ts` gathers the
   sweeps (programme and home-visit expiry, Meet sync retries, Meet waiting
   rooms, the risk scan, the credential purge, deleting abandoned booking
-  accounts via `purge_abandoned_booking_accounts`, the booking reminders and
-  the daily exchange-rate refresh, `exchangeRates`); the admin dashboard runs it
+  accounts via `purge_abandoned_booking_accounts`, the booking reminders, the
+  partner updates and statements, the stats page's weekly summary
+  (`weeklyStatsSummary`) and the daily exchange-rate refresh, `exchangeRates`); the admin dashboard runs it
   in `after()`, and `/api/cron/maintenance` (bearer `CRON_SECRET`) runs it
   every 30 minutes. **The timer is pg_cron in each database** (job
   `maintenance-sweep` -> `call_maintenance_sweep()` -> pg_net POST, at the
