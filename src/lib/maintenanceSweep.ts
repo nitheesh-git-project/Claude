@@ -18,7 +18,9 @@ import { sendPartnerReferralUpdates, sendPartnerStatements } from "@/lib/partner
  * It used to run only from the admin dashboard's `after()`, so a failed
  * Meet link waited for somebody to open the back office -- overnight, at a
  * weekend, never. It now also runs from `/api/cron/maintenance` on a
- * schedule (see `.github/workflows/maintenance.yml`), and the dashboard keeps
+ * schedule (pg_cron's `maintenance-sweep` job at the end of
+ * supabase/schema.sql, with `.github/workflows/maintenance.yml` as a backup),
+ * and the dashboard keeps
  * calling it too. Every step is idempotent and bounded, so the two meeting
  * costs nothing; each step's failure is contained so the next still runs.
  */

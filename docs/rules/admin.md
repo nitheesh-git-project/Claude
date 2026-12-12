@@ -1361,7 +1361,7 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   each, from the maintenance sweep.** Kind `reminder` (its own switch).
   `sendDueBookingReminders` (`src/lib/bookingReminders.ts`) is the
   `bookingReminders` step of `runMaintenanceSweep`, so it runs every 30
-  minutes (`.github/workflows/maintenance.yml`) and after an admin dashboard
+  minutes (pg_cron's `maintenance-sweep`, with `.github/workflows/maintenance.yml` as backup) and after an admin dashboard
   load; `appointment_emails` (events `reminder_24h`, `reminder_1h`) makes a
   repeat run a no-op. The windows are wide because GitHub's schedule runs
   late: the day-before reminder between 25 and 18 hours ahead (skipped for a
