@@ -4,7 +4,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { runMaintenanceSweep } from "@/lib/maintenanceSweep";
 
 // The scheduled half of the housekeeping (see src/lib/maintenanceSweep.ts),
-// called by .github/workflows/maintenance.yml. Authenticated by a shared
+// called every 30 minutes by pg_cron in the database (`maintenance-sweep` ->
+// call_maintenance_sweep() in supabase/schema.sql) and, as a backup, by
+// .github/workflows/maintenance.yml. Authenticated by a shared
 // secret in `CRON_SECRET`, sent as a bearer token -- there is no user here.
 // Unset, the route refuses with 503 so a missing configuration reads as "not
 // set up" rather than as a working schedule. Responses name which steps

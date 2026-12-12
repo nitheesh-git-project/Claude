@@ -22696,3 +22696,89 @@ begin
     update treatment_categories set slug = null where id = r.id;
   end loop;
 end $$;
+
+-- =====================================================================
+-- The maintenance sweep's timer, inside the database (pg_cron + pg_net).
+--
+-- /api/cron/maintenance runs src/lib/maintenanceSweep.ts: the session
+-- reminder emails, Meet link retries and waiting rooms, programme expiry,
+-- the risk scan, the credential purge and the rest. It is meant to run
+-- every 30 minutes. Its only timer was .github/workflows/maintenance.yml,
+-- and GitHub delays scheduled workflows: in the week to 2026-12-12 it ran
+-- 13 times instead of ~336, so an hour-before reminder or a failed Meet
+-- link could wait half a day. Vercel Cron cannot run more than daily on the
+-- Hobby plan, so the timer now lives here, where Supabase runs it on every
+-- plan. The GitHub schedule stays as a backup; every step of the sweep is
+-- idempotent, so the two overlapping cost nothing.
+--
+-- The target and the secret differ per project and the secret must never be
+-- committed, so neither is in this file. Each database reads them from its
+-- own Vault, set once by a person in that project's SQL editor:
+--
+--   select vault.create_secret('https://moverestorephysio.com', 'maintenance_url');
+--   select vault.create_secret('<the CRON_SECRET set in Vercel for this deployment>', 'cron_secret');
+--
+-- (staging: https://staging.moverestorephysio.com and the Preview
+-- CRON_SECRET). Until both exist the job runs and does nothing, and
+-- call_maintenance_sweep() says so when called by hand. To change one later:
+--   select vault.update_secret(id, '<new value>') from vault.secrets where name = 'cron_secret';
+--
+-- pg_net sends the request asynchronously; the reply lands in
+-- net._http_response (kept about six hours), and every run is listed in
+-- cron.job_run_details:
+--   select status_code, content, created from net._http_response order by created desc limit 5;
+create extension if not exists pg_cron;
+create extension if not exists pg_net with schema extensions;
+
+create or replace function public.call_maintenance_sweep()
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  target text;
+  secret text;
+  request_id bigint;
+begin
+  -- Read through dynamic SQL so the function still compiles and answers on a
+  -- database without Vault, rather than failing every run.
+  if to_regclass('vault.decrypted_secrets') is null then
+    return 'skipped: Vault is not available on this database';
+  end if;
+  execute $q$select decrypted_secret from vault.decrypted_secrets
+             where name = 'maintenance_url' order by created_at desc limit 1$q$ into target;
+  execute $q$select decrypted_secret from vault.decrypted_secrets
+             where name = 'cron_secret' order by created_at desc limit 1$q$ into secret;
+  target := nullif(btrim(coalesce(target, '')), '');
+  secret := nullif(btrim(coalesce(secret, '')), '');
+  if target is null or secret is null then
+    return 'skipped: set maintenance_url and cron_secret in Vault';
+  end if;
+
+  -- The sweep can take longer than pg_net's 5-second default.
+  select net.http_post(
+    url := rtrim(target, '/') || '/api/cron/maintenance',
+    body := '{}'::jsonb,
+    headers := jsonb_build_object(
+      'Authorization', 'Bearer ' || secret,
+      'Content-Type', 'application/json'
+    ),
+    timeout_milliseconds := 60000
+  ) into request_id;
+  return 'queued: pg_net request ' || request_id;
+end;
+$$;
+
+revoke all on function public.call_maintenance_sweep() from public;
+revoke all on function public.call_maintenance_sweep() from anon;
+revoke all on function public.call_maintenance_sweep() from authenticated;
+grant execute on function public.call_maintenance_sweep() to service_role;
+
+-- cron.schedule replaces a job of the same name, so re-running this keeps
+-- exactly one.
+select cron.schedule(
+  'maintenance-sweep',
+  '*/30 * * * *',
+  'select public.call_maintenance_sweep()'
+);
