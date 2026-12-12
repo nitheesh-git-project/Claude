@@ -31,7 +31,7 @@ export default function CountryPicker() {
         // Every price re-renders at once; the checkout reads the same
         // cookie on its next request.
         onChange={(e) => chooseCountry(e.target.value)}
-        className="rounded-lg border border-slate-700 bg-slate-800 px-2 py-1.5 text-[11px] font-semibold text-slate-200 focus:border-teal-500 focus:outline-none"
+        className="rounded-lg border border-slate-700 bg-slate-800 px-2 py-1.5 text-[11px] font-semibold text-slate-200 focus:border-teal-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-400"
       >
         <option value={HOME_COUNTRY}>India · ₹ INR</option>
         {pricedCountries.length > 0 && (

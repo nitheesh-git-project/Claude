@@ -767,7 +767,10 @@ Four gates, all of which must pass:
 1. `ALLOW_DEBUG_DATA_RESET=true` in the **server** environment. Deliberately
    not `NEXT_PUBLIC_SHOW_DEBUG_NAV` -- that one is public and already true
    on the deployed site, so reusing it would arm a data wipe for anyone who
-   can reach the page. Unset, the route answers 404, not 403.
+   can reach the page. Anything but exactly `true` answers 404, not 403.
+   Vercel holds it as `false` on production and `true` on staging, by the
+   owner's choice (`STAGING.md`): the production variable existing is
+   settled, not a finding.
 2. A signed-in admin.
 3. ...with `full` scope.
 4. The exact phrase `RESET ALL DATA`, typed by hand in the UI.
@@ -869,8 +872,9 @@ must go and the clinic's own writing that must survive -- and **must never be
 run against a database anything else is using**: a ROLLBACK undoes the rows and
 not the locks, and TRUNCATE takes an AccessExclusiveLock on every table. It
 took an e2e case down with a deadlock the first time it was run, which is a red
-line describing nothing but carelessness. Before real patients exist, remove
-`ALLOW_DEBUG_DATA_RESET` and drop the function.
+line describing nothing but carelessness. Production keeps the function and
+holds `ALLOW_DEBUG_DATA_RESET=false`, so the route stays disarmed there;
+staging holds `true` (`STAGING.md`).
 
 ## Test accounts from the debug bar
 
@@ -978,8 +982,9 @@ reset the database.
   and the whole-database reset on the live site. The nav no longer needs it
   (the default above covers it), and the reset must never be armed from a
   committed file - `ALLOW_DEBUG_DATA_RESET` belongs in a server environment,
-  set deliberately, against a project whose data is throwaway. Check the
-  hosting dashboard's own env vars too, since a file cannot clear those.
+  set deliberately: `true` only against a project whose data is throwaway
+  (staging), `false` on production (`STAGING.md`). Check the hosting
+  dashboard's own env vars too, since a file cannot clear those.
 - **The page behind an intercepted overlay is the dashboard, not a frame
   that looks like it.** The admin's patient, therapist and condition details
   are normally an overlay -- the dashboard intercepts the route

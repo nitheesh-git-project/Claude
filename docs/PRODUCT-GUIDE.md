@@ -325,7 +325,7 @@ Copy `.env.example` to `.env.local` and fill in:
 | `RESEND_API_KEY` / `EMAIL_FROM` | Optional, server-only. Email for the legal workflows through Resend: receipts for complaints and deletion requests, the Grievance Officer's alerts, and closing notes. `EMAIL_FROM` must be on a domain verified in Resend. Unset sends nothing; every case is still on People -> Data requests. With it set, Settings -> Emails switches what is sent (master switch, test mode to one inbox, per-kind switches) and lists the last 100 attempts; test addresses are never mailed |
 | `WHATSAPP_ACCESS_TOKEN` / `WHATSAPP_PHONE_NUMBER_ID` / `WHATSAPP_APP_SECRET` / `WHATSAPP_VERIFY_TOKEN` (`WHATSAPP_GRAPH_VERSION`) | Optional, server-only (token and secret are secrets). WhatsApp session messages through Meta's Cloud API, built and switched off: set from the clinic's WhatsApp Business account once the templates are approved, then Settings -> WhatsApp. Only patients who said yes on their profile; a STOP reply stops them. Steps: `docs/whatsapp/TEMPLATES.md` |
 | `NEXT_PUBLIC_MARKETING_CONSENT_ENABLED` | Optional. `"true"` adds a Marketing choice (ad pixels) to the cookie pop-up. Leave blank until an ad pixel is actually added. The pop-up shows only while this or the GA ID is set |
-| `ALLOW_DEBUG_DATA_RESET` | Optional, pre-launch testing only. Exactly `true` arms the bar's "Reset data" button, which deletes every non-admin account and empties the tables testing fills, while keeping everything a person typed: `site_settings` and `risk_rules` are not touched at all, and the conditions catalogue (`treatment_categories` and their packages), `faqs`, `testimonials`, `mission_principles` and `dev_reachouts` (the developer's own inbox) all survive. Never set it on a deployment holding real data |
+| `ALLOW_DEBUG_DATA_RESET` | Optional, pre-launch testing only. Exactly `true` arms the bar's "Reset data" button, which deletes every non-admin account and empties the tables testing fills, while keeping everything a person typed: `site_settings` and `risk_rules` are not touched at all, and the conditions catalogue (`treatment_categories` and their packages), `faqs`, `testimonials`, `mission_principles` and `dev_reachouts` (the developer's own inbox) all survive. Vercel holds `false` on production and `true` on staging, deliberately (`STAGING.md`); only exactly `true` arms it. Never `true` on a deployment holding real data |
 | `SUPABASE_MAX_IN_FLIGHT` | Optional. How many HTTP requests this server may have in flight to Supabase at once, per instance. Default 96, measured: at 40 concurrent admin dashboard renders 48 gave a p50 of 130s, 96 gave 15.3s and 192 gave 16.4s. Without a cap, ~3,300 concurrent requests exhausted the connect timeout and the dashboard rendered the lost rows as zeroes. |
 | `SUPABASE_REQUEST_TIMEOUT_MS` | Optional. Deadline on each Supabase request, covering the wait for a slot. Default 20000. undici's own default is five minutes, and a socket stuck that long holds a slot the requests behind it need. |
 | `WEB_CONCURRENCY` | Optional. How many Node processes `npm run start:cluster` runs on one port. Default: cores, capped at 4. One `next start` renders on one thread, which is the ceiling once the database is not: four workers took the public site from 395 to 580 requests a second and an admin dashboard render under that load from 15.9s to 11.3s. Capped rather than per-core because the lazy sweeps keep their intervals per process. |
@@ -357,9 +357,9 @@ than 403, so a probe cannot learn the endpoint exists.
 
 If either variable is set in a hosting dashboard (Vercel project settings,
 for instance), that value wins over anything in the repo - check there too.
-The matching `debug_reset_all_data()` function still exists in
-`supabase/schema.sql` and should be dropped once it is no longer needed for
-testing; `EXECUTE` on it is revoked from `anon` and `authenticated`, so only
+The matching `debug_reset_all_data()` function stays in
+`supabase/schema.sql` -- staging uses it, and production keeps the route
+disarmed with `ALLOW_DEBUG_DATA_RESET=false` (`STAGING.md`); `EXECUTE` on it is revoked from `anon` and `authenticated`, so only
 the service-role key can reach it in the meantime.
 
 ### Dates, and why none of them is the browser's

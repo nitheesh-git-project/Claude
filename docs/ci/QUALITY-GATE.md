@@ -265,7 +265,7 @@ problem.
 
 `scripts/debug-reset-sql-checks.sql` is never run: it takes
 `AccessExclusiveLock` on every table, and `ALLOW_DEBUG_DATA_RESET` stays
-unset everywhere.
+unset in CI (staging and production set it in Vercel, `STAGING.md`).
 
 ## Isolation and the safety preflight
 
