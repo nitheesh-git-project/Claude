@@ -553,7 +553,10 @@ links out of crawling. Everywhere else robots.txt refuses every crawler, the
 sitemap is empty and every page is `noindex`. Tab titles are "Page |
 Clinic name", the clinic's name from Settings -> Brand & Contact Details.
 A shared link shows a generated preview card (`src/app/opengraph-image.tsx`,
-`twitter-image.tsx`): the mark, name and tagline on the brand teal.
+`twitter-image.tsx`): a small copy of the home page's hero -- the mark and
+clinic name, the hero's headline (home visits mentioned only while they are
+switched on), its "Book a video session" button and its photograph, with
+two short claims pinned to the photo.
 
 **Agreements:** every signup form has a required "I agree to the Terms of use
 and Privacy policy" box, recorded with its version in `policy_acceptances`.

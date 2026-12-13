@@ -1033,8 +1033,22 @@ Eight pages from one design system, the word budgets, why every photograph carri
   inherited whole by every page that sets no `openGraph`, so every shared
   link would carry the home page's title. The preview
   picture is `src/app/opengraph-image.tsx` (and `twitter-image.tsx`), drawn
-  by `src/components/system/shareImage.tsx` from the mark and the admin's
-  name and tagline, falling back to the defaults when the row is unreadable.
+  by `src/components/system/shareImage.tsx`.
+- **The preview card is the home page's hero in miniature, and says nothing
+  the home page doesn't.** The first version was the mark, the name and the
+  admin's capitalised tagline on flat teal: it told someone scrolling a chat
+  nothing about what the clinic does, and showed no person and no screen.
+  The card now carries the hero's eyebrow, its two-line headline, its first
+  button and its photograph (`hero-therapy.jpg`, read from the same file, so
+  the clinic's own photo replaces it on both), and two short claims pinned
+  to the photo. Its words live in `src/lib/shareCard.ts`, tested on their
+  own: "or at your home" and the home-visit claim appear only while the
+  home-visit switch reads on -- an unreadable row promises video alone, the
+  same way the hero does. The photo's frame is a fixed crop chosen to keep
+  the face and the laptop both in view, and the claims sit on the bare wall
+  above the laptop, not over it; a replacement photo needs that crop
+  checked in the rendered card. The fonts are static Plus Jakarta Sans cuts
+  in `assets/og/` (the renderer reads TTF, not the site's variable WOFF2).
 
 ## Analytics
 
