@@ -19,6 +19,7 @@ const PAGES = [
   "/mission",
   "/faq",
   "/hospitals",
+  "/contact",
   "/privacy",
   "/terms",
   "/refunds",

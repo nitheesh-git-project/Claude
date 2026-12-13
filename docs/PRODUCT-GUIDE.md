@@ -493,7 +493,9 @@ admin action.
 
 **Public marketing:** `/` (home), `/conditions`, `/how-it-works`, `/team`,
 `/mission`, `/hospitals`, `/faq`, `/get-started`, `/book`, `/home-visit`,
-`/book-home-visit`.
+`/book-home-visit`. `/contact` lists every way to reach the clinic (WhatsApp,
+phone, email -- only the ones filled in under Settings -> Brand & Contact
+Details) and is linked from the footer, not the header.
 
 **Stats door:** `/stats` (not linked anywhere, `noindex`) asks "Type in your
 identity". The right one (`123456` until an admin sets their own under
@@ -556,7 +558,16 @@ A shared link shows a generated preview card (`src/app/opengraph-image.tsx`,
 `twitter-image.tsx`): a small copy of the home page's hero -- the mark and
 clinic name, the hero's headline (home visits mentioned only while they are
 switched on), its "Book a video session" button and its photograph, with
-two short claims pinned to the photo.
+two short claims pinned to the photo. The home page also carries the
+clinic's details in search-engine format (schema.org JSON-LD: name, site,
+logo, and the email, phone and social profiles only when they are filled
+in), and `/manifest.webmanifest` gives a phone the name and icon to use when
+someone adds the site to their home screen.
+
+**Back to where you were:** a signed-out link to a dashboard page (an
+appointment, a payment) goes to that role's sign-in with the page in
+`?next=`, and signing in opens that page rather than the dashboard's front
+page. Only a page inside that same role's dashboard is accepted.
 
 **Agreements:** every signup form has a required "I agree to the Terms of use
 and Privacy policy" box, recorded with its version in `policy_acceptances`.

@@ -78,6 +78,20 @@ Eight pages from one design system, the word budgets, why every photograph carri
   published email is `dev_contact_email`, **blank by default** -- no address is
   committed -- and the "Prefer email?" row is hidden while it is blank. The
   form's honeypot is off-screen rather than visible; see `ops-security.md`.
+- **`/contact` is a utility page, deliberately outside `MARKETING_PAGES`.**
+  It answers "how do I reach a person", not "should I book", so the header
+  and the Explore bands do not advertise it and it carries no Explore band
+  or closing CTA; the footer's Contact column ends with "All ways to reach
+  us", and the sitemap lists it. It does use the shared `PageHero` and
+  `Section`, with `step-book` (a patient messaging on her phone) as its
+  photograph. Its cards come from `contactChannels`
+  (`src/lib/contactChannels.ts`) and follow the footer's rule: **unset means
+  absent** -- the shipped "+91 XXXXX XXXXX" numbers never render, and with
+  nothing filled in the page says the details are being updated rather than
+  showing an empty grid. WhatsApp opens in a new tab; a call or an email
+  hands off to an app. The hero's first button points at the cards, not at
+  one channel, because the hero's buttons are page links.
+
 - **The eight public pages are one template, not eight layouts.** `/`,
   `/conditions`, `/how-it-works`, `/home-visit`, `/team`, `/mission`, `/faq`
   and `/hospitals` all assemble from `src/components/marketing/`: a `PageHero`
@@ -1049,6 +1063,26 @@ Eight pages from one design system, the word budgets, why every photograph carri
   above the laptop, not over it; a replacement photo needs that crop
   checked in the rendered card. The fonts are static Plus Jakarta Sans cuts
   in `assets/og/` (the renderer reads TTF, not the site's variable WOFF2).
+
+- **The home page tells search engines what the clinic is, and only what is
+  true.** `ClinicStructuredData` prints one schema.org block (a
+  `Physiotherapy` business and the `WebSite` it publishes), built by
+  `clinicJsonLd` in `src/lib/structuredData.ts` from Brand & Contact
+  Details. Email, phone and social profiles appear only when an admin has
+  filled them in -- a placeholder number shown by a search engine next to
+  the clinic's name is worse than none -- and there is no address, opening
+  hours, price range or rating at all, because none of those is a setting.
+  Never add a rating that is not read from real reviews: it is a search
+  policy violation as well as a false claim. Every `<` in the JSON is
+  escaped, so a clinic name cannot close the script tag.
+- **The web manifest opens the browser, not an app window.**
+  `/manifest.webmanifest` (`src/app/manifest.ts`) gives a phone the clinic's
+  name (`manifestShortName` keeps the first word of a long one), the icons in
+  `public/brand/app-icon-*.png` and the teal bar. `display` is `"browser"`
+  on purpose: on an iPhone a `standalone` window keeps its own cookies, and
+  Google sign-in and UPI payments both leave for another app and come back,
+  which in a standalone window can return to Safari instead -- signed out,
+  or mid-checkout in the wrong place.
 
 ## Analytics
 

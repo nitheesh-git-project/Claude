@@ -9,6 +9,7 @@ import {
   siteOrigin,
   sitemapPaths,
   titleTemplate,
+  manifestShortName,
 } from "./seo";
 
 describe("isIndexableDeployment", () => {
@@ -93,5 +94,13 @@ describe("titleTemplate", () => {
     expect(titleTemplate("MoveRestore Physiotherapy").replace("%s", "Conditions Treated")).toBe(
       "Conditions Treated | MoveRestore Physiotherapy"
     );
+  });
+});
+
+describe("manifestShortName", () => {
+  it("keeps a short name whole and the first word of a long one", () => {
+    expect(manifestShortName("Physio Co")).toBe("Physio Co");
+    expect(manifestShortName("MoveRestore Physiotherapy")).toBe("MoveRestore");
+    expect(manifestShortName("  Supercalifragilistic Clinic ")).toBe("Supercalifra");
   });
 });

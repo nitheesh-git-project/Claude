@@ -2346,6 +2346,18 @@
       ],
       "integration": "local",
       "destructive": false
+    },
+    "return-after-sign-in.spec.ts": {
+      "runner": "integrity",
+      "levels": [
+        "api",
+        "browser"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
     }
   },
   "flows": [
@@ -6123,6 +6135,28 @@
       "limitation": "Every e2e target is non-production, so the live site's robots.txt and sitemap contents are proven only by src/lib/seo.test.ts.",
       "rules": [
         "docs/rules/public-site.md"
+      ]
+    },
+    {
+      "id": "integrity.return-after-sign-in",
+      "runner": "integrity",
+      "title": "A signed-out link to a dashboard page carries it to sign-in, signing in opens that page, and a next pointing anywhere else is ignored",
+      "required": true,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "return-after-sign-in.spec.ts",
+          "tests": [
+            "RET-001",
+            "RET-002",
+            "RET-003"
+          ],
+          "level": "browser"
+        }
+      ],
+      "limitation": "Exercised through the patient door; the other three doors share safeReturnPath, whose refusals are proven by src/lib/returnTo.test.ts.",
+      "rules": [
+        "docs/rules/ops-security.md"
       ]
     }
   ],

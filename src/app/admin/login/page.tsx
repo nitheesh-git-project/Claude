@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import AdminLoginCard from "@/components/auth/AdminLoginCard";
+import { safeReturnPath } from "@/lib/returnTo";
 
 export const metadata: Metadata = {
   title: "Admin Login",
@@ -10,6 +11,12 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false, nocache: true },
 };
 
-export default function AdminLoginPage() {
-  return <AdminLoginCard />;
+export default async function AdminLoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string | string[] }>;
+}) {
+  // `?next=`: the dashboard page the proxy was asked for while signed out.
+  const { next } = await searchParams;
+  return <AdminLoginCard returnTo={safeReturnPath("admin", next)} />;
 }

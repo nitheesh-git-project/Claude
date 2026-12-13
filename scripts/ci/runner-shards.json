@@ -176,7 +176,8 @@
       "admin-find-and-money.spec.ts": 90,
       "debug-test-accounts.spec.ts": 60,
       "dashboard-home-shortcuts.spec.ts": 110,
-      "search-and-previews.spec.ts": 6
+      "search-and-previews.spec.ts": 6,
+      "return-after-sign-in.spec.ts": 30
     }
   }
 }

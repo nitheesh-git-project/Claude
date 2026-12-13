@@ -791,6 +791,22 @@ client is the only writer and the log is append-only from any session.
   is signed in as the patient at that point, so `getAdminContext()` would
   refuse the one person entitled to call it.
 
+- **Signing in returns to the dashboard page that was asked for, and only
+  into the door's own dashboard.** A signed-out request for a page under
+  one of the four dashboards is sent to that door's sign-in page with the
+  page in `?next=` (`signInRedirect`, `src/lib/returnTo.ts`); the dashboard's
+  own front page keeps the plain address. The login page passes `next`
+  through `safeReturnPath` before the card sees it, and the card goes there
+  instead of the front page -- for a phone-code sign-in too. `next` is in a
+  URL anyone can write, so the check is narrow on purpose: it resolves the
+  value as a URL (so `..`, `//`, a backslash or `%2e%2e` are judged by where
+  they lead) and accepts it only when it lands inside **this door's**
+  dashboard. Another site, another role's dashboard and every public page
+  are ignored, and the card falls back to the front page as before. Don't
+  widen it to "any same-site path": that is what turns a sign-in page into
+  a link someone can use to land a patient on a page of their choosing.
+  Tests: `returnTo.test.ts`; `e2e/return-after-sign-in.spec.ts`.
+
 - **Don't name the back office to anyone outside it.** Non-admin roles are
   already locked out (`src/proxy.ts`, `requireAdmin`, `requireAdminScope`);
   keep it out of what they can *see* too. A signed-in non-admin reaching
