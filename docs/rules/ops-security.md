@@ -617,6 +617,51 @@ client is the only writer and the log is append-only from any session.
   that action and doing it deliberately, with its own audit row. That
   separation is what makes a heuristic over clinical data safe to run at
   all, and the Risk tab deliberately carries no action buttons.
+  **It carries links instead: a signal is a case that says what happened and
+  where to fix it.** `src/lib/riskCases.ts` (pure, tested) groups a subject's
+  signals into one case (`groupIntoCases` - a session that broke two rules is
+  one thing to look at), explains each in plain words from the session's own
+  columns (`explainSignal`: who, when in clinic time, what is missing, why it
+  matters, the usual causes) and offers **links to the screens that own each
+  fix** - the session drawer (`view=session:<code>`), the patient's page for
+  Paid by cash and Pay later, the therapist's page - each with a line saying
+  what to do there. The link never performs the action, so the founding rule
+  above holds. Evidence shows as label/value lines (`evidenceLines`: names for
+  ids, clinic time, rupees), with Copy details for a developer; never raw JSON
+  on the card. `view=case:<subjectId>` (`caseHref`) opens one case, and System
+  Health's "Delivered sessions with nothing behind them" links to it only where
+  an open case exists.
+  **A case whose cause is fixed closes itself.** The sweep's first step,
+  `resolveFixedSignals` (`src/lib/riskAutoResolve.ts`, its own module so the
+  e2e spec can drive it), re-reads each open `completion_without_payment` and
+  `early_completion` signal's **own session** - never "the detector didn't
+  find it this time", since detectors read a lookback window and an ageing
+  session would read as fixed - and `resolutionFor` decides with the rule's
+  own threshold. A fixed one moves to `resolved` (compare-and-set, so an
+  admin's close at the same moment wins) and gets a `risk_reviews` row with
+  `reviewer_id` null and "Resolved automatically: <what fixed it>"; if that
+  row cannot be written the status is put back, because a closed case with no
+  reason reads as tampering. `resolved` is kept apart from `actioned` so a
+  reader can tell a case the data closed from one a person closed. A person
+  closes the rest with a reason (`CASE_CLOSE_CHOICES`: I fixed it, Test or
+  setup data, Paid outside the app, A known correction, Something else, I'm
+  looking into it), sent as `reason` to `/api/admin/review-risk-signal`, which
+  derives the outcome from it and stores the note as "<reason>: <note>"; the
+  ten-character minimum is measured on what was typed. Labels: Urgent / Check
+  soon / Low; Open / Being looked at / Closed - fixed / Closed - explained /
+  Resolved.
+  **The pattern rules explain themselves too.** `explainPatternRule` covers
+  every rule that is not about one session (contact leak and payment-detail
+  leak, contact-reveal volume, manual adjustments, plan conversion,
+  post-consultation drop-off, pay-later aged / balance high / declaration
+  rejected): a headline, the numbers the detector saw with the person's name,
+  why it matters, usual causes, and links to the screen that owns the next
+  step (the flagged-messages and contact-reveal lists further down the Risk
+  tab by `#risk-flagged-messages` / `#risk-contact-reveals`, the activity log,
+  Programmes to review, Ratings, Money -> Patients owe, the patient or
+  therapist page). A rule with no wording yet falls back to the detector's
+  own summary, so a new detector still renders. These close by a person only;
+  `AUTO_RESOLVING_RULES` stays the two session rules.
   **"Nothing waiting" is said only after a complete sweep.** The sweep used
   to swallow everything: a detector whose read failed returned "no
   findings", rules the time budget did not reach were skipped, and a read
@@ -648,7 +693,9 @@ client is the only writer and the log is append-only from any session.
   `RISK_RULE_DOMAIN` gives each rule the section that can act on it -- a cash
   variance and a session completed with no payment are money questions, a
   contact leak and an early completion are sessions questions -- and a
-  limited desk reads and reviews its own. The reasoning the whole queue used
+  limited desk reads its own. Closing one stays with the Master Admin: the
+  review route takes `full` scope only, so the close form renders only for
+  it (`canReview`). The reasoning the whole queue used
   to be closed for still holds for the two panels it was really about: the
   flagged messages quote what a colleague wrote and the reveal log names
   every patient contact they opened, so those, and the thresholds deciding
@@ -790,6 +837,72 @@ client is the only writer and the log is append-only from any session.
   by the marker cookie rather than an admin check, deliberately: the caller
   is signed in as the patient at that point, so `getAdminContext()` would
   refuse the one person entitled to call it.
+
+- **The CSP stays report-only until real reports say enforcing it breaks
+  nothing.** `next.config.ts` sends `Content-Security-Policy-Report-Only`,
+  never the enforcing header, because Razorpay's checkout injects its own
+  script and frame and a policy written blind would take a payment down.
+  Violations go to `/api/csp-report` (`report-uri` and
+  `Reporting-Endpoints`), which stores nothing and writes one
+  `csp-violation` line per new violation to the server log, at most once
+  per ten minutes per violation and sixty lines a minute per instance. It
+  keeps **no query string or fragment** of any URL it logs
+  (`src/lib/cspReport.ts`): a page address here can carry a reset token, a
+  referral token or an appointment id. To promote the policy, read those
+  lines from production and staging covering a real checkout, a video
+  session and each dashboard; fix the policy for every legitimate one; then
+  rename the header. `img-src` allows any `https:` host on purpose --
+  catalog covers and testimonial photos are URLs an admin pastes from
+  anywhere, drawn as plain `<img>` -- and `script-src`, `connect-src` and
+  `frame-src` are where the policy holds. A dry run of the 25 public pages
+  and sign-in doors (2026-12-13) reported nothing.
+- **The image optimizer fetches only from this site's Supabase projects.**
+  `remotePatterns` lists staging, production and the build's own
+  `NEXT_PUBLIC_SUPABASE_URL`, public Storage paths only. It was
+  `*.supabase.co`, which let anyone use this site's optimizer on any
+  project's images. An admin-pasted image is a plain `<img>` and never goes
+  through the optimizer, so it is unaffected.
+- **`/.well-known/security.txt` is generated, never a static file.**
+  `src/lib/securityTxt.ts` names the clinic's contact email (only when one is
+  set) and `/contact`, with an `Expires` 180 days from serving, so it can
+  never lapse into an expired file nobody remembered. Tests:
+  `cspReport.test.ts`, `securityTxt.test.ts`, `e2e/security-headers.spec.ts`.
+- **Error monitoring sends errors, never health data.** Sentry
+  (`@sentry/nextjs`) is on only while `NEXT_PUBLIC_SENTRY_DSN` is set, and
+  captures errors only: `tracesSampleRate` is 0 and there is no session
+  replay, because a replay of these screens is a recording of a patient's
+  health record. Every event and breadcrumb passes `src/lib/sentryScrub.ts`
+  before it leaves (`beforeSend`, `beforeBreadcrumb` in
+  `src/lib/sentryOptions.ts`): the user, `extra` and request body, cookies
+  and headers are deleted; URLs lose their query and fragment (a reset or
+  referral token lives there); emails and runs of seven or more digits in a
+  message become `[email]` and `[number]`; console and form-input
+  breadcrumbs are dropped. `sendDefaultPii` stays false. A new field that
+  could carry a name, a note or a Pain Map entry is scrubbed in that module,
+  not trusted to stay out of an error message. Browser events go through
+  `/api/monitoring` on this site (the SDK's tunnel), so the CSP needs no
+  Sentry host and ad blockers do not drop them; the tunnel forwards only to
+  the DSN's own project and answers 403 for any other. `RouteError` and
+  `global-error.tsx` report what they catch; the server reports through
+  `onRequestError` in `src/instrumentation.ts`. Source maps upload only when
+  `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT` are all set at build
+  time. Tests: `sentryScrub.test.ts`, `sentryOptions.test.ts`.
+
+- **Signing in returns to the dashboard page that was asked for, and only
+  into the door's own dashboard.** A signed-out request for a page under
+  one of the four dashboards is sent to that door's sign-in page with the
+  page in `?next=` (`signInRedirect`, `src/lib/returnTo.ts`); the dashboard's
+  own front page keeps the plain address. The login page passes `next`
+  through `safeReturnPath` before the card sees it, and the card goes there
+  instead of the front page -- for a phone-code sign-in too. `next` is in a
+  URL anyone can write, so the check is narrow on purpose: it resolves the
+  value as a URL (so `..`, `//`, a backslash or `%2e%2e` are judged by where
+  they lead) and accepts it only when it lands inside **this door's**
+  dashboard. Another site, another role's dashboard and every public page
+  are ignored, and the card falls back to the front page as before. Don't
+  widen it to "any same-site path": that is what turns a sign-in page into
+  a link someone can use to land a patient on a page of their choosing.
+  Tests: `returnTo.test.ts`; `e2e/return-after-sign-in.spec.ts`.
 
 - **Don't name the back office to anyone outside it.** Non-admin roles are
   already locked out (`src/proxy.ts`, `requireAdmin`, `requireAdminScope`);

@@ -22842,3 +22842,27 @@ begin
   );
 exception when duplicate_object then null;
 end $$;
+
+-- =====================================================================
+-- Risk cases close themselves once the cause is fixed
+-- (docs/rules/ops-security.md "Risk signals"; src/lib/riskCases.ts).
+--
+-- 'resolved' is a fourth closed state, written only by the sweep: it
+-- re-reads the signal's own session and, when the condition no longer holds
+-- (a payment was recorded, the session was reopened or cancelled), closes the
+-- signal and appends a risk_reviews row with reviewer_id null and a note
+-- naming what fixed it. Kept apart from 'actioned' so a reader can tell a
+-- case a person closed from one the data closed.
+--
+-- Only widens what is allowed; every existing row already passes. The partial
+-- unique index risk_signals_one_open still covers open/reviewing only, so a
+-- resolved signal frees its subject for a fresh finding if it breaks again.
+do $$
+begin
+  alter table risk_signals drop constraint if exists risk_signals_status_check;
+  alter table risk_signals add constraint risk_signals_status_check
+    check (status in ('open','reviewing','dismissed','actioned','resolved'));
+  alter table risk_reviews drop constraint if exists risk_reviews_outcome_check;
+  alter table risk_reviews add constraint risk_reviews_outcome_check
+    check (outcome in ('reviewing','dismissed','actioned','resolved'));
+end $$;

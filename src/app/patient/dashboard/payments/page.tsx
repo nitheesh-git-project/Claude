@@ -15,7 +15,7 @@ import { formatInr } from "@/lib/formatMoney";
 import { formatClinicDate } from "@/lib/formatDateTime";
 
 export const metadata: Metadata = {
-  title: "Payments | MoveRestore",
+  title: "Payments",
 };
 
 export default async function Page() {

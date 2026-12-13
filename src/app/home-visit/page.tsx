@@ -25,7 +25,7 @@ import {
 } from "@/lib/adminSettings";
 
 export const metadata: Metadata = {
-  title: "Home Visit Physiotherapy | MoveRestore",
+  title: "Home Visit Physiotherapy",
   description:
     "A licensed physiotherapist comes to your address - the same assessment and recovery plan, without the travel.",
 };

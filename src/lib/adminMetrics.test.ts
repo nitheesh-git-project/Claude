@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  unsplitGroups,
   computeCancellationRate,
   computeNoShowRate,
   comparePeriod,
@@ -820,5 +821,28 @@ describe("revenue split: rates frozen at completion", () => {
     ]);
     expect(out.excludedCount).toBe(1);
     expect(out.hospital).toBe(0);
+  });
+});
+
+
+describe("unsplitGroups", () => {
+  const line = (over: Partial<import("./adminMetrics").MoneyLine>) => ({
+    appointmentId: "a", patientId: "p1", therapistId: "t1", slotMs: 0, slotTime: "", visitMode: null, status: "completed",
+    paidPaise: 1000, refundPaise: 0, netPaise: 1000, therapistCutPaise: 0, hospitalCutPaise: 0, clinicSharePaise: 0,
+    excluded: true, excludedReason: "therapist_share" as const, ...over,
+  });
+  it("groups left-out sessions by whose percentage is missing, biggest first", () => {
+    const groups = unsplitGroups([
+      line({}),
+      line({ appointmentId: "b" }),
+      line({ appointmentId: "c", excludedReason: "partner_share", patientId: "p9", paidPaise: 5000 }),
+      line({ appointmentId: "d", excluded: false, excludedReason: null }),
+      line({ appointmentId: "e", therapistId: null, excludedReason: "no_therapist" }),
+    ]);
+    expect(groups).toEqual([
+      { reason: "partner_share", personId: "p9", sessions: 1, paidPaise: 5000 },
+      { reason: "therapist_share", personId: "t1", sessions: 2, paidPaise: 2000 },
+      { reason: "no_therapist", personId: null, sessions: 1, paidPaise: 1000 },
+    ]);
   });
 });

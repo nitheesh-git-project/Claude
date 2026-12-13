@@ -41,6 +41,7 @@ import Testimonials, {
   type PublicTestimonial,
 } from "@/components/marketing/Testimonials";
 import ClosingCta from "@/components/marketing/ClosingCta";
+import ClinicStructuredData from "@/components/system/ClinicStructuredData";
 import { homeConnectors } from "@/lib/marketingNav";
 import TreatmentGoals from "@/components/marketing/TreatmentGoals";
 import Price from "@/components/pricing/Price";
@@ -283,6 +284,7 @@ export default async function Home() {
 
   return (
     <>
+      <ClinicStructuredData />
       <SectionNav items={sectionNavItems} />
 
       {/* The two CTAs that reach /book name the mode, because that wizard

@@ -6,7 +6,15 @@ import { createClient } from "@/lib/supabase/client";
 import AuthSplitLayout from "./AuthSplitLayout";
 import PasswordInput from "./PasswordInput";
 
-export default function HospitalLoginCard({ phoneEnabled = false }: { phoneEnabled?: boolean } = {}) {
+export default function HospitalLoginCard({
+  phoneEnabled = false,
+  returnTo = null,
+}: {
+  phoneEnabled?: boolean;
+  /** A page inside this door's dashboard to open after signing in, already
+   *  checked by safeReturnPath (src/lib/returnTo.ts); null for the front page. */
+  returnTo?: string | null;
+} = {}) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [forgotMode, setForgotMode] = useState(false);
@@ -36,8 +44,7 @@ export default function HospitalLoginCard({ phoneEnabled = false }: { phoneEnabl
     // back to "Sign In" for however long that navigation takes. Hard nav so
     // the fresh cookies set by signInWithPassword are guaranteed to be sent
     // with the very next request to the proxy.
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load on purpose: the auth cookies just changed
-    window.location.href = "/hospital/dashboard";
+    window.location.href = returnTo ?? "/hospital/dashboard";
   }
 
   async function handleForgotPassword(e: React.FormEvent<HTMLFormElement>) {
@@ -75,7 +82,7 @@ export default function HospitalLoginCard({ phoneEnabled = false }: { phoneEnabl
         )}
 
         {phoneMode ? (
-          <PhoneCodeSignIn purpose={phoneMode} onCancel={() => setPhoneMode(null)} />
+          <PhoneCodeSignIn purpose={phoneMode} returnTo={returnTo} onCancel={() => setPhoneMode(null)} />
         ) : forgotMode ? (
           forgotSent ? (
             <div className="text-xs space-y-4 mt-6">

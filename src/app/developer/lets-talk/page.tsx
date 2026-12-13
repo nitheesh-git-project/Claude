@@ -4,7 +4,7 @@ import DevReachoutForm from "@/components/developer/DevReachoutForm";
 import { getDevContact } from "@/lib/siteSettingsCache";
 
 export const metadata: Metadata = {
-  title: "Let's talk | MoveRestore",
+  title: "Let's talk",
   description: "Send a message to the developer of this app.",
 };
 

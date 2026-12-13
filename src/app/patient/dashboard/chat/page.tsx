@@ -5,7 +5,7 @@ import { loadPatientDashboard } from "@/lib/patientDashboardData";
 import { chatCareOptions } from "@/lib/chatToBook";
 
 export const metadata: Metadata = {
-  title: "Chat to book | MoveRestore",
+  title: "Chat to book",
 };
 
 // The booking questions as a short tap-only chat. It offers exactly what the

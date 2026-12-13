@@ -1,5 +1,8 @@
 "use client";
 
+import { useEffect } from "react";
+import * as Sentry from "@sentry/nextjs";
+
 // Last resort: this catches a throw in the root layout itself, which is the
 // one failure the ordinary error boundary cannot handle - at that point no
 // layout has rendered, so this file has to supply its own <html> and <body>
@@ -12,6 +15,11 @@ export default function GlobalError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  // The root layout threw, so nothing else will report it (scrubbed first,
+  // and a no-op without a DSN -- src/lib/sentryOptions.ts).
+  useEffect(() => {
+    Sentry.captureException(error);
+  }, [error]);
   return (
     <html lang="en">
       <body

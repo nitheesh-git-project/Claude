@@ -217,6 +217,21 @@
       "integration": "local",
       "destructive": false
     },
+    "admin-refund-steps.spec.ts": {
+      "runner": "admin",
+      "levels": [
+        "browser",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/payments.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
     "admin-session-drawer-money.spec.ts": {
       "runner": "money",
       "levels": [
@@ -1301,6 +1316,22 @@
       "integration": "local",
       "destructive": false
     },
+    "risk-cases.spec.ts": {
+      "runner": "admin",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/ops-security.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
     "risk-sweep-report.spec.ts": {
       "runner": "admin",
       "levels": [
@@ -2329,6 +2360,40 @@
         "browser",
         "api",
         "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "search-and-previews.spec.ts": {
+      "runner": "integrity",
+      "levels": [
+        "browser"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "return-after-sign-in.spec.ts": {
+      "runner": "integrity",
+      "levels": [
+        "api",
+        "browser"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "security-headers.spec.ts": {
+      "runner": "integrity",
+      "levels": [
+        "api"
       ],
       "projects": [
         "desktop"
@@ -4043,6 +4108,47 @@
       ],
       "rules": [
         "docs/rules/ops-security.md"
+      ]
+    },
+    {
+      "id": "admin.risk-cases",
+      "runner": "admin",
+      "title": "A Risk case explains itself (session and pattern rules), links to the screens that fix it, closes itself once the session is put right, and a hand close records its reason",
+      "required": true,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "risk-cases.spec.ts",
+          "tests": [
+            "RSK-004",
+            "RSK-005",
+            "RSK-006",
+            "RSK-007"
+          ],
+          "level": "browser"
+        }
+      ],
+      "rules": [
+        "docs/rules/ops-security.md"
+      ]
+    },
+    {
+      "id": "admin.refund-steps",
+      "runner": "admin",
+      "title": "A refund that needs a look lists what to do and links to the screen that owns it",
+      "required": true,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "admin-refund-steps.spec.ts",
+          "tests": [
+            "REF-STEPS-001"
+          ],
+          "level": "browser"
+        }
+      ],
+      "rules": [
+        "docs/rules/payments.md"
       ]
     },
     {
@@ -6090,6 +6196,74 @@
       ],
       "rules": [
         "docs/rules/dashboards.md"
+      ]
+    },
+    {
+      "id": "integrity.search-and-previews",
+      "runner": "integrity",
+      "title": "Off the live site robots.txt refuses every crawler, the sitemap is empty and pages are noindex; every page carries the title template and a link-preview picture",
+      "required": true,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "search-and-previews.spec.ts",
+          "tests": [
+            "SEO-001",
+            "SEO-002",
+            "SEO-003"
+          ],
+          "level": "browser"
+        }
+      ],
+      "limitation": "Every e2e target is non-production, so the live site's robots.txt and sitemap contents are proven only by src/lib/seo.test.ts.",
+      "rules": [
+        "docs/rules/public-site.md"
+      ]
+    },
+    {
+      "id": "integrity.return-after-sign-in",
+      "runner": "integrity",
+      "title": "A signed-out link to a dashboard page carries it to sign-in, signing in opens that page, and a next pointing anywhere else is ignored",
+      "required": true,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "return-after-sign-in.spec.ts",
+          "tests": [
+            "RET-001",
+            "RET-002",
+            "RET-003"
+          ],
+          "level": "browser"
+        }
+      ],
+      "limitation": "Exercised through the patient door; the other three doors share safeReturnPath, whose refusals are proven by src/lib/returnTo.test.ts.",
+      "rules": [
+        "docs/rules/ops-security.md"
+      ]
+    },
+    {
+      "id": "integrity.security-headers",
+      "runner": "integrity",
+      "title": "Every page sends the security headers with a report-only CSP pointed at /api/csp-report, the report endpoint refuses junk, security.txt names a contact, the image optimizer is pinned to this site's Supabase projects, and the Sentry tunnel forwards no other project's reports",
+      "required": true,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "security-headers.spec.ts",
+          "tests": [
+            "SEC-001",
+            "SEC-002",
+            "SEC-003",
+            "SEC-004",
+            "SEC-005"
+          ],
+          "level": "api"
+        }
+      ],
+      "limitation": "Whether the policy would block anything real is read from the csp-violation lines in the deployment's logs, not from this spec.",
+      "rules": [
+        "docs/rules/ops-security.md"
       ]
     }
   ],

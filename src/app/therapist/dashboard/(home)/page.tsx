@@ -11,7 +11,7 @@ import { sessionToRate } from "@/lib/rateReminder";
 import { formatSessionWhen } from "@/lib/sessionWhenLabel";
 
 export const metadata: Metadata = {
-  title: "Therapist Dashboard | MoveRestore",
+  title: "Therapist Dashboard",
 };
 
 // The landing screen. Availability, Assigned Sessions, Home Visits,

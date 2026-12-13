@@ -7,7 +7,7 @@ import SelfReferralQr from "@/components/hospital/SelfReferralQr";
 import { headers } from "next/headers";
 
 export const metadata: Metadata = {
-  title: "Refer a Patient | MoveRestore",
+  title: "Refer a Patient",
 };
 
 export default async function Page() {

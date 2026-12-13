@@ -109,6 +109,8 @@ Copy `.env.example` to `.env.local`. Server-only values must **never** take a `N
 | `E2E_QA_PASSWORD` | For tests | Shared password of the QA fixture accounts (`seed:qa`, the e2e suite). Test projects only; never committed - CI generates its own per run |
 | `NEXT_PUBLIC_SHOW_DEBUG_NAV` | Optional | Exactly `false` hides the pre-launch debug bar |
 | `NEXT_PUBLIC_GA_MEASUREMENT_ID` | Optional | Google Analytics 4 ID (`G-...`, public). Blank switches analytics off |
+| `NEXT_PUBLIC_SENTRY_DSN` | Optional | Sentry error monitoring (public). Errors only, scrubbed of personal data. Blank switches it off |
+| `SENTRY_AUTH_TOKEN` / `SENTRY_ORG` / `SENTRY_PROJECT` | Optional | Build-time source-map upload to Sentry; the token is a secret |
 | `ALLOW_DEBUG_DATA_RESET` | Staging only | Exactly `true` arms a button that empties every table. Vercel holds `false` on production and `true` on staging, deliberately (`STAGING.md`). Never `true` where real data lives |
 | `SUPABASE_MAX_IN_FLIGHT` / `SUPABASE_REQUEST_TIMEOUT_MS` | Optional | Per-instance cap and deadline for Supabase requests (defaults 96 / 20000 ms) |
 | `WEB_CONCURRENCY` | Optional | Worker processes for `npm run start:cluster` (default: cores, max 4) |
@@ -218,6 +220,7 @@ GitHub Actions (maintenance cron) ───────────────�
 | **Rich text** | Tiptap 3 (allow-listed JSON, rendered as React elements - no HTML); tables where a surface opts in (announcements, the notebook) |
 | **Documents** | `pdf-lib` for PDF exports and receipts |
 | **Phone numbers** | `libphonenumber-js` |
+| **Error monitoring** | Sentry (`@sentry/nextjs`), errors only, scrubbed before sending, tunnelled through `/api/monitoring` |
 | **Testing** | Vitest 5 (unit), Playwright (end to end, desktop + mobile, layout audit at 17 viewports) |
 | **CI/CD** | GitHub Actions (quality gate on disposable Supabase stacks, schema apply, maintenance cron, docs freshness), Vercel hosting |
 
@@ -246,10 +249,13 @@ One file, `supabase/schema.sql` (~17k lines, 74 tables), defines everything: tab
 
 ```
 src/app/            pages, layouts and 216 API route handlers (admin/, appointments/, patient/,
-                    therapist/, hospital/, packages/, razorpay/, care-plan/, medical-documents/)
+                    therapist/, hospital/, packages/, razorpay/, care-plan/, and medical-documents/,
+                    shared by every role and RLS-gated)
 src/components/     UI by area: admin, auth, booking, catalog, dashboard, home, hospital,
                     marketing, packages, profile, tutorial, motion, system, visuals
-src/lib/            domain logic, formatting, Supabase clients (pure modules are unit-tested)
+src/lib/            domain logic, formatting (pure modules are unit-tested); each module is named
+                    for the question it answers (refundState.ts), so ls src/lib/ is an index
+src/lib/supabase/   the clients, bounded fetch, proxy refresh and auth guards
 src/proxy.ts        auth proxy over the four dashboard route trees
 supabase/schema.sql the entire schema
 e2e/                Playwright suite (94 specs) - e2e/README.md is its inventory

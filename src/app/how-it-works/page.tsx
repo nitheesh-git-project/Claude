@@ -24,7 +24,7 @@ import { enabledShowcaseProfiles } from "@/lib/healthProfileShowcase";
 export const revalidate = 300;
 
 export const metadata: Metadata = {
-  title: "How It Works | MoveRestore",
+  title: "How It Works",
   description:
     "Four steps: book a slot, send your reports, meet your physiotherapist one-to-one, then follow the plan they build for you.",
 };

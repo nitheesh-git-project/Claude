@@ -324,6 +324,8 @@ Copy `.env.example` to `.env.local` and fill in:
 | `GA4_PROPERTY_ID`, then `GA4_SERVICE_ACCOUNT_EMAIL` + `GA4_SERVICE_ACCOUNT_PRIVATE_KEY` **or** `GA4_OAUTH_CLIENT_ID` + `GA4_OAUTH_CLIENT_SECRET` + `GA4_OAUTH_REFRESH_TOKEN` | Optional, **server-only**. Let `/stats` read Google Analytics (Data API, read-only): "Where visitors are" (cities, and who is on the site in the last 30 minutes) and "How visitors found us" (channels). Sign in as a service account added as Viewer on the GA4 property, or (when Google Analytics refuses a service account's address) as a person who can already see it, through an OAuth refresh token for the `analytics.readonly` scope (the service account wins if both are set); the property id is the number, not the `G-...` id. Blank: those two widgets say GA is not connected. Answers are kept per server for 10 minutes (realtime: 1), within GA's daily request budget |
 | `RESEND_API_KEY` / `EMAIL_FROM` | Optional, server-only. Email for the legal workflows through Resend: receipts for complaints and deletion requests, the Grievance Officer's alerts, and closing notes. `EMAIL_FROM` must be on a domain verified in Resend. Unset sends nothing; every case is still on People -> Data requests. With it set, Settings -> Emails switches what is sent (master switch, test mode to one inbox, per-kind switches) and lists the last 100 attempts; test addresses are never mailed |
 | `WHATSAPP_ACCESS_TOKEN` / `WHATSAPP_PHONE_NUMBER_ID` / `WHATSAPP_APP_SECRET` / `WHATSAPP_VERIFY_TOKEN` (`WHATSAPP_GRAPH_VERSION`) | Optional, server-only (token and secret are secrets). WhatsApp session messages through Meta's Cloud API, built and switched off: set from the clinic's WhatsApp Business account once the templates are approved, then Settings -> WhatsApp. Only patients who said yes on their profile; a STOP reply stops them. Steps: `docs/whatsapp/TEMPLATES.md` |
+| `NEXT_PUBLIC_SENTRY_DSN` | Optional. Sentry error monitoring (public by design). Blank switches it off. Errors only, scrubbed by `src/lib/sentryScrub.ts`; browser events go through `/api/monitoring` |
+| `SENTRY_AUTH_TOKEN` / `SENTRY_ORG` / `SENTRY_PROJECT` | Optional, build-time only. All three upload source maps to Sentry; the token is a secret, set in Vercel only |
 | `NEXT_PUBLIC_MARKETING_CONSENT_ENABLED` | Optional. `"true"` adds a Marketing choice (ad pixels) to the cookie pop-up. Leave blank until an ad pixel is actually added. The pop-up shows only while this or the GA ID is set |
 | `ALLOW_DEBUG_DATA_RESET` | Optional, pre-launch testing only. Exactly `true` arms the bar's "Reset data" button, which deletes every non-admin account and empties the tables testing fills, while keeping everything a person typed: `site_settings` and `risk_rules` are not touched at all, and the conditions catalogue (`treatment_categories` and their packages), `faqs`, `testimonials`, `mission_principles` and `dev_reachouts` (the developer's own inbox) all survive. Vercel holds `false` on production and `true` on staging, deliberately (`STAGING.md`); only exactly `true` arms it. Never `true` on a deployment holding real data |
 | `SUPABASE_MAX_IN_FLIGHT` | Optional. How many HTTP requests this server may have in flight to Supabase at once, per instance. Default 96, measured: at 40 concurrent admin dashboard renders 48 gave a p50 of 130s, 96 gave 15.3s and 192 gave 16.4s. Without a cap, ~3,300 concurrent requests exhausted the connect timeout and the dashboard rendered the lost rows as zeroes. |
@@ -493,7 +495,9 @@ admin action.
 
 **Public marketing:** `/` (home), `/conditions`, `/how-it-works`, `/team`,
 `/mission`, `/hospitals`, `/faq`, `/get-started`, `/book`, `/home-visit`,
-`/book-home-visit`.
+`/book-home-visit`. `/contact` lists every way to reach the clinic (WhatsApp,
+phone, email -- only the ones filled in under Settings -> Brand & Contact
+Details) and is linked from the footer, not the header.
 
 **Stats door:** `/stats` (not linked anywhere, `noindex`) asks "Type in your
 identity". The right one (`123456` until an admin sets their own under
@@ -543,6 +547,43 @@ Summary for the same dates. Rules:
 every public page. Content in `src/lib/legal/legalDocs.ts`; the owner-only
 facts (legal entity, Grievance Officer, jurisdiction) in
 `src/lib/legal/legalFacts.ts` must be filled before launch.
+
+**Search and link previews:** `/robots.txt` and `/sitemap.xml` are
+generated (`src/app/robots.ts`, `src/app/sitemap.ts`) from `src/lib/seo.ts`.
+Only production (`VERCEL_ENV=production`) is indexable: it lists the public
+pages (the home-visit pages only while home visits are switched on, `/team`
+only while someone is published) and keeps dashboards, the API and one-time
+links out of crawling. Everywhere else robots.txt refuses every crawler, the
+sitemap is empty and every page is `noindex`. Tab titles are "Page |
+Clinic name", the clinic's name from Settings -> Brand & Contact Details.
+A shared link shows a generated preview card (`src/app/opengraph-image.tsx`,
+`twitter-image.tsx`): a small copy of the home page's hero -- the mark and
+clinic name, the hero's headline (home visits mentioned only while they are
+switched on), its "Book a video session" button and its photograph, with
+two short claims pinned to the photo. The home page also carries the
+clinic's details in search-engine format (schema.org JSON-LD: name, site,
+logo, and the email, phone and social profiles only when they are filled
+in), and `/manifest.webmanifest` gives a phone the name and icon to use when
+someone adds the site to their home screen.
+
+**Security files and reports:** `/.well-known/security.txt` tells a
+security researcher where to write (the clinic's contact email and
+`/contact`). The Content-Security-Policy is sent report-only; browsers post
+violations to `POST /api/csp-report`, which logs each new one as a
+`csp-violation` line (no URL query strings) and stores nothing. The image
+optimizer serves only Storage images from the staging and production
+Supabase projects.
+
+**Error monitoring:** with `NEXT_PUBLIC_SENTRY_DSN` set, crashes on any page
+and failed server requests are reported to Sentry, errors only (no screen
+recording, no performance tracing). Names, emails, phone numbers, form
+contents and URL tokens are removed before anything is sent, and browser
+reports go through `/api/monitoring` on this site. Blank turns it off.
+
+**Back to where you were:** a signed-out link to a dashboard page (an
+appointment, a payment) goes to that role's sign-in with the page in
+`?next=`, and signing in opens that page rather than the dashboard's front
+page. Only a page inside that same role's dashboard is accepted.
 
 **Agreements:** every signup form has a required "I agree to the Terms of use
 and Privacy policy" box, recorded with its version in `policy_acceptances`.
@@ -970,7 +1011,8 @@ three refund events -> Save). Every refund Razorpay reports is then kept in
   session's refund to Failed, which every screen shows as work for a person.
 - A refund against a **programme**, or a payment the app has no booking
   for, waits on Money -> Refunds under "Need a look" (and badges the
-  screen) until an admin marks it dealt with.
+  screen) until an admin marks it dealt with. Each one says what to do in
+  numbered steps and links to the session or patient it belongs to.
 
 To find who paid, paste a Razorpay payment ID (`pay_...`) or order ID into
 the admin's top search: it shows the patient, amount, status and date, and
@@ -1087,6 +1129,13 @@ screen and costs nothing every time after.
 has not wired Google up has not got a problem, and colouring that red is how
 red stops meaning anything. What each check says, and what fixes it, lives in
 `src/lib/systemHealth.ts` (unit-tested) rather than in the screen.
+
+A row that names a problem also names the record: a session that failed to
+get its video link reads Google's error in plain words with what to do next
+(`src/lib/googleErrorWords.ts`), the raw reply tucked under **Details**; a
+programme balance that disagrees reads as the patient's programme and links
+to the patient. Email and WhatsApp logs do the same for a failed message,
+and a WhatsApp row shows the message's name rather than its template key.
 
 Three things carry it off the screen:
 
@@ -1838,11 +1887,19 @@ and never again - ship switched off, because a threshold invented before the
 clinic has a baseline fires on everyone or on nobody.
 
 Nothing on that screen changes anything. No account is suspended, no payout
-held and no therapist hidden because a rule fired; a signal shows the rows it
-is based on and an admin decides, then acts through the ordinary screens. A
-review needs a real note, cannot be edited afterwards, and closing a signal
-lets a fresh one be raised if the behaviour continues. Thresholds are edited
-on the same screen.
+held and no therapist hidden because a rule fired. Each session (or person)
+with signals is one **case**: it says in plain words what happened - who,
+when, what is missing - why it matters and the usual causes, and links to the
+screens that fix it (the session's panel, the patient's page for Paid by cash
+or Pay later, the therapist's page), each with a line saying what to do
+there. Once the session is put right - a payment recorded, or the session
+reopened or cancelled - the next check closes the case by itself and says
+what fixed it ("Resolved automatically: ..."). A case that needs no fix is
+closed with a reason (Test or setup data, Paid outside the app, ...) and a
+real note, which cannot be edited afterwards; closing one lets a fresh case
+be raised if it happens again. System Health's list of delivered sessions
+with nothing behind them links to each session, its patient and its case.
+Thresholds are edited on the same screen.
 
 There's no cron or background worker in this deployment, so a purchase's
 `status` moves from `active` to `expired` lazily: `src/lib/expirePackagePurchases.ts`

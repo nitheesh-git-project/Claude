@@ -18,7 +18,7 @@ import YourDataSection from "@/components/profile/YourDataSection";
 import { THERAPIST_SPECIALTY_LABELS } from "@/lib/therapistSpecialties";
 
 export const metadata: Metadata = {
-  title: "Edit Profile | MoveRestore",
+  title: "Edit Profile",
 };
 
 export default async function TherapistProfilePage() {

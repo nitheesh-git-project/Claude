@@ -388,7 +388,46 @@ export type MoneyLine = {
   /** Counted in revenue but left out of the three shares, because the split
    *  cannot be known. Its cut figures are all zero. */
   excluded: boolean;
+  /** Why an excluded line could not be split; null when it was. */
+  excludedReason: UnsplitReason | null;
 };
+
+/** Why a paid session's split cannot be known. */
+export type UnsplitReason = "no_therapist" | "therapist_share" | "partner_share";
+
+export type UnsplitGroup = {
+  reason: UnsplitReason;
+  /** The therapist for therapist_share, the patient for partner_share,
+   *  null for no_therapist. */
+  personId: string | null;
+  sessions: number;
+  paidPaise: number;
+};
+
+/**
+ * The excluded lines grouped by what would fix them: a therapist with no
+ * share set, a hospital-referred patient whose hospital has none, or
+ * sessions with no therapist at all. Biggest first, so the warning above
+ * the split can say exactly whose percentage to set.
+ */
+export function unsplitGroups(lines: readonly MoneyLine[]): UnsplitGroup[] {
+  const byKey = new Map<string, UnsplitGroup>();
+  for (const l of lines) {
+    if (!l.excluded || !l.excludedReason) continue;
+    const personId =
+      l.excludedReason === "therapist_share"
+        ? l.therapistId
+        : l.excludedReason === "partner_share"
+          ? l.patientId
+          : null;
+    const key = `${l.excludedReason}:${personId ?? ""}`;
+    const g = byKey.get(key) ?? { reason: l.excludedReason, personId, sessions: 0, paidPaise: 0 };
+    g.sessions += 1;
+    g.paidPaise += l.paidPaise;
+    byKey.set(key, g);
+  }
+  return [...byKey.values()].sort((a, b) => b.paidPaise - a.paidPaise);
+}
 
 /**
  * A referring partner's commission on one session's net revenue -- the one
@@ -501,6 +540,8 @@ export function moneyLineFor(
       hospitalCutPaise: 0,
       clinicSharePaise: 0,
       excluded: true,
+      excludedReason:
+        onlineShare === undefined ? (a.therapist_id ? "therapist_share" : "no_therapist") : "partner_share",
     };
   }
 
@@ -533,6 +574,7 @@ export function moneyLineFor(
     hospitalCutPaise,
     clinicSharePaise: netPaise - therapistCutPaise - hospitalCutPaise,
     excluded: false,
+    excludedReason: null,
   };
 }
 

@@ -26,7 +26,7 @@ import "./stats-door.css";
 import "./stats-bento.css";
 
 export const metadata: Metadata = {
-  title: "Stats | MoveRestore",
+  title: "Stats",
   // The door is not a page anybody should find by searching.
   robots: { index: false, follow: false },
 };

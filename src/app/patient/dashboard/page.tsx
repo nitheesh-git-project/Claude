@@ -24,7 +24,7 @@ import { joinHeldForPayment, needsPaymentOnHome } from "@/lib/sessionPatientActi
 import { resumeCheckoutHref } from "@/lib/resumeCheckout";
 
 export const metadata: Metadata = {
-  title: "Patient Dashboard | MoveRestore",
+  title: "Patient Dashboard",
 };
 
 // The dashboard's landing screen. Everything else -- booking, sessions,

@@ -13,7 +13,7 @@ import { Reveal } from "@/components/motion/primitives";
 import { DEFAULT_ADMIN_SETTINGS, parseBookingLanguages } from "@/lib/adminSettings";
 
 export const metadata: Metadata = {
-  title: "Book a Session | MoveRestore",
+  title: "Book a Session",
   description: "Book a video physiotherapy session.",
 };
 

@@ -16,7 +16,7 @@ import {
 import { readPromoCodesEnabled } from "@/lib/acquisitionSettings";
 
 export const metadata: Metadata = {
-  title: "Review & pay | MoveRestore",
+  title: "Review & pay",
 };
 
 const SUGGESTED = "/patient/dashboard/suggested";

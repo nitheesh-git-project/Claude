@@ -11,7 +11,13 @@ import PasswordInput from "./PasswordInput";
 // Account Security section, for a logged-in admin resetting their own
 // password) or direct Supabase dashboard access, not an unauthenticated
 // email link.
-export default function AdminLoginCard() {
+export default function AdminLoginCard({
+  returnTo = null,
+}: {
+  /** A page inside this door's dashboard to open after signing in, already
+   *  checked by safeReturnPath (src/lib/returnTo.ts); null for the front page. */
+  returnTo?: string | null;
+} = {}) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const supabase = createClient();
@@ -37,8 +43,7 @@ export default function AdminLoginCard() {
     // cookies, so the proxy's next check reads a stale session and bounces
     // back to /admin/login without ever showing an error, leaving the
     // button looking like it silently failed.
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load on purpose: the auth cookies just changed
-    window.location.href = "/admin/dashboard";
+    window.location.href = returnTo ?? "/admin/dashboard";
   }
 
   return (

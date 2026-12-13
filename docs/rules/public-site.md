@@ -78,6 +78,20 @@ Eight pages from one design system, the word budgets, why every photograph carri
   published email is `dev_contact_email`, **blank by default** -- no address is
   committed -- and the "Prefer email?" row is hidden while it is blank. The
   form's honeypot is off-screen rather than visible; see `ops-security.md`.
+- **`/contact` is a utility page, deliberately outside `MARKETING_PAGES`.**
+  It answers "how do I reach a person", not "should I book", so the header
+  and the Explore bands do not advertise it and it carries no Explore band
+  or closing CTA; the footer's Contact column ends with "All ways to reach
+  us", and the sitemap lists it. It does use the shared `PageHero` and
+  `Section`, with `step-book` (a patient messaging on her phone) as its
+  photograph. Its cards come from `contactChannels`
+  (`src/lib/contactChannels.ts`) and follow the footer's rule: **unset means
+  absent** -- the shipped "+91 XXXXX XXXXX" numbers never render, and with
+  nothing filled in the page says the details are being updated rather than
+  showing an empty grid. WhatsApp opens in a new tab; a call or an email
+  hands off to an app. The hero's first button points at the cards, not at
+  one channel, because the hero's buttons are page links.
+
 - **The eight public pages are one template, not eight layouts.** `/`,
   `/conditions`, `/how-it-works`, `/home-visit`, `/team`, `/mission`, `/faq`
   and `/hospitals` all assemble from `src/components/marketing/`: a `PageHero`
@@ -1001,6 +1015,75 @@ Eight pages from one design system, the word budgets, why every photograph carri
   is the one rule (the footer, the menu chip, the sticky bar's icon and the
   "Not sure which to book? WhatsApp us" line in the home hero and every
   closing band all read it). Unset means absent, never a dead link.
+## Search engines and link previews
+
+- **Only production is indexable, and everything else is hidden by default.**
+  `isIndexableDeployment` in `src/lib/seo.ts` is true only for
+  `VERCEL_ENV=production`. Staging, PR previews and local or CI builds get a
+  robots.txt that refuses every crawler, an empty sitemap and `noindex,
+  nofollow` on every page (the root layout's `generateMetadata`). Three
+  layers because each misses a case: a `Disallow` stops crawling but not
+  indexing a URL linked from elsewhere, and a missing variable must hide the
+  site, never expose it. `e2e/search-and-previews.spec.ts` SEO-001..003.
+- **robots.txt never names the back office.** It is a public file, so
+  listing `/admin` or the `/stats` door would tell every visitor where they
+  are (CLAUDE.md, "Don't name the back office"). Both set `noindex`
+  themselves and nothing public links to them. `seo.test.ts` fails on a
+  disallow line that mentions either.
+- **The sitemap lists only pages that answer 200.** `/home-visit` and
+  `/book-home-visit` 404 while the master switch is off, so they drop out
+  then; `/team` drops out on an empty roster, as the nav link does. An
+  unreadable setting keeps them listed ("could not check" is not "off").
+  A new public page joins `SITEMAP_PATHS` in the same change as it joins the
+  a11y spec's `PAGES`.
+- **A page's title is its own name; the layout adds the clinic's.** The
+  root template is `"%s | <site name>"` with the name from Settings -> Brand
+  & Contact Details, so a page exports `title: "Conditions Treated"`, never
+  `"... | MoveRestore"` (that would print the brand twice). The home page is
+  "<site name> | Physiotherapy by video or at home" -- not the admin's
+  tagline, which is display copy in capitals and says nothing to a search.
+- **The root layout sets no og:title or og:description.** Next fills both
+  from each page's own title and description; a root og:title would be
+  inherited whole by every page that sets no `openGraph`, so every shared
+  link would carry the home page's title. The preview
+  picture is `src/app/opengraph-image.tsx` (and `twitter-image.tsx`), drawn
+  by `src/components/system/shareImage.tsx`.
+- **The preview card is the home page's hero in miniature, and says nothing
+  the home page doesn't.** The first version was the mark, the name and the
+  admin's capitalised tagline on flat teal: it told someone scrolling a chat
+  nothing about what the clinic does, and showed no person and no screen.
+  The card now carries the hero's eyebrow, its two-line headline, its first
+  button and its photograph (`hero-therapy.jpg`, read from the same file, so
+  the clinic's own photo replaces it on both), and two short claims pinned
+  to the photo. Its words live in `src/lib/shareCard.ts`, tested on their
+  own: "or at your home" and the home-visit claim appear only while the
+  home-visit switch reads on -- an unreadable row promises video alone, the
+  same way the hero does. The photo's frame is a fixed crop chosen to keep
+  the face and the laptop both in view, and the claims sit on the bare wall
+  above the laptop, not over it; a replacement photo needs that crop
+  checked in the rendered card. The fonts are static Plus Jakarta Sans cuts
+  in `assets/og/` (the renderer reads TTF, not the site's variable WOFF2).
+
+- **The home page tells search engines what the clinic is, and only what is
+  true.** `ClinicStructuredData` prints one schema.org block (a
+  `Physiotherapy` business and the `WebSite` it publishes), built by
+  `clinicJsonLd` in `src/lib/structuredData.ts` from Brand & Contact
+  Details. Email, phone and social profiles appear only when an admin has
+  filled them in -- a placeholder number shown by a search engine next to
+  the clinic's name is worse than none -- and there is no address, opening
+  hours, price range or rating at all, because none of those is a setting.
+  Never add a rating that is not read from real reviews: it is a search
+  policy violation as well as a false claim. Every `<` in the JSON is
+  escaped, so a clinic name cannot close the script tag.
+- **The web manifest opens the browser, not an app window.**
+  `/manifest.webmanifest` (`src/app/manifest.ts`) gives a phone the clinic's
+  name (`manifestShortName` keeps the first word of a long one), the icons in
+  `public/brand/app-icon-*.png` and the teal bar. `display` is `"browser"`
+  on purpose: on an iPhone a `standalone` window keeps its own cookies, and
+  Google sign-in and UPI payments both leave for another app and come back,
+  which in a standalone window can return to Safari instead -- signed out,
+  or mid-checkout in the wrong place.
+
 ## Analytics
 
 - **Google Analytics sees the public pages and the booking widget, after consent, and nothing else.**
