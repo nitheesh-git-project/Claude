@@ -160,6 +160,7 @@ total, which moves with every spec added.
 | `admin-refresh-badge` | 4 | the badge counting other people's changes, not the admin's own taps |
 | `admin-detail-overlay` | 4 | the overlay and the real route behind it rendering identically |
 | `admin-settings-ia` | 7 | Settings' four captions and per-screen blurbs |
+| `home-variant` | 4 | the home page switch: a copied preview cookie shows a visitor the live page and no Settings link; only a signed-in admin can turn the preview on; the new page refused as live (409) until its videos are in, and the card saying so; an admin's preview showing the new page with its video slots, the picker moving the explanation and the wizard link together, then turned off. Writes nothing to the database |
 | `dev-reachout` | 5 | the footer's developer credit end to end: Contact me → Say hello → Let's talk → a row, a filled honeypot writing nothing, a Master Admin marking it contacted and keeping a dated thread of notes (add, edit, delete), and the switch asking on **both** directions with cancel changing nothing and the credit, the pages and the route following it; a message deleted only with a reason, logged with the sender |
 | `admin-partners-and-credentials` | 6 | the three partner layouts, and a credential still readable after the refresh its own write triggers |
 | `admin-profile-session-order` | 3 | a person's sessions ordered by when they are, not when they were booked |

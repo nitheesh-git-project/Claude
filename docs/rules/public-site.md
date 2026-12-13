@@ -1182,3 +1182,48 @@ Eight pages from one design system, the word budgets, why every photograph carri
 - A patient's session card says why Reschedule is missing instead of showing nothing; the
   button is called **Reschedule**. The booking wizard's steps are browser history entries,
   so Back shows step 1 with the answers kept.
+
+## The new home page (My Mix)
+
+`/` renders `ClassicHome` (the current page, moved unchanged from
+`src/app/page.tsx`) or `MixHome` (`src/components/home/mix/`) from
+`site_settings.home_variant`; the switch and its preview are Settings'
+(see `admin.md`, "Home page"). Order, as the owner assembled it on the
+design canvas: the "What do you need help with?" picker, a numbers band,
+How it works in three steps, the dark progress card, What changes for you,
+In their own words, Before you book, the closing band, Explore. Footer and
+the phone's bottom bar are the layout's, as on every page.
+
+- **Everything on it is live, and a section with nothing real is not
+  drawn.** The picker's tiles are the catalogue (`pickHeroConditions`:
+  featured first, then rows with a cover photo, then the rest, eight at
+  most), each with its own price (`<Price>`) and length
+  (`durationRangeLabel`); the numbers band shows only real figures
+  (`homeFigures`: the rating once there are `MIN_PUBLIC_RATINGS`, the
+  physiotherapists on /team, the conditions offered, the catalogue's
+  session length) and is not drawn without one; stories are
+  `consentedPublicTestimonials`, two at most; Before you book is the first
+  four of `readPublicFaqs()` -- the same reader /faq uses, so the two never
+  disagree; the progress card is the real `RecoveryGist` sample, labelled
+  as one. No typed session length anywhere (`sessionLengthCopy.test.ts`
+  lists the files).
+- **The quick-start card never books or prices anything itself.** It picks
+  a mode and a condition and opens the real wizard on it: `/book?category=`
+  for a video session, `/book-home-visit?category=` for a visit (offered
+  only while `homeVisitBookable`, and quoting no price, since the visitor's
+  area sets it). The tiles are a radio group with arrow keys; the card's
+  condition list moves with them.
+- **Motion is the "balanced" set and is always an enhancement.** Reveal and
+  Stagger on scroll, hover lifts on tiles and cards, a count-up on the
+  numbers (the server HTML prints the real figure; only a band still below
+  the fold after mount counts), springy button presses, the picked
+  condition cross-fading (`AnimatePresence initial={false}`), and the site
+  header easing from 64px to 56px on scroll -- on this page only, through
+  `html[data-home="mix"]` (HomeMixMarker) and the Navbar's
+  `data-site-nav` / `data-scrolled` hooks. Reduced motion turns each off.
+- **Video slots show only in the admin preview until the clips exist.**
+  Three (V7 booking on a phone, V5 assessment close-up, V6 exercising at
+  home) are plain teal blocks naming the clip; the live page lays the three
+  steps out as cards instead, and the page cannot go live before the clips
+  are added (`MIX_HOME_VIDEOS_READY`).
+

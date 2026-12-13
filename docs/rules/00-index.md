@@ -65,6 +65,7 @@ rg -i "<the thing you are seeing>" docs/rules/
 - Countries & currency lives under Catalog, because it decides what a patient is charged
 - An edit logs what it replaced, and money sits on the row
 - Appearance (Settings -> Your website -> Public site) is three choices: Light, Dark, or Based on the visitor's device
+- Home page (Settings -> Your website -> Public site) switches `/` between the current home page and the new one, and previews before it switches
 - Every Health Profile layout option explains itself
 - Settings -> How the clinic runs -> Health Profile layout chooses what every patient of a condition kind sees; one patient's own choice is made on their record or from the same screen
 - Announcements is a Settings screen, so only a Master Admin posts one
@@ -528,6 +529,9 @@ rg -i "<the thing you are seeing>" docs/rules/
 - A delete that removed nothing is not a success
 - `/team` is a public page too, and three more routes change it
 - Formatted public copy is an allow-listed document, never HTML
+- The new home page (My Mix) shows only live, real content, and its motion is an enhancement
+- The quick-start card opens the real booking wizard; it never books or prices anything itself
+- The new home page's video slots show only in the admin preview until the clips exist
 - An admin write that a public page renders must invalidate that page
 - The public pages promise the patient a summary, never "session notes"
 - The health profile is shown through the real components, never with a real patient's data

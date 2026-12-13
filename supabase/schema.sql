@@ -22916,3 +22916,23 @@ create index if not exists session_note_revisions_note_id_idx
   on session_note_revisions (note_id);
 create index if not exists profiles_pay_later_code_id_idx
   on profiles (pay_later_code_id);
+
+-- ---------------------------------------------------------------------
+-- Which home page the public site shows (December 2026).
+--
+-- The owner is trying a redesigned home page ("My Mix") beside the current
+-- one and switches between them from Settings -> Your website -> Public site.
+-- home_variant holds the choice; null means nobody has picked and the
+-- current page stays ('classic'), so adding the column changes nothing
+-- anyone sees (src/lib/homeVariant.ts). Only `/` changes; every other page
+-- is the same under both. An admin previews the new page on their own
+-- browser without this column moving (a cookie, checked against their
+-- admin session on every request).
+-- ---------------------------------------------------------------------
+alter table site_settings add column if not exists home_variant text;
+do $$
+begin
+  alter table site_settings add constraint site_settings_home_variant_check
+    check (home_variant is null or home_variant in ('classic', 'mix'));
+exception when duplicate_object then null;
+end $$;

@@ -2400,6 +2400,18 @@
       ],
       "integration": "local",
       "destructive": false
+    },
+    "home-variant.spec.ts": {
+      "runner": "admin",
+      "levels": [
+        "browser",
+        "api"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
     }
   },
   "flows": [
@@ -5920,6 +5932,29 @@
       ],
       "rules": [
         "docs/rules/public-site.md"
+      ]
+    },
+    {
+      "id": "admin.home-variant",
+      "runner": "admin",
+      "title": "The home page switch previews the new home page for one admin's browser only, and refuses to make it live before its videos",
+      "required": true,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "home-variant.spec.ts",
+          "tests": [
+            "HOME-001",
+            "HOME-002",
+            "HOME-003",
+            "HOME-004"
+          ],
+          "level": "browser"
+        }
+      ],
+      "rules": [
+        "docs/rules/public-site.md",
+        "docs/rules/admin.md"
       ]
     },
     {

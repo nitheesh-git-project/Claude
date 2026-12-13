@@ -182,14 +182,19 @@ export default function Navbar({
       ></div>
     )}
     {/* Solid, not frosted: a translucent blurred bar showed the page sliding
-        under it as a smeared "glass" strip on phones. */}
+        under it as a smeared "glass" strip on phones. data-site-nav and
+        data-scrolled are hooks for the new home page's header shrink
+        (globals.css, html[data-home="mix"] only); nothing else reads them,
+        so every other page keeps this bar exactly as it is. */}
     <nav
+      data-site-nav=""
+      data-scrolled={scrolled ? "" : undefined}
       className={`bg-white border-b sticky z-40 transition-shadow ${
         offsetTop ? "top-[41px]" : "top-0"
       } ${scrolled || open ? "shadow-md border-slate-200" : "shadow-none border-transparent"}`}
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 2xl:max-w-[1440px]">
-        <div className="flex justify-between gap-3 h-16 items-center xl:gap-6">
+        <div data-site-nav-row="" className="flex justify-between gap-3 h-16 items-center xl:gap-6">
           {/* Shrinks rather than shoving the menu button off a 360px phone:
               the name scales with the screen instead of being shortened. The
               link's accessible name is that visible text -- the full name and
