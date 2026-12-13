@@ -1,6 +1,6 @@
 # Handoff
 
-**Branch:** `claude/epic-volta-kwvfxm` (from staging b090ccecf). No PR yet: the
+**Branch:** `claude/risk-cases-179714625513789` (from staging b090ccecf). No PR yet: the
 owner asked to be consulted before one is opened.
 
 ## Done: Risk signals as cases
