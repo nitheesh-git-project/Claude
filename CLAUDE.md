@@ -118,12 +118,9 @@ A signed-in non-admin at `/admin/dashboard` goes to `/get-started`, never
 
 ### Docs and specs stay current
 
-Update the docs and `e2e/` in the same change (a stale spec keeps passing)
-for: a new or removed route, page or API handler; a new role, or a change to
-how `approved`/`active` gate access; a new or redefined environment variable;
-a schema change behind a documented flow; a changed booking lead time, refund
-window, payment verification, Meet sync or payout maths; a new npm script,
-dependency or build step.
+A change that makes a doc or an `e2e/` spec wrong updates it in the same
+change (a stale spec keeps passing). Triggers: `docs/rules/testing.md`,
+"Keeping the docs current".
 
 ## Testing and CI
 
@@ -165,24 +162,24 @@ Read the file before changing the thing; if a task spans two, read both.
 
 | Touching | `docs/rules/` |
 | --- | --- |
-| `src/app/api/razorpay/**`, a capture, refund or cancellation | `payments` |
-| `src/app/api/appointments/**`, a slot, lead time, the booking wizard | `booking` |
-| Money screens, revenue split, payouts, settlements, costs, finance figures | `money` |
-| `pay_later*`, what a patient owes, a write-off | `pay-later` |
-| A discount, promo code, invite, what checkout quotes | `discounts` |
+| Razorpay, capture, refund, cancellation | `payments` |
+| Appointments API, slot, lead time, booking wizard | `booking` |
+| Revenue split, payouts, settlements, costs, finance figures | `money` |
+| `pay_later*`, what a patient owes, write-off | `pay-later` |
+| Discount, promo code, invite, checkout quote | `discounts` |
 | Health profile, Pain Map, care plan, session note, patient file | `clinical` |
-| Roster, availability, specialisation, assigning a therapist, completing a session | `roster` |
-| `visit_mode`, service area, travel fee, cash at the door, Calendar/Meet | `home-visit` |
-| A programme, package purchase, session credits, hospital referral | `programmes` |
-| `src/lib/adminNav.ts`, a scope, Settings screen, System Health, the log, an export | `admin` |
-| A patient/therapist/hospital dashboard, Overview feed, realtime, navigation, announcement, notebook | `dashboards` |
-| A public page, photograph, catalog card, the mission, the splash | `public-site` |
-| Any component: dates, voice, dialog, disabled control, toast, list, accessibility, style | `frontend` |
-| `supabase/schema.sql`, a Supabase client, RLS, a grant, credit ledger, a sweep | `data-schema` |
-| `src/proxy.ts`, a guard, rate limiting, impersonation, risk signals, the data reset | `ops-security` |
-| Running tests, adding a spec, the SQL checks | `testing` |
+| Roster, availability, specialisation, assignment, completing a session | `roster` |
+| `visit_mode`, service area, travel fee, cash, Calendar/Meet | `home-visit` |
+| Programme, package, session credits, hospital referral | `programmes` |
+| `adminNav.ts`, scope, Settings, System Health, the log, export | `admin` |
+| Patient/therapist/hospital dashboard, Overview, realtime, navigation, announcement, notebook | `dashboards` |
+| Public page, photograph, catalog card, mission, splash | `public-site` |
+| Any component: dates, voice, dialog, disabled control, toast, list, a11y, style | `frontend` |
+| `schema.sql`, Supabase client, RLS, grant, credit ledger, sweep | `data-schema` |
+| `proxy.ts`, guard, rate limit, impersonation, risk signals, data reset | `ops-security` |
+| Tests, a spec, SQL checks | `testing` |
 | `HANDOFF.md`, how to talk to the user | `handoff` |
-| `.github/workflows/`, the quality gate, a red CI runner | `docs/ci/QUALITY-GATE.md` |
+| `.github/workflows/`, quality gate, red CI runner | `docs/ci/QUALITY-GATE.md` |
 
 Not sure? `docs/rules/00-index.md` lists every rule by its own sentence;
 `rg -l "<thing>" docs/rules/` finds the file from a symptom. Also on demand:
@@ -191,27 +188,13 @@ Not sure? `docs/rules/00-index.md` lists every rule by its own sentence;
 `e2e/README.md` (suite inventory), `docs/audit/`, `docs/legal/letterhead/`
 (company letterhead for legal PDFs).
 
-## Layout
-
-- `src/app/api/**` by audience: admin, appointments, patient, therapist,
-  hospital, packages, razorpay; `medical-documents/` is shared, RLS-gated.
-- `src/lib/`: domain logic, each module named for the question it answers
-  (`refundState.ts`), so `ls src/lib/` is an index. `src/lib/supabase/`:
-  clients, bounded fetch, proxy refresh, auth guards.
-- `src/proxy.ts`: auth proxy over the four dashboard trees.
-  `supabase/schema.sql`: the whole schema. `scripts/`: tooling, SQL checks.
-
 ## Commands
 
 ```bash
-npm run verify             # lint + unit tests + build
-npm run lint               # 5 schema/asset checks, then eslint
-npm run test               # Vitest over dependency-free src/lib
-npm run start:cluster      # production on several Node workers
+npm run verify                   # lint + unit tests + build
 npx playwright test e2e/X.spec.ts  # one spec
-npm run test:e2e           # whole Playwright suite: CI only, never per fix
-npm run check:merge-ready  # CI's first jobs plus affected specs
-npm run seed:qa            # recreate QA fixture accounts after a reset
-npm run clean:e2e          # clear rows earlier e2e runs left behind
-npm run sql:staging -- "<sql>"  # staging SQL, no prompt (--file X --twice)
+npm run sql:staging -- "<sql>"   # staging SQL, no prompt (--file X --twice)
 ```
+
+The rest (`check:merge-ready`, `seed:qa`, `clean:e2e`, `start:cluster`):
+`docs/rules/testing.md`. Project layout: `README.md`.

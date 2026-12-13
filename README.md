@@ -246,10 +246,13 @@ One file, `supabase/schema.sql` (~17k lines, 74 tables), defines everything: tab
 
 ```
 src/app/            pages, layouts and 216 API route handlers (admin/, appointments/, patient/,
-                    therapist/, hospital/, packages/, razorpay/, care-plan/, medical-documents/)
+                    therapist/, hospital/, packages/, razorpay/, care-plan/, and medical-documents/,
+                    shared by every role and RLS-gated)
 src/components/     UI by area: admin, auth, booking, catalog, dashboard, home, hospital,
                     marketing, packages, profile, tutorial, motion, system, visuals
-src/lib/            domain logic, formatting, Supabase clients (pure modules are unit-tested)
+src/lib/            domain logic, formatting (pure modules are unit-tested); each module is named
+                    for the question it answers (refundState.ts), so ls src/lib/ is an index
+src/lib/supabase/   the clients, bounded fetch, proxy refresh and auth guards
 src/proxy.ts        auth proxy over the four dashboard route trees
 supabase/schema.sql the entire schema
 e2e/                Playwright suite (94 specs) - e2e/README.md is its inventory
