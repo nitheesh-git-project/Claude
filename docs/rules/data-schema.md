@@ -815,6 +815,12 @@ exists`. On a table with real volume that takes a lock that blocks writes for
 the duration. **After launch, add the index by hand with `concurrently`
 first**; this file then catches up as a no-op through its `if not exists`.
 
+The Supabase performance advisor still lists about 90 unindexed foreign keys.
+Those left are audit columns (`created_by`, `updated_by`, `reviewed_by`) and
+links nothing filters on; they are unindexed on purpose under the first rule
+above, not forgotten. An advisor count is not a to-do list: add one only when
+a call site or a policy earns it.
+
 ## RLS predicates: always `(select auth.uid())`
 
 Never write `auth.uid()` bare in a policy. Write `(select auth.uid())`.
@@ -827,7 +833,12 @@ changes. Inside an `exists (...)` subquery it is worse again: the per-row call
 sits in the inner scan too, so the clinical-access policies were paying it
 across the product of two row counts.
 
-`npm run lint` fails on a bare one (`scripts/check-rls-initplan.mjs`). The
+`npm run lint` fails on a bare one (`scripts/check-rls-initplan.mjs`),
+including `auth.jwt()` and `auth.role()`, which read the same GUC. It matches
+policy names both quoted and bare: until December 2026 it read only the quoted
+form, and three bare-named policies (`care_plan_reviews_select_author`,
+`patient_invites_select_own`, `pay_later_payments_select_own`) shipped with a
+bare call that only the Supabase performance advisor caught. The
 check only looks at the **live** definition of each policy: this file is
 re-runnable and later sections supersede earlier ones, so an earlier
 declaration is dead text, and a policy whose last mention is a `drop policy

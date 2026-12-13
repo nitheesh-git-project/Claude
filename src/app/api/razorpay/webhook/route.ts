@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { reportOpsFailure } from "@/lib/opsAlert";
 import {
   pickAutoAssignTherapist,
   readAutoAssignSettings,
@@ -131,6 +132,7 @@ export async function POST(request: NextRequest) {
       console.error("Failed to record Razorpay webhook event", eventId, insertError);
       // A 500 asks Razorpay to retry, which is right: we have not processed
       // it and have no record that we saw it.
+      await reportOpsFailure("razorpay-webhook", "record-event");
       return NextResponse.json({ error: "Could not record event" }, { status: 500 });
     }
 
@@ -147,6 +149,7 @@ export async function POST(request: NextRequest) {
       .maybeSingle();
     if (priorError || !prior) {
       console.error("Could not read prior webhook attempt", eventId, priorError?.message);
+      await reportOpsFailure("razorpay-webhook", "read-prior-attempt");
       return NextResponse.json({ error: "Could not read event" }, { status: 500 });
     }
     const verdict = webhookRetryVerdict(prior, Date.now());
@@ -214,6 +217,7 @@ export async function POST(request: NextRequest) {
       const message = err instanceof Error ? err.message : String(err);
       console.error("Razorpay refund event failed", parsed.refundId, message);
       await markProcessed(`${WEBHOOK_RETRYABLE_PREFIX}${message}`.slice(0, 500));
+      await reportOpsFailure("razorpay-webhook", "apply-refund");
       return NextResponse.json({ error: "Could not apply refund" }, { status: 500 });
     }
   }
@@ -241,6 +245,7 @@ export async function POST(request: NextRequest) {
     // delivery of this event id to try again rather than call it a
     // duplicate. See webhookRetryVerdict.
     await markProcessed(`${WEBHOOK_RETRYABLE_PREFIX}record_payment_capture failed`);
+    await reportOpsFailure("razorpay-webhook", "apply-capture");
     return NextResponse.json({ error: "Could not apply capture" }, { status: 500 });
   }
 
@@ -263,6 +268,7 @@ export async function POST(request: NextRequest) {
     );
     if (!fulfilled.ok) {
       await markProcessed(`${WEBHOOK_RETRYABLE_PREFIX}purchase fulfilment incomplete`);
+      await reportOpsFailure("razorpay-webhook", "fulfil-purchase");
       return NextResponse.json({ error: "Could not fulfil purchase" }, { status: 500 });
     }
   }
@@ -280,6 +286,7 @@ export async function POST(request: NextRequest) {
     const invitesSettled = await settleInvitesOnCapture(admin, result.targetAppointmentId);
     if (!invitesSettled) {
       await markProcessed(`${WEBHOOK_RETRYABLE_PREFIX}invite settlement failed`);
+      await reportOpsFailure("razorpay-webhook", "settle-invites");
       return NextResponse.json({ error: "Could not settle invite rewards" }, { status: 500 });
     }
   }
@@ -304,6 +311,7 @@ export async function POST(request: NextRequest) {
         .in("payment_status", ["unpaid", "failed"]);
       if (settleError) {
         await markProcessed(`${WEBHOOK_RETRYABLE_PREFIX}completed session payment not recorded`);
+        await reportOpsFailure("razorpay-webhook", "record-completed-session-payment");
         return NextResponse.json({ error: "Could not record payment" }, { status: 500 });
       }
     }

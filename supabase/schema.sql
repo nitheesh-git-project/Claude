@@ -22866,3 +22866,53 @@ begin
   alter table risk_reviews add constraint risk_reviews_outcome_check
     check (outcome in ('reviewing','dismissed','actioned','resolved'));
 end $$;
+
+-- =====================================================================
+-- Three policies that re-read auth.uid() once per row
+-- (docs/rules/data-schema.md "RLS predicates: always (select auth.uid())").
+--
+-- scripts/check-rls-initplan.mjs only matched quoted policy names, so these
+-- three bare-named ones shipped with a bare auth.uid() and the lint never
+-- saw them; the Supabase performance advisor did. Same predicates, same
+-- rows; the call is now computed once per statement.
+drop policy if exists care_plan_reviews_select_author on care_plan_reviews;
+create policy care_plan_reviews_select_author on care_plan_reviews
+  for select using (
+    exists (
+      select 1 from care_plans p
+      where p.id = care_plan_reviews.care_plan_id and p.therapist_id = (select auth.uid())
+    )
+  );
+
+drop policy if exists patient_invites_select_own on patient_invites;
+create policy patient_invites_select_own on patient_invites
+  for select using ((select auth.uid()) = inviter_id or (select auth.uid()) = invitee_id);
+
+drop policy if exists pay_later_payments_select_own on pay_later_payments;
+create policy pay_later_payments_select_own on pay_later_payments
+  for select using (patient_id = (select auth.uid()));
+
+-- =====================================================================
+-- Foreign keys a real query filters on (docs/rules/data-schema.md
+-- "Indexes": earn each from a call site or a policy). The advisor lists ~95
+-- unindexed foreign keys; the rest are audit columns (created_by,
+-- updated_by) nothing filters on, and are left alone on purpose.
+--   payment_failure_log.patient_id     patient dashboard, activity timeline, account deletion
+--   payment_failure_log.appointment_id activity timeline (per session)
+--   appointment_reassignment_log.*     activity timeline; deleting a treatment category
+--   session_note_revisions.note_id     the exists (...) in its RLS policies
+--   profiles.pay_later_code_id         redeeming a trusted-patient code
+create index if not exists payment_failure_log_patient_id_idx
+  on payment_failure_log (patient_id);
+create index if not exists payment_failure_log_appointment_id_idx
+  on payment_failure_log (appointment_id);
+create index if not exists appointment_reassignment_log_appointment_id_idx
+  on appointment_reassignment_log (appointment_id);
+create index if not exists appointment_reassignment_log_old_category_id_idx
+  on appointment_reassignment_log (old_category_id);
+create index if not exists appointment_reassignment_log_new_category_id_idx
+  on appointment_reassignment_log (new_category_id);
+create index if not exists session_note_revisions_note_id_idx
+  on session_note_revisions (note_id);
+create index if not exists profiles_pay_later_code_id_idx
+  on profiles (pay_later_code_id);

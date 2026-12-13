@@ -10,6 +10,8 @@
 //            projects
 //   SEC-005  /api/monitoring never forwards a report for someone else's Sentry
 //            project: 403 with monitoring on, 404 with it off, never a 500
+//   SEC-006  /api/health answers an uptime monitor with up or down and
+//            nothing else, never cached
 //
 // Read-only: the report endpoint stores nothing.
 import { test, expect } from "@playwright/test";
@@ -73,4 +75,11 @@ test("SEC-005: the monitoring tunnel refuses another Sentry project, and never 5
   });
   // 403 when NEXT_PUBLIC_SENTRY_DSN is set (a foreign DSN), 404 when it is not.
   expect([403, 404]).toContain(res.status);
+});
+
+test("SEC-006: the health check says up, and nothing more", async () => {
+  const res = await fetch(`${BASE}/api/health`);
+  expect(res.status).toBe(200);
+  expect(res.headers.get("cache-control")).toContain("no-store");
+  expect(await res.json()).toEqual({ status: "ok" });
 });
