@@ -970,7 +970,8 @@ three refund events -> Save). Every refund Razorpay reports is then kept in
   session's refund to Failed, which every screen shows as work for a person.
 - A refund against a **programme**, or a payment the app has no booking
   for, waits on Money -> Refunds under "Need a look" (and badges the
-  screen) until an admin marks it dealt with.
+  screen) until an admin marks it dealt with. Each one says what to do in
+  numbered steps and links to the session or patient it belongs to.
 
 To find who paid, paste a Razorpay payment ID (`pay_...`) or order ID into
 the admin's top search: it shows the patient, amount, status and date, and
@@ -1087,6 +1088,13 @@ screen and costs nothing every time after.
 has not wired Google up has not got a problem, and colouring that red is how
 red stops meaning anything. What each check says, and what fixes it, lives in
 `src/lib/systemHealth.ts` (unit-tested) rather than in the screen.
+
+A row that names a problem also names the record: a session that failed to
+get its video link reads Google's error in plain words with what to do next
+(`src/lib/googleErrorWords.ts`), the raw reply tucked under **Details**; a
+programme balance that disagrees reads as the patient's programme and links
+to the patient. Email and WhatsApp logs do the same for a failed message,
+and a WhatsApp row shows the message's name rather than its template key.
 
 Three things carry it off the screen:
 

@@ -276,6 +276,21 @@ const CLOSED_FILTERS: { key: RiskStatus; label: string }[] = [
   { key: "dismissed", label: RISK_STATUS_LABELS.dismissed },
 ];
 
+const FIX_LINK_CLASS =
+  "block rounded-lg border border-slate-200 p-2.5 hover:border-teal-300 hover:bg-teal-50/40";
+
+function FixLinkBody({ fix, icon }: { fix: FixLink; icon: string }) {
+  return (
+    <>
+      <span className="flex items-center gap-1.5 font-semibold text-teal-800">
+        {fix.label}
+        <i aria-hidden className={`fa-solid ${icon} text-[9px]`} />
+      </span>
+      <span className="mt-0.5 block text-[11px] text-slate-600">{fix.hint}</span>
+    </>
+  );
+}
+
 /**
  * One subject's signals as a case: what happened, why it matters, where to
  * fix it, what the check saw, what people (and the sweep) said, and how to
@@ -466,16 +481,16 @@ function CaseCard({
           <ul className="mt-2 grid gap-2 sm:grid-cols-2">
             {fixes.map((f) => (
               <li key={`${f.label}-${f.href}`}>
-                <ProgressLink
-                  href={f.href}
-                  className="block rounded-lg border border-slate-200 p-2.5 hover:border-teal-300 hover:bg-teal-50/40"
-                >
-                  <span className="flex items-center gap-1.5 font-semibold text-teal-800">
-                    {f.label}
-                    <i aria-hidden className="fa-solid fa-arrow-right text-[9px]" />
-                  </span>
-                  <span className="mt-0.5 block text-[11px] text-slate-600">{f.hint}</span>
-                </ProgressLink>
+                {f.href.startsWith("#") ? (
+                  // A panel further down this same screen.
+                  <a href={f.href} className={FIX_LINK_CLASS}>
+                    <FixLinkBody fix={f} icon="fa-arrow-down" />
+                  </a>
+                ) : (
+                  <ProgressLink href={f.href} className={FIX_LINK_CLASS}>
+                    <FixLinkBody fix={f} icon="fa-arrow-right" />
+                  </ProgressLink>
+                )}
               </li>
             ))}
           </ul>
@@ -818,6 +833,7 @@ function FlaggedMessages({
 
   return (
     <SurfaceCard
+      id="risk-flagged-messages"
       title="Messages the check caught"
       icon="fa-comment-slash"
       subtitle="What was written, and whether it was delivered. A phone number in an instruction is usually nothing; a payment handle never is."
@@ -913,6 +929,7 @@ function RevealTrail({
 }) {
   return (
     <SurfaceCard
+      id="risk-contact-reveals"
       title="Contact details shown"
       icon="fa-address-book"
       subtitle="Every time a therapist unmasked a patient's number. Revealing is allowed and expected - this is the record that it happened."

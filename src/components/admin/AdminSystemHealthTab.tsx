@@ -22,6 +22,7 @@ import {
 import { formatRupees } from "@/lib/formatMoney";
 import ProgressLink from "@/components/system/ProgressLink";
 import { caseHref, patientHref, sessionHref } from "@/lib/riskCases";
+import { googleErrorWords } from "@/lib/googleErrorWords";
 
 // Settings -> System Health.
 //
@@ -356,11 +357,23 @@ function IssueRow({
             {issue.autoRetryAttempts === 1 ? "time" : "times"} so far - still trying
           </p>
         ) : null}
-        {issue.error && (
-          <p className="mt-1 break-words text-[11px] text-slate-500">
-            Google said: {issue.error}
-          </p>
-        )}
+        {issue.error &&
+          (() => {
+            const words = googleErrorWords(issue.error, canFix ? actionLabel : null);
+            return (
+              <div className="mt-1 text-[11px]">
+                {words && (
+                  <p className="text-slate-700">
+                    {words.plain} <span className="text-slate-500">{words.next}</span>
+                  </p>
+                )}
+                <details className="mt-0.5">
+                  <summary className="cursor-pointer text-slate-500 hover:text-slate-800">Details</summary>
+                  <p className="mt-0.5 break-words font-mono text-slate-500">Google said: {issue.error}</p>
+                </details>
+              </div>
+            );
+          })()}
         {error && <p className="mt-1 break-words text-[11px] text-red-600">{error}</p>}
       </div>
       {canFix && (
@@ -421,7 +434,7 @@ function AccountingFindings({
         hint="A programme's sessions-left count disagrees with its credit history. Nothing repairs this on its own - open the patient to see the programme, and work out which figure is right before changing either."
         rows={balanceMismatches.map((m) => ({
           key: m.entitlementId,
-          left: m.entitlementId.slice(0, 8),
+          left: m.patientName ? `${m.patientName}'s programme` : `Programme ${m.entitlementId.slice(0, 8)}`,
           right: `says ${m.cachedAvailable} left · history says ${m.ledgerAvailable}${
             m.legacyAvailable !== null ? ` · older count ${m.legacyAvailable}` : ""
           }`,

@@ -186,3 +186,40 @@ test("RSK-006: closing by hand records the reason ahead of the note", async ({ r
   });
   expect(again.status()).toBe(409);
 });
+
+test("RSK-007: a pattern rule about a person explains itself too", async ({ browser, request }) => {
+  test.setTimeout(120_000);
+  const { data: signal, error } = await db
+    .from("risk_signals")
+    .insert({
+      rule_key: "pay_later_aged",
+      subject_kind: "patient",
+      subject_id: patientId,
+      severity: "medium",
+      summary: "A trusted patient has owed Rs 1,500 across 2 sessions for 40 days.",
+      evidence: { patientId, owedPaise: 150000, oldestAgeDays: 40, thresholdDays: 30, appointmentIds: ["x", "y"] },
+    })
+    .select("id")
+    .single();
+  // A patient can already hold an open one from the real detector; that one
+  // explains itself the same way.
+  if (error && !/duplicate key/.test(error.message)) throw new Error(error.message);
+
+  const ctx = await browser.newContext();
+  await ctx.addCookies(await browserCookiesFor(QA_EMAILS.admin));
+  const page = await ctx.newPage();
+  await page.goto(`${BASE}${caseHref(patientId)}`);
+  const card = page.getByRole("article").filter({ hasText: "A pay-later balance has gone unpaid for a while" });
+  await expect(card).toBeVisible({ timeout: 90_000 });
+  await expect(card.getByText(/The clinic calls a balance worth chasing after/)).toBeVisible();
+  await expect(card.getByRole("link", { name: /See everyone who owes/ })).toHaveAttribute("href", /section=money&tab=owing/);
+  await ctx.close();
+
+  if (signal) {
+    const res = await request.post(`${BASE}/api/admin/review-risk-signal`, {
+      headers: { cookie: await cookieHeaderFor(QA_EMAILS.admin), "content-type": "application/json" },
+      data: { signalId: signal.id, reason: "test_data", note: "Seeded by the risk-cases spec." },
+    });
+    expect(res.status()).toBe(200);
+  }
+});

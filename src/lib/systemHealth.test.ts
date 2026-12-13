@@ -138,7 +138,7 @@ describe("buildSystemHealth", () => {
         balanceMismatches: [
           {
             entitlementId: "e1",
-            patientId: "p1",
+            patientId: "p1", patientName: null,
             problem: "cache_ledger_mismatch",
             cachedAvailable: 4,
             ledgerAvailable: 3,
@@ -235,7 +235,7 @@ describe("buildSystemHealth", () => {
         balanceMismatches: [
           {
             entitlementId: "e1",
-            patientId: "p1",
+            patientId: "p1", patientName: null,
             problem: "cache_ledger_mismatch",
             cachedAvailable: 4,
             ledgerAvailable: 3,

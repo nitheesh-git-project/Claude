@@ -650,6 +650,18 @@ client is the only writer and the log is append-only from any session.
   ten-character minimum is measured on what was typed. Labels: Urgent / Check
   soon / Low; Open / Being looked at / Closed - fixed / Closed - explained /
   Resolved.
+  **The pattern rules explain themselves too.** `explainPatternRule` covers
+  every rule that is not about one session (contact leak and payment-detail
+  leak, contact-reveal volume, manual adjustments, plan conversion,
+  post-consultation drop-off, pay-later aged / balance high / declaration
+  rejected): a headline, the numbers the detector saw with the person's name,
+  why it matters, usual causes, and links to the screen that owns the next
+  step (the flagged-messages and contact-reveal lists further down the Risk
+  tab by `#risk-flagged-messages` / `#risk-contact-reveals`, the activity log,
+  Programmes to review, Ratings, Money -> Patients owe, the patient or
+  therapist page). A rule with no wording yet falls back to the detector's
+  own summary, so a new detector still renders. These close by a person only;
+  `AUTO_RESOLVING_RULES` stays the two session rules.
   **"Nothing waiting" is said only after a complete sweep.** The sweep used
   to swallow everything: a detector whose read failed returned "no
   findings", rules the time budget did not reach were skipped, and a read

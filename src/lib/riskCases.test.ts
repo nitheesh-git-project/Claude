@@ -149,10 +149,10 @@ describe("explainSignal", () => {
     expect(e.details[1]).toBe("₹1,200 was recorded as collected, against ₹1,500 expected - ₹300 short.");
   });
 
-  it("explains a pattern rule with its own description and links to the person", () => {
+  it("explains a rule it does not know with the detector's words and links to the person", () => {
     const e = explainSignal(
       {
-        ruleKey: "contact_leak",
+        ruleKey: "some_future_rule",
         subjectKind: "therapist",
         subjectId: "t9",
         subjectName: "Dr X",
@@ -302,5 +302,61 @@ describe("a case read after it was fixed", () => {
       { ...FACTS, paymentStatus: "paid" }
     );
     expect(e.details[2]).toBe("It is now marked paid.");
+  });
+});
+
+describe("the pattern rules explain themselves", () => {
+  const base = { subjectId: "x1", summary: "s", severity: "medium" as const };
+
+  it("contact leak: who, how many, and the messages further down the screen", () => {
+    const e = explainSignal(
+      { ...base, ruleKey: "contact_leak", subjectKind: "therapist", subjectName: "Dr X", evidence: { flagIds: ["a", "b", "c"], windowDays: 7, threshold: 3 } },
+      null
+    );
+    expect(e.headline).toBe("Shared contact details with patients");
+    expect(e.details[0]).toBe("Dr X put a phone number or email in 3 messages to patients in the last 7 days.");
+    expect(e.fixes.map((f) => f.href)).toEqual(["#risk-flagged-messages", "/admin/dashboard/therapists/x1"]);
+  });
+
+  it("contact leak with payment details reads as refused", () => {
+    const e = explainSignal(
+      { ...base, severity: "high", ruleKey: "contact_leak", subjectKind: "therapist", subjectName: "Dr X", evidence: { flagIds: ["a"], windowDays: 7 } },
+      null
+    );
+    expect(e.headline).toBe("Tried to send payment details to patients");
+    expect(e.details[0]).toMatch(/1 message to patients in the last 7 days\. The app refused to deliver them\./);
+  });
+
+  it("pay-later aged: the amount, the age and where to collect it", () => {
+    const e = explainSignal(
+      { ...base, ruleKey: "pay_later_aged", subjectKind: "patient", subjectName: "Asha", evidence: { owedPaise: 150000, oldestAgeDays: 40, thresholdDays: 30, appointmentIds: ["1", "2"] } },
+      null
+    );
+    expect(e.details).toEqual([
+      "Asha owes ₹1,500 across 2 sessions; the oldest is 40 days old.",
+      "The clinic calls a balance worth chasing after 30 days.",
+    ]);
+    expect(e.fixes[0].href).toBe("/admin/dashboard/patients/x1");
+    expect(e.fixes[1].href).toContain("section=money&tab=owing");
+  });
+
+  it.each([
+    ["contact_reveal_volume", "therapist", { distinctPatients: 12, windowDays: 7 }],
+    ["manual_adjustment_volume", "admin", { ledgerEntryIds: ["a", "b"], windowDays: 7 }],
+    ["plan_conversion_low", "therapist", { accepted: 1, total: 9, windowDays: 30 }],
+    ["post_consultation_dropout", "therapist", { onceOnly: 8, totalPatients: 10, windowDays: 30, maxDropoutRate: 0.6 }],
+    ["pay_later_balance_high", "patient", { owedPaise: 900000, thresholdPaise: 500000 }],
+    ["pay_later_declaration_rejected", "patient", { rejectedCount: 3, totalDeclaredPaise: 300000 }],
+  ] as const)("%s has words, a reason and somewhere to go", (ruleKey, subjectKind, evidence) => {
+    const e = explainSignal({ ...base, ruleKey, subjectKind, subjectName: "Someone", evidence }, null);
+    expect(e.headline).not.toBe("s");
+    expect(e.details.length).toBeGreaterThan(0);
+    expect(e.details.join(" ")).toContain("Someone");
+    expect(e.likelyCauses.length).toBeGreaterThan(0);
+    expect(e.fixes.length).toBeGreaterThan(0);
+  });
+
+  it("shows a rate as a percentage", () => {
+    expect(evidenceLines({ maxDropoutRate: 0.6 }, new Map())).toEqual([{ label: "Speaks up above", value: "60%" }]);
   });
 });

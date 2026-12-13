@@ -187,6 +187,7 @@ type ExplainableSignal = {
   subjectName: string;
   summary: string;
   evidence: Record<string, unknown>;
+  severity?: RiskSeverity;
 };
 
 /** "13 days 12 hours", "5 hours 10 minutes", "45 minutes". */
@@ -359,23 +360,14 @@ export function explainSignal(
     };
   }
 
-  // The pattern rules.
+  const pattern = explainPatternRule(signal, ruleDescription);
+  if (pattern) return pattern;
+
+  // A rule this module does not know yet: the detector's own words.
   const fixes: FixLink[] = [];
-  if (signal.subjectKind === "therapist") {
-    fixes.push({
-      label: "Open the therapist",
-      href: therapistHref(signal.subjectId),
-      hint: "Their sessions, messages and history.",
-    });
-  } else if (signal.subjectKind === "patient") {
-    fixes.push({
-      label: "Open the patient",
-      href: patientHref(signal.subjectId),
-      hint: "Their sessions, payments and pay-later arrangement.",
-    });
-  } else if (signal.subjectKind === "appointment") {
-    fixes.push(...sessionFixes(facts, code));
-  }
+  if (signal.subjectKind === "therapist") fixes.push(therapistLink(signal.subjectId));
+  else if (signal.subjectKind === "patient") fixes.push(patientLink(signal.subjectId));
+  else if (signal.subjectKind === "appointment") fixes.push(...sessionFixes(facts, code));
   return {
     headline: signal.summary,
     details: [],
@@ -383,6 +375,259 @@ export function explainSignal(
     likelyCauses: [],
     fixes,
   };
+}
+
+function therapistLink(id: string): FixLink {
+  return {
+    label: "Open the therapist",
+    href: therapistHref(id),
+    hint: "Their sessions, patients and history, to see the pattern in context.",
+  };
+}
+
+function patientLink(id: string, hint = "Their sessions, payments and pay-later arrangement."): FixLink {
+  return { label: "Open the patient", href: patientHref(id), hint };
+}
+
+function num(evidence: Record<string, unknown>, key: string): number | null {
+  const v = evidence[key];
+  return typeof v === "number" && Number.isFinite(v) ? v : null;
+}
+
+function count(evidence: Record<string, unknown>, key: string): number | null {
+  const v = evidence[key];
+  return Array.isArray(v) ? v.length : null;
+}
+
+function plural(n: number, one: string, many = `${one}s`): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+/** Rules about a person over time rather than one session. */
+function explainPatternRule(
+  signal: ExplainableSignal,
+  ruleDescription?: string | null
+): SignalExplanation | null {
+  const e = signal.evidence;
+  const who = signal.subjectName;
+  const days = num(e, "windowDays");
+  const over = days ? ` in the last ${plural(days, "day")}` : "";
+
+  switch (signal.ruleKey) {
+    case "contact_leak": {
+      const n = count(e, "flagIds") ?? 0;
+      const blocked = signal.severity === "high";
+      return {
+        headline: blocked
+          ? "Tried to send payment details to patients"
+          : "Shared contact details with patients",
+        details: [
+          blocked
+            ? `${who} wrote payment details (a UPI handle, account number or payment link) in ${plural(n, "message")} to patients${over}. The app refused to deliver them.`
+            : `${who} put a phone number or email in ${plural(n, "message")} to patients${over}.`,
+          ...(num(e, "threshold") !== null && !blocked
+            ? [`The check speaks up at ${num(e, "threshold")} or more in that time.`]
+            : []),
+        ],
+        whyItMatters: blocked
+          ? "A payment taken outside the app is invisible to the clinic: no receipt for the patient, no record for the books, and no share for the clinic."
+          : "Contact outside the app moves care, and often payment, out of the clinic's sight. One number in a practical instruction is usually fine; a pattern is worth a word.",
+        likelyCauses: blocked
+          ? ["Asking to be paid directly", "A patient asked how to pay and the therapist answered in good faith"]
+          : [
+              "Practical instructions (\"call me when you're outside\")",
+              "Arranging sessions privately, outside the app",
+              "A patient asked for a number and the therapist obliged",
+            ],
+        fixes: [
+          {
+            label: "Read the messages",
+            href: "#risk-flagged-messages",
+            hint: "Further down this screen: what was written, and whether it was delivered.",
+          },
+          therapistLink(signal.subjectId),
+        ],
+      };
+    }
+    case "contact_reveal_volume": {
+      const patients = num(e, "distinctPatients") ?? count(e, "revealIds") ?? 0;
+      return {
+        headline: "Looked up many patients' contact details",
+        details: [
+          `${who} unmasked the phone number of ${plural(patients, "patient")}${over}.`,
+          ...(num(e, "threshold") !== null ? [`The check speaks up at ${num(e, "threshold")} patients or more.`] : []),
+        ],
+        whyItMatters:
+          "Revealing a number is allowed and often needed. Many patients in a short time can mean patients are being contacted outside the app.",
+        likelyCauses: [
+          "A busy week of home visits that needed calls",
+          "Contacting patients to move them to private sessions",
+        ],
+        fixes: [
+          {
+            label: "See each reveal",
+            href: "#risk-contact-reveals",
+            hint: "Further down this screen: whose number, when, and the reason given.",
+          },
+          therapistLink(signal.subjectId),
+        ],
+      };
+    }
+    case "manual_adjustment_volume": {
+      const n = count(e, "ledgerEntryIds") ?? 0;
+      return {
+        headline: "Changed many session credits by hand",
+        details: [
+          `${who} added or removed programme sessions by hand ${plural(n, "time")}${over}.`,
+          ...(num(e, "threshold") !== null ? [`The check speaks up at ${num(e, "threshold")} or more.`] : []),
+        ],
+        whyItMatters:
+          "A hand adjustment gives or takes away sessions a patient paid for. Each one has its own reason; many together are worth reading through.",
+        likelyCauses: [
+          "Fixing several programmes after a pricing or setup change",
+          "Goodwill sessions given out generously",
+          "A mistake being corrected and re-corrected",
+        ],
+        fixes: [
+          {
+            label: "Read the history",
+            href: adminScreenHref("settings", "history", undefined, "all"),
+            hint: "Settings - History lists each adjustment with the reason that was typed.",
+          },
+        ],
+      };
+    }
+    case "plan_conversion_low": {
+      const accepted = num(e, "accepted") ?? 0;
+      const total = num(e, "total") ?? 0;
+      return {
+        headline: "Few recommendations taken up",
+        details: [
+          `${accepted} of ${plural(total, "programme recommendation")} from ${who} were bought by patients${over}.`,
+        ],
+        whyItMatters:
+          "A recommendation patients rarely take up may be priced, explained or timed in a way that does not land - or patients are not getting the follow-up they need.",
+        likelyCauses: [
+          "Programmes recommended before the patient was ready",
+          "The price or length does not fit these patients",
+          "Patients continuing elsewhere",
+        ],
+        fixes: [
+          {
+            label: "See their recommendations",
+            href: adminScreenHref("sessions", "programmes", undefined, "review"),
+            hint: "Each recommendation, what it proposed, and what the patient did.",
+          },
+          therapistLink(signal.subjectId),
+        ],
+      };
+    }
+    case "post_consultation_dropout": {
+      const once = num(e, "onceOnly") ?? 0;
+      const total = num(e, "totalPatients") ?? 0;
+      const rate = num(e, "maxDropoutRate");
+      return {
+        headline: "Many patients did not come back",
+        details: [
+          `${once} of ${plural(total, "patient")} ${who} saw${over} had one session and never booked another.`,
+          ...(rate !== null ? [`The check speaks up above ${Math.round(rate * 100)}%.`] : []),
+        ],
+        whyItMatters:
+          "Some one-off visits are expected; a high share can mean patients were not given a clear next step, or did not have a good first session.",
+        likelyCauses: [
+          "One-off consultations that needed nothing more",
+          "No follow-up or plan offered after the first session",
+          "A poor first experience",
+        ],
+        fixes: [
+          {
+            label: "Read their ratings",
+            href: adminScreenHref("sessions", "ratings"),
+            hint: "What patients said after their session.",
+          },
+          therapistLink(signal.subjectId),
+        ],
+      };
+    }
+    case "pay_later_aged": {
+      const owed = num(e, "owedPaise");
+      const age = num(e, "oldestAgeDays");
+      const sessions = count(e, "appointmentIds");
+      return {
+        headline: "A pay-later balance has gone unpaid for a while",
+        details: [
+          `${who} owes ${owed !== null ? formatInr(owed) : "money"}${sessions ? ` across ${plural(sessions, "session")}` : ""}; the oldest is ${age !== null ? plural(age, "day") : "some days"} old.`,
+          ...(num(e, "thresholdDays") !== null ? [`The clinic calls a balance worth chasing after ${plural(num(e, "thresholdDays")!, "day")}.`] : []),
+        ],
+        whyItMatters: "The longer a balance waits, the less likely it is to be paid.",
+        likelyCauses: [
+          "The patient forgot, or never got a reminder",
+          "They paid outside the app and it was not recorded",
+          "They are unhappy with something and holding back",
+        ],
+        fixes: [
+          patientLink(signal.subjectId, "Call them, record a payment, or end their pay-later arrangement from the Pay later card."),
+          {
+            label: "See everyone who owes",
+            href: adminScreenHref("money", "owing"),
+            hint: "Money - Patients owe, oldest first.",
+          },
+        ],
+      };
+    }
+    case "pay_later_balance_high": {
+      const owed = num(e, "owedPaise");
+      const ceiling = num(e, "thresholdPaise");
+      return {
+        headline: "A pay-later balance is unusually high",
+        details: [
+          `${who} owes ${owed !== null ? formatInr(owed) : "a large amount"}${ceiling !== null ? `, past the ${formatInr(ceiling)} the clinic set as worth a look` : ""}.`,
+        ],
+        whyItMatters: "Pay later runs on trust; a large balance is a larger loss if it is never paid.",
+        likelyCauses: [
+          "A long course of sessions on terms",
+          "Payments made but not recorded",
+          "The cap on what a patient may owe is set too high",
+        ],
+        fixes: [
+          patientLink(signal.subjectId, "Their sessions and the Pay later card - collect, record a payment, or lower their limit."),
+          {
+            label: "See everyone who owes",
+            href: adminScreenHref("money", "owing"),
+            hint: "Money - Patients owe.",
+          },
+        ],
+      };
+    }
+    case "pay_later_declaration_rejected": {
+      const n = num(e, "rejectedCount") ?? count(e, "paymentIds") ?? 0;
+      const declared = num(e, "totalDeclaredPaise");
+      return {
+        headline: "Said they paid, but the payment wasn't found",
+        details: [
+          `${who} told the app ${plural(n, "time")} that they had paid${declared !== null ? ` (${formatInr(declared)} in all)` : ""}, and each time the clinic could not find the money.`,
+        ],
+        whyItMatters:
+          "Either payments are going somewhere the clinic does not look, or a patient is claiming payments they did not make.",
+        likelyCauses: [
+          "Paid to a different account, or with a reference the clinic could not match",
+          "A bank delay - the money arrived after it was checked",
+          "A mistaken or untrue declaration",
+        ],
+        fixes: [
+          patientLink(signal.subjectId, "Each declared payment, and why it was turned down, on the Pay later card."),
+          {
+            label: "See everyone who owes",
+            href: adminScreenHref("money", "owing"),
+            hint: "Money - Patients owe.",
+          },
+        ],
+      };
+    }
+    default:
+      void ruleDescription;
+      return null;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -399,8 +644,26 @@ const EVIDENCE_LABELS: Record<string, string> = {
   collectedPaise: "Collected",
   differencePaise: "Difference",
   windowDays: "Over the last (days)",
-  threshold: "Threshold",
+  threshold: "Speaks up at",
   flagIds: "Flagged messages",
+  revealIds: "Numbers revealed",
+  distinctPatients: "Different patients",
+  ledgerEntryIds: "Hand adjustments",
+  carePlanIds: "Recommendations",
+  accepted: "Taken up",
+  total: "Recommended",
+  onceOnly: "Seen once only",
+  totalPatients: "Patients seen",
+  maxDropoutRate: "Speaks up above",
+  owedPaise: "Owed",
+  oldestAgeDays: "Oldest (days)",
+  thresholdDays: "Worth chasing after (days)",
+  thresholdPaise: "Worth a look above",
+  rejectedCount: "Turned down",
+  thresholdRejections: "Speaks up at",
+  totalDeclaredPaise: "Declared in all",
+  paymentIds: "Declared payments",
+  appointmentIds: "Sessions",
 };
 
 function labelFor(key: string): string {
@@ -433,7 +696,11 @@ export function evidenceLines(
     if (Array.isArray(value)) {
       text = value.length === 1 ? "1 record" : `${value.length} records`;
     } else if (typeof value === "number") {
-      text = /Paise$/.test(key) ? formatInr(value) : value.toLocaleString("en-IN");
+      text = /Paise$/.test(key)
+        ? formatInr(value)
+        : /Rate$/.test(key) && value <= 1
+          ? `${Math.round(value * 100)}%`
+          : value.toLocaleString("en-IN");
     } else if (typeof value === "boolean") {
       text = value ? "Yes" : "No";
     } else if (typeof value === "string") {

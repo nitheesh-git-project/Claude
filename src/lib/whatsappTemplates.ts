@@ -37,6 +37,23 @@ export type WhatsAppTemplate = {
   sample: readonly string[];
 };
 
+/** What each template is, in the words of the Settings screen's log. The
+ *  names above are Meta's identifiers and mean nothing to an admin. */
+export const WHATSAPP_TEMPLATE_LABELS: Record<WhatsAppTemplateName, string> = {
+  mr_booking_confirmed_v1: "Booking confirmed",
+  mr_booking_received_v1: "Booking received",
+  mr_booking_cancelled_v1: "Booking cancelled",
+  mr_booking_moved_v1: "Booking moved",
+  mr_reminder_tomorrow_v1: "Reminder - tomorrow",
+  mr_reminder_soon_v1: "Reminder - starting soon",
+  mr_reminder_join_v1: "Reminder - join now",
+};
+
+/** A template's label, or the raw name for one this build does not know. */
+export function whatsAppTemplateLabel(name: string): string {
+  return WHATSAPP_TEMPLATE_LABELS[name as WhatsAppTemplateName] ?? name;
+}
+
 export const WHATSAPP_TEMPLATES: Record<WhatsAppTemplateName, WhatsAppTemplate> = {
   mr_booking_confirmed_v1: {
     name: "mr_booking_confirmed_v1",
