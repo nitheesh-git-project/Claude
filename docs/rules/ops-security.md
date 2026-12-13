@@ -887,6 +887,21 @@ client is the only writer and the log is append-only from any session.
   `onRequestError` in `src/instrumentation.ts`. Source maps upload only when
   `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT` are all set at build
   time. Tests: `sentryScrub.test.ts`, `sentryOptions.test.ts`.
+- **A failure nobody is watching still reaches the owner.** Two failures
+  never throw out of their route, so Sentry's automatic capture misses them:
+  a Razorpay webhook the app could not apply (it answers 500 and Razorpay
+  retries, then gives up quietly) and a maintenance sweep step that failed
+  (pg_cron records the HTTP call as sent, whatever the route answered). Both
+  report through `src/lib/opsAlert.ts`: `reportOpsFailure(area, step)` sends
+  a fixed area and step name and nothing else, never an id, amount, email or
+  database error text, grouped by fingerprint so a webhook failing on every
+  retry is one issue with a count. Every sweep also checks in with Sentry
+  Crons (`maintenance-sweep`, every 30 minutes, 15 minutes' grace), so a
+  timer that stopped is an email, not a silence. `/api/health` is what an
+  uptime monitor pings: 200 `{status: "ok"}` when the app can read its
+  database, 503 `{status: "degraded"}` when it cannot, uncached and with
+  nothing else in it. The alert rules and the uptime monitor themselves live
+  in Sentry, set by a person. Tests: `opsAlert.test.ts`, SEC-006.
 
 - **Signing in returns to the dashboard page that was asked for, and only
   into the door's own dashboard.** A signed-out request for a page under

@@ -578,7 +578,10 @@ Supabase projects.
 and failed server requests are reported to Sentry, errors only (no screen
 recording, no performance tracing). Names, emails, phone numbers, form
 contents and URL tokens are removed before anything is sent, and browser
-reports go through `/api/monitoring` on this site. Blank turns it off.
+reports go through `/api/monitoring` on this site. Blank turns it off. A Razorpay
+webhook the site could not apply, a maintenance step that failed, and a
+maintenance timer that stopped running are reported too, by name only.
+`/api/health` answers an uptime monitor with up or down.
 
 **Back to where you were:** a signed-out link to a dashboard page (an
 appointment, a payment) goes to that role's sign-in with the page in
