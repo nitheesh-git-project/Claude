@@ -867,6 +867,26 @@ client is the only writer and the log is append-only from any session.
   set) and `/contact`, with an `Expires` 180 days from serving, so it can
   never lapse into an expired file nobody remembered. Tests:
   `cspReport.test.ts`, `securityTxt.test.ts`, `e2e/security-headers.spec.ts`.
+- **Error monitoring sends errors, never health data.** Sentry
+  (`@sentry/nextjs`) is on only while `NEXT_PUBLIC_SENTRY_DSN` is set, and
+  captures errors only: `tracesSampleRate` is 0 and there is no session
+  replay, because a replay of these screens is a recording of a patient's
+  health record. Every event and breadcrumb passes `src/lib/sentryScrub.ts`
+  before it leaves (`beforeSend`, `beforeBreadcrumb` in
+  `src/lib/sentryOptions.ts`): the user, `extra` and request body, cookies
+  and headers are deleted; URLs lose their query and fragment (a reset or
+  referral token lives there); emails and runs of seven or more digits in a
+  message become `[email]` and `[number]`; console and form-input
+  breadcrumbs are dropped. `sendDefaultPii` stays false. A new field that
+  could carry a name, a note or a Pain Map entry is scrubbed in that module,
+  not trusted to stay out of an error message. Browser events go through
+  `/api/monitoring` on this site (the SDK's tunnel), so the CSP needs no
+  Sentry host and ad blockers do not drop them; the tunnel forwards only to
+  the DSN's own project and answers 403 for any other. `RouteError` and
+  `global-error.tsx` report what they catch; the server reports through
+  `onRequestError` in `src/instrumentation.ts`. Source maps upload only when
+  `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT` are all set at build
+  time. Tests: `sentryScrub.test.ts`, `sentryOptions.test.ts`.
 
 - **Signing in returns to the dashboard page that was asked for, and only
   into the door's own dashboard.** A signed-out request for a page under

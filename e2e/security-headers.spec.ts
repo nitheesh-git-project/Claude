@@ -8,6 +8,8 @@
 //   SEC-003  /.well-known/security.txt names a contact and a future expiry
 //   SEC-004  the image optimizer fetches only from this site's own Supabase
 //            projects
+//   SEC-005  /api/monitoring never forwards a report for someone else's Sentry
+//            project: 403 with monitoring on, 404 with it off, never a 500
 //
 // Read-only: the report endpoint stores nothing.
 import { test, expect } from "@playwright/test";
@@ -60,4 +62,15 @@ test("SEC-004: the image optimizer will not fetch from another Supabase project"
   const foreign = encodeURIComponent("https://abcdefghijklmnopqrst.supabase.co/storage/v1/object/public/x/y.png");
   const res = await fetch(`${BASE}/_next/image?url=${foreign}&w=64&q=75`);
   expect(res.status).toBe(400);
+});
+
+test("SEC-005: the monitoring tunnel refuses another Sentry project, and never 500s", async () => {
+  const envelope = `${JSON.stringify({ dsn: "https://abc@o9.ingest.sentry.io/9" })}\n${JSON.stringify({ type: "event" })}\n{}\n`;
+  const res = await fetch(`${BASE}/api/monitoring`, {
+    method: "POST",
+    headers: { "content-type": "application/x-sentry-envelope" },
+    body: envelope,
+  });
+  // 403 when NEXT_PUBLIC_SENTRY_DSN is set (a foreign DSN), 404 when it is not.
+  expect([403, 404]).toContain(res.status);
 });

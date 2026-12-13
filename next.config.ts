@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { withSentryConfig } from "@sentry/nextjs/config";
 
 // Sent on every response. None of these existed, which for an app holding
 // clinical records and running a payment flow meant the admin dashboard and
@@ -77,6 +78,11 @@ const SUPABASE_IMAGE_HOSTS = (() => {
 })();
 
 const nextConfig: NextConfig = {
+  // Which deployment a Sentry report came from, readable in the browser:
+  // Vercel's VERCEL_ENV is server-only, so it is inlined here at build time.
+  env: {
+    NEXT_PUBLIC_SENTRY_ENVIRONMENT: process.env.VERCEL_ENV ?? "development",
+  },
   // `motion` is a barrel: importing one component from it pulls the whole
   // module graph into the client bundle before tree-shaking gets a chance.
   // This rewrites those imports to the specific files, which is the
@@ -107,4 +113,21 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// Error reporting (src/lib/sentryOptions.ts). Source maps are uploaded only
+// when SENTRY_AUTH_TOKEN, SENTRY_ORG and SENTRY_PROJECT are all set, which
+// gives readable stack traces; without them the build is unchanged and
+// reports carry minified ones. Never fails a build over Sentry.
+const uploadSourceMaps = Boolean(process.env.SENTRY_AUTH_TOKEN && process.env.SENTRY_ORG && process.env.SENTRY_PROJECT);
+
+export default withSentryConfig(nextConfig, {
+  org: process.env.SENTRY_ORG,
+  project: process.env.SENTRY_PROJECT,
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  silent: true,
+  telemetry: false,
+  sourcemaps: { disable: !uploadSourceMaps },
+  // Our own tunnel is /api/monitoring. Left unset, a Vercel build writes a
+  // second one at /sentry-tunnel plus a rewrite of every path that carries a
+  // Sentry content type -- a route nobody reviewed. False turns that off.
+  tunnelRoute: false,
+});

@@ -6245,7 +6245,7 @@
     {
       "id": "integrity.security-headers",
       "runner": "integrity",
-      "title": "Every page sends the security headers with a report-only CSP pointed at /api/csp-report, the report endpoint refuses junk, security.txt names a contact, and the image optimizer is pinned to this site's Supabase projects",
+      "title": "Every page sends the security headers with a report-only CSP pointed at /api/csp-report, the report endpoint refuses junk, security.txt names a contact, the image optimizer is pinned to this site's Supabase projects, and the Sentry tunnel forwards no other project's reports",
       "required": true,
       "status": "covered",
       "coverage": [
@@ -6255,7 +6255,8 @@
             "SEC-001",
             "SEC-002",
             "SEC-003",
-            "SEC-004"
+            "SEC-004",
+            "SEC-005"
           ],
           "level": "api"
         }
