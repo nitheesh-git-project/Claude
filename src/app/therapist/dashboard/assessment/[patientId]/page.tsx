@@ -29,7 +29,7 @@ import SessionCockpit from "@/components/therapist/assessment/SessionCockpit";
 import StartPanel from "@/components/therapist/assessment/StartPanel";
 
 export const metadata: Metadata = {
-  title: "Guided check | MoveRestore",
+  title: "Guided check",
 };
 
 // The session cockpit (Health Profile redesign, phase 7b): the therapist's

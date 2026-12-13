@@ -15,7 +15,7 @@ import YourDataSection from "@/components/profile/YourDataSection";
 import { isDebugNavVisible } from "@/lib/debugNavVisible";
 
 export const metadata: Metadata = {
-  title: "Edit Profile | MoveRestore",
+  title: "Edit Profile",
 };
 
 export default async function HospitalProfilePage() {

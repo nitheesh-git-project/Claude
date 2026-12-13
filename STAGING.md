@@ -99,6 +99,18 @@ sends nothing until the steps in `docs/whatsapp/TEMPLATES.md` are done. Phone
 sign-in's switch is in `scripts/phone-login-2026-11.sql`; it starts off and
 needs an SMS provider on the Supabase project first (`docs/auth/PHONE-SIGN-IN.md`).
 
+## Only production is in search engines
+
+Staging is full of test patients and fake bookings, so it must never be
+indexed. `src/lib/seo.ts` decides from one signal, `VERCEL_ENV`: only
+`production` is indexable, and anything else -- staging (a Vercel Preview
+deployment), a PR preview, a local or CI build -- is hidden three ways:
+`/robots.txt` refuses every crawler (`Disallow: /`) and names no sitemap,
+`/sitemap.xml` is empty, and every page carries
+`<meta name="robots" content="noindex, nofollow">`. A missing variable
+therefore hides the site rather than exposing it. Nothing to set by hand;
+`e2e/search-and-previews.spec.ts` proves the hidden half on every run.
+
 ## Supabase's own sign-in emails are set per project, by hand
 
 Password-reset emails are sent by Supabase Auth, not by the app, so their
@@ -107,10 +119,10 @@ merge. Both projects need the same four things:
 
 | | Staging | Production |
 | --- | --- | --- |
-| Custom SMTP (Authentication -> Emails -> SMTP) | `smtp.resend.com`, port 465, user `resend`, sender `hello@moverestorephysio.com`, name "MoveRestore Staging" (set 2026-12-12) | same, sender name "MoveRestore Physiotherapy", the production Resend key |
-| Site URL | `https://staging.moverestorephysio.com` | `https://moverestorephysio.com` |
-| Redirect URLs | `https://staging.moverestorephysio.com/**` | `https://moverestorephysio.com/**` (add `www.` if it is served) |
-| "Reset password" template | `supabase/templates/recovery.html` (set 2026-12-13) | `supabase/templates/recovery.html` |
+| Custom SMTP (Authentication -> Emails -> SMTP) | `smtp.resend.com`, port 465, user `resend`, sender `hello@moverestorephysio.com`, name "MoveRestore Staging" (set 2026-12-12) | same, sender name "MoveRestore Physiotherapy", the production Resend key (set 2026-12-13) |
+| Site URL | `https://staging.moverestorephysio.com` | `https://moverestorephysio.com` (set 2026-12-13) |
+| Redirect URLs | `https://staging.moverestorephysio.com/**` | `https://moverestorephysio.com/**` (set 2026-12-13; add `www.` if it is served) |
+| "Reset password" template | `supabase/templates/recovery.html` (set 2026-12-13) | `supabase/templates/recovery.html` (set 2026-12-13, verified with a real reset) |
 
 **The template is the part that breaks silently.** Supabase's default link
 (`{{ .ConfirmationURL }}`) is a PKCE link: it only works in the browser that

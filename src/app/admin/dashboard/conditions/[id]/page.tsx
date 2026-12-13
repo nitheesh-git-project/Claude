@@ -5,7 +5,7 @@ import AdminDetailDashboard from "@/components/admin/AdminDetailDashboard";
 import { getAdminContext } from "@/lib/supabase/requireAdmin";
 
 export const metadata: Metadata = {
-  title: "Health Profile | MoveRestore",
+  title: "Health Profile",
 };
 
 // The real page behind the dashboard's overlay. Interception only covers

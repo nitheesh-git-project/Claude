@@ -8,7 +8,7 @@ import TherapistEarningsTab from "@/components/TherapistEarningsTab";
 import SurfaceCard, { EmptyState } from "@/components/dashboard/SurfaceCard";
 
 export const metadata: Metadata = {
-  title: "Earnings | MoveRestore",
+  title: "Earnings",
 };
 
 export default async function Page() {

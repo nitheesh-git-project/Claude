@@ -10,7 +10,7 @@ import { approvalWaitPhrase, approvalWaitWorkingDays } from "@/lib/clinicPromise
 import { formatClinicDate, formatClinicDateTime } from "@/lib/formatDateTime";
 
 export const metadata: Metadata = {
-  title: "Approval Pending | MoveRestore",
+  title: "Approval Pending",
 };
 
 // Both self-serve roles land here now - a therapist waiting on their

@@ -9,7 +9,7 @@ import Link from "next/link";
 import { pickHomeProgramme } from "@/lib/patientHomeCards";
 
 export const metadata: Metadata = {
-  title: "My programme | MoveRestore",
+  title: "My programme",
 };
 
 export default async function Page() {
