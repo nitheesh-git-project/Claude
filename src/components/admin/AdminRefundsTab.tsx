@@ -11,6 +11,8 @@ import { formatClinicDateTime } from "@/lib/formatDateTime";
 import { formatInr } from "@/lib/formatMoney";
 import { adminScreenHref } from "@/lib/adminNav";
 import { REFUND_STATUS_LABEL, type RefundStatus } from "@/lib/razorpayRefundSync";
+import { refundNextSteps } from "@/lib/refundAttention";
+import ProgressLink from "@/components/system/ProgressLink";
 
 /**
  * Money -> Refunds: every refund Razorpay has reported -- started here or on
@@ -182,6 +184,30 @@ export default function AdminRefundsTab({ rows, canManage }: { rows: RefundListR
                   {r.reviewedAt && <p className="text-xs">Dealt with {formatClinicDateTime(r.reviewedAt)}</p>}
                 </div>
               </div>
+              {needsPerson(r) &&
+                (() => {
+                  const next = refundNextSteps(r);
+                  if (!next) return null;
+                  return (
+                    <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50/60 px-3.5 py-3 text-sm text-slate-800">
+                      <p className="font-semibold text-slate-900">What to do</p>
+                      <ol className="mt-1 list-decimal space-y-0.5 pl-5">
+                        {next.steps.map((step) => (
+                          <li key={step}>{step}</li>
+                        ))}
+                      </ol>
+                      {next.link && (
+                        <ProgressLink
+                          href={next.link.href}
+                          className="mt-2 inline-flex items-center gap-1.5 font-semibold text-teal-700 hover:underline"
+                        >
+                          {next.link.label}
+                          <i aria-hidden className="fa-solid fa-arrow-right text-[10px]" />
+                        </ProgressLink>
+                      )}
+                    </div>
+                  );
+                })()}
               {needsPerson(r) && canManage && (
                 <div className="mt-3 flex justify-end">
                   <button

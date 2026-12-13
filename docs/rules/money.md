@@ -186,7 +186,10 @@ The revenue split and its two invariants, payouts, settlements, Business Health,
   net count every paid session, while a session whose split is unknowable
   (no therapist share set, or a partner with no share configured) is
   excluded from the split alone and surfaced as a named count. Never guess
-  a percentage to make the numbers tie.
+  a percentage to make the numbers tie. Under the count, `unsplitGroups()`
+  (`src/lib/adminMetrics.ts`, each `MoneyLine` carries its
+  `excludedReason`) names whose percentage is missing, biggest first, with a
+  link to that therapist or patient, so the fix is one click away.
 - **The seven standard finance figures are a screen, and three of them stand
   on numbers this app cannot know.** Money -> For your accountant -> Business health reports return
   on investment, return on ad spend, working capital, both profit margins,

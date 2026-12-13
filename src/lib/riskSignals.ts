@@ -38,20 +38,36 @@ export type RiskSeverity = "low" | "medium" | "high";
  * `dismissed` and `actioned` release it -- if the behaviour continues, the
  * next sweep raises a fresh signal, which is the correct outcome: a
  * repeated finding after a dismissal is new information.
+ *
+ * `resolved` is the one status no person sets: the sweep writes it when the
+ * condition a signal described no longer holds for its subject (the session
+ * now has a payment, was reopened, was cancelled). It releases the slot like
+ * the other two closed statuses, so the problem coming back is raised fresh.
+ * See riskCases.ts.
  */
-export type RiskStatus = "open" | "reviewing" | "dismissed" | "actioned";
+export type RiskStatus = "open" | "reviewing" | "dismissed" | "actioned" | "resolved";
+
+/** The statuses that still want a person. Everything else is closed. */
+export const RISK_OPEN_STATUSES: readonly RiskStatus[] = ["open", "reviewing"];
+export const RISK_CLOSED_STATUSES: readonly RiskStatus[] = ["dismissed", "actioned", "resolved"];
 
 export const RISK_STATUS_LABELS: Record<RiskStatus, string> = {
-  open: "Needs a look",
-  reviewing: "Being reviewed",
-  dismissed: "Nothing in it",
-  actioned: "Acted on",
+  open: "Open",
+  reviewing: "Being looked at",
+  dismissed: "Closed - explained",
+  actioned: "Closed - fixed",
+  resolved: "Resolved",
 };
 
+/**
+ * How serious, as a word. Kept visibly different from the status words
+ * above: the card used to show "Worth a look" beside "Needs a look", one a
+ * severity and one a status, and an admin could not tell which was which.
+ */
 export const RISK_SEVERITY_LABELS: Record<RiskSeverity, string> = {
   low: "Low",
-  medium: "Worth a look",
-  high: "Look now",
+  medium: "Check soon",
+  high: "Urgent",
 };
 
 export type RiskRule = {
