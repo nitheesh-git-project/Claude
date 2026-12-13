@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "@/lib/useRouter";
 import { useToast } from "@/lib/toast";
 import { formatClinicDateTime } from "@/lib/formatDateTime";
+import { whatsAppTemplateLabel } from "@/lib/whatsappTemplates";
 import { WHATSAPP_SKIP_TEXT, type WhatsAppControls, type WhatsAppKind, type WhatsAppSkipReason } from "@/lib/whatsappRules";
 
 export type WhatsAppLogRow = {
@@ -239,10 +240,17 @@ export default function WhatsAppControlsEditor({
                     {r.recipient}
                     {r.redirected && <span className="block text-xs text-slate-600">test number</span>}
                   </td>
-                  <td className="px-3 py-2 font-mono text-xs text-slate-900">{r.template}</td>
+                  <td className="px-3 py-2 text-slate-900">{whatsAppTemplateLabel(r.template)}</td>
                   <td className="px-3 py-2">
                     <span className="text-xs font-semibold text-slate-800">{r.status === "sent" ? "Sent" : r.status === "failed" ? "Failed" : "Not sent"}</span>
                     {r.reason && <span className="block text-xs text-slate-600">{WHATSAPP_SKIP_TEXT[r.reason as WhatsAppSkipReason] ?? r.reason}</span>}
+                    {r.status === "failed" && (
+                      <span className="block text-xs text-slate-600">
+                        WhatsApp didn&apos;t accept it - the number may not be on WhatsApp, or the
+                        message template isn&apos;t approved yet. Reach them another way; the
+                        booking itself is unaffected.
+                      </span>
+                    )}
                   </td>
                 </tr>
               ))}

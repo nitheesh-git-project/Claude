@@ -1,5 +1,7 @@
 "use client";
 
+import ProgressLink from "@/components/system/ProgressLink";
+import { adminScreenHref } from "@/lib/adminNav";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import CopyText from "@/components/system/CopyText";
@@ -114,7 +116,16 @@ function RefundedCell({ refunds }: { refunds: PaymentRefunds | null }) {
       {refunds.inProgressPaise > 0 && (
         <span className="text-[11px] text-slate-500">{formatInr(refunds.inProgressPaise)} on its way</span>
       )}
-      {refunds.failed && <span className="text-[11px] font-semibold text-red-700">Refund failed</span>}
+      {refunds.failed && (
+        // The bank turned it down and the patient has not been paid back.
+        // Money -> Refunds holds the row with the steps for it.
+        <ProgressLink
+          href={adminScreenHref("money", "transactions", undefined, "refunds")}
+          className="text-[11px] font-semibold text-red-700 underline decoration-red-300 underline-offset-2 hover:text-red-800"
+        >
+          Refund failed - what to do
+        </ProgressLink>
+      )}
     </span>
   );
 }

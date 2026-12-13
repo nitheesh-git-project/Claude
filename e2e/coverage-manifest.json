@@ -217,6 +217,21 @@
       "integration": "local",
       "destructive": false
     },
+    "admin-refund-steps.spec.ts": {
+      "runner": "admin",
+      "levels": [
+        "browser",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/payments.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
     "admin-session-drawer-money.spec.ts": {
       "runner": "money",
       "levels": [
@@ -1297,6 +1312,22 @@
       ],
       "projects": [
         "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "risk-cases.spec.ts": {
+      "runner": "admin",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/ops-security.md"
       ],
       "integration": "local",
       "destructive": false
@@ -4054,6 +4085,47 @@
       ],
       "rules": [
         "docs/rules/ops-security.md"
+      ]
+    },
+    {
+      "id": "admin.risk-cases",
+      "runner": "admin",
+      "title": "A Risk case explains itself (session and pattern rules), links to the screens that fix it, closes itself once the session is put right, and a hand close records its reason",
+      "required": true,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "risk-cases.spec.ts",
+          "tests": [
+            "RSK-004",
+            "RSK-005",
+            "RSK-006",
+            "RSK-007"
+          ],
+          "level": "browser"
+        }
+      ],
+      "rules": [
+        "docs/rules/ops-security.md"
+      ]
+    },
+    {
+      "id": "admin.refund-steps",
+      "runner": "admin",
+      "title": "A refund that needs a look lists what to do and links to the screen that owns it",
+      "required": true,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "admin-refund-steps.spec.ts",
+          "tests": [
+            "REF-STEPS-001"
+          ],
+          "level": "browser"
+        }
+      ],
+      "rules": [
+        "docs/rules/payments.md"
       ]
     },
     {

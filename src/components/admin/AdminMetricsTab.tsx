@@ -1,5 +1,6 @@
 "use client";
 
+import ProgressLink from "@/components/system/ProgressLink";
 import MoneySplitBar from "@/components/admin/MoneySplitBar";
 import { useMemo, useState } from "react";
 import PaidAheadNote from "@/components/admin/PaidAheadNote";
@@ -16,6 +17,7 @@ import {
   comparePeriod,
   explainMoneyLines,
   moneyByBucketFor,
+  unsplitGroups,
   previousRange,
   type MoneyLine,
   packageRevenueInRange,
@@ -111,6 +113,69 @@ function daysAgo(n: number, fromMs: number) {
 // only ever reached from the onClick below, never during render.
 function nowTimestamp() {
   return Date.now();
+}
+
+/**
+ * Whose percentage is missing, biggest first, each linked to the page where
+ * it is set -- the warning used to say "set those percentages in People"
+ * without saying whose.
+ */
+function UnsplitList({
+  lines,
+  therapistName,
+  patientName,
+}: {
+  lines: MoneyLine[];
+  therapistName: (id: string) => string;
+  patientName: (id: string) => string;
+}) {
+  const groups = unsplitGroups(lines);
+  if (groups.length === 0) return null;
+  const shown = groups.slice(0, 8);
+  return (
+    <span className="mt-2 block">
+      <span className="block space-y-1">
+        {shown.map((g) => {
+          const amount = `${g.sessions} session${g.sessions === 1 ? "" : "s"}, ${formatInr(g.paidPaise)}`;
+          if (g.reason === "therapist_share" && g.personId) {
+            return (
+              <span key={`t-${g.personId}`} className="block">
+                <ProgressLink
+                  href={`/admin/dashboard/therapists/${g.personId}`}
+                  className="font-semibold text-amber-900 underline underline-offset-2"
+                >
+                  {therapistName(g.personId)}
+                </ProgressLink>{" "}
+                has no revenue share set ({amount}).
+              </span>
+            );
+          }
+          if (g.reason === "partner_share" && g.personId) {
+            return (
+              <span key={`p-${g.personId}`} className="block">
+                <ProgressLink
+                  href={`/admin/dashboard/patients/${g.personId}`}
+                  className="font-semibold text-amber-900 underline underline-offset-2"
+                >
+                  {patientName(g.personId)}
+                </ProgressLink>{" "}
+                was referred by a hospital whose share isn&apos;t set - the patient&apos;s page names
+                the hospital ({amount}).
+              </span>
+            );
+          }
+          return (
+            <span key="none" className="block">
+              No therapist is assigned ({amount}) - assign one from Sessions and the split follows.
+            </span>
+          );
+        })}
+      </span>
+      {groups.length > shown.length && (
+        <span className="mt-1 block">And {groups.length - shown.length} more.</span>
+      )}
+    </span>
+  );
 }
 
 export default function AdminMetricsTab({
@@ -837,10 +902,15 @@ export default function AdminMetricsTab({
           <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
             <strong>{money.excludedCount}</strong> paid session
             {money.excludedCount === 1 ? "" : "s"} worth{" "}
-            <strong>{formatInr(money.excludedRevenuePaise)}</strong> are counted in net revenue but
-            left out of the three shares - the therapist has no revenue share set, or the patient
-            came from a partner whose share is not configured. Set those percentages in People and
-            the figures complete themselves.
+            <strong>{formatInr(money.excludedRevenuePaise)}</strong>{" "}
+            {money.excludedCount === 1 ? "is" : "are"} counted in net revenue but
+            left out of the three shares, because nobody has said how to split them. Set the
+            percentage on each person below and the figures complete themselves.
+            <UnsplitList
+              lines={moneyLines}
+              therapistName={(id) => therapists.find((t) => t.id === id)?.full_name ?? "A therapist"}
+              patientName={(id) => patients.find((p) => p.id === id)?.full_name ?? "A patient"}
+            />
           </p>
         )}
 

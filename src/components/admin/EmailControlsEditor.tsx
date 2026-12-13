@@ -280,6 +280,13 @@ export default function EmailControlsEditor({
                       {r.status === "sent" ? "Sent" : r.status === "failed" ? "Failed" : "Not sent"}
                     </span>
                     {reasonText(r.reason) && <span className="block text-xs text-slate-600">{reasonText(r.reason)}</span>}
+                    {r.status === "failed" && (
+                      <span className="block text-xs text-slate-600">
+                        The email service didn&apos;t accept it. Use &quot;Send me a test email&quot;
+                        above to check the connection, and reach this person another way
+                        meanwhile.
+                      </span>
+                    )}
                   </td>
                 </tr>
               ))}

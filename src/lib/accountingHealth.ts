@@ -21,6 +21,8 @@ type AdminClient = ReturnType<typeof createAdminClient>;
 export type BalanceMismatch = {
   entitlementId: string;
   patientId: string;
+  /** For the row's heading; null when the name could not be read. */
+  patientName: string | null;
   problem: string;
   cachedAvailable: number;
   ledgerAvailable: number;
@@ -94,9 +96,18 @@ async function readBalanceMismatches(admin: AdminClient): Promise<BalanceMismatc
   try {
     const { data, error } = await admin.rpc("verify_entitlement_balances");
     if (error) return null;
-    return ((data ?? []) as Record<string, unknown>[]).slice(0, ROW_LIMIT).map((r) => ({
+    const rows = ((data ?? []) as Record<string, unknown>[]).slice(0, ROW_LIMIT);
+    // Names are for reading only; a failed read leaves the id on the row.
+    const ids = [...new Set(rows.map((r) => String(r.patient_id)))];
+    const names = new Map<string, string>();
+    if (ids.length > 0) {
+      const { data: people } = await admin.from("profiles").select("id, full_name").in("id", ids);
+      for (const p of people ?? []) if (p.full_name) names.set(p.id as string, p.full_name as string);
+    }
+    return rows.map((r) => ({
       entitlementId: String(r.entitlement_id),
       patientId: String(r.patient_id),
+      patientName: names.get(String(r.patient_id)) ?? null,
       problem: String(r.problem),
       cachedAvailable: Number(r.cached_available ?? 0),
       ledgerAvailable: Number(r.ledger_available ?? 0),
