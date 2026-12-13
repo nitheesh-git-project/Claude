@@ -15,7 +15,8 @@ const TARGET = "/patient/dashboard/sessions?view=past";
 async function signInAsPatient(page: Page) {
   await page.getByLabel("Email Address").fill(QA_EMAILS.patientA);
   await page.getByLabel("Password", { exact: true }).fill(TEST_PASSWORD);
-  await page.getByRole("button", { name: /^sign in$/i }).click();
+  // The form's own submit -- the tab above it is also a "Sign In" button.
+  await page.locator("form").getByRole("button", { name: /^sign in$/i }).click();
 }
 
 test("RET-001: a signed-out request for a dashboard page carries it to sign-in", async () => {
