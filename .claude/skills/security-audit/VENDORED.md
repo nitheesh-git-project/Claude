@@ -10,6 +10,10 @@ during an audit mixes two versions.
 
 ## Use in this repository
 
+The full audit has a runbook with the owner's decisions:
+`docs/audit/SECURITY-AUDIT-RUNBOOK.md`. The threat model every mode reads is
+`THREAT-MODEL.md` at the repository root.
+
 Ask Claude Code, at the repository root:
 
 - `security review of this branch against staging` (diff review, one agent)
