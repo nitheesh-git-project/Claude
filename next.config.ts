@@ -36,7 +36,11 @@ const SECURITY_HEADERS = [
       // served from this site (public/vendor/mediapipe, copy-pose-wasm.mjs).
       "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://checkout.razorpay.com https://www.googletagmanager.com",
       "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data: blob: https://*.supabase.co https://*.razorpay.com https://*.google-analytics.com https://*.googletagmanager.com",
+      // Any https host: catalog covers and testimonial photos are URLs an
+      // admin pastes from wherever the picture lives, rendered as a plain
+      // <img> (CatalogImage.tsx), so no fixed list of hosts can be right.
+      // An image cannot run code; script-src is where the policy holds.
+      "img-src 'self' data: blob: https:",
       "font-src 'self' data:",
       "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.razorpay.com https://lumberjack.razorpay.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://storage.googleapis.com",
       "frame-src https://*.razorpay.com https://api.razorpay.com",
@@ -44,9 +48,33 @@ const SECURITY_HEADERS = [
       "base-uri 'self'",
       "form-action 'self'",
       "object-src 'none'",
+      // Where violations go: /api/csp-report logs each new one, and those
+      // logs are what decide when this policy can be enforced.
+      "report-uri /api/csp-report",
+      "report-to csp",
     ].join("; "),
   },
+  // The Reporting API's name for that endpoint (the `report-to csp` above).
+  { key: "Reporting-Endpoints", value: 'csp="/api/csp-report"' },
 ];
+
+/**
+ * The Supabase projects whose public Storage buckets the image optimizer
+ * may fetch from: this deployment's own (NEXT_PUBLIC_SUPABASE_URL, read at
+ * build time) and the two real ones, staging and production. It used to be
+ * `*.supabase.co`, which let anyone use this site to resize images held in
+ * any Supabase project in the world.
+ */
+const SUPABASE_IMAGE_HOSTS = (() => {
+  const hosts = new Set(["hqhhnkjkrpyhudmgmawm.supabase.co", "cfyduzcvrnpmwfnoawuv.supabase.co"]);
+  try {
+    const own = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "");
+    if (own.protocol === "https:" && own.hostname.endsWith(".supabase.co")) hosts.add(own.hostname);
+  } catch {
+    // Unset or not a URL: the two real projects only.
+  }
+  return [...hosts];
+})();
 
 const nextConfig: NextConfig = {
   // `motion` is a barrel: importing one component from it pulls the whole
@@ -66,18 +94,13 @@ const nextConfig: NextConfig = {
     // cannot take the other two -- this adds a better option rather than
     // removing the working one.
     formats: ["image/avif", "image/webp"],
-    // Avatars and catalog covers live in Supabase Storage's public buckets.
-    // Wildcarded rather than pinned to one project ref so this keeps working
-    // across dev/staging/prod Supabase projects without editing config per
-    // env -- the cost is that any Supabase project can be proxied through
-    // this optimizer, which is worth pinning once the project refs settle.
-    remotePatterns: [
-      {
-        protocol: "https",
-        hostname: "*.supabase.co",
-        pathname: "/storage/v1/object/public/**",
-      },
-    ],
+    // Avatars live in Supabase Storage's public buckets -- see
+    // SUPABASE_IMAGE_HOSTS for which projects.
+    remotePatterns: SUPABASE_IMAGE_HOSTS.map((hostname) => ({
+      protocol: "https" as const,
+      hostname,
+      pathname: "/storage/v1/object/public/**",
+    })),
   },
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];

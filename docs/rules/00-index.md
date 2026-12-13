@@ -395,7 +395,7 @@ rg -i "<the thing you are seeing>" docs/rules/
 
 ## Roles, security and operations
 
-`docs/rules/ops-security.md` -- 35 rules
+`docs/rules/ops-security.md` -- 38 rules
 
 - Two ways to a new password, and each asks for exactly what proves who you are
 - Phone sign-in is for patients, therapists and hospitals; an admin is never sent a code and a code-started session never opens the back office
@@ -407,6 +407,9 @@ rg -i "<the thing you are seeing>" docs/rules/
 - The platform keeps its own conversations, and leaves evidence when it doesn't
 - Only a patient account can book; one account carries one role
 - An admin can sign in as somebody, and that is a session swap rather than a preview
+- The CSP stays report-only until real reports say enforcing it breaks nothing
+- The image optimizer fetches only from this site's Supabase projects
+- `/.well-known/security.txt` is generated, never a static file
 - Signing in returns to the dashboard page that was asked for, and only into the door's own dashboard
 - Don't name the back office to anyone outside it
 - It follows the debug bar, by the owner's choice

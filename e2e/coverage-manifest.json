@@ -2389,6 +2389,17 @@
       ],
       "integration": "local",
       "destructive": false
+    },
+    "security-headers.spec.ts": {
+      "runner": "integrity",
+      "levels": [
+        "api"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
     }
   },
   "flows": [
@@ -6227,6 +6238,29 @@
         }
       ],
       "limitation": "Exercised through the patient door; the other three doors share safeReturnPath, whose refusals are proven by src/lib/returnTo.test.ts.",
+      "rules": [
+        "docs/rules/ops-security.md"
+      ]
+    },
+    {
+      "id": "integrity.security-headers",
+      "runner": "integrity",
+      "title": "Every page sends the security headers with a report-only CSP pointed at /api/csp-report, the report endpoint refuses junk, security.txt names a contact, and the image optimizer is pinned to this site's Supabase projects",
+      "required": true,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "security-headers.spec.ts",
+          "tests": [
+            "SEC-001",
+            "SEC-002",
+            "SEC-003",
+            "SEC-004"
+          ],
+          "level": "api"
+        }
+      ],
+      "limitation": "Whether the policy would block anything real is read from the csp-violation lines in the deployment's logs, not from this spec.",
       "rules": [
         "docs/rules/ops-security.md"
       ]

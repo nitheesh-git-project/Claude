@@ -838,6 +838,36 @@ client is the only writer and the log is append-only from any session.
   is signed in as the patient at that point, so `getAdminContext()` would
   refuse the one person entitled to call it.
 
+- **The CSP stays report-only until real reports say enforcing it breaks
+  nothing.** `next.config.ts` sends `Content-Security-Policy-Report-Only`,
+  never the enforcing header, because Razorpay's checkout injects its own
+  script and frame and a policy written blind would take a payment down.
+  Violations go to `/api/csp-report` (`report-uri` and
+  `Reporting-Endpoints`), which stores nothing and writes one
+  `csp-violation` line per new violation to the server log, at most once
+  per ten minutes per violation and sixty lines a minute per instance. It
+  keeps **no query string or fragment** of any URL it logs
+  (`src/lib/cspReport.ts`): a page address here can carry a reset token, a
+  referral token or an appointment id. To promote the policy, read those
+  lines from production and staging covering a real checkout, a video
+  session and each dashboard; fix the policy for every legitimate one; then
+  rename the header. `img-src` allows any `https:` host on purpose --
+  catalog covers and testimonial photos are URLs an admin pastes from
+  anywhere, drawn as plain `<img>` -- and `script-src`, `connect-src` and
+  `frame-src` are where the policy holds. A dry run of the 25 public pages
+  and sign-in doors (2026-12-13) reported nothing.
+- **The image optimizer fetches only from this site's Supabase projects.**
+  `remotePatterns` lists staging, production and the build's own
+  `NEXT_PUBLIC_SUPABASE_URL`, public Storage paths only. It was
+  `*.supabase.co`, which let anyone use this site's optimizer on any
+  project's images. An admin-pasted image is a plain `<img>` and never goes
+  through the optimizer, so it is unaffected.
+- **`/.well-known/security.txt` is generated, never a static file.**
+  `src/lib/securityTxt.ts` names the clinic's contact email (only when one is
+  set) and `/contact`, with an `Expires` 180 days from serving, so it can
+  never lapse into an expired file nobody remembered. Tests:
+  `cspReport.test.ts`, `securityTxt.test.ts`, `e2e/security-headers.spec.ts`.
+
 - **Signing in returns to the dashboard page that was asked for, and only
   into the door's own dashboard.** A signed-out request for a page under
   one of the four dashboards is sent to that door's sign-in page with the

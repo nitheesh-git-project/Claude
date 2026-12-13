@@ -564,6 +564,14 @@ logo, and the email, phone and social profiles only when they are filled
 in), and `/manifest.webmanifest` gives a phone the name and icon to use when
 someone adds the site to their home screen.
 
+**Security files and reports:** `/.well-known/security.txt` tells a
+security researcher where to write (the clinic's contact email and
+`/contact`). The Content-Security-Policy is sent report-only; browsers post
+violations to `POST /api/csp-report`, which logs each new one as a
+`csp-violation` line (no URL query strings) and stores nothing. The image
+optimizer serves only Storage images from the staging and production
+Supabase projects.
+
 **Back to where you were:** a signed-out link to a dashboard page (an
 appointment, a payment) goes to that role's sign-in with the page in
 `?next=`, and signing in opens that page rather than the dashboard's front
