@@ -206,9 +206,7 @@ sentence; `rg -l "<the thing>" docs/rules/` finds the file from a symptom.
 
 Other reference, read on demand: `docs/PRODUCT-GUIDE.md` (product and setup;
 `README.md` is the overview), `docs/MONEY-MODEL.md`, `docs/LIFECYCLE-STATES.md`,
-`docs/DATA-POLICY.md`, `e2e/README.md` (suite inventory), `docs/audit/`,
-`docs/legal/letterhead/` (the company letterhead for legal and formal PDFs:
-design only; drafted documents live in the owner's Google Drive).
+`docs/DATA-POLICY.md`, `e2e/README.md` (suite inventory), `docs/audit/`.
 
 ---
 
