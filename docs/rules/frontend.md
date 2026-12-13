@@ -420,8 +420,10 @@ Dates in the clinic's zone, voice, no browser default ever speaking to a person,
   simulate-time box carry `aria-label`s of their own -- the visible words
   beside them are spans that vanish below `sm`, so on a phone both controls
   were announced as nothing.
-- **Accessibility is checked by a machine before every merge to staging.**
-  `npm run test:a11y` (`e2e/accessibility.spec.ts`) runs axe-core against
+- **Accessibility is checked by a machine.** Run it locally before merging
+  to staging any change to pages, components or styles; for anything else
+  (docs, schema, email templates, server-only code) CI's full run, which
+  includes this spec on the platform runner, is the check. `npm run test:a11y` (`e2e/accessibility.spec.ts`) runs axe-core against
   WCAG 2.2 A/AA on every public page and sign-in door, and walks each of
   `/`, `/book` and `/privacy` by keyboard: every Tab stop must be visible,
   carry a focus ring (outline or box-shadow), and focus must never stick.

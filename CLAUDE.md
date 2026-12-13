@@ -51,9 +51,9 @@ person applies it.
 covering the change; CI is the regression run. Read a red CI run from its
 failure bundle, never the raw log.
 
-**Before every merge to `staging`, run `npm run test:a11y`** (axe WCAG 2.2
-AA scan plus a keyboard walk over the public pages and sign-in doors,
-`e2e/accessibility.spec.ts`) and fix every red. A new public page joins its
+**Before merging a change to pages, components or styles, run `npm run
+test:a11y`** (axe WCAG 2.2 AA and a keyboard walk, public pages and sign-in
+doors) and fix every red; CI covers the rest. A new public page joins its
 `PAGES` list in the same change.
 
 ### Secrets
