@@ -21,6 +21,7 @@ import { loadHomeVisitSupply } from "@/lib/homeVisitFlag";
 import { homeVisitBookable, resolveHomeVisitOffer } from "@/lib/homeVisitOffer";
 import { publicContactLinks } from "@/lib/contactLinks";
 import { readPublicTeam } from "@/lib/publicTeam";
+import { isIndexableDeployment, siteOrigin, titleTemplate } from "@/lib/seo";
 import RouteProgress from "@/components/system/RouteProgress";
 import NavigationLoader from "@/components/system/NavigationLoader";
 import DraftKeeper from "@/components/system/DraftKeeper";
@@ -75,11 +76,43 @@ const jakarta = localFont({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  title: "MoveRestore",
-  description:
-    "One-to-one physiotherapy by video, or at your home. Licensed physiotherapists who watch how you move, then build your plan.",
-};
+const HOME_TITLE_LINE = "Physiotherapy by video or at home";
+const SITE_META_DESCRIPTION =
+  "One-to-one physiotherapy by video, or at your home. Licensed physiotherapists who watch how you move, then build your plan.";
+
+/**
+ * The tab title, link previews and indexing for every page (seo.ts).
+ *
+ * Pages set only their own name ("Conditions Treated") and the template adds
+ * the clinic's name from Settings, so a rename reaches every tab. The read is
+ * the same `getLayoutSettings()` the layout renders with, deduped within the
+ * request, and an unreadable row falls back to the default name.
+ *
+ * Off the live site every page is `noindex, nofollow` on top of robots.txt
+ * refusing crawlers: a Disallow stops crawling, not indexing a staging URL
+ * that someone linked to.
+ */
+export async function generateMetadata(): Promise<Metadata> {
+  const { brand: brandRow } = await getLayoutSettings();
+  const { siteName } = parseAdminSettings(brandRow);
+  const indexable = isIndexableDeployment(process.env);
+  // Not the admin's tagline: that is display copy (set in capitals for the
+  // splash and footer), and a search result needs to say what the clinic does.
+  const homeTitle = `${siteName} | ${HOME_TITLE_LINE}`;
+  return {
+    metadataBase: new URL(siteOrigin(process.env)),
+    title: { default: homeTitle, template: titleTemplate(siteName) },
+    description: SITE_META_DESCRIPTION,
+    applicationName: siteName,
+    // No og:title / og:description here on purpose: Next fills both from
+    // each page's own title and description, and a page that sets no
+    // openGraph would otherwise inherit the home page's title whole. The
+    // picture is opengraph-image.tsx.
+    openGraph: { type: "website", siteName, locale: "en_IN" },
+    twitter: { card: "summary_large_image" },
+    ...(indexable ? {} : { robots: { index: false, follow: false } }),
+  };
+}
 
 export default async function RootLayout({
   children,

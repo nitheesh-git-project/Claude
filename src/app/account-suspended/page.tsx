@@ -4,7 +4,7 @@ import SignOutIfSignedIn from "@/components/auth/SignOutIfSignedIn";
 import { SUPPORT_EMAIL } from "@/lib/siteContact";
 
 export const metadata: Metadata = {
-  title: "Account Suspended | MoveRestore",
+  title: "Account Suspended",
 };
 
 export default function AccountSuspendedPage() {

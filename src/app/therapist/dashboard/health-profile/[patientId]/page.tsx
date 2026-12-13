@@ -61,7 +61,7 @@ import { loadProfileLayout } from "@/lib/profileWidgetsServer";
 import type { WidgetPick } from "@/lib/profileWidgets";
 
 export const metadata: Metadata = {
-  title: "Patient Health Profile | MoveRestore",
+  title: "Patient Health Profile",
 };
 
 // A clock read behind a function: the page reads "now" once per request.

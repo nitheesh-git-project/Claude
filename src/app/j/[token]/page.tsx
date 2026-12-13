@@ -6,7 +6,7 @@ import { resolveJoinLink } from "@/lib/joinLinkServer";
 import JoinLinkRetry from "@/components/patient/JoinLinkRetry";
 
 export const metadata: Metadata = {
-  title: "Join your session | MoveRestore",
+  title: "Join your session",
   robots: { index: false, follow: false },
 };
 

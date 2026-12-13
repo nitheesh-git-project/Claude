@@ -11,7 +11,7 @@ import { defaultFaqs } from "@/lib/faqDefaults";
 import { homeVisitCoverageFaq, withoutUnbookableHomeVisitFaqs } from "@/lib/faqLiveFacts";
 
 export const metadata: Metadata = {
-  title: "FAQ | MoveRestore",
+  title: "FAQ",
   description:
     "Cost, refunds, privacy and how a video physiotherapy session actually runs - answered before you book.",
 };

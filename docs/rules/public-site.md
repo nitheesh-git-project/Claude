@@ -1001,6 +1001,41 @@ Eight pages from one design system, the word budgets, why every photograph carri
   is the one rule (the footer, the menu chip, the sticky bar's icon and the
   "Not sure which to book? WhatsApp us" line in the home hero and every
   closing band all read it). Unset means absent, never a dead link.
+## Search engines and link previews
+
+- **Only production is indexable, and everything else is hidden by default.**
+  `isIndexableDeployment` in `src/lib/seo.ts` is true only for
+  `VERCEL_ENV=production`. Staging, PR previews and local or CI builds get a
+  robots.txt that refuses every crawler, an empty sitemap and `noindex,
+  nofollow` on every page (the root layout's `generateMetadata`). Three
+  layers because each misses a case: a `Disallow` stops crawling but not
+  indexing a URL linked from elsewhere, and a missing variable must hide the
+  site, never expose it. `e2e/search-and-previews.spec.ts` SEO-001..003.
+- **robots.txt never names the back office.** It is a public file, so
+  listing `/admin` or the `/stats` door would tell every visitor where they
+  are (CLAUDE.md, "Don't name the back office"). Both set `noindex`
+  themselves and nothing public links to them. `seo.test.ts` fails on a
+  disallow line that mentions either.
+- **The sitemap lists only pages that answer 200.** `/home-visit` and
+  `/book-home-visit` 404 while the master switch is off, so they drop out
+  then; `/team` drops out on an empty roster, as the nav link does. An
+  unreadable setting keeps them listed ("could not check" is not "off").
+  A new public page joins `SITEMAP_PATHS` in the same change as it joins the
+  a11y spec's `PAGES`.
+- **A page's title is its own name; the layout adds the clinic's.** The
+  root template is `"%s | <site name>"` with the name from Settings -> Brand
+  & Contact Details, so a page exports `title: "Conditions Treated"`, never
+  `"... | MoveRestore"` (that would print the brand twice). The home page is
+  "<site name> | Physiotherapy by video or at home" -- not the admin's
+  tagline, which is display copy in capitals and says nothing to a search.
+- **The root layout sets no og:title or og:description.** Next fills both
+  from each page's own title and description; a root og:title would be
+  inherited whole by every page that sets no `openGraph`, so every shared
+  link would carry the home page's title. The preview
+  picture is `src/app/opengraph-image.tsx` (and `twitter-image.tsx`), drawn
+  by `src/components/system/shareImage.tsx` from the mark and the admin's
+  name and tagline, falling back to the defaults when the row is unreadable.
+
 ## Analytics
 
 - **Google Analytics sees the public pages and the booking widget, after consent, and nothing else.**

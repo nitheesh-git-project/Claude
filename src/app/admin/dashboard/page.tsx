@@ -285,7 +285,7 @@ import {
 } from "@/lib/homeVisitAreaCommitments";
 
 export const metadata: Metadata = {
-  title: "Admin Dashboard | MoveRestore",
+  title: "Admin Dashboard",
 };
 
 // A plain module-level helper (not called inline in the component body) so

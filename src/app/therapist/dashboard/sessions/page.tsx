@@ -13,7 +13,7 @@ import {
 import { loadTherapistDashboard } from "@/lib/therapistDashboardData";
 
 export const metadata: Metadata = {
-  title: "Sessions | MoveRestore",
+  title: "Sessions",
 };
 
 // One list of everything assigned to this therapist. Video consultations

@@ -4,7 +4,7 @@ import { loadLiveDisplay } from "@/lib/assessmentRunServer";
 import CompanionScreen from "@/components/patient/session/CompanionScreen";
 
 export const metadata: Metadata = {
-  title: "Your guided check | MoveRestore",
+  title: "Your guided check",
 };
 
 // The patient's companion screen (Health Profile redesign, phase 7b):

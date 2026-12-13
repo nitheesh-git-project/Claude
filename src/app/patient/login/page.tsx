@@ -3,7 +3,7 @@ import PatientAuthCard from "@/components/auth/PatientAuthCard";
 import { phoneLoginOffered } from "@/lib/phoneLoginServer";
 
 export const metadata: Metadata = {
-  title: "Patient Portal | MoveRestore",
+  title: "Patient Portal",
 };
 
 export default async function PatientLoginPage({

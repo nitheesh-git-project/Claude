@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 export const metadata: Metadata = {
-  title: "Your screen | MoveRestore",
+  title: "Your screen",
   robots: { index: false, follow: false },
 };
 

@@ -17,7 +17,7 @@ import WhatsAppConsentSection from "@/components/profile/WhatsAppConsentSection"
 import MyAddresses from "@/components/profile/MyAddresses";
 
 export const metadata: Metadata = {
-  title: "Edit Profile | MoveRestore",
+  title: "Edit Profile",
 };
 
 export default async function PatientProfilePage() {

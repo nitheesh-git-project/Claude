@@ -22,7 +22,7 @@ function nowTimestamp() {
 }
 
 export const metadata: Metadata = {
-  title: "Health Profiles | MoveRestore",
+  title: "Health Profiles",
 };
 
 const GRANT_LABEL: Record<string, string> = {

@@ -15,7 +15,7 @@ import TabSummary, { JumpChips } from "@/components/dashboard/TabSummary";
 import { recommendationsWaiting } from "@/lib/tabSummaries";
 
 export const metadata: Metadata = {
-  title: "Recommendations | MoveRestore",
+  title: "Recommendations",
 };
 
 // Everything waiting on the patient's answer, in one place.

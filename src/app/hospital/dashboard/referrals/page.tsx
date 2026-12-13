@@ -27,7 +27,7 @@ const SHOW_VIEWS: Record<string, { label: string; match: (status: string) => boo
 };
 
 export const metadata: Metadata = {
-  title: "Your Referrals | MoveRestore",
+  title: "Your Referrals",
 };
 
 export default async function Page({
