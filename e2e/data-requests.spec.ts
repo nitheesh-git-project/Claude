@@ -152,13 +152,19 @@ test("DR-004 the profile shows Your data, and the grievance form shows its refer
   await expect(page.getByRole("button", { name: /Download PDF/ })).toBeVisible();
 
   await page.goto(`${BASE}/grievances`, { waitUntil: "domcontentloaded" });
-  await page.getByLabel("Your name").fill("E2E Form Grievance");
-  await page.getByLabel("Email to reply to").fill("e2e.grievance.form@example.test");
-  await page.getByLabel("What is it about?").selectOption("service");
-  await page.getByLabel(/What happened/).fill("The video link did not open at the session time.");
-  await page.getByRole("button", { name: "Send complaint" }).click();
+  // The form's fields are controlled: text typed before React hydrates them
+  // is dropped when it does (CI saw name and email blank, the later message
+  // kept, and the route's "Please tell us your name"). Fill and send until
+  // the reference shows; a 400 writes nothing, so a retry adds no row.
   const sent = page.getByTestId("grievance-sent");
-  await expect(sent).toBeVisible({ timeout: 30_000 });
+  await expect(async () => {
+    await page.getByLabel("Your name").fill("E2E Form Grievance");
+    await page.getByLabel("Email to reply to").fill("e2e.grievance.form@example.test");
+    await page.getByLabel("What is it about?").selectOption("service");
+    await page.getByLabel(/What happened/).fill("The video link did not open at the session time.");
+    await page.getByRole("button", { name: "Send complaint" }).click();
+    await expect(sent).toBeVisible({ timeout: 10_000 });
+  }).toPass({ timeout: 60_000 });
   const ref = (await sent.locator(".font-mono").textContent())?.trim() ?? "";
   expect(ref).toMatch(/^GRV-/);
   grievanceRefs.push(ref);

@@ -17,6 +17,7 @@ import {
   type PayLaterAppointment,
 } from "@/lib/patientBalances";
 import { readPayLaterAgeSettings } from "@/lib/payLaterSettingsServer";
+import { resolveFixedSignals } from "@/lib/riskAutoResolve";
 
 type AdminClient = ReturnType<typeof createAdminClient>;
 
@@ -109,6 +110,11 @@ export async function runRiskSweep(admin: AdminClient): Promise<RiskSweepReport 
       .select("risk_signals_enabled")
       .maybeSingle();
     if (settings?.risk_signals_enabled === false) return null;
+
+    // Close what has been fixed before looking for anything new. Runs whether
+    // or not the rule is still switched on: switching a rule off stops new
+    // findings, it does not make an open one any less fixed.
+    await resolveFixedSignals(admin);
 
     const { data: ruleRows, error: rulesError } = await admin
       .from("risk_rules")

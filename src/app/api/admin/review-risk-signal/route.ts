@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdminScope } from "@/lib/supabase/requireAdmin";
 import { parseJsonBody } from "@/lib/parseJsonBody";
-import { MIN_REVIEW_NOTE_LENGTH } from "@/lib/riskSignals";
+import { MIN_REVIEW_NOTE_LENGTH, RISK_CLOSED_STATUSES } from "@/lib/riskSignals";
+import { closeChoice, closeNote } from "@/lib/riskCases";
 import { recordAdminActivity } from "@/lib/adminActivityLog";
 import { serverError } from "@/lib/apiError";
 
@@ -28,13 +29,25 @@ export async function POST(request: NextRequest) {
   const { data: body, error: parseError } = await parseJsonBody<{
     signalId?: string;
     outcome?: string;
+    /** A CASE_CLOSE_CHOICES key. When sent it decides the outcome, and its
+     *  label leads the stored note ("Test or setup data: ..."). */
+    reason?: string;
     note?: string;
   }>(request);
   if (parseError) return parseError;
 
   const signalId = body.signalId?.trim();
-  const outcome = body.outcome;
-  const note = (body.note ?? "").trim();
+  const typedNote = (body.note ?? "").trim();
+  let outcome = body.outcome;
+  let note = typedNote;
+  if (body.reason !== undefined) {
+    const choice = closeChoice(body.reason);
+    if (!choice) {
+      return NextResponse.json({ error: "Unknown reason." }, { status: 400 });
+    }
+    outcome = choice.outcome;
+    note = closeNote(choice, typedNote);
+  }
 
   if (!signalId) {
     return NextResponse.json({ error: "Missing signal." }, { status: 400 });
@@ -42,7 +55,8 @@ export async function POST(request: NextRequest) {
   if (outcome !== "reviewing" && outcome !== "dismissed" && outcome !== "actioned") {
     return NextResponse.json({ error: "Unknown outcome." }, { status: 400 });
   }
-  if (note.length < MIN_REVIEW_NOTE_LENGTH) {
+  // Measured on what the admin typed, not on the reason's label in front of it.
+  if (typedNote.length < MIN_REVIEW_NOTE_LENGTH) {
     return NextResponse.json(
       {
         error: `Say what you concluded - at least ${MIN_REVIEW_NOTE_LENGTH} characters. "Dismissed" with no reason reads the same as "not read".`,
@@ -60,7 +74,7 @@ export async function POST(request: NextRequest) {
   if (!signal) {
     return NextResponse.json({ error: "That signal no longer exists." }, { status: 404 });
   }
-  if (signal.status === "dismissed" || signal.status === "actioned") {
+  if ((RISK_CLOSED_STATUSES as readonly string[]).includes(signal.status)) {
     return NextResponse.json(
       { error: "That signal has already been closed." },
       { status: 409 }
@@ -131,7 +145,7 @@ export async function POST(request: NextRequest) {
   await recordAdminActivity(admin, adminUser.id, {
     action: "risk.review",
     targetId: signalId,
-    details: { outcome },
+    details: body.reason !== undefined ? { outcome, reason: body.reason } : { outcome },
   });
 
   return NextResponse.json({ success: true, status: outcome });

@@ -498,7 +498,12 @@ Razorpay verification, the one capture path, booking idempotency, every refund s
   an app refund the bank fails turns `refund_status` to `failed`; a
   programme refund, or a payment with no booking, is `needs_review` on Money
   -> Refunds, because a programme refund decides sessions, credits and a
-  therapist's pay and is not a thing to infer from an amount. A step that
+  therapist's pay and is not a thing to infer from an amount. Each such row
+  shows a "What to do" box (`src/lib/refundAttention.ts`, pure and tested):
+  ordered steps for its case (a programme refund, a home visit, a payment with
+  no booking, an app refund the bank failed) and a link to the session or
+  patient, above "Mark as dealt with"; the Transactions "Refund failed" chip
+  links there. Guard: `e2e/admin-refund-steps.spec.ts`. A step that
   fails marks the event retryable, so Razorpay's next delivery tries again.
   Guard: `e2e/razorpay-refund-webhook.spec.ts` RFD-001..004.
 - **A payment is found by its Razorpay ID from the admin's top search.**
