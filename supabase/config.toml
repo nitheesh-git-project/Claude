@@ -86,6 +86,12 @@ enable_signup = true
 enable_confirmations = false
 max_frequency = "1s"
 
+# The deployed projects take this template from their dashboards (STAGING.md,
+# "Supabase's own sign-in emails"); the file is the single copy of its text.
+[auth.email.template.recovery]
+subject = "Reset your password"
+content_path = "./supabase/templates/recovery.html"
+
 # Phone sign-in (src/lib/phoneLogin.ts) on the LOCAL, disposable stack only.
 # Sign-ups by phone stay off (phone sign-in never creates an account). The
 # numbers under test_otp never reach a provider: GoTrue answers them with the

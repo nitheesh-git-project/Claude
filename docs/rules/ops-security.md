@@ -253,7 +253,11 @@ client is the only writer and the log is append-only from any session.
   code as exchanged when the client has since stripped it
   (`src/lib/recoveryArrival.ts`). A code still in the address -- typed, or
   a link requested in another browser, which has no verifier here -- never
-  opens the form for a session that was already signed in: typed in while signed in, it sent a person to set a
+  opens the form for a session that was already signed in. The
+  emailed link itself carries a token hash, not a PKCE code: each Supabase
+  project's "Reset password" template is `supabase/templates/recovery.html`
+  (`STAGING.md`), because a PKCE link only works in the browser that asked
+  for it and a patient opening the email on their phone got "expired": typed in while signed in, it sent a person to set a
   new password without the current one. The admin sign-in has no
   pre-auth "Forgot password?" by decision (`AdminLoginCard`): another admin
   issues a set-password link. Supabase's own `updateUser({ password })`
