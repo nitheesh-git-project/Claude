@@ -15,7 +15,7 @@ import { categoryForLegacyPackageLink } from "@/lib/homeVisitRates";
 import { defaultCategoryId } from "@/lib/serviceOptions";
 
 export const metadata: Metadata = {
-  title: "Book a Home Visit | MoveRestore",
+  title: "Book a Home Visit",
   description: "Book a physiotherapist to visit you at home.",
 };
 

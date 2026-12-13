@@ -71,7 +71,7 @@ import { exercisePlanView } from "@/lib/exercisePlan";
 import HomeExercisesCard, { type HomeExercisesRead } from "@/components/patient/HomeExercisesCard";
 
 export const metadata: Metadata = {
-  title: "My progress | MoveRestore",
+  title: "My progress",
 };
 
 const STATUS_BANNER_STYLE: Record<ConditionProfileStatus, string> = {

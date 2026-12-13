@@ -5,7 +5,7 @@ import SayHelloArt from "@/components/developer/SayHelloArt";
 import { getDevContact } from "@/lib/siteSettingsCache";
 
 export const metadata: Metadata = {
-  title: "Say hello | MoveRestore",
+  title: "Say hello",
   description: "Have an idea, a question, or feedback on this app? Say hello to its developer.",
 };
 

@@ -20,7 +20,7 @@ import { readMissionCopy, readMissionPrinciples } from "@/lib/missionCopy";
 import { readPublicSectionVisibility } from "@/lib/publicSectionVisibilityServer";
 
 export const metadata: Metadata = {
-  title: "Our Mission | MoveRestore",
+  title: "Our Mission",
   description:
     "Why this practice exists, the four things we promise every patient, and the three things we will not do.",
 };

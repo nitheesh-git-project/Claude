@@ -11,7 +11,7 @@ import { loadCategorySlugs } from "@/lib/categorySlugsServer";
 import { programmesLede } from "@/lib/sessionLengthCopy";
 
 export const metadata: Metadata = {
-  title: "Conditions Treated | MoveRestore",
+  title: "Conditions Treated",
   description:
     "Back, neck, knee, posture, sports and mobility problems - each with a defined assessment and a structured programme behind it.",
 };

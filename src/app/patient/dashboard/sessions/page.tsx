@@ -12,7 +12,7 @@ import { sessionsSummary } from "@/lib/tabSummaries";
 import { formatSlotTime } from "@/lib/formatSlotTime";
 
 export const metadata: Metadata = {
-  title: "Your Sessions | MoveRestore",
+  title: "Your Sessions",
 };
 
 // One screen for every session -- video and home visit together, as a

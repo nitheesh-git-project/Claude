@@ -2335,6 +2335,17 @@
       ],
       "integration": "local",
       "destructive": false
+    },
+    "search-and-previews.spec.ts": {
+      "runner": "integrity",
+      "levels": [
+        "browser"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
     }
   },
   "flows": [
@@ -6090,6 +6101,28 @@
       ],
       "rules": [
         "docs/rules/dashboards.md"
+      ]
+    },
+    {
+      "id": "integrity.search-and-previews",
+      "runner": "integrity",
+      "title": "Off the live site robots.txt refuses every crawler, the sitemap is empty and pages are noindex; every page carries the title template and a link-preview picture",
+      "required": true,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "search-and-previews.spec.ts",
+          "tests": [
+            "SEO-001",
+            "SEO-002",
+            "SEO-003"
+          ],
+          "level": "browser"
+        }
+      ],
+      "limitation": "Every e2e target is non-production, so the live site's robots.txt and sitemap contents are proven only by src/lib/seo.test.ts.",
+      "rules": [
+        "docs/rules/public-site.md"
       ]
     }
   ],

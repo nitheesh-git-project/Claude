@@ -6,7 +6,7 @@ import { formatSlotTime } from "@/lib/formatSlotTime";
 import { formatInr as formatRupees } from "@/lib/formatMoney";
 
 export const metadata: Metadata = {
-  title: "Earnings | MoveRestore",
+  title: "Earnings",
 };
 
 export default async function Page() {

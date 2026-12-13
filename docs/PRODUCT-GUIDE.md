@@ -544,6 +544,17 @@ every public page. Content in `src/lib/legal/legalDocs.ts`; the owner-only
 facts (legal entity, Grievance Officer, jurisdiction) in
 `src/lib/legal/legalFacts.ts` must be filled before launch.
 
+**Search and link previews:** `/robots.txt` and `/sitemap.xml` are
+generated (`src/app/robots.ts`, `src/app/sitemap.ts`) from `src/lib/seo.ts`.
+Only production (`VERCEL_ENV=production`) is indexable: it lists the public
+pages (the home-visit pages only while home visits are switched on, `/team`
+only while someone is published) and keeps dashboards, the API and one-time
+links out of crawling. Everywhere else robots.txt refuses every crawler, the
+sitemap is empty and every page is `noindex`. Tab titles are "Page |
+Clinic name", the clinic's name from Settings -> Brand & Contact Details.
+A shared link shows a generated preview card (`src/app/opengraph-image.tsx`,
+`twitter-image.tsx`): the mark, name and tagline on the brand teal.
+
 **Agreements:** every signup form has a required "I agree to the Terms of use
 and Privacy policy" box, recorded with its version in `policy_acceptances`.
 A patient, therapist or hospital partner who has not agreed to the current
