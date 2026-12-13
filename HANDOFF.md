@@ -1,6 +1,6 @@
 # HANDOFF — new home page (My Mix) + home page switch
 
-Branch `claude/epic-volta-kwvfxm` (from staging e37a75e91). `git rm` this file
+Branch `claude/home-mix-179720095125243` (from staging e37a75e91). `git rm` this file
 before the PR merges to `staging`.
 
 ## Done
