@@ -25,7 +25,7 @@
 //   5. Test mode sends everything to one inbox instead, naming the real
 //      recipient in the subject.
 
-export type EmailKind = "legal" | "booking" | "cancellation" | "reminder" | "partner" | "test";
+export type EmailKind = "legal" | "booking" | "cancellation" | "reminder" | "partner" | "summary" | "test";
 
 export type EmailKindInfo = {
   key: EmailKind;
@@ -73,6 +73,14 @@ export const EMAIL_KINDS: readonly EmailKindInfo[] = [
     label: "Hospital partner updates",
     description:
       "To a partner hospital when a patient it referred is taken on, sent a registration link, registers or cannot be taken on, and a short statement on the 1st of each month. Never any health detail.",
+    legal: false,
+    switchable: true,
+  },
+  {
+    key: "summary",
+    label: "Weekly stats summary",
+    description:
+      "To the admins chosen on Settings -> Sign-in & security, every Monday morning: last week's money in, completed sessions, new patients and the week ahead, and the month's goals. Figures only, never a name.",
     legal: false,
     switchable: true,
   },

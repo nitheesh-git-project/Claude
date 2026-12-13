@@ -195,6 +195,16 @@ export const RATE_LIMITS = {
     message: "That is a lot of tries at this door in a row, so it is paused for a while.",
   },
 
+  /** "Create report" as a PDF on the stats page (/api/stats-report): every
+   *  call re-reads every source the page shows, so it is bounded per
+   *  address. Open on a failed check, like the page itself, which has none. */
+  statsReport: {
+    scope: "stats-report",
+    limit: 20,
+    windowSeconds: 900,
+    message: "Several reports were made just now, so this one is paused for a moment.",
+  },
+
   devReachout: {
     scope: "dev-reachout",
     limit: 5,

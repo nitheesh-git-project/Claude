@@ -3,6 +3,11 @@
 # emails (src/lib/bookingReminders.ts). Without it these ran only when an
 # admin opened the dashboard -- and a reminder is only useful on time.
 #
+# This is the BACKUP timer. GitHub delays scheduled workflows (13 runs
+# instead of ~336 in the week to 2026-12-12), so the real 30-minute timer is
+# pg_cron inside each Supabase project: job `maintenance-sweep`, at the end
+# of supabase/schema.sql. Running both is harmless: every step is idempotent.
+#
 # Needs two repository secrets, set by a person (they are credentials):
 #   MAINTENANCE_URL  the deployed app's origin, e.g. https://example.com
 #   CRON_SECRET      the same value as the app's CRON_SECRET env var

@@ -3895,7 +3895,7 @@
     {
       "id": "admin.stats-door",
       "runner": "admin",
-      "title": "The stats page door: one identity opens /stats on that browser, showing the Bento board (nine sections from the sidebar, one range for every widget, a widget's own filter) with no QA account named anywhere; only a signed-in admin who can manage People can show full names, each reveal is logged first and the pass works for that admin alone; asking for a section without a pass shows only the door; a wrong one shows the door's own words and counts down; the fifth wrong try pauses that address only; a new identity from Settings works at once and retires the old one and every pass it gave; asking for an admin sign-in hides the door from everyone else",
+      "title": "The stats page door: one identity opens /stats on that browser, showing the Bento board (nine sections from the sidebar, one range for every widget, a widget's own filter) with no QA account named anywhere; only a signed-in admin who can manage People can show full names, each reveal is logged first and the pass works for that admin alone; asking for a section without a pass shows only the door; a wrong one shows the door's own words and counts down; the fifth wrong try pauses that address only; a new identity from Settings works at once and retires the old one and every pass it gave; asking for an admin sign-in hides the door from everyone else; Edit mode arranges Home in that browser and Reset restores it; the report PDF is built on the server behind the door; figures compare with the period before, charts read bar by bar, each widget's menu expands, downloads and removes, picked dates and filters show as tags and travel in the link and the report, only a signed-in admin gets links into the admin; Home shows the month against its goals and a phone stacks it by priority; only a Settings admin sets the goals, and the weekly summary only goes to active admins",
       "required": true,
       "status": "covered",
       "coverage": [
@@ -3912,7 +3912,14 @@
             "SD-008",
             "SD-009",
             "SD-010",
-            "SD-011"
+            "SD-011",
+            "SD-012",
+            "SD-013",
+            "SD-014",
+            "SD-015",
+            "SD-016",
+            "SD-017",
+            "SD-018"
           ],
           "level": "browser"
         }

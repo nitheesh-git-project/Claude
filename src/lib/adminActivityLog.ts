@@ -211,6 +211,8 @@ export type AdminActivityAction =
   | "phone_login.set"
   // The stats page door: its identity, words, tries and pause.
   | "stats_door.set"
+  // The stats page's monthly goals and who gets its weekly summary email.
+  | "stats_goals.set"
   // "Show names" on the stats page: full names instead of initials, for a
   // short while, to this admin only. Written before the names are shown;
   // if it cannot be written, they are not. Details: minutes, from (widget).
@@ -461,6 +463,7 @@ export const ADMIN_ACTIVITY_LABELS: Record<AdminActivityAction, string> = {
   "whatsapp_controls.set": "Changed a WhatsApp switch",
   "phone_login.set": "Switched phone sign-in on or off",
   "stats_door.set": "Changed the stats page door",
+  "stats_goals.set": "Changed the stats page goals or weekly summary",
   "stats.names_revealed": "Showed names on the stats page",
   "clinical_questions.update_intake": "Reworded an intake question",
   "clinical_questions.update_pain_map": "Reworded a Pain Map question",

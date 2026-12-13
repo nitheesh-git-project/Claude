@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { NO_RECOVERY_ARRIVAL, codeWasExchanged, readRecoveryArrival } from "@/lib/recoveryArrival";
 import { createClient } from "@/lib/supabase/client";
 import ConfirmPasswordField from "@/components/auth/ConfirmPasswordField";
 import PasswordField from "@/components/auth/PasswordField";
@@ -30,6 +31,14 @@ export default function ResetPasswordPage() {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const [loginHref, setLoginHref] = useState("/patient/login");
+  // What the address carried when the page first rendered. The browser client
+  // exchanges a "?code=" by itself during init and strips it, so judging
+  // arrival by this page's own exchange would call a real reset link "typed in".
+  const [arrival] = useState(() =>
+    typeof window === "undefined"
+      ? NO_RECOVERY_ARRIVAL
+      : readRecoveryArrival(window.location.href, window.location.hash),
+  );
   const supabase = createClient();
 
   useEffect(() => {
@@ -40,22 +49,23 @@ export default function ResetPasswordPage() {
       // handle both so this works regardless of the project's auth flow
       // setting.
       const url = new URL(window.location.href);
-      const code = url.searchParams.get("code");
-      // A one-time link an admin issued (src/lib/accessLink.ts) carries the
-      // recovery token itself; the patient-initiated "forgot password" email
-      // carries a PKCE code. Either opens the same session.
-      const tokenHash = url.searchParams.get("token_hash");
-      // The implicit flow's fragment says what kind of link it was.
-      const hashSaysRecovery = /(^|[#&])type=recovery(&|$)/.test(window.location.hash);
+      const { code, tokenHash, hashSaysRecovery, viaLink } = arrival;
       let exchanged = false;
       if (tokenHash) {
         const { error } = await supabase.auth.verifyOtp({ type: "recovery", token_hash: tokenHash });
         exchanged = !error;
       } else if (code) {
-        const { error } = await supabase.auth.exchangeCodeForSession(code);
-        exchanged = !error;
+        // The client has usually exchanged it already during init (and then
+        // this call fails, the code being spent); either success counts.
+        const { error: initError } = await supabase.auth.initialize();
+        if (!initError && codeWasExchanged(code, window.location.href)) {
+          exchanged = true;
+        } else {
+          const { error } = await supabase.auth.exchangeCodeForSession(code);
+          exchanged = !error;
+        }
       }
-      if (tokenHash || code || hashSaysRecovery) {
+      if (viaLink) {
         // Single-use either way; keep it out of history and screenshots.
         window.history.replaceState(null, "", url.pathname);
       }

@@ -27,6 +27,17 @@ export function bentoSectionLabel(section: BentoSection): string {
   return BENTO_SECTIONS.find((s) => s.id === section)?.label ?? "Overview";
 }
 
+/** What each sidebar number counts, said beside it ("8 unassigned"). */
+export const BADGE_MEANINGS: Partial<Record<string, string>> = {
+  money: "taken today",
+  live: "active now",
+  people: "waiting for approval",
+  sessions: "unassigned",
+  trust: "open",
+  catalog: "conditions on sale",
+  health: "failed payments in 24 hours",
+};
+
 // ---------------------------------------------------------------- filters
 
 export const BENTO_RANGES = [
@@ -52,22 +63,143 @@ export const BENTO_COUNTRIES = [
 ] as const;
 export type BentoCountry = (typeof BENTO_COUNTRIES)[number]["key"];
 
-export type BentoFilters = { range: BentoRange; mode: BentoMode; country: BentoCountry };
+/** A preset range, or dates the viewer picked (`?range=custom&from=&to=`). */
+export type BentoRangeKey = BentoRange | "custom";
+
+/** Picked dates, whole IST days, both ends included: "YYYY-MM-DD". */
+export type BentoCustomRange = { from: string; to: string };
+
+export type BentoFilters = { range: BentoRangeKey; mode: BentoMode; country: BentoCountry; custom?: BentoCustomRange | null };
 
 export const DEFAULT_BENTO_FILTERS: BentoFilters = { range: "today", mode: "all", country: "all" };
+
+/**
+ * How far back picked dates may start. The page reads its logs for the last
+ * 90 days (statsBentoServer.ts), so a stretch further back would show some
+ * figures smaller than they were -- the 90D button's reach, and no further.
+ */
+export const CUSTOM_RANGE_MAX_DAYS = 90;
 
 function pick<T extends string>(list: readonly { key: T }[], value: unknown, fallback: T): T {
   return list.some((x) => x.key === value) ? (value as T) : fallback;
 }
 
 export function parseBentoRange(value: unknown): BentoRange {
-  return pick(BENTO_RANGES, value, DEFAULT_BENTO_FILTERS.range);
+  return pick(BENTO_RANGES, value, "today");
 }
 export function parseBentoMode(value: unknown): BentoMode {
   return pick(BENTO_MODES, value, "all");
 }
 export function parseBentoCountry(value: unknown): BentoCountry {
   return pick(BENTO_COUNTRIES, value, "all");
+}
+
+/** The IST calendar date of an instant, "YYYY-MM-DD". */
+export function istDateKey(ms: number): string {
+  return new Date(istDayStart(ms) + IST_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+/** Midnight IST of a "YYYY-MM-DD", or null for anything that is not a real date. */
+export function istDayStartOfKey(key: unknown): number | null {
+  if (typeof key !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(key)) return null;
+  const utc = Date.parse(`${key}T00:00:00Z`);
+  if (!Number.isFinite(utc) || new Date(utc).toISOString().slice(0, 10) !== key) return null;
+  return utc - IST_OFFSET_MS;
+}
+
+/** The earliest and latest date a custom range may name, as of now. */
+export function customRangeLimits(nowMs: number): { min: string; max: string } {
+  const today = istDayStart(nowMs);
+  return { min: istDateKey(today - (CUSTOM_RANGE_MAX_DAYS - 1) * DAY_MS), max: istDateKey(today) };
+}
+
+/**
+ * Picked dates, checked: real dates, in order, inside the window the page can
+ * count. Anything else is null and the page keeps its preset range -- a
+ * hand-edited link never shows a stretch the page would undercount.
+ */
+export function parseCustomRange(from: unknown, to: unknown, nowMs: number): BentoCustomRange | null {
+  const a = istDayStartOfKey(from);
+  const b = istDayStartOfKey(to);
+  if (a === null || b === null || a > b) return null;
+  const { min, max } = customRangeLimits(nowMs);
+  const lo = istDayStartOfKey(min) as number;
+  const hi = istDayStartOfKey(max) as number;
+  if (a < lo || b > hi) return null;
+  return { from: from as string, to: to as string };
+}
+
+/** The page's filters from its query string (or the report's body). */
+export function parseBentoFilters(get: (key: string) => unknown, nowMs: number): BentoFilters {
+  const mode = parseBentoMode(get("mode"));
+  const country = parseBentoCountry(get("country"));
+  if (get("range") === "custom") {
+    const custom = parseCustomRange(get("from"), get("to"), nowMs);
+    if (custom) return { range: "custom", mode, country, custom };
+  }
+  return { range: parseBentoRange(get("range")), mode, country };
+}
+
+function customDays(c: BentoCustomRange): number {
+  return Math.round(((istDayStartOfKey(c.to) as number) - (istDayStartOfKey(c.from) as number)) / DAY_MS) + 1;
+}
+
+/** "3 Nov" from "2026-11-03", in the clinic's words. */
+function dayWords(key: string): string {
+  const [, m, d] = key.split("-").map(Number);
+  const month = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][m - 1];
+  return `${d} ${month}`;
+}
+
+/** "3 Nov – 15 Nov", or "3 Nov" for one day. */
+export function customRangeLabel(c: BentoCustomRange): string {
+  return c.from === c.to ? dayWords(c.from) : `${dayWords(c.from)} – ${dayWords(c.to)}`;
+}
+
+/** The range's name for a heading: "Last 7 days", "3 Nov – 15 Nov". */
+export function bentoFiltersLabel(f: BentoFilters): string {
+  if (f.range === "custom" && f.custom) return customRangeLabel(f.custom);
+  return bentoRangeLabel(f.range === "custom" ? "today" : f.range);
+}
+
+/** The range inside a sentence: "in 7 days", "between 3 Nov and 15 Nov", "on 3 Nov". */
+export function bentoFiltersNoun(f: BentoFilters): string {
+  if (f.range === "custom" && f.custom) {
+    return f.custom.from === f.custom.to ? `on ${dayWords(f.custom.from)}` : `between ${dayWords(f.custom.from)} and ${dayWords(f.custom.to)}`;
+  }
+  return bentoRangeNoun(f.range === "custom" ? "today" : f.range);
+}
+
+/** A file-name-safe word for the range: "7d", "2026-11-03-to-2026-11-15". */
+export function bentoFiltersSlug(f: BentoFilters): string {
+  if (f.range === "custom" && f.custom) return f.custom.from === f.custom.to ? f.custom.from : `${f.custom.from}-to-${f.custom.to}`;
+  return f.range === "custom" ? "today" : f.range;
+}
+
+/** The instants the filters cover: a preset, or the picked days. */
+export function bentoFilterBounds(f: BentoFilters, nowMs: number): { fromMs: number; toMs: number } {
+  if (f.range === "custom" && f.custom) {
+    return { fromMs: istDayStartOfKey(f.custom.from) as number, toMs: (istDayStartOfKey(f.custom.to) as number) + DAY_MS };
+  }
+  return bentoRangeBounds(f.range === "custom" ? "today" : f.range, nowMs);
+}
+
+/** What the filters' stretch is compared with; picked days against as many days just before. */
+export function bentoFilterPreviousBounds(f: BentoFilters, nowMs: number): { fromMs: number; toMs: number; label: string } | null {
+  if (f.range === "custom" && f.custom) {
+    const { fromMs, toMs } = bentoFilterBounds(f, nowMs);
+    const n = customDays(f.custom);
+    return { fromMs: fromMs - (toMs - fromMs), toMs: fromMs, label: n === 1 ? "vs the day before" : `vs the ${n} days before` };
+  }
+  return bentoPreviousBounds(f.range === "custom" ? "today" : f.range, nowMs);
+}
+
+/** How many whole days the filters cover, capped for a chart (All counts 30). */
+export function bentoFilterDays(f: BentoFilters): number {
+  if (f.range === "custom" && f.custom) return customDays(f.custom);
+  if (f.range === "today" || f.range === "custom") return 1;
+  if (f.range === "all") return 30;
+  return Number(f.range.replace("d", ""));
 }
 
 export function bentoRangeLabel(range: BentoRange): string {
@@ -160,7 +292,7 @@ export type BentoWidgetMeta = {
 };
 
 export const BENTO_WIDGET_IDS = [
-  "moneyHero", "orders", "liveNow", "today", "unassigned", "owed", "moneyIn", "moneyStatus",
+  "moneyHero", "orders", "goals", "liveNow", "today", "unassigned", "owed", "moneyIn", "moneyStatus",
   "refunds", "abandoned", "trusted", "recs", "clinical", "trustedPatients", "packages", "notesOverdue",
   "sessions", "funnel", "moneyOut", "payLater", "settlements", "pl", "business", "healthReviews",
   "payouts", "modes", "approvals", "countries", "locations", "sources", "actions", "dashboards",
@@ -180,7 +312,7 @@ export const BENTO_SECTION_WIDGETS: Record<Exclude<BentoSection, "overview">, Be
   live: ["liveNow", "locations", "countries", "sources", "actions", "dashboards", "dashRecords", "feed", "funnel"],
   people: ["people", "approvals", "healthReviews", "profileChanges", "declined", "referrals", "trusted", "trustedPatients", "ratings"],
   sessions: ["sessions", "today", "unassigned", "notesOverdue", "recs", "packages", "availability", "modes", "clinical"],
-  money: ["moneyHero", "orders", "owed", "moneyIn", "moneyStatus", "refunds", "abandoned", "moneyOut", "payLater", "settlements", "pl", "business", "payouts"],
+  money: ["moneyHero", "orders", "goals", "owed", "moneyIn", "moneyStatus", "refunds", "abandoned", "moneyOut", "payLater", "settlements", "pl", "business", "payouts"],
   catalog: ["conditions", "condCountry", "homeAreas", "waitlist", "pricing", "promos"],
   trust: ["risk", "grievances", "deletions", "downloads", "trusted", "trustedPatients", "adminActivity", "consents"],
   settings: ["settings", "announcements"],
@@ -197,6 +329,7 @@ export function bentoWidgetSection(id: BentoWidgetId): Exclude<BentoSection, "ov
 
 export const BENTO_WIDGET_TITLES: Record<BentoWidgetId, string> = {
   moneyHero: "Money in",
+  goals: "This month's goals",
   orders: "Orders",
   liveNow: "Live visitors",
   today: "Sessions today",
@@ -262,9 +395,10 @@ export const BENTO_WIDGET_TITLES: Record<BentoWidgetId, string> = {
 export const BENTO_HOME: { id: BentoWidgetId; span: BentoSpan; tint: BentoTint }[] = [
   { id: "moneyHero", span: 6, tint: "teal" }, { id: "orders", span: 6, tint: "card" },
   { id: "liveNow", span: 3, tint: "indigo" }, { id: "today", span: 3, tint: "card" }, { id: "unassigned", span: 3, tint: "sand" }, { id: "owed", span: 3, tint: "teal" },
-  { id: "moneyIn", span: 8, tint: "card" }, { id: "moneyStatus", span: 4, tint: "teal" },
+  { id: "goals", span: 4, tint: "teal" }, { id: "moneyIn", span: 8, tint: "card" },
+  { id: "moneyStatus", span: 4, tint: "teal" }, { id: "trusted", span: 8, tint: "card" },
   { id: "refunds", span: 8, tint: "card" }, { id: "abandoned", span: 4, tint: "sand" },
-  { id: "trusted", span: 6, tint: "card" }, { id: "recs", span: 3, tint: "card" }, { id: "clinical", span: 3, tint: "teal" },
+  { id: "recs", span: 6, tint: "card" }, { id: "clinical", span: 6, tint: "teal" },
   { id: "trustedPatients", span: 6, tint: "card" }, { id: "packages", span: 3, tint: "card" }, { id: "notesOverdue", span: 3, tint: "sand" },
   { id: "sessions", span: 8, tint: "card" }, { id: "funnel", span: 4, tint: "indigo" },
   { id: "moneyOut", span: 3, tint: "card" }, { id: "payLater", span: 3, tint: "sand" }, { id: "settlements", span: 3, tint: "teal" }, { id: "pl", span: 3, tint: "card" },
@@ -289,10 +423,26 @@ export const BENTO_NOT_HOME: BentoWidgetId[] = [
   "abandoned", "business", "waitlist", "adminActivity", "consents", "settings", "announcements", "messages",
 ];
 
-/** On a phone or tablet Home keeps to the essentials (plus anything pinned). */
+/**
+ * On a phone or tablet Home keeps to the essentials (plus anything pinned),
+ * and on a phone stacks them in this order -- what needs a person first --
+ * rather than the wide screen's left-to-right reading order.
+ */
 export const BENTO_HOME_COMPACT: BentoWidgetId[] = [
-  "moneyHero", "orders", "liveNow", "today", "unassigned", "moneyIn", "owed", "moneyStatus", "trusted", "recs", "feed",
+  "moneyHero", "goals", "today", "unassigned", "orders", "liveNow", "owed", "moneyIn", "moneyStatus", "recs", "trusted", "feed",
 ];
+
+/**
+ * Home as a phone stacks it: the essentials in BENTO_HOME_COMPACT's order,
+ * then anything else (pinned widgets) in the page's own order.
+ */
+export function bentoPhoneStack(ids: readonly BentoWidgetId[]): BentoWidgetId[] {
+  const rank = (id: BentoWidgetId) => {
+    const i = BENTO_HOME_COMPACT.indexOf(id);
+    return i < 0 ? BENTO_HOME_COMPACT.length : i;
+  };
+  return ids.map((id, i) => ({ id, i })).sort((a, b) => rank(a.id) - rank(b.id) || a.i - b.i).map((x) => x.id);
+}
 
 /** The tile a widget gets in its own section: as on Home, or a sensible width. */
 export function bentoTile(id: BentoWidgetId): { span: BentoSpan; tint: BentoTint } {
@@ -349,4 +499,141 @@ export function maskTherapist(name: string | null | undefined): string {
   const masked = maskName(name);
   if (masked === "Someone") return "A therapist";
   return masked.startsWith("Dr. ") ? masked : `Dr. ${masked}`;
+}
+
+// ---------------------------------------------------------------- Home, as edited
+
+/**
+ * The sizes a widget can take on Home in Edit mode, as columns of 12. A
+ * tablet and a phone fold these the way they fold every tile.
+ */
+export const HOME_SIZES = [
+  { key: "s", label: "S", name: "Small", span: 3 },
+  { key: "m", label: "M", name: "Medium", span: 6 },
+  { key: "l", label: "L", name: "Large", span: 8 },
+  { key: "xl", label: "Full", name: "Full width", span: 12 },
+] as const satisfies readonly { key: string; label: string; name: string; span: BentoSpan }[];
+
+/** One widget on Home: which one, and how wide (columns of 12). */
+export type HomeItem = { id: BentoWidgetId; span: BentoSpan };
+
+/**
+ * Home as this browser has arranged it. `custom` is false while it is still
+ * the chosen default, which keeps the phone's shorter Home; once the viewer
+ * has edited it, every device shows exactly what they chose.
+ */
+export type HomeLayout = { custom: boolean; items: HomeItem[] };
+
+const SPANS: readonly BentoSpan[] = [3, 4, 5, 6, 7, 8, 12];
+
+/** Home as shipped: the chosen Bento order, without the held-back widgets. */
+export function defaultHomeLayout(): HomeLayout {
+  return {
+    custom: false,
+    items: BENTO_HOME.filter((w) => !BENTO_NOT_HOME.includes(w.id)).map((w) => ({ id: w.id, span: w.span })),
+  };
+}
+
+/**
+ * The layout saved in this browser, read defensively: an unknown widget, a
+ * repeat or an odd width is dropped rather than trusted. With nothing saved,
+ * the widgets pinned before Edit mode existed (`legacyPins`) join the default
+ * at their usual place, so nobody loses what they had pinned.
+ */
+export function parseHomeLayout(raw: string | null, legacyPins: string | null = null): HomeLayout {
+  if (raw) {
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      const list = parsed && typeof parsed === "object" && Array.isArray((parsed as { items?: unknown }).items) ? (parsed as { items: unknown[] }).items : null;
+      if (list) {
+        const items: HomeItem[] = [];
+        for (const v of list) {
+          if (!v || typeof v !== "object") continue;
+          const { id, span } = v as { id?: unknown; span?: unknown };
+          if (!isBentoWidgetId(id) || items.some((x) => x.id === id)) continue;
+          items.push({ id, span: SPANS.includes(span as BentoSpan) ? (span as BentoSpan) : bentoTile(id).span });
+        }
+        return { custom: true, items };
+      }
+    } catch {
+      // Unreadable: fall through to the default.
+    }
+  }
+  const pins = parsePinnedWidgets(legacyPins);
+  if (pins.length === 0) return defaultHomeLayout();
+  return {
+    custom: false,
+    items: BENTO_HOME.filter((w) => !BENTO_NOT_HOME.includes(w.id) || pins.includes(w.id)).map((w) => ({ id: w.id, span: w.span })),
+  };
+}
+
+/** What goes into this browser's storage for a layout. */
+export function serializeHomeLayout(layout: HomeLayout): string {
+  return JSON.stringify({ v: 1, items: layout.items.map(({ id, span }) => ({ id, span })) });
+}
+
+function edited(items: HomeItem[]): HomeLayout {
+  return { custom: true, items };
+}
+
+/** Moves a widget one place earlier (-1) or later (+1); at an end it stays. */
+export function moveHomeItem(layout: HomeLayout, id: BentoWidgetId, delta: -1 | 1): HomeLayout {
+  const i = layout.items.findIndex((x) => x.id === id);
+  const j = i + delta;
+  if (i < 0 || j < 0 || j >= layout.items.length) return layout;
+  const items = [...layout.items];
+  [items[i], items[j]] = [items[j], items[i]];
+  return edited(items);
+}
+
+/** Moves a widget to just before another (a drag dropped on that card). */
+export function moveHomeItemBefore(layout: HomeLayout, id: BentoWidgetId, beforeId: BentoWidgetId): HomeLayout {
+  if (id === beforeId) return layout;
+  const moving = layout.items.find((x) => x.id === id);
+  if (!moving || !layout.items.some((x) => x.id === beforeId)) return layout;
+  const rest = layout.items.filter((x) => x.id !== id);
+  const at = rest.findIndex((x) => x.id === beforeId);
+  return edited([...rest.slice(0, at), moving, ...rest.slice(at)]);
+}
+
+export function removeHomeItem(layout: HomeLayout, id: BentoWidgetId): HomeLayout {
+  if (!layout.items.some((x) => x.id === id)) return layout;
+  return edited(layout.items.filter((x) => x.id !== id));
+}
+
+/** Adds a widget at the end of Home, at its usual width. */
+export function addHomeItem(layout: HomeLayout, id: BentoWidgetId): HomeLayout {
+  if (layout.items.some((x) => x.id === id)) return layout;
+  return edited([...layout.items, { id, span: bentoTile(id).span }]);
+}
+
+export function resizeHomeItem(layout: HomeLayout, id: BentoWidgetId, span: BentoSpan): HomeLayout {
+  if (!SPANS.includes(span)) return layout;
+  return edited(layout.items.map((x) => (x.id === id ? { ...x, span } : x)));
+}
+
+/** The size button a width lights up: the nearest of S, M, L, Full. */
+export function homeSizeOf(span: BentoSpan): (typeof HOME_SIZES)[number]["key"] {
+  let best: (typeof HOME_SIZES)[number] = HOME_SIZES[0];
+  for (const s of HOME_SIZES) if (Math.abs(s.span - span) < Math.abs(best.span - span)) best = s;
+  return best.key;
+}
+
+/** Every widget not on Home, by the section it lives in, for "Add widgets". */
+export function widgetsOffHome(layout: HomeLayout): { section: Exclude<BentoSection, "overview">; ids: BentoWidgetId[] }[] {
+  const on = new Set(layout.items.map((x) => x.id));
+  const seen = new Set<BentoWidgetId>();
+  const out: { section: Exclude<BentoSection, "overview">; ids: BentoWidgetId[] }[] = [];
+  for (const [section, ids] of Object.entries(BENTO_SECTION_WIDGETS) as [Exclude<BentoSection, "overview">, BentoWidgetId[]][]) {
+    const off = ids.filter((id) => !on.has(id) && !seen.has(id));
+    off.forEach((id) => seen.add(id));
+    if (off.length) out.push({ section, ids: off });
+  }
+  return out;
+}
+
+/** Whether a layout is the same as the default (Reset has nothing to do). */
+export function isDefaultHomeLayout(layout: HomeLayout): boolean {
+  const d = defaultHomeLayout().items;
+  return layout.items.length === d.length && layout.items.every((x, i) => x.id === d[i].id && x.span === d[i].span);
 }

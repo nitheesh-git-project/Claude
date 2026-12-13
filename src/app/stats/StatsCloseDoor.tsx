@@ -32,7 +32,8 @@ export default function StatsCloseDoor() {
         className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-300 bg-white px-3.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal-200 disabled:opacity-60"
       >
         <i aria-hidden="true" className={`fa-solid ${closing ? "fa-circle-notch fa-spin" : "fa-door-closed"}`}></i>
-        {closing ? "Closing…" : "Close the door"}
+        {/* On a phone the words are read aloud but not drawn, so the header keeps to one row. */}
+        <span className="bx-closetext">{closing ? "Closing…" : "Close the door"}</span>
       </button>
       {problem && (
         <p role="alert" className="mt-2 text-sm text-rose-700">

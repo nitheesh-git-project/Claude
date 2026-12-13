@@ -1,6 +1,6 @@
 import "server-only";
 import { JWT, OAuth2Client } from "google-auth-library";
-import { gaBatchRequest, gaConfig, gaRealtimeRequest, istDate, parseGa, type GaAuth, type GaInput } from "@/lib/googleAnalyticsReport";
+import { gaBatchRequest, gaConfig, gaRealtimeRequest, istDate, parseGa, type GaAuth, type GaData, type GaInput } from "@/lib/googleAnalyticsReport";
 
 // Reads the stats page's Google Analytics figures through the GA4 Data API,
 // read-only, signed in one of two ways (see gaConfig in googleAnalyticsReport.ts):
@@ -68,8 +68,9 @@ export async function loadGaInput(nowMs: number): Promise<GaInput> {
         ? keptRealtime.value
         : call(`${property}:runRealtimeReport`, gaRealtimeRequest()).catch(() => null),
     ]);
-    const data = parseGa(batch, realtime);
-    if (!fresh(keptBatch, key, REPORT_TTL_MS, now)) keptBatch = { key, at: now, value: batch };
+    const keptAt = fresh(keptBatch, key, REPORT_TTL_MS, now) ? keptBatch.at : null;
+    const data: GaData = { ...parseGa(batch, realtime), asOfMs: keptAt ?? now };
+    if (keptAt === null) keptBatch = { key, at: now, value: batch };
     if (realtime && !fresh(keptRealtime, key, REALTIME_TTL_MS, now)) keptRealtime = { key, at: now, value: realtime };
     return { state: "ok", data };
   } catch (error) {

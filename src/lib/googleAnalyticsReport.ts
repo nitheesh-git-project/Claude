@@ -83,6 +83,9 @@ export type GaData = {
   byRange: Record<BentoRange, GaWindow>;
   /** Active in the last 30 minutes; null when the realtime read failed. */
   now: { users: number; countries: { country: string; users: number }[] } | null;
+  /** When Google answered the reports shown (they are kept for a while), so
+   *  the page can say how fresh they are. Absent when not known. */
+  asOfMs?: number;
 };
 
 /** What the page knows about Google Analytics. */

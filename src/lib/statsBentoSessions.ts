@@ -19,6 +19,9 @@ import {
 import {
   ageText,
   apptMatches,
+  deltaForSpan,
+  lastDays,
+  perDay,
   type BentoCtx,
   bounds,
   DAY_MS,
@@ -36,8 +39,9 @@ import {
   within,
 } from "./statsBentoCommon";
 import type { BAppt } from "./statsBentoInputs";
-import { bentoRangeNoun, istDayStart, modeMatches, type BentoMode } from "./statsBento";
+import { bentoFiltersNoun, istDayStart, modeMatches, type BentoMode } from "./statsBento";
 import { formatClinicDateShort, formatClinicTime } from "./formatDateTime";
+import { compareFigures } from "./statsCompare";
 
 function lookups(c: BentoCtx) {
   const names = new Map((c.inputs.profiles ?? []).map((p) => [p.id, p]));
@@ -55,9 +59,11 @@ function catOf(a: BAppt, cats: Map<string, string>): string {
 function todayPane(c: BentoCtx, mode: BentoMode): BentoBlock[] {
   const { cats, areas } = lookups(c);
   const start = istDayStart(c.nowMs);
-  const list = (c.inputs.appointments ?? []).filter(
-    (a) => within(a.slot_time, { fromMs: start, toMs: start + DAY_MS }) && apptMatches(a, { ...c.f, mode }) && (isGoingAhead(a) || a.status === "completed" || a.status === "cancelled")
-  );
+  const counted = (a: BAppt) => apptMatches(a, { ...c.f, mode }) && (isGoingAhead(a) || a.status === "completed" || a.status === "cancelled");
+  const sessionsIn = (x: { fromMs: number; toMs: number }) => (c.inputs.appointments ?? []).filter((a) => within(a.slot_time, x) && counted(a));
+  const list = sessionsIn({ fromMs: start, toMs: start + DAY_MS });
+  const lastWeek = sessionsIn({ fromMs: start - 7 * DAY_MS, toMs: start - 6 * DAY_MS }).length;
+  const days = lastDays(14, c.nowMs);
   const word = (a: BAppt) => sessionStateWord(a, c.nowMs);
   const done = list.filter((a) => a.status === "completed").length;
   const live = list.filter((a) => word(a) === "In progress").length;
@@ -69,7 +75,17 @@ function todayPane(c: BentoCtx, mode: BentoMode): BentoBlock[] {
     .sort((x, y) => (ms(x.slot_time) ?? 0) - (ms(y.slot_time) ?? 0))
     .slice(0, 2);
   const blocks: BentoBlock[] = [
-    { k: "big", value: countText(list.length), label: "sessions", size: "lg" },
+    {
+      k: "big",
+      value: countText(list.length),
+      label: "sessions",
+      size: "lg",
+      delta: compareFigures(list.length, lastWeek, "vs the same day last week", "up"),
+      spark: {
+        values: perDay(sessionsIn({ fromMs: days[0], toMs: start + DAY_MS }).map((a) => ms(a.slot_time)), days),
+        label: "Sessions per day, last 14 days",
+      },
+    },
     {
       k: "stack",
       label: "Sessions today by status",
@@ -195,8 +211,12 @@ export function recs(c: BentoCtx): BentoWidgetData {
 
 function packagesPane(c: BentoCtx, all: boolean): BentoBlock[] {
   const b = all ? { fromMs: 0, toMs: c.nowMs + DAY_MS } : { fromMs: istDayStart(c.nowMs) - 29 * DAY_MS, toMs: istDayStart(c.nowMs) + DAY_MS };
-  const online = (c.inputs.packages ?? []).filter((p) => p.payment_status === "paid" && within(p.paid_at ?? p.created_at, b) && modeMatches(c.f.mode, "online"));
-  const home = (c.inputs.homePacks ?? []).filter((p) => (p.payment_status === "paid" || p.payment_mode === "cash_on_visit") && within(p.paid_at ?? p.created_at, b) && modeMatches(c.f.mode, "home_visit"));
+  const onlineIn = (x: { fromMs: number; toMs: number }) =>
+    (c.inputs.packages ?? []).filter((p) => p.payment_status === "paid" && within(p.paid_at ?? p.created_at, x) && modeMatches(c.f.mode, "online"));
+  const homeIn = (x: { fromMs: number; toMs: number }) =>
+    (c.inputs.homePacks ?? []).filter((p) => (p.payment_status === "paid" || p.payment_mode === "cash_on_visit") && within(p.paid_at ?? p.created_at, x) && modeMatches(c.f.mode, "home_visit"));
+  const online = onlineIn(b);
+  const home = homeIn(b);
   const amt = (list: { amount_paid_paise: number | null }[]) => list.reduce((s, p) => s + (p.amount_paid_paise ?? 0), 0);
   const activeOnline = (c.inputs.packages ?? []).filter((p) => p.status === "active");
   const activeHome = (c.inputs.homePacks ?? []).filter((p) => p.status === "active");
@@ -207,7 +227,13 @@ function packagesPane(c: BentoCtx, all: boolean): BentoBlock[] {
   }).length;
   const locked = [...activeOnline, ...activeHome].filter((p) => p.locked_therapist_id).length;
   return [
-    { k: "big", value: countText(online.length + home.length), label: `sold · ${inr(amt(online) + amt(home))}`, size: "lg" },
+    {
+      k: "big",
+      value: countText(online.length + home.length),
+      label: `sold · ${inr(amt(online) + amt(home))}`,
+      size: "lg",
+      delta: all ? undefined : deltaForSpan(b, (x) => onlineIn(x).length + homeIn(x).length, "up", "vs the 30 days before"),
+    },
     {
       k: "rows",
       items: [
@@ -345,7 +371,7 @@ function modesPane(c: BentoCtx, byRevenue: boolean): BentoBlock[] {
 
 export function modes(c: BentoCtx): BentoWidgetData {
   if (!c.inputs.appointments) return unreadableWidget("modes", "Online vs home visit");
-  return { id: "modes", title: "Online vs home visit", subtitle: `Who buys which, and when · ${bentoRangeNoun(c.f.range)}`, panes: [{ label: "Sessions", blocks: modesPane(c, false) }, { label: "Revenue", blocks: modesPane(c, true) }], hasNames: true };
+  return { id: "modes", title: "Online vs home visit", subtitle: `Who buys which, and when · ${bentoFiltersNoun(c.f)}`, panes: [{ label: "Sessions", blocks: modesPane(c, false) }, { label: "Revenue", blocks: modesPane(c, true) }], hasNames: true };
 }
 
 // ---------------------------------------------------------------- clinical outcomes
@@ -412,7 +438,7 @@ function sessionsPane(c: BentoCtx, keep: (a: BAppt) => boolean): { blocks: Bento
     blocks: [
       {
         k: "stack",
-        label: `Sessions ${bentoRangeNoun(c.f.range)} by state`,
+        label: `Sessions ${bentoFiltersNoun(c.f)} by state`,
         parts: [
           { label: "Completed", value: countText(completed), weight: pctOf(completed, total), tone: "brand" },
           { label: "Upcoming", value: countText(upcoming), weight: pctOf(upcoming, total), tone: "indigo" },
@@ -486,7 +512,7 @@ function peoplePane(c: BentoCtx, which: "all" | "active" | "pending"): BentoBloc
         { text: plural(ps.filter((p) => p.role === "admin").length, "admin") },
       ],
     },
-    { k: "bars", label: "New patient sign-ups per week, last 12 weeks", values: signups, tone: "amber", axis: [formatClinicDateShort(weeks[0]), formatClinicDateShort(weeks[6]), formatClinicDateShort(weeks[11])], height: 64, highlightLast: true },
+    { k: "bars", label: "New patient sign-ups per week, last 12 weeks", values: signups, points: weeks.map((w) => `Week of ${formatClinicDateShort(w)}`), tone: "amber", axis: [formatClinicDateShort(weeks[0]), formatClinicDateShort(weeks[6]), formatClinicDateShort(weeks[11])], height: 64, highlightLast: true },
   ];
 }
 

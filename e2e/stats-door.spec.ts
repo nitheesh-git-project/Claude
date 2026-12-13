@@ -15,7 +15,7 @@ test.describe.configure({ mode: "serial" });
 const db = adminClient();
 const SEEN = { timeout: 60_000 };
 const FIELDS =
-  "identity_hash, identity_salt, cookie_key, heading, helper, button_label, wrong_text, ok_text, max_tries, pause_minutes, require_admin";
+  "identity_hash, identity_salt, cookie_key, heading, helper, button_label, wrong_text, ok_text, max_tries, pause_minutes, require_admin, goal_money_paise, goal_sessions, weekly_summary_admin_ids, weekly_summary_last_week";
 
 let saved: Record<string, unknown> | null = null;
 
@@ -171,10 +171,13 @@ test("SD-005 the right identity opens the stats page; closing the door drops the
 
   // A widget's own filter overrides the page's, for that widget alone.
   await nav.getByRole("button", { name: /^Money/ }).click();
-  await page.getByRole("button", { name: "Filter Money in", exact: true }).click();
+  // A widget's own filter lives in its menu.
+  await page.getByRole("button", { name: "More for Money in", exact: true }).click();
+  await page.getByRole("button", { name: "Filter this widget only" }).click();
   await page.getByRole("group", { name: "Filters for Money in" }).getByRole("button", { name: "Online" }).click();
   await expect(page).toHaveURL(/f_moneyHero=online\.all/);
-  await page.getByRole("button", { name: "Filter Money in", exact: true }).click();
+  await page.getByRole("button", { name: "More for Money in", exact: true }).click();
+  await page.getByRole("button", { name: "Change this widget's filter" }).click();
   await expect(page.locator('[data-widget="moneyHero"]')).toContainText("Only this widget: Online");
 
   await page.getByRole("button", { name: "Close the door" }).click();
@@ -216,6 +219,14 @@ test("SD-011 only a signed-in admin can show names, every reveal is logged, and 
   const plain = await (await fetch(`${BASE}/stats`, { headers: { Cookie: door } })).text();
   expect(plain).toContain("stats-board");
   expect(plain).not.toContain("Show names");
+  // Nor any way into the back office: a figure links to its admin list only for an admin.
+  const doorMoney = await (await fetch(`${BASE}/stats?s=money`, { headers: { Cookie: door } })).text();
+  expect(doorMoney).toContain("stats-board");
+  // The staging debug bar lists /admin/dashboard as a page to jump to, so look
+  // for a drill-down link itself rather than the bare path.
+  expect(doorMoney).not.toMatch(/\/admin\/dashboard\?section=/);
+  const adminMoney = await (await fetch(`${BASE}/stats?s=money`, { headers: { Cookie: `${admin}; ${door}` } })).text();
+  expect(adminMoney).toMatch(/\/admin\/dashboard\?section=money(&amp;|&)tab=/);
   expect((await reveal(`${patient}; ${door}`)).status).toBe(403);
   // An admin still needs the door.
   expect((await reveal(admin)).status).toBe(403);
@@ -250,6 +261,268 @@ test("SD-011 only a signed-in admin can show names, every reveal is logged, and 
   const hidden = await fetch(`${BASE}/api/admin/stats-names`, { method: "DELETE", headers: { Cookie: `${admin}; ${door}; ${namesCookie}` } });
   expect(hidden.status).toBe(200);
   expect(hidden.headers.get("set-cookie") ?? "").toMatch(/mr_stats_names=;/);
+});
+
+test("SD-013 Edit mode arranges Home, Done keeps it in this browser, Reset puts it back", async ({ page }) => {
+  await openDoor(page);
+  await page.getByLabel("Your identity", { exact: true }).fill("123456");
+  await page.getByRole("button", { name: "Enter" }).click();
+  await expect(page.getByTestId("stats-board")).toBeVisible(SEEN);
+  const first = () => page.locator("[data-widget]").first();
+  await expect(first()).toHaveAttribute("data-widget", "moneyHero");
+
+  await page.getByTestId("stats-edit").click();
+  const bar = page.getByTestId("stats-editbar");
+  await expect(bar.getByRole("heading", { name: "Editing Home" })).toBeVisible();
+  // While editing, a widget's own controls give way to its arranging tools.
+  await expect(page.getByRole("button", { name: "More for Money in", exact: true })).toBeHidden();
+  await page.getByRole("button", { name: "Move Money in later" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Money in moved to place 2" })).toBeAttached();
+  await page.getByRole("button", { name: "Remove Live visitors from Home" }).click();
+  await bar.getByRole("button", { name: "Add widgets" }).click();
+  await page.getByRole("button", { name: "Add Refunds to Home" }).click();
+  await page.getByRole("group", { name: "Size of Orders" }).getByRole("button", { name: "Full width" }).click();
+  await bar.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(bar).toBeHidden();
+
+  // Kept across a reload, and only in this browser.
+  await page.reload();
+  await expect(page.getByTestId("stats-board")).toBeVisible(SEEN);
+  await expect(first()).toHaveAttribute("data-widget", "orders");
+  await expect(page.locator('[data-widget="orders"]')).toHaveClass(/bx-s12/);
+  await expect(page.locator('[data-widget="liveNow"]')).toHaveCount(0);
+  await expect(page.locator('[data-widget="refunds"]')).toBeVisible();
+
+  // Cancel throws an edit away; Reset to default brings back the shipped Home.
+  await page.getByTestId("stats-edit").click();
+  await page.getByRole("button", { name: "Remove Orders from Home" }).click();
+  await page.getByTestId("stats-editbar").getByRole("button", { name: "Cancel" }).click();
+  await expect(page.locator('[data-widget="orders"]')).toBeVisible();
+  await page.getByTestId("stats-edit").click();
+  await page.getByTestId("stats-editbar").getByRole("button", { name: "Reset to default" }).click();
+  await page.getByTestId("stats-editbar").getByRole("button", { name: "Done", exact: true }).click();
+  await expect(first()).toHaveAttribute("data-widget", "moneyHero");
+  await expect(page.locator('[data-widget="refunds"]')).toHaveCount(0);
+  expect(await page.evaluate(() => window.localStorage.getItem("mr-stats-home"))).toBeNull();
+
+  // Refresh reads the figures again from the header.
+  await page.getByTestId("stats-refresh").click();
+  await expect(page.getByTestId("stats-live-pill")).toContainText(/updated/, SEEN);
+});
+
+test("SD-014 the report PDF is built on the server, behind the door, on the export letterhead", async () => {
+  const report = (cookie: string | null, body: Record<string, unknown>) =>
+    fetch(`${BASE}/api/stats-report`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-real-ip": testAddress(), ...(cookie ? { Cookie: cookie } : {}) },
+      body: JSON.stringify(body),
+    });
+  const asked = { range: "30d", mode: "all", country: "all", overrides: { moneyHero: "online.all" }, sections: ["money", "sessions"] };
+  // No pass: not a read of the books.
+  expect((await report(null, asked)).status).toBe(401);
+  const door = passCookie(await tryDoor("123456", testAddress()));
+  expect((await report(door, { ...asked, sections: [] })).status).toBe(400);
+  expect((await report(door, { ...asked, sections: ["nope"] })).status).toBe(400);
+  const bad = await fetch(`${BASE}/api/stats-report`, { method: "POST", headers: { "Content-Type": "application/json", Cookie: door }, body: "{not json" });
+  expect(bad.status).toBe(400);
+
+  const res = await report(door, asked);
+  expect(res.status, await res.clone().text().catch(() => "")).toBe(200);
+  expect(res.headers.get("content-type")).toBe("application/pdf");
+  expect(res.headers.get("content-disposition")).toMatch(/attachment; filename="moverestore-stats-[a-z]+-30d-\d{4}-\d{2}-\d{2}\.pdf"/);
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  expect(new TextDecoder().decode(bytes.slice(0, 5))).toBe("%PDF-");
+});
+
+test("SD-015 Home compares each figure, reads every bar, and each widget's menu expands, downloads and removes", async ({ page }) => {
+  await openDoor(page);
+  await page.getByLabel("Your identity", { exact: true }).fill("123456");
+  await page.getByRole("button", { name: "Enter" }).click();
+  await expect(page.getByTestId("stats-board")).toBeVisible(SEEN);
+
+  // The headline says how it moved against the period before, in words too.
+  const delta = page.locator('[data-widget="moneyHero"]').getByTestId("stats-delta");
+  await expect(delta).toBeVisible();
+  await expect(delta).toContainText("vs the same day last week");
+  await expect(delta.locator(".bx-srnote")).toHaveText(/^(Up|Down) \d+(%|×) vs|^(No change|New) vs/);
+
+  // A chart is read bar by bar from the keyboard, value and time together.
+  const bars = page.locator('[data-widget="moneyHero"] .bx-barswrap');
+  await bars.focus();
+  await page.keyboard.press("End");
+  const tip = page.locator('[data-widget="moneyHero"]').getByTestId("stats-bar-tip");
+  await expect(tip).toBeVisible();
+  await expect(tip).toContainText("₹");
+  await page.keyboard.press("Escape");
+  await expect(tip).toBeHidden();
+
+  // The menu holds everything one can do with a widget; Escape hands focus back.
+  const menuButton = page.getByRole("button", { name: "More for Money in", exact: true });
+  await menuButton.click();
+  const menu = page.getByRole("list", { name: "What you can do with Money in" });
+  await expect(menu.getByRole("button", { name: "Expand" })).toBeVisible();
+  await expect(menu.getByRole("button", { name: "Download as CSV" })).toBeVisible();
+  await expect(menu.getByRole("button", { name: "Remove from Home" })).toBeVisible();
+  // The door alone is not the back office: no admin links for a door holder.
+  await expect(menu.getByRole("link", { name: /in the admin/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(menuButton).toBeFocused();
+
+  const download = page.waitForEvent("download");
+  await menuButton.click();
+  await menu.getByRole("button", { name: "Download as CSV" }).click();
+  expect((await download).suggestedFilename()).toMatch(/^moverestore-stats-[a-z]+-today-moneyHero\.csv$/);
+
+  await menuButton.click();
+  await menu.getByRole("button", { name: "Expand" }).click();
+  const expanded = page.getByRole("dialog", { name: "Money in" });
+  await expect(expanded).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(expanded).toBeHidden();
+
+  // Remove from Home says where the widget still lives, and Undo brings it back.
+  await page.getByRole("button", { name: "More for Orders", exact: true }).click();
+  await page.getByRole("list", { name: "What you can do with Orders" }).getByRole("button", { name: "Remove from Home" }).click();
+  await expect(page.locator('[data-widget="orders"]')).toHaveCount(0);
+  const undo = page.getByTestId("stats-home-undo");
+  await expect(undo).toContainText("It is still in Money");
+  await undo.getByRole("button", { name: "Undo" }).click();
+  await expect(page.locator('[data-widget="orders"]')).toBeVisible();
+  expect(await page.evaluate(() => window.localStorage.getItem("mr-stats-home"))).toBeNull();
+});
+
+test("SD-016 picked dates and filters show as tags, travel in the link and the report, and a bad date falls back", async ({ page }) => {
+  const door = passCookie(await tryDoor("123456", testAddress()));
+  // Dates the clinic's clock has not reached, or past the 90 days kept, are not a range.
+  const far = await (await fetch(`${BASE}/stats?range=custom&from=2001-01-01&to=2001-01-05`, { headers: { Cookie: door } })).text();
+  expect(far).toContain("stats-board");
+  expect(far).not.toContain("1 Jan – 5 Jan");
+
+  await openDoor(page);
+  await page.getByLabel("Your identity", { exact: true }).fill("123456");
+  await page.getByRole("button", { name: "Enter" }).click();
+  await expect(page.getByTestId("stats-board")).toBeVisible(SEEN);
+
+  await page.getByTestId("stats-filters").click();
+  const panel = page.getByTestId("stats-filters-panel");
+  await expect(panel).toBeVisible();
+  // Both days start on today; From is moved back to the first day the grid offers.
+  await panel.getByRole("button", { name: "From", exact: true }).click();
+  const picker = page.getByRole("dialog", { name: "From which day?" });
+  await expect(picker).toBeVisible();
+  const days = picker.getByRole("group").getByRole("button");
+  await days.and(page.locator(":enabled")).first().click();
+  await picker.getByRole("button", { name: "Done" }).click();
+  await expect(picker).toBeHidden();
+  await panel.getByRole("button", { name: "Show these dates" }).click();
+  await expect(page).toHaveURL(/range=custom&from=\d{4}-\d{2}-\d{2}&to=\d{4}-\d{2}-\d{2}/, SEEN);
+  const url = new URL(page.url());
+  const from = url.searchParams.get("from")!;
+  const max = url.searchParams.get("to")!;
+  const span = Math.round((Date.parse(max) - Date.parse(from)) / 86_400_000) + 1;
+  await expect(page.locator('[data-widget="moneyHero"]').getByTestId("stats-delta")).toContainText(
+    span === 1 ? "vs the day before" : `vs the ${span} days before`,
+    SEEN
+  );
+
+  // The panel stays open; a mode becomes a tag one can take off.
+  if (!(await panel.isVisible())) await page.getByTestId("stats-filters").click();
+  await panel.getByRole("button", { name: "Online", exact: true }).click();
+  await expect(page).toHaveURL(/mode=online/, SEEN);
+  const tags = page.getByRole("list", { name: "Filters on" });
+  await expect(tags.getByRole("button", { name: "Remove the filter Online" })).toBeVisible();
+
+  await page.getByTestId("stats-copy-link").click();
+  await expect(page.getByTestId("stats-link-note")).toContainText(/Link copied|address bar holds the same link/);
+
+  await tags.getByRole("button", { name: "Remove the filter Online" }).click();
+  await expect(page).not.toHaveURL(/mode=online/, SEEN);
+  await expect(page).toHaveURL(/range=custom/);
+
+  // The report follows the same dates and names them in its file.
+  const res = await fetch(`${BASE}/api/stats-report`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-real-ip": testAddress(), Cookie: door },
+    body: JSON.stringify({ range: "custom", from, to: max, mode: "all", country: "all", sections: ["money"] }),
+  });
+  expect(res.status, await res.clone().text().catch(() => "")).toBe(200);
+  expect(res.headers.get("content-disposition")).toContain(`-${from}-to-${max}-`);
+});
+
+test("SD-017 Home shows the month against its goals, says plainly when none are set, and a phone stacks it by priority", async ({ browser }) => {
+  const door = passCookie(await tryDoor("123456", testAddress()));
+  const home = async () => (await fetch(`${BASE}/stats`, { headers: { Cookie: door } })).text();
+
+  await db.from("stats_door_controls").update({ goal_money_paise: null, goal_sessions: null }).eq("id", 1);
+  const none = await home();
+  expect(none).toMatch(/This month(&#x27;|&#39;|')s goals/);
+  expect(none).toContain("No monthly goals are set yet.");
+  // Says nothing about where goals are set: the door holder may not be an admin.
+  expect(none).not.toMatch(/Sign-in &amp; security|Settings → /);
+
+  const { error } = await db.from("stats_door_controls").update({ goal_money_paise: 5_000_000, goal_sessions: 40 }).eq("id", 1);
+  expect(error, error?.message).toBeNull();
+  const set = await home();
+  expect(set).toMatch(/of ₹50K · \d+%/);
+  expect(set).toMatch(/of 40 · \d+%/);
+  expect(set).toMatch(/On pace|Behind|Goal reached/);
+  expect(set).toContain("where an even pace would be by the end of today");
+
+  // A phone keeps Home's essentials, most urgent first, and the header's door button keeps its name.
+  const phone = await browser.newContext({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+  const page = await phone.newPage();
+  await openDoor(page);
+  await page.getByLabel("Your identity", { exact: true }).fill("123456");
+  await page.getByRole("button", { name: "Enter" }).click();
+  await expect(page.getByTestId("stats-board")).toBeVisible(SEEN);
+  const shown = page.locator("[data-widget]:visible");
+  await expect(shown.nth(1)).toHaveAttribute("data-widget", "goals");
+  await expect(shown.nth(0)).toHaveAttribute("data-widget", "moneyHero");
+  await expect(shown.nth(2)).toHaveAttribute("data-widget", "today");
+  await expect(page.getByRole("button", { name: "Close the door" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Report" })).toBeVisible();
+  await phone.close();
+});
+
+test("SD-018 only a Settings admin sets the goals, and the weekly summary only goes to active admins", async () => {
+  const save = (body: Record<string, unknown>, cookie?: string) =>
+    fetch(`${BASE}/api/admin/stats-goals`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(cookie ? { Cookie: cookie } : {}) },
+      body: JSON.stringify(body),
+    });
+  const { data: people, error } = await db.from("profiles").select("id, email").in("email", [QA_EMAILS.admin, QA_EMAILS.patientA]);
+  expect(error, error?.message).toBeNull();
+  const adminId = people!.find((p) => p.email === QA_EMAILS.admin)!.id as string;
+  const patientId = people!.find((p) => p.email === QA_EMAILS.patientA)!.id as string;
+  const ok = { goalMoneyRupees: 75000, goalSessions: 30, summaryAdminIds: [adminId] };
+
+  expect((await save(ok)).status).toBe(403);
+  expect((await save(ok, await cookieHeaderFor(QA_EMAILS.patientA))).status).toBe(403);
+  const admin = await cookieHeaderFor(QA_EMAILS.admin);
+  expect((await save({ ...ok, goalMoneyRupees: 10.5 }, admin)).status).toBe(400);
+  expect((await save({ ...ok, summaryAdminIds: [patientId] }, admin)).status).toBe(400);
+  const bad = await fetch(`${BASE}/api/admin/stats-goals`, { method: "POST", headers: { "Content-Type": "application/json", Cookie: admin }, body: "{not json" });
+  expect(bad.status).toBe(400);
+
+  const before = new Date(Date.now() - 5_000).toISOString();
+  const res = await save(ok, admin);
+  expect(res.status, await res.clone().text()).toBe(200);
+  const { data: row } = await db.from("stats_door_controls").select("goal_money_paise, goal_sessions, weekly_summary_admin_ids").eq("id", 1).single();
+  expect(row).toEqual({ goal_money_paise: 7_500_000, goal_sessions: 30, weekly_summary_admin_ids: [adminId] });
+  const { data: logged } = await db
+    .from("admin_activity_log")
+    .select("details")
+    .eq("action", "stats_goals.set")
+    .eq("actor_id", adminId)
+    .gte("created_at", before);
+  expect((logged ?? []).length).toBeGreaterThan(0);
+
+  // The screen that sets them, beside the door's own settings.
+  const screen = await (await fetch(`${BASE}/admin/dashboard?section=settings&tab=access&sub=security`, { headers: { Cookie: admin } })).text();
+  expect(screen).toContain("stats-goals-settings");
+  expect(screen).toContain("Weekly summary email");
 });
 
 test("SD-006 only an admin with Settings may change the door", async () => {
@@ -306,6 +579,9 @@ test("SD-008 asking for an admin sign-in hides the door from everyone else", asy
   try {
     expect((await fetch(`${BASE}/stats`)).status).toBe(404);
     expect((await tryDoor("e2e-door-identity", testAddress())).status).toBe(404);
+    // The report route answers the same 404, and says nothing about who it is for.
+    const report = await fetch(`${BASE}/api/stats-report`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sections: ["money"] }) });
+    expect(report.status).toBe(404);
     const patient = await cookieHeaderFor(QA_EMAILS.patientA);
     expect((await fetch(`${BASE}/stats`, { headers: { Cookie: patient } })).status).toBe(404);
     const admin = await cookieHeaderFor(QA_EMAILS.admin);

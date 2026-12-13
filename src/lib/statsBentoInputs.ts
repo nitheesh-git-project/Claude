@@ -8,6 +8,7 @@
 // patient could use.
 
 import type { GaInput } from "./googleAnalyticsReport";
+import type { StatsGoals } from "./statsGoals";
 import type { AdminSettings } from "./adminSettings";
 import type { StatsSnapshot } from "./statsOverview";
 
@@ -188,6 +189,8 @@ export type BentoInputs = {
   activity: BActivity[] | null;
   testimonial: { quote: string; rating: number | null; condition_label: string | null } | null;
   settings: AdminSettings | null;
+  /** This month's goals from the stats door's settings; null when that row could not be read. */
+  goals: StatsGoals | null;
   /** The newest change to the site's settings, from the admin log. */
   settingsChangedAt: string | null;
 };

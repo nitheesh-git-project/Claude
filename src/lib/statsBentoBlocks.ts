@@ -7,6 +7,7 @@
 // unmasked (statsBento.maskName), and no id or link.
 
 import type { BentoWidgetId } from "./statsBento";
+import type { BentoDelta } from "./statsCompare";
 
 /** Colours, as roles; the page maps each to a validated palette entry. */
 export type BentoTone = "brand" | "indigo" | "amber" | "rose" | "slate" | "teal2" | "soft" | "hi";
@@ -14,25 +15,48 @@ export type BentoTone = "brand" | "indigo" | "amber" | "rose" | "slate" | "teal2
 export type BentoChip = { text: string; tone?: BentoTone };
 
 export type BentoBlock =
-  | { k: "big"; value: string; label?: string; size?: "hero" | "lg" | "md"; chips?: BentoChip[] }
+  | {
+      k: "big";
+      value: string;
+      label?: string;
+      size?: "hero" | "lg" | "md";
+      chips?: BentoChip[];
+      /** Against the stretch before (statsCompare.ts). */
+      delta?: BentoDelta;
+      /** A small trend line beside the figure: its last days, oldest first. */
+      spark?: { values: number[]; label: string; paise?: boolean };
+    }
   | { k: "label"; text: string }
   | { k: "chips"; items: BentoChip[] }
   | { k: "stack"; label: string; parts: { label: string; value: string; weight: number; tone: BentoTone }[] }
-  | { k: "meters"; items: { label: string; value: string; pct: number; tone?: BentoTone }[] }
+  | { k: "meters"; items: { label: string; value: string; pct: number; tone?: BentoTone; /** A thin line across the track at this percentage (a pace, a target), told in text elsewhere. */ mark?: number }[] }
   | { k: "rows"; items: { label: string; value: string; tone?: BentoTone; chip?: BentoChip }[] }
-  | { k: "list"; items: { title: string; sub: string; right?: string; chip?: BentoChip }[] }
+  | { k: "list"; items: { title: string; sub: string; right?: string; chip?: BentoChip }[]; /** No initial badge: the rows are not people or things with names. */ plain?: boolean }
   | { k: "tiles"; min?: number; items: { label: string; value: string; tone?: BentoTone }[] }
   | { k: "stages"; items: { label: string; value: string; note?: string; tone?: BentoTone }[] }
   | { k: "bubbles"; label: string; items: { value: string; label: string; weight: number; tone: BentoTone }[] }
   | { k: "donut"; label: string; center: string; sub: string; items: { label: string; value: number; amount: string; tone: BentoTone }[] }
-  | { k: "bars"; label: string; values: number[]; tone: BentoTone; axis: string[]; height?: number; highlightLast?: boolean; paise?: boolean }
+  | {
+      k: "bars";
+      label: string;
+      values: number[];
+      tone: BentoTone;
+      axis: string[];
+      height?: number;
+      highlightLast?: boolean;
+      paise?: boolean;
+      /** Each bar's own name for its tooltip ("3 Dec", "6 PM"); the axis holds only three. */
+      points?: string[];
+    }
   | { k: "table"; columns: string[]; rows: string[][]; caption: string }
   | { k: "heat"; columns: string[]; rows: { label: string; cells: { text: string; level: number }[] }[]; caption: string }
   | { k: "quote"; text: string; who: string }
   | { k: "gantt"; ticks: string[]; todayPct: number | null; rows: { label: string; sub: string; chip: BentoChip; used: string; usedPct: number; startPct: number; widthPct: number }[] }
   | { k: "groups"; items: { title: string; blocks: BentoBlock[] }[] }
   | { k: "note"; text: string }
-  | { k: "empty"; text: string };
+  /** A widget with nothing to show. `error`: its rows could not be read (it
+   *  offers a retry). `off`: the source is not connected. Neither is a zero. */
+  | { k: "empty"; text: string; tone?: "error" | "off" };
 
 export type BentoPane = { label: string; subtitle?: string; blocks: BentoBlock[] };
 
@@ -52,7 +76,7 @@ export type BentoWidgetData = {
 export const BENTO_UNREADABLE = "We couldn't read this one just now. Every other figure on the page is unaffected.";
 
 export function unreadableWidget(id: BentoWidgetId, title: string): BentoWidgetData {
-  return { id, title, panes: [{ label: "", blocks: [{ k: "empty", text: BENTO_UNREADABLE }] }] };
+  return { id, title, panes: [{ label: "", blocks: [{ k: "empty", text: BENTO_UNREADABLE, tone: "error" }] }] };
 }
 
 // ---------------------------------------------------------------- numbers
@@ -96,13 +120,19 @@ export function tally<T>(rows: T[], key: (t: T) => string | null | undefined): [
 
 // ---------------------------------------------------------------- report
 
-/** Every figure a widget shows, as (what, value) lines, in reading order. */
-export function blockLines(blocks: BentoBlock[]): [string, string][] {
+/**
+ * Every figure a widget shows, as (what, value) lines, in reading order.
+ * `summariseBars` writes a chart's series as its total and highest point
+ * rather than every point -- what a printed page can be read for; the CSV
+ * keeps every point for a spreadsheet.
+ */
+export function blockLines(blocks: BentoBlock[], opts: { summariseBars?: boolean } = {}): [string, string][] {
   const out: [string, string][] = [];
   for (const b of blocks) {
     switch (b.k) {
       case "big":
         out.push([b.label ?? "Total", b.value]);
+        if (b.delta) out.push(["Change", b.delta.aria]);
         for (const c of b.chips ?? []) out.push(["Note", c.text]);
         break;
       case "label":
@@ -130,10 +160,18 @@ export function blockLines(blocks: BentoBlock[]): [string, string][] {
       case "donut":
         for (const i of b.items) out.push([i.label, i.amount]);
         break;
-      case "bars":
+      case "bars": {
         // Money bars are paise: the report writes them in rupees, like everything else.
-        out.push([b.label, b.values.map((v) => (b.paise ? (v / 100).toFixed(2) : String(v))).join(" ")]);
+        const shown = (v: number) => (b.paise ? `₹${(v / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : countText(v));
+        if (opts.summariseBars) {
+          const total = b.values.reduce((t, v) => t + v, 0);
+          const peak = Math.max(0, ...b.values);
+          out.push([b.label, `${b.values.length} points · total ${shown(total)} · highest ${shown(peak)}`]);
+        } else {
+          out.push([b.label, b.values.map((v) => (b.paise ? (v / 100).toFixed(2) : String(v))).join(" ")]);
+        }
         break;
+      }
       case "table":
         for (const r of b.rows) out.push([r[0] ?? "", r.slice(1).join(" · ")]);
         break;
@@ -147,7 +185,7 @@ export function blockLines(blocks: BentoBlock[]): [string, string][] {
         for (const r of b.rows) out.push([r.label, `${r.chip.text} · ${r.used} · ${r.sub}`]);
         break;
       case "groups":
-        for (const g of b.items) for (const [k, v] of blockLines(g.blocks)) out.push([`${g.title}: ${k}`, v]);
+        for (const g of b.items) for (const [k, v] of blockLines(g.blocks, opts)) out.push([`${g.title}: ${k}`, v]);
         break;
       case "empty":
         out.push(["Note", b.text]);
@@ -155,6 +193,34 @@ export function blockLines(blocks: BentoBlock[]): [string, string][] {
     }
   }
   return out;
+}
+
+/** The columns of the stats report PDF, the same table shape every admin data export prints. */
+export const REPORT_COLUMNS = ["Section", "Widget", "View", "What", "Value"];
+
+/**
+ * The stats report as table rows for the shared export PDF (tablePdf.ts):
+ * one row per figure, the section and widget written once where they start
+ * so the printed table reads in groups rather than as a wall of repeats.
+ */
+export function statsReportRows(sections: { label: string; widgets: BentoWidgetData[] }[]): string[][] {
+  const rows: string[][] = [];
+  for (const s of sections) {
+    let firstOfSection = true;
+    for (const w of s.widgets) {
+      let firstOfWidget = true;
+      for (const pane of w.panes) {
+        let firstOfPane = true;
+        for (const [what, value] of blockLines(pane.blocks, { summariseBars: true })) {
+          rows.push([firstOfSection ? s.label : "", firstOfWidget ? w.title : "", firstOfPane ? pane.label : "", what, value]);
+          firstOfSection = false;
+          firstOfWidget = false;
+          firstOfPane = false;
+        }
+      }
+    }
+  }
+  return rows;
 }
 
 function csvCell(value: string): string {

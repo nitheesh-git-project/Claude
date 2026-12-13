@@ -245,9 +245,15 @@ client is the only writer and the log is append-only from any session.
   patient, therapist and hospital sign-in cards, and "Email me a reset link"
   on the profile) emails a link to `/reset-password`, which needs no current
   password because the inbox is the proof. **`/reset-password` shows its form
-  only to somebody who arrived through a link** this tab exchanged (a code,
-  a token hash, or a `type=recovery` fragment; a sessionStorage mark keeps
-  it across a refresh): typed in while signed in, it sent a person to set a
+  only to somebody who arrived through a link** that was really exchanged
+  in this tab (a code, a token hash, or a `type=recovery` fragment; a
+  sessionStorage mark keeps it across a refresh). The browser Supabase
+  client exchanges a `?code=` itself during init, so the page cannot judge
+  by its own exchange: it reads the address at first render and counts the
+  code as exchanged when the client has since stripped it
+  (`src/lib/recoveryArrival.ts`). A code still in the address -- typed, or
+  a link requested in another browser, which has no verifier here -- never
+  opens the form for a session that was already signed in: typed in while signed in, it sent a person to set a
   new password without the current one. The admin sign-in has no
   pre-auth "Forgot password?" by decision (`AdminLoginCard`): another admin
   issues a set-password link. Supabase's own `updateUser({ password })`
@@ -332,12 +338,72 @@ client is the only writer and the log is append-only from any session.
     `?country=india|abroad`; India is `pricing_country` null or `IN`) and a
     widget's own override (`?f_<widget>=mode.country`). Ranges run in whole
     IST days ending with today; "Today" compares with the same weekday last
-    week. Home leads with money and orders; the widgets listed in
-    `BENTO_NOT_HOME` show there only once pinned with "Add widget" (saved in
-    that browser's `localStorage`, as is the dark theme). "Create report"
-    prints the chosen sections as a PDF or downloads one CSV per section in
-    a zip, built in the browser from the same figures the page shows, with
-    a formula guard on every cell.
+    week. Picked dates are `?range=custom&from=YYYY-MM-DD&to=YYYY-MM-DD`,
+    whole IST days inside the last 90 (`CUSTOM_RANGE_MAX_DAYS`, the logs'
+    read window), compared with as many days just before; dates outside
+    that, reversed or unreadable fall back to Today (`parseBentoFilters`).
+    Google Analytics reports are kept per preset range, so on picked dates
+    its widgets say to pick a preset rather than show another range's
+    visits. The mode, country and dates sit behind one "Filters" button
+    and show as removable tags; "Copy link" copies the address, which
+    already holds every filter (the link still asks for the identity).
+    A headline figure says how it moved against the period before
+    (`compareFigures` in `statsCompare.ts`: ▲/▼ with a percentage, "New",
+    "No change", read aloud as "Up 12% vs ..."), coloured by whether up is
+    good for that figure, and some carry a small trend line. Every bar
+    chart names each bar's value and time on hover, tap or the arrow keys.
+    Each widget's ⋯ menu holds Expand (a dialog), its own filter, "Download
+    as CSV" and, on Home, "Remove from Home" with Undo. "This month's goals"
+    (`statsBentoGoals.ts`, maths in `statsGoals.ts`) sets the IST calendar
+    month's money in (captured plus cash at the door) and completed sessions
+    against the goals on the door's row (`goal_money_paise`,
+    `goal_sessions`, set on Settings -> Sign-in & security -> "Stats page
+    goals and weekly summary"), with a line where an even pace would be by
+    today and the words "On pace", "Behind" (and what each day left needs)
+    or "Goal reached"; it ignores the page's range and filters. With no goal
+    set it says so, and never says where goals are set. The page reads only
+    the goal columns of that row, never its secrets. On a phone, Home as
+    shipped stacks its essentials most urgent first (`BENTO_HOME_COMPACT`,
+    `bentoPhoneStack`): the elements move, not CSS `order`, so the keyboard
+    meets them as seen; the header keeps to two rows (the door button keeps
+    its name, drawn as an icon), and the open section stays in view in the
+    sideways section list. Chart colours come
+    from one palette checked for colour-blind separation in both themes
+    (`--c-*` in `stats-bento.css`), and every mark is named in text. Home leads with money and orders; the widgets listed in
+    `BENTO_NOT_HOME` are held back from the shipped Home. "Edit" (Home only)
+    arranges it on a copy -- drag or arrow buttons to move, S/M/L/Full,
+    remove, "Add widgets" from any section, "Reset to default" -- and Done
+    keeps it in that browser's `localStorage` (`mr-stats-home`; the older
+    pins in `mr-stats-pins` are folded in once), as is the dark theme. The
+    layout rules are pure (`HomeLayout` in `statsBento.ts`); a stored layout
+    is read defensively. A Home as shipped keeps the phone's shorter list;
+    an edited one shows exactly what was chosen on every device.
+  - **"Create report" as a PDF is the admin data export's document, built
+    on the server.** `POST /api/stats-report` takes only the filters and the
+    sections, checks the door exactly as the page does
+    (`checkStatsDoorPass`: 503 unreadable or not set up, 404 when the door
+    also asks for an admin sign-in the viewer lacks, 401 without a valid
+    pass), re-reads every source and typesets the figures with
+    `buildTablePdf` (`tablePdf.ts`: the same letterhead, table and footer
+    as every admin export), one row per figure (`statsReportRows`, a chart
+    as its total and highest point). It always prints initials: a document
+    leaves the page, and full names are a logged, 15-minute, on-screen
+    reveal. Bounded by the `statsReport` rate limit. The CSV is still built
+    in the browser from the figures on screen, with a formula guard on
+    every cell.
+  - **The page says when it is loading, and when it couldn't load.** A
+    browser with a valid pass gets a grey skeleton of the board while the
+    sources are read: a `Suspense` fallback inside `page.tsx`, after every
+    check that can answer 404, because a route `loading.tsx` would start the
+    stream first and turn that 404 into a 200 for everyone. A filter, a
+    refresh or a retry runs a thin bar across the top. The header's refresh
+    button reads again and, when nothing new came back (offline, a failed
+    render, 20 seconds), says "Couldn't refresh · figures from <time>"
+    rather than leaving old figures looking new. A widget with nothing to
+    show says which of three things it is -- no rows yet, a failed read
+    (with "Try again"), or a source not connected -- by icon and words. The
+    Google Analytics widgets say how fresh their kept reports are ("as of
+    <time> IST"), and the crumbs say "All times IST".
   - **How it is built.** `src/lib/statsBentoServer.ts` reads every source
     in parallel with the service role, each one on its own: a failed or
     cut-short read is `null`, and only the widgets that need it say "We
@@ -379,14 +445,19 @@ client is the only writer and the log is append-only from any session.
     requested. Unset, the two widgets say GA is not connected; a failed
     read says so, never a zero. Visitor figures elsewhere come from the
     cookie-banner answers and the activity log. The page names no back-office screen or path and links
-    into none: whoever holds the identity may not be an admin.
+    into none for a door holder: whoever holds the identity may not be an
+    admin. Only a signed-in admin gets links from a figure to the admin list
+    it counts (`STATS_DRILL` in `statsDrill.ts`: the headline figure, the
+    widget's menu and the expanded view, opening in a new tab), and only to
+    screens that admin's scope opens (`statsDrillLinks`, through
+    `visibleScreenKeys`); everyone else's render carries none.
   - **Where it is.** The header shows Staging or Production as a label only
     (from `NEXT_PUBLIC_SHOW_DEBUG_NAV`, the debug bar's own signal) and
     "Test data" on staging; each deployment reads its own database. Home
     and Live re-read once a minute while the tab is visible.
   - The page stands alone (`isStatsRoute`: no Navbar, no Footer) but keeps
     the debug bar, and is `noindex`.
-  Tests: `statsDoor.test.ts` (the names pass too), `statsOverview.test.ts`, `statsBento.test.ts`; `e2e/stats-door.spec.ts`; `/stats` is in the
+  Tests: `statsDoor.test.ts` (the names pass too), `statsOverview.test.ts`, `statsBento.test.ts` (picked dates too), `statsCompare.test.ts`, `statsDrill.test.ts`, `statsGoals.test.ts`, `statsWeekly.test.ts`; `e2e/stats-door.spec.ts`; `/stats` is in the
   accessibility scan's `PAGES`.
 - **Rate limiting is Postgres, not Redis, and it fails open.** 173 route
   handlers had nothing throttled. `src/lib/rateLimit.ts` holds the named

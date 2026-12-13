@@ -101,7 +101,7 @@ Copy `.env.example` to `.env.local`. Server-only values must **never** take a `N
 | `NEXT_PUBLIC_RAZORPAY_KEY_ID` | Yes | Razorpay key id, sent to the browser to open checkout |
 | `RAZORPAY_KEY_SECRET` | Yes | **Server-only.** Orders, signature verification, refunds |
 | `RAZORPAY_WEBHOOK_SECRET` | Recommended | **Server-only.** Webhook signing secret; without it the webhook answers 503 and the browser callback is the only confirmation |
-| `CRON_SECRET` | Recommended | **Server-only.** Bearer token for `/api/cron/maintenance` (run every 30 min by `.github/workflows/maintenance.yml`) |
+| `CRON_SECRET` | Recommended | **Server-only.** Bearer token for `/api/cron/maintenance` (run every 30 min by pg_cron in Supabase, reading it from Vault as `cron_secret` -- end of `supabase/schema.sql`; `.github/workflows/maintenance.yml` is the backup) |
 | `GOOGLE_CALENDAR_CLIENT_ID` / `_CLIENT_SECRET` | For Meet links | OAuth2 web-app credentials |
 | `GOOGLE_CALENDAR_REFRESH_TOKEN` | For Meet links | Obtained once with `node scripts/get-google-refresh-token.mjs` |
 | `GOOGLE_CALENDAR_ID` | For Meet links | Calendar the session events are created on |
