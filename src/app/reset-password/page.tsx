@@ -43,11 +43,11 @@ export default function ResetPasswordPage() {
 
   useEffect(() => {
     async function establishSession() {
-      // Supabase's password-reset email can land here either as a PKCE
-      // "?code=" param (needs exchanging) or an implicit "#access_token="
-      // fragment (already picked up automatically by detectSessionInUrl) -
-      // handle both so this works regardless of the project's auth flow
-      // setting.
+      // The reset email (supabase/templates/recovery.html) and an admin's
+      // one-time link both carry "?token_hash=", verified here in whatever
+      // browser opens it. A project still on Supabase's default template
+      // sends a PKCE "?code=" (only works in the browser that asked) or an
+      // implicit "#access_token=" fragment; both are still handled.
       const url = new URL(window.location.href);
       const { code, tokenHash, hashSaysRecovery, viaLink } = arrival;
       let exchanged = false;

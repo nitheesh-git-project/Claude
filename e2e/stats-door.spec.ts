@@ -14,6 +14,15 @@ test.describe.configure({ mode: "serial" });
 
 const db = adminClient();
 const SEEN = { timeout: 60_000 };
+// The board streams in behind a Suspense boundary: for a moment after a load
+// React holds the finished board in a hidden <div hidden id="S:0"> before it
+// moves it into place, so a bare getByTestId can match two boards and fail
+// on strict mode -- and so can any control inside it. Wait for the board on
+// screen and for the hidden copy to be gone before touching anything.
+async function boardReady(page: Page) {
+  await expect(page.getByTestId("stats-board").filter({ visible: true })).toBeVisible(SEEN);
+  await expect(page.getByTestId("stats-board")).toHaveCount(1, SEEN);
+}
 const FIELDS =
   "identity_hash, identity_salt, cookie_key, heading, helper, button_label, wrong_text, ok_text, max_tries, pause_minutes, require_admin, goal_money_paise, goal_sessions, weekly_summary_admin_ids, weekly_summary_last_week";
 
@@ -136,7 +145,7 @@ test("SD-005 the right identity opens the stats page; closing the door drops the
   await page.getByLabel("Your identity", { exact: true }).fill("123456");
   await page.getByRole("button", { name: "Enter" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Welcome in." })).toBeVisible(SEEN);
-  await expect(page.getByTestId("stats-board")).toBeVisible(SEEN);
+  await boardReady(page);
   await expect(page.getByRole("heading", { level: 1, name: "Stats dashboard" })).toBeVisible();
   // Home opens on money and orders, today's figures.
   await expect(page.locator('[data-widget="moneyHero"]')).toContainText("₹");
@@ -267,7 +276,7 @@ test("SD-013 Edit mode arranges Home, Done keeps it in this browser, Reset puts 
   await openDoor(page);
   await page.getByLabel("Your identity", { exact: true }).fill("123456");
   await page.getByRole("button", { name: "Enter" }).click();
-  await expect(page.getByTestId("stats-board")).toBeVisible(SEEN);
+  await boardReady(page);
   const first = () => page.locator("[data-widget]").first();
   await expect(first()).toHaveAttribute("data-widget", "moneyHero");
 
@@ -287,7 +296,7 @@ test("SD-013 Edit mode arranges Home, Done keeps it in this browser, Reset puts 
 
   // Kept across a reload, and only in this browser.
   await page.reload();
-  await expect(page.getByTestId("stats-board")).toBeVisible(SEEN);
+  await boardReady(page);
   await expect(first()).toHaveAttribute("data-widget", "orders");
   await expect(page.locator('[data-widget="orders"]')).toHaveClass(/bx-s12/);
   await expect(page.locator('[data-widget="liveNow"]')).toHaveCount(0);
@@ -338,7 +347,7 @@ test("SD-015 Home compares each figure, reads every bar, and each widget's menu 
   await openDoor(page);
   await page.getByLabel("Your identity", { exact: true }).fill("123456");
   await page.getByRole("button", { name: "Enter" }).click();
-  await expect(page.getByTestId("stats-board")).toBeVisible(SEEN);
+  await boardReady(page);
 
   // The headline says how it moved against the period before, in words too.
   const delta = page.locator('[data-widget="moneyHero"]').getByTestId("stats-delta");
@@ -402,7 +411,7 @@ test("SD-016 picked dates and filters show as tags, travel in the link and the r
   await openDoor(page);
   await page.getByLabel("Your identity", { exact: true }).fill("123456");
   await page.getByRole("button", { name: "Enter" }).click();
-  await expect(page.getByTestId("stats-board")).toBeVisible(SEEN);
+  await boardReady(page);
 
   await page.getByTestId("stats-filters").click();
   const panel = page.getByTestId("stats-filters-panel");
@@ -475,7 +484,7 @@ test("SD-017 Home shows the month against its goals, says plainly when none are 
   await openDoor(page);
   await page.getByLabel("Your identity", { exact: true }).fill("123456");
   await page.getByRole("button", { name: "Enter" }).click();
-  await expect(page.getByTestId("stats-board")).toBeVisible(SEEN);
+  await boardReady(page);
   const shown = page.locator("[data-widget]:visible");
   await expect(shown.nth(1)).toHaveAttribute("data-widget", "goals");
   await expect(shown.nth(0)).toHaveAttribute("data-widget", "moneyHero");
