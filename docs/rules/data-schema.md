@@ -158,7 +158,15 @@ before.
   touching it - the schema-apply workflow runs it on every push to `main`,
   which is the **live** branch. A schema change merged to `staging`, the
   default branch, reaches staging's own database only when a person applies
-  it; see STAGING.md.
+  it; see STAGING.md. Re-runnability is the whole deployment story.
+- **`create or replace` means the last declaration wins.** Edit the newest
+  one: there are ten `debug_reset_all_data()`, and editing an earlier one
+  changes nothing while reading as though it did.
+- **A `security definer` function is revoked from `public`, `anon` and
+  `authenticated`.** Naming only the last two leaves PUBLIC's implicit grant,
+  callable with the publishable anon key.
+- **Business maths lives in dependency-free `src/lib/` modules**, not inside
+  components, so it can be tested without rendering.
 - **A new Supabase project may hold no table privileges for `anon`,
   `authenticated` or `service_role`, and `schema.sql` does not grant any.**
   It relies on the platform's default privileges, which are absent when the
