@@ -1,11 +1,25 @@
 "use client";
 
-import { useState, useTransition, type ReactNode } from "react";
+import { Fragment, useRef, useState, useTransition, type ReactNode } from "react";
 import { formatClinicDate, formatClinicDateTime } from "@/lib/formatDateTime";
 import { useRouter } from "@/lib/useRouter";
 import SurfaceCard, { EmptyState } from "@/components/dashboard/SurfaceCard";
 import { summariseRiskSweep, type SweepReportLike } from "@/lib/riskSweepSummary";
 import PagedList from "@/components/dashboard/PagedList";
+import ProgressLink from "@/components/system/ProgressLink";
+import { useToast } from "@/lib/toast";
+import {
+  CASE_CLOSE_CHOICES,
+  caseProblemCount,
+  closeChoice,
+  evidenceLines,
+  explainSignal,
+  groupIntoCases,
+  type CaseCloseChoice,
+  type CaseSessionFacts,
+  type FixLink,
+  type RiskCase,
+} from "@/lib/riskCases";
 import {
   MIN_REVIEW_NOTE_LENGTH,
   RISK_SEVERITY_LABELS,
@@ -25,6 +39,7 @@ const STATUS_STYLE: Record<RiskStatus, string> = {
   reviewing: "bg-sky-50 text-sky-700",
   dismissed: "bg-slate-100 text-slate-600",
   actioned: "bg-teal-50 text-teal-700",
+  resolved: "bg-emerald-50 text-emerald-700",
 };
 
 export type RiskSignalRow = RiskSignal & {
@@ -73,9 +88,12 @@ export type RiskReviewRow = {
  * a thing that punishes people, and a heuristic over clinical data is never
  * right often enough for that.
  *
- * What the screen does offer is the evidence -- the ids of the rows that
- * made a rule fire -- because an admin who can only see a verdict cannot
- * disagree with it.
+ * What the screen does offer is the evidence, in words -- who, when, what
+ * is missing -- because an admin who can only see a verdict cannot disagree
+ * with it; and *links* to the screens that own each fix, so knowing what to
+ * do and getting there is one click, while doing it stays on that screen.
+ * A session's signals are one case, and a case whose cause is fixed closes
+ * itself at the next sweep (riskDetectors.resolveFixedSignals).
  */
 export type RiskRuleRow = {
   ruleKey: string;
@@ -89,6 +107,8 @@ export default function RiskSignalsTab({
   signals,
   reviews,
   rules,
+  sessionFacts = {},
+  evidenceNames = {},
   flags,
   reveals,
   detectorsEnabled,
@@ -101,6 +121,10 @@ export default function RiskSignalsTab({
   signals: RiskSignalRow[];
   reviews: RiskReviewRow[];
   rules: RiskRuleRow[];
+  /** Per session subject id: what its case is explained from. */
+  sessionFacts?: Record<string, CaseSessionFacts>;
+  /** Per id that evidence may name: the name or session code to show. */
+  evidenceNames?: Record<string, string>;
   /** The messages the scanner caught, with the text that caused it. */
   flags: CommunicationFlagRow[];
   /** Who unmasked whose number, and when. */
@@ -132,10 +156,22 @@ export default function RiskSignalsTab({
     reviewsBySignal.set(r.signalId, list);
   }
 
-  const open = signals.filter((s) => s.status === "open" || s.status === "reviewing");
   const ruleLabel = (key: string) => rules.find((r) => r.ruleKey === key)?.label ?? key;
   const sweepSummary = summariseRiskSweep(sweep, ruleLabel);
-  const closed = signals.filter((s) => s.status === "dismissed" || s.status === "actioned");
+  const cases = groupIntoCases(signals);
+  const open = cases.filter((c) => c.status === "open" || c.status === "reviewing");
+  const closed = cases.filter((c) => !(c.status === "open" || c.status === "reviewing"));
+  const names = new Map(Object.entries(evidenceNames));
+  const caseNode = (c: RiskCase<RiskSignalRow>, review: boolean) => (
+    <CaseCard
+      riskCase={c}
+      facts={c.subjectKind === "appointment" ? sessionFacts[c.subjectId] ?? null : null}
+      names={names}
+      rules={rules}
+      reviewsBySignal={reviewsBySignal}
+      canReview={review}
+    />
+  );
 
   return (
     <div className="space-y-8">
@@ -178,18 +214,10 @@ export default function RiskSignalsTab({
           />
         ) : (
           <PagedList
-            items={open.map((s) => ({
-              id: s.id,
-              node: (
-                <SignalCard
-                  signal={s}
-                  history={reviewsBySignal.get(s.id) ?? []}
-                  canReview={canReview}
-                />
-              ),
-            }))}
-            noun="signal"
+            items={open.map((c) => ({ id: c.subjectId, node: caseNode(c, canReview) }))}
+            noun="case"
             storageKey="admin-risk-open"
+            focusPrefix="case:"
           />
         )}
       </SurfaceCard>
@@ -220,7 +248,7 @@ export default function RiskSignalsTab({
         <SurfaceCard
           title="Already looked at"
           icon="fa-clock-rotate-left"
-          subtitle="Closed signals and what was concluded. If the behaviour continues, a fresh signal is raised rather than this one reopening."
+          subtitle="Closed cases and what closed them - a person's conclusion, or the check finding the cause fixed. If it happens again, a fresh case is raised rather than this one reopening."
         >
           <TrailNotices
             noun="closed signals"
@@ -229,18 +257,12 @@ export default function RiskSignalsTab({
             windowSize={readIssues.windowSize}
           />
           <PagedList
-            items={closed.map((s) => ({
-              id: s.id,
-              node: (
-                <SignalCard
-                  signal={s}
-                  history={reviewsBySignal.get(s.id) ?? []}
-                  canReview={false}
-                />
-              ),
-            }))}
-            noun="signal"
+            items={closed.map((c) => ({ id: c.subjectId, node: caseNode(c, false), group: c.status }))}
+            noun="case"
             storageKey="admin-risk-closed"
+            filters={CLOSED_FILTERS}
+            filterLabel="Filter closed cases"
+            focusPrefix="case:"
           />
         </SurfaceCard>
       )}
@@ -248,125 +270,317 @@ export default function RiskSignalsTab({
   );
 }
 
-function SignalCard({
-  signal,
-  history,
+const CLOSED_FILTERS: { key: RiskStatus; label: string }[] = [
+  { key: "resolved", label: RISK_STATUS_LABELS.resolved },
+  { key: "actioned", label: RISK_STATUS_LABELS.actioned },
+  { key: "dismissed", label: RISK_STATUS_LABELS.dismissed },
+];
+
+/**
+ * One subject's signals as a case: what happened, why it matters, where to
+ * fix it, what the check saw, what people (and the sweep) said, and how to
+ * close it. The fixes are links to the screens that own them -- this card
+ * never changes a booking or a payment itself (see the note on the tab).
+ */
+function CaseCard({
+  riskCase,
+  facts,
+  names,
+  rules,
+  reviewsBySignal,
   canReview,
 }: {
-  signal: RiskSignalRow;
-  history: RiskReviewRow[];
+  riskCase: RiskCase<RiskSignalRow>;
+  facts: CaseSessionFacts | null;
+  names: ReadonlyMap<string, string>;
+  rules: RiskRuleRow[];
+  reviewsBySignal: Map<string, RiskReviewRow[]>;
   canReview: boolean;
 }) {
-  const [outcome, setOutcome] = useState<"reviewing" | "dismissed" | "actioned">("dismissed");
+  const [reason, setReason] = useState<CaseCloseChoice["key"]>("fixed");
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [open, setOpen] = useState(false);
-  const [isPending, startTransition] = useTransition();
+  const [formOpen, setFormOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const router = useRouter();
+  const toast = useToast();
 
-  function submit() {
+  const explained = riskCase.signals.map((s) => ({
+    signal: s,
+    explanation: explainSignal(s, facts, rules.find((r) => r.ruleKey === s.ruleKey)?.description),
+  }));
+  const fixes: FixLink[] = [];
+  for (const { explanation } of explained) {
+    for (const f of explanation.fixes) {
+      if (!fixes.some((x) => x.label === f.label && x.href === f.href)) fixes.push(f);
+    }
+  }
+  const history = riskCase.signals
+    .flatMap((s) => (reviewsBySignal.get(s.id) ?? []).map((r) => ({ ...r, ruleLabel: s.ruleLabel })))
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const openSignals = riskCase.signals.filter((s) => s.status === "open" || s.status === "reviewing");
+  const isOpen = openSignals.length > 0;
+  const choice = closeChoice(reason);
+  const noteId = `case-note-${riskCase.subjectId}`;
+
+  function plainText(): string {
+    const lines = [`${riskCase.subjectName} - ${caseProblemCount(riskCase.signals.length)}`];
+    for (const { signal, explanation } of explained) {
+      lines.push("", `${explanation.headline} (${signal.ruleLabel}, ${RISK_STATUS_LABELS[signal.status]})`);
+      lines.push(...explanation.details);
+      lines.push(`Noticed: ${formatClinicDateTime(signal.detectedAt)}`);
+      for (const l of evidenceLines(signal.evidence, names)) lines.push(`${l.label}: ${l.value}`);
+      lines.push(`Raw: ${JSON.stringify(signal.evidence)}`);
+    }
+    return lines.join("\n");
+  }
+
+  async function copyDetails() {
+    try {
+      await navigator.clipboard.writeText(plainText());
+      toast.show(`Details of ${riskCase.subjectName} copied`);
+    } catch {
+      toast.show("Couldn't copy - select the text instead.", "error");
+    }
+  }
+
+  async function submit() {
+    if (savingRef.current || !choice) return;
+    savingRef.current = true;
+    setSaving(true);
     setError(null);
-    startTransition(async () => {
-      const res = await fetch("/api/admin/review-risk-signal", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ signalId: signal.id, outcome, note }),
-      });
-      if (res.ok) {
-        setOpen(false);
-        router.refresh();
-        return;
+    let closed = 0;
+    try {
+      // One review per open signal, so each keeps its own history. A failure
+      // part-way says how far it got rather than pretending to all or none.
+      for (const s of openSignals) {
+        const res = await fetch("/api/admin/review-risk-signal", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ signalId: s.id, reason, note }),
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          const message = data.error ?? "Could not save. Please try again.";
+          setError(closed > 0 ? `${closed} of ${openSignals.length} saved. ${message}` : message);
+          if (closed > 0) router.refresh();
+          return;
+        }
+        closed += 1;
       }
-      const data = await res.json().catch(() => ({}));
-      setError(data.error ?? "Could not save. Please try again.");
-    });
+      setFormOpen(false);
+      setNote("");
+      toast.show(
+        choice.outcome === "reviewing"
+          ? `${riskCase.subjectName} is marked as being looked at`
+          : `${riskCase.subjectName} is closed - ${choice.label.toLowerCase()}`
+      );
+    } catch {
+      setError("Could not reach the server. Please try again.");
+      return;
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+    router.refresh();
   }
 
   return (
-    <div className="rounded-xl border border-slate-200 p-4 text-xs">
+    <article
+      aria-labelledby={`case-${riskCase.subjectId}`}
+      className="rounded-xl border border-slate-200 p-4 text-xs"
+    >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="font-bold text-slate-900">{signal.subjectName}</p>
-          <p className="text-[11px] text-slate-500">{signal.ruleLabel}</p>
+          <h3 id={`case-${riskCase.subjectId}`} className="text-sm font-bold text-slate-900">
+            {riskCase.subjectName}
+          </h3>
+          <p className="text-[11px] text-slate-500">
+            {caseProblemCount(riskCase.signals.length)} · last noticed{" "}
+            {formatClinicDateTime(riskCase.latestAt)}
+          </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <span
             className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-              SEVERITY_STYLE[signal.severity] ?? SEVERITY_STYLE.low
+              SEVERITY_STYLE[riskCase.severity] ?? SEVERITY_STYLE.low
             }`}
           >
-            {RISK_SEVERITY_LABELS[signal.severity]}
+            {RISK_SEVERITY_LABELS[riskCase.severity]}
           </span>
-          <span
-            className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${STATUS_STYLE[signal.status]}`}
-          >
-            {RISK_STATUS_LABELS[signal.status]}
+          <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${STATUS_STYLE[riskCase.status]}`}>
+            {RISK_STATUS_LABELS[riskCase.status]}
           </span>
         </div>
       </div>
 
-      <p className="mt-2 text-slate-700">{signal.summary}</p>
-      <p className="mt-1 text-[11px] text-slate-500">
-        Noticed {formatClinicDateTime(signal.detectedAt)}
-      </p>
+      <ol className="mt-3 space-y-4">
+        {explained.map(({ signal, explanation }) => (
+          <li key={signal.id} className="rounded-lg bg-slate-50 p-3">
+            <p className="flex flex-wrap items-center gap-2 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+              {signal.ruleLabel}
+              {riskCase.signals.length > 1 && (
+                <span className={`rounded-full px-2 py-0.5 normal-case tracking-normal ${STATUS_STYLE[signal.status]}`}>
+                  {RISK_STATUS_LABELS[signal.status]}
+                </span>
+              )}
+            </p>
+            <p className="mt-1 text-[13px] font-semibold text-slate-900">{explanation.headline}</p>
+            {explanation.details.length > 0 && (
+              <ul className="mt-1.5 space-y-0.5 text-slate-700">
+                {explanation.details.map((d) => (
+                  <li key={d}>{d}</li>
+                ))}
+              </ul>
+            )}
+            <p className="mt-2 text-slate-700">
+              <span className="font-semibold text-slate-900">Why it matters: </span>
+              {explanation.whyItMatters}
+            </p>
+            {(signal.status === "open" || signal.status === "reviewing") &&
+              explanation.likelyCauses.length > 0 && (
+              <div className="mt-2">
+                <p className="font-semibold text-slate-900">Usually one of these:</p>
+                <ul className="mt-0.5 list-disc space-y-0.5 pl-4 text-slate-700">
+                  {explanation.likelyCauses.map((c) => (
+                    <li key={c}>{c}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <p className="mt-2 text-[11px] text-slate-500">
+              Noticed {formatClinicDateTime(signal.detectedAt)}
+            </p>
+          </li>
+        ))}
+      </ol>
 
-      <details className="mt-3">
-        <summary className="cursor-pointer text-[11px] font-semibold text-slate-500 hover:text-slate-800">
-          What this is based on
+      {isOpen && fixes.length > 0 && (
+        <div className="mt-4">
+          <p className="font-semibold text-slate-900">How to fix it</p>
+          <p className="text-[11px] text-slate-500">
+            Each link opens the screen that owns the change. Once the record is put right, this
+            case closes itself at the next check.
+          </p>
+          <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+            {fixes.map((f) => (
+              <li key={`${f.label}-${f.href}`}>
+                <ProgressLink
+                  href={f.href}
+                  className="block rounded-lg border border-slate-200 p-2.5 hover:border-teal-300 hover:bg-teal-50/40"
+                >
+                  <span className="flex items-center gap-1.5 font-semibold text-teal-800">
+                    {f.label}
+                    <i aria-hidden className="fa-solid fa-arrow-right text-[9px]" />
+                  </span>
+                  <span className="mt-0.5 block text-[11px] text-slate-600">{f.hint}</span>
+                </ProgressLink>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <details className="mt-4">
+        <summary className="cursor-pointer text-[11px] font-semibold text-slate-600 hover:text-slate-900">
+          What the check saw
         </summary>
-        <pre className="mt-2 overflow-x-auto rounded-lg bg-slate-50 p-2.5 text-[11px] text-slate-600">
-          {JSON.stringify(signal.evidence, null, 2)}
-        </pre>
+        <div className="mt-2 space-y-3">
+          {riskCase.signals.map((s) => {
+            const lines = evidenceLines(s.evidence, names);
+            return (
+              <dl key={s.id} className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[11px]">
+                <dt className="col-span-2 font-semibold text-slate-700">{s.ruleLabel}</dt>
+                {lines.length === 0 ? (
+                  <dd className="col-span-2 text-slate-500">{s.summary}</dd>
+                ) : (
+                  lines.map((l) => (
+                    <Fragment key={l.label}>
+                      <dt className="text-slate-500">{l.label}</dt>
+                      <dd className="text-slate-800">{l.value}</dd>
+                    </Fragment>
+                  ))
+                )}
+              </dl>
+            );
+          })}
+          <button
+            type="button"
+            onClick={copyDetails}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            <i aria-hidden className="fa-solid fa-copy text-[10px]" />
+            Copy details
+          </button>
+        </div>
       </details>
 
       {history.length > 0 && (
-        <ul className="mt-3 space-y-1.5 border-t border-slate-100 pt-3">
-          {history.map((r) => (
-            <li key={r.id} className="text-[11px] text-slate-500">
-              <span className="font-semibold text-slate-700">{r.reviewerName}</span>{" "}
-              {RISK_STATUS_LABELS[r.outcome as RiskStatus] ?? r.outcome} ·{" "}
-              {formatClinicDate(r.createdAt)} - {r.note}
-            </li>
-          ))}
-        </ul>
+        <div className="mt-3 border-t border-slate-100 pt-3">
+          <p className="text-[11px] font-semibold text-slate-700">What happened since</p>
+          <ul className="mt-1 space-y-1.5">
+            {history.map((r) => (
+              <li key={r.id} className="text-[11px] text-slate-500">
+                <span className="font-semibold text-slate-700">{r.reviewerName}</span>{" "}
+                {RISK_STATUS_LABELS[r.outcome as RiskStatus] ?? r.outcome}
+                {riskCase.signals.length > 1 ? ` (${r.ruleLabel})` : ""} ·{" "}
+                {formatClinicDateTime(r.createdAt)} - {r.note}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
 
       {canReview &&
-        (open ? (
+        isOpen &&
+        (formOpen ? (
           <div className="mt-3 rounded-lg border border-slate-200 p-3">
-            <div className="flex flex-wrap gap-3">
-              {(["reviewing", "dismissed", "actioned"] as const).map((o) => (
-                <label key={o} className="flex items-center gap-1.5 text-[11px] text-slate-700">
-                  <input
-                    type="radio"
-                    name={`outcome-${signal.id}`}
-                    checked={outcome === o}
-                    onChange={() => setOutcome(o)}
-                  />
-                  {RISK_STATUS_LABELS[o]}
-                </label>
-              ))}
-            </div>
-            <textarea data-draft={`admin-signal-note:${signal.id}`}
+            <fieldset>
+              <legend className="text-[11px] font-semibold text-slate-900">What did you find?</legend>
+              <div className="mt-1.5 grid gap-1.5 sm:grid-cols-2">
+                {CASE_CLOSE_CHOICES.map((c) => (
+                  <label key={c.key} className="flex items-center gap-1.5 text-[11px] text-slate-700">
+                    <input
+                      type="radio"
+                      name={`reason-${riskCase.subjectId}`}
+                      checked={reason === c.key}
+                      onChange={() => setReason(c.key)}
+                    />
+                    {c.label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <label htmlFor={noteId} className="mt-3 block text-[11px] font-semibold text-slate-900">
+              {choice?.prompt}
+            </label>
+            <textarea
+              id={noteId}
+              data-draft={`admin-case-note:${riskCase.subjectId}`}
               rows={2}
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder={`What did you conclude? At least ${MIN_REVIEW_NOTE_LENGTH} characters.`}
-              className="mt-2 w-full rounded-lg border border-slate-300 p-2 text-xs"
+              placeholder={`At least ${MIN_REVIEW_NOTE_LENGTH} characters.`}
+              className="mt-1 w-full rounded-lg border border-slate-300 p-2 text-xs"
             />
-            {error && <p className="mt-1.5 text-[11px] font-semibold text-red-600">{error}</p>}
+            {error && (
+              <p role="alert" className="mt-1.5 text-[11px] font-semibold text-red-600">
+                {error}
+              </p>
+            )}
             <div className="mt-2 flex items-center gap-3">
               <button
                 type="button"
                 onClick={submit}
-                disabled={isPending}
+                disabled={saving || note.trim().length < MIN_REVIEW_NOTE_LENGTH}
                 className="rounded-lg bg-slate-800 px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-60"
               >
-                {isPending ? "Saving…" : "Record"}
+                {saving ? "Saving…" : choice?.outcome === "reviewing" ? "Save" : "Close case"}
               </button>
               <button
                 type="button"
-                onClick={() => setOpen(false)}
+                onClick={() => setFormOpen(false)}
                 className="text-[11px] font-semibold text-slate-500 hover:text-slate-800"
               >
                 Cancel
@@ -376,16 +590,15 @@ function SignalCard({
         ) : (
           <button
             type="button"
-            onClick={() => setOpen(true)}
+            onClick={() => setFormOpen(true)}
             className="mt-3 text-[11px] font-semibold text-teal-700 hover:text-teal-800"
           >
             Record what you found
           </button>
         ))}
-    </div>
+    </article>
   );
 }
-
 
 /**
  * The detectors themselves, and the switch that stops all of them.

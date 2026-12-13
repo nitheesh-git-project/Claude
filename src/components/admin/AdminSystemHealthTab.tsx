@@ -20,6 +20,8 @@ import {
   type CheckoutSpeedHealth,
 } from "@/lib/systemHealth";
 import { formatRupees } from "@/lib/formatMoney";
+import ProgressLink from "@/components/system/ProgressLink";
+import { caseHref, patientHref, sessionHref } from "@/lib/riskCases";
 
 // Settings -> System Health.
 //
@@ -83,7 +85,11 @@ export default function AdminSystemHealthTab({
   checkoutSpeed,
   canFix,
   renderedAt,
+  riskCaseSubjectIds = [],
 }: {
+  /** Sessions with an open Risk case, so a finding links to its case only
+   *  where one exists. Empty for a reader who cannot see the Risk screen. */
+  riskCaseSubjectIds?: string[];
   syncIssues: GoogleMeetSyncIssue[];
   waitingRoomIssues: GoogleMeetSyncIssue[];
   webhookSecretConfigured: boolean;
@@ -278,7 +284,7 @@ export default function AdminSystemHealthTab({
       </SystemHealthCard>
 
       <SystemHealthCard check={byId("accounting")} checkedAt={renderedAt}>
-        <AccountingFindings health={accounting} />
+        <AccountingFindings health={accounting} riskCaseSubjectIds={riskCaseSubjectIds} />
       </SystemHealthCard>
 
       {/* No card body: this check has no rows behind it, only a count of
@@ -374,7 +380,14 @@ function IssueRow({
 // no fix button: each one is either a data problem or somebody working
 // outside the normal flow, and both want a person rather than a sweep
 // quietly papering over them.
-function AccountingFindings({ health }: { health: AccountingHealth }) {
+function AccountingFindings({
+  health,
+  riskCaseSubjectIds,
+}: {
+  health: AccountingHealth;
+  riskCaseSubjectIds: string[];
+}) {
+  const withCase = new Set(riskCaseSubjectIds);
   if (!health.available) {
     return (
       <EmptyState
@@ -405,16 +418,19 @@ function AccountingFindings({ health }: { health: AccountingHealth }) {
     <div className="space-y-4">
       <Finding
         title="Balances that disagree"
+        hint="A programme's sessions-left count disagrees with its credit history. Nothing repairs this on its own - open the patient to see the programme, and work out which figure is right before changing either."
         rows={balanceMismatches.map((m) => ({
           key: m.entitlementId,
           left: m.entitlementId.slice(0, 8),
           right: `says ${m.cachedAvailable} left · history says ${m.ledgerAvailable}${
             m.legacyAvailable !== null ? ` · older count ${m.legacyAvailable}` : ""
           }`,
+          links: [{ label: "Patient", href: patientHref(m.patientId) }],
         }))}
       />
       <Finding
         title="Payments with nothing attached"
+        hint="Money Razorpay captured that no booking or programme in the app claims. Look the payment id up in the Razorpay dashboard to see who paid and for what."
         rows={unmatchedPayments.map((p) => ({
           key: p.id,
           left: p.razorpayPaymentId ?? p.id.slice(0, 8),
@@ -425,18 +441,26 @@ function AccountingFindings({ health }: { health: AccountingHealth }) {
       />
       <Finding
         title="Delivered sessions with nothing behind them"
+        hint="Completed sessions with no payment, programme, cash or pay-later. Record how each was paid, or reopen and cancel it if it never happened. Where the Risk check raised a case for one, the case explains it and closes itself once the session is put right."
         rows={sessionsWithoutBacking.map((s) => ({
           key: s.id,
           left: s.sessionCode ?? s.id.slice(0, 8),
           right: s.slotTime ? formatClinicDateTime(s.slotTime) : "no slot time",
+          links: [
+            { label: "Open session", href: sessionHref(s.sessionCode ?? null) },
+            ...(s.patientId ? [{ label: "Patient", href: patientHref(s.patientId) }] : []),
+            ...(withCase.has(s.id) ? [{ label: "Risk case", href: caseHref(s.id) }] : []),
+          ],
         }))}
       />
       <Finding
         title="Prices that don't add up"
+        hint="Bookings priced abroad whose charge doesn't follow from their own Indian price and markup, or whose patient's account is Indian. Open the session to see its figures."
         rows={pricingMismatches.map((p) => ({
           key: p.id,
           left: p.sessionCode ?? p.id.slice(0, 8),
           right: p.problem,
+          links: p.sessionCode ? [{ label: "Open session", href: sessionHref(p.sessionCode) }] : undefined,
         }))}
       />
     </div>
@@ -445,10 +469,13 @@ function AccountingFindings({ health }: { health: AccountingHealth }) {
 
 function Finding({
   title,
+  hint,
   rows,
 }: {
   title: string;
-  rows: { key: string; left: string; right: string }[];
+  /** What the finding means and where it is put right. */
+  hint?: string;
+  rows: { key: string; left: string; right: string; links?: { label: string; href: string }[] }[];
 }) {
   if (rows.length === 0) {
     return (
@@ -463,6 +490,7 @@ function Finding({
       <p className="text-xs font-bold text-amber-700">
         {title} - {rows.length}
       </p>
+      {hint && <p className="mt-0.5 text-[11px] text-slate-600">{hint}</p>}
       <div className="mt-2 space-y-1">
         {rows.map((r) => (
           <div
@@ -471,6 +499,20 @@ function Finding({
           >
             <p className="font-mono text-[11px] font-semibold text-slate-700">{r.left}</p>
             <p className="text-[11px] text-slate-600">{r.right}</p>
+            {r.links && r.links.length > 0 && (
+              <p className="flex w-full flex-wrap gap-3 text-[11px] font-semibold sm:w-auto">
+                {r.links.map((l) => (
+                  <ProgressLink
+                    key={l.label}
+                    href={l.href}
+                    aria-label={`${l.label}: ${r.left}`}
+                    className="text-teal-700 hover:underline"
+                  >
+                    {l.label}
+                  </ProgressLink>
+                ))}
+              </p>
+            )}
           </div>
         ))}
       </div>

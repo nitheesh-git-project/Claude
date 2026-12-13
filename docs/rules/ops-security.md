@@ -617,6 +617,39 @@ client is the only writer and the log is append-only from any session.
   that action and doing it deliberately, with its own audit row. That
   separation is what makes a heuristic over clinical data safe to run at
   all, and the Risk tab deliberately carries no action buttons.
+  **It carries links instead: a signal is a case that says what happened and
+  where to fix it.** `src/lib/riskCases.ts` (pure, tested) groups a subject's
+  signals into one case (`groupIntoCases` - a session that broke two rules is
+  one thing to look at), explains each in plain words from the session's own
+  columns (`explainSignal`: who, when in clinic time, what is missing, why it
+  matters, the usual causes) and offers **links to the screens that own each
+  fix** - the session drawer (`view=session:<code>`), the patient's page for
+  Paid by cash and Pay later, the therapist's page - each with a line saying
+  what to do there. The link never performs the action, so the founding rule
+  above holds. Evidence shows as label/value lines (`evidenceLines`: names for
+  ids, clinic time, rupees), with Copy details for a developer; never raw JSON
+  on the card. `view=case:<subjectId>` (`caseHref`) opens one case, and System
+  Health's "Delivered sessions with nothing behind them" links to it only where
+  an open case exists.
+  **A case whose cause is fixed closes itself.** The sweep's first step,
+  `resolveFixedSignals` (`src/lib/riskAutoResolve.ts`, its own module so the
+  e2e spec can drive it), re-reads each open `completion_without_payment` and
+  `early_completion` signal's **own session** - never "the detector didn't
+  find it this time", since detectors read a lookback window and an ageing
+  session would read as fixed - and `resolutionFor` decides with the rule's
+  own threshold. A fixed one moves to `resolved` (compare-and-set, so an
+  admin's close at the same moment wins) and gets a `risk_reviews` row with
+  `reviewer_id` null and "Resolved automatically: <what fixed it>"; if that
+  row cannot be written the status is put back, because a closed case with no
+  reason reads as tampering. `resolved` is kept apart from `actioned` so a
+  reader can tell a case the data closed from one a person closed. A person
+  closes the rest with a reason (`CASE_CLOSE_CHOICES`: I fixed it, Test or
+  setup data, Paid outside the app, A known correction, Something else, I'm
+  looking into it), sent as `reason` to `/api/admin/review-risk-signal`, which
+  derives the outcome from it and stores the note as "<reason>: <note>"; the
+  ten-character minimum is measured on what was typed. Labels: Urgent / Check
+  soon / Low; Open / Being looked at / Closed - fixed / Closed - explained /
+  Resolved.
   **"Nothing waiting" is said only after a complete sweep.** The sweep used
   to swallow everything: a detector whose read failed returned "no
   findings", rules the time budget did not reach were skipped, and a read
@@ -648,7 +681,9 @@ client is the only writer and the log is append-only from any session.
   `RISK_RULE_DOMAIN` gives each rule the section that can act on it -- a cash
   variance and a session completed with no payment are money questions, a
   contact leak and an early completion are sessions questions -- and a
-  limited desk reads and reviews its own. The reasoning the whole queue used
+  limited desk reads its own. Closing one stays with the Master Admin: the
+  review route takes `full` scope only, so the close form renders only for
+  it (`canReview`). The reasoning the whole queue used
   to be closed for still holds for the two panels it was really about: the
   flagged messages quote what a colleague wrote and the reveal log names
   every patient contact they opened, so those, and the thresholds deciding

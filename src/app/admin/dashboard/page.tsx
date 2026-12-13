@@ -267,6 +267,7 @@ import type {
   ContactRevealRow,
 } from "@/components/admin/RiskSignalsTab";
 import { summariseFindings, type LeakFinding } from "@/lib/contactLeakScan";
+import type { CaseSessionFacts } from "@/lib/riskCases";
 import type { RiskSeverity, RiskStatus, RiskSubjectKind } from "@/lib/riskSignals";
 import { JoinWindowProvider } from "@/lib/joinWindowContext";
 import { CancellationWindowProvider } from "@/lib/cancellationWindowContext";
@@ -1174,6 +1175,8 @@ export default async function AdminDashboardPage({
   const RISK_SIGNAL_COLUMNS =
     "id, rule_key, subject_kind, subject_id, severity, summary, evidence, status, detected_at";
   const RISK_TRAIL_WINDOW = 200;
+  const RISK_CASE_SESSION_COLUMNS =
+    "id, session_code, status, slot_time, completed_at, payment_status, payment_terms, package_purchase_id, home_visit_purchase_id, cash_collected_at, cash_collected_amount_paise, visit_mode, patient_id, therapist_id";
   const riskFirstWaveEarly = startEarly(
     Promise.all([
       viewerCanSeeRisk
@@ -1190,7 +1193,7 @@ export default async function AdminDashboardPage({
         ? admin
             .from("risk_signals")
             .select(RISK_SIGNAL_COLUMNS)
-            .in("status", ["dismissed", "actioned"])
+            .in("status", ["dismissed", "actioned", "resolved"])
             .order("detected_at", { ascending: false })
             .limit(RISK_TRAIL_WINDOW)
         : Promise.resolve({ data: [] as RiskSignalQueryRow[], error: null }),
@@ -4566,9 +4569,23 @@ export default async function AdminDashboardPage({
   // it costs nothing and is read where the health checks are built.
   const rateLimitIdentity = rateLimitIdentifierStats();
   const checkoutSpeed = await checkoutSpeedRead;
+  // The open Risk cases, so a System Health finding links to its case only
+  // where one exists. The same early read the Risk screen awaits below;
+  // awaiting it here as well costs nothing extra.
+  const [{ data: openRiskRowsForHealth }] = await riskFirstWaveEarly;
+  const healthRiskCaseIds = [
+    ...new Set(
+      ((openRiskRowsForHealth ?? []) as RiskSignalQueryRow[])
+        .filter((r) => r.subject_kind === "appointment")
+        // Only cases this desk's Risk screen will show.
+        .filter((r) => viewerScope === "full" || (viewerRiskRules as readonly string[]).includes(r.rule_key))
+        .map((r) => r.subject_id)
+    ),
+  ];
 
   const settingsHealthTab = (
     <AdminSystemHealthTab
+      riskCaseSubjectIds={viewerCanSeeRisk ? healthRiskCaseIds : []}
       syncIssues={googleMeetSyncIssues}
       waitingRoomIssues={meetWaitingRoomIssues}
       // Read here rather than in the component: this is a server-only
@@ -4706,6 +4723,22 @@ export default async function AdminDashboardPage({
     evidence: unknown;
     status: string;
     detected_at: string;
+  };
+  type RiskCaseSessionRow = {
+    id: string;
+    session_code: string | null;
+    status: string | null;
+    slot_time: string | null;
+    completed_at: string | null;
+    payment_status: string | null;
+    payment_terms: string | null;
+    package_purchase_id: string | null;
+    home_visit_purchase_id: string | null;
+    cash_collected_at: string | null;
+    cash_collected_amount_paise: number | null;
+    visit_mode: string | null;
+    patient_id: string | null;
+    therapist_id: string | null;
   };
   type AdminCarePlanQueryRow = {
     id: string;
@@ -4862,7 +4895,7 @@ export default async function AdminDashboardPage({
           data: [] as {
             id: string;
             signal_id: string;
-            reviewer_id: string;
+            reviewer_id: string | null;
             outcome: string;
             note: string;
             created_at: string;
@@ -4872,8 +4905,8 @@ export default async function AdminDashboardPage({
       ? admin.from("profiles").select("id, full_name").in("id", riskPersonIds)
       : Promise.resolve({ data: [] as { id: string; full_name: string }[] }),
     riskAppointmentIds.length
-      ? admin.from("appointments").select("id, session_code").in("id", riskAppointmentIds)
-      : Promise.resolve({ data: [] as { id: string; session_code: string | null }[] }),
+      ? admin.from("appointments").select(RISK_CASE_SESSION_COLUMNS).in("id", riskAppointmentIds)
+      : Promise.resolve({ data: [] as RiskCaseSessionRow[] }),
     evidencePersonIds.length
       ? admin.from("profiles").select("id, full_name").in("id", evidencePersonIds)
       : Promise.resolve({ data: [] as { id: string; full_name: string }[] }),
@@ -4885,6 +4918,35 @@ export default async function AdminDashboardPage({
   const evidenceNames = new Map(
     (evidencePeople ?? []).map((p) => [p.id, p.full_name ?? "Unknown"])
   );
+  // What each session case is explained from (riskCases.explainSignal), and
+  // the names its evidence ids are shown as.
+  const riskSessionFacts: Record<string, CaseSessionFacts> = {};
+  const riskEvidenceNames: Record<string, string> = {};
+  for (const [id, name] of riskSubjectNames) riskEvidenceNames[id] = name;
+  for (const a of (riskAppointments ?? []) as RiskCaseSessionRow[]) {
+    const patientName = a.patient_id ? profileMap.get(a.patient_id)?.full_name ?? null : null;
+    const therapistName = a.therapist_id ? profileMap.get(a.therapist_id)?.full_name ?? null : null;
+    if (a.patient_id && patientName) riskEvidenceNames[a.patient_id] = patientName;
+    if (a.therapist_id && therapistName) riskEvidenceNames[a.therapist_id] = therapistName;
+    riskSessionFacts[a.id] = {
+      id: a.id,
+      code: a.session_code ?? null,
+      status: a.status ?? null,
+      slotTime: a.slot_time ?? null,
+      completedAt: a.completed_at ?? null,
+      paymentStatus: a.payment_status ?? null,
+      paymentTerms: a.payment_terms ?? null,
+      packagePurchaseId: a.package_purchase_id ?? null,
+      homeVisitPurchaseId: a.home_visit_purchase_id ?? null,
+      cashCollectedAt: a.cash_collected_at ?? null,
+      cashCollectedAmountPaise: a.cash_collected_amount_paise ?? null,
+      visitMode: a.visit_mode ?? null,
+      patientId: a.patient_id ?? null,
+      patientName,
+      therapistId: a.therapist_id ?? null,
+      therapistName,
+    };
+  }
 
   const riskFlags: CommunicationFlagRow[] = (flagRows ?? []).map((f) => ({
     id: f.id,
@@ -4930,7 +4992,10 @@ export default async function AdminDashboardPage({
   const riskReviews: RiskReviewRow[] = (riskReviewRows ?? []).map((r) => ({
     id: r.id,
     signalId: r.signal_id,
-    reviewerName: profileMap.get(r.reviewer_id)?.full_name ?? "An admin",
+    // No reviewer is the sweep closing a case whose cause was fixed.
+    reviewerName: r.reviewer_id
+      ? profileMap.get(r.reviewer_id)?.full_name ?? "An admin"
+      : "Automatic check",
     outcome: r.outcome,
     note: r.note,
     createdAt: r.created_at,
@@ -4967,6 +5032,8 @@ export default async function AdminDashboardPage({
         enabled: r.enabled,
         config: (r.config ?? {}) as Record<string, unknown>,
       }))}
+      sessionFacts={riskSessionFacts}
+      evidenceNames={riskEvidenceNames}
       flags={riskFlags}
       reveals={riskReveals}
       detectorsEnabled={adminSettings.riskSignalsEnabled}
@@ -4981,7 +5048,9 @@ export default async function AdminDashboardPage({
         revealsWindowed: (revealRows ?? []).length >= RISK_TRAIL_WINDOW,
         windowSize: RISK_TRAIL_WINDOW,
       }}
-      canReview
+      // The review route takes full scope only; a control it would refuse
+      // does not render.
+      canReview={viewerScope === "full"}
       canSeeTrails={canSeeRiskTrails}
       scopeNote={
         viewerScope === "full"

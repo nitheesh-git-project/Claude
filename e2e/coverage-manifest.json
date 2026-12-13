@@ -1301,6 +1301,22 @@
       "integration": "local",
       "destructive": false
     },
+    "risk-cases.spec.ts": {
+      "runner": "admin",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/ops-security.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
     "risk-sweep-report.spec.ts": {
       "runner": "admin",
       "levels": [
@@ -4037,6 +4053,27 @@
             "RSK-001",
             "RSK-002",
             "RSK-003"
+          ],
+          "level": "browser"
+        }
+      ],
+      "rules": [
+        "docs/rules/ops-security.md"
+      ]
+    },
+    {
+      "id": "admin.risk-cases",
+      "runner": "admin",
+      "title": "A Risk case explains itself, links to the screens that fix it, closes itself once the session is put right, and a hand close records its reason",
+      "required": true,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "risk-cases.spec.ts",
+          "tests": [
+            "RSK-004",
+            "RSK-005",
+            "RSK-006"
           ],
           "level": "browser"
         }

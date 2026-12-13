@@ -1838,11 +1838,19 @@ and never again - ship switched off, because a threshold invented before the
 clinic has a baseline fires on everyone or on nobody.
 
 Nothing on that screen changes anything. No account is suspended, no payout
-held and no therapist hidden because a rule fired; a signal shows the rows it
-is based on and an admin decides, then acts through the ordinary screens. A
-review needs a real note, cannot be edited afterwards, and closing a signal
-lets a fresh one be raised if the behaviour continues. Thresholds are edited
-on the same screen.
+held and no therapist hidden because a rule fired. Each session (or person)
+with signals is one **case**: it says in plain words what happened - who,
+when, what is missing - why it matters and the usual causes, and links to the
+screens that fix it (the session's panel, the patient's page for Paid by cash
+or Pay later, the therapist's page), each with a line saying what to do
+there. Once the session is put right - a payment recorded, or the session
+reopened or cancelled - the next check closes the case by itself and says
+what fixed it ("Resolved automatically: ..."). A case that needs no fix is
+closed with a reason (Test or setup data, Paid outside the app, ...) and a
+real note, which cannot be edited afterwards; closing one lets a fresh case
+be raised if it happens again. System Health's list of delivered sessions
+with nothing behind them links to each session, its patient and its case.
+Thresholds are edited on the same screen.
 
 There's no cron or background worker in this deployment, so a purchase's
 `status` moves from `active` to `expired` lazily: `src/lib/expirePackagePurchases.ts`
