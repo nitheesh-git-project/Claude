@@ -99,6 +99,31 @@ sends nothing until the steps in `docs/whatsapp/TEMPLATES.md` are done. Phone
 sign-in's switch is in `scripts/phone-login-2026-11.sql`; it starts off and
 needs an SMS provider on the Supabase project first (`docs/auth/PHONE-SIGN-IN.md`).
 
+## Supabase's own sign-in emails are set per project, by hand
+
+Password-reset emails are sent by Supabase Auth, not by the app, so their
+settings live in each Supabase project's dashboard and do not travel with a
+merge. Both projects need the same four things:
+
+| | Staging | Production |
+| --- | --- | --- |
+| Custom SMTP (Authentication -> Emails -> SMTP) | `smtp.resend.com`, port 465, user `resend`, sender `hello@moverestorephysio.com`, name "MoveRestore Staging" (set 2026-12-12) | same, sender name "MoveRestore Physiotherapy", the production Resend key |
+| Site URL | `https://staging.moverestorephysio.com` | `https://moverestorephysio.com` |
+| Redirect URLs | `https://staging.moverestorephysio.com/**` | `https://moverestorephysio.com/**` (add `www.` if it is served) |
+| "Reset password" template | `supabase/templates/recovery.html` (set 2026-12-13) | `supabase/templates/recovery.html` |
+
+**The template is the part that breaks silently.** Supabase's default link
+(`{{ .ConfirmationURL }}`) is a PKCE link: it only works in the browser that
+asked for the reset, because that browser holds the code verifier. A patient
+who asks on a laptop and taps the email on a phone, or taps it inside the
+Gmail app, lands on "expired or already used". The repo's template links to
+`{{ .SiteURL }}/reset-password?token_hash={{ .TokenHash }}&type=recovery`
+instead, which the page verifies itself (`verifyOtp`) in any browser. It
+also survives mail scanners that open links, since nothing is spent until
+the page runs. Paste the file's contents into Authentication -> Emails ->
+Templates -> Reset password; the subject stays "Reset your password".
+"Confirm email" stays **off** on both (sign-up depends on it, `README.md`).
+
 ## A new Supabase project needs table grants, which the schema does not carry
 
 Applying `supabase/schema.sql` to a fresh project (staging or production) is
