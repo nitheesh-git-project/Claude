@@ -2,8 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { DEFAULT_ADMIN_SETTINGS, parseAdminSettings } from "@/lib/adminSettings";
-import { siteOrigin } from "@/lib/seo";
-import { shareCardCopy, shareCardHost, type ShareCardCopy } from "@/lib/shareCard";
+import { shareCardCopy, type ShareCardCopy } from "@/lib/shareCard";
 import { getLayoutSettings } from "@/lib/siteSettingsCache";
 
 /** The size every chat app and social network crops a link preview to. */
@@ -12,7 +11,6 @@ export const SHARE_IMAGE_SIZE = { width: 1200, height: 630 };
 // The site's own palette (Tailwind's teal, emerald and slate), written out
 // because the renderer reads inline styles, not the stylesheet.
 const INK = "#0f172a";
-const MUTED = "#475569";
 const TEAL_900 = "#134e4a";
 const TEAL_700 = "#0f766e";
 const TEAL_100 = "#ccfbf1";
@@ -78,7 +76,6 @@ export async function renderShareImage(): Promise<ImageResponse> {
     // Keep the defaults: no home-visit promise, the default name.
   }
   const copy = shareCardCopy({ homeVisitOn });
-  const host = shareCardHost(siteOrigin(process.env));
   // Each path is written out whole: a path built from a variable makes the
   // bundler trace the entire project into this function.
   const [mark, photo, extraBold, semiBold] = await Promise.all([
@@ -198,7 +195,6 @@ export async function renderShareImage(): Promise<ImageResponse> {
                 <path d="M5 12h12m-5-6 6 6-6 6" stroke="#ffffff" strokeWidth="2.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </div>
-            <div style={{ marginLeft: 24, fontSize: 22, fontWeight: 600, color: MUTED }}>{host}</div>
           </div>
         </div>
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shareCardCopy, shareCardHost } from "./shareCard";
+import { shareCardCopy } from "./shareCard";
 
 describe("shareCardCopy", () => {
   it("offers home visits only while they can be booked", () => {
@@ -16,12 +16,5 @@ describe("shareCardCopy", () => {
 
   it("names the same first step as the home page's hero", () => {
     expect(shareCardCopy({ homeVisitOn: true }).cta).toBe("Book a video session");
-  });
-});
-
-describe("shareCardHost", () => {
-  it("prints the address without its scheme", () => {
-    expect(shareCardHost("https://moverestorephysio.com")).toBe("moverestorephysio.com");
-    expect(shareCardHost("http://localhost:3000/")).toBe("localhost:3000");
   });
 });

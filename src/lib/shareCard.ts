@@ -32,8 +32,3 @@ export function shareCardCopy({ homeVisitOn }: { homeVisitOn: boolean }): ShareC
     ],
   };
 }
-
-/** The host to print on the card: the site's address without the scheme. */
-export function shareCardHost(origin: string): string {
-  return origin.replace(/^https?:\/\//, "").replace(/\/$/, "");
-}
