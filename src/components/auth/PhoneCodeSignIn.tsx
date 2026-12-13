@@ -19,10 +19,15 @@ export default function PhoneCodeSignIn({
   purpose,
   onCancel,
   cancelLabel = "Use email and password instead",
+  returnTo = null,
 }: {
   purpose: "signin" | "reset";
   onCancel: () => void;
   cancelLabel?: string;
+  /** Where a sign-in goes instead of the role's dashboard: a page inside
+   *  this door's dashboard, already checked by safeReturnPath. A reset
+   *  always goes to /reset-password. */
+  returnTo?: string | null;
 }) {
   const [step, setStep] = useState<"phone" | "code">("phone");
   const [phone, setPhone] = useState("");
@@ -77,7 +82,8 @@ export default function PhoneCodeSignIn({
         }
       }
       // Hard navigation, so the new session cookies go with the next request.
-      window.location.href = typeof data?.next === "string" ? data.next : "/dashboard";
+      const serverNext = typeof data?.next === "string" ? data.next : "/dashboard";
+      window.location.href = purpose === "signin" && returnTo ? returnTo : serverNext;
     } catch {
       setBusy(false);
       setError("We couldn't check the code - check your connection and try again.");

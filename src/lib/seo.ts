@@ -56,6 +56,7 @@ export const SITEMAP_PATHS: readonly string[] = [
   "/mission",
   "/faq",
   "/hospitals",
+  "/contact",
   "/book",
   "/book-home-visit",
   "/get-started",
@@ -137,4 +138,17 @@ export function robotsRules(env: Env): RobotsRules {
  */
 export function titleTemplate(siteName: string): string {
   return `%s | ${siteName}`;
+}
+
+/**
+ * The name under an icon on a phone's home screen, which fits about twelve
+ * characters before the phone cuts it. A short clinic name is used whole;
+ * a long one keeps its first word ("MoveRestore Physiotherapy" ->
+ * "MoveRestore"), which is the part people say.
+ */
+export function manifestShortName(siteName: string): string {
+  const name = siteName.trim();
+  if (name.length <= 12) return name;
+  const firstWord = name.split(/\s+/)[0];
+  return firstWord.length > 0 ? firstWord.slice(0, 12) : name.slice(0, 12);
 }

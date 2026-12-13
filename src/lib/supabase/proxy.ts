@@ -14,6 +14,7 @@ import {
   readProfileCookie,
   type CachedProfile,
 } from "@/lib/proxyProfileCache";
+import { doorForPath, signInRedirect } from "@/lib/returnTo";
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -85,20 +86,13 @@ export async function updateSession(request: NextRequest) {
     return redirect;
   }
 
-  if (path.startsWith("/patient/dashboard") && !user) {
-    return redirectTo("/patient/login");
-  }
-
-  if (path.startsWith("/therapist/dashboard") && !user) {
-    return redirectTo("/therapist/login");
-  }
-
-  if (path.startsWith("/admin/dashboard") && !user) {
-    return redirectTo("/admin/login");
-  }
-
-  if (path.startsWith("/hospital/dashboard") && !user) {
-    return redirectTo("/hospital/login");
+  // Signed out: to the door's sign-in page, carrying the page that was
+  // asked for so the card can come back to it (see src/lib/returnTo.ts).
+  // An anonymous /admin/dashboard request still goes to /admin/login, as it
+  // always has: that is the real admin's way in.
+  const door = doorForPath(path);
+  if (door && !user) {
+    return redirectTo(signInRedirect(door, path, request.nextUrl.search));
   }
 
   if (

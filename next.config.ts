@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { withSentryConfig } from "@sentry/nextjs/config";
 
 // Sent on every response. None of these existed, which for an app holding
 // clinical records and running a payment flow meant the admin dashboard and
@@ -36,7 +37,11 @@ const SECURITY_HEADERS = [
       // served from this site (public/vendor/mediapipe, copy-pose-wasm.mjs).
       "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://checkout.razorpay.com https://www.googletagmanager.com",
       "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data: blob: https://*.supabase.co https://*.razorpay.com https://*.google-analytics.com https://*.googletagmanager.com",
+      // Any https host: catalog covers and testimonial photos are URLs an
+      // admin pastes from wherever the picture lives, rendered as a plain
+      // <img> (CatalogImage.tsx), so no fixed list of hosts can be right.
+      // An image cannot run code; script-src is where the policy holds.
+      "img-src 'self' data: blob: https:",
       "font-src 'self' data:",
       "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.razorpay.com https://lumberjack.razorpay.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://storage.googleapis.com",
       "frame-src https://*.razorpay.com https://api.razorpay.com",
@@ -44,11 +49,40 @@ const SECURITY_HEADERS = [
       "base-uri 'self'",
       "form-action 'self'",
       "object-src 'none'",
+      // Where violations go: /api/csp-report logs each new one, and those
+      // logs are what decide when this policy can be enforced.
+      "report-uri /api/csp-report",
+      "report-to csp",
     ].join("; "),
   },
+  // The Reporting API's name for that endpoint (the `report-to csp` above).
+  { key: "Reporting-Endpoints", value: 'csp="/api/csp-report"' },
 ];
 
+/**
+ * The Supabase projects whose public Storage buckets the image optimizer
+ * may fetch from: this deployment's own (NEXT_PUBLIC_SUPABASE_URL, read at
+ * build time) and the two real ones, staging and production. It used to be
+ * `*.supabase.co`, which let anyone use this site to resize images held in
+ * any Supabase project in the world.
+ */
+const SUPABASE_IMAGE_HOSTS = (() => {
+  const hosts = new Set(["hqhhnkjkrpyhudmgmawm.supabase.co", "cfyduzcvrnpmwfnoawuv.supabase.co"]);
+  try {
+    const own = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "");
+    if (own.protocol === "https:" && own.hostname.endsWith(".supabase.co")) hosts.add(own.hostname);
+  } catch {
+    // Unset or not a URL: the two real projects only.
+  }
+  return [...hosts];
+})();
+
 const nextConfig: NextConfig = {
+  // Which deployment a Sentry report came from, readable in the browser:
+  // Vercel's VERCEL_ENV is server-only, so it is inlined here at build time.
+  env: {
+    NEXT_PUBLIC_SENTRY_ENVIRONMENT: process.env.VERCEL_ENV ?? "development",
+  },
   // `motion` is a barrel: importing one component from it pulls the whole
   // module graph into the client bundle before tree-shaking gets a chance.
   // This rewrites those imports to the specific files, which is the
@@ -66,22 +100,34 @@ const nextConfig: NextConfig = {
     // cannot take the other two -- this adds a better option rather than
     // removing the working one.
     formats: ["image/avif", "image/webp"],
-    // Avatars and catalog covers live in Supabase Storage's public buckets.
-    // Wildcarded rather than pinned to one project ref so this keeps working
-    // across dev/staging/prod Supabase projects without editing config per
-    // env -- the cost is that any Supabase project can be proxied through
-    // this optimizer, which is worth pinning once the project refs settle.
-    remotePatterns: [
-      {
-        protocol: "https",
-        hostname: "*.supabase.co",
-        pathname: "/storage/v1/object/public/**",
-      },
-    ],
+    // Avatars live in Supabase Storage's public buckets -- see
+    // SUPABASE_IMAGE_HOSTS for which projects.
+    remotePatterns: SUPABASE_IMAGE_HOSTS.map((hostname) => ({
+      protocol: "https" as const,
+      hostname,
+      pathname: "/storage/v1/object/public/**",
+    })),
   },
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];
   },
 };
 
-export default nextConfig;
+// Error reporting (src/lib/sentryOptions.ts). Source maps are uploaded only
+// when SENTRY_AUTH_TOKEN, SENTRY_ORG and SENTRY_PROJECT are all set, which
+// gives readable stack traces; without them the build is unchanged and
+// reports carry minified ones. Never fails a build over Sentry.
+const uploadSourceMaps = Boolean(process.env.SENTRY_AUTH_TOKEN && process.env.SENTRY_ORG && process.env.SENTRY_PROJECT);
+
+export default withSentryConfig(nextConfig, {
+  org: process.env.SENTRY_ORG,
+  project: process.env.SENTRY_PROJECT,
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  silent: true,
+  telemetry: false,
+  sourcemaps: { disable: !uploadSourceMaps },
+  // Our own tunnel is /api/monitoring. Left unset, a Vercel build writes a
+  // second one at /sentry-tunnel plus a rewrite of every path that carries a
+  // Sentry content type -- a route nobody reviewed. False turns that off.
+  tunnelRoute: false,
+});

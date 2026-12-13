@@ -217,6 +217,11 @@ export default function Footer({
               href={`tel:${digitsOnly(contactPhone, true)}`}
               show={hasRealPhone(contactPhone)}
             />
+            <li>
+              <Link href="/contact" className={FOOTER_LINK}>
+                All ways to reach us
+              </Link>
+            </li>
           </ul>
         </div>
       </div>

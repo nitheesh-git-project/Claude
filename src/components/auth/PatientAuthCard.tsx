@@ -24,11 +24,15 @@ export default function PatientAuthCard({
   /** Whether Settings -> Sign-in & Security has phone sign-in on. */
   phoneEnabled = false,
   initialReferralCode = "",
+  returnTo = null,
 }: {
   initialTab?: "login" | "register";
   phoneEnabled?: boolean;
   /** A hospital's code from its QR or short link: filled in and checked. */
   initialReferralCode?: string;
+  /** A page inside this door's dashboard to open after signing in, already
+   *  checked by safeReturnPath (src/lib/returnTo.ts); null for the front page. */
+  returnTo?: string | null;
 } = {}) {
   const [tab, setTab] = useState<"login" | "register">(initialTab);
   const [loading, setLoading] = useState(false);
@@ -97,8 +101,7 @@ export default function PatientAuthCard({
     // (not router.push) so the fresh cookies set by signInWithPassword are
     // guaranteed to be sent with the very next request to the proxy - a
     // client-side soft nav can race the cookie write.
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load on purpose: the auth cookies just changed
-    window.location.href = "/patient/dashboard";
+    window.location.href = returnTo ?? "/patient/dashboard";
   }
 
   async function handleForgotPassword(e: React.FormEvent<HTMLFormElement>) {
@@ -268,7 +271,7 @@ export default function PatientAuthCard({
         )}
 
         {tab === "login" && phoneMode ? (
-          <PhoneCodeSignIn purpose={phoneMode} onCancel={() => setPhoneMode(null)} />
+          <PhoneCodeSignIn purpose={phoneMode} returnTo={returnTo} onCancel={() => setPhoneMode(null)} />
         ) : tab === "login" && forgotMode ? (
           forgotSent ? (
             <div className="text-xs space-y-4">

@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
+import * as Sentry from "@sentry/nextjs";
 
 /**
  * The screen someone actually sees when a page throws.
@@ -32,6 +33,9 @@ export default function RouteError({
     // The full error still reaches the browser console for anyone debugging;
     // it is only the rendered output that stays vague.
     console.error("Route error:", error);
+    // An error boundary swallows the throw, so it is reported from here
+    // (scrubbed first -- src/lib/sentryScrub.ts; a no-op without a DSN).
+    Sentry.captureException(error);
   }, [error]);
 
   return (
