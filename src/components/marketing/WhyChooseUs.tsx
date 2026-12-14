@@ -1,10 +1,10 @@
 import Image from "next/image";
 import { Reveal, Stagger, StaggerItem } from "@/components/motion/primitives";
 import { photo } from "@/lib/marketingPhotos";
-import { REAL_BENEFITS, whyChooseUsFor, type WhyItem } from "@/lib/whyChooseUs";
+import { REAL_BENEFITS, whyChooseUsFor, whyChooseUsWide, type WhyItem } from "@/lib/whyChooseUs";
 
 /**
- * "Why choose us" -- six reasons as a bento grid, each tile carrying a small
+ * "Why choose us" -- the reasons as a bento grid, each tile carrying a small
  * drawn vignette of the thing it describes (built from the site's own UI
  * parts, not stock art), so the band reads at a glance before a word of it
  * is read. `compact` (the home page) gives each one line; the full version
@@ -19,7 +19,12 @@ export function WhyChooseUsGrid({
   languages,
   teamInitials = [],
   homeVisitBookable = true,
+  omit = [],
 }: {
+  /** Tiles another band on the same page already says. /mission leaves out
+   *  "physios": the credentials point lives on /team, where a visitor is
+   *  judging who will treat them. */
+  omit?: string[];
   /** Whether a visitor can book a home visit right now (homeVisitOffer.ts). */
   homeVisitBookable?: boolean;
   compact?: boolean;
@@ -28,11 +33,11 @@ export function WhyChooseUsGrid({
    *  avatars -- the tile used to show four invented people. */
   teamInitials?: string[];
 }) {
-  // Three rows of three columns: wide + narrow, narrow + wide, narrow + wide.
-  const wide = new Set(["physios", "progress", "language"]);
+  const items = whyChooseUsFor(homeVisitBookable).filter((item) => !omit.includes(item.key));
+  const wide = whyChooseUsWide(items.map((item) => item.key));
   return (
     <Stagger className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 sm:gap-5">
-      {whyChooseUsFor(homeVisitBookable).map((item, index) => (
+      {items.map((item, index) => (
         <StaggerItem
           key={item.key}
           className={`h-full ${wide.has(item.key) ? "lg:col-span-2" : ""}`}
@@ -139,7 +144,7 @@ function Vignette({
     case "plan":
       return (
         <div className="w-48 rounded-2xl bg-white p-3 shadow-md">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Your plan</p>
+          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Your plan</p>
           {[
             ["Glute bridges", true],
             ["Step-ups", true],
@@ -210,7 +215,7 @@ function Vignette({
         <div className="flex items-center gap-4">
           <div className="relative rounded-2xl rounded-bl-sm bg-white px-4 py-3 shadow-md">
             <p className="text-xs font-semibold text-slate-800">&ldquo;It hurts when I climb stairs.&rdquo;</p>
-            <p className="mt-1 text-[10px] text-slate-400">Said the way you would say it</p>
+            <p className="mt-1 text-[10px] text-slate-500">Said the way you would say it</p>
           </div>
           <div className="flex max-w-[11rem] flex-wrap gap-1.5">
             {languages.slice(0, 4).map((language, i) => (

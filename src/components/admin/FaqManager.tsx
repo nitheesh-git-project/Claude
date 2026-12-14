@@ -7,6 +7,7 @@ import { useOptimistic, useState, useTransition } from "react";
 import { useRouter } from "@/lib/useRouter";
 import FaqForm from "./FaqForm";
 import { useConfirm } from "@/lib/useConfirm";
+import { faqTopicLabel, faqTopicOf, isFaqTopic } from "@/lib/faqTopics";
 
 type Faq = {
   id: string;
@@ -14,6 +15,7 @@ type Faq = {
   answer: string;
   display_order: number;
   active: boolean;
+  topic?: string | null;
 };
 
 function DeleteButton({ id }: { id: string }) {
@@ -65,7 +67,14 @@ function DeleteButton({ id }: { id: string }) {
   );
 }
 
-export default function FaqManager({ faqs }: { faqs: Faq[] }) {
+export default function FaqManager({
+  faqs,
+  topicsReadable = true,
+}: {
+  faqs: Faq[];
+  // False when the topic column could not be read: no picker, no badge.
+  topicsReadable?: boolean;
+}) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [visibility, setVisibility] = useState<"all" | "active" | "inactive">("all");
   const [addingNew, setAddingNew] = useState(false);
@@ -95,7 +104,7 @@ export default function FaqManager({ faqs }: { faqs: Faq[] }) {
           {pageFaqs.map((f) =>
             editingId === f.id ? (
               <li key={f.id}>
-                <FaqForm faq={f} onCancel={() => setEditingId(null)} />
+                <FaqForm faq={f} onCancel={() => setEditingId(null)} topicsReadable={topicsReadable} />
               </li>
             ) : (
               <li key={f.id} className="p-4 rounded-xl border border-slate-200 text-xs space-y-2">
@@ -111,7 +120,16 @@ export default function FaqManager({ faqs }: { faqs: Faq[] }) {
                 </div>
                 <p className="text-slate-600 leading-relaxed">{f.answer}</p>
                 <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-                  <p className="text-slate-500">Order: {f.display_order}</p>
+                  <p className="text-slate-500">
+                    Order: {f.display_order}
+                    {topicsReadable && (
+                      <>
+                        {" · "}
+                        {faqTopicLabel(faqTopicOf(f))}
+                        {!isFaqTopic(f.topic) && " (automatic)"}
+                      </>
+                    )}
+                  </p>
                   <div className="flex items-center gap-3">
                     <button
                       onClick={() => setEditingId(f.id)}
@@ -130,7 +148,7 @@ export default function FaqManager({ faqs }: { faqs: Faq[] }) {
       <ListPager pager={pager} noun="FAQ" />
 
       {addingNew ? (
-        <FaqForm onCancel={() => setAddingNew(false)} />
+        <FaqForm onCancel={() => setAddingNew(false)} topicsReadable={topicsReadable} />
       ) : (
         <button
           onClick={() => setAddingNew(true)}

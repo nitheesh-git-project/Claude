@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import ConditionFilterChips from "@/components/catalog/ConditionFilterChips";
+import { conditionFilterOptions, matchesConditionFilter, type ConditionFilterKey } from "@/lib/conditionFilter";
 import Link from "next/link";
 import { Stagger, StaggerItem } from "@/components/motion/primitives";
 import Modal, { useLastNonNull } from "@/components/Modal";
@@ -66,8 +68,12 @@ export default function ProgramCards({
   programs,
   columns = "two",
   compact = false,
+  filterable = false,
 }: {
   programs: PublicProgram[];
+  /** Filter chips over the grid by what hurts (/conditions). The home
+   *  page's short list has none. */
+  filterable?: boolean;
   /** The home page's shorter cards (CatalogCard `compact`). */
   compact?: boolean;
   /** /conditions runs a two-column grid; the home page matches it. */
@@ -84,6 +90,10 @@ export default function ProgramCards({
   // the card and in its dialog, while the row, its price and its photograph
   // are untouched (src/lib/patientConditionLabels.ts).
   const titles = patientConditionTitles(programs.map((p) => p.title));
+  const [filter, setFilter] = useState<ConditionFilterKey>("all");
+  const filterOptions = filterable ? conditionFilterOptions(programs.map((p) => p.title)) : [];
+  const activeFilter: ConditionFilterKey = filterOptions.length > 0 ? filter : "all";
+  const shown = programs.filter((p) => matchesConditionFilter(p.title, activeFilter)).length;
 
   if (programs.length === 0) return null;
 
@@ -95,12 +105,24 @@ export default function ProgramCards({
       {/* grid-cols-1 on a phone, not a bare `grid`: an implicit column is
           sized to its widest card's content, so at 360px the cards ran 9px
           past the screen (layout-audit, patient Book page). */}
+      {filterOptions.length > 0 && (
+        <ConditionFilterChips
+          options={filterOptions}
+          value={activeFilter}
+          onChange={setFilter}
+          shown={shown}
+          idPrefix="programs"
+        />
+      )}
       <Stagger
         className={`grid grid-cols-1 gap-6 ${
           columns === "three" ? "md:grid-cols-2 lg:grid-cols-3" : "md:grid-cols-2"
         }`}
       >
         {programs.map((program, i) => {
+          // Filtered out, not removed: the index still picks the drawing and
+          // the dialog's title, so a card looks the same under any chip.
+          if (!matchesConditionFilter(program.title, activeFilter)) return null;
           const points = Array.isArray(program.points) ? (program.points as string[]) : [];
           const summary =
             program.description || points[0] || "Learn more about this programme.";

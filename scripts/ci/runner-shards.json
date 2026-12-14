@@ -67,6 +67,7 @@
       "catalog-cover-image.spec.ts": 18,
       "catalog-detail.spec.ts": 40,
       "public-section-visibility.spec.ts": 45,
+      "public-pages-sort.spec.ts": 60,
       "home-variant.spec.ts": 40,
       "public-hydration.spec.ts": 30,
       "catalog-home-visit-prices.spec.ts": 17,
