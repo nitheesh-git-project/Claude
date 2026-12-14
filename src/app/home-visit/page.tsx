@@ -131,10 +131,10 @@ export default async function HomeVisitPage() {
   const sectionNavItems: SectionNavItem[] = live
     ? [
         { id: "how-a-visit-works", label: "How It Works", icon: "fa-route" },
-        { id: "choose-visit", label: "Choose Your Visit", icon: "fa-house-medical" },
         ...(cities.size > 0
           ? [{ id: "where-we-visit", label: "Where We Visit", icon: "fa-location-dot" }]
           : []),
+        { id: "choose-visit", label: "Choose Your Visit", icon: "fa-house-medical" },
         { id: "explore", label: "Explore the Site", icon: "fa-compass" },
         { id: "check-pincode", label: "Check My Pincode", icon: "fa-map-pin" },
       ]
@@ -234,32 +234,20 @@ export default async function HomeVisitPage() {
         </Stagger>
       </Section>
 
-      <Section
-        id="choose-visit"
-        tone="tint"
-        eyebrow="Book a visit"
-        title="Choose your visit"
-        lede="Pick what the visit is for. One visit - if you need more, your therapist will recommend them."
-      >
-        {conditions.length > 0 ? (
-          <HomeVisitConditions conditions={conditions} />
-        ) : (
-          <p className="text-center text-sm text-slate-500">
-            {pricesFailed
-              ? "We couldn't load the visit prices just now. Please refresh the page."
-              : "Home visit prices are being finalised - please check back shortly."}
-          </p>
-        )}
-      </Section>
-
+      {/* Coverage before the list (public-pages audit): whether we reach
+          you decides whether the list below is worth reading. */}
       {cities.size > 0 && (
         <Section
           id="where-we-visit"
+          tone="tint"
           eyebrow="Coverage"
           title="Where we visit"
           lede="We confirm your pincode before you pay."
         >
-          <div className="mx-auto grid max-w-4xl gap-5 sm:grid-cols-2">
+          {/* One city is one centred card, not half of an empty pair. */}
+          <div
+            className={`mx-auto grid gap-5 ${cities.size === 1 ? "max-w-md" : "max-w-4xl sm:grid-cols-2"}`}
+          >
             {[...cities.entries()].map(([city, pincodes]) => (
               <Reveal key={city}>
                 <div className="h-full rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -276,6 +264,24 @@ export default async function HomeVisitPage() {
           </div>
         </Section>
       )}
+
+      <Section
+        id="choose-visit"
+        eyebrow="Book a visit"
+        title="Choose your visit"
+        lede="Pick what the visit is for. One visit - if you need more, your therapist will recommend them."
+      >
+        {conditions.length > 0 ? (
+          <HomeVisitConditions conditions={conditions} filterable />
+        ) : (
+          <p className="text-center text-sm text-slate-500">
+            {pricesFailed
+              ? "We couldn't load the visit prices just now. Please refresh the page."
+              : "Home visit prices are being finalised - please check back shortly."}
+          </p>
+        )}
+      </Section>
+
 
       <ExploreSection current="home-visit" homeVisitEnabled />
 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { exploreTileSpans } from "./exploreGridSpans";
+import { compactPrimarySpan, exploreTileSpans } from "./exploreGridSpans";
 
 // The grid is 1 / 2 / 6 columns and a normal tile spans 1 / 1 / 2, so "the
 // row is full" means the spans across a row add up to the column count.
@@ -67,5 +67,30 @@ describe("exploreTileSpans", () => {
       expect(s.className).toBe("sm:col-span-1 lg:col-span-2");
       expect(s.fullRow).toBe(false);
     }
+  });
+});
+
+describe("compactPrimarySpan", () => {
+  it("fills the last row's gap beside a lone page (seven pages, three across)", () => {
+    expect(compactPrimarySpan(7)).toEqual({
+      className: "sm:col-span-1 lg:col-span-2",
+      actionClassName: "hidden sm:hidden lg:inline",
+    });
+  });
+
+  it("takes a whole row when the pages square up", () => {
+    expect(compactPrimarySpan(6).className).toBe("sm:col-span-2 lg:col-span-3");
+    expect(compactPrimarySpan(6).actionClassName).toBe("hidden sm:inline lg:inline");
+  });
+
+  it("takes the one cell left after two pages on a three-across row, without the spelled-out action", () => {
+    expect(compactPrimarySpan(5)).toEqual({
+      className: "sm:col-span-1 lg:col-span-1",
+      actionClassName: "hidden sm:hidden lg:hidden",
+    });
+  });
+
+  it("covers the hospital band's three pages", () => {
+    expect(compactPrimarySpan(3).className).toBe("sm:col-span-1 lg:col-span-3");
   });
 });

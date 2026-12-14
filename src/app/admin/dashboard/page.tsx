@@ -1282,6 +1282,15 @@ export default async function AdminDashboardPage({
   // else, and says so rather than showing every country switched off.
   const countryPricingRead = guard(() => readCountryPricingAdmin(admin), null);
 
+  // Catalog -> FAQ's topic per question. A new column, so its own read beside
+  // the batch: a database without it still lists and edits every question,
+  // and the editor offers "Automatic" (faqTopics.ts) for each.
+  const faqTopicsRead = guard(async () => {
+    const { data, error } = await admin.from("faqs").select("id, topic");
+    if (error) throw error;
+    return new Map(((data ?? []) as { id: string; topic: string | null }[]).map((r) => [r.id, r.topic]));
+  }, null as Map<string, string | null> | null);
+
   // People -> Patients search by Razorpay payment / order id. The payments
   // ledger is the one table holding every checkout attempt for every purpose
   // (session, programme, home visit, owed balance), so it is the read that
@@ -4119,6 +4128,7 @@ export default async function AdminDashboardPage({
   const homeVisitPriceRows = (homeVisitPackages ?? []).filter(isHomeVisitPriceRow);
   const clinicWideVisit = clinicWideHomeVisitRate(homeVisitPriceRows);
   const countryPricing = await countryPricingRead;
+  const faqTopics = await faqTopicsRead;
   const catalogCountriesTab = countryPricing ? (
     <AdminCountryPricingTab
       rows={countryPricing.rows.map((r) => ({
@@ -4449,7 +4459,10 @@ export default async function AdminDashboardPage({
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
           <h2 className="font-display font-bold text-lg text-slate-800 mb-1">FAQ</h2>
           <p className="text-xs text-slate-500 mb-4">Controls what shows on the public /faq page.</p>
-          <FaqManager faqs={faqs ?? []} />
+          <FaqManager
+            faqs={(faqs ?? []).map((f) => ({ ...f, topic: faqTopics?.get(f.id) ?? null }))}
+            topicsReadable={faqTopics !== null}
+          />
         </div>
       </SettingsSection>
     </div>

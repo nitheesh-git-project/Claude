@@ -13,7 +13,8 @@ import {
   readOnlineBookingRules,
 } from "@/lib/homeVisitFlag";
 import { createPublicClient } from "@/lib/supabase/public";
-import { hoursNoticeLabel, oneToOneLine, refundWindowLine } from "@/lib/sessionLengthCopy";
+import { oneToOneLine, refundWindowLine } from "@/lib/sessionLengthCopy";
+import Link from "@/components/system/ProgressLink";
 import TreatmentGoals from "@/components/marketing/TreatmentGoals";
 import HealthProfileShowcase from "@/components/marketing/HealthProfileShowcase";
 import { enabledShowcaseProfiles } from "@/lib/healthProfileShowcase";
@@ -73,12 +74,9 @@ function stepsFor(homeVisitEnabled: boolean, sessionLine: string): Step[] {
 // someone books a second time. One line each; the detail belongs on the page
 // that owns it, which is what the connector strip at the foot is for.
 function afterFirstSession(refundHours: number) {
+  // "One therapist, all the way" was a third card here; it is a promise, and
+  // /mission's "What every patient gets" already says it.
   return [
-  {
-    icon: "fa-layer-group",
-    title: "One therapist, all the way",
-    body: "One physiotherapist for every session in your course.",
-  },
   {
     icon: "fa-rotate",
     title: "Reschedule yourself",
@@ -92,39 +90,11 @@ function afterFirstSession(refundHours: number) {
   ];
 }
 
-function objectionsFor(homeVisitEnabled: boolean, leadTimeHours: number) {
-  return [
-    {
-      icon: "fa-hand",
-      q: "Does it work without hands-on treatment?",
-      a: homeVisitEnabled
-        ? "Recovery is driven by the right exercise. Need hands on it? Book a home visit."
-        : "Recovery is driven by the right exercise, and video shows how you move.",
-    },
-    {
-      icon: "fa-house-laptop",
-      q: "Why is being at home an advantage?",
-      a: "Your pain happens in your chair. The plan fits that room.",
-    },
-    {
-      icon: "fa-earth-asia",
-      q: "What if I live abroad?",
-      a: `Your timezone, ${hoursNoticeLabel(leadTimeHours)}. Runs on Google Meet.`,
-    },
-    {
-      icon: "fa-lock",
-      q: "Who sees the reports I upload?",
-      a: "Your therapist and the clinic admin. Stored privately, links expire.",
-    },
-  ];
-}
-
 const SECTION_NAV_ITEMS: SectionNavItem[] = [
   { id: "the-steps", label: "The Four Steps", icon: "fa-route" },
   { id: "goals", label: "Treatment Goals", icon: "fa-bullseye" },
   { id: "health-profile", label: "Your Health Profile", icon: "fa-notes-medical" },
   { id: "after-the-first", label: "After Session One", icon: "fa-layer-group" },
-  { id: "common-questions", label: "Common Questions", icon: "fa-circle-question" },
   { id: "explore", label: "Explore the Site", icon: "fa-compass" },
   { id: "book-now", label: "Book Now", icon: "fa-calendar-check" },
 ];
@@ -212,28 +182,24 @@ export default async function HowItWorksPage() {
         eyebrow="And after that"
         title="Recovery is a course, not one appointment"
       >
-        <Stagger className="grid gap-5 md:grid-cols-3">
+        <Stagger className="mx-auto grid max-w-4xl gap-5 md:grid-cols-2">
           {afterFirstSession(rules.refundHours).map((item) => (
             <StaggerItem key={item.title} className="h-full">
               <IconCard icon={item.icon} title={item.title} body={item.body} />
             </StaggerItem>
           ))}
         </Stagger>
-      </Section>
-
-      <Section
-        id="common-questions"
-        tone={hasProfile ? "plain" : "tint"}
-        eyebrow="Before you book"
-        title="The things people hesitate over"
-      >
-        <Stagger className="grid gap-5 md:grid-cols-2">
-          {objectionsFor(homeVisitEnabled, rules.leadTimeHours).map((objection) => (
-            <StaggerItem key={objection.q} className="h-full">
-              <IconCard icon={objection.icon} title={objection.q} body={objection.a} />
-            </StaggerItem>
-          ))}
-        </Stagger>
+        {/* The questions people hesitate over live on /faq, once; this page
+            used to repeat four of them in its own words. */}
+        <p className="mt-10 text-center">
+          <Link
+            href="/faq"
+            className="inline-flex min-h-11 items-center gap-2 font-semibold text-teal-800 underline-offset-4 hover:underline"
+          >
+            More questions? Read the FAQ
+            <i aria-hidden="true" className="fa-solid fa-arrow-right text-xs" />
+          </Link>
+        </p>
       </Section>
 
       <ExploreSection current="how-it-works" homeVisitEnabled={homeVisitEnabled} />

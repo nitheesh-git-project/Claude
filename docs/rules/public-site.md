@@ -192,13 +192,30 @@ Eight pages from one design system, the word budgets, why every photograph carri
   `MarketingPage` and `CareArea` carry the two separately because the grids
   used to pass the blurb as `alt`, which announced the same sentence twice to
   a screen reader and said nothing about the image itself.
-- **Every Explore band ends on booking, and its rows square up.**
+- **Every Explore band ends on its action, and its rows square up.**
   `BOOK_CONNECTOR` was on the home page's grid alone, so the six inner pages
   ended their index on another page to read -- the one band still answering
   "what now?" with "here is more to look at", on a site whose whole shape is
   that the next step is always in the same place. `exploreConnectors()` is
   the one list both use now.
-  The tiles above it are squared up by arithmetic rather than by a
+  **Only the home page draws it as photographs.** There the band *is* the
+  site's index; at the foot of an inner page the visitor has already read a
+  page, and eight 4:3 photo cards were a second page to scroll through before
+  the closing call to action. `ExploreSection` passes `variant="compact"`:
+  rows with a 64px thumbnail, the name and its one line, about a third of the
+  height, three across from lg. The action row (teal) fills what the last row
+  of pages left over (`compactPrimarySpan()` in `exploreGridSpans.ts`), so no
+  page sits alone beside a gap, and spells out "Book now" only where it is
+  wider than one column. The thumbnail is `alt=""`: the name beside it
+  already says where the link goes.
+  **`/hospitals` gets a hospital's band, not the patient's.** A referring
+  hospital is not choosing a condition or booking a video session for
+  itself, so `hospitalConnectors()` offers How it works and Our team
+  (re-worded for the patient they refer), "For referred patients"
+  (`/faq#faq-getting-started`, where "My hospital referred me" sits) and
+  ends on `PARTNER_SIGN_IN_CONNECTOR` (`/hospital/login`) instead of
+  booking. Our team drops out on an empty roster here too.
+  The photo grid's tiles are squared up by arithmetic rather than by a
   hand-placed exception (`src/lib/exploreGridSpans.ts`), because the count
   moves: the page being read is always missing and Home Visit drops out when
   the switch is off, so which row ends short is not something a fixed rule
@@ -704,8 +721,22 @@ Eight pages from one design system, the word budgets, why every photograph carri
 - **The home page's mission band steps from the concrete to the why: Why
   choose us, then The real benefits, then mission and vision.** Six reasons
   as icon cards and six numbered outcomes, one line each on the home page
-  (`WhyChooseUsGrid compact` / `RealBenefitsList compact`), and in full on
-  `/mission` in the same order, each card adding how the platform does it.
+  (`WhyChooseUsGrid compact` / `RealBenefitsList compact`). `/mission` is
+  sorted differently on purpose (the owner's call, after the public-pages
+  audit): it leads with the mission itself -- the two sentences, the
+  promises, the limits -- and only then "Why patients pick us", in full
+  with how the platform does each, **without** the "physios" tile
+  (`omit`; that point opens `/team`, where a visitor is judging who will
+  treat them) and **without** "What changes for you", which is the home
+  page's. `whyChooseUsWide()` keeps the bento's rows full for six or five
+  tiles. Headings never count the tiles.
+- **Each page says a thing once.** `/team` opens on "Qualified, every one"
+  (the physios point from `WHY_CHOOSE_US`, which `/mission` omits), and a
+  therapist card shows experience and languages only when the profile has
+  them -- never a "-" standing in for a missing fact. `/how-it-works` does
+  not repeat the FAQ: its "Common questions" band and its "One therapist,
+  all the way" card (the same promise the steps above make) are gone, and
+  "After session one" ends on a link to `/faq` instead.
   The copy is `src/lib/whyChooseUs.ts`, and every line is something the
   product keeps (a profile per specialty, the Pain Map, the language picked
   at booking, the price before paying) -- distinct from "What we promise",
@@ -915,6 +946,21 @@ Eight pages from one design system, the word budgets, why every photograph carri
   country picker shows only when local prices and the picker are both on;
   the debug bar's Country dropdown forces any country while the bar exists.
 
+- **/faq is grouped by topic, and an untagged question still lands
+  somewhere sensible.** Forty-odd questions in one list read as a wall. Each
+  sits under one of seven headings (`FAQ_TOPICS` in `src/lib/faqTopics.ts`:
+  Getting started, Booking, Video sessions, Home visits, Payments &
+  refunds, Programmes, Your data), in that order, with a "Jump to" row of the
+  headings that have questions and their counts. The admin picks a topic in
+  Settings -> Your website -> FAQ (`faqs.topic`, CHECKed against the same
+  keys); "Automatic" (null) places the question by the words in its question
+  (`guessFaqTopic`, unit-tested against every published question), so the page
+  was grouped on the first deploy without anyone tagging forty rows, and the
+  shipped fallback answers and the live coverage answer need no tag. A search
+  keeps the headings it matched under. The topic is a migration-dependent
+  column: `/faq`, the admin list and both FAQ routes read and write it in
+  their own call, so a database without it still shows and saves every
+  question (the route says "Saved, but the topic was not").
 - **The FAQ never carries coverage or a price as typed text.** FAQ rows are
   admin-written and nothing re-reads them when Catalog moves: staging's
   answered "do you visit me?" with `600020` and ₹499 + ₹100 travel long after
@@ -930,10 +976,23 @@ Eight pages from one design system, the word budgets, why every photograph carri
   "6-digit pincode", not a real one: an example pincode reads as a served
   one.
 
-- **On /conditions the programmes come first, the areas of practice
-  second.** What a visitor can book today ("Structured programmes") leads;
-  "Areas of practice" sits below it and answers "what if mine is not one of
-  those". The section rail follows the same order.
+- **/conditions and /home-visit filter their cards by what hurts.** The
+  list is what a visitor can book today, and at nineteen cards nobody reads
+  it top to bottom. `ConditionFilterChips` sits above the grid: All, then
+  Back, neck & joint pain, After surgery, Stroke & Parkinson's, Children,
+  and "Something else" for the rest, each with its count, in that order
+  (`src/lib/conditionFilter.ts`, built on the same title patterns as
+  `patientConditionLabels.ts`). A group with no cards is not offered, and
+  with fewer than two groups there are no chips at all -- a filter with one
+  choice is a decoration. They are toggle buttons (`aria-pressed`) in a
+  labelled group, with an `aria-live` "N shown" line, and a filtered-out card
+  is not rendered rather than hidden. Both grids use `compact` cards, and the
+  grid is `grid-cols-1` below md: an implicit column grows to the card's
+  min-content and pushed the phone page 27px wide.
+- **/home-visit says where it goes before what it costs.** "Where we visit"
+  (the live areas) comes straight after how a visit works and before the
+  condition list, because the first question at a front door is "do you
+  come to me?". One city is one centred card, not half of an empty pair.
 - **The sign-in pages keep the nav's whole signed-out cluster** - Sign In,
   Get Started, Book - so tapping Sign In does not appear to break the nav.
   `isAuthCtaSignedOutRoute` pins it there whatever the session says, which

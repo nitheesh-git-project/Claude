@@ -2106,6 +2106,19 @@
       "integration": "local",
       "destructive": false
     },
+    "public-pages-sort.spec.ts": {
+      "runner": "integrity",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
     "admin-type-changes.spec.ts": {
       "runner": "admin",
       "levels": [
@@ -5926,6 +5939,29 @@
           "tests": [
             "PSV-001",
             "PSV-002"
+          ],
+          "level": "browser"
+        }
+      ],
+      "rules": [
+        "docs/rules/public-site.md"
+      ]
+    },
+    {
+      "id": "integrity.public-pages-sort",
+      "runner": "integrity",
+      "title": "Each public page carries its own job: the FAQ grouped by topic (admin-picked or guessed), conditions and home visits filterable, compact Where to go next with hospital links on /hospitals, and Mission, Team and How it works without repeats",
+      "required": true,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "public-pages-sort.spec.ts",
+          "tests": [
+            "PPS-001",
+            "PPS-002",
+            "PPS-003",
+            "PPS-004",
+            "PPS-005"
           ],
           "level": "browser"
         }

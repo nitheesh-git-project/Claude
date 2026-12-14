@@ -117,7 +117,10 @@ export default async function ConditionsPage() {
           // number here contradicted the card and the booking beneath it.
           lede={programmesLede(rows)}
         >
-          <ProgramCards programs={programs} />
+          {/* Three across with the shorter cards and chips by what hurts: the
+              full two-column cards ran the page to a wall of cards (the
+              public-pages audit). The dialog still carries every detail. */}
+          <ProgramCards programs={programs} columns="three" compact filterable />
         </Section>
       )}
 

@@ -101,6 +101,18 @@ export function whyChooseUsFor(homeVisitBookable: boolean): WhyItem[] {
   );
 }
 
+/**
+ * Which tiles span two of the bento's three columns, so every row is full.
+ * All six: wide + narrow, narrow + wide, narrow + wide. Five (one omitted):
+ * the first wide beside one narrow, then three narrow. Any other count is
+ * laid out plainly, one column each.
+ */
+export function whyChooseUsWide(keys: string[]): Set<string> {
+  if (keys.length === 6) return new Set([keys[0], keys[3], keys[5]]);
+  if (keys.length === 5) return new Set([keys[0]]);
+  return new Set();
+}
+
 export const REAL_BENEFITS: BenefitItem[] = [
   {
     key: "no-travel",

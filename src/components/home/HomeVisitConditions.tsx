@@ -4,6 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { Stagger, StaggerItem } from "@/components/motion/primitives";
 import CatalogCard from "@/components/catalog/CatalogCard";
+import ConditionFilterChips from "@/components/catalog/ConditionFilterChips";
+import { conditionFilterOptions, matchesConditionFilter, type ConditionFilterKey } from "@/lib/conditionFilter";
 import CatalogDialogHeader from "@/components/catalog/CatalogDialogHeader";
 import Modal, { useLastNonNull } from "@/components/Modal";
 import { CheckList, ProseSection, StatTiles, rupees } from "@/components/catalog/CatalogVisuals";
@@ -30,18 +32,35 @@ export type PublicHomeVisitCondition = HomeVisitConditionRow & {
 // three ways.
 export default function HomeVisitConditions({
   conditions,
+  filterable = false,
 }: {
   conditions: PublicHomeVisitCondition[];
+  /** Filter chips over the grid by what hurts (/home-visit). */
+  filterable?: boolean;
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const selected = conditions.find((c) => c.id === openId) ?? null;
+  const titleOf = (c: PublicHomeVisitCondition) => homeVisitConditionOption(c).title;
+  const [filter, setFilter] = useState<ConditionFilterKey>("all");
+  const filterOptions = filterable ? conditionFilterOptions(conditions.map(titleOf)) : [];
+  const activeFilter: ConditionFilterKey = filterOptions.length > 0 ? filter : "all";
+  const visible = conditions.filter((c) => matchesConditionFilter(titleOf(c), activeFilter));
 
   if (conditions.length === 0) return null;
 
   return (
     <>
-      <Stagger className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {conditions.map((condition) => {
+      {filterOptions.length > 0 && (
+        <ConditionFilterChips
+          options={filterOptions}
+          value={activeFilter}
+          onChange={setFilter}
+          shown={visible.length}
+          idPrefix="home-visit"
+        />
+      )}
+      <Stagger className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+        {visible.map((condition) => {
           const option = homeVisitConditionOption(condition);
           return (
             <StaggerItem key={condition.id} className="h-full">
@@ -63,6 +82,7 @@ export default function HomeVisitConditions({
                   icon: option.icon,
                 }}
                 onOpenDetails={() => setOpenId(condition.id)}
+                compact={filterable}
               />
             </StaggerItem>
           );

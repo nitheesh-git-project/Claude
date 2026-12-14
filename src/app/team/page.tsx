@@ -9,6 +9,8 @@ import ExploreSection from "@/components/marketing/ExploreSection";
 import ClosingCta from "@/components/marketing/ClosingCta";
 import { Stagger, StaggerItem } from "@/components/motion/primitives";
 import { readHomeVisitBookable } from "@/lib/homeVisitFlag";
+import { WHY_CHOOSE_US } from "@/lib/whyChooseUs";
+import { Reveal } from "@/components/motion/primitives";
 
 export const metadata: Metadata = {
   title: "Our Team",
@@ -74,7 +76,12 @@ export default async function TeamPage() {
   // The "tap a profile" wording is only true when there are profiles to tap.
   const hasTherapists = !!therapists && therapists.length > 0;
 
+  // The credentials point, moved here from /mission: this is the page where
+  // a visitor is judging who will treat them. One copy, in whyChooseUs.ts.
+  const qualified = WHY_CHOOSE_US.find((item) => item.key === "physios");
+
   const sectionNavItems: SectionNavItem[] = [
+    ...(qualified ? [{ id: "qualified", label: "Qualified", icon: "fa-id-badge" }] : []),
     { id: "the-team", label: "The Team", icon: "fa-user-doctor" },
     ...(hasTherapists ? [{ id: "choosing", label: "Choosing One", icon: "fa-hand-pointer" }] : []),
     { id: "explore", label: "Explore the Site", icon: "fa-compass" },
@@ -98,6 +105,22 @@ export default async function TeamPage() {
           body: hasTherapists ? "Credentials on every profile." : "Every physiotherapist is checked before they see a patient.",
         }}
       />
+
+      {qualified && (
+        <Section id="qualified" tone="tint" eyebrow="Qualified, every one" title={qualified.title}>
+          <Reveal>
+            <div className="mx-auto flex max-w-3xl flex-col gap-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:flex-row sm:items-start sm:p-8">
+              <span className="flex h-12 w-12 flex-none items-center justify-center rounded-2xl bg-teal-700 text-lg text-white shadow-sm">
+                <i aria-hidden="true" className={`fa-solid ${qualified.icon}`} />
+              </span>
+              <div className="min-w-0">
+                <p className="font-display text-lg font-semibold leading-snug text-slate-900">{qualified.line}</p>
+                <p className="mt-2 text-sm leading-relaxed text-slate-600">{qualified.detail}</p>
+              </div>
+            </div>
+          </Reveal>
+        </Section>
+      )}
 
       <Section
         id="the-team"

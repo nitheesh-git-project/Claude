@@ -22936,3 +22936,24 @@ begin
     check (home_variant is null or home_variant in ('classic', 'mix'));
 exception when duplicate_object then null;
 end $$;
+
+-- ---------------------------------------------------------------------
+-- FAQ topics (December 2026).
+--
+-- /faq sorts its questions under headings (Getting started, Booking, Video
+-- sessions, Home visits, Payments & refunds, Programmes, Your data). The
+-- admin picks one per question in Catalog -> FAQ. Null means "not chosen":
+-- the page places the question by its own words (src/lib/faqTopics.ts), so
+-- adding the column regroups nothing by hand and no existing row needs
+-- touching. The keys below must match FAQ_TOPICS in that file.
+-- ---------------------------------------------------------------------
+alter table faqs add column if not exists topic text;
+do $$
+begin
+  alter table faqs add constraint faqs_topic_check
+    check (topic is null or topic in (
+      'getting-started', 'booking', 'video', 'home-visits',
+      'payments', 'programmes', 'your-data'
+    ));
+exception when duplicate_object then null;
+end $$;
