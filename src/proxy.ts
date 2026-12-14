@@ -3,6 +3,7 @@ import { updateSession } from "@/lib/supabase/proxy";
 import { IMPERSONATION_COOKIE } from "@/lib/impersonation";
 import { isImpersonatedWrite, recordImpersonatedWrite } from "@/lib/impersonationAudit";
 import { GEO_COOKIE, geoCountryFromHeaders } from "@/lib/countryGeo";
+import { HOME_PREVIEW_COOKIE, HOME_PREVIEW_PATH, wantsHomePreview } from "@/lib/homeVariant";
 
 const DASHBOARD_PREFIXES = ["/patient/dashboard", "/therapist/dashboard", "/admin/dashboard", "/hospital/dashboard"];
 
@@ -48,6 +49,16 @@ export async function proxy(request: NextRequest, event: NextFetchEvent) {
   const path = request.nextUrl.pathname;
   if (DASHBOARD_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`))) {
     return withGeoCookie(request, await updateSession(request));
+  }
+  // An admin previewing the new home page asked for it with a cookie on their
+  // own browser. `/` is statically cached for everybody, so the preview is a
+  // separate, per-request page; it checks the admin session itself and shows
+  // anyone else the live home page (src/lib/homeVariant.ts).
+  if (path === "/" && wantsHomePreview(request.cookies.get(HOME_PREVIEW_COOKIE)?.value)) {
+    return withGeoCookie(
+      request,
+      NextResponse.rewrite(new URL(`${HOME_PREVIEW_PATH}${request.nextUrl.search}`, request.url))
+    );
   }
   // Every other page: nothing but the country cookie.
   return withGeoCookie(request, NextResponse.next());

@@ -283,7 +283,7 @@ export function RealBenefitsList({ compact = false }: { compact?: boolean }) {
                 >
                   <i className={`fa-solid ${item.icon}`} aria-hidden="true" />
                 </span>
-                <span className="mt-2 text-[10px] font-bold tabular-nums text-slate-300">
+                <span className="mt-2 text-[10px] font-bold tabular-nums text-slate-500">
                   {String(index + 1).padStart(2, "0")}
                 </span>
               </div>

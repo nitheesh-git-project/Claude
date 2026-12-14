@@ -796,3 +796,18 @@ input::-ms-clear {
 @media (prefers-reduced-motion: reduce) {
   .auth-photo, .auth-rise { animation: none; }
 }
+
+/* The new home page's header (MixHome, html[data-home="mix"] set by
+   HomeMixMarker): the bar eases from 64px to 56px once the page scrolls.
+   Every other page leaves these attributes unread. */
+html[data-home="mix"] [data-site-nav-row] {
+  transition: height 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+html[data-home="mix"] [data-site-nav][data-scrolled] [data-site-nav-row] {
+  height: 3.5rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-home="mix"] [data-site-nav-row] {
+    transition: none;
+  }
+}

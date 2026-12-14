@@ -177,6 +177,9 @@ import SiteRatingsVisibilityToggle from "@/components/admin/SiteRatingsVisibilit
 import HomePageWalkthroughForm from "@/components/admin/HomePageWalkthroughForm";
 import SplashScreenForm from "@/components/admin/SplashScreenForm";
 import AppearanceForm from "@/components/admin/AppearanceForm";
+import HomeVariantForm from "@/components/admin/HomeVariantForm";
+import { HOME_PREVIEW_COOKIE, resolveHomeVariant, wantsHomePreview, type HomeVariant } from "@/lib/homeVariant";
+import { cookies } from "next/headers";
 import MissionStatementForm from "@/components/admin/MissionStatementForm";
 import MissionPrincipleManager, {
   type MissionPrincipleRecord,
@@ -4292,6 +4295,17 @@ export default async function AdminDashboardPage({
       })()
     : resolveThemeMode(null, adminSettings.followDeviceTheme);
 
+  // home_variant in its own read too: a database without the column shows
+  // the current home as live, which is what the public site does then.
+  // The preview switch is this browser's cookie, not a setting.
+  const homeVariantLive: HomeVariant = scopeCanOpen(viewerScope, "settings")
+    ? await (async () => {
+        const { data, error } = await supabase.from("site_settings").select("home_variant").maybeSingle();
+        return resolveHomeVariant(error ? null : (data as { home_variant?: unknown } | null)?.home_variant);
+      })()
+    : "classic";
+  const homePreviewOn = wantsHomePreview((await cookies()).get(HOME_PREVIEW_COOKIE)?.value);
+
   // Who claimed which promo code, for the list under the codes. Money scope
   // only -- the screen is a Money one and names patients.
   // Trusted-patient codes, listed under the promo codes. Their own read: a
@@ -4345,6 +4359,7 @@ export default async function AdminDashboardPage({
           { id: "public-limits", label: "Limits" },
           { id: "public-splash", label: "Opening splash" },
           { id: "public-appearance", label: "Appearance" },
+          { id: "public-home-page", label: "Home page" },
           { id: "public-testimonials", label: "Testimonials" },
           { id: "public-faq", label: "FAQ" },
         ]}
@@ -4404,6 +4419,10 @@ export default async function AdminDashboardPage({
 
       <SettingsSection id="public-appearance">
         <AppearanceForm mode={themeMode} />
+      </SettingsSection>
+
+      <SettingsSection id="public-home-page">
+        <HomeVariantForm live={homeVariantLive} previewOn={homePreviewOn} />
       </SettingsSection>
 
       <SettingsSection id="public-testimonials">

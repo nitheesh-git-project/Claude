@@ -36,7 +36,7 @@ describe("lockPageScroll", () => {
     const { lockPageScroll } = await freshModule();
     fake.doc.body.style.overflow = "scroll";
     const release = lockPageScroll();
-    expect(fake.doc.body.style.overflow).toBe("hidden");
+    expect(fake.doc.body.style.overflow).toBe("clip");
     expect(fake.doc.documentElement.style.overflow).toBe("hidden");
     release();
     expect(fake.doc.body.style.overflow).toBe("scroll");
@@ -48,14 +48,14 @@ describe("lockPageScroll", () => {
     const first = lockPageScroll();
     const second = lockPageScroll();
     first(); // the outer one closes first
-    expect(fake.doc.body.style.overflow, "the inner overlay is still open").toBe("hidden");
+    expect(fake.doc.body.style.overflow, "the inner overlay is still open").toBe("clip");
     second();
     expect(fake.doc.body.style.overflow).toBe("");
     // and the other way round
     const a = lockPageScroll();
     const b = lockPageScroll();
     b();
-    expect(fake.doc.body.style.overflow).toBe("hidden");
+    expect(fake.doc.body.style.overflow).toBe("clip");
     a();
     expect(fake.doc.body.style.overflow).toBe("");
   });
@@ -66,7 +66,7 @@ describe("lockPageScroll", () => {
     const b = lockPageScroll();
     a();
     a();
-    expect(fake.doc.body.style.overflow, "b still holds the page").toBe("hidden");
+    expect(fake.doc.body.style.overflow, "b still holds the page").toBe("clip");
     b();
     expect(fake.doc.body.style.overflow).toBe("");
   });

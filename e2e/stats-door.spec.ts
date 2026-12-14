@@ -353,7 +353,10 @@ test("SD-015 Home compares each figure, reads every bar, and each widget's menu 
   const delta = page.locator('[data-widget="moneyHero"]').getByTestId("stats-delta");
   await expect(delta).toBeVisible();
   await expect(delta).toContainText("vs the same day last week");
-  await expect(delta.locator(".bx-srnote")).toHaveText(/^(Up|Down) \d+(%|×) vs|^(No change|New) vs/);
+  // Each of compareFigures' four wordings (statsCompare.ts). "New" is the day
+  // last week had nothing: it reads "New: none in ...", not "New vs ...", and
+  // which one shows depends on what the seed booked a week ago today.
+  await expect(delta.locator(".bx-srnote")).toHaveText(/^(Up|Down) \d+(%|×) vs|^No change vs|^New: none in /);
 
   // A chart is read bar by bar from the keyboard, value and time together.
   const bars = page.locator('[data-widget="moneyHero"] .bx-barswrap');

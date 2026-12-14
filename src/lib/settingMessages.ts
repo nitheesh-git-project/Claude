@@ -407,6 +407,13 @@ export const SETTING_MESSAGES: Record<string, SettingMessage> = {
           ? "The app now follows each visitor's device: dark on a dark device, light on a light one."
           : "The whole app is now light for every visitor.",
   },
+  home_variant: {
+    kind: "text",
+    describe: (v) =>
+      v === "mix"
+        ? "The new home page is now live for every visitor. Every other page is unchanged."
+        : "The current home page is live for every visitor again.",
+  },
   dev_contact_enabled: {
     kind: "boolean",
     on: "Developer credit is now shown. The footer line and the contact pages are live.",
