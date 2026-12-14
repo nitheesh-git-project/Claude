@@ -689,8 +689,9 @@ Eight pages from one design system, the word budgets, why every photograph carri
   profile has drawn at that width, so the page below does not move. On
   `/how-it-works` it sits above the five-step strip (profile, goal and
   milestones, scores after each session, reviews, the PDF record). **The home
-  page does not carry the tour**: it tells one recovery story at a time
-  (`RecoveryGist`, `recovery/RecoveryStory`). The sample's drawn figure
+  page does not carry the tour**: the classic home tells one recovery story
+  at a time (`RecoveryGist`, `recovery/RecoveryStory`), and the new home
+  shows the sample dashboards (`ProgressDashboardDeck`, below). The sample's drawn figure
   (`BodyFocus`) glows rose where it hurts and cools to teal, the headline
   figure counts from the first visit to the latest review, the bar refills,
   four review dots light in turn, and the tools that profile uses
@@ -1263,8 +1264,8 @@ the phone's bottom bar are the layout's, as on every page.
   session length) and is not drawn without one; stories are
   `consentedPublicTestimonials`, two at most; Before you book is the first
   four of `readPublicFaqs()` -- the same reader /faq uses, so the two never
-  disagree; the progress card is the real `RecoveryGist` sample, labelled
-  as one. No typed session length anywhere (`sessionLengthCopy.test.ts`
+  disagree; the progress card's dashboards are the health-profile samples
+  (see "The dark progress card" below). No typed session length anywhere (`sessionLengthCopy.test.ts`
   lists the files).
 - **The tiles list down on a phone and scroll sideways on a laptop.** Two
   across on a phone (every tile in view, no swipe: the owner's call), four
@@ -1294,12 +1295,50 @@ the phone's bottom bar are the layout's, as on every page.
   header easing from 64px to 56px on scroll -- on this page only, through
   `html[data-home="mix"]` (HomeMixMarker) and the Navbar's
   `data-site-nav` / `data-scrolled` hooks. Reduced motion turns each off.
-- **Video slots show only in the admin preview until the clips exist.**
-  Three (V7 booking on a phone, V5 assessment close-up, V6 exercising at
-  home) are plain teal blocks naming the clip; the live page lays the three
-  steps out as cards instead, and the page cannot go live before the clips
-  are added (`MIX_HOME_VIDEOS_READY`). Going live also changes what `/`
-  shows to every spec: `catalog-detail` CD-002 and CD-008 open the classic
-  home's catalogue cards on `/`, so the change that flips the flag moves
-  them to `/conditions` (and HOME-003/004 to the live expectations).
+- **The dark progress card is a deck of sample dashboards, one per kind of
+  care offered** (the owner's design, replacing "Example of what you get").
+  `ProgressDashboardDeck` shows one at a time: the headline ring with the
+  change since the first visit, the headline at each review as bars, two or
+  three measures with their bars, the goal in the patient's (or the
+  family's) words with its milestones, the physiotherapist's short summary
+  and exercise plan, and the unlock (your own dashboard opens with your
+  first booking). Every figure comes from `progressDashboard.ts`, which
+  reads the sample records through the product's own view functions -- the
+  Strength and balance headline is `latestSteadiTests` at each review -- so
+  nothing is typed twice; `progressDashboard.test.ts` holds each headline to
+  the showcase's from/to. Only the summaries, plans and hints are written
+  there, with no figures in the summaries. The sample note sits small at the
+  card's bottom right, under an asterisk after the patient's name (the
+  owner's call: a footnote, not a badge). It **never moves on its own**: the
+  tabs (arrow keys, Home/End), the arrows, the dots, the card peeking
+  behind, a swipe of 50px and the review buttons move it, and "Play the
+  reviews" is the one timer, stepping the four reviews once and stopping at
+  any other touch. Reduced motion turns the movement off (`MotionConfig`).
+  Which kinds appear follows `enabledShowcaseProfiles`, as the showcase.
+- **Each "How it works" step has its clip: V7 booking on a phone, V5 an
+  assessment over video, V6 a doctor writing up the plan at home** (the
+  owner's Pexels picks, listed in `src/lib/homeClips.ts`). A step whose
+  clip is taken out shows a plain teal block naming it in the admin preview
+  only; the live page then lays the three steps out as cards, and the page
+  cannot go live without all three (`MIX_HOME_VIDEOS_READY`). Because the
+  owner can now switch `/` to it, no spec relies on the classic home's
+  catalogue cards on `/`: `catalog-detail` CD-002 and CD-008 open them on
+  `/conditions`, and HOME-003 checks "Make it live" is offered without
+  pressing it.
+- **A clip is made with `scripts/encode-home-clip.mjs`, never dropped in
+  raw.** It cuts the source to the slot's 16:10 box at a focus point, so
+  the browser never crops it again and every screen shows the frame that
+  was checked; cross-fades the end into the start so the loop has no jump;
+  drops the audio; and writes a 1080 file (wider screens), a 720 file
+  (under 768px, or a browser asking to save data) and a poster (the first
+  frame). `StepClip` puts the poster in the server HTML, fetches the file
+  only when the step scrolls into view, plays only while on screen, never
+  autoplays under reduced motion, and keeps its pause control out of the
+  frame until wanted (owner's call): a click or tap on the clip pauses or
+  plays it, and the button shows on hover, on keyboard focus and whenever
+  the clip is stopped -- moving content over five seconds needs a way to
+  stop it, so the button is hidden, never removed. The clip is decoration, hidden from
+  screen readers: the step's text carries the meaning. `homeClips.test.ts`
+  fails on a listed clip whose files are missing or too heavy. Check a new
+  clip at phone, tablet and desktop widths before listing it.
 

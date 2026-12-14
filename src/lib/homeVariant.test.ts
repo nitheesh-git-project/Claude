@@ -20,9 +20,12 @@ describe("home variant", () => {
     expect(route).toMatch(/!canMakeLive\(value\)/);
   });
 
-  it("the new home page draws video slots only in the preview", () => {
+  it("the new home page draws video rows only in the preview or once every clip is in", () => {
     const page = readFileSync("src/components/home/mix/MixHome.tsx", "utf8");
-    expect(page).toContain("showVideos={preview}");
+    expect(page).toContain("showVideos={preview || allHomeClipsReady()}");
+    // A step without its clip keeps the placeholder, which only the preview reaches.
+    const steps = readFileSync("src/components/home/mix/MixSteps.tsx", "utf8");
+    expect(steps).toMatch(/s\.clip \? <StepClip clip=\{s\.clip\} \/> : <VideoSlot/);
   });
 
   it("shows the current page unless the new one was saved", () => {

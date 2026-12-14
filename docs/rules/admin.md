@@ -1207,10 +1207,12 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   request, so a copied cookie shows anyone else the live page. *Make it
   live* saves `site_settings.home_variant` (`classic` | `mix`, null = the
   current page) through `update-setting`, asks first in both directions,
-  and revalidates `/`. The new page cannot be made live until its videos
-  are in: `MIX_HOME_VIDEOS_READY` in `src/lib/homeVariant.ts` is false, the
-  route answers 409 for `mix`, and the card says why instead of offering
-  the button. Only `/` changes; every other page is the same under both.
+  and revalidates `/`. The new page could not be made live until its
+  videos were in, and the gate stays for a clip taken out:
+  `MIX_HOME_VIDEOS_READY` in `src/lib/homeVariant.ts` follows the clip list
+  in `src/lib/homeClips.ts` (all three are in, so it is true); while it is
+  false the route answers 409 for `mix` and the card says why instead of
+  offering the button. Only `/` changes; every other page is the same under both.
   Guard: `home-variant` HOME-001..004.
 - **FAQ (Settings -> Your website -> Public site) picks each question's
   heading on /faq.** The editor's Topic select offers the seven headings of

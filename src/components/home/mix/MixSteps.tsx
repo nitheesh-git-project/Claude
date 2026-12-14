@@ -1,11 +1,15 @@
 import { AnimatedCard, Reveal, Stagger } from "@/components/motion/primitives";
 import VideoSlot from "@/components/home/mix/VideoSlot";
+import StepClip from "@/components/home/mix/StepClip";
+import type { HomeClip } from "@/lib/homeClips";
 
 type Step = {
   n: number;
   title: string;
   bullets: string[];
   video: { code: string; label: string };
+  /** The encoded clip, once added (homeClips.ts); null keeps the placeholder. */
+  clip: HomeClip | null;
   tone: "slate" | "mint" | "teal";
 };
 
@@ -20,9 +24,13 @@ const TONE: Record<Step["tone"], { card: string; badge: string; list: string; ti
  * from live facts (whether a visit can be booked, the catalogue's session
  * length), never typed here.
  *
- * With `showVideos` (the admin preview, until the clips are added) each step
- * is a row beside its video slot, alternating sides. Without, the three are
- * cards side by side -- the live page never shows an empty frame.
+ * With `showVideos` each step is a row beside its clip, alternating sides
+ * on wide screens; once a row wraps (phones, portrait tablets) every step
+ * reads the same way, text first and its clip under it.
+ * The caller sets it once every clip is in (allHomeClipsReady), and in the
+ * admin preview, where a step still without its clip shows the placeholder
+ * naming it. Without, the three are cards side by side -- the live page
+ * never shows an empty frame.
  */
 export default function MixSteps({ steps, showVideos }: { steps: Step[]; showVideos: boolean }) {
   return (
@@ -42,12 +50,12 @@ export default function MixSteps({ steps, showVideos }: { steps: Step[]; showVid
                 <Reveal key={s.n}>
                   <div
                     className={`flex flex-wrap items-center gap-6 rounded-[28px] p-5 sm:p-8 ${t.card} ${
-                      i % 2 === 1 ? "flex-wrap-reverse flex-row-reverse" : ""
+                      i % 2 === 1 ? "flex-row-reverse" : ""
                     }`}
                   >
                     <StepText step={s} />
                     <div className="min-w-0 flex-[1_1_26rem]">
-                      <VideoSlot code={s.video.code} label={s.video.label} />
+                      {s.clip ? <StepClip clip={s.clip} /> : <VideoSlot code={s.video.code} label={s.video.label} />}
                     </div>
                   </div>
                 </Reveal>

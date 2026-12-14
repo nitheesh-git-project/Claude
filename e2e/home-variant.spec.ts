@@ -4,9 +4,9 @@
 // What only a browser can show: the preview is this admin's browser alone
 // (a copied cookie shows anyone else the live page, never the preview and
 // never a link into the back office), the new page is wired to the live
-// catalogue and the real booking wizards, and the new page cannot be made
-// live before its videos (MIX_HOME_VIDEOS_READY). Unit tests hold the pure
-// rules (homeVariant.test.ts, homeMix.test.ts).
+// catalogue and the real booking wizards, the new page can be made live
+// once its videos are in (MIX_HOME_VIDEOS_READY), and its clips play. Unit
+// tests hold the pure rules (homeVariant.test.ts, homeMix.test.ts).
 //
 // Read-only for visitors; the admin case sets and clears its own preview
 // cookie and writes nothing to the database.
@@ -47,13 +47,23 @@ test("HOME-002 only a signed-in admin can turn the preview on", async ({ request
   expect(patient.status()).toBe(403);
 });
 
-test("HOME-003 the new home page cannot go live before its videos", async ({ request }) => {
-  const res = await request.post(`${BASE}/api/admin/update-setting`, {
-    data: { key: "home_variant", value: "mix" },
-    headers: { cookie: await cookieHeaderFor(QA_EMAILS.admin) },
+test("HOME-003 the new home page can go live now its videos are in", async ({ page, context }) => {
+  // Offered, never pressed: every other spec expects the current page on /,
+  // so this one does not change what / shows.
+  test.setTimeout(120_000);
+  await context.addCookies(await browserCookiesFor(QA_EMAILS.admin));
+  await answerCookieConsent(page);
+  await page.goto(SETTINGS);
+  const mix = page.getByTestId("home-variant-mix");
+  await expect(mix).toBeVisible({ timeout: 60_000 });
+  await expect(mix.getByRole("button", { name: "Make it live" })).toBeVisible();
+  await expect(mix).not.toContainText("can go live once its three videos are added");
+  // And the route agrees: switching back to the current page (a no-op on a
+  // fresh stack) is always accepted.
+  const res = await page.request.post(`${BASE}/api/admin/update-setting`, {
+    data: { key: "home_variant", value: "classic" },
   });
-  expect(res.status()).toBe(409);
-  expect((await res.json()).error).toMatch(/videos/);
+  expect(res.status()).toBe(200);
 });
 
 test("HOME-004 an admin previews the new home page on their own browser, then turns it off", async ({ page, context }) => {
@@ -64,9 +74,6 @@ test("HOME-004 an admin previews the new home page on their own browser, then tu
   await page.goto(SETTINGS);
   const card = page.getByTestId("home-variant");
   await expect(card).toBeVisible({ timeout: 60_000 });
-  // Locked until the videos are in: the button is not offered, the reason is.
-  await expect(page.getByTestId("home-variant-mix").getByRole("button", { name: "Make it live" })).toHaveCount(0);
-  await expect(page.getByTestId("home-variant-mix")).toContainText("videos");
 
   const toggle = card.getByRole("switch", { name: "Preview the new home page on this browser" });
   if ((await toggle.getAttribute("aria-checked")) === "true") {
@@ -81,8 +88,47 @@ test("HOME-004 an admin previews the new home page on their own browser, then tu
   await waitForSplashToClear(page);
   await expect(page.getByTestId("home-preview-banner")).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: "What do you need help with?" })).toBeVisible();
-  // The video slots are drawn in the preview only.
-  await expect(page.locator("[data-video-slot]").first()).toBeVisible();
+  // Each step has its clip: the poster is in the page at once, no
+  // placeholder is left, and a clip on screen plays.
+  const clips = page.locator("[data-step-clip]");
+  await expect(clips).toHaveCount(3);
+  await expect(page.locator("[data-video-slot]")).toHaveCount(0);
+  for (const poster of await clips.locator("video").evaluateAll((vs) => vs.map((v) => v.getAttribute("poster")))) {
+    expect(poster).toMatch(/^\/videos\/home\/v\d-[a-z-]+-poster\.webp$/);
+    expect((await page.request.get(`${BASE}${poster}`)).status()).toBe(200);
+  }
+  await clips.first().scrollIntoViewIfNeeded();
+  await expect
+    .poll(() => clips.first().locator("video").evaluate((v) => !(v as HTMLVideoElement).paused), { timeout: 20_000 })
+    .toBe(true);
+  // No button in the frame while it plays; a click on the clip pauses it,
+  // and the button then stays visible to start it again.
+  await page.mouse.move(1, 1);
+  const clipToggle = clips.first().getByTestId("step-clip-toggle");
+  await expect(clipToggle).toHaveCSS("opacity", "0");
+  await clips.first().locator("video").click();
+  await expect(clipToggle).toHaveAttribute("aria-label", "Play video");
+  await page.mouse.move(1, 1);
+  await expect(clipToggle).toHaveCSS("opacity", "1");
+
+  // The progress dashboard: one sample dashboard per kind of care, each
+  // marked as a sample; the tabs (and the arrow keys) switch the card, and
+  // the review scrubber steps the figures back to the first visit.
+  const deck = page.getByTestId("progress-dashboard");
+  await deck.scrollIntoViewIfNeeded();
+  const panel = deck.getByRole("tabpanel");
+  await expect(panel).toContainText("Sample patient - figures are made up");
+  await expect(panel).toContainText("Showing review 4 of 4");
+  const careTabs = deck.getByRole("tab");
+  if ((await careTabs.count()) > 1) {
+    await careTabs.first().focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(careTabs.nth(1)).toHaveAttribute("aria-selected", "true");
+    await expect(panel).toHaveAttribute("aria-labelledby", (await careTabs.nth(1).getAttribute("id")) ?? "");
+  }
+  await deck.getByRole("button", { name: "First visit", exact: true }).first().click();
+  await expect(panel).toContainText("Where you start");
+  await expect(deck.getByRole("link", { name: "Book a video session" })).toHaveAttribute("href", "/book");
 
   // The picker is wired to the real wizard: picking a tile moves the
   // explanation, the card's condition chip and the button's target together,

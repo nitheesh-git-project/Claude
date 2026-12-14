@@ -5973,7 +5973,7 @@
     {
       "id": "admin.home-variant",
       "runner": "admin",
-      "title": "The home page switch previews the new home page for one admin's browser only, and refuses to make it live before its videos",
+      "title": "The home page switch previews the new home page for one admin's browser only, and can make it live once its videos are in",
       "required": true,
       "status": "covered",
       "coverage": [

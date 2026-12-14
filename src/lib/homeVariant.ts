@@ -1,3 +1,5 @@
+import { allHomeClipsReady } from "@/lib/homeClips";
+
 /**
  * Which home page `/` shows: the current one ("classic") or the redesigned
  * one the owner assembled on the design canvas ("mix", My Mix).
@@ -45,12 +47,13 @@ export const HOME_VARIANT_LABEL: Record<HomeVariant, string> = {
 };
 
 /**
- * Whether the new home page's video clips are in place. Until they are, the
- * page can be previewed but not made live (the update-setting route refuses
- * "mix", and Settings says why): the owner's call was that nothing goes live
- * before the videos. Flip to true in the change that adds them.
+ * Whether the new home page's video clips are in place: true once every
+ * step's clip is listed in homeClips.ts. Until then the page can be
+ * previewed but not made live (the update-setting route refuses "mix", and
+ * Settings says why): the owner's call was that nothing goes live before
+ * the videos.
  */
-export const MIX_HOME_VIDEOS_READY: boolean = false;
+export const MIX_HOME_VIDEOS_READY: boolean = allHomeClipsReady();
 
 /** Why "mix" cannot be made live yet, for the route and the Settings card. */
 export const MIX_HOME_NOT_READY_MESSAGE =
