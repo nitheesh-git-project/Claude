@@ -369,7 +369,13 @@ const pedsExam = (id: string, day: string, milestones: PedsFindings["milestones"
 /** The "what they do on their own" list the paediatric intake asks. */
 const INTAKE_PEDS_MILESTONE_OPTIONS: string[] = PEDS_INTAKE_QUESTIONS.find((q) => q.key === "peds_milestones")?.options ?? [];
 
-export type SamplePeds = { person: SamplePerson; view: PedsView };
+export type SamplePeds = {
+  person: SamplePerson;
+  view: PedsView;
+  /** The four examinations, newest first (the home page's dashboard reads
+   *  "walking with help" at each review from them). */
+  exams: ParsedPedsAssessment[];
+};
 
 export function samplePeds(): SamplePeds {
   const row = rowMaker("peds");
@@ -433,7 +439,7 @@ export function samplePeds(): SamplePeds {
     },
     { intake, voice: "patient", milestoneOptions: INTAKE_PEDS_MILESTONE_OPTIONS }
   );
-  return { person: { name: "Meera", conditionLine: "Slow to stand and walk" }, view };
+  return { person: { name: "Meera", conditionLine: "Slow to stand and walk" }, view, exams };
 }
 
 // ---- Strength and balance care: Lakshmi, three falls -----------------------------

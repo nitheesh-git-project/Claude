@@ -111,6 +111,25 @@ test("HOME-004 an admin previews the new home page on their own browser, then tu
   await page.mouse.move(1, 1);
   await expect(clipToggle).toHaveCSS("opacity", "1");
 
+  // The progress dashboard: one sample dashboard per kind of care, each
+  // marked as a sample; the tabs (and the arrow keys) switch the card, and
+  // the review scrubber steps the figures back to the first visit.
+  const deck = page.getByTestId("progress-dashboard");
+  await deck.scrollIntoViewIfNeeded();
+  const panel = deck.getByRole("tabpanel");
+  await expect(panel).toContainText("Sample patient - figures are made up");
+  await expect(panel).toContainText("Showing review 4 of 4");
+  const careTabs = deck.getByRole("tab");
+  if ((await careTabs.count()) > 1) {
+    await careTabs.first().focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(careTabs.nth(1)).toHaveAttribute("aria-selected", "true");
+    await expect(panel).toHaveAttribute("aria-labelledby", (await careTabs.nth(1).getAttribute("id")) ?? "");
+  }
+  await deck.getByRole("button", { name: "First visit", exact: true }).first().click();
+  await expect(panel).toContainText("Where you start");
+  await expect(deck.getByRole("link", { name: "Book a video session" })).toHaveAttribute("href", "/book");
+
   // The picker is wired to the real wizard: picking a tile moves the
   // explanation, the card's condition chip and the button's target together,
   // and a chip moves the tile back.
