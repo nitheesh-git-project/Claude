@@ -1294,15 +1294,16 @@ the phone's bottom bar are the layout's, as on every page.
   header easing from 64px to 56px on scroll -- on this page only, through
   `html[data-home="mix"]` (HomeMixMarker) and the Navbar's
   `data-site-nav` / `data-scrolled` hooks. Reduced motion turns each off.
-- **Video slots show only in the admin preview until the clips exist.**
-  Three (V7 booking on a phone, V5 assessment close-up, V6 exercising at
-  home) are plain teal blocks naming the clip; the live page lays the three
-  steps out as cards instead, and the page cannot go live before the clips
-  are added (`MIX_HOME_VIDEOS_READY`, true once every code is listed in
-  `src/lib/homeClips.ts`). Going live also changes what `/`
-  shows to every spec: `catalog-detail` CD-002 and CD-008 open the classic
-  home's catalogue cards on `/`, so the change that flips the flag moves
-  them to `/conditions` (and HOME-003/004 to the live expectations).
+- **Each "How it works" step has its clip: V7 booking on a phone, V5 an
+  assessment over video, V6 a doctor writing up the plan at home** (the
+  owner's Pexels picks, listed in `src/lib/homeClips.ts`). A step whose
+  clip is taken out shows a plain teal block naming it in the admin preview
+  only; the live page then lays the three steps out as cards, and the page
+  cannot go live without all three (`MIX_HOME_VIDEOS_READY`). Because the
+  owner can now switch `/` to it, no spec relies on the classic home's
+  catalogue cards on `/`: `catalog-detail` CD-002 and CD-008 open them on
+  `/conditions`, and HOME-003 checks "Make it live" is offered without
+  pressing it.
 - **A clip is made with `scripts/encode-home-clip.mjs`, never dropped in
   raw.** It cuts the source to the slot's 16:10 box at a focus point, so
   the browser never crops it again and every screen shows the frame that

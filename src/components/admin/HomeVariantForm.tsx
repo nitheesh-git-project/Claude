@@ -148,10 +148,12 @@ export default function HomeVariantForm({
               ? "On: while you are signed in, the home page shows you the new one. Nobody else sees a change."
               : "Off: you see the same home page as every visitor."}
           </p>
-          <p className="mt-0.5 text-slate-500">
-            In the preview, the three video spots show as plain teal blocks until the videos are added. Visitors never
-            see them empty.
-          </p>
+          {!canMakeLive("mix") && (
+            <p className="mt-0.5 text-slate-500">
+              In the preview, the three video spots show as plain teal blocks until the videos are added. Visitors never
+              see them empty.
+            </p>
+          )}
         </div>
         <div className="flex items-center gap-2">
           <button

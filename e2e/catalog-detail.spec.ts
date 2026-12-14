@@ -168,10 +168,12 @@ test.describe("Catalog detail dialogs", () => {
     }
   });
 
-  test("CD-002: a programme card opens its dialog on both pages that show it", async ({
+  test("CD-002: a programme card opens its dialog on /conditions", async ({
     page,
   }) => {
-    for (const path of ["/", "/conditions"]) {
+    // Not on /: the home page can now be switched to the new one, whose
+    // condition picker is not a catalogue card.
+    for (const path of ["/conditions"]) {
       await page.goto(`${BASE}${path}`);
       // Tapped before hydration (the splash) the card opens nothing.
       await waitForSplashToClear(page);
@@ -330,7 +332,7 @@ test.describe("Catalog detail dialogs", () => {
   });
 
   test("CD-008: a backdrop click closes the dialog", async ({ page }) => {
-    await page.goto(`${BASE}/`);
+    await page.goto(`${BASE}/conditions`);
     // Tapped before hydration (the splash) the card opens nothing.
     await waitForSplashToClear(page);
     await page.getByText(CATEGORY_TITLE, { exact: false }).first().click();

@@ -579,7 +579,7 @@ rg -i "<the thing you are seeing>" docs/rules/
 - The tiles list down on a phone and scroll sideways on a laptop
 - The quick-start card never books or prices anything itself
 - Motion is the "balanced" set and is always an enhancement
-- Video slots show only in the admin preview until the clips exist
+- Each "How it works" step has its clip: V7 booking on a phone, V5 an assessment over video, V6 a doctor writing up the plan at home
 - A clip is made with `scripts/encode-home-clip.mjs`, never dropped in raw
 
 ## Therapists: roster, readiness and assignment
