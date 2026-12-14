@@ -16,7 +16,8 @@ import HomeFaq from "@/components/home/mix/HomeFaq";
 import { loadCategorySlugs } from "@/lib/categorySlugsServer";
 import { categoryLinkKey, categoryServiceOption } from "@/lib/serviceOptions";
 import { readEnabledIntakeSpecialties, readHomeVisitOffer } from "@/lib/homeVisitFlag";
-import { homeVisitBookable } from "@/lib/homeVisitOffer";
+import { homeVisitBookable, listPlaces } from "@/lib/homeVisitOffer";
+import { readPublicContact } from "@/lib/publicContact";
 import { readPublicTeam } from "@/lib/publicTeam";
 import { readPublicSectionVisibility } from "@/lib/publicSectionVisibilityServer";
 import { consentedPublicTestimonials } from "@/lib/testimonialTrust";
@@ -102,7 +103,7 @@ export default async function MixHome({ preview = false }: { preview?: boolean }
   const offer = await readHomeVisitOffer();
   const homeVisitEnabled = homeVisitBookable(offer);
 
-  const [{ hasTeam }, sectionsShown, enabledSpecialties, faqs, teamCount, ratingSummary] = await Promise.all([
+  const [{ hasTeam }, sectionsShown, enabledSpecialties, faqs, teamCount, ratingSummary, contact] = await Promise.all([
     readPublicTeam(),
     readPublicSectionVisibility(),
     readEnabledIntakeSpecialties(),
@@ -118,6 +119,7 @@ export default async function MixHome({ preview = false }: { preview?: boolean }
       const { data } = await supabase.from("public_rating_summary").select("avg_rating, rating_count").maybeSingle();
       return data ? { avg: Number(data.avg_rating), count: Number(data.rating_count) } : null;
     })(),
+    readPublicContact(),
   ]);
 
   const figures = homeFigures({
@@ -223,6 +225,8 @@ export default async function MixHome({ preview = false }: { preview?: boolean }
       <ConditionPicker
         conditions={conditions}
         homeVisitBookable={homeVisitEnabled}
+        homeVisitPlace={listPlaces(offer.cities) || null}
+        whatsappHref={contact.whatsapp}
         hasMore={hasMore}
         subtitle={
           conditions.length > 0

@@ -49,8 +49,17 @@ describe("homeFigures", () => {
 
 describe("quickStartHref", () => {
   it("opens the right wizard on the condition", () => {
-    expect(quickStartHref("video", "back pain")).toBe("/book?category=back%20pain");
+    expect(quickStartHref("video", "back pain")).toBe("/book?category=back+pain");
+    expect(new URL(quickStartHref("video", "back pain"), "https://x").searchParams.get("category")).toBe("back pain");
     expect(quickStartHref("home", "spine")).toBe("/book-home-visit?category=spine");
     expect(quickStartHref("video", null)).toBe("/book");
+  });
+
+  it("hands a checked pincode to the home-visit wizard only", () => {
+    expect(quickStartHref("home", "spine", "574201")).toBe("/book-home-visit?category=spine&pincode=574201");
+    expect(quickStartHref("home", null, "574201")).toBe("/book-home-visit?pincode=574201");
+    expect(quickStartHref("video", "spine", "574201")).toBe("/book?category=spine");
+    expect(quickStartHref("home", "spine", "12ab")).toBe("/book-home-visit?category=spine");
+    expect(quickStartHref("home", "spine", "012345")).toBe("/book-home-visit?category=spine");
   });
 });

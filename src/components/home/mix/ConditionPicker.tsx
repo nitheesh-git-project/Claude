@@ -1,11 +1,10 @@
 "use client";
 
-import { useId, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import CatalogImage from "@/components/catalog/CatalogImage";
-import Price from "@/components/pricing/Price";
 import Link from "@/components/system/ProgressLink";
-import { quickStartHref } from "@/lib/homeMix";
+import QuickStartCard from "@/components/home/mix/QuickStartCard";
 import { useHydrationSafeReducedMotion } from "@/lib/useHydrationSafeReducedMotion";
 
 export type PickerCondition = {
@@ -23,24 +22,22 @@ export type PickerCondition = {
   focalY: number | null;
 };
 
-type Mode = "video" | "home";
-
 const EASE = [0.16, 1, 0.3, 1] as const;
 
 /**
  * The new home page's hero: "What do you need help with?"
  *
  * A tile per condition from the live catalogue (radio group: arrow keys move
- * and pick, as a radio group does), the picked one explained beside a
- * quick-start card, and the card's own condition list kept in step with the
- * tiles. "Continue" opens the real booking wizard on that condition --
- * /book for a video session, /book-home-visit for a visit -- where step one
- * holds the time picker. Nothing is booked or priced here that the wizard
- * does not price again.
+ * and pick, as a radio group does), the picked one explained beside the
+ * quick-start card (QuickStartCard), whose condition chips are kept in step
+ * with the tiles.
  *
- * The home-visit option exists only while a visit can actually be booked
- * (`homeVisitBookable`); its price depends on the visitor's own area, so
- * the card says it is shown before paying rather than quoting one.
+ * The tiles are a two-column grid on a phone, every one listed down the
+ * page, and four across on a tablet. From a laptop up they become one row
+ * that scrolls sideways: arrow buttons, a trackpad swipe, a mouse drag, and
+ * a thin bar under it showing how far along the row is. The row snaps to a
+ * tile; a drag turns snapping off until it is let go, and a drag never
+ * counts as a click on the tile it started on.
  *
  * Server HTML shows the first condition picked, fully drawn. Switching
  * cross-fades the explanation (AnimatePresence, `initial={false}` so the
@@ -51,18 +48,86 @@ export default function ConditionPicker({
   homeVisitBookable,
   hasMore,
   subtitle,
+  homeVisitPlace = null,
+  whatsappHref = null,
 }: {
   conditions: PickerCondition[];
   homeVisitBookable: boolean;
   hasMore: boolean;
   subtitle: string;
+  homeVisitPlace?: string | null;
+  whatsappHref?: string | null;
 }) {
   const [index, setIndex] = useState(0);
-  const [mode, setMode] = useState<Mode>("video");
   const reduce = useHydrationSafeReducedMotion();
   const tiles = useRef<(HTMLButtonElement | null)[]>([]);
-  const selectId = useId();
+  const row = useRef<HTMLDivElement>(null);
   const picked = conditions[index] ?? conditions[0];
+
+  // The PC row: which ends can still be scrolled to (arrows), and the bar.
+  const [ends, setEnds] = useState({ scrollable: false, atStart: true, atEnd: true, thumbW: 1, thumbX: 0 });
+  const measure = useCallback(() => {
+    const el = row.current;
+    if (!el) return;
+    const scrollable = el.scrollWidth > el.clientWidth + 2;
+    setEnds({
+      scrollable,
+      atStart: el.scrollLeft <= 2,
+      atEnd: el.scrollLeft + el.clientWidth >= el.scrollWidth - 2,
+      thumbW: el.clientWidth / el.scrollWidth,
+      thumbX: el.scrollLeft / el.scrollWidth,
+    });
+  }, []);
+  useEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    el.addEventListener("scroll", measure, { passive: true });
+    return () => {
+      ro.disconnect();
+      el.removeEventListener("scroll", measure);
+    };
+  }, [measure]);
+
+  function page(direction: 1 | -1) {
+    const el = row.current;
+    if (!el) return;
+    el.scrollBy({ left: direction * el.clientWidth * 0.8, behavior: reduce ? "auto" : "smooth" });
+  }
+
+  // Mouse drag on the PC row. Touch and trackpad already scroll it natively.
+  const drag = useRef<{ x: number; left: number; moved: boolean; id: number } | null>(null);
+  const suppressClick = useRef(false);
+  function onRowPointerDown(e: PointerEvent<HTMLDivElement>) {
+    const el = row.current;
+    if (!el || e.pointerType !== "mouse" || e.button !== 0 || el.scrollWidth <= el.clientWidth + 2) return;
+    drag.current = { x: e.clientX, left: el.scrollLeft, moved: false, id: e.pointerId };
+  }
+  function onRowPointerMove(e: PointerEvent<HTMLDivElement>) {
+    const el = row.current;
+    const d = drag.current;
+    if (!el || !d) return;
+    const dx = e.clientX - d.x;
+    if (!d.moved && Math.abs(dx) > 6) {
+      d.moved = true;
+      el.setPointerCapture(d.id);
+      el.style.scrollSnapType = "none";
+      el.dataset.dragging = "";
+    }
+    if (d.moved) el.scrollLeft = d.left - dx;
+  }
+  function endDrag() {
+    const el = row.current;
+    const d = drag.current;
+    drag.current = null;
+    if (!el || !d?.moved) return;
+    suppressClick.current = true;
+    if (el.hasPointerCapture(d.id)) el.releasePointerCapture(d.id);
+    delete el.dataset.dragging;
+    el.style.scrollSnapType = "";
+  }
 
   function pick(next: number, focus = false) {
     const n = (next + conditions.length) % conditions.length;
@@ -84,8 +149,6 @@ export default function ConditionPicker({
     pick(keys[e.key], true);
   }
 
-  const activeMode: Mode = homeVisitBookable ? mode : "video";
-  const href = quickStartHref(activeMode, picked?.linkKey ?? null);
 
   return (
     <section id="what-hurts" aria-labelledby="what-hurts-title" className="relative overflow-hidden bg-slate-50">
@@ -126,12 +189,27 @@ export default function ConditionPicker({
 
         {conditions.length > 0 && (
           <>
+            <div className="relative">
             <div
+              ref={row}
               role="radiogroup"
               aria-label="What do you need help with"
-              // A swipeable strip on a phone (eight tiles in a grid pushed the
-              // booking card three screens down), a grid from tablets up.
-              className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-2.5 overflow-x-auto px-4 pb-2 pt-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-4 sm:overflow-visible sm:px-0 sm:pb-0 sm:pt-0 lg:grid-cols-8"
+              // Phone: two across, every tile listed down. Tablet: four
+              // across. Laptop up: one row that scrolls sideways (arrows,
+              // swipe, drag), snapping to a tile.
+              className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:-mx-2 lg:flex lg:snap-x lg:snap-mandatory lg:scroll-px-2 lg:gap-3 lg:overflow-x-auto lg:overscroll-x-contain lg:px-2 lg:pb-3 lg:pt-1.5 [scrollbar-width:none] lg:cursor-grab lg:data-[dragging]:cursor-grabbing lg:data-[dragging]:select-none [&::-webkit-scrollbar]:hidden"
+              onPointerDown={onRowPointerDown}
+              onPointerMove={onRowPointerMove}
+              onPointerUp={endDrag}
+              onPointerCancel={endDrag}
+              onClickCapture={(e) => {
+                if (suppressClick.current) {
+                  suppressClick.current = false;
+                  e.preventDefault();
+                  e.stopPropagation();
+                }
+              }}
+              onDragStart={(e) => e.preventDefault()}
               data-testid="mix-condition-tiles"
             >
               {conditions.map((c, i) => {
@@ -151,7 +229,7 @@ export default function ConditionPicker({
                     whileHover={reduce ? undefined : { y: -4 }}
                     whileTap={reduce ? undefined : { scale: 0.97 }}
                     transition={{ type: "spring", stiffness: 380, damping: 26 }}
-                    className={`group flex w-36 flex-none snap-start flex-col overflow-hidden rounded-2xl border bg-white p-1.5 sm:w-auto text-left shadow-sm outline-none transition-[border-color,box-shadow] focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 ${
+                    className={`group flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-white p-1.5 text-left shadow-sm lg:w-[13.5rem] lg:flex-none lg:snap-start outline-none transition-[border-color,box-shadow] focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 ${
                       on
                         ? "border-teal-700 shadow-lg shadow-teal-900/10 ring-2 ring-teal-700/30"
                         : "border-slate-200 hover:border-teal-300"
@@ -180,6 +258,47 @@ export default function ConditionPicker({
               })}
             </div>
 
+            {/* PC row controls. Only drawn while the row is wider than the
+                screen; each arrow fades out at its own end. */}
+            {ends.scrollable && (
+              <>
+                <div
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute inset-y-0 -left-2 hidden w-16 bg-gradient-to-r from-slate-50 to-transparent transition-opacity duration-300 lg:block ${ends.atStart ? "opacity-0" : "opacity-100"}`}
+                />
+                <div
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute inset-y-0 -right-2 hidden w-16 bg-gradient-to-l from-slate-50 to-transparent transition-opacity duration-300 lg:block ${ends.atEnd ? "opacity-0" : "opacity-100"}`}
+                />
+                {([-1, 1] as const).map((dir) => {
+                  const hidden = dir === -1 ? ends.atStart : ends.atEnd;
+                  return (
+                    <button
+                      key={dir}
+                      type="button"
+                      onClick={() => page(dir)}
+                      aria-label={dir === -1 ? "Show earlier conditions" : "Show more conditions"}
+                      tabIndex={hidden ? -1 : 0}
+                      aria-hidden={hidden || undefined}
+                      className={`absolute top-[38%] hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-800 shadow-lg shadow-slate-900/10 outline-none transition-[opacity,transform,background-color] duration-200 hover:scale-105 hover:bg-teal-700 hover:text-white focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 active:scale-95 lg:flex ${
+                        dir === -1 ? "-left-4" : "-right-4"
+                      } ${hidden ? "pointer-events-none opacity-0" : "opacity-100"}`}
+                      data-testid={dir === -1 ? "mix-row-prev" : "mix-row-next"}
+                    >
+                      <i aria-hidden="true" className={`fa-solid ${dir === -1 ? "fa-chevron-left" : "fa-chevron-right"} text-sm`} />
+                    </button>
+                  );
+                })}
+                <div aria-hidden="true" className="relative mx-auto mt-2 hidden h-1 w-40 overflow-hidden rounded-full bg-slate-200 lg:block">
+                  <div
+                    className="absolute inset-y-0 rounded-full bg-teal-600"
+                    style={{ width: `${ends.thumbW * 100}%`, left: `${ends.thumbX * 100}%` }}
+                  />
+                </div>
+              </>
+            )}
+            </div>
+
             {hasMore && (
               <p className="-mt-2 text-sm">
                 <Link
@@ -192,7 +311,7 @@ export default function ConditionPicker({
               </p>
             )}
 
-            <div className="flex flex-wrap items-start gap-x-14 gap-y-8 rounded-[28px] bg-white p-5 shadow-xl shadow-slate-900/5 ring-1 ring-slate-200/70 sm:p-8 lg:p-10">
+            <div className="flex flex-wrap items-start gap-x-14 gap-y-8 rounded-[28px] bg-white p-4 shadow-xl shadow-slate-900/5 ring-1 ring-slate-200/70 sm:p-8 lg:p-10">
               <div className="min-w-0 flex-[1_1_22rem]" aria-live="polite">
                 <AnimatePresence mode="wait" initial={false}>
                   <motion.div
@@ -242,99 +361,14 @@ export default function ConditionPicker({
                 </AnimatePresence>
               </div>
 
-              <div
-                id="quick-start"
-                className="mx-auto w-full min-w-0 flex-[0_1_26rem] rounded-3xl border border-slate-200 bg-slate-50 p-5 sm:p-6"
-                data-testid="mix-quick-start"
-              >
-                <h2 className="font-display text-xl font-bold text-slate-900">Book your first session</h2>
-                {homeVisitBookable && (
-                  <div role="radiogroup" aria-label="How do you want to be seen" className="mt-4 grid grid-cols-2 gap-1 rounded-xl bg-slate-200/70 p-1">
-                    {(["video", "home"] as const).map((m) => {
-                      const on = activeMode === m;
-                      return (
-                        <button
-                          key={m}
-                          type="button"
-                          role="radio"
-                          aria-checked={on}
-                          onClick={() => setMode(m)}
-                          className={`relative min-h-11 rounded-lg px-3 text-sm font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-teal-500 ${
-                            on ? "text-slate-900" : "text-slate-600 hover:text-slate-900"
-                          }`}
-                        >
-                          {on && (
-                            <motion.span
-                              layoutId={reduce ? undefined : "mix-mode-pill"}
-                              aria-hidden="true"
-                              className="absolute inset-0 rounded-lg bg-white shadow-sm"
-                              transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                            />
-                          )}
-                          <span className="relative inline-flex items-center gap-2 whitespace-nowrap">
-                            <i aria-hidden="true" className={`fa-solid ${m === "video" ? "fa-video" : "fa-house-medical"} text-xs`} />
-                            {m === "video" ? "Video" : "Home visit"}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-
-                <label htmlFor={selectId} className="mt-4 block text-sm font-semibold text-slate-700">
-                  Condition
-                </label>
-                <select
-                  id={selectId}
-                  value={picked.id}
-                  onChange={(e) => pick(Math.max(0, conditions.findIndex((c) => c.id === e.target.value)))}
-                  className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-900 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
-                >
-                  {conditions.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.title}
-                    </option>
-                  ))}
-                </select>
-
-                <div className="mt-4 flex items-baseline justify-between gap-3 border-t border-slate-200 pt-4">
-                  {activeMode === "video" ? (
-                    <>
-                      <span className="text-sm text-slate-600">
-                        Video session{picked.lengthLabel ? ` · ${picked.lengthLabel}` : ""}
-                      </span>
-                      <span className="font-display text-2xl font-extrabold text-slate-900">
-                        <Price paise={picked.pricePaise} />
-                      </span>
-                    </>
-                  ) : (
-                    <span className="text-sm text-slate-600">
-                      Your area&apos;s price, travel included, is shown before you pay.
-                    </span>
-                  )}
-                </div>
-
-                <motion.div
-                  className="mt-4"
-                  whileHover={reduce ? undefined : { y: -2 }}
-                  whileTap={reduce ? undefined : { scale: 0.98 }}
-                  transition={{ type: "spring", stiffness: 400, damping: 22 }}
-                >
-                  <Link
-                    href={href}
-                    className="group flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 text-base font-bold text-white shadow-lg shadow-teal-900/15 transition-colors hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2"
-                    data-testid="mix-continue"
-                  >
-                    {activeMode === "video" ? "Book a video session" : "Book a home visit"}
-                    <i aria-hidden="true" className="fa-solid fa-arrow-right text-sm transition-transform group-hover:translate-x-1" />
-                  </Link>
-                </motion.div>
-                <p className="mt-3 text-center text-xs text-slate-500">
-                  {activeMode === "video"
-                    ? "Pick a time next. Pay by UPI, price shown first."
-                    : "Check your pincode next. Pay online or in cash."}
-                </p>
-              </div>
+              <QuickStartCard
+                conditions={conditions}
+                index={index}
+                onPick={(n) => pick(n)}
+                homeVisitBookable={homeVisitBookable}
+                homeVisitPlace={homeVisitPlace}
+                whatsappHref={whatsappHref}
+              />
             </div>
           </>
         )}

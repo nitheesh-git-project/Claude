@@ -1207,12 +1207,26 @@ the phone's bottom bar are the layout's, as on every page.
   disagree; the progress card is the real `RecoveryGist` sample, labelled
   as one. No typed session length anywhere (`sessionLengthCopy.test.ts`
   lists the files).
-- **The quick-start card never books or prices anything itself.** It picks
-  a mode and a condition and opens the real wizard on it: `/book?category=`
-  for a video session, `/book-home-visit?category=` for a visit (offered
-  only while `homeVisitBookable`, and quoting no price, since the visitor's
-  area sets it). The tiles are a radio group with arrow keys; the card's
-  condition list moves with them.
+- **The tiles list down on a phone and scroll sideways on a laptop.** Two
+  across on a phone (every tile in view, no swipe: the owner's call), four
+  on a tablet, and from `lg` one row that scrolls: arrow buttons that fade
+  out at their own end, a trackpad swipe, a mouse drag (snapping is off while
+  dragging, and a drag never picks the tile it started on), edge fades and a
+  thumb showing how much of the row is in view. The tiles are a radio group
+  with arrow keys; focus scrolls the row.
+- **The quick-start card never books or prices anything itself.** It is the
+  canvas's booking card (`QuickStartCard`): 1 how to be seen (video "From
+  anywhere", or a home visit naming the served cities, offered only while
+  `homeVisitBookable`), 2 the condition as chips kept in step with the tiles,
+  3 the next step. A video session's time is picked in the real wizard, so
+  the card says that and shows **no example times**. A home visit asks for
+  the pincode and runs the real `check-area` route: served opens
+  `/book-home-visit?category=&pincode=` (the wizard's box arrives filled and
+  checks again itself), not served offers the video session, and a check
+  that could not run (503, 429, offline) is "couldn't check", never a no, and
+  lets the visitor carry on. The price row is the catalogue's price for
+  video and "Shown before you pay" for a visit (the area sets it). WhatsApp
+  appears only with a real number (`readPublicContact`).
 - **Motion is the "balanced" set and is always an enhancement.** Reveal and
   Stagger on scroll, hover lifts on tiles and cards, a count-up on the
   numbers (the server HTML prints the real figure; only a band still below
@@ -1225,5 +1239,8 @@ the phone's bottom bar are the layout's, as on every page.
   Three (V7 booking on a phone, V5 assessment close-up, V6 exercising at
   home) are plain teal blocks naming the clip; the live page lays the three
   steps out as cards instead, and the page cannot go live before the clips
-  are added (`MIX_HOME_VIDEOS_READY`).
+  are added (`MIX_HOME_VIDEOS_READY`). Going live also changes what `/`
+  shows to every spec: `catalog-detail` CD-002 and CD-008 open the classic
+  home's catalogue cards on `/`, so the change that flips the flag moves
+  them to `/conditions` (and HOME-003/004 to the live expectations).
 

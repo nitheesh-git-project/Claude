@@ -89,8 +89,18 @@ export function homeFigures(input: {
   return out;
 }
 
-/** Where the quick-start card's button goes for a mode and a condition. */
-export function quickStartHref(mode: "video" | "home", categoryKey: string | null): string {
+/** Where the quick-start card's button goes for a mode and a condition.
+ *  A home visit may also carry the pincode the card already checked, so the
+ *  wizard's first box is filled in (it checks the area again itself). */
+export function quickStartHref(
+  mode: "video" | "home",
+  categoryKey: string | null,
+  pincode: string | null = null
+): string {
   const base = mode === "home" ? "/book-home-visit" : "/book";
-  return categoryKey ? `${base}?category=${encodeURIComponent(categoryKey)}` : base;
+  const query = new URLSearchParams();
+  if (categoryKey) query.set("category", categoryKey);
+  if (mode === "home" && pincode && /^[1-9]\d{5}$/.test(pincode)) query.set("pincode", pincode);
+  const qs = query.toString();
+  return qs ? `${base}?${qs}` : base;
 }

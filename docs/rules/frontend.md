@@ -479,6 +479,12 @@ Dates in the clinic's zone, voice, no browser default ever speaking to a person,
   `document.body.style.overflow = "hidden"` by hand. The hand-rolled copy
   restored what *it* saw, so two overlays closed in the other order left the
   page locked; one shared counter releases only when the last holder lets go.
+  The lock is `hidden` on `<html>` and **`clip` on `<body>`, never `hidden`**:
+  with `<html>` already hidden, `hidden` on the body makes the body its own
+  scroll box (scrolled to 0), and the sticky public header then sticks to the
+  top of the document instead of the screen -- tapped halfway down a page the
+  menu opened ~1400px above the viewport behind a dimmed, locked page, which
+  a phone reports as "nothing shows up and the page freezes" (PM-004).
   A **phone menu** (public hamburger, dashboard sheet, admin menu) also passes
   `guardTouch: true`: `overflow: hidden` on the body alone does not stop a
   finger scrolling the page behind on a phone, so a swipe is cancelled unless

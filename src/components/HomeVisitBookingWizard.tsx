@@ -86,7 +86,12 @@ export default function HomeVisitBookingWizard({
   cashEnabled = false,
   paymentTriesBeforeAccess = DEFAULT_ADMIN_SETTINGS.paymentTriesBeforeAccess,
   inviteDelivery = NO_INVITE_DELIVERY,
+  initialPincode = "",
 }: {
+  /** A pincode the visitor already typed on the home page's quick-start card
+   *  (`?pincode=`, shape-checked by the page). It only fills the box: the
+   *  area is still checked here, on this step, before anything else. */
+  initialPincode?: string;
   /** Whether a home visit here gets a calendar invite (Google configured),
    *  read server-side by readInviteDelivery; the confirmation promises one
    *  only when it does. */
@@ -155,7 +160,7 @@ export default function HomeVisitBookingWizard({
   });
 
   // Step 1 -- serviceability, then the address.
-  const [pincode, setPincode] = useState("");
+  const [pincode, setPincode] = useState(initialPincode);
   const [areaCheck, setAreaCheck] = useState<AreaCheck>({ state: "idle" });
   const [address, setAddress] = useState<HomeVisitAddressForm>({ line1: "", pincode: "" });
   const [waitlistPhone, setWaitlistPhone] = useState("");

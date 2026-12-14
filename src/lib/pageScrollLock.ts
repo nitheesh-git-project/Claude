@@ -14,7 +14,13 @@
 // page underneath.
 //
 // So: one counter. The first holder locks `overflow` on <html> and <body> and
-// the last one to let go puts back what was there. A phone menu also asks for
+// the last one to let go puts back what was there. The body gets `clip`, not
+// `hidden`: with <html> already hidden, `hidden` on the body makes the body its
+// own scroll box, scrolled to 0, and every `sticky` element inside it (the
+// public header) then sticks to the top of the document instead of the
+// screen. Scrolled down a page, the phone menu opened ~1400px above the
+// viewport behind a dimmed, locked page: it looked frozen. `clip` stops the
+// overflow without making a scroll box, so sticky keeps working. A phone menu also asks for
 // the *touch guard*, which makes a swipe do nothing unless it lands on
 // something that can still scroll in that direction (the menu's own list), and
 // does not let a list that has reached its end hand the swipe on to the page.
@@ -22,6 +28,9 @@
 // by touchmove, and stopping that would break it.
 
 import { useEffect } from "react";
+
+/** See above: never "hidden" on the body, or sticky headers jump off screen. */
+export const BODY_LOCK = "clip";
 
 let holders = 0;
 let guards = 0;
@@ -71,7 +80,7 @@ export function lockPageScroll(options: { guardTouch?: boolean } = {}): () => vo
   if (holders === 0) {
     saved = { html: document.documentElement.style.overflow, body: document.body.style.overflow };
     document.documentElement.style.overflow = "hidden";
-    document.body.style.overflow = "hidden";
+    document.body.style.overflow = BODY_LOCK;
   }
   holders += 1;
   if (guardTouch) {

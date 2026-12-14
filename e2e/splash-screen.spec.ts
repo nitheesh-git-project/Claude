@@ -93,7 +93,7 @@ test.describe("brand splash", () => {
     // sheet to visibility:hidden so it stops swallowing clicks.
     expect(await splashState(page)).toBeNull();
     await expect(page.locator(".splash-screen")).toBeHidden();
-    expect(await page.evaluate(() => getComputedStyle(document.body).overflow)).not.toBe("hidden");
+    expect(["hidden", "clip"]).not.toContain(await page.evaluate(() => getComputedStyle(document.body).overflow));
   });
 
   test("SP-002 stays quiet on a reload of the same tab", async ({ page }) => {

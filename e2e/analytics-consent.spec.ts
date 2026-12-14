@@ -98,7 +98,7 @@ test.describe("cookie consent pop-up", () => {
     expect(Date.now() - liftedAt).toBeLessThan(2000);
     // A card, not a modal: nothing is dimmed or locked behind it.
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    expect(await page.evaluate(() => getComputedStyle(document.body).overflow)).not.toBe("hidden");
+    expect(["hidden", "clip"]).not.toContain(await page.evaluate(() => getComputedStyle(document.body).overflow));
   });
 
   test("AC-004: an accepted visitor sends page views from public pages only", async ({ page }) => {

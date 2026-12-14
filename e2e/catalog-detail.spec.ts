@@ -139,11 +139,13 @@ test.describe("Catalog detail dialogs", () => {
     }).toPass({ timeout: 30_000 });
     await expect(dialog.getByRole("heading", { name: expectedTitle })).toBeVisible();
     await expect(page.getByRole("button", { name: /^Close/ })).toBeFocused();
-    expect(await page.evaluate(() => document.body.style.overflow)).toBe("hidden");
+    // The shared lock clips the body (never `hidden`: that made it a scroll
+    // box and threw the sticky header off screen -- see pageScrollLock.ts).
+    expect(await page.evaluate(() => document.body.style.overflow)).toBe("clip");
 
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
-    expect(await page.evaluate(() => document.body.style.overflow)).not.toBe("hidden");
+    expect(["hidden", "clip"]).not.toContain(await page.evaluate(() => document.body.style.overflow));
     expect(
       await page.evaluate(
         () => document.activeElement?.getAttribute("aria-haspopup") === "dialog"

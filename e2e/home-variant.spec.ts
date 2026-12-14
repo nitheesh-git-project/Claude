@@ -85,14 +85,30 @@ test("HOME-004 an admin previews the new home page on their own browser, then tu
   await expect(page.locator("[data-video-slot]").first()).toBeVisible();
 
   // The picker is wired to the real wizard: picking a tile moves the
-  // explanation, the card's condition and the button's target together.
+  // explanation, the card's condition chip and the button's target together,
+  // and a chip moves the tile back.
   const tiles = page.getByTestId("mix-condition-tiles").getByRole("radio");
+  const chips = page.getByTestId("mix-chips").getByRole("radio");
   if ((await tiles.count()) > 1) {
     await tiles.nth(1).click();
     await expect(tiles.nth(1)).toHaveAttribute("aria-checked", "true");
     const title = (await tiles.nth(1).innerText()).trim();
     await expect(page.getByTestId("mix-picked").getByRole("heading", { level: 2 })).toHaveText(title);
+    await expect(chips.nth(1)).toHaveAttribute("aria-checked", "true");
     await expect(page.getByTestId("mix-continue")).toHaveAttribute("href", /^\/book\?category=/);
+    await expect(page.getByTestId("mix-continue")).toContainText("Continue to pay");
+    await chips.nth(0).click();
+    await expect(tiles.nth(0)).toHaveAttribute("aria-checked", "true");
+  }
+  // A home visit (while one can be booked) checks the pincode first: a
+  // malformed one is answered in the card, with no request and no navigation.
+  if (await page.getByTestId("mix-mode-home").isVisible()) {
+    await page.getByTestId("mix-mode-home").click();
+    await expect(page.getByTestId("mix-continue")).toHaveText(/Check and continue/);
+    await page.getByTestId("mix-pincode").fill("12");
+    await page.getByTestId("mix-pincode-check").click();
+    await expect(page.getByTestId("mix-quick-start")).toContainText("Enter your 6-digit pincode.");
+    await page.getByTestId("mix-mode-video").click();
   }
 
   await page.goto(SETTINGS);
