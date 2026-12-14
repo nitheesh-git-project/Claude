@@ -1311,8 +1311,11 @@ the phone's bottom bar are the layout's, as on every page.
   (under 768px, or a browser asking to save data) and a poster (the first
   frame). `StepClip` puts the poster in the server HTML, fetches the file
   only when the step scrolls into view, plays only while on screen, never
-  autoplays under reduced motion, and always has a pause button (moving
-  content over five seconds needs one). The clip is decoration, hidden from
+  autoplays under reduced motion, and keeps its pause control out of the
+  frame until wanted (owner's call): a click or tap on the clip pauses or
+  plays it, and the button shows on hover, on keyboard focus and whenever
+  the clip is stopped -- moving content over five seconds needs a way to
+  stop it, so the button is hidden, never removed. The clip is decoration, hidden from
   screen readers: the step's text carries the meaning. `homeClips.test.ts`
   fails on a listed clip whose files are missing or too heavy. Check a new
   clip at phone, tablet and desktop widths before listing it.
