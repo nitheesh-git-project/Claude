@@ -1298,7 +1298,21 @@ the phone's bottom bar are the layout's, as on every page.
   Three (V7 booking on a phone, V5 assessment close-up, V6 exercising at
   home) are plain teal blocks naming the clip; the live page lays the three
   steps out as cards instead, and the page cannot go live before the clips
-  are added (`MIX_HOME_VIDEOS_READY`). Going live also changes what `/`
+  are added (`MIX_HOME_VIDEOS_READY`, true once every code is listed in
+  `src/lib/homeClips.ts`).
+- **A clip is made with `scripts/encode-home-clip.mjs`, never dropped in
+  raw.** It cuts the source to the slot's 16:10 box at a focus point, so
+  the browser never crops it again and every screen shows the frame that
+  was checked; cross-fades the end into the start so the loop has no jump;
+  drops the audio; and writes a 1080 file (wider screens), a 720 file
+  (under 768px, or a browser asking to save data) and a poster (the first
+  frame). `StepClip` puts the poster in the server HTML, fetches the file
+  only when the step scrolls into view, plays only while on screen, never
+  autoplays under reduced motion, and always has a pause button (moving
+  content over five seconds needs one). The clip is decoration, hidden from
+  screen readers: the step's text carries the meaning. `homeClips.test.ts`
+  fails on a listed clip whose files are missing or too heavy. Check a new
+  clip at phone, tablet and desktop widths before listing it. Going live also changes what `/`
   shows to every spec: `catalog-detail` CD-002 and CD-008 open the classic
   home's catalogue cards on `/`, so the change that flips the flag moves
   them to `/conditions` (and HOME-003/004 to the live expectations).

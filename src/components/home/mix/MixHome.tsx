@@ -29,6 +29,7 @@ import { closingSessionLine, durationRangeLabel, oneToOneLine } from "@/lib/sess
 import { homeFigures, pickHeroConditions } from "@/lib/homeMix";
 import { readPublicFaqs } from "@/lib/publicFaqsServer";
 import { adminScreenHref } from "@/lib/adminNav";
+import { allHomeClipsReady, homeClipFor } from "@/lib/homeClips";
 
 /** How many of /faq's answers lead "Before you book". */
 const HOME_FAQ_COUNT = 4;
@@ -49,7 +50,8 @@ const HOME_FAQ_COUNT = 4;
  *
  * `preview` is the admin preview (/home-preview): it adds a banner saying
  * so, and draws the video slots that are still to be filled. The live page
- * never shows an empty slot.
+ * never shows an empty slot: it lays the steps beside their clips only once
+ * all three are in (homeClips.ts).
  */
 export default async function MixHome({ preview = false }: { preview?: boolean }) {
   const supabase = createPublicClient();
@@ -165,6 +167,7 @@ export default async function MixHome({ preview = false }: { preview?: boolean }
         "Attach scans; they're read before you meet",
       ],
       video: { code: "V7", label: "Booking on a phone" },
+      clip: homeClipFor("V7"),
       tone: "slate",
     },
     {
@@ -176,6 +179,7 @@ export default async function MixHome({ preview = false }: { preview?: boolean }
         "You leave knowing what to do next",
       ],
       video: { code: "V5", label: "Assessment close-up" },
+      clip: homeClipFor("V5"),
       tone: "mint",
     },
     {
@@ -187,6 +191,7 @@ export default async function MixHome({ preview = false }: { preview?: boolean }
         "A short summary after each session",
       ],
       video: { code: "V6", label: "Exercising at home" },
+      clip: homeClipFor("V6"),
       tone: "teal",
     },
   ];
@@ -237,7 +242,7 @@ export default async function MixHome({ preview = false }: { preview?: boolean }
 
       <NumbersBand figures={figures} />
 
-      <MixSteps steps={steps} showVideos={preview} />
+      <MixSteps steps={steps} showVideos={preview || allHomeClipsReady()} />
 
       <ProgressCard profiles={showcaseProfiles} />
 
