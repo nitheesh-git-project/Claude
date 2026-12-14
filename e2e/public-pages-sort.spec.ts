@@ -10,7 +10,7 @@
 //  - /mission leads with the mission, /team leads with qualifications, and
 //    /how-it-works no longer repeats the FAQ.
 //
-// PPS-002 changes one FAQ row's topic and puts it back.
+// PPS-002 adds one FAQ row, moves it between topics and deletes it.
 import { test, expect, type Page } from "@playwright/test";
 import { BASE, QA_EMAILS, adminClient, browserCookiesFor, cookieHeaderFor, waitForSplashToClear } from "./helpers";
 
@@ -64,19 +64,20 @@ test.describe("public pages sorted by what each is for", () => {
 
   test("PPS-002: the topic an admin picks moves the question; an unknown topic is refused", async ({ browser, page }) => {
     const admin = adminClient();
-    const { data: row } = await admin
+    // Its own row, so the test needs nothing from the seed (a fresh stack has
+    // no published FAQ at all). Not "QA ..."-prefixed: /faq drops those. First
+    // in order, so it is on the first page of the paged admin list.
+    const question = `PPS ${Date.now()}: can I pay for a session by card?`;
+    const { data: row, error } = await admin
       .from("faqs")
-      .select("id, question, answer, display_order, active, topic")
-      .eq("active", true)
-      .ilike("question", "%pay%")
-      .order("display_order", { ascending: true })
-      .limit(1)
-      .maybeSingle();
-    test.skip(!row, "No published FAQ about paying to move.");
+      .insert({ question, answer: "Yes, by card or UPI at checkout.", display_order: -1, active: true })
+      .select("id, question, answer, display_order, topic")
+      .single();
+    expect(error).toBeNull();
     const base = { id: row!.id, question: row!.question, answer: row!.answer, displayOrder: row!.display_order };
 
-    expect((await postFaq("update-faq", { ...base, topic: "billing" })).status).toBe(400);
     try {
+      expect((await postFaq("update-faq", { ...base, topic: "billing" })).status).toBe(400);
       const res = await postFaq("update-faq", { ...base, topic: "your-data" });
       expect(res.status).toBe(200);
       expect((await res.json()).warning).toBeUndefined();
@@ -104,7 +105,7 @@ test.describe("public pages sorted by what each is for", () => {
       await expect(select.locator("option").first()).toHaveText(/^Automatic \(.+\)$/);
       await ctx.close();
     } finally {
-      await postFaq("update-faq", { ...base, topic: row!.topic ?? "" });
+      await admin.from("faqs").delete().eq("id", row!.id);
     }
   });
 
