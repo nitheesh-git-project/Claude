@@ -31,7 +31,10 @@ import { readPublicTeam } from "@/lib/publicTeam";
 //   account can serve both widgets' sources --
 //
 //   or a person who can already see the property:
-//   GSC_OAUTH_CLIENT_ID, GSC_OAUTH_CLIENT_SECRET, GSC_OAUTH_REFRESH_TOKEN
+//   GSC_OAUTH_REFRESH_TOKEN            for the webmasters.readonly scope
+//   GSC_OAUTH_CLIENT_ID, GSC_OAUTH_CLIENT_SECRET
+//   -- both fall back to GA4_OAUTH_CLIENT_ID / _SECRET, so the Analytics
+//   OAuth client serves both; the token is always Search Console's own --
 //
 // All are server-only and never take a NEXT_PUBLIC_ prefix. With the property
 // or a complete sign-in unset the page says Search Console is not connected;

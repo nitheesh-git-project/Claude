@@ -451,7 +451,9 @@ client is the only writer and the log is append-only from any session.
     impressions, click rate, position, top queries, pages, countries,
     devices) comes from Google Search Console the same way, read-only and
     aggregate (`searchConsoleServer.ts`; `GSC_*`, server-only, signing in
-    with the `GA4_SERVICE_ACCOUNT_*` pair when no `GSC_*` one is set). Its
+    with the `GA4_SERVICE_ACCOUNT_*` pair, or with the GA OAuth client and
+    Search Console's own `GSC_OAUTH_REFRESH_TOKEN`, when no `GSC_*` one is
+    set; Analytics' refresh token is never reused). Its
     four Live widgets follow 7D / 30D / 90D / All only (Search Console runs
     two to three days behind and has no "today"); Today and picked dates say
     so. A page under `/admin` or `/stats` is never listed. A fifth widget,

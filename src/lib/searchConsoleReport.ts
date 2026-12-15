@@ -164,7 +164,10 @@ export function parseGsc(answers: unknown[], nowMs: number): GscData {
  * for a URL-prefix one. It signs in with its own `GSC_*` credentials or, when
  * those are unset, the same Google service account the Analytics widgets use
  * (`GA4_SERVICE_ACCOUNT_*`), so one account added to both products is enough.
- * Pure, so it can be tested.
+ * The OAuth form likewise reuses the Analytics OAuth client
+ * (`GA4_OAUTH_CLIENT_ID` / `_SECRET`) when no `GSC_*` client is set; the
+ * refresh token is always its own, since a token carries only the scopes it
+ * was issued for. Pure, so it can be tested.
  */
 export function gscConfig(env: Record<string, string | undefined> = {}): { siteUrl: string; auth: GaAuth } | null {
   const siteUrl = (env.GSC_SITE_URL ?? "").trim();
@@ -173,8 +176,9 @@ export function gscConfig(env: Record<string, string | undefined> = {}): { siteU
   const email = pick("GSC_SERVICE_ACCOUNT_EMAIL", "GA4_SERVICE_ACCOUNT_EMAIL");
   const key = (env.GSC_SERVICE_ACCOUNT_PRIVATE_KEY ?? env.GA4_SERVICE_ACCOUNT_PRIVATE_KEY ?? "").replace(/\\n/g, "\n").trim();
   if (email && key.includes("PRIVATE KEY")) return { siteUrl, auth: { kind: "service-account", email, key } };
-  const clientId = (env.GSC_OAUTH_CLIENT_ID ?? "").trim();
-  const clientSecret = (env.GSC_OAUTH_CLIENT_SECRET ?? "").trim();
+  const clientId = pick("GSC_OAUTH_CLIENT_ID", "GA4_OAUTH_CLIENT_ID");
+  const clientSecret = pick("GSC_OAUTH_CLIENT_SECRET", "GA4_OAUTH_CLIENT_SECRET");
+  // Never GA4_OAUTH_REFRESH_TOKEN: it is issued for analytics.readonly only.
   const refreshToken = (env.GSC_OAUTH_REFRESH_TOKEN ?? "").trim();
   if (clientId && clientSecret && refreshToken) return { siteUrl, auth: { kind: "oauth", clientId, clientSecret, refreshToken } };
   return null;

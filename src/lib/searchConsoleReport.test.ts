@@ -114,6 +114,18 @@ describe("how Search Console is signed in to", () => {
     expect(gscConfig({ ...site, GSC_OAUTH_CLIENT_ID: "i", GSC_OAUTH_CLIENT_SECRET: "s", GSC_OAUTH_REFRESH_TOKEN: "r" })?.auth).toMatchObject({ kind: "oauth" });
     expect(gscConfig({ ...site, GSC_OAUTH_CLIENT_ID: "i" })).toBeNull();
   });
+  it("reuses the Analytics OAuth client with its own refresh token, never Analytics' token", () => {
+    const site = { GSC_SITE_URL: "sc-domain:x.com" };
+    const ga = { GA4_OAUTH_CLIENT_ID: "ga-id", GA4_OAUTH_CLIENT_SECRET: "ga-secret", GA4_OAUTH_REFRESH_TOKEN: "ga-token" };
+    expect(gscConfig({ ...site, ...ga, GSC_OAUTH_REFRESH_TOKEN: "gsc-token" })?.auth).toEqual({
+      kind: "oauth",
+      clientId: "ga-id",
+      clientSecret: "ga-secret",
+      refreshToken: "gsc-token",
+    });
+    expect(gscConfig({ ...site, ...ga })).toBeNull();
+    expect(gscConfig({ ...site, ...ga, GSC_OAUTH_CLIENT_ID: "own-id", GSC_OAUTH_REFRESH_TOKEN: "t" })?.auth).toMatchObject({ clientId: "own-id", clientSecret: "ga-secret" });
+  });
 });
 
 function ctx(gsc: GscInput | undefined, range: BentoRange | "custom" = "7d"): BentoCtx {
