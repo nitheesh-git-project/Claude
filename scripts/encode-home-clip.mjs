@@ -3,7 +3,7 @@
 //
 //   node scripts/encode-home-clip.mjs --id 3209828 --file v6-exercise \
 //     [--focus 0.5,0.4] [--start 2] [--length 12] [--fade 0.6] [--src local.mp4]
-//     [--dir conditions] [--blur 4]
+//     [--dir conditions] [--blur 4] [--zoom 1.2]
 //
 // Writes to public/videos/<dir>/ (home unless --dir says otherwise):
 //   <file>-1080.mp4    1728x1080 H.264, wider screens
@@ -15,6 +15,10 @@
 // 1, where the subject is), so the browser never crops it again and every
 // screen shows the same frame. The end cross-fades into the start, so the
 // loop has no jump. Muted: the audio track is dropped.
+//
+// --zoom crops tighter than the largest 16:10 box (1.2 = a box 1/1.2 the
+// size), which leaves room to move the subject with --focus when it sits
+// too near an edge of the source.
 //
 // --blur bakes a soft Gaussian blur (its strength in pixels of the 1080
 // file) into every output, for a clip that plays behind text: the browser
@@ -50,6 +54,8 @@ const start = Number(args.start ?? 0);
 const fade = Number(args.fade ?? 0.6);
 const dir = args.dir ?? "home";
 if (!/^[a-z0-9-]+$/.test(dir)) fail("--dir is one folder name under public/videos (e.g. conditions)");
+const zoom = Number(args.zoom ?? 1);
+if (!(zoom >= 1 && zoom <= 2)) fail("--zoom is from 1 (the whole frame) to 2");
 const blur = Number(args.blur ?? 0);
 if (!(blur >= 0 && blur <= 20)) fail("--blur is a strength from 0 to 20");
 
@@ -85,6 +91,8 @@ let cw = w;
 let ch = h;
 if (w / h > 1.6) cw = even(h * 1.6);
 else ch = even(w / 1.6);
+cw = even(cw / zoom);
+ch = even(ch / zoom);
 const cx = even((w - cw) * fx);
 const cy = even((h - ch) * fy);
 const crop = `crop=${cw}:${ch}:${cx}:${cy}`;
