@@ -3,20 +3,21 @@
 //
 //   node scripts/encode-home-clip.mjs --id 3209828 --file v6-exercise \
 //     [--focus 0.5,0.4] [--start 2] [--length 12] [--fade 0.6] [--src local.mp4]
-//     [--dir conditions] [--blur 4] [--zoom 1.2]
+//     [--dir conditions] [--blur 4] [--zoom 1.2] [--aspect 4:5]
 //
 // Writes to public/videos/<dir>/ (home unless --dir says otherwise):
 //   <file>-1080.mp4    1728x1080 H.264, wider screens
 //   <file>-720.mp4     1152x720 H.264, phones and save-data
+//   (1080 and 720 pixels tall at another --aspect: 4:5 is 864x1080 and 576x720)
 //   <file>-poster.webp the clip's first frame
 // and a contact sheet (four frames) to the work folder, to check the framing.
 //
-// Every output is cut to the slot's 16:10 box here, at --focus (x,y from 0 to
+// Every output is cut to the slot's box (16:10 unless --aspect says otherwise) here, at --focus (x,y from 0 to
 // 1, where the subject is), so the browser never crops it again and every
 // screen shows the same frame. The end cross-fades into the start, so the
 // loop has no jump. Muted: the audio track is dropped.
 //
-// --zoom crops tighter than the largest 16:10 box (1.2 = a box 1/1.2 the
+// --zoom crops tighter than the largest box (1.2 = a box 1/1.2 the
 // size), which leaves room to move the subject with --focus when it sits
 // too near an edge of the source.
 //
@@ -56,6 +57,9 @@ const dir = args.dir ?? "home";
 if (!/^[a-z0-9-]+$/.test(dir)) fail("--dir is one folder name under public/videos (e.g. conditions)");
 const zoom = Number(args.zoom ?? 1);
 if (!(zoom >= 1 && zoom <= 2)) fail("--zoom is from 1 (the whole frame) to 2");
+const [aw, ah] = (args.aspect ?? "16:10").split(":").map(Number);
+if (!(aw > 0 && ah > 0 && aw / ah >= 0.5 && aw / ah <= 2)) fail("--aspect is width:height, e.g. 4:5, between 1:2 and 2:1");
+const ratio = aw / ah;
 const blur = Number(args.blur ?? 0);
 if (!(blur >= 0 && blur <= 20)) fail("--blur is a strength from 0 to 20");
 
@@ -81,16 +85,18 @@ const probe = JSON.parse(
 const w = probe.streams[0].width;
 const h = probe.streams[0].height;
 const duration = Number(probe.format.duration);
-if (w < 1728 || h < 1080) console.warn(`warning: source is ${w}x${h}, smaller than 1728x1080 -- the 1080 file will be upscaled`);
+const even = (n) => Math.floor(n / 2) * 2;
+const big = { w: even(1080 * ratio), h: 1080 };
+const small = { w: even(720 * ratio), h: 720 };
+if (w < big.w || h < big.h) console.warn(`warning: source is ${w}x${h}, smaller than ${big.w}x${big.h} -- the 1080 file will be upscaled`);
 const length = Math.min(Number(args.length ?? 12), duration - start);
 if (!(length > fade * 3)) fail(`clip too short: ${length.toFixed(1)}s from --start ${start}`);
 
-// 3. The 16:10 crop around the focus point.
-const even = (n) => Math.floor(n / 2) * 2;
+// 3. The slot's crop around the focus point.
 let cw = w;
 let ch = h;
-if (w / h > 1.6) cw = even(h * 1.6);
-else ch = even(w / 1.6);
+if (w / h > ratio) cw = even(h * ratio);
+else ch = even(w / ratio);
 cw = even(cw / zoom);
 ch = even(ch / zoom);
 const cx = even((w - cw) * fx);
@@ -98,7 +104,7 @@ const cy = even((h - ch) * fy);
 const crop = `crop=${cw}:${ch}:${cx}:${cy}`;
 console.log(`source ${w}x${h}, ${duration.toFixed(1)}s -> crop ${cw}x${ch} at ${cx},${cy}, ${start}s +${length.toFixed(1)}s`);
 
-// 4. A near-lossless master at 1728x1080: the tail cross-fades into the
+// 4. A near-lossless master, 1080 pixels tall: the tail cross-fades into the
 //    clip's opening, so the last frame leads straight back into the first.
 const master = join(work, `${file}-master.mp4`);
 const L = length;
@@ -106,7 +112,7 @@ const F = fade;
 run("ffmpeg", [
   "-y", "-v", "error", "-ss", String(start), "-t", String(L), "-i", src,
   "-filter_complex",
-  `[0:v]${crop},scale=1728:1080:flags=lanczos${blur > 0 ? `,gblur=sigma=${blur}` : ""},fps=30,format=yuv420p,setsar=1,split=2[a][b];` +
+  `[0:v]${crop},scale=${big.w}:${big.h}:flags=lanczos${blur > 0 ? `,gblur=sigma=${blur}` : ""},fps=30,format=yuv420p,setsar=1,split=2[a][b];` +
     `[a]trim=start=${F},setpts=PTS-STARTPTS[A];[b]trim=end=${F},setpts=PTS-STARTPTS[B];` +
     `[A][B]xfade=transition=fade:duration=${F}:offset=${(L - 2 * F).toFixed(3)}[v]`,
   "-map", "[v]", "-an", "-c:v", "libx264", "-preset", "slow", "-crf", "12", master,
@@ -115,15 +121,15 @@ run("ffmpeg", [
 // 5. The two files the page serves, and the poster.
 const h264 = ["-an", "-c:v", "libx264", "-preset", "slow", "-profile:v", "high", "-pix_fmt", "yuv420p", "-g", "60", "-movflags", "+faststart"];
 run("ffmpeg", ["-y", "-v", "error", "-i", master, ...h264, "-crf", "25", join(OUT, `${file}-1080.mp4`)]);
-run("ffmpeg", ["-y", "-v", "error", "-i", master, "-vf", "scale=1152:720:flags=lanczos", ...h264, "-crf", "27", join(OUT, `${file}-720.mp4`)]);
-run("ffmpeg", ["-y", "-v", "error", "-i", master, "-frames:v", "1", "-vf", "scale=1152:720:flags=lanczos", "-c:v", "libwebp", "-quality", "80", join(OUT, `${file}-poster.webp`)]);
+run("ffmpeg", ["-y", "-v", "error", "-i", master, "-vf", `scale=${small.w}:${small.h}:flags=lanczos`, ...h264, "-crf", "27", join(OUT, `${file}-720.mp4`)]);
+run("ffmpeg", ["-y", "-v", "error", "-i", master, "-frames:v", "1", "-vf", `scale=${small.w}:${small.h}:flags=lanczos`, "-c:v", "libwebp", "-quality", "80", join(OUT, `${file}-poster.webp`)]);
 
 // 6. A contact sheet of four frames, to check the subject stays in frame.
 const sheet = join(work, `${file}-sheet.jpg`);
 const step = (L - F) / 4;
 run("ffmpeg", [
   "-y", "-v", "error", "-i", master,
-  "-vf", `fps=1/${step.toFixed(3)},scale=576:360,tile=2x2:padding=6:color=white`, "-frames:v", "1", sheet,
+  "-vf", `fps=1/${step.toFixed(3)},scale=${even(360 * ratio)}:360,tile=2x2:padding=6:color=white`, "-frames:v", "1", sheet,
 ]);
 
 const kb = (p) => `${Math.round(statSync(p).size / 1024)} KB`;
