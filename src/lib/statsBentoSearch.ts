@@ -3,22 +3,26 @@
 // from the clinic's own records, so until Search Console is connected they
 // say so rather than show a figure the page does not have.
 //
+// "Pages Google has indexed" is the state now, not a window: it asks Google
+// about each sitemap page once a day (searchConsoleIndex.ts).
+//
 // Search Console runs two to three days behind and keeps no "today", so the
 // widgets answer the 7D, 30D, 90D and All buttons; Today and picked dates say
 // so instead of showing another window's figures as theirs.
 
 import { countryInfo } from "./countryPricing";
-import { formatClinicTime } from "./formatDateTime";
+import { formatClinicDateShort, formatClinicTime } from "./formatDateTime";
 import { bentoFiltersNoun } from "./statsBento";
 import { countText, unreadableWidget, type BentoBlock, type BentoWidgetData } from "./statsBentoBlocks";
 import type { BentoCtx } from "./statsBentoCommon";
 import { gscCountryCode, gscDeviceLabel, type GscRow, type GscWindow } from "./searchConsoleReport";
+import { summariseIndex } from "./searchConsoleIndex";
 
 export const GSC_NOTE = "Google Search Console isn't connected to this page yet. Google's search figures will show here once it is.";
 export const GSC_TODAY_NOTE = "Google Search Console reports run two to three days behind, so there is no figure for today. Pick 7D, 30D, 90D or All.";
 export const GSC_CUSTOM_NOTE = "Google Search Console figures follow the 7D, 30D, 90D and All buttons. Pick one of those to see search performance.";
 
-type Id = "searchOverview" | "searchQueries" | "searchPages" | "searchWhere";
+type Id = "searchOverview" | "searchQueries" | "searchPages" | "searchWhere" | "searchIndex";
 
 function blockedWidget(id: Id, title: string, text: string): BentoWidgetData {
   return { id, title, panes: [{ label: "", blocks: [{ k: "empty", text, tone: "off" }] }] };
@@ -129,6 +133,54 @@ export function searchWhere(c: BentoCtx): BentoWidgetData {
     panes: [
       { label: "Countries", blocks: wherePane(g.window, c, "countries") },
       { label: "Devices", blocks: wherePane(g.window, c, "devices") },
+    ],
+  };
+}
+
+// ---------------------------------------------------------------- indexing
+
+export const GSC_INDEX_CHECKING_NOTE = "Checking each page with Google now. This takes a minute; the figures show on the next refresh.";
+
+/** Which sitemap pages Google has indexed. Not tied to the range buttons:
+ *  it is the state now, checked once a day. */
+export function searchIndex(c: BentoCtx): BentoWidgetData {
+  const id = "searchIndex";
+  const title = "Pages Google has indexed";
+  const g = c.inputs.gscIndex;
+  if (!g || (g as { state?: string }).state === "not-set-up") return blockedWidget(id, title, GSC_NOTE);
+  if (g.state === "checking") return blockedWidget(id, title, GSC_INDEX_CHECKING_NOTE);
+  if (g.state !== "ok") return unreadableWidget(id, title);
+  const s = summariseIndex(g.data.pages);
+  const sub = `From Google Search Console · checked ${formatClinicDateShort(g.data.asOfMs)}, ${formatClinicTime(g.data.asOfMs)} IST`;
+  if (s.total === 0) {
+    return { id, title, subtitle: sub, panes: [{ label: "", blocks: [{ k: "note", text: "The sitemap lists no pages to check." }] }] };
+  }
+  const chips = [
+    ...(s.notIndexed ? [{ text: `${countText(s.notIndexed)} not indexed`, tone: "rose" as const }] : []),
+    ...(s.unchecked ? [{ text: `${countText(s.unchecked)} couldn't be checked`, tone: "slate" as const }] : []),
+  ];
+  const stateWord = { indexed: "Yes", "not-indexed": "No", unchecked: "Couldn't check" } as const;
+  return {
+    id,
+    title,
+    subtitle: sub,
+    panes: [
+      {
+        label: "",
+        blocks: [
+          { k: "big", value: `${countText(s.indexed)} of ${countText(s.total - s.unchecked)}`, label: "sitemap pages are in Google's index", size: "lg", chips },
+          {
+            k: "table",
+            columns: ["Page", "Indexed", "Google's status", "Last crawled"],
+            rows: s.sorted.map((p) => [p.path, stateWord[p.state], p.coverage ?? "-", p.lastCrawlMs === null ? "-" : formatClinicDateShort(p.lastCrawlMs)]),
+            caption: "Each page in the sitemap, as Google's URL Inspection reports it.",
+          },
+          {
+            k: "note",
+            text: "Checked once a day, not tied to the range buttons. Only the sitemap's pages are asked about, so Search Console's own Pages report can count a few more.",
+          },
+        ],
+      },
     ],
   };
 }

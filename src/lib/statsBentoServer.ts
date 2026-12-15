@@ -6,7 +6,7 @@ import { loadStatsInputs } from "@/lib/statsDataServer";
 import { buildStatsSnapshot } from "@/lib/statsOverview";
 import type { BAppt, BentoInputs } from "@/lib/statsBentoInputs";
 import { loadGaInput } from "@/lib/googleAnalyticsServer";
-import { loadGscInput } from "@/lib/searchConsoleServer";
+import { loadGscIndexInput, loadGscInput } from "@/lib/searchConsoleServer";
 import { parseStatsGoalsRow } from "@/lib/statsGoals";
 
 // The rows behind the Bento stats page, read with the service role (the page
@@ -245,5 +245,6 @@ export async function loadBentoInputs(admin: AdminClient, nowMs: number): Promis
     goals: goalsRow && !goalsRow.error && goalsRow.data ? (({ moneyPaise, sessions }) => ({ moneyPaise, sessions }))(parseStatsGoalsRow(goalsRow.data)) : null,
     ga: await gaRead,
     gsc: await gscRead,
+    gscIndex: loadGscIndexInput(),
   } as BentoInputs;
 }

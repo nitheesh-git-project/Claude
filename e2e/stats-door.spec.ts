@@ -223,7 +223,7 @@ test("SD-019 the Search Console widgets say Search Console is not connected, nev
   test.skip(!!process.env.GSC_SITE_URL, "Search Console is configured here");
   const cookie = passCookie(await tryDoor("123456", testAddress()));
   const html = await (await fetch(`${BASE}/stats?s=live&range=7d`, { headers: { Cookie: cookie } })).text();
-  for (const title of ["Google search performance", "Top search queries", "Top pages in search", "Search by country &amp; device"]) expect(html).toContain(title);
+  for (const title of ["Google search performance", "Top search queries", "Top pages in search", "Search by country &amp; device", "Pages Google has indexed"]) expect(html).toContain(title);
   expect(html).toMatch(/Google Search Console isn(&#x27;|&#39;|')t connected to this page yet/);
 });
 

@@ -83,6 +83,7 @@ const BUILDERS: Record<BentoWidgetId, (c: BentoCtx) => BentoWidgetData> = {
   searchQueries: search.searchQueries,
   searchPages: search.searchPages,
   searchWhere: search.searchWhere,
+  searchIndex: search.searchIndex,
 };
 
 export type WidgetOverrides = Partial<Record<BentoWidgetId, { mode: BentoMode; country: BentoCountry }>>;

@@ -292,6 +292,7 @@ function emptyInputs(): BentoInputs {
     ga: { state: "not-set-up" },
     // Likewise Google Search Console.
     gsc: { state: "not-set-up" },
+    gscIndex: { state: "not-set-up" },
   };
   return new Proxy(base, { get: (t, k: string) => (k in t ? t[k] : []) }) as unknown as BentoInputs;
 }

@@ -5,7 +5,8 @@
 Google Search Console figures on the stats page (`/stats`, Live section):
 four widgets -- "Google search performance" (clicks, impressions, click
 rate, average position), "Top search queries", "Top pages in search",
-"Search by country & device".
+"Search by country & device", "Pages Google has indexed" (URL Inspection
+per sitemap page, once a day, run with `after`; `searchConsoleIndex.ts`).
 
 - `src/lib/searchConsoleReport.ts` (pure: requests, parsing, config) +
   `searchConsoleReport.test.ts`
@@ -25,4 +26,3 @@ rate, average position), "Top search queries", "Top pages in search",
   on the Search Console property, set `GSC_SITE_URL` (+ key) in Vercel
   production. Staging stays unset.
 - Open the PR into `staging` when asked; `git rm HANDOFF.md` before merge.
-- Not built: indexed / not-indexed page counts (URL Inspection API).
