@@ -1342,9 +1342,10 @@ the phone's bottom bar are the layout's, as on every page.
   was checked; cross-fades the end into the start so the loop has no jump;
   drops the audio; and writes a 1080 file (wider screens), a 720 file
   (under 768px, or a browser asking to save data) and a poster (the first
-  frame). `StepClip` puts the poster in the server HTML, fetches the file
-  only when the step scrolls into view, plays only while on screen, never
-  autoplays under reduced motion, and keeps its pause control out of the
+  frame). `StepClip` puts the poster in the server HTML, starts fetching the
+  file about a screen before the step scrolls into view (so it is moving
+  when it arrives), plays only while on screen, never autoplays under
+  reduced motion, and keeps its pause control out of the
   frame until wanted (owner's call): a click or tap on the clip pauses or
   plays it, and the button shows on hover, on keyboard focus and whenever
   the clip is stopped -- moving content over five seconds needs a way to
@@ -1366,10 +1367,22 @@ the phone's bottom bar are the layout's, as on every page.
   every condition (teal-900 eyebrow, slate-900 title, slate-700/800 body,
   ticks in teal-100 circles, chips white/70 with a teal-200 ring), so no
   clip can change how the panel reads. Only a picked condition's file is
-  fetched, and only while the panel is in view; switching cross-fades the
-  old film into the new; reduced motion or save-data keeps the poster, with
-  the same hidden pause/play button as the step clips. A condition with no
+  fetched, as the panel nears the screen; switching cross-fades the old
+  film into the new; reduced motion keeps the poster, with the same hidden
+  pause/play button as the step clips. A condition with no
   clip keeps the plain white panel. The film is hidden from screen readers.
+- **Every clip plays through `useClipPlayback`, and a clip that cannot
+  autoplay says so.** The step clips, the scene clips and the condition film
+  share one hook. It starts the download about a screen early
+  (`CLIP_PRELOAD_MARGIN`), plays while a quarter is on screen, and gives
+  save-data the small file rather than a still. When the browser refuses to
+  start a clip (iOS Low Power Mode, an autoplay policy: a `NotAllowedError`,
+  never an `AbortError`), the play button stays visible and the visitor's
+  next tap or key anywhere starts it; a refused clip must never look like a
+  broken still. Returning to the tab restarts a clip the browser paused
+  while it was hidden. `/videos/*` is cached a day in the browser and at
+  Vercel's edge until the next deploy (`next.config.ts`), so a returning
+  visitor does not wait on a fresh download.
 - **A photograph can become a scene clip, keeping its frame and its facts.**
   `SceneClip` (listed in `src/lib/sceneClips.ts`) fills the photo's own box,
   so what floats on it stays put; "The real benefits" is the owner's couple

@@ -1,14 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useRef } from "react";
 import { homeClipSources, pickHomeClipSource, type HomeClip } from "@/lib/homeClips";
+import { useClipPlayback } from "@/lib/useClipPlayback";
 
 /**
  * One step's muted, looping clip on the new home page.
  *
  * - The poster (the clip's first frame) is in the server HTML, so the box is
- *   filled at once and never jumps; the video file is not fetched until the
- *   step scrolls into view.
+ *   filled at once and never jumps; the video file starts downloading about
+ *   a screen before the step scrolls into view (useClipPlayback, which also
+ *   shows the button and starts the clip on the next tap when a browser
+ *   refuses to autoplay it).
  * - A narrow screen, or a browser asking to save data, gets the 720 file;
  *   wider screens the 1080 one. Both are already cut to this box's 16:10
  *   shape, so every screen shows the same framing.
@@ -26,66 +29,12 @@ export default function StepClip({ clip }: { clip: HomeClip }) {
   const sources = homeClipSources(clip);
   const boxRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
-  const [src, setSrc] = useState<string | null>(null);
-  const [playing, setPlaying] = useState(false);
-  // Stopped on purpose (the visitor paused, or reduced motion holds it
-  // still): the button stays visible. Not while it is merely loading.
-  const [stopped, setStopped] = useState(false);
-  const reducedMotion = usePrefersReducedMotion();
-  const showButton = stopped || (reducedMotion && !playing);
-  // Set once the visitor presses the button, so scrolling never overrides them.
-  const choice = useRef<"play" | "pause" | null>(null);
-  const inView = useRef(false);
-
-  useEffect(() => {
-    const box = boxRef.current;
-    if (!box) return;
-    const reduced = window.matchMedia(REDUCED_QUERY).matches;
-    const saveData = Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData);
-    const pick = () => pickHomeClipSource(sources, window.innerWidth, saveData);
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        inView.current = entry.isIntersecting;
-        if (entry.isIntersecting) {
-          const wantsPlay = choice.current === "play" || (choice.current === null && !reduced);
-          if (wantsPlay) {
-            setSrc((cur) => cur ?? pick());
-            void videoRef.current?.play().catch(() => {});
-          }
-        } else {
-          videoRef.current?.pause();
-        }
-      },
-      { threshold: 0.25 }
-    );
-    observer.observe(box);
-    return () => observer.disconnect();
-    // sources is derived from clip; clip.file is the identity.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [clip.file]);
-
-  // A source set after mount needs an explicit play once it can.
-  useEffect(() => {
-    const v = videoRef.current;
-    if (!v || !src) return;
-    if (inView.current && choice.current !== "pause") void v.play().catch(() => {});
-  }, [src]);
-
-  function toggle() {
-    const v = videoRef.current;
-    if (!v) return;
-    if (playing) {
-      choice.current = "pause";
-      setStopped(true);
-      v.pause();
-    } else {
-      choice.current = "play";
-      setStopped(false);
-      if (!src) setSrc(pickHomeClipSource(sources, window.innerWidth, false));
-      else void v.play().catch(() => {});
-    }
-  }
+  const { srcFor, preloadFor, playing, showButton, toggle, onPlay, onPause } = useClipPlayback({
+    boxRef,
+    clipKey: clip.file,
+    getVideo: () => videoRef.current,
+    pick: (_key, width, saveData) => pickHomeClipSource(sources, width, saveData),
+  });
 
   return (
     <div
@@ -99,16 +48,16 @@ export default function StepClip({ clip }: { clip: HomeClip }) {
         // Mouse and touch; keyboard users have the button below.
         onClick={toggle}
         poster={sources.poster}
-        src={src ?? undefined}
+        src={srcFor(clip.file)}
         muted
         loop
         playsInline
-        preload="none"
+        preload={preloadFor(clip.file)}
         aria-hidden="true"
         tabIndex={-1}
         disablePictureInPicture
-        onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
+        onPlay={() => onPlay(clip.file)}
+        onPause={() => onPause(clip.file)}
       />
       <button
         type="button"
@@ -123,20 +72,5 @@ export default function StepClip({ clip }: { clip: HomeClip }) {
         <i aria-hidden="true" className={`fa-solid ${playing ? "fa-pause" : "fa-play"} text-sm`} />
       </button>
     </div>
-  );
-}
-
-const REDUCED_QUERY = "(prefers-reduced-motion: reduce)";
-
-/** The device's reduced-motion setting, live; false on the server. */
-function usePrefersReducedMotion(): boolean {
-  return useSyncExternalStore(
-    (onChange) => {
-      const mq = window.matchMedia(REDUCED_QUERY);
-      mq.addEventListener("change", onChange);
-      return () => mq.removeEventListener("change", onChange);
-    },
-    () => window.matchMedia(REDUCED_QUERY).matches,
-    () => false
   );
 }
