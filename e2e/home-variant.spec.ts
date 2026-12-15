@@ -163,6 +163,20 @@ test("HOME-004 an admin previews the new home page on their own browser, then tu
   if ((await tiles.count()) > 1) {
     await tiles.nth(1).click();
     await expect(tiles.nth(1)).toHaveAttribute("aria-checked", "true");
+    // A tap glides the page to "You picked", landing it just under the
+    // sticky header (or leaves the page be if the panel was already wholly
+    // on screen) -- either way its top ends up visible, clear of the header.
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() => {
+            const nav = document.querySelector("[data-site-nav]")!.getBoundingClientRect().bottom;
+            const top = document.querySelector('[data-testid="mix-picked-stage"]')!.getBoundingClientRect().top;
+            return top >= nav && top < window.innerHeight / 2;
+          }),
+        { timeout: 5_000 }
+      )
+      .toBe(true);
     const title = (await tiles.nth(1).innerText()).trim();
     await expect(page.getByTestId("mix-picked").getByRole("heading", { level: 2 })).toHaveText(title);
     await expect(chips.nth(1)).toHaveAttribute("aria-checked", "true");
