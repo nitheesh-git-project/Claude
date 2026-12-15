@@ -299,7 +299,7 @@ export const BENTO_WIDGET_IDS = [
   "feed", "ratings", "dashRecords", "referrals", "availability", "people", "profileChanges", "risk",
   "grievances", "deletions", "downloads", "adminActivity", "declined", "consents", "conditions",
   "condCountry", "homeAreas", "pricing", "waitlist", "messages", "announcements", "promos", "ops",
-  "settings",
+  "settings", "searchOverview", "searchQueries", "searchPages", "searchWhere",
 ] as const;
 export type BentoWidgetId = (typeof BENTO_WIDGET_IDS)[number];
 
@@ -309,7 +309,7 @@ export function isBentoWidgetId(value: unknown): value is BentoWidgetId {
 
 /** Every widget, in each section's own order (the order its page lists them). */
 export const BENTO_SECTION_WIDGETS: Record<Exclude<BentoSection, "overview">, BentoWidgetId[]> = {
-  live: ["liveNow", "locations", "countries", "sources", "actions", "dashboards", "dashRecords", "feed", "funnel"],
+  live: ["liveNow", "locations", "countries", "sources", "searchOverview", "searchQueries", "searchPages", "searchWhere", "actions", "dashboards", "dashRecords", "feed", "funnel"],
   people: ["people", "approvals", "healthReviews", "profileChanges", "declined", "referrals", "trusted", "trustedPatients", "ratings"],
   sessions: ["sessions", "today", "unassigned", "notesOverdue", "recs", "packages", "availability", "modes", "clinical"],
   money: ["moneyHero", "orders", "goals", "owed", "moneyIn", "moneyStatus", "refunds", "abandoned", "moneyOut", "payLater", "settlements", "pl", "business", "payouts"],
@@ -385,6 +385,10 @@ export const BENTO_WIDGET_TITLES: Record<BentoWidgetId, string> = {
   promos: "Promo codes",
   ops: "System health",
   settings: "Every admin setting",
+  searchOverview: "Google search performance",
+  searchQueries: "Top search queries",
+  searchPages: "Top pages in search",
+  searchWhere: "Search by country & device",
 };
 
 /**
@@ -415,12 +419,15 @@ export const BENTO_HOME: { id: BentoWidgetId; span: BentoSpan; tint: BentoTint }
   { id: "waitlist", span: 4, tint: "sand" }, { id: "messages", span: 4, tint: "card" }, { id: "announcements", span: 4, tint: "indigo" },
   { id: "promos", span: 7, tint: "card" }, { id: "ops", span: 5, tint: "indigo" },
   { id: "settings", span: 12, tint: "card" },
+  { id: "searchOverview", span: 6, tint: "indigo" }, { id: "searchQueries", span: 6, tint: "card" },
+  { id: "searchPages", span: 6, tint: "card" }, { id: "searchWhere", span: 6, tint: "card" },
 ];
 
 /** Widgets that live in their own section and join Home only when pinned. */
 export const BENTO_NOT_HOME: BentoWidgetId[] = [
   "dashRecords", "healthReviews", "declined", "referrals", "trustedPatients", "notesOverdue", "packages", "refunds",
   "abandoned", "business", "waitlist", "adminActivity", "consents", "settings", "announcements", "messages",
+  "searchOverview", "searchQueries", "searchPages", "searchWhere",
 ];
 
 /**

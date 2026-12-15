@@ -447,7 +447,14 @@ client is the only writer and the log is append-only from any session.
     (`googleAnalyticsServer.ts`; `GA4_*`, server-only) and are aggregates
     only -- cities, countries, channels, counts; no user or client id is
     requested. Unset, the two widgets say GA is not connected; a failed
-    read says so, never a zero. Visitor figures elsewhere come from the
+    read says so, never a zero. Google search performance (clicks,
+    impressions, click rate, position, top queries, pages, countries,
+    devices) comes from Google Search Console the same way, read-only and
+    aggregate (`searchConsoleServer.ts`; `GSC_*`, server-only, signing in
+    with the `GA4_SERVICE_ACCOUNT_*` pair when no `GSC_*` one is set). Its
+    four Live widgets follow 7D / 30D / 90D / All only (Search Console runs
+    two to three days behind and has no "today"); Today and picked dates say
+    so. A page under `/admin` or `/stats` is never listed. Visitor figures elsewhere come from the
     cookie-banner answers and the activity log. The page names no back-office screen or path and links
     into none for a door holder: whoever holds the identity may not be an
     admin. Only a signed-in admin gets links from a figure to the admin list

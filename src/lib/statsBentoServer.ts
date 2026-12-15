@@ -6,6 +6,7 @@ import { loadStatsInputs } from "@/lib/statsDataServer";
 import { buildStatsSnapshot } from "@/lib/statsOverview";
 import type { BAppt, BentoInputs } from "@/lib/statsBentoInputs";
 import { loadGaInput } from "@/lib/googleAnalyticsServer";
+import { loadGscInput } from "@/lib/searchConsoleServer";
 import { parseStatsGoalsRow } from "@/lib/statsGoals";
 
 // The rows behind the Bento stats page, read with the service role (the page
@@ -69,6 +70,7 @@ export async function loadBentoInputs(admin: AdminClient, nowMs: number): Promis
   const week = new Date(nowMs - 8 * 86_400_000).toISOString();
   // Google Analytics, beside the database reads rather than after them.
   const gaRead = loadGaInput(nowMs);
+  const gscRead = loadGscInput(nowMs);
   const all = <T>(build: () => PromiseLike<{ data: T[] | null; error: unknown }>) =>
     safe(readAllRows<T>(build as never)).then((r) => (r ? rowsOrNull(r as Read<T>) : null));
 
@@ -242,5 +244,6 @@ export async function loadBentoInputs(admin: AdminClient, nowMs: number): Promis
     settingsChangedAt: lastSettingsChange,
     goals: goalsRow && !goalsRow.error && goalsRow.data ? (({ moneyPaise, sessions }) => ({ moneyPaise, sessions }))(parseStatsGoalsRow(goalsRow.data)) : null,
     ga: await gaRead,
+    gsc: await gscRead,
   } as BentoInputs;
 }
