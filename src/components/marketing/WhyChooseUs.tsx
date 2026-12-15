@@ -1,6 +1,6 @@
-import Image from "next/image";
 import { Reveal, Stagger, StaggerItem } from "@/components/motion/primitives";
-import { photo } from "@/lib/marketingPhotos";
+import { SCENE_CLIPS } from "@/lib/sceneClips";
+import SceneClip from "@/components/marketing/SceneClip";
 import { REAL_BENEFITS, whyChooseUsFor, whyChooseUsWide, type WhyItem } from "@/lib/whyChooseUs";
 
 /**
@@ -237,26 +237,19 @@ function Vignette({
 }
 
 /**
- * "The real benefits" -- a photograph of recovery at home, with two facts
+ * "The real benefits" -- a looping clip of an older couple out walking
+ * (SceneClip, src/lib/sceneClips.ts), with two facts
  * floating on it, beside the six benefits as illustrated rows. Numbered as
  * well as iconed so it reads as a different kind of list from the reasons
  * above it: those are what we do, these are what changes for you.
  */
 export function RealBenefitsList({ compact = false }: { compact?: boolean }) {
-  const img = photo("care-mobility");
   return (
     <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-12">
       <Reveal className="relative">
         <div className="relative aspect-[4/5] overflow-hidden rounded-[2rem] shadow-xl sm:aspect-[4/3] lg:aspect-[4/5]">
-          <Image
-            src={img}
-            alt="An older couple on their sofa, smiling at a tablet"
-            fill
-            sizes="(min-width: 1024px) 40vw, 100vw"
-            className="object-cover"
-            placeholder="blur"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-slate-900/40 via-transparent to-transparent" />
+          <SceneClip clip={SCENE_CLIPS["real-benefits"]} />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-900/40 via-transparent to-transparent" />
         </div>
         <div className="absolute -left-3 top-6 flex items-center gap-2 rounded-2xl bg-white px-4 py-3 shadow-lg sm:-left-5">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-50 text-teal-700">

@@ -1341,4 +1341,33 @@ the phone's bottom bar are the layout's, as on every page.
   screen readers: the step's text carries the meaning. `homeClips.test.ts`
   fails on a listed clip whose files are missing or too heavy. Check a new
   clip at phone, tablet and desktop widths before listing it.
+- **The picked condition's film plays behind "You picked", never behind
+  the booking card.** `ConditionFilm` (listed in `src/lib/conditionClips.ts`,
+  keyed by the catalogue row's link name) plays the owner's Pexels pick for
+  that condition, its blur baked in by `encode-home-clip.mjs --dir
+  conditions --blur 4`, under a wash of the panel's own surface colour
+  (`.cond-scrim` in `globals.css`, so dark mode gets a dark wash). The panel
+  is a size container: under 1100px wide the film is a band across its top
+  that fades out; from 1100px it fills the panel, the words narrow to 35rem
+  and the wash is solid behind them (its stops are anchored to where the
+  words end, not to percentages) and clears to a window of film before the
+  card, which keeps its own opaque white. The text colours are fixed for
+  every condition (teal-900 eyebrow, slate-900 title, slate-700/800 body,
+  ticks in teal-100 circles, chips white/70 with a teal-200 ring), so no
+  clip can change how the panel reads. Only a picked condition's file is
+  fetched, and only while the panel is in view; switching cross-fades the
+  old film into the new; reduced motion or save-data keeps the poster, with
+  the same hidden pause/play button as the step clips. A condition with no
+  clip keeps the plain white panel. The film is hidden from screen readers.
+- **A photograph can become a scene clip, keeping its frame and its facts.**
+  `SceneClip` (listed in `src/lib/sceneClips.ts`) fills the photo's own box,
+  so what floats on it stays put; "The real benefits" is the owner's couple
+  walking in a park. A slot that changes shape with the screen gets a cut
+  per shape (`encode-home-clip.mjs --aspect 4:5` and `--aspect 4:3`): the
+  server HTML's `<picture>` picks the right still by media query, and the
+  player loads the matching file, so the subject is never cropped out. The
+  still carries the photo's alt text; the video is hidden from screen
+  readers, loads only in view, never autoplays under reduced motion, and
+  has the hidden pause button. The clip shows on the classic home too, so
+  it reaches the live site with the next release.
 

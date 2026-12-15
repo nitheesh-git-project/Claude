@@ -111,6 +111,19 @@ test("HOME-004 an admin previews the new home page on their own browser, then tu
   await page.mouse.move(1, 1);
   await expect(clipToggle).toHaveCSS("opacity", "1");
 
+  // "The real benefits" is a clip of a couple walking: its still (with the
+  // alt text) is in the page and served, and a tablet cut is offered too.
+  const scene = page.locator("[data-scene-clip]");
+  await expect(scene).toHaveCount(1);
+  await expect(scene.getByRole("img", { name: "An older couple walking arm in arm along a park path" })).toBeAttached();
+  for (const still of [
+    await scene.locator("img").getAttribute("src"),
+    await scene.locator("source").getAttribute("srcset"),
+  ]) {
+    expect(still).toMatch(/^\/videos\/scenes\/couple-walk-(portrait|landscape)-poster\.webp$/);
+    expect((await page.request.get(`${BASE}${still}`)).status()).toBe(200);
+  }
+
   // The progress dashboard: one sample dashboard per kind of care, each
   // marked as a sample; the tabs (and the arrow keys) switch the card, and
   // the review scrubber steps the figures back to the first visit.
@@ -135,6 +148,18 @@ test("HOME-004 an admin previews the new home page on their own browser, then tu
   // and a chip moves the tile back.
   const tiles = page.getByTestId("mix-condition-tiles").getByRole("radio");
   const chips = page.getByTestId("mix-chips").getByRole("radio");
+  // The picked condition's film plays behind the explanation (the seeded
+  // general consultation has one; a condition without one keeps the plain
+  // panel). Only the picked film is shown, its poster is served, and it is
+  // hidden from screen readers.
+  const film = page.getByTestId("condition-film");
+  if (await film.count()) {
+    await expect(film).toHaveAttribute("aria-hidden", "true");
+    await expect(film.locator('video[data-on="true"]')).toHaveCount(1);
+    const poster = await film.locator('video[data-on="true"]').getAttribute("poster");
+    expect(poster).toMatch(/^\/videos\/conditions\/[a-z-]+-poster\.webp$/);
+    expect((await page.request.get(`${BASE}${poster}`)).status()).toBe(200);
+  }
   if ((await tiles.count()) > 1) {
     await tiles.nth(1).click();
     await expect(tiles.nth(1)).toHaveAttribute("aria-checked", "true");

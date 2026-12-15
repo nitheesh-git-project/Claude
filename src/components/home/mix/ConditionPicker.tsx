@@ -4,7 +4,9 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type Poin
 import { AnimatePresence, motion } from "motion/react";
 import CatalogImage from "@/components/catalog/CatalogImage";
 import Link from "@/components/system/ProgressLink";
+import ConditionFilm from "@/components/home/mix/ConditionFilm";
 import QuickStartCard from "@/components/home/mix/QuickStartCard";
+import { conditionClipFor } from "@/lib/conditionClips";
 import { useHydrationSafeReducedMotion } from "@/lib/useHydrationSafeReducedMotion";
 
 export type PickerCondition = {
@@ -42,6 +44,11 @@ const EASE = [0.16, 1, 0.3, 1] as const;
  * Server HTML shows the first condition picked, fully drawn. Switching
  * cross-fades the explanation (AnimatePresence, `initial={false}` so the
  * first paint never animates); reduced motion swaps it instantly.
+ *
+ * Behind the explanation plays the picked condition's film (ConditionFilm,
+ * conditionClips.ts) under a wash; the booking card is untouched by it. The
+ * panel is a size container: from 1100px wide the words narrow to 35rem so
+ * a window of film opens between them and the card.
  */
 export default function ConditionPicker({
   conditions,
@@ -311,64 +318,75 @@ export default function ConditionPicker({
               </p>
             )}
 
-            <div className="flex flex-wrap items-start gap-x-14 gap-y-8 rounded-[28px] bg-white p-4 shadow-xl shadow-slate-900/5 ring-1 ring-slate-200/70 sm:p-8 lg:p-10">
-              <div className="min-w-0 flex-[1_1_22rem]" aria-live="polite">
-                <AnimatePresence mode="wait" initial={false}>
-                  <motion.div
-                    key={picked.id}
-                    initial={reduce ? false : { opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={reduce ? { opacity: 1 } : { opacity: 0, y: -8 }}
-                    transition={{ duration: reduce ? 0 : 0.28, ease: EASE }}
-                    className="flex flex-col gap-3.5"
-                    data-testid="mix-picked"
-                  >
-                    <p className="text-xs font-bold uppercase tracking-[0.14em] text-teal-700">You picked</p>
-                    <h2 className="font-display text-3xl font-extrabold leading-tight tracking-tight text-slate-900 sm:text-4xl">
-                      {picked.title}
-                    </h2>
-                    {picked.description && (
-                      <p className="text-base leading-relaxed text-slate-700 sm:text-lg">{picked.description}</p>
-                    )}
-                    {picked.points.length > 0 && (
-                      <ul className="flex flex-col gap-2.5 text-slate-700">
-                        {picked.points.map((p, i) => (
-                          <motion.li
-                            key={p}
-                            initial={reduce ? false : { opacity: 0, x: -8 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            transition={{ duration: reduce ? 0 : 0.3, delay: reduce ? 0 : 0.06 * i + 0.08, ease: EASE }}
-                            className="flex gap-2.5"
-                          >
-                            <i aria-hidden="true" className="fa-solid fa-check mt-1 text-sm text-teal-700" />
-                            {p}
-                          </motion.li>
-                        ))}
+            <div
+              className="group/stage @container relative isolate overflow-hidden rounded-[28px] bg-white shadow-xl shadow-slate-900/5 ring-1 ring-slate-200/70"
+              data-testid="mix-picked-stage"
+            >
+              <ConditionFilm clip={conditionClipFor(picked.linkKey)} />
+              <div className="relative flex flex-wrap items-start gap-x-14 gap-y-8 p-4 sm:p-8 lg:p-10 @min-[1100px]:flex-nowrap @min-[1100px]:justify-between">
+                <div className="min-w-0 flex-[1_1_22rem] @min-[1100px]:max-w-[35rem] @min-[1100px]:flex-[0_1_35rem]" aria-live="polite">
+                  <AnimatePresence mode="wait" initial={false}>
+                    <motion.div
+                      key={picked.id}
+                      initial={reduce ? false : { opacity: 0, y: 12 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={reduce ? { opacity: 1 } : { opacity: 0, y: -8 }}
+                      transition={{ duration: reduce ? 0 : 0.28, ease: EASE }}
+                      className="flex flex-col gap-3.5"
+                      data-testid="mix-picked"
+                    >
+                      <p className="text-xs font-bold uppercase tracking-[0.14em] text-teal-900">You picked</p>
+                      <h2 className="font-display text-3xl font-extrabold leading-tight tracking-tight text-slate-900 sm:text-4xl @min-[1100px]:text-[44px]">
+                        {picked.title}
+                      </h2>
+                      {picked.description && (
+                        <p className="text-base leading-relaxed text-slate-700 sm:text-lg">{picked.description}</p>
+                      )}
+                      {picked.points.length > 0 && (
+                        <ul className="flex flex-col gap-2.5 text-slate-800">
+                          {picked.points.map((p, i) => (
+                            <motion.li
+                              key={p}
+                              initial={reduce ? false : { opacity: 0, x: -8 }}
+                              animate={{ opacity: 1, x: 0 }}
+                              transition={{ duration: reduce ? 0 : 0.3, delay: reduce ? 0 : 0.06 * i + 0.08, ease: EASE }}
+                              className="flex gap-2.5"
+                            >
+                              <span
+                                aria-hidden="true"
+                                className="mt-0.5 flex h-[22px] w-[22px] flex-none items-center justify-center rounded-full bg-teal-100 text-teal-700 ring-1 ring-inset ring-teal-200"
+                              >
+                                <i className="fa-solid fa-check text-[11px]" />
+                              </span>
+                              {p}
+                            </motion.li>
+                          ))}
+                        </ul>
+                      )}
+                      <ul className="mt-1 flex flex-wrap gap-2" aria-label="What every session includes">
+                        <li className="rounded-full bg-white/70 px-3 py-1.5 text-[13px] font-semibold text-teal-900 ring-1 ring-inset ring-teal-200 backdrop-blur-sm">
+                          {picked.lengthLabel ? `${picked.lengthLabel} · one-to-one` : "One-to-one"}
+                        </li>
+                        <li className="rounded-full bg-white/70 px-3 py-1.5 text-[13px] font-semibold text-teal-900 ring-1 ring-inset ring-teal-200 backdrop-blur-sm">
+                          Licensed physio
+                        </li>
+                        <li className="rounded-full bg-white/70 px-3 py-1.5 text-[13px] font-semibold text-teal-900 ring-1 ring-inset ring-teal-200 backdrop-blur-sm">
+                          Written plan after
+                        </li>
                       </ul>
-                    )}
-                    <ul className="mt-1 flex flex-wrap gap-2" aria-label="What every session includes">
-                      <li className="rounded-full bg-teal-50 px-3 py-1.5 text-[13px] font-semibold text-teal-900">
-                        {picked.lengthLabel ? `${picked.lengthLabel} · one-to-one` : "One-to-one"}
-                      </li>
-                      <li className="rounded-full bg-teal-50 px-3 py-1.5 text-[13px] font-semibold text-teal-900">
-                        Licensed physio
-                      </li>
-                      <li className="rounded-full bg-teal-50 px-3 py-1.5 text-[13px] font-semibold text-teal-900">
-                        Written plan after
-                      </li>
-                    </ul>
-                  </motion.div>
-                </AnimatePresence>
-              </div>
+                    </motion.div>
+                  </AnimatePresence>
+                </div>
 
-              <QuickStartCard
-                conditions={conditions}
-                index={index}
-                onPick={(n) => pick(n)}
-                homeVisitBookable={homeVisitBookable}
-                homeVisitPlace={homeVisitPlace}
-                whatsappHref={whatsappHref}
-              />
+                <QuickStartCard
+                  conditions={conditions}
+                  index={index}
+                  onPick={(n) => pick(n)}
+                  homeVisitBookable={homeVisitBookable}
+                  homeVisitPlace={homeVisitPlace}
+                  whatsappHref={whatsappHref}
+                />
+              </div>
             </div>
           </>
         )}
