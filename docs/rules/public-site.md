@@ -1274,6 +1274,17 @@ the phone's bottom bar are the layout's, as on every page.
   dragging, and a drag never picks the tile it started on), edge fades and a
   thumb showing how much of the row is in view. The tiles are a radio group
   with arrow keys; focus scrolls the row.
+- **Tapping a condition glides the page to "You picked".** A pointer tap or
+  click on a tile (`event.detail > 0`) scrolls the panel's top to just under
+  the sticky header: 12px below it under 1024px, 16px from there.
+  `panelScroll.ts` does the maths: the debug bar is included, and so is the
+  new home's bar easing from 64px to 56px, which lifts the page under it.
+  After the glide, one settling pass puts the panel on the exact spot (browsers
+  differ on absorbing that lift), but only if the visitor did not scroll during
+  it. The page stays put when the whole panel is already on screen, and for
+  arrow keys and keyboard Enter/Space, so keyboard browsing never jumps away
+  from the focused tile. Reduced motion jumps instead of gliding. A chip in
+  the booking card never scrolls: it is already in the panel.
 - **The quick-start card never books or prices anything itself.** It is the
   canvas's booking card (`QuickStartCard`): 1 how to be seen (video "From
   anywhere", or a home visit naming the served cities, offered only while

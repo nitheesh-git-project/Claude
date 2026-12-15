@@ -7,6 +7,7 @@ import Link from "@/components/system/ProgressLink";
 import ConditionFilm from "@/components/home/mix/ConditionFilm";
 import QuickStartCard from "@/components/home/mix/QuickStartCard";
 import { conditionClipFor } from "@/lib/conditionClips";
+import { mayNudge, panelScrollTarget, type PanelScrollInput } from "@/lib/panelScroll";
 import { useHydrationSafeReducedMotion } from "@/lib/useHydrationSafeReducedMotion";
 
 export type PickerCondition = {
@@ -49,6 +50,12 @@ const EASE = [0.16, 1, 0.3, 1] as const;
  * conditionClips.ts) under a wash; the booking card is untouched by it. The
  * panel is a size container: from 1100px wide the words narrow to 35rem so
  * a window of film opens between them and the card.
+ *
+ * Tapping or clicking a tile glides the page to the panel, landing it just
+ * under the sticky header (panelScroll.ts) -- unless the whole panel is
+ * already on screen. Arrow keys and keyboard activation pick without
+ * moving the page, so browsing with the keyboard never jumps away from the
+ * focused tile; reduced motion jumps instead of gliding.
  */
 export default function ConditionPicker({
   conditions,
@@ -69,6 +76,7 @@ export default function ConditionPicker({
   const reduce = useHydrationSafeReducedMotion();
   const tiles = useRef<(HTMLButtonElement | null)[]>([]);
   const row = useRef<HTMLDivElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
   const picked = conditions[index] ?? conditions[0];
 
   // The PC row: which ends can still be scrolled to (arrows), and the bar.
@@ -140,6 +148,72 @@ export default function ConditionPicker({
     const n = (next + conditions.length) % conditions.length;
     setIndex(n);
     if (focus) tiles.current[n]?.focus();
+  }
+
+  // Glide to "You picked" after a tap: the panel's top lands under the
+  // sticky header as it will be once scrolled (the debug bar on staging, and
+  // the new home's bar, which eases from 64px to 56px on scroll and, being in
+  // the page's flow, lifts everything under it by the difference). When the
+  // glide ends, one settling pass puts it on the exact spot -- browsers
+  // differ on whether they absorb that lift -- unless the visitor scrolled
+  // during it.
+  const settle = useRef<(() => void) | null>(null);
+  useEffect(() => () => settle.current?.(), []);
+
+  function measurePicked(): PanelScrollInput | null {
+    const el = stage.current;
+    if (!el) return null;
+    const nav = document.querySelector<HTMLElement>("[data-site-nav]");
+    let headerBottom = 0;
+    let layoutShift = 0;
+    if (nav) {
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      const navRow = nav.querySelector<HTMLElement>("[data-site-nav-row]");
+      const shrinks = document.documentElement.dataset.home === "mix" && !nav.hasAttribute("data-scrolled");
+      layoutShift = shrinks && navRow ? Math.max(0, navRow.offsetHeight - 3.5 * rem) : 0;
+      headerBottom = (parseFloat(getComputedStyle(nav).top) || 0) + nav.offsetHeight - layoutShift;
+    }
+    const bar = document.querySelector<HTMLElement>("[data-tabbar]");
+    const bottomInset = bar && getComputedStyle(bar).display !== "none" ? bar.offsetHeight : 0;
+    const rect = el.getBoundingClientRect();
+    return {
+      scrollY: window.scrollY,
+      panelTop: rect.top,
+      panelHeight: rect.height,
+      viewportHeight: window.innerHeight,
+      headerBottom,
+      bottomInset,
+      gap: window.innerWidth >= 1024 ? 16 : 12,
+      layoutShift,
+    };
+  }
+
+  function revealPicked() {
+    settle.current?.();
+    const first = measurePicked();
+    const target = first && panelScrollTarget(first);
+    if (target == null) return;
+    // "instant", not "auto": the page's CSS scroll-behavior is smooth.
+    window.scrollTo({ top: target, behavior: reduce ? "instant" : "smooth" });
+
+    let timer = 0;
+    const done = () => {
+      window.removeEventListener("scrollend", done);
+      window.clearTimeout(timer);
+      settle.current = null;
+      const now = measurePicked();
+      if (!now || !mayNudge(target, now.scrollY)) return;
+      const exact = panelScrollTarget({ ...now, layoutShift: 0, force: true, minMove: 2 });
+      if (exact != null) window.scrollTo({ top: exact, behavior: "instant" });
+    };
+    // scrollend where supported; the timer covers browsers without it.
+    window.addEventListener("scrollend", done);
+    timer = window.setTimeout(done, 1200);
+    settle.current = () => {
+      window.removeEventListener("scrollend", done);
+      window.clearTimeout(timer);
+      settle.current = null;
+    };
   }
 
   function onTileKey(e: KeyboardEvent<HTMLButtonElement>, i: number) {
@@ -231,7 +305,12 @@ export default function ConditionPicker({
                     role="radio"
                     aria-checked={on}
                     tabIndex={on ? 0 : -1}
-                    onClick={() => pick(i)}
+                    onClick={(e) => {
+                      pick(i);
+                      // A pointer tap (detail > 0) glides to the panel; a
+                      // keyboard press (detail 0) keeps the page still.
+                      if (e.detail > 0) requestAnimationFrame(revealPicked);
+                    }}
                     onKeyDown={(e) => onTileKey(e, i)}
                     whileHover={reduce ? undefined : { y: -4 }}
                     whileTap={reduce ? undefined : { scale: 0.97 }}
@@ -319,6 +398,7 @@ export default function ConditionPicker({
             )}
 
             <div
+              ref={stage}
               className="group/stage @container relative isolate overflow-hidden rounded-[28px] bg-white shadow-xl shadow-slate-900/5 ring-1 ring-slate-200/70"
               data-testid="mix-picked-stage"
             >
