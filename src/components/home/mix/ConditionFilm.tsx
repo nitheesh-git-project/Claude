@@ -1,7 +1,12 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { conditionClipSources, pickConditionClipSource, type ConditionClip } from "@/lib/conditionClips";
+import {
+  conditionClipSourceList,
+  conditionClipSources,
+  pickConditionClipSource,
+  type ConditionClip,
+} from "@/lib/conditionClips";
 import { useClipPlayback } from "@/lib/useClipPlayback";
 
 /**
@@ -11,10 +16,12 @@ import { useClipPlayback } from "@/lib/useClipPlayback";
  * towards the booking card, which keeps its own opaque white and is never
  * touched by it. The blur is baked into the files (conditionClips.ts).
  *
- * - The picked clip's poster is in the server HTML. A clip's file is only
- *   fetched once that condition is picked, as the panel nears the screen,
- *   so a visitor downloads the films they look at and no others
- *   (useClipPlayback, shared with the step and scene clips).
+ * - The clip picked when the page loads is in the server HTML -- poster,
+ *   `<source>`s and `autoplay` -- so it starts moving as soon as its first
+ *   frames arrive, without waiting for the page's JavaScript. Any other
+ *   condition's file is only fetched once it is picked, so a visitor
+ *   downloads the films they look at and no others (useClipPlayback,
+ *   shared with the step and scene clips).
  * - Switching condition cross-fades the old film out and the new one in;
  *   only the picked one plays.
  * - Reduced motion keeps the still, and a browser that refuses to autoplay
@@ -31,6 +38,8 @@ export default function ConditionFilm({ clip }: { clip: ConditionClip | null }) 
   if (clip && !mounted.some((m) => m.file === clip.file)) setMounted([...mounted, clip]);
 
   const current = clip?.file ?? null;
+  // The clip the server rendered; later picks get their file from the hook.
+  const [first] = useState(current);
   const filmRef = useRef<HTMLDivElement>(null);
   const videos = useRef(new Map<string, HTMLVideoElement>());
   const { srcFor, preloadFor, playing, showButton, toggle, onPlay, onPause } = useClipPlayback({
@@ -42,6 +51,7 @@ export default function ConditionFilm({ clip }: { clip: ConditionClip | null }) 
       // Save-data already gets the small file under 600px; the film plays either way.
       return m ? pickConditionClipSource(conditionClipSources(m), width) : "";
     },
+    ssr: first ? { key: first, autoplay: true } : null,
   });
 
   if (mounted.length === 0) return null;
@@ -58,19 +68,28 @@ export default function ConditionFilm({ clip }: { clip: ConditionClip | null }) 
                 if (el) videos.current.set(m.file, el);
                 else videos.current.delete(m.file);
               }}
+              data-clip-video=""
               data-on={on ? "true" : "false"}
               poster={conditionClipSources(m).poster}
               src={srcFor(m.file)}
               style={{ objectPosition: m.position }}
+              autoPlay={m.file === first}
               muted
               loop
               playsInline
               preload={preloadFor(m.file)}
               tabIndex={-1}
               disablePictureInPicture
+              // CLIP_BOOT_SCRIPT may take autoplay off, or mark it shown, before React hydrates.
+              suppressHydrationWarning
               onPlay={() => onPlay(m.file)}
               onPause={() => onPause(m.file)}
-            />
+            >
+              {m.file === first &&
+                conditionClipSourceList(conditionClipSources(m)).map((s) => (
+                  <source key={s.src} src={s.src} media={s.media} type="video/mp4" />
+                ))}
+            </video>
           );
         })}
       </div>

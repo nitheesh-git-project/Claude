@@ -292,6 +292,20 @@ test("ON-011: triage refuses 'None of these' ticked beside a sign, live and in t
   expect(ok.status()).toBe(200);
 });
 
+test("ON-012: a same-type rewrite of an existing record needs the access grant, not only the assignment", async ({
+  request,
+}) => {
+  await seedProfile("ortho", ORTHO_ANSWERS);
+  const res = await post(request, "/api/therapist/condition-profile/onboard", therapistCookie, {
+    patientId,
+    specialty: "ortho",
+    data: { ...ORTHO_ANSWERS, chief_complaint: "Rewritten without a grant" },
+    triageData: { age_band: "18 to 64", presenting_problem: "Injury, strain or overuse" },
+  });
+  expect(res.status()).toBe(403);
+  expect((await profileRow())?.data?.chief_complaint).toBe(ORTHO_ANSWERS.chief_complaint);
+});
+
 // --------------------------------------------------------- LK: patient lock
 
 test("LK-004/005: the patient's write routes are shut while the record is empty", async ({
@@ -517,8 +531,14 @@ test("RT-006: going back to an earlier condition type prefills its answers, and 
   await ctx.close();
 });
 
-test("RT-003: a same-type correction is allowed", async ({ request }) => {
+test("RT-003: a same-type correction is allowed with the access grant", async ({ request }) => {
   await seedProfile("ortho", ORTHO_ANSWERS);
+  // Keeping the type rewrites the answers, which is an edit: it needs the
+  // approved grant /submit needs (ON-012 is the refusal without one).
+  // resetProfile() removes it again before the next test.
+  await admin
+    .from("condition_access_grants")
+    .insert({ patient_id: patientId, therapist_id: therapistId, status: "approved" });
   const res = await post(request, "/api/therapist/condition-profile/onboard", therapistCookie, {
     patientId,
     specialty: "ortho",

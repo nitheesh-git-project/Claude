@@ -37,6 +37,6 @@ test("IMP-EXIT-001: exiting an impersonation returns the admin to the dashboard,
   // a signed-out (or still-impersonating patient) browser elsewhere.
   await page.waitForLoadState("domcontentloaded");
   await expect(page).toHaveURL(/\/admin\/dashboard/);
-  await expect(page.locator("h1").first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole("button", { name: "Exit and go back to admin" })).toHaveCount(0);
 });

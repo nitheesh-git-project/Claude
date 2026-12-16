@@ -1,7 +1,13 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { pickSceneClipSource, sceneClipSources, SCENE_CLIP_TABLET_MEDIA, type SceneClip as Clip } from "@/lib/sceneClips";
+import {
+  pickSceneClipSource,
+  sceneClipSourceList,
+  sceneClipSources,
+  SCENE_CLIP_TABLET_MEDIA,
+  type SceneClip as Clip,
+} from "@/lib/sceneClips";
 import { useClipPlayback } from "@/lib/useClipPlayback";
 
 /**
@@ -11,10 +17,13 @@ import { useClipPlayback } from "@/lib/useClipPlayback";
  *
  * - The still frame is in the server HTML, as a <picture> that already picks
  *   the tablet cut by media query, so the box is filled at once in the right
- *   framing and never jumps. The video file starts downloading about a
- *   screen before the clip scrolls into view, and it fades in over the
- *   still once it plays (useClipPlayback, which also shows the button and
- *   starts the clip on the next tap when a browser refuses to autoplay it).
+ *   framing and never jumps. The video's `<source>`s are in the server HTML
+ *   too, with `autoplay`, so the browser fetches the right file for the
+ *   screen while it parses the page and starts it the moment it can --
+ *   without waiting for the page's JavaScript -- and it fades in over the
+ *   still once it moves (CLIP_BOOT_SCRIPT, useClipPlayback, which also
+ *   shows the button and starts the clip on the next tap when a browser
+ *   refuses to autoplay it).
  * - It plays only while on screen, and never on its own for anyone who has
  *   reduced motion turned on: they keep the still and can press play.
  * - A click or tap on it pauses or plays; the button appears on mouse
@@ -28,11 +37,12 @@ export default function SceneClip({ clip }: { clip: Clip }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   // Shown over the still once the first frame is up; kept after a pause.
   const [shown, setShown] = useState(false);
-  const { srcFor, preloadFor, playing, showButton, toggle, onPlay, onPause } = useClipPlayback({
+  const { preloadFor, playing, showButton, toggle, onPlay, onPause } = useClipPlayback({
     boxRef,
     clipKey: clip.file,
     getVideo: () => videoRef.current,
     pick: (_key, width, saveData) => pickSceneClipSource(sources, width, saveData),
+    ssr: { key: clip.file, autoplay: true },
   });
 
   return (
@@ -43,23 +53,30 @@ export default function SceneClip({ clip }: { clip: Clip }) {
       </picture>
       <video
         ref={videoRef}
-        className={`absolute inset-0 h-full w-full cursor-pointer object-cover transition-opacity duration-500 ${
+        data-clip-video=""
+        className={`absolute inset-0 h-full w-full cursor-pointer object-cover transition-opacity duration-500 data-[shown]:opacity-100 ${
           shown ? "opacity-100" : "opacity-0"
         }`}
         // Mouse and touch; keyboard users have the button below.
         onClick={toggle}
-        src={srcFor(clip.file)}
+        autoPlay
         muted
         loop
         playsInline
         preload={preloadFor(clip.file)}
+        // CLIP_BOOT_SCRIPT may mark it shown, or take autoplay off, before React hydrates.
+        suppressHydrationWarning
         aria-hidden="true"
         tabIndex={-1}
         disablePictureInPicture
         onPlaying={() => setShown(true)}
         onPlay={() => onPlay(clip.file)}
         onPause={() => onPause(clip.file)}
-      />
+      >
+        {sceneClipSourceList(sources).map((s) => (
+          <source key={s.src} src={s.src} media={s.media} type="video/mp4" />
+        ))}
+      </video>
       <button
         type="button"
         onClick={toggle}

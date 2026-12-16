@@ -332,6 +332,7 @@ export async function updateMeetEventForAppointment(
     timezone,
     location = null,
     description = null,
+    therapistChanged = false,
   }: {
     appointmentId: string;
     googleEventId: string | null;
@@ -345,6 +346,10 @@ export async function updateMeetEventForAppointment(
     // this the event keeps the old address and they drive to the old house.
     location?: string | null;
     description?: string | null;
+    // A new therapist on a session with a Meet link gets a new conference:
+    // the old link is usually OPEN (no knock), so the removed therapist could
+    // still join with it. Home visits have no link and are unaffected.
+    therapistChanged?: boolean;
   }
 ) {
   if (!googleEventId) return;
@@ -367,6 +372,16 @@ export async function updateMeetEventForAppointment(
       return;
     }
 
+    let newConference = false;
+    if (therapistChanged) {
+      const { data: row } = await admin
+        .from("appointments")
+        .select("meet_link")
+        .eq("id", appointmentId)
+        .maybeSingle();
+      newConference = !!row?.meet_link;
+    }
+
     const result = await updateSessionMeetEvent({
       appointmentId,
       eventId: googleEventId,
@@ -377,12 +392,31 @@ export async function updateMeetEventForAppointment(
       timezone,
       location,
       description,
+      newConference,
     });
 
+    const error = typeof result === "object" && "error" in result ? result.error : null;
     await admin
       .from("appointments")
-      .update({ google_calendar_sync_error: result === true ? null : result.error })
+      .update({
+        google_calendar_sync_error: error,
+        ...(typeof result === "object" && "meetLink" in result
+          ? { meet_link: result.meetLink, meet_access_open: null, meet_access_error: null }
+          : {}),
+      })
       .eq("id", appointmentId);
+
+    // The new space starts with Google's default waiting room. Open it the
+    // way creation does, unless the owner turned open access off.
+    if (typeof result === "object" && "meetLink" in result) {
+      const { data: accessRow } = await admin
+        .from("site_settings")
+        .select("meet_open_access_enabled")
+        .maybeSingle();
+      if (accessRow?.meet_open_access_enabled !== false) {
+        await openMeetAccessForAppointment(admin, { appointmentId, meetLink: result.meetLink });
+      }
+    }
   } catch (err) {
     console.error("Unexpected error updating Meet event for appointment", appointmentId, err);
   }

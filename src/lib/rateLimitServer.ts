@@ -154,7 +154,22 @@ export function __resetRateLimitIdentifierStats(): void {
 /** Who a request counts against, read the same way the limiter reads it:
  *  null when the host sets neither address header. */
 export function requestIdentifier(request: NextRequest): string | null {
-  return clientIdentifier(request.headers, { trustedProxyHops: trustedProxyHops() });
+  return clientIdentifier(request.headers, { trustedProxyHops: trustedProxyHops(), trustRealIp: trustRealIp() });
+}
+
+/**
+ * Whether `x-real-ip` was written by the platform rather than the caller:
+ * on Vercel (which overwrites it), on a dev server (local and the CI stack,
+ * whose specs send their own), or where the operator says their proxy
+ * overwrites it (`RATE_LIMIT_TRUST_X_REAL_IP=true`). A self-hosted production
+ * server without that flag reads the forwarded list from the right instead.
+ */
+function trustRealIp(): boolean {
+  return (
+    !!process.env.VERCEL ||
+    process.env.NODE_ENV !== "production" ||
+    process.env.RATE_LIMIT_TRUST_X_REAL_IP === "true"
+  );
 }
 
 function trustedProxyHops(): number {
@@ -176,7 +191,7 @@ export async function enforceRateLimit(
   // and why guessing it wrong is safe in only one direction.
   const identifier =
     options.identifier?.trim() ||
-    clientIdentifier(request.headers, { trustedProxyHops: trustedProxyHops() });
+    clientIdentifier(request.headers, { trustedProxyHops: trustedProxyHops(), trustRealIp: trustRealIp() });
   const seen = stats();
   if (!identifier) {
     seen.anonymous++;

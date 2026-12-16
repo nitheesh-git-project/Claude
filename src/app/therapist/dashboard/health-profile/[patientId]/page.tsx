@@ -485,6 +485,7 @@ export default async function TherapistPatientHealthProfilePage({
             overrideRows={intakeOverrideRows ?? []}
             initialTriage={(specialtyRow?.triage_data ?? undefined) as Record<string, string> | undefined}
             onFileAnswers={currentData}
+            canEditCurrent={canEditIntake}
           />
         )}
 

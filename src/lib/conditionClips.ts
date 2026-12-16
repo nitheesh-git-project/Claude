@@ -1,3 +1,5 @@
+import { narrowerThan, type ClipSource } from "@/lib/clipPlayback";
+
 /**
  * The film behind the new home page's "You picked" panel: one muted loop per
  * condition, played softly blurred under a wash so the words stay crisp.
@@ -53,6 +55,11 @@ export type ConditionClipSources = { wide: string; narrow: string; poster: strin
 export function conditionClipSources(clip: ConditionClip): ConditionClipSources {
   const base = `${CONDITION_CLIP_DIR}/${clip.file}`;
   return { wide: `${base}-1080.mp4`, narrow: `${base}-720.mp4`, poster: `${base}-poster.webp` };
+}
+
+/** The same choice as pickConditionClipSource, as `<source>`s for the server HTML. */
+export function conditionClipSourceList(sources: ConditionClipSources): ClipSource[] {
+  return [{ src: sources.narrow, media: narrowerThan(CONDITION_CLIP_WIDE_MIN_PX) }, { src: sources.wide }];
 }
 
 /** Which file a screen should load: the small one below 600px, the large one from there. */

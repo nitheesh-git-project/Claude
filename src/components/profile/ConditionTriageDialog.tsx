@@ -36,6 +36,7 @@ import {
  */
 export default function ConditionTriageDialog({
   currentSpecialty,
+  currentLocked = false,
   enabledSpecialties,
   initialTriage,
   onCancel,
@@ -43,6 +44,14 @@ export default function ConditionTriageDialog({
 }: {
   /** What the profile is now, or null on a first onboarding. */
   currentSpecialty: ConditionSpecialty | null;
+  /**
+   * Re-triage by a therapist without an approved access grant. Keeping the
+   * current type would rewrite its answers, which is an edit, and
+   * `/onboard` refuses that without the grant (docs/rules/clinical.md). So
+   * the current type is shown, labelled, and not offered -- rather than
+   * letting them fill the whole questionnaire for a 403 at the end.
+   */
+  currentLocked?: boolean;
   enabledSpecialties: ConditionSpecialty[];
   initialTriage?: Record<string, string>;
   onCancel: () => void;
@@ -72,7 +81,9 @@ export default function ConditionTriageDialog({
   const suggestion = ready
     ? suggestSpecialtyFromTriage(answers, { offered: offered.map((s) => s.key) })
     : null;
-  const effectivePick = picked ?? suggestion?.suggested ?? null;
+  const suggestedPick =
+    currentLocked && suggestion?.suggested === currentSpecialty ? null : suggestion?.suggested ?? null;
+  const effectivePick = picked ?? suggestedPick;
 
   function handleContinue() {
     if (!ready) {
@@ -169,10 +180,12 @@ export default function ConditionTriageDialog({
                 {offered.map((s) => {
                   const selected = effectivePick === s.key;
                   const isCurrent = s.key === currentSpecialty;
+                  const locked = isCurrent && currentLocked;
                   return (
                     <button
                       key={s.key}
                       type="button"
+                      disabled={locked}
                       aria-pressed={selected}
                       onClick={() => {
                         setPicked(s.key);
@@ -181,7 +194,9 @@ export default function ConditionTriageDialog({
                       className={`rounded-xl border px-4 py-3 text-left transition ${
                         selected
                           ? "border-teal-700 bg-teal-50/60 ring-1 ring-teal-700"
-                          : "border-slate-200 bg-white hover:border-slate-300"
+                          : locked
+                            ? "cursor-not-allowed border-slate-200 bg-slate-50"
+                            : "border-slate-200 bg-white hover:border-slate-300"
                       }`}
                     >
                       <span className="flex items-center gap-2">
@@ -198,7 +213,11 @@ export default function ConditionTriageDialog({
                           </span>
                         )}
                       </span>
-                      <span className="mt-0.5 block text-xs text-slate-500">{s.blurb}</span>
+                      <span className="mt-0.5 block text-xs text-slate-500">
+                        {locked
+                          ? "Keeping this type rewrites its answers, which needs an approved access grant for this health profile."
+                          : s.blurb}
+                      </span>
                     </button>
                   );
                 })}

@@ -24,6 +24,21 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   (`NumberSetting`), and the home-visit box keeps only what is particular to
   a visit, named for it ("How far ahead a home visit must be booked", "Free
   cancellation window for a home visit").
+- **What a scope is not shown, it is not sent.** The dashboard is one
+  Server Component and every prop reaches the browser, rendered or not, so
+  a `canSeeMoney &&` in a component hides nothing from someone who reads the
+  page source. Strip the data in the page before the prop. Today -> Risk:
+  a desk is sent only its own rules' signals, with names, sessions and
+  reviews for those alone, its rules' wording without thresholds, and no
+  flagged messages or contact reveals (Master Admin only; those reads do not
+  run for anyone else). Sessions: a desk without Money gets rows through
+  `moneyFor` (`src/lib/redactMoney.ts`). Schedule and All sessions keep what
+  managing a session needs (amount paid and due, refund amount, travel fee,
+  cash collected: the cancel dialog and the home-visit panel use them) and
+  lose payouts, shares, list price, discounts and gateway refund ids.
+  Delivery shows only counts and rates, so it gets no amount, cost or share.
+  `e2e/admin-scoped-dashboard.spec.ts` S-010 reads an operations admin's
+  page for both.
 - **The admin dashboard's information architecture lives in
   `src/lib/adminNav.ts`** - six sections in the Morning Brief layout (Home,
   Sessions, People, Money, Prices & areas, Settings; URL keys `today`,
