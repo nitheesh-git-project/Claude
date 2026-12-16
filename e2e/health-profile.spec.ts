@@ -531,8 +531,14 @@ test("RT-006: going back to an earlier condition type prefills its answers, and 
   await ctx.close();
 });
 
-test("RT-003: a same-type correction is allowed", async ({ request }) => {
+test("RT-003: a same-type correction is allowed with the access grant", async ({ request }) => {
   await seedProfile("ortho", ORTHO_ANSWERS);
+  // Keeping the type rewrites the answers, which is an edit: it needs the
+  // approved grant /submit needs (ON-012 is the refusal without one).
+  // resetProfile() removes it again before the next test.
+  await admin
+    .from("condition_access_grants")
+    .insert({ patient_id: patientId, therapist_id: therapistId, status: "approved" });
   const res = await post(request, "/api/therapist/condition-profile/onboard", therapistCookie, {
     patientId,
     specialty: "ortho",
