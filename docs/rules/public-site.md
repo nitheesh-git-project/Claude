@@ -341,7 +341,11 @@ Eight pages from one design system, the word budgets, why every photograph carri
   Each public page still passes `SectionNav` a list built from what actually
   rendered - several bands are conditional on admin-controlled catalog data -
   and the bottom-right scroll arrow walks that list top to bottom, so an
-  entry out of order sends the arrow backwards. `e2e/section-nav.spec.ts`
+  entry out of order sends the arrow backwards. A tap while the page is
+  still gliding to a section moves on to the one after it (the arrow
+  remembers its target until `scrollend`), so two quick taps advance two
+  sections; measuring the mid-glide position alone picked the unreached
+  section again, and the second tap did nothing. `e2e/section-nav.spec.ts`
   reads the rail's own buttons rather than a hardcoded list, which is what
   lets these pages change shape without the spec changing with them.
   The lit pill is the section crossing the viewport's centre, none at the
