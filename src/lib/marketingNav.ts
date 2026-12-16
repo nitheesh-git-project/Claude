@@ -229,3 +229,55 @@ export function exploreConnectors(
 export function homeConnectors(homeVisitEnabled: boolean, hasTeam = true): MarketingConnector[] {
   return exploreConnectors("home", homeVisitEnabled, hasTeam);
 }
+
+/**
+ * The partner portal's door, the last row of /hospitals' Explore band. A
+ * hospital that has read the pitch is either enquiring (the form above) or
+ * already a partner, and the partner's next step is to sign in, not to book
+ * a video session for themselves.
+ */
+export const PARTNER_SIGN_IN_CONNECTOR: MarketingConnector = {
+  key: "partner-sign-in",
+  href: "/hospital/login",
+  label: "Partner sign-in",
+  blurb: "Refer a patient and track your referrals.",
+  icon: "fa-right-to-bracket",
+  photo: "hero-hospitals",
+  photoAlt: "A clinician following up with a discharged patient over a video consultation",
+  action: "Sign in",
+};
+
+/** The connectors that end an Explore band: drawn as the action, not a page. */
+export const PRIMARY_CONNECTOR_KEYS: ReadonlySet<string> = new Set([
+  BOOK_CONNECTOR.key,
+  PARTNER_SIGN_IN_CONNECTOR.key,
+]);
+
+/**
+ * /hospitals' "Where to go next": what a hospital needs, not the patient's
+ * tour. The patient index (conditions, home visits, booking a video session
+ * for yourself) answers questions a referring hospital is not asking; these
+ * four do -- what their patient will go through, who treats them, what a
+ * referred patient is told to do, and the portal itself.
+ */
+export function hospitalConnectors(hasTeam = true): MarketingConnector[] {
+  const howItWorks = marketingPage("how-it-works");
+  const team = marketingPage("team");
+  return [
+    { ...howItWorks, blurb: "What your patient goes through, step by step." },
+    ...(hasTeam ? [{ ...team, blurb: "The licensed physiotherapists your patients see." }] : []),
+    {
+      key: "referred-faq",
+      // The "My hospital referred me" answer sits under this heading
+      // (faqTopics.ts guesses it there, and the admin can move it).
+      href: "/faq#faq-getting-started",
+      label: "For referred patients",
+      blurb: "What a patient you refer does next.",
+      icon: "fa-hospital-user",
+      photo: "hero-faq",
+      photoAlt: "A physiotherapist at her laptop, answering a patient's questions on a call",
+      action: "Read the answers",
+    },
+    PARTNER_SIGN_IN_CONNECTOR,
+  ];
+}

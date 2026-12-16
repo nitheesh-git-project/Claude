@@ -6,6 +6,7 @@ import { recordAdminActivity } from "@/lib/adminActivityLog";
 import { auditChanges } from "@/lib/auditChanges";
 import { parseJsonBody } from "@/lib/parseJsonBody";
 import { serverError } from "@/lib/apiError";
+import { FAQ_TOPIC_NOT_SAVED, parseFaqTopicInput } from "@/lib/faqTopics";
 
 export async function POST(request: NextRequest) {
   const adminUser = await requireAdminScope("catalog");
@@ -20,11 +21,18 @@ export async function POST(request: NextRequest) {
     // The admin form posts an empty string for a blank number box.
     displayOrder?: number | string;
     active?: boolean;
+    // A key from faqTopics.ts, "" / null for "place it by its words", or
+    // absent to leave the topic as it is.
+    topic?: string | null;
   }>(request);
   if (parseError) return parseError;
   const { id, question, answer, displayOrder, active } = body;
   if (!id || !question || !answer) {
     return NextResponse.json({ error: "Missing id, question, or answer" }, { status: 400 });
+  }
+  const topic = parseFaqTopicInput(body.topic);
+  if (!topic.ok) {
+    return NextResponse.json({ error: "Pick a topic from the list" }, { status: 400 });
   }
 
   const order = displayOrder === undefined || displayOrder === "" ? 0 : Number(displayOrder);
@@ -67,6 +75,20 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "That FAQ no longer exists. Refresh to see the current list." }, { status: 404 });
   }
 
+  // The topic is its own read and write (data-schema: a new column is
+  // migration-dependent), so a database without it keeps every other edit.
+  let warning: string | undefined;
+  let topicChange: { before: string | null; after: string | null } | null = null;
+  if (topic.topic !== undefined) {
+    const { data: beforeTopic } = await admin.from("faqs").select("topic").eq("id", id).maybeSingle();
+    const { error: topicError } = await admin.from("faqs").update({ topic: topic.topic }).eq("id", id);
+    if (topicError) {
+      warning = FAQ_TOPIC_NOT_SAVED;
+    } else {
+      topicChange = { before: (beforeTopic as { topic: string | null } | null)?.topic ?? null, after: topic.topic };
+    }
+  }
+
   // Catalog rows decide what is sold and at what price, so every
   // create/update/delete belongs in the same log every other admin
   // action is read from.
@@ -74,12 +96,17 @@ export async function POST(request: NextRequest) {
     action: "catalog.update",
     targetId: id,
     targetLabel: "FAQ",
-    details: auditChanges((before as Record<string, unknown> | null) ?? null, patch),
+    details: auditChanges(
+      before || topicChange
+        ? { ...((before as Record<string, unknown> | null) ?? {}), ...(topicChange ? { topic: topicChange.before } : {}) }
+        : null,
+      { ...patch, ...(topicChange ? { topic: topicChange.after } : {}) }
+    ),
   });
 
   // /faq is ISR-cached (revalidate = 300), so without this the accordion
   // keeps serving the old questions for up to five minutes after a save.
   revalidatePath("/faq");
 
-  return NextResponse.json({ success: true });
+  return NextResponse.json({ success: true, ...(warning ? { warning } : {}) });
 }

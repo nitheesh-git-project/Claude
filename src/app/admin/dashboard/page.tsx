@@ -178,6 +178,9 @@ import SiteRatingsVisibilityToggle from "@/components/admin/SiteRatingsVisibilit
 import HomePageWalkthroughForm from "@/components/admin/HomePageWalkthroughForm";
 import SplashScreenForm from "@/components/admin/SplashScreenForm";
 import AppearanceForm from "@/components/admin/AppearanceForm";
+import HomeVariantForm from "@/components/admin/HomeVariantForm";
+import { HOME_PREVIEW_COOKIE, resolveHomeVariant, wantsHomePreview, type HomeVariant } from "@/lib/homeVariant";
+import { cookies } from "next/headers";
 import MissionStatementForm from "@/components/admin/MissionStatementForm";
 import MissionPrincipleManager, {
   type MissionPrincipleRecord,
@@ -1281,6 +1284,15 @@ export default async function AdminDashboardPage({
   // checkout speed: a new table, so a failure costs this screen and nothing
   // else, and says so rather than showing every country switched off.
   const countryPricingRead = guard(() => readCountryPricingAdmin(admin), null);
+
+  // Catalog -> FAQ's topic per question. A new column, so its own read beside
+  // the batch: a database without it still lists and edits every question,
+  // and the editor offers "Automatic" (faqTopics.ts) for each.
+  const faqTopicsRead = guard(async () => {
+    const { data, error } = await admin.from("faqs").select("id, topic");
+    if (error) throw error;
+    return new Map(((data ?? []) as { id: string; topic: string | null }[]).map((r) => [r.id, r.topic]));
+  }, null as Map<string, string | null> | null);
 
   // People -> Patients search by Razorpay payment / order id. The payments
   // ledger is the one table holding every checkout attempt for every purpose
@@ -4131,6 +4143,7 @@ export default async function AdminDashboardPage({
   const homeVisitPriceRows = (homeVisitPackages ?? []).filter(isHomeVisitPriceRow);
   const clinicWideVisit = clinicWideHomeVisitRate(homeVisitPriceRows);
   const countryPricing = await countryPricingRead;
+  const faqTopics = await faqTopicsRead;
   const catalogCountriesTab = countryPricing ? (
     <AdminCountryPricingTab
       rows={countryPricing.rows.map((r) => ({
@@ -4307,6 +4320,17 @@ export default async function AdminDashboardPage({
       })()
     : resolveThemeMode(null, adminSettings.followDeviceTheme);
 
+  // home_variant in its own read too: a database without the column shows
+  // the current home as live, which is what the public site does then.
+  // The preview switch is this browser's cookie, not a setting.
+  const homeVariantLive: HomeVariant = scopeCanOpen(viewerScope, "settings")
+    ? await (async () => {
+        const { data, error } = await supabase.from("site_settings").select("home_variant").maybeSingle();
+        return resolveHomeVariant(error ? null : (data as { home_variant?: unknown } | null)?.home_variant);
+      })()
+    : "classic";
+  const homePreviewOn = wantsHomePreview((await cookies()).get(HOME_PREVIEW_COOKIE)?.value);
+
   // Who claimed which promo code, for the list under the codes. Money scope
   // only -- the screen is a Money one and names patients.
   // Trusted-patient codes, listed under the promo codes. Their own read: a
@@ -4360,6 +4384,7 @@ export default async function AdminDashboardPage({
           { id: "public-limits", label: "Limits" },
           { id: "public-splash", label: "Opening splash" },
           { id: "public-appearance", label: "Appearance" },
+          { id: "public-home-page", label: "Home page" },
           { id: "public-testimonials", label: "Testimonials" },
           { id: "public-faq", label: "FAQ" },
         ]}
@@ -4421,6 +4446,10 @@ export default async function AdminDashboardPage({
         <AppearanceForm mode={themeMode} />
       </SettingsSection>
 
+      <SettingsSection id="public-home-page">
+        <HomeVariantForm live={homeVariantLive} previewOn={homePreviewOn} />
+      </SettingsSection>
+
       <SettingsSection id="public-testimonials">
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
           <h2 className="font-display font-bold text-lg text-slate-800 mb-1">Testimonials</h2>
@@ -4445,7 +4474,10 @@ export default async function AdminDashboardPage({
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
           <h2 className="font-display font-bold text-lg text-slate-800 mb-1">FAQ</h2>
           <p className="text-xs text-slate-500 mb-4">Controls what shows on the public /faq page.</p>
-          <FaqManager faqs={faqs ?? []} />
+          <FaqManager
+            faqs={(faqs ?? []).map((f) => ({ ...f, topic: faqTopics?.get(f.id) ?? null }))}
+            topicsReadable={faqTopics !== null}
+          />
         </div>
       </SettingsSection>
     </div>

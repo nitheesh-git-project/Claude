@@ -22917,6 +22917,47 @@ create index if not exists session_note_revisions_note_id_idx
 create index if not exists profiles_pay_later_code_id_idx
   on profiles (pay_later_code_id);
 
+-- ---------------------------------------------------------------------
+-- Which home page the public site shows (December 2026).
+--
+-- The owner is trying a redesigned home page ("My Mix") beside the current
+-- one and switches between them from Settings -> Your website -> Public site.
+-- home_variant holds the choice; null means nobody has picked and the
+-- current page stays ('classic'), so adding the column changes nothing
+-- anyone sees (src/lib/homeVariant.ts). Only `/` changes; every other page
+-- is the same under both. An admin previews the new page on their own
+-- browser without this column moving (a cookie, checked against their
+-- admin session on every request).
+-- ---------------------------------------------------------------------
+alter table site_settings add column if not exists home_variant text;
+do $$
+begin
+  alter table site_settings add constraint site_settings_home_variant_check
+    check (home_variant is null or home_variant in ('classic', 'mix'));
+exception when duplicate_object then null;
+end $$;
+
+-- ---------------------------------------------------------------------
+-- FAQ topics (December 2026).
+--
+-- /faq sorts its questions under headings (Getting started, Booking, Video
+-- sessions, Home visits, Payments & refunds, Programmes, Your data). The
+-- admin picks one per question in Catalog -> FAQ. Null means "not chosen":
+-- the page places the question by its own words (src/lib/faqTopics.ts), so
+-- adding the column regroups nothing by hand and no existing row needs
+-- touching. The keys below must match FAQ_TOPICS in that file.
+-- ---------------------------------------------------------------------
+alter table faqs add column if not exists topic text;
+do $$
+begin
+  alter table faqs add constraint faqs_topic_check
+    check (topic is null or topic in (
+      'getting-started', 'booking', 'video', 'home-visits',
+      'payments', 'programmes', 'your-data'
+    ));
+exception when duplicate_object then null;
+end $$;
+
 -- =====================================================================
 -- Admin RLS follows the admin's scope for money and logs.
 --

@@ -2106,6 +2106,19 @@
       "integration": "local",
       "destructive": false
     },
+    "public-pages-sort.spec.ts": {
+      "runner": "integrity",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
     "admin-type-changes.spec.ts": {
       "runner": "admin",
       "levels": [
@@ -2393,6 +2406,18 @@
     "security-headers.spec.ts": {
       "runner": "integrity",
       "levels": [
+        "api"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
+    "home-variant.spec.ts": {
+      "runner": "admin",
+      "levels": [
+        "browser",
         "api"
       ],
       "projects": [
@@ -5920,6 +5945,52 @@
       ],
       "rules": [
         "docs/rules/public-site.md"
+      ]
+    },
+    {
+      "id": "integrity.public-pages-sort",
+      "runner": "integrity",
+      "title": "Each public page carries its own job: the FAQ grouped by topic (admin-picked or guessed), conditions and home visits filterable, compact Where to go next with hospital links on /hospitals, and Mission, Team and How it works without repeats",
+      "required": true,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "public-pages-sort.spec.ts",
+          "tests": [
+            "PPS-001",
+            "PPS-002",
+            "PPS-003",
+            "PPS-004",
+            "PPS-005"
+          ],
+          "level": "browser"
+        }
+      ],
+      "rules": [
+        "docs/rules/public-site.md"
+      ]
+    },
+    {
+      "id": "admin.home-variant",
+      "runner": "admin",
+      "title": "The home page switch previews the new home page for one admin's browser only, and can make it live once its videos are in",
+      "required": true,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "home-variant.spec.ts",
+          "tests": [
+            "HOME-001",
+            "HOME-002",
+            "HOME-003",
+            "HOME-004"
+          ],
+          "level": "browser"
+        }
+      ],
+      "rules": [
+        "docs/rules/public-site.md",
+        "docs/rules/admin.md"
       ]
     },
     {

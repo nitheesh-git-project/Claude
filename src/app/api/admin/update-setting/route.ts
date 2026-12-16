@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isThemeMode } from "@/lib/deviceTheme";
+import { canMakeLive, isHomeVariant, MIX_HOME_NOT_READY_MESSAGE } from "@/lib/homeVariant";
 import { LIVE_CHECK_BANNER_AFTER_MAX, LIVE_CHECK_BANNER_AFTER_MIN, isLiveCheckBannerAfterMinutes } from "@/lib/liveCheckBanner";
 import { PUBLIC_SECTION_TOGGLES } from "@/lib/publicSectionVisibility";
 import { revalidatePath } from "next/cache";
@@ -183,6 +184,8 @@ const ALLOWED_COLUMNS = new Set([
   "follow_device_theme",
   // Light, dark or the device (deviceTheme.ts); supersedes the switch above.
   "site_theme",
+  // Which home page `/` shows: the current one or My Mix (homeVariant.ts).
+  "home_variant",
 ]);
 
 // The home page walkthrough's rotation pace. Neither of the numeric rules
@@ -320,6 +323,16 @@ export async function POST(request: NextRequest) {
   // would reject is refused here with a sentence rather than a 500.
   if (key === "site_theme" && !isThemeMode(value)) {
     return NextResponse.json({ error: "Choose light, dark or the visitor's device." }, { status: 400 });
+  }
+  // Matches the column's own check constraint, like site_theme above.
+  if (key === "home_variant" && !isHomeVariant(value)) {
+    return NextResponse.json({ error: "Choose the current home page or the new one." }, { status: 400 });
+  }
+  // Nothing goes live before its videos (the owner's call): the new page
+  // can be previewed but not saved as live until MIX_HOME_VIDEOS_READY.
+  // Switching back to the current page is always allowed.
+  if (key === "home_variant" && isHomeVariant(value) && !canMakeLive(value)) {
+    return NextResponse.json({ error: MIX_HOME_NOT_READY_MESSAGE }, { status: 409 });
   }
   if (key === "contact_scan_mode" && !isContactScanMode(value)) {
     return NextResponse.json(
@@ -948,6 +961,12 @@ export async function POST(request: NextRequest) {
   // render time, so without this an admin would change the pace and watch
   // the old one keep running for up to five minutes.
   if (key === "journey_step_seconds") {
+    revalidatePath("/");
+  }
+
+  // Which home page is live: `/` is ISR-cached, so without this the switch
+  // would take up to five minutes to show and read as a save that failed.
+  if (key === "home_variant") {
     revalidatePath("/");
   }
 

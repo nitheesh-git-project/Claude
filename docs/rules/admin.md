@@ -1213,6 +1213,33 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   meaning the same thing (device -> true). Null `site_theme` (nobody has
   picked yet) falls back to that old switch, so the column changed nothing
   on its own. Guard: `dark-mode` DARK-001..005.
+- **Home page (Settings -> Your website -> Public site) switches `/` between
+  the current home page and the new one (My Mix), and previews before it
+  switches.** Two controls. *Preview on this browser* sets an httpOnly
+  `mr_home_preview` cookie through `POST /api/admin/home-preview` (settings
+  scope, writes nothing to the database); the proxy then rewrites `/` to
+  the dynamic `/home-preview`, which re-checks the admin session on every
+  request, so a copied cookie shows anyone else the live page. *Make it
+  live* saves `site_settings.home_variant` (`classic` | `mix`, null = the
+  current page) through `update-setting`, asks first in both directions,
+  and revalidates `/`. The new page could not be made live until its
+  videos were in, and the gate stays for a clip taken out:
+  `MIX_HOME_VIDEOS_READY` in `src/lib/homeVariant.ts` follows the clip list
+  in `src/lib/homeClips.ts` (all three are in, so it is true); while it is
+  false the route answers 409 for `mix` and the card says why instead of
+  offering the button. Only `/` changes; every other page is the same under both.
+  Guard: `home-variant` HOME-001..004.
+- **FAQ (Settings -> Your website -> Public site) picks each question's
+  heading on /faq.** The editor's Topic select offers the seven headings of
+  `src/lib/faqTopics.ts` and "Automatic (<its guess>)", which stores null
+  and lets the page place the question by its words; each row in the list
+  says which heading it sits under and whether that was guessed. The topic is
+  read in its own guarded call beside the dashboard's batch and written by
+  `create-faq` / `update-faq` in a second write after the question (catalog
+  scope, `parseJsonBody`, anything but a known key or blank is a 400), so on
+  a database without `faqs.topic` the select is not drawn and a save that
+  carried one still keeps the question and says the topic was not saved. The
+  log's before/after includes the topic. Guard: `public-pages-sort` PPS-002.
 - **Every Health Profile layout option explains itself.** Each row has
   "What is this? See a preview": what it is, why it helps, how its data gets
   in (who fills it and where), and a small preview with sample data drawn as

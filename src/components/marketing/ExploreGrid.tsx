@@ -1,8 +1,10 @@
+import Image from "next/image";
 import { Stagger, StaggerItem } from "@/components/motion/primitives";
 import Link from "@/components/system/ProgressLink";
 import PhotoTile from "@/components/marketing/PhotoTile";
-import { BOOK_CONNECTOR, type MarketingConnector } from "@/lib/marketingNav";
-import { BOOK_TILE_SPAN, exploreTileSpans } from "@/lib/exploreGridSpans";
+import { BOOK_CONNECTOR, PRIMARY_CONNECTOR_KEYS, type MarketingConnector } from "@/lib/marketingNav";
+import { photo } from "@/lib/marketingPhotos";
+import { BOOK_TILE_SPAN, compactPrimarySpan, exploreTileSpans } from "@/lib/exploreGridSpans";
 
 /**
  * The site's index, as photographs.
@@ -26,9 +28,18 @@ import { BOOK_TILE_SPAN, exploreTileSpans } from "@/lib/exploreGridSpans";
  */
 export default function ExploreGrid({
   connectors,
+  variant = "photos",
 }: {
   connectors: MarketingConnector[];
+  /**
+   * "photos" is the home page's index. "compact" is the inner pages' foot:
+   * by the end of a page the visitor has read it, and eight big photographs
+   * were a second page to scroll through to reach the closing call to action.
+   */
+  variant?: "photos" | "compact";
 }) {
+  if (variant === "compact") return <CompactExplore connectors={connectors} />;
+
   // Booking is always last and always takes the whole final row, so it is
   // kept out of the arithmetic that squares up the rows above it.
   const bookIndex = connectors.findIndex((c) => c.key === BOOK_CONNECTOR.key);
@@ -121,5 +132,75 @@ export default function ExploreGrid({
       )}
     </Stagger>
     </>
+  );
+}
+
+/**
+ * The same index as rows: a small photograph, the name, its one line. About a
+ * third of the photo grid's height, two or three across from sm, one per row
+ * on a phone. The band's action (Book a video session, or Partner sign-in on
+ * /hospitals) is teal, so it still reads as the next step rather than another
+ * page, and fills what the last row of pages left (compactPrimarySpan), so
+ * no page sits alone beside a gap.
+ */
+function CompactExplore({ connectors }: { connectors: MarketingConnector[] }) {
+  const span = compactPrimarySpan(connectors.filter((c) => !PRIMARY_CONNECTOR_KEYS.has(c.key)).length);
+  return (
+    <Stagger className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {connectors.map((connector) => {
+        const primary = PRIMARY_CONNECTOR_KEYS.has(connector.key);
+        return (
+          <StaggerItem
+            key={connector.key}
+            className={`h-full ${primary ? span.className : ""}`}
+          >
+            <Link
+              href={connector.href}
+              data-testid={`explore-row-${connector.key}`}
+              className={`group flex h-full min-h-20 items-center gap-4 rounded-2xl border p-3 pr-4 shadow-sm transition-all duration-300 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 ${
+                primary
+                  ? "border-teal-700 bg-teal-700 text-white hover:bg-teal-800"
+                  : "border-slate-200 bg-white text-slate-900 hover:border-teal-300 hover:shadow-md"
+              }`}
+            >
+              <span className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-slate-100">
+                {/* The name beside it says where the link goes; the picture is
+                    a cue, so it is not read out a second time. */}
+                <Image
+                  src={photo(connector.photo)}
+                  alt=""
+                  fill
+                  sizes="64px"
+                  className="object-cover transition-transform duration-500 group-hover:scale-110"
+                />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-2 text-base font-bold leading-tight">
+                  <i
+                    aria-hidden="true"
+                    className={`fa-solid ${connector.icon} text-xs ${primary ? "text-teal-100" : "text-teal-600"}`}
+                  />
+                  {connector.label}
+                </span>
+                <span
+                  className={`mt-0.5 block text-sm leading-snug ${primary ? "text-teal-50" : "text-slate-600"}`}
+                >
+                  {connector.blurb}
+                </span>
+              </span>
+              {primary && connector.action && (
+                <span className={`shrink-0 text-sm font-bold ${span.actionClassName}`}>{connector.action}</span>
+              )}
+              <i
+                aria-hidden="true"
+                className={`fa-solid fa-arrow-right shrink-0 text-xs transition-transform duration-300 group-hover:translate-x-1 ${
+                  primary ? "text-white" : "text-slate-400 group-hover:text-teal-600"
+                }`}
+              />
+            </Link>
+          </StaggerItem>
+        );
+      })}
+    </Stagger>
   );
 }

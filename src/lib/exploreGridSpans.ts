@@ -73,3 +73,21 @@ export function exploreTileSpans(pageTileCount: number): TileSpan[] {
 export const BOOK_TILE_SPAN = "sm:col-span-2 lg:col-span-6";
 
 export { NORMAL as EXPLORE_TILE_SPAN_DEFAULT };
+
+/**
+ * The compact Explore rows' action tile (Book a video session, Partner
+ * sign-in): it fills whatever the last row of pages left over, two columns
+ * from sm and three from lg, so no page row is left alone beside a gap. With
+ * nothing left over it takes the whole row. `wide` says, per breakpoint,
+ * whether it is wider than one column -- the only width with room for its
+ * spelled-out action ("Book now") beside the name.
+ */
+export function compactPrimarySpan(pageCount: number): { className: string; actionClassName: string } {
+  const smLeft = pageCount % 2 === 0 ? 2 : 1;
+  const lgLeft = pageCount % 3 === 0 ? 3 : 3 - (pageCount % 3);
+  const sm = smLeft === 2 ? "sm:col-span-2" : "sm:col-span-1";
+  const lg = lgLeft === 3 ? "lg:col-span-3" : lgLeft === 2 ? "lg:col-span-2" : "lg:col-span-1";
+  const smAction = smLeft === 2 ? "sm:inline" : "sm:hidden";
+  const lgAction = lgLeft > 1 ? "lg:inline" : "lg:hidden";
+  return { className: `${sm} ${lg}`, actionClassName: `hidden ${smAction} ${lgAction}` };
+}

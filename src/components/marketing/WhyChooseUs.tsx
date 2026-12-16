@@ -1,10 +1,10 @@
-import Image from "next/image";
 import { Reveal, Stagger, StaggerItem } from "@/components/motion/primitives";
-import { photo } from "@/lib/marketingPhotos";
-import { REAL_BENEFITS, whyChooseUsFor, type WhyItem } from "@/lib/whyChooseUs";
+import { SCENE_CLIPS } from "@/lib/sceneClips";
+import SceneClip from "@/components/marketing/SceneClip";
+import { REAL_BENEFITS, whyChooseUsFor, whyChooseUsWide, type WhyItem } from "@/lib/whyChooseUs";
 
 /**
- * "Why choose us" -- six reasons as a bento grid, each tile carrying a small
+ * "Why choose us" -- the reasons as a bento grid, each tile carrying a small
  * drawn vignette of the thing it describes (built from the site's own UI
  * parts, not stock art), so the band reads at a glance before a word of it
  * is read. `compact` (the home page) gives each one line; the full version
@@ -19,7 +19,12 @@ export function WhyChooseUsGrid({
   languages,
   teamInitials = [],
   homeVisitBookable = true,
+  omit = [],
 }: {
+  /** Tiles another band on the same page already says. /mission leaves out
+   *  "physios": the credentials point lives on /team, where a visitor is
+   *  judging who will treat them. */
+  omit?: string[];
   /** Whether a visitor can book a home visit right now (homeVisitOffer.ts). */
   homeVisitBookable?: boolean;
   compact?: boolean;
@@ -28,11 +33,11 @@ export function WhyChooseUsGrid({
    *  avatars -- the tile used to show four invented people. */
   teamInitials?: string[];
 }) {
-  // Three rows of three columns: wide + narrow, narrow + wide, narrow + wide.
-  const wide = new Set(["physios", "progress", "language"]);
+  const items = whyChooseUsFor(homeVisitBookable).filter((item) => !omit.includes(item.key));
+  const wide = whyChooseUsWide(items.map((item) => item.key));
   return (
     <Stagger className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 sm:gap-5">
-      {whyChooseUsFor(homeVisitBookable).map((item, index) => (
+      {items.map((item, index) => (
         <StaggerItem
           key={item.key}
           className={`h-full ${wide.has(item.key) ? "lg:col-span-2" : ""}`}
@@ -139,7 +144,7 @@ function Vignette({
     case "plan":
       return (
         <div className="w-48 rounded-2xl bg-white p-3 shadow-md">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Your plan</p>
+          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Your plan</p>
           {[
             ["Glute bridges", true],
             ["Step-ups", true],
@@ -210,7 +215,7 @@ function Vignette({
         <div className="flex items-center gap-4">
           <div className="relative rounded-2xl rounded-bl-sm bg-white px-4 py-3 shadow-md">
             <p className="text-xs font-semibold text-slate-800">&ldquo;It hurts when I climb stairs.&rdquo;</p>
-            <p className="mt-1 text-[10px] text-slate-400">Said the way you would say it</p>
+            <p className="mt-1 text-[10px] text-slate-500">Said the way you would say it</p>
           </div>
           <div className="flex max-w-[11rem] flex-wrap gap-1.5">
             {languages.slice(0, 4).map((language, i) => (
@@ -232,26 +237,19 @@ function Vignette({
 }
 
 /**
- * "The real benefits" -- a photograph of recovery at home, with two facts
+ * "The real benefits" -- a looping clip of an older couple out walking
+ * (SceneClip, src/lib/sceneClips.ts), with two facts
  * floating on it, beside the six benefits as illustrated rows. Numbered as
  * well as iconed so it reads as a different kind of list from the reasons
  * above it: those are what we do, these are what changes for you.
  */
 export function RealBenefitsList({ compact = false }: { compact?: boolean }) {
-  const img = photo("care-mobility");
   return (
     <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-12">
       <Reveal className="relative">
         <div className="relative aspect-[4/5] overflow-hidden rounded-[2rem] shadow-xl sm:aspect-[4/3] lg:aspect-[4/5]">
-          <Image
-            src={img}
-            alt="An older couple on their sofa, smiling at a tablet"
-            fill
-            sizes="(min-width: 1024px) 40vw, 100vw"
-            className="object-cover"
-            placeholder="blur"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-slate-900/40 via-transparent to-transparent" />
+          <SceneClip clip={SCENE_CLIPS["real-benefits"]} />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-900/40 via-transparent to-transparent" />
         </div>
         <div className="absolute -left-3 top-6 flex items-center gap-2 rounded-2xl bg-white px-4 py-3 shadow-lg sm:-left-5">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
@@ -283,7 +281,7 @@ export function RealBenefitsList({ compact = false }: { compact?: boolean }) {
                 >
                   <i className={`fa-solid ${item.icon}`} aria-hidden="true" />
                 </span>
-                <span className="mt-2 text-[10px] font-bold tabular-nums text-slate-300">
+                <span className="mt-2 text-[10px] font-bold tabular-nums text-slate-500">
                   {String(index + 1).padStart(2, "0")}
                 </span>
               </div>

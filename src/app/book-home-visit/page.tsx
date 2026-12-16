@@ -13,6 +13,7 @@ import { DEFAULT_ADMIN_SETTINGS } from "@/lib/adminSettings";
 import { loadHomeVisitConditions } from "@/lib/homeVisitRatesServer";
 import { categoryForLegacyPackageLink } from "@/lib/homeVisitRates";
 import { defaultCategoryId } from "@/lib/serviceOptions";
+import { normalizePincode, isValidPincodeShape } from "@/lib/homeVisitAreas";
 
 export const metadata: Metadata = {
   title: "Book a Home Visit",
@@ -41,11 +42,16 @@ export const dynamic = "force-dynamic";
 export default async function BookHomeVisitPage({
   searchParams,
 }: {
-  searchParams: Promise<{ category?: string | string[]; package?: string | string[] }>;
+  searchParams: Promise<{ category?: string | string[]; package?: string | string[]; pincode?: string | string[] }>;
 }) {
   const params = await searchParams;
   const requestedCategory = typeof params.category === "string" ? params.category : null;
   const requestedPackage = typeof params.package === "string" ? params.package : null;
+  // The home page's quick-start card hands over the pincode it checked, so
+  // it is not typed twice. Only a well-formed one fills the box; the wizard
+  // checks the area again itself.
+  const requestedPincode = normalizePincode(typeof params.pincode === "string" ? params.pincode : null);
+  const initialPincode = isValidPincodeShape(requestedPincode) ? requestedPincode : "";
   const supabase = createPublicClient();
   // Whether the confirmation may promise a calendar invite: only when
   // Google is configured (a home visit's invite is never gated by Meet).
@@ -131,6 +137,7 @@ export default async function BookHomeVisitPage({
           <HomeVisitBookingWizard
             conditions={conditions}
             initialCategoryId={initialCategoryId}
+            initialPincode={initialPincode}
             requestedIsProgramme={requestedIsProgramme}
             leadTimeHours={leadTimeHours}
             horizonDays={
