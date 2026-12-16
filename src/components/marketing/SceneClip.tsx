@@ -9,6 +9,7 @@ import {
   type SceneClip as Clip,
 } from "@/lib/sceneClips";
 import { useClipPlayback } from "@/lib/useClipPlayback";
+import { withAv1 } from "@/lib/clipPlayback";
 
 /**
  * A muted, looping clip in place of a photograph. It fills its parent (which
@@ -95,8 +96,8 @@ export default function SceneClip({ clip, priority = false, variant = "frame" }:
         onPlay={() => onPlay(clip.file)}
         onPause={() => onPause(clip.file)}
       >
-        {sceneClipSourceList(sources).map((s) => (
-          <source key={s.src} src={s.src} media={s.media} type="video/mp4" />
+        {withAv1(sceneClipSourceList(sources)).map((s) => (
+          <source key={s.src} src={s.src} media={s.media} type={s.type} />
         ))}
       </video>
       <button

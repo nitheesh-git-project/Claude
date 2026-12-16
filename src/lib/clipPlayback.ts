@@ -39,6 +39,41 @@ export function clipControlVisible(s: { stopped: boolean; blocked: boolean; redu
  */
 export type ClipSource = { src: string; media?: string };
 
+/**
+ * Every clip is encoded twice per size (scripts/encode-home-clip.mjs): H.264
+ * (`x-1080.mp4`), which plays everywhere, and AV1 (`x-1080.av1.mp4`), about
+ * half the bytes at a picture the encoder proves is at least as good (SSIM
+ * against the same master). Half the bytes is half the wait before the clip
+ * moves. Level 4.0 covers 1080p at 30 fps.
+ */
+export const AV1_TYPE = 'video/mp4; codecs="av01.0.08M.08"';
+export const H264_TYPE = "video/mp4";
+
+/** The AV1 file beside an H.264 clip file. */
+export function av1File(src: string): string {
+  return src.replace(/\.mp4$/, ".av1.mp4");
+}
+
+export type TypedClipSource = ClipSource & { type: string };
+
+/**
+ * A clip's `<source>`s with each file's AV1 copy listed just before it. A
+ * browser that cannot play AV1 (Safari without an AV1 decoder) skips those
+ * by their type and takes the H.264 file, as before; one that can takes the
+ * smaller file under the same media query.
+ */
+export function withAv1(list: ClipSource[]): TypedClipSource[] {
+  return list.flatMap((s) => [
+    { ...s, src: av1File(s.src), type: AV1_TYPE },
+    { ...s, type: H264_TYPE },
+  ]);
+}
+
+/** A file picked in the browser, as its AV1 copy when this browser plays AV1. */
+export function preferAv1(src: string, canPlayType: (type: string) => string): string {
+  return src && canPlayType(AV1_TYPE) === "probably" ? av1File(src) : src;
+}
+
 /** A media query for "narrower than `px` CSS pixels" (matching `innerWidth < px`). */
 export function narrowerThan(px: number): string {
   return `(max-width: ${px - 0.02}px)`;

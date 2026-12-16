@@ -58,6 +58,11 @@ export default function CatalogImage({
       <img
         src={src}
         alt={alt}
+        // Lazy: these covers sit below a page's hero, and without it React
+        // preloads every one at the top of the document, where they took the
+        // bandwidth the hero clip needs (seven full-size photos on Conditions).
+        loading="lazy"
+        decoding="async"
         className={`w-full object-cover ${className}`}
         style={{ objectPosition: focalPosition({ image_focal_x: focalX, image_focal_y: focalY }) }}
       />

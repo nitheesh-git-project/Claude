@@ -405,6 +405,10 @@ Eight pages from one design system, the word budgets, why every photograph carri
   with nothing to sign, and a bucket would mean an upload pipeline to
   maintain. Rendered through a plain `<img>`, since optimising it would need a
   `remotePatterns` allowlist for every host an admin might paste from.
+  That `<img>` (and both in `ProgrammeCover`) is `loading="lazy"`: without
+  it React 19 puts a `<link rel="preload">` for every cover at the top of the
+  document, and on `/conditions` and `/home-visit` seven full-size photos took
+  the bandwidth the hero clip needed (first frame 5.5 s on slow 4G).
 - **A catalog cover is uploaded, and positioned rather than cropped.** The
   three catalog tables carried `image_url` as a text box an admin pasted a
   link into, and that cost twice: in practice nobody pastes links, so the live
@@ -1357,7 +1361,17 @@ the phone's bottom bar are the layout's, as on every page.
   was checked; cross-fades the end into the start so the loop has no jump;
   drops the audio; and writes a 1080 file (wider screens), a 720 file
   (under 768px, or a browser asking to save data) and a poster (the first
-  frame). `StepClip` puts the poster and the file's `<source>`s in the
+  frame). Each size is written twice: H.264 (`x-1080.mp4`, plays
+  everywhere) and AV1 (`x-1080.av1.mp4`), which every player lists first
+  (`withAv1`; the Conditions film's in-browser pick uses `preferAv1`), so a
+  browser that plays AV1 waits for about half the bytes and Safari without
+  an AV1 decoder skips it by its type. The encoder picks the AV1 file's
+  CRF by measurement: the highest whose SSIM against the master is at
+  least the H.264 file's, so the smaller file is never the worse picture.
+  `--av1-only` rebuilds a clip's master with its original options and adds
+  only the AV1 copies, refusing when the master does not match the served
+  file. `clipAv1.test.ts` fails on any clip file without a smaller AV1
+  copy. `StepClip` puts the poster and the file's `<source>`s in the
   server HTML (buffering only its start, `metadata`), buffers the rest
   from about a screen before the step scrolls into view (so it is moving
   when it arrives), plays only while on screen, never autoplays under
