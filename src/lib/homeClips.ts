@@ -1,3 +1,5 @@
+import { narrowerThan, type ClipSource } from "@/lib/clipPlayback";
+
 /**
  * The new home page's video clips: one per "How MoveRestore works" step.
  *
@@ -61,6 +63,11 @@ export function allHomeClipsReady(clips: Partial<Record<HomeClipCode, HomeClip>>
  * Which file a screen should load: the small one on a narrow screen or when
  * the visitor's browser asks to save data, the large one otherwise.
  */
+/** The same choice as pickHomeClipSource, as `<source>`s for the server HTML. */
+export function homeClipSourceList(sources: HomeClipSources): ClipSource[] {
+  return [{ src: sources.narrow, media: narrowerThan(HOME_CLIP_WIDE_MIN_PX) }, { src: sources.wide }];
+}
+
 export function pickHomeClipSource(
   sources: HomeClipSources,
   viewportWidth: number,

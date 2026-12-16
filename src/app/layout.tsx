@@ -38,6 +38,7 @@ import { ToastProvider } from "@/lib/toast";
 import { PendingWorkProvider } from "@/lib/pendingWork";
 import { PricingProvider, type PricingConfig } from "@/components/pricing/PricingProvider";
 import { pricingPendingScript } from "@/lib/pricingPendingScript";
+import { CLIP_BOOT_SCRIPT } from "@/lib/clipPlayback";
 import { rowToPricing } from "@/lib/countryPricingServer";
 import {
   DEFAULT_SPLASH_CONFIG,
@@ -274,6 +275,11 @@ export default async function RootLayout({
             switched "follow the device" on -- an effect would flash the
             light page first. src/lib/deviceTheme.ts. */}
         {themeScript && <script dangerouslySetInnerHTML={{ __html: themeScript }} />}
+        {/* The public site's clips autoplay straight from the HTML, before
+            React loads; this holds them still for reduced motion and fades
+            them in once moving. Tiny, and a no-op on pages without one.
+            src/lib/clipPlayback.ts. */}
+        <script dangerouslySetInnerHTML={{ __html: CLIP_BOOT_SCRIPT }} />
       </head>
       <body className="min-h-full flex flex-col bg-slate-50 text-slate-800 font-sans">
         {/* Always in the HTML, painted only when the script above says so -

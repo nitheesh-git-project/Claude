@@ -1342,8 +1342,9 @@ the phone's bottom bar are the layout's, as on every page.
   was checked; cross-fades the end into the start so the loop has no jump;
   drops the audio; and writes a 1080 file (wider screens), a 720 file
   (under 768px, or a browser asking to save data) and a poster (the first
-  frame). `StepClip` puts the poster in the server HTML, starts fetching the
-  file about a screen before the step scrolls into view (so it is moving
+  frame). `StepClip` puts the poster and the file's `<source>`s in the
+  server HTML (buffering only its start, `metadata`), buffers the rest
+  from about a screen before the step scrolls into view (so it is moving
   when it arrives), plays only while on screen, never autoplays under
   reduced motion, and keeps its pause control out of the
   frame until wanted (owner's call): a click or tap on the clip pauses or
@@ -1366,15 +1367,27 @@ the phone's bottom bar are the layout's, as on every page.
   card, which keeps its own opaque white. The text colours are fixed for
   every condition (teal-900 eyebrow, slate-900 title, slate-700/800 body,
   ticks in teal-100 circles, chips white/70 with a teal-200 ring), so no
-  clip can change how the panel reads. Only a picked condition's file is
-  fetched, as the panel nears the screen; switching cross-fades the old
+  clip can change how the panel reads. The condition picked when the page
+  loads autoplays from the server HTML; another condition's file is only
+  fetched once it is picked; switching cross-fades the old
   film into the new; reduced motion keeps the poster, with the same hidden
   pause/play button as the step clips. A condition with no
   clip keeps the plain white panel. The film is hidden from screen readers.
 - **Every clip plays through `useClipPlayback`, and a clip that cannot
   autoplay says so.** The step clips, the scene clips and the condition film
-  share one hook. It starts the download about a screen early
-  (`CLIP_PRELOAD_MARGIN`), plays while a quarter is on screen, and gives
+  share one hook. A clip that must move the moment it is seen (the scene
+  clips, the film's first condition) has its `<source>`s and `autoplay` in
+  the server HTML (`ssr`), so the browser fetches and starts it while it
+  parses the page instead of after React loads -- on a mid phone that was
+  the difference between about two and four seconds. Each `<source>` list
+  (`sceneClipSourceList` and its siblings) must pick the same file as the
+  matching `pick…` function, phone file first (`clipPlayback.test.ts`).
+  `CLIP_BOOT_SCRIPT` in `<head>` takes `autoplay` off under reduced motion
+  as each clip starts loading and fades a clip in once it moves (a
+  `playing` event can fire before React listens). The three step clips do
+  not autoplay from the HTML: that would fetch all three on a phone at
+  once. Any other clip's download starts about a screen early
+  (`CLIP_PRELOAD_MARGIN`); every clip plays while a quarter is on screen, and gives
   save-data the small file rather than a still. When the browser refuses to
   start a clip (iOS Low Power Mode, an autoplay policy: a `NotAllowedError`,
   never an `AbortError`), the play button stays visible and the visitor's
@@ -1389,9 +1402,10 @@ the phone's bottom bar are the layout's, as on every page.
   walking in a park. A slot that changes shape with the screen gets a cut
   per shape (`encode-home-clip.mjs --aspect 4:5` and `--aspect 4:3`): the
   server HTML's `<picture>` picks the right still by media query, and the
-  player loads the matching file, so the subject is never cropped out. The
-  still carries the photo's alt text; the video is hidden from screen
-  readers, loads only in view, never autoplays under reduced motion, and
+  video's `<source>`s pick the matching file the same way, so the subject
+  is never cropped out. The still carries the photo's alt text; the video
+  is hidden from screen readers, starts from the server HTML (fading in
+  over the still), plays only in view, never autoplays under reduced motion, and
   has the hidden pause button. The clip shows on the classic home too, so
   it reaches the live site with the next release.
 

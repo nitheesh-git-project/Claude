@@ -118,10 +118,20 @@ test("HOME-004 an admin previews the new home page on their own browser, then tu
   await expect(scene.getByRole("img", { name: "An older couple walking arm in arm along a park path" })).toBeAttached();
   for (const still of [
     await scene.locator("img").getAttribute("src"),
-    await scene.locator("source").getAttribute("srcset"),
+    await scene.locator("picture source").getAttribute("srcset"),
   ]) {
     expect(still).toMatch(/^\/videos\/scenes\/couple-walk-(portrait|landscape)-poster\.webp$/);
     expect((await page.request.get(`${BASE}${still}`)).status()).toBe(200);
+  }
+  // Its files are in the server HTML with autoplay, so the clip starts as
+  // soon as its first frames arrive, without waiting for the page's script.
+  const sceneVideo = scene.locator("video");
+  await expect(sceneVideo).toHaveAttribute("autoplay", "");
+  const files = await sceneVideo.locator("source").evaluateAll((ss) => ss.map((s) => s.getAttribute("src")));
+  expect(files.length).toBeGreaterThan(1);
+  for (const file of files) {
+    expect(file).toMatch(/^\/videos\/scenes\/couple-walk-(portrait|landscape)-(720|1080)\.mp4$/);
+    expect((await page.request.head(`${BASE}${file}`)).status()).toBe(200);
   }
 
   // The progress dashboard: one sample dashboard per kind of care, each
