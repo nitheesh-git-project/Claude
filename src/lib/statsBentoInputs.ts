@@ -8,6 +8,8 @@
 // patient could use.
 
 import type { GaInput } from "./googleAnalyticsReport";
+import type { GscInput } from "./searchConsoleReport";
+import type { GscIndexInput } from "./searchConsoleIndex";
 import type { StatsGoals } from "./statsGoals";
 import type { AdminSettings } from "./adminSettings";
 import type { StatsSnapshot } from "./statsOverview";
@@ -173,6 +175,10 @@ export type BentoInputs = {
   cookiesAllTime: { total: number; analytics: number } | null;
   /** Google Analytics 4 (googleAnalyticsServer.ts); absent in fixtures. */
   ga?: GaInput;
+  /** Google Search Console (searchConsoleServer.ts); absent in fixtures. */
+  gsc?: GscInput;
+  /** Which sitemap pages Google has indexed (searchConsoleServer.ts); absent in fixtures. */
+  gscIndex?: GscIndexInput;
   policyAcceptors: number | null;
   whatsappConsents: { patient_id: string; choice: string; created_at: string }[] | null;
   categories: { id: string; title: string; active: boolean; price_paise: number | null; is_default: boolean | null }[] | null;
