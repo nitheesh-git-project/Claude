@@ -318,8 +318,8 @@ function VideoHero({
           {extras}
 
           {stats && stats.length > 0 && (
-            <div className="mt-7 text-slate-900">
-              <HeroStats stats={stats} />
+            <div className="mt-7">
+              <HeroStats stats={stats} tone="glass" />
             </div>
           )}
         </Reveal>
@@ -344,17 +344,23 @@ function VideoHero({
 }
 
 /** The figures under a hero, as one strip of equal cells. */
-function HeroStats({ stats }: { stats: HeroStat[] }) {
+function HeroStats({ stats, tone = "light" }: { stats: HeroStat[]; tone?: "light" | "glass" }) {
   // One strip of equal cells, so the figures read as one line. Columns
   // follow the count (the home page's third is a real rating, and there is
   // not always one to quote). Each cell is a reversed column -- dt before
   // dd, as a definition list requires, value drawn first -- and
   // `justify-end` is what keeps the values on one line: a reversed column
   // stacks from the bottom, so a label that wrapped lifted its own value
-  // above the others. Labels are short enough not to wrap at 360px.
+  // above the others, so a label may wrap onto a second line (at 390px a
+  // third of the strip is too narrow for "Initial assessment", and cutting
+  // it to "Initial assess..." hid the point). On a clip hero the strip is
+  // glass: a white card there read as a grey slab over the video.
+  const glass = tone === "glass";
   return (
     <dl
-      className={`grid max-w-xl divide-x divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white/80 shadow-sm backdrop-blur ${
+      className={`grid max-w-xl divide-x overflow-hidden rounded-2xl border shadow-sm backdrop-blur ${
+        glass ? "divide-white/15 border-white/20 bg-white/10" : "divide-slate-200 border-slate-200 bg-white/80"
+      } ${
         stats.length >= 3 ? "grid-cols-3" : "grid-cols-2"
       }`}
     >
@@ -363,10 +369,10 @@ function HeroStats({ stats }: { stats: HeroStat[] }) {
           key={stat.label}
           className="flex min-w-0 flex-col-reverse justify-end px-3 py-3 sm:px-5 sm:py-4"
         >
-          <dt className="mt-0.5 block truncate text-xs font-medium text-slate-500 sm:text-sm">
+          <dt className={`mt-0.5 block text-xs font-medium leading-snug sm:text-sm ${glass ? "text-slate-200" : "text-slate-500"}`}>
             {stat.label}
           </dt>
-          <dd className="font-display block whitespace-nowrap text-lg font-bold leading-tight text-slate-900 sm:text-2xl">
+          <dd className={`font-display block whitespace-nowrap text-lg font-bold leading-tight sm:text-2xl ${glass ? "text-white" : "text-slate-900"}`}>
             {stat.value}
           </dd>
         </div>

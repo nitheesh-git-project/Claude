@@ -17,7 +17,7 @@ import { narrowerThan, type ClipSource } from "@/lib/clipPlayback";
  * 720 file and poster only, encoded at that shape so the browser never crops
  * the subject out.
  */
-export type SceneClipKey = "real-benefits" | "hero-conditions" | "hero-how-it-works" | "hero-home-visit" | "hero-team" | "hero-mission";
+export type SceneClipKey = "real-benefits" | "hero-conditions" | "hero-how-it-works" | "hero-home-visit" | "hero-team" | "hero-mission" | "hero-faq" | "hero-hospitals";
 
 export type SceneClip = {
   /** File stem under public/videos/scenes, e.g. "couple-walk-portrait". */
@@ -55,6 +55,18 @@ export const SCENE_CLIPS: Record<SceneClipKey, SceneClip> = {
     tablet: "couple-walk-landscape",
     pexelsId: 8795667,
     label: "An older couple walking arm in arm along a park path",
+  },
+  "hero-hospitals": {
+    file: "hospital-xray",
+    pexelsId: 8375453,
+    label: "A senior doctor in a white coat reviewing a foot X-ray on his tablet",
+    // The X-ray on the tablet sits right of centre.
+    heroFocusX: 62,
+  },
+  "hero-faq": {
+    file: "faq-explain",
+    pexelsId: 4486775,
+    label: "A physiotherapist in scrubs talking a patient through something on his tablet, both seated on a sofa",
   },
   "hero-mission": {
     file: "mission-call",

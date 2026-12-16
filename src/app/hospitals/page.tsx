@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import HospitalInquiryForm from "@/components/HospitalInquiryForm";
 import SectionNav, { type SectionNavItem } from "@/components/SectionNav";
 import PageHero from "@/components/marketing/PageHero";
+import { SCENE_CLIPS } from "@/lib/sceneClips";
 import Section from "@/components/marketing/Section";
 import IconCard from "@/components/marketing/IconCard";
 import ExploreSection from "@/components/marketing/ExploreSection";
@@ -83,8 +84,7 @@ export default async function HospitalsPage() {
           { value: "Video", label: "No patient travel" },
           { value: "Reported", label: "Back to your team" },
         ]}
-        photoId="hero-hospitals"
-        alt="A clinician following up with a discharged patient over a video consultation"
+        clip={SCENE_CLIPS["hero-hospitals"]}
       />
 
       <Section

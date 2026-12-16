@@ -268,8 +268,10 @@ Eight pages from one design system, the word budgets, why every photograph carri
   strip of equal cells (`HeroStats`). Each cell is a reversed flex column, so
   it needs `justify-end`: without it the column stacked from the bottom, and a
   label that wrapped lifted its own value above the others (the "price, time
-  and rating not in a straight line" report). Labels stay short enough not to
-  wrap at 360px ("Each session", "Starting price", "N ratings"). From lg the
+  and rating not in a straight line" report). With it a label may wrap to a
+  second line and the values stay level, so labels wrap and never truncate
+  ("Initial assessment" was cut to "Initial assess..." in a third of a 390px
+  phone). From lg the
   strip closes the copy column, and the photograph keeps its own landscape
   shape, centred against it. A stretched crop lost the laptop, which every
   photo here must show. On a phone the order is words, photograph, figures.
@@ -1442,7 +1444,13 @@ the phone's bottom bar are the layout's, as on every page.
   `/team` (a clinic's team together, so its words say you request one of
   them, never that the clip shows our own staff) and `/mission` (a
   physiotherapist watching a patient move on her laptop, which is the
-  page's own line, so its words stay) are the owner's Pexels picks; a
+  page's own line, so its words stay) and `/faq` (a physiotherapist
+  answering a patient on his tablet; cut from 2 s, where the camera has
+  settled and no head is cropped) and `/hospitals` (a doctor reading an
+  X-ray on his tablet, framed right so a tablet keeps the X-ray) are the
+  owner's Pexels picks; a clip hero's figures strip is glass (a white card
+  read as a grey slab over the video), and its labels wrap rather than
+  truncate on every hero; a
   clip's `heroFocusX` moves the crop where a portrait tablet would lose its
   subject (45 by default); a clip whose faces would sit behind the
   headline is encoded mirrored (`--mirror`); anything a page adds under the

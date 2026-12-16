@@ -178,7 +178,7 @@ test.describe("public pages sorted by what each is for", () => {
     await expect(page.locator("#after-the-first").getByRole("link", { name: /Read the FAQ/ })).toHaveAttribute("href", "/faq");
   });
 
-  test("PPS-006: /conditions, /how-it-works, /home-visit, /team and /mission open on their clips, full bleed, with the words and the cue on them", async ({
+  test("PPS-006: /conditions, /how-it-works, /home-visit, /team, /mission, /faq and /hospitals open on their clips, full bleed, with the words and the cue on them", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
@@ -233,5 +233,16 @@ test.describe("public pages sorted by what each is for", () => {
     await page.goto(`${BASE}/mission`);
     await waitForSplashToClear(page);
     await expect(page.locator('[data-page-hero] [data-scene-clip="mission-call"]')).toHaveCount(1);
+
+    // And /faq.
+    await page.goto(`${BASE}/faq`);
+    await waitForSplashToClear(page);
+    await expect(page.locator('[data-page-hero] [data-scene-clip="faq-explain"]')).toHaveCount(1);
+
+    // And /hospitals, its figures whole on a phone.
+    await page.goto(`${BASE}/hospitals`);
+    await waitForSplashToClear(page);
+    await expect(page.locator('[data-page-hero] [data-scene-clip="hospital-xray"]')).toHaveCount(1);
+    await expect(page.locator("[data-page-hero] dt", { hasText: "Initial assessment" })).toBeVisible();
   });
 });
