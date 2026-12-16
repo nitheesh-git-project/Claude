@@ -17,7 +17,7 @@ import { narrowerThan, type ClipSource } from "@/lib/clipPlayback";
  * 720 file and poster only, encoded at that shape so the browser never crops
  * the subject out.
  */
-export type SceneClipKey = "real-benefits" | "hero-conditions" | "hero-how-it-works" | "hero-home-visit";
+export type SceneClipKey = "real-benefits" | "hero-conditions" | "hero-how-it-works" | "hero-home-visit" | "hero-team" | "hero-mission";
 
 export type SceneClip = {
   /** File stem under public/videos/scenes, e.g. "couple-walk-portrait". */
@@ -28,6 +28,12 @@ export type SceneClip = {
   pexelsId: number;
   /** What it shows, for screen readers (the photograph's alt text). */
   label: string;
+  /**
+   * A hero clip's horizontal focus, 0-100 (default 45): where the crop
+   * centres when a narrow screen shows only part of the 16:9 frame, so the
+   * subject a page is about stays in view on a portrait tablet.
+   */
+  heroFocusX?: number;
 };
 
 /** Public folder the encoded clips are served from. */
@@ -49,6 +55,18 @@ export const SCENE_CLIPS: Record<SceneClipKey, SceneClip> = {
     tablet: "couple-walk-landscape",
     pexelsId: 8795667,
     label: "An older couple walking arm in arm along a park path",
+  },
+  "hero-mission": {
+    file: "mission-call",
+    pexelsId: 7195983,
+    label: "A physiotherapist in a headset, seen from behind, watching a patient on her laptop during a video session",
+    // The patient on the laptop sits right of centre (the clip is mirrored).
+    heroFocusX: 72,
+  },
+  "hero-team": {
+    file: "team-pose",
+    pexelsId: 6998091,
+    label: "A clinic's team in white coats, standing together and smiling at the camera",
   },
   "hero-home-visit": {
     file: "home-yoga",

@@ -45,7 +45,8 @@ export default function SceneClip({ clip, priority = false, variant = "frame" }:
   const sources = sceneClipSources(clip);
   // A hero's clip is cropped at the sides on a portrait screen: keep the
   // centre a little left, where the pair sits. Wide screens crop nothing sideways.
-  const focus = variant === "hero" ? "object-[45%_50%]" : "";
+  const focusStyle =
+    variant === "hero" ? { objectPosition: `${clip.heroFocusX ?? 45}% 50%` } : undefined;
   const boxRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   // Shown over the still once the first frame is up; kept after a pause.
@@ -65,7 +66,8 @@ export default function SceneClip({ clip, priority = false, variant = "frame" }:
         <img
           src={sources.poster}
           alt={clip.label}
-          className={`absolute inset-0 h-full w-full object-cover ${focus}`}
+          className={`absolute inset-0 h-full w-full object-cover`}
+          style={focusStyle}
           decoding="async"
           fetchPriority={priority ? "high" : undefined}
         />
@@ -73,7 +75,8 @@ export default function SceneClip({ clip, priority = false, variant = "frame" }:
       <video
         ref={videoRef}
         data-clip-video=""
-        className={`absolute inset-0 h-full w-full cursor-pointer object-cover ${focus} transition-opacity duration-500 data-[shown]:opacity-100 ${
+        style={focusStyle}
+        className={`absolute inset-0 h-full w-full cursor-pointer object-cover transition-opacity duration-500 data-[shown]:opacity-100 ${
           shown ? "opacity-100" : "opacity-0"
         }`}
         // Mouse and touch; keyboard users have the button below.

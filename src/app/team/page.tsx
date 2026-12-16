@@ -3,6 +3,7 @@ import { createPublicClient } from "@/lib/supabase/public";
 import TeamTherapistPopup, { type TeamTherapist } from "@/components/TeamTherapistPopup";
 import SectionNav, { type SectionNavItem } from "@/components/SectionNav";
 import PageHero from "@/components/marketing/PageHero";
+import { SCENE_CLIPS } from "@/lib/sceneClips";
 import Section from "@/components/marketing/Section";
 import IconCard from "@/components/marketing/IconCard";
 import ExploreSection from "@/components/marketing/ExploreSection";
@@ -94,11 +95,20 @@ export default async function TeamPage() {
 
       <PageHero
         eyebrow="Our team"
-        title="The specialist who will actually see you"
-        subtitle="One-to-one, every session. No call centre, no rotating pool."
+        // The clip shows a whole team, so the words say how you meet it: one
+        // of them, chosen by you, every session ("no rotating pool" under a
+        // crowd read as a contradiction).
+        title={"One team. One\u00a0physio who stays with you."}
+        // Picking here is a request, not a booking (see "Choosing a
+        // specialist"), and an empty roster has nobody to pick.
+        subtitle={
+          hasTherapists
+            ? "Request one below when you book. Then it's the same physio, every session."
+            : "We match you with one when you book. Then it's the same physio, every session."
+        }
         primary={{ href: "/book", label: "Book a video session", icon: "fa-calendar-check" }}
-        photoId="hero-team"
-        alt="A physiotherapist smiling mid-consultation, her tablet and phone set up for the call"
+        secondary={hasTherapists ? { href: "#the-team", label: "Meet the physios" } : undefined}
+        clip={SCENE_CLIPS["hero-team"]}
         overlay={{
           icon: "fa-id-badge",
           title: "Licensed, every one",
