@@ -592,6 +592,13 @@ runners locally one after another takes about ninety minutes and is for a
 fixes. Count the kinds of fix, not the routes: one rule applied to nine routes
 ("check a text field is text") is one fix.
 
+**A page's heading is found by role, never by `locator("h1")`.** A
+streamed page (the dashboards) is first parked by React in a hidden
+`<div id="S:0">` and then swapped in, so for a moment the document holds two
+h1s and a bare `locator("h1")` fails strict mode on a working page; it went
+red on a staging run whose commit never touched the screen.
+`getByRole("heading", { level: 1 })` leaves the hidden copy out.
+
 **Before any local spec run** (`e2e.sh`-style, against the loopback stack):
 
 - **Start the fake gateway**: `node e2e/fake-razorpay.mjs --port 4010`, with
