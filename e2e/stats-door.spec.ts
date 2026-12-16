@@ -217,6 +217,16 @@ test("SD-012 the Google Analytics widgets say GA is not connected, never a zero"
   expect(html).toMatch(/Google Analytics isn(&#x27;|&#39;|')t connected to this page yet/);
 });
 
+test("SD-019 the Search Console widgets say Search Console is not connected, never a zero", async () => {
+  // The gate and the local stack set no GSC_SITE_URL (searchConsoleServer.ts),
+  // which is exactly staging, and the live site before the property is added.
+  test.skip(!!process.env.GSC_SITE_URL, "Search Console is configured here");
+  const cookie = passCookie(await tryDoor("123456", testAddress()));
+  const html = await (await fetch(`${BASE}/stats?s=live&range=7d`, { headers: { Cookie: cookie } })).text();
+  for (const title of ["Google search performance", "Top search queries", "Top pages in search", "Search by country &amp; device", "Pages Google has indexed"]) expect(html).toContain(title);
+  expect(html).toMatch(/Google Search Console isn(&#x27;|&#39;|')t connected to this page yet/);
+});
+
 test("SD-011 only a signed-in admin can show names, every reveal is logged, and the pass is theirs alone", async () => {
   const door = passCookie(await tryDoor("123456", testAddress()));
   const admin = await cookieHeaderFor(QA_EMAILS.admin);
