@@ -60,6 +60,18 @@ const INTENTIONALLY_PUBLIC = new Map([
       "break all four. Takes no argument and reads one row keyed on " +
       "auth.uid(), so a caller can only learn about their own account.",
   ],
+  [
+    "is_master_admin",
+    "The Logs tables' admin policies call it as the querying role. Same " +
+      "shape as is_admin: no argument, one row keyed on auth.uid(). PUBLIC " +
+      "and anon are revoked; authenticated is granted back.",
+  ],
+  [
+    "is_money_admin",
+    "The Money tables' admin policies call it as the querying role. Same " +
+      "shape as is_admin: no argument, one row keyed on auth.uid(). PUBLIC " +
+      "and anon are revoked; authenticated is granted back.",
+  ],
 ]);
 
 // A trigger function cannot be called by name -- Postgres refuses with

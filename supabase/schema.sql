@@ -22916,3 +22916,158 @@ create index if not exists session_note_revisions_note_id_idx
   on session_note_revisions (note_id);
 create index if not exists profiles_pay_later_code_id_idx
   on profiles (pay_later_code_id);
+
+-- =====================================================================
+-- Admin RLS follows the admin's scope for money and logs.
+--
+-- Every admin policy called is_admin(), which asks only "is this an active
+-- admin?" and never reads `admin_scope`. The routes guard by scope
+-- (requireAdminScope), but a scoped admin's own sign-in token goes straight
+-- to PostgREST and Realtime with the anon key, and there the policies were
+-- the only check: an Operations or Clinical admin could read every payment,
+-- refund and payout row, and write promo codes (promo_codes_admin_all was
+-- `for all`). Realtime streamed the same rows to their dashboard.
+--
+-- Two helpers with the same shape as is_admin(): no argument, one row keyed
+-- on auth.uid(), so a caller learns only about their own account. They mirror
+-- the section grid in src/lib/adminScope.ts:
+--   is_master_admin()  scope `full`             -> the Logs section (audit,
+--                                                  impersonation, risk)
+--   is_money_admin()   scope `full` or `finance` -> the Money section
+-- A missing scope reads as `full`, the column's default, as in
+-- profiles_keep_one_master_admin().
+--
+-- They stay executable by `authenticated` for the same reason as is_admin():
+-- RLS policies call them as the querying role. `public` and `anon` are
+-- revoked; scripts/check-function-grants.mjs and
+-- scripts/check-definer-exposure.mjs list both as deliberate exceptions.
+--
+-- Other admin tables (people, sessions, clinical records) still use
+-- is_admin(); every route reads them with the service-role client.
+-- ---------------------------------------------------------------------
+create or replace function is_master_admin()
+returns boolean
+language sql
+security definer
+set search_path = public
+stable
+as $$
+  select exists (
+    select 1 from profiles
+    where id = auth.uid()
+      and role = 'admin'
+      and active is not false
+      and coalesce(admin_scope, 'full') = 'full'
+  );
+$$;
+
+create or replace function is_money_admin()
+returns boolean
+language sql
+security definer
+set search_path = public
+stable
+as $$
+  select exists (
+    select 1 from profiles
+    where id = auth.uid()
+      and role = 'admin'
+      and active is not false
+      and coalesce(admin_scope, 'full') in ('full', 'finance')
+  );
+$$;
+
+revoke all on function public.is_master_admin() from public, anon;
+revoke all on function public.is_money_admin() from public, anon;
+grant execute on function public.is_master_admin() to authenticated;
+grant execute on function public.is_money_admin() to authenticated;
+
+-- Money: the tables behind the Money section and its routes.
+drop policy if exists "promo_codes_admin_all" on promo_codes;
+create policy "promo_codes_admin_all" on promo_codes
+  for all using (is_money_admin()) with check (is_money_admin());
+
+drop policy if exists "payments_select_admin" on payments;
+create policy "payments_select_admin" on payments
+  for select using (is_money_admin());
+
+drop policy if exists "razorpay_refunds_select_admin" on razorpay_refunds;
+create policy "razorpay_refunds_select_admin" on razorpay_refunds
+  for select using (is_money_admin());
+
+drop policy if exists "refund_attempts_select_admin" on refund_attempts;
+create policy "refund_attempts_select_admin" on refund_attempts
+  for select using (is_money_admin());
+
+drop policy if exists "pay_later_payments_select_admin" on pay_later_payments;
+create policy "pay_later_payments_select_admin" on pay_later_payments
+  for select using (is_money_admin());
+
+drop policy if exists "payment_webhook_events_select_admin" on payment_webhook_events;
+create policy "payment_webhook_events_select_admin" on payment_webhook_events
+  for select using (is_money_admin());
+
+drop policy if exists "checkout_payment_tries_select_admin" on checkout_payment_tries;
+create policy "checkout_payment_tries_select_admin" on checkout_payment_tries
+  for select using (is_money_admin());
+
+drop policy if exists "session_settlements_select_admin" on session_settlements;
+create policy "session_settlements_select_admin" on session_settlements
+  for select using (is_money_admin());
+
+drop policy if exists "payout_requests_select_admin" on therapist_payout_requests;
+create policy "payout_requests_select_admin" on therapist_payout_requests
+  for select using (is_money_admin());
+
+drop policy if exists "balance_sheet_entries_select_admin" on balance_sheet_entries;
+create policy "balance_sheet_entries_select_admin" on balance_sheet_entries
+  for select using (is_money_admin());
+
+drop policy if exists "business_expenses_select_admin" on business_expenses;
+create policy "business_expenses_select_admin" on business_expenses
+  for select using (is_money_admin());
+
+drop policy if exists "capital_investments_select_admin" on capital_investments;
+create policy "capital_investments_select_admin" on capital_investments
+  for select using (is_money_admin());
+
+drop policy if exists "marketing_campaigns_select_admin" on marketing_campaigns;
+create policy "marketing_campaigns_select_admin" on marketing_campaigns
+  for select using (is_money_admin());
+
+-- Logs: Master Admin only (the Logs section is `full`'s alone).
+drop policy if exists "admin_activity_log_select_admin" on admin_activity_log;
+create policy "admin_activity_log_select_admin" on admin_activity_log
+  for select using (is_master_admin());
+
+drop policy if exists "admin_activity_gaps_select_admin" on admin_activity_gaps;
+create policy "admin_activity_gaps_select_admin" on admin_activity_gaps
+  for select using (is_master_admin());
+
+drop policy if exists "admin_impersonation_sessions_select_admin" on admin_impersonation_sessions;
+create policy "admin_impersonation_sessions_select_admin" on admin_impersonation_sessions
+  for select using (is_master_admin());
+
+drop policy if exists "contact_reveal_log_select_admin" on contact_reveal_log;
+create policy "contact_reveal_log_select_admin" on contact_reveal_log
+  for select using (is_master_admin());
+
+drop policy if exists "user_activity_log_select_admin" on user_activity_log;
+create policy "user_activity_log_select_admin" on user_activity_log
+  for select using (is_master_admin());
+
+drop policy if exists "risk_signals_select_admin" on risk_signals;
+create policy "risk_signals_select_admin" on risk_signals
+  for select using (is_master_admin());
+
+drop policy if exists "risk_reviews_select_admin" on risk_reviews;
+create policy "risk_reviews_select_admin" on risk_reviews
+  for select using (is_master_admin());
+
+drop policy if exists "risk_rules_select_admin" on risk_rules;
+create policy "risk_rules_select_admin" on risk_rules
+  for select using (is_master_admin());
+
+drop policy if exists "risk_sweep_runs_select_admin" on risk_sweep_runs;
+create policy "risk_sweep_runs_select_admin" on risk_sweep_runs
+  for select using (is_master_admin());
