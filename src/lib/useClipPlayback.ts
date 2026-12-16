@@ -10,9 +10,14 @@ import { useHydrationSafeReducedMotion } from "@/lib/useHydrationSafeReducedMoti
  * (SceneClip) and the condition film behind "You picked" (ConditionFilm, one
  * clip per condition, keyed by `clipKey`).
  *
- * - The file starts downloading about a screen before the clip scrolls into
- *   view (CLIP_PRELOAD_MARGIN), so it is already moving when it arrives;
- *   it plays only while a quarter of it is on screen.
+ * - A clip in the server HTML (`ssr`) does not wait for this script at
+ *   all: its `<source>`s are in the page, so the browser starts the
+ *   download while it parses, and with `autoplay` it starts moving as soon
+ *   as the first frames arrive (CLIP_BOOT_SCRIPT holds it still for reduced
+ *   motion and fades it in). Any other clip's file starts downloading about
+ *   a screen before it scrolls into view (CLIP_PRELOAD_MARGIN), so it is
+ *   already moving when it arrives. Either way a clip plays only while a
+ *   quarter of it is on screen.
  * - A browser asking to save data gets the small file (the `pick` callback
  *   decides) and still plays.
  * - A browser that refuses to start it (iOS Low Power Mode, an autoplay
@@ -22,11 +27,15 @@ import { useHydrationSafeReducedMotion } from "@/lib/useHydrationSafeReducedMoti
  * - Reduced motion never starts a clip on its own; the visitor's own
  *   play/pause choice always wins over scrolling.
  */
+/** Stands in for a file in `srcs` when the clip's sources are in the server HTML. */
+const SSR_SOURCES = "#ssr";
+
 export function useClipPlayback({
   boxRef,
   clipKey,
   getVideo,
   pick,
+  ssr = null,
 }: {
   /** The element whose visibility decides loading and playing. */
   boxRef: RefObject<HTMLElement | null>;
@@ -35,17 +44,24 @@ export function useClipPlayback({
   getVideo: (key: string) => HTMLVideoElement | null | undefined;
   /** The file to load for a clip on this screen. */
   pick: (key: string, viewportWidth: number, saveData: boolean) => string;
+  /**
+   * The clip whose `<source>`s the component put in the server HTML, and
+   * whether it carries `autoplay` there. It never gets a `src` from here; a
+   * clip without `autoplay` buffers only its first frame (`metadata`) until
+   * it nears the screen.
+   */
+  ssr?: { key: string; autoplay: boolean } | null;
 }) {
-  const [srcs, setSrcs] = useState<Record<string, string>>({});
+  const [srcs, setSrcs] = useState<Record<string, string>>(() => (ssr?.autoplay ? { [ssr.key]: SSR_SOURCES } : {}));
   const [playingKey, setPlayingKey] = useState<string | null>(null);
   const [stopped, setStopped] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const reduced = useHydrationSafeReducedMotion();
 
   // Read by observers and listeners set up once; kept current after each render.
-  const live = useRef({ clipKey, srcs, getVideo, pick });
+  const live = useRef({ clipKey, srcs, getVideo, pick, ssrKey: ssr?.key ?? null });
   useEffect(() => {
-    live.current = { clipKey, srcs, getVideo, pick };
+    live.current = { clipKey, srcs, getVideo, pick, ssrKey: ssr?.key ?? null };
   });
   // Set once the visitor presses the button, so scrolling never overrides them.
   const choice = useRef<"play" | "pause" | null>(null);
@@ -56,7 +72,11 @@ export function useClipPlayback({
   const wantsPlay = () => choice.current === "play" || (choice.current === null && autoplay.current);
 
   function load(key: string) {
-    setSrcs((s) => (s[key] ? s : { ...s, [key]: live.current.pick(key, window.innerWidth, saveData.current) }));
+    setSrcs((s) =>
+      s[key]
+        ? s
+        : { ...s, [key]: key === live.current.ssrKey ? SSR_SOURCES : live.current.pick(key, window.innerWidth, saveData.current) }
+    );
   }
 
   function tryPlay() {
@@ -64,7 +84,12 @@ export function useClipPlayback({
     const v = key ? live.current.getVideo(key) : null;
     if (!key || !v || !live.current.srcs[key]) return;
     v.play().then(
-      () => setBlocked(false),
+      () => {
+        setBlocked(false);
+        // A clip that started on its own before this script loaded fired its
+        // play event before anyone was listening.
+        setPlayingKey(key);
+      },
       (err: unknown) => {
         if (isAutoplayRefusal(err)) setBlocked(true);
       }
@@ -76,6 +101,14 @@ export function useClipPlayback({
     if (!box) return;
     autoplay.current = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     saveData.current = Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData);
+    // A clip that autoplays from the server HTML, mounted here by a client
+    // navigation (where CLIP_BOOT_SCRIPT's play listener is the only other
+    // guard): reduced motion keeps it still.
+    const first = live.current.ssrKey ? live.current.getVideo(live.current.ssrKey) : null;
+    if (first && !autoplay.current) {
+      first.autoplay = false;
+      if (!first.paused) first.pause();
+    }
 
     // Start the download a screen early.
     const near = new IntersectionObserver(
@@ -168,10 +201,11 @@ export function useClipPlayback({
   }
 
   return {
-    /** The file to give a clip's <video>, once it should load. */
-    srcFor: (key: string) => srcs[key],
-    /** Buffer ahead once a file is chosen; nothing before. */
-    preloadFor: (key: string): "auto" | "none" => (srcs[key] ? "auto" : "none"),
+    /** The file to give a clip's <video>, once it should load (never the `ssr` clip: its sources are in the HTML). */
+    srcFor: (key: string) => (srcs[key] === SSR_SOURCES ? undefined : srcs[key]),
+    /** Buffer ahead once a file is chosen; before that, the `ssr` clip's first frame and nothing for others. */
+    preloadFor: (key: string): "auto" | "metadata" | "none" =>
+      srcs[key] ? "auto" : key === ssr?.key ? "metadata" : "none",
     playing,
     showButton: clipKey !== null && clipControlVisible({ stopped, blocked, reduced, playing }),
     toggle,
