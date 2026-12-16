@@ -7,6 +7,7 @@ import ActivityLogButton from "@/components/admin/ActivityLogButton";
 import { after } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { moneyFor } from "@/lib/redactMoney";
 import { redirect } from "next/navigation";
 import { getAdminContextResult } from "@/lib/supabase/requireAdmin";
 import AdminAccessUnavailable from "@/components/admin/AdminAccessUnavailable";
@@ -1203,10 +1204,12 @@ export default async function AdminDashboardPage({
             .select("rule_key, label, description, enabled, config")
             .order("rule_key")
         : Promise.resolve({ data: [] as RiskRuleQueryRow[] }),
-      // The evidence itself, read only for a scope that can see the queue, on
-      // its own so a database without the tables renders an empty panel rather
-      // than blanking the dashboard.
-      viewerCanSeeRisk
+      // The evidence itself, read only for a Master Admin (the only scope
+      // shown the trails, see canSeeRiskTrails below) -- a desk that is not
+      // shown them must not be sent them either, since every prop reaches the
+      // browser. On its own so a database without the tables renders an empty
+      // panel rather than blanking the dashboard.
+      viewerScope === "full"
         ? admin
             .from("communication_flags")
             .select(
@@ -1215,7 +1218,7 @@ export default async function AdminDashboardPage({
             .order("created_at", { ascending: false })
             .limit(RISK_TRAIL_WINDOW)
         : Promise.resolve({ data: [] as CommunicationFlagQueryRow[], error: null }),
-      viewerCanSeeRisk
+      viewerScope === "full"
         ? admin
             .from("contact_reveal_log")
             .select("id, therapist_id, patient_id, field, reason, created_at")
@@ -3419,15 +3422,20 @@ export default async function AdminDashboardPage({
 
   const programmeTagsByAppointment = programmesData?.tagsByAppointment ?? {};
 
+  // A desk without Money is not sent the books' side of a session: hiding a
+  // column still serialises the prop (redactMoney.ts).
+  const sessionScreenAppointments = moneyFor(appointmentsWithSessionCode, canSeeMoney);
+  const sessionScreenHomeVisits = moneyFor(homeVisitRows, canSeeMoney);
+
   const calendarTab = (
     <AdminCalendarTab
       canSeeMoney={canSeeMoney}
       canManageSessions={canManageSessions}
-      appointments={appointmentsWithSessionCode}
+      appointments={sessionScreenAppointments}
       people={allPeople}
       categories={categoriesForReassign}
       therapists={approvedTherapists ?? []}
-      homeVisits={homeVisitRows}
+      homeVisits={sessionScreenHomeVisits}
       programmePicks={programmePicks}
       programmeTags={programmeTagsByAppointment}
     />
@@ -3437,8 +3445,8 @@ export default async function AdminDashboardPage({
     <AdminAllSessionsTab
       canSeeMoney={canSeeMoney}
       canManageSessions={canManageSessions}
-      appointments={appointmentsWithSessionCode}
-      homeVisits={homeVisitRows}
+      appointments={sessionScreenAppointments}
+      homeVisits={sessionScreenHomeVisits}
       people={allPeople}
       patientOptions={patients.map((p) => ({ id: p.id, full_name: p.full_name }))}
       categories={categoriesForReassign}
@@ -3682,24 +3690,31 @@ export default async function AdminDashboardPage({
 
   // Operating quality, under Sessions rather than Money. Same component and
   // the same one-pass maths as the money views -- only the slice differs.
+  // Delivery shows counts and rates only, so a desk without Money gets no
+  // amount, cost or share at all (redactMoney.ts) -- the component computes
+  // the money figures in the same pass but never renders them here.
   const deliveryTab = (
     <AdminMetricsTab
       view="delivery"
-      appointments={appointmentsForPayouts}
+      appointments={moneyFor(appointmentsForPayouts, canSeeMoney, "all")}
       packagePurchases={(packagePurchaseSummaries ?? []).map((p) => ({
         category_id: p.category_id,
         payment_status: p.payment_status,
-        amount_paid_paise: p.amount_paid_paise,
+        amount_paid_paise: canSeeMoney ? p.amount_paid_paise : null,
         paid_at: p.paid_at,
       }))}
-      therapists={allTherapists}
+      therapists={
+        canSeeMoney
+          ? allTherapists
+          : allTherapists.map((t) => ({ ...t, revenue_share_percent: null }))
+      }
       categories={(treatmentCategories ?? []).map((c) => ({ id: c.id, title: c.title }))}
       patients={patients.map((p) => ({ id: p.id, full_name: p.full_name }))}
-      expenses={businessExpenseRows ?? []}
+      expenses={canSeeMoney ? businessExpenseRows ?? [] : []}
       gatewayFeePercent={adminSettings.paymentGatewayFeePercent}
-      therapistSharePercent={therapistSharePercent}
-      therapistHomeVisitSharePercent={therapistHomeVisitSharePercent}
-      patientHospitalSharePercent={patientHospitalSharePercent}
+      therapistSharePercent={canSeeMoney ? therapistSharePercent : {}}
+      therapistHomeVisitSharePercent={canSeeMoney ? therapistHomeVisitSharePercent : {}}
+      patientHospitalSharePercent={canSeeMoney ? patientHospitalSharePercent : {}}
       hospitalReferredPatientIds={hospitalReferredPatientIds}
       nowMs={nowTimestamp()}
     />
@@ -4839,10 +4854,15 @@ export default async function AdminDashboardPage({
     { data: revealRows, error: revealRowsError },
     lastRiskSweep,
   ] = await riskFirstWaveEarly;
+  // A Master Admin reads the whole queue; every other desk reads the rules
+  // it can act on. Filtered before anything is looked up from the rows, so a
+  // desk is never sent the names, sessions or reviews behind another desk's
+  // signals -- hiding them in the component would still serialise them.
+  const readableRuleKeys = new Set<string>(viewerRiskRules);
   const riskSignalRows: RiskSignalQueryRow[] = [
     ...((openRiskSignalRows ?? []) as RiskSignalQueryRow[]),
     ...((closedRiskSignalRows ?? []) as RiskSignalQueryRow[]),
-  ];
+  ].filter((r) => viewerScope === "full" || readableRuleKeys.has(r.rule_key));
 
   // A signal names a subject by id and kind. Resolving that to something an
   // admin recognises needs the admin client, since a therapist's or a
@@ -4970,12 +4990,7 @@ export default async function AdminDashboardPage({
     createdAt: r.created_at,
   }));
 
-  const readableRuleKeys = new Set<string>(viewerRiskRules);
   const riskSignals: RiskSignalRow[] = (riskSignalRows ?? [])
-    // A Master Admin reads the whole queue; every other desk reads the rules
-    // it can act on. Filtered here rather than in the query so the rule list
-    // and the signal list are decided by one module.
-    .filter((r) => viewerScope === "full" || readableRuleKeys.has(r.rule_key))
     .map((r) => ({
     id: r.id,
     ruleKey: r.rule_key,
@@ -5025,13 +5040,17 @@ export default async function AdminDashboardPage({
     <RiskSignalsTab
       signals={riskSignals}
       reviews={riskReviews}
-      rules={(riskRuleRows ?? []).map((r) => ({
-        ruleKey: r.rule_key,
-        label: r.label,
-        description: r.description,
-        enabled: r.enabled,
-        config: (r.config ?? {}) as Record<string, unknown>,
-      }))}
+      // The thresholds stay with the Master Admin (the Rules panel renders
+      // for them alone); a desk is sent its own rules' names and wording only.
+      rules={(riskRuleRows ?? [])
+        .filter((r) => viewerScope === "full" || readableRuleKeys.has(r.rule_key))
+        .map((r) => ({
+          ruleKey: r.rule_key,
+          label: r.label,
+          description: r.description,
+          enabled: r.enabled,
+          config: viewerScope === "full" ? ((r.config ?? {}) as Record<string, unknown>) : {},
+        }))}
       sessionFacts={riskSessionFacts}
       evidenceNames={riskEvidenceNames}
       flags={riskFlags}
