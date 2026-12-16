@@ -28,6 +28,7 @@ when they say continue. Plan and decisions: `docs/audit/SECURITY-AUDIT-RUNBOOK.m
 - Phone code verify capped per number too, `phoneCodeVerifyNumber` (item 7).
 - Password change ends the account's other sessions (item 8).
 - Impersonation marker cookie outlives the window so expiry always fires (item 4).
+- A therapist change on a video session creates a new Meet conference (item 11).
 - Not yet run for these: `npm run test:a11y` and the build (`npm run verify`);
   run both before any merge to `staging`. The other medium items are still open.
 

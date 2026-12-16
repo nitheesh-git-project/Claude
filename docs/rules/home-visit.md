@@ -87,6 +87,12 @@ A delivery mode rather than a parallel booking system: service areas, the travel
      participant to be signed in to some Google account. Only moving the
      organizer to Google Workspace changes that -- do not describe this
      feature to a patient as "no Google account needed".
+  5. **A change of therapist gets a new conference.** With OPEN, the attendee
+     list does not gate the room, so a reassigned-away therapist who kept the
+     link could still join. `updateMeetEventForAppointment` with
+     `therapistChanged` asks Calendar for a new conference on the same event
+     (`updateSessionMeetEvent`, `newConference`), stores the new `meet_link`
+     and opens it like a new session. A reschedule alone keeps the link.
   One admin switch (`site_settings.meet_open_access_enabled`, on by
   default), because an owner whose Google account cannot grant the scope
   needs a way to stop the attempt and its recorded errors.
