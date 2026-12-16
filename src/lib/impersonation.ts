@@ -33,6 +33,16 @@ export const IMPERSONATION_TTL_MS = 30 * 60 * 1000;
  *  claim about who you are. */
 export const IMPERSONATION_COOKIE = "dpp_impersonation";
 
+/**
+ * How long the browser keeps the marker cookie: far longer than the window.
+ * The window is enforced on the server (proxy.ts / server.ts sign the swap
+ * out once `expiresAt` passes), and that check only fires while the marker
+ * is still there. A marker that died with the window left the target's
+ * Supabase session running with no banner and no audit, so the cookie must
+ * outlive any session the swap could have created. 30 days.
+ */
+export const IMPERSONATION_MARKER_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
+
 /** Where the admin's own session is parked while the swap is on, so Exit
  *  puts them back rather than asking them to sign in again. */
 export const ADMIN_RESTORE_COOKIE = "dpp_admin_restore";

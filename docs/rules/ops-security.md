@@ -828,7 +828,11 @@ client is the only writer and the log is append-only from any session.
      lapse on its own max-age would drop the banner while the swap ran on
      underneath it. `updateSession` checks the window on every dashboard
      request and signs out past it -- a forgotten tab is an open window into
-     a health record, and the safe direction for one is closed.
+     a health record, and the safe direction for one is closed. That check
+     only fires while the marker is present, so the marker's cookie lifetime
+     is `IMPERSONATION_MARKER_MAX_AGE_SECONDS` (30 days), never the window:
+     a marker set to die with the window took the check with it and left the
+     swap running with no banner and no audit.
   5. **The banner is the only thing that differs from what they see**, so it
      sits above every dashboard screen (`ImpersonationGate`, a layout on each
      of the three trees -- never the root layout, which is shared with the
