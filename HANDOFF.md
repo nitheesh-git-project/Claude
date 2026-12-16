@@ -30,8 +30,17 @@ when they say continue. Plan and decisions: `docs/audit/SECURITY-AUDIT-RUNBOOK.m
 - Impersonation marker cookie outlives the window so expiry always fires (item 4).
 - A therapist change on a video session creates a new Meet conference (item 11).
 - Onboard: a same-type rewrite of an existing record needs the access grant (item 3).
-- Not yet run for these: `npm run test:a11y` and the build (`npm run verify`);
-  run both before any merge to `staging`. The other medium items are still open.
+- Admin RLS on money tables uses `is_money_admin()`, on log/risk tables
+  `is_master_admin()`; promo codes no longer writable by every scope (items 5,
+  14). Applied to staging twice, checked per scope with staging's admins.
+  People/session/clinical tables still use `is_admin()` (service-role reads).
+- Risk tab sends a desk only its own signals, no evidence trails or thresholds
+  (item 2); Sessions rows redacted via `moneyFor` for scopes without Money
+  (item 1). New spec S-010 in `e2e/admin-scoped-dashboard.spec.ts`.
+- All 15 medium items fixed. Lint + 4351 unit tests + tsc clean. Not yet run:
+  `npm run test:a11y`, the build (`npm run verify`) and the e2e specs (no test
+  Supabase here; CI runs them). Run before any merge to `staging`. The 40 low
+  findings are untouched.
 
 ## Resume
 
