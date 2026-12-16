@@ -41,6 +41,7 @@ export default function PatientOnboardingCard({
   initialAnswers,
   draftSpecialty,
   onFileAnswers,
+  canEditCurrent = true,
 }: {
   patientId: string;
   patientName: string;
@@ -55,6 +56,10 @@ export default function PatientOnboardingCard({
   /** Every answer on file, across specialties -- re-triage keeps the old
    *  set in the same blob, and returning to a specialty prefills from it. */
   onFileAnswers?: Record<string, string>;
+  /** Whether this therapist holds the approved access grant. Without it a
+   *  re-triage may change the type but not keep it (a same-type rewrite is
+   *  an edit; /onboard refuses it), so the dialog does not offer that. */
+  canEditCurrent?: boolean;
 }) {
   const isRetriage = !!currentSpecialty;
 
@@ -117,6 +122,7 @@ export default function PatientOnboardingCard({
       {step === "triage" && (
         <ConditionTriageDialog
           currentSpecialty={currentSpecialty}
+          currentLocked={!!currentSpecialty && !canEditCurrent}
           enabledSpecialties={enabledSpecialties}
           initialTriage={triageData}
           onCancel={close}

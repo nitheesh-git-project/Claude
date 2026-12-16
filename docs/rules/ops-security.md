@@ -512,7 +512,11 @@ client is the only writer and the log is append-only from any session.
      user id cannot, so the checkout limit sits *below* `auth.getUser()` and
      passes `user.id`, falling back to the IP for the anonymous quote and
      promo preview that `checkoutQuote` deliberately answers. `x-real-ip` is
-     preferred over `x-forwarded-for`, and where it falls back to the
+     preferred over `x-forwarded-for` **only where a trusted hop writes it**:
+     on Vercel, on a dev server, or with `RATE_LIMIT_TRUST_X_REAL_IP=true`
+     (`trustRealIp()` in `rateLimitServer.ts`). Elsewhere a caller sends their
+     own on every request and would get a fresh bucket each time, so it is
+     ignored. Where it falls back to the
      forwarded header it reads the list from the **right**. A proxy
      *appends* the address it saw, so the leftmost entry is whatever the
      original caller claimed and the rightmost is the only one a trusted hop
@@ -824,7 +828,11 @@ client is the only writer and the log is append-only from any session.
      lapse on its own max-age would drop the banner while the swap ran on
      underneath it. `updateSession` checks the window on every dashboard
      request and signs out past it -- a forgotten tab is an open window into
-     a health record, and the safe direction for one is closed.
+     a health record, and the safe direction for one is closed. That check
+     only fires while the marker is present, so the marker's cookie lifetime
+     is `IMPERSONATION_MARKER_MAX_AGE_SECONDS` (30 days), never the window:
+     a marker set to die with the window took the check with it and left the
+     swap running with no banner and no audit.
   5. **The banner is the only thing that differs from what they see**, so it
      sits above every dashboard screen (`ImpersonationGate`, a layout on each
      of the three trees -- never the root layout, which is shared with the
@@ -1188,6 +1196,20 @@ reset the database.
   set deliberately: `true` only against a project whose data is throwaway
   (staging), `false` on production (`STAGING.md`). Check the hosting
   dashboard's own env vars too, since a file cannot clear those.
+- **An intercepted overlay route guards itself, and so does its content.**
+  `@modal/(.)patients|therapists|conditions/[id]` render instead of the full
+  page on a soft navigation, so the full page's `getAdminContext()` check never
+  runs for them, and the proxy's role check can come from a cached cookie or a
+  session `getAdminContext` refuses. Each overlay page calls
+  `getAdminContext()` and answers `notFound()` (never the login, which would
+  name the back office), and `PatientDetailContent`, `TherapistDetailContent`
+  and `ConditionDetailContent` refuse a null viewer before any service-role
+  read. A null viewer means "not allowed", never "hide the controls".
+- **Links in outgoing email come from `emailOrigin()`** (`src/lib/emailOrigin.ts`),
+  never straight from the request's `Host` / `X-Forwarded-Host`: the sender
+  chooses that header, and the email goes from the clinic's sender to someone
+  else. Only the clinic's own domains and a local dev server are kept; anything
+  else falls back to the deployment's fixed domain.
 - **The page behind an intercepted overlay is the dashboard, not a frame
   that looks like it.** The admin's patient, therapist and condition details
   are normally an overlay -- the dashboard intercepts the route

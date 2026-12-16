@@ -1,4 +1,5 @@
 import "server-only";
+import { emailOrigin } from "@/lib/emailOrigin";
 import { after } from "next/server";
 import { headers } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -45,15 +46,13 @@ function runAfter(work: () => Promise<void>): void {
 async function siteOrigin(): Promise<string> {
   try {
     const h = await headers();
-    const host = h.get("x-forwarded-host") ?? h.get("host");
-    if (host) {
-      const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") || host.startsWith("127.") ? "http" : "https");
-      return `${proto}://${host}`;
-    }
+    // Only the clinic's own domains: a caller-chosen Host would otherwise
+    // put its own domain into links the clinic emails to other people.
+    return emailOrigin(h.get("x-forwarded-host") ?? h.get("host"), h.get("x-forwarded-proto"), process.env);
   } catch {
     // Not inside a request.
   }
-  return "https://moverestorephysio.com";
+  return emailOrigin(null, null, process.env);
 }
 
 async function context() {

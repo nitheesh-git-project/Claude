@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { hasApprovedConditionAccess } from "@/lib/conditionAccess";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseJsonBody } from "@/lib/parseJsonBody";
@@ -229,6 +230,20 @@ export async function POST(request: NextRequest) {
       )
     ) {
       return NextResponse.json({ success: true, specialty });
+    }
+  }
+
+  // Creating the record and changing its condition type are what this route
+  // is for, and both need only the assignment. Rewriting the answers of an
+  // existing record under the SAME type is an edit, and an edit needs the
+  // approved access grant that /submit and /save-draft require -- otherwise
+  // assignment alone could overwrite a patient's live intake.
+  if (existing.specialtyChosen && specialty === existing.specialty) {
+    if (!(await hasApprovedConditionAccess(admin, user.id, patientId))) {
+      return NextResponse.json(
+        { error: "You don't have an approved access grant for this patient's health profile." },
+        { status: 403 }
+      );
     }
   }
 

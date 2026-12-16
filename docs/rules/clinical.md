@@ -96,7 +96,18 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
   unrecorded - every onboarding and re-triage writes an
   already-`approved` `condition_change_requests` row, the pattern
   `ConditionDirectEditForm` already uses, so it appears in the ordinary
-  Review History with no new concept and no queue.
+  Review History with no new concept and no queue. **Only creating the
+  record and changing its type ride on the assignment alone.** A same-type
+  write to a record that already has a type is an edit, and needs the
+  approved `condition_access_grant` that `/submit` and `/save-draft`
+  require (403 otherwise; an identical resubmission is still a quiet
+  no-op): assignment alone must not overwrite a patient's live intake.
+  The re-triage dialog follows it: for a therapist without the grant the
+  current type is listed, labelled with why, and not selectable
+  (`ConditionTriageDialog` `currentLocked`), so nobody fills a whole
+  questionnaire for a 403 at the end. Specs that onboard one fixture
+  several times seed the grant (RT-003, PDP-001, GC-001); ON-012 is the
+  refusal.
 
   **And it writes exactly one, which took two goes to get right.** The claim
   is a compare-and-swap so only the caller whose write lands writes the

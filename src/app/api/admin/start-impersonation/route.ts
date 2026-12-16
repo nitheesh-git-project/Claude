@@ -9,6 +9,7 @@ import {
   ADMIN_RESTORE_COOKIE,
   IMPERSONATION_COOKIE,
   IMPERSONATION_TTL_MS,
+  IMPERSONATION_MARKER_MAX_AGE_SECONDS,
   START_REFUSAL_MESSAGE,
   dashboardPathFor,
   refuseImpersonation,
@@ -184,7 +185,8 @@ export async function POST(request: NextRequest) {
     sameSite: "lax",
     secure,
     path: "/",
-    maxAge: Math.floor(IMPERSONATION_TTL_MS / 1000),
+    // Outlives the window on purpose: see IMPERSONATION_MARKER_MAX_AGE_SECONDS.
+    maxAge: IMPERSONATION_MARKER_MAX_AGE_SECONDS,
   });
 
   await recordAdminActivity(admin, context.id, {

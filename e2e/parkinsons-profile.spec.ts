@@ -74,6 +74,15 @@ test.beforeAll(async () => {
       duration_minutes: 30,
       concern: MARKER,
     });
+    // These tests onboard one patient several times on purpose (refused,
+    // then accepted, then corrected). Rewriting a record that already has
+    // this type is an edit, which needs the approved access grant as well
+    // as the assignment (docs/rules/clinical.md); deleteFixtureAccount
+    // removes it with the patient.
+    const { error: grantError } = await db
+      .from("condition_access_grants")
+      .insert({ patient_id: patient.id, therapist_id: therapistAId, status: "approved" });
+    expect(grantError, grantError?.message).toBeNull();
   }
 });
 
