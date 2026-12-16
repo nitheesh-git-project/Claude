@@ -128,6 +128,12 @@ function daysSince(iso: string): number {
 // page and its @modal intercepted overlay - same split as
 // PatientDetailContent for the same reason (Bug 10).
 export default async function ConditionDetailContent({ id }: { id: string }) {
+  // Refuse before any service-role read. This component is also rendered by
+  // the @modal intercepted route, which has no page-level guard of its own,
+  // and the proxy's role check can come from a cached cookie or an OTP
+  // session that getAdminContext refuses. A null viewer is "not allowed",
+  // never "hide the controls".
+  if (!(await getAdminContext())) notFound();
   const admin = createAdminClient();
 
   // `specialty`, `triage_data` and `proposed_specialty` are newer columns.

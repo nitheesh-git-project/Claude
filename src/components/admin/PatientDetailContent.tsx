@@ -80,7 +80,13 @@ export default async function PatientDetailContent({ id }: { id: string }) {
   // scope can open, so hiding the section alone would leave the numbers one
   // click away. Decided here, next to the data, rather than trusted from a
   // prop.
+  // Refuse before any service-role read. This component is also rendered by
+  // the @modal intercepted route, which has no page-level guard of its own,
+  // and the proxy's role check can come from a cached cookie or an OTP
+  // session that getAdminContext refuses. A null viewer is "not allowed",
+  // never "hide the controls".
   const viewer = await getAdminContext();
+  if (!viewer) notFound();
   const canSeeMoney = viewer !== null && scopeCanOpen(viewer.scope, "money");
   // Same rule for the session controls in the list below: Reassign,
   // Cancel, Reopen and the rating actions all call routes guarded by

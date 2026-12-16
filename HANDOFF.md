@@ -16,6 +16,16 @@ when they say continue. Plan and decisions: `docs/audit/SECURITY-AUDIT-RUNBOOK.m
   `audit-state.json` (every saved reply and merge output, path -> text). Never commit
   findings here: this repository is public.
 
+## Fixed on this branch (2026-12-16, from the interim report)
+
+- Admin detail overlays (`@modal`) and their content components refuse a
+  session `getAdminContext` does not accept (report items 6, 9, 10).
+- Email links use `emailOrigin()` (allow-listed domains), not the request Host
+  (item 13).
+- graphify pinned in `.github/workflows/graphify.yml` (item 15).
+- Not yet run for these: `npm run test:a11y` and the build (`npm run verify`);
+  run both before any merge to `staging`. The other medium items are still open.
+
 ## Resume
 
 1. Read `audit-state.json` from the artifact (`read_file`) and write each entry under

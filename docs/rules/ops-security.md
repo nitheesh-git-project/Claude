@@ -1188,6 +1188,20 @@ reset the database.
   set deliberately: `true` only against a project whose data is throwaway
   (staging), `false` on production (`STAGING.md`). Check the hosting
   dashboard's own env vars too, since a file cannot clear those.
+- **An intercepted overlay route guards itself, and so does its content.**
+  `@modal/(.)patients|therapists|conditions/[id]` render instead of the full
+  page on a soft navigation, so the full page's `getAdminContext()` check never
+  runs for them, and the proxy's role check can come from a cached cookie or a
+  session `getAdminContext` refuses. Each overlay page calls
+  `getAdminContext()` and answers `notFound()` (never the login, which would
+  name the back office), and `PatientDetailContent`, `TherapistDetailContent`
+  and `ConditionDetailContent` refuse a null viewer before any service-role
+  read. A null viewer means "not allowed", never "hide the controls".
+- **Links in outgoing email come from `emailOrigin()`** (`src/lib/emailOrigin.ts`),
+  never straight from the request's `Host` / `X-Forwarded-Host`: the sender
+  chooses that header, and the email goes from the clinic's sender to someone
+  else. Only the clinic's own domains and a local dev server are kept; anything
+  else falls back to the deployment's fixed domain.
 - **The page behind an intercepted overlay is the dashboard, not a frame
   that looks like it.** The admin's patient, therapist and condition details
   are normally an overlay -- the dashboard intercepts the route
