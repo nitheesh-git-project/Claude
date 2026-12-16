@@ -62,5 +62,19 @@ export async function POST(request: NextRequest) {
   });
   if (updateError) return serverError("change-password", updateError);
 
+  // A new password should end every other signed-in session: the admin API
+  // above changes the password but leaves existing refresh tokens valid, so
+  // whoever made the change necessary (a shared or stolen device) would
+  // stay signed in. "others" keeps this browser's session. The password has
+  // already changed, so a failure here is reported, not undone.
+  const { error: revokeError } = await supabase.auth.signOut({ scope: "others" });
+  if (revokeError) {
+    console.error("change-password: could not end other sessions", revokeError.message);
+    return NextResponse.json({
+      success: true,
+      warning: "Your password is changed, but we couldn't sign out your other devices. Sign out there yourself, or try again.",
+    });
+  }
+
   return NextResponse.json({ success: true });
 }

@@ -34,6 +34,10 @@ export async function POST(request: NextRequest) {
 
   const limited = await enforceRateLimit(request, "phoneCodeVerify");
   if (limited) return limited;
+  // Per number too: the per-caller cap above is keyed on the IP, which a
+  // guesser can change. Mirrors phoneCodeSendNumber on the send route.
+  const limitedNumber = await enforceRateLimit(request, "phoneCodeVerifyNumber", { identifier: phone });
+  if (limitedNumber) return limitedNumber;
 
   const wrong = NextResponse.json(
     { error: "That code didn't work. Check it, or ask for a new one.", code: "bad_code" },

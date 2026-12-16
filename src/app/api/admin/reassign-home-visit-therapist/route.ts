@@ -115,6 +115,7 @@ export async function POST(request: NextRequest) {
       slotTime: appointment.slot_time,
       durationMinutes: appointment.duration_minutes,
       timezone: appointment.timezone,
+      therapistChanged: appointment.therapist_id !== therapistId,
     });
 
     reassigned.push(appointment.id);

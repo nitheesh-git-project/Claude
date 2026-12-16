@@ -21,6 +21,7 @@ import {
   browserCookiesFor,
   cookieHeaderFor,
   profileIdFor,
+  rlsClientFor,
   setQaAdminScope,
 } from "./helpers";
 
@@ -533,6 +534,46 @@ test.describe("Suite S: scoped admin dashboards", () => {
     } finally {
       await admin.from("profiles").update({ admin_scope: "full" }).eq("id", adminId);
       await context.close();
+    }
+  });
+
+  test("S-010: an operations admin is not sent money or evidence it is not shown", async () => {
+    // Hiding is not withholding: every prop of a server-rendered screen
+    // reaches the browser. An operations admin is not shown the Risk
+    // evidence trails or the books' side of a session, so neither may be in
+    // the page at all (page.tsx, redactMoney.ts). And their own token, which
+    // reaches PostgREST past every route guard, reads no payment and writes
+    // no promo code (is_money_admin() in schema.sql).
+    test.setTimeout(120_000);
+    const admin = adminClient();
+    const adminId = await profileIdFor(admin, QA_EMAILS.admin);
+    try {
+      await setQaAdminScope(admin, adminId, "operations");
+
+      const cookie = await cookieHeaderFor(QA_EMAILS.admin);
+      const res = await fetch(`${BASE}/admin/dashboard`, { headers: { Cookie: cookie } });
+      expect(res.status).toBe(200);
+      const html = await res.text();
+      // The serialised props carry their quotes escaped; tolerate both.
+      expect(html, "flagged messages reached an operations admin").not.toMatch(/\\?"flags\\?":\[\{/);
+      expect(html, "contact reveals reached an operations admin").not.toMatch(/\\?"reveals\\?":\[\{/);
+      expect(html, "a payout amount reached an operations admin").not.toMatch(
+        /therapist_payout_amount_paise\\?":\d/
+      );
+      expect(html, "a discount reason reached an operations admin").not.toMatch(/discount_reason\\?":\\?"/);
+
+      const own = await rlsClientFor(QA_EMAILS.admin);
+      const { data: payments, error: readError } = await own.from("payments").select("id").limit(1);
+      expect(readError).toBeNull();
+      expect(payments ?? []).toHaveLength(0);
+      const { error: writeError } = await own
+        .from("promo_codes")
+        .insert({ code: `S010${Date.now()}`, kind: "percent_off", value: 10 });
+      // Refused by the policy itself (42501), not by some other constraint
+      // that would let this pass with the hole still open.
+      expect(writeError?.code, "an operations admin wrote a promo code").toBe("42501");
+    } finally {
+      await admin.from("profiles").update({ admin_scope: "full" }).eq("id", adminId);
     }
   });
 

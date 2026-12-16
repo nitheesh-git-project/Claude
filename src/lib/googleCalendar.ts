@@ -1,4 +1,5 @@
 import { google } from "googleapis";
+import { randomUUID } from "node:crypto";
 import { BASE_DURATION_MINUTES } from "@/lib/pricing";
 import { openMeetSpaceAccess } from "@/lib/googleMeetSpace";
 import { isValidTimeZone } from "@/lib/timeZone";
@@ -273,15 +274,25 @@ type SessionEventUpdateInput = {
   // to the old house.
   location?: string | null;
   description?: string | null;
+  // Reassignment only: replace the event's Meet conference with a new one,
+  // so the removed therapist's link stops working. See updateSessionMeetEvent.
+  newConference?: boolean;
 };
 
 /**
  * Patches an existing event's time and attendees in place -- deliberately
  * omits conferenceData so the Meet link never regenerates on a reschedule
  * or reassignment (PATCH semantics: an omitted field is left unchanged).
- * Never throws; returns false on failure.
+ *
+ * Except `newConference`, which a change of therapist sets: the Meet space is
+ * usually OPEN (no knock), so taking the old therapist off the attendee list
+ * does nothing while they still hold the link. A new createRequest replaces
+ * the conference, and the new link is returned for the caller to store.
+ * Never throws.
  */
-export async function updateSessionMeetEvent(input: SessionEventUpdateInput): Promise<true | { error: string }> {
+export async function updateSessionMeetEvent(
+  input: SessionEventUpdateInput
+): Promise<true | { meetLink: string } | { error: string }> {
   const {
     appointmentId,
     eventId,
@@ -292,6 +303,7 @@ export async function updateSessionMeetEvent(input: SessionEventUpdateInput): Pr
     timezone,
     location,
     description,
+    newConference = false,
   } = input;
   const calendarId = process.env.GOOGLE_CALENDAR_ID;
   if (!calendarId) {
@@ -303,10 +315,11 @@ export async function updateSessionMeetEvent(input: SessionEventUpdateInput): Pr
     const start = new Date(slotTime);
     const end = new Date(start.getTime() + (durationMinutes ?? BASE_DURATION_MINUTES) * 60_000);
 
-    await calendar.events.patch({
+    const res = await calendar.events.patch({
       calendarId,
       eventId,
       sendUpdates: "all",
+      ...(newConference ? { conferenceDataVersion: 1 } : {}),
       requestBody: {
         start: { dateTime: start.toISOString(), timeZone: tz },
         end: { dateTime: end.toISOString(), timeZone: tz },
@@ -316,8 +329,25 @@ export async function updateSessionMeetEvent(input: SessionEventUpdateInput): Pr
         // field untouched, so online sessions are unaffected.
         ...(location !== undefined && location !== null ? { location } : {}),
         ...(description !== undefined && description !== null ? { description } : {}),
+        ...(newConference
+          ? {
+              conferenceData: {
+                // Random, unlike creation: a fixed id would hand back the
+                // existing conference instead of a new one.
+                createRequest: {
+                  requestId: `${appointmentId}-${randomUUID()}`,
+                  conferenceSolutionKey: { type: "hangoutsMeet" },
+                },
+              },
+            }
+          : {}),
       },
     });
+    if (newConference) {
+      const meetLink = res.data.hangoutLink;
+      if (!meetLink) return { error: "Calendar API did not return a new Meet link" };
+      return { meetLink };
+    }
     return true;
   } catch (err) {
     return { error: logCalendarError("update", appointmentId, err) };

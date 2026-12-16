@@ -522,11 +522,11 @@ before.
   the service-role key, so a missing check inside a body is a bug in a route
   rather than a door for a stranger -- and the moment one *is* reachable, its
   arguments are attacker-controlled and every assumption the body makes about
-  them is a hole. Three are deliberately reachable and each carries its reason
-  in the script's `ALLOWED` map: `is_admin()` and `is_active_therapist()`,
-  which the policies invoke as the querying role, and `rls_auto_enable()`,
-  which is Supabase's own event trigger rather than ours. The bar for adding a
-  fourth is the one `is_admin()` set -- **no arguments**, so a caller cannot
+  them is a hole. Five are deliberately reachable and each carries its reason
+  in the script's `ALLOWED` map: `is_admin()`, `is_active_therapist()`,
+  `is_money_admin()` and `is_master_admin()`, which the policies invoke as the
+  querying role, and `rls_auto_enable()`, which is Supabase's own event
+  trigger rather than ours. The bar for adding another is the one `is_admin()` set -- **no arguments**, so a caller cannot
   steer it, and an answer about nobody but themselves. Its negative control
   was run before it was trusted: granting `execute on check_rate_limit to
   anon` failed it by name, and revoking the grant made it pass again.
@@ -601,6 +601,19 @@ before.
   `admin_activity_log` with the same token. Two policies are compound
   ("the treating therapist OR an admin") and only the admin disjunct is the
   call. A new admin policy uses the function.
+- **Admin policies on money and log tables follow the admin's scope.**
+  `is_admin()` never reads `admin_scope`, and a scoped admin's own token goes
+  to PostgREST and Realtime with the anon key, past every `requireAdminScope`
+  route guard: an Operations admin read every payment and could write promo
+  codes (`promo_codes_admin_all` is `for all`). The Money tables' admin
+  policies call `is_money_admin()` (scope `full` or `finance`); the Logs
+  tables' (audit log, impersonation record, contact reveals, user activity,
+  the four `risk_*` tables) call `is_master_admin()` (scope `full`). Both
+  mirror `src/lib/adminScope.ts`; a missing scope reads as `full`, the
+  column's default. A new money or log table uses the matching helper, not
+  `is_admin()`. Side effect, intended: Operations and Clinical no longer get
+  Realtime pings for those tables. People, session and clinical tables still
+  use `is_admin()`: every route reads them with the service-role client.
 - **Suspending an account ends its sessions.** `profiles.active` is read by
   `src/proxy.ts` and `requireActiveProfile`, and both are this application;
   a session cookie reaches PostgREST without passing either, and Supabase

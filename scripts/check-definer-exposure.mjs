@@ -49,6 +49,16 @@ const ALLOWED = new Map([
       "shape as is_admin: no argument, one row keyed on auth.uid().",
   ],
   [
+    "is_master_admin",
+    "The Logs tables' admin policies invoke it as the querying role. Same " +
+      "shape as is_admin: no argument, one row keyed on auth.uid().",
+  ],
+  [
+    "is_money_admin",
+    "The Money tables' admin policies invoke it as the querying role. Same " +
+      "shape as is_admin: no argument, one row keyed on auth.uid().",
+  ],
+  [
     "rls_auto_enable",
     "Supabase's own platform function, not ours -- an event trigger that " +
       "enables RLS on newly created public tables. It reads " +
