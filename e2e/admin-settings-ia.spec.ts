@@ -40,7 +40,11 @@ function onScreen(page: Page, text: string | RegExp) {
 
 async function openSettings(page: Page, tab: string) {
   await page.goto(`${SETTINGS}&tab=${tab}`, { waitUntil: "domcontentloaded" });
-  await expect(page.locator("h1")).toContainText("Settings", { timeout: 60_000 });
+  // The heading by role, not `locator("h1")`: the dashboard streams, and
+  // React first parks the page in a hidden <div id="S:0"> before swapping it
+  // in, so for a moment the document holds two h1s and a bare locator fails
+  // strict mode (a red staging run on a commit that never touched Settings).
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Settings", { timeout: 60_000 });
 }
 
 /**
@@ -267,7 +271,7 @@ test.describe("CFG -- Settings information architecture", () => {
       await ctx.addCookies(await browserCookiesFor(email));
       const page = await ctx.newPage();
       await page.goto(`${SETTINGS}&tab=advanced`, { waitUntil: "domcontentloaded" });
-      await expect(page.locator("h1")).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 60_000 });
       await expect(onScreen(page, "These do not change what the clinic sells")).toHaveCount(0);
       const status = await page.evaluate(async () => {
         const r = await fetch("/api/admin/update-setting", {

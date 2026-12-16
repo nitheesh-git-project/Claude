@@ -184,7 +184,7 @@ test.describe("DEV -- the developer credit and its reachouts", () => {
     try {
       await context.addCookies(await browserCookiesFor(QA_EMAILS.admin));
       await page.goto(SCREEN, { waitUntil: "domcontentloaded" });
-      await expect(page.locator("h1")).toContainText("Settings", { timeout: 60_000 });
+      await expect(page.getByRole("heading", { level: 1 })).toContainText("Settings", { timeout: 60_000 });
 
       const card = page
         .locator("li")
@@ -378,7 +378,7 @@ test.describe("DEV -- the developer credit and its reachouts", () => {
     try {
       await context.addCookies(await browserCookiesFor(QA_EMAILS.admin));
       await page.goto(SCREEN, { waitUntil: "domcontentloaded" });
-      await expect(page.locator("h1")).toContainText("Settings", { timeout: 60_000 });
+      await expect(page.getByRole("heading", { level: 1 })).toContainText("Settings", { timeout: 60_000 });
 
       const toggle = page
         .getByRole("switch", { name: /Show the developer credit/ })
