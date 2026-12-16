@@ -51,12 +51,12 @@ export default function ScrollHint() {
       const scrollable = document.documentElement.scrollHeight > window.innerHeight + 80;
       const nearBottom =
         window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 48;
-      // While a page's own hero cue is showing (lg and up, at the top) the
-      // corner arrow would be a second arrow saying the same thing.
-      const heroCueShowing =
-        heroCueAtTop(window.scrollY) &&
-        window.matchMedia("(min-width: 1024px)").matches &&
-        document.querySelector("[data-hero-scroll-cue]") !== null;
+      // While a page's own hero cue is showing (at the top, at the widths it
+      // is drawn: lg and up, or every width on a clip hero) the corner arrow
+      // would be a second arrow saying the same thing. Hidden by CSS, the cue
+      // has no box.
+      const cue = document.querySelector("[data-hero-scroll-cue]");
+      const heroCueShowing = heroCueAtTop(window.scrollY) && cue !== null && cue.getClientRects().length > 0;
       setVisible(scrollable && !heroCueShowing);
       setAtBottom(scrollable && nearBottom);
     }

@@ -881,3 +881,39 @@ html[data-home="mix"] [data-site-nav][data-scrolled] [data-site-nav-row] {
 @media (prefers-reduced-motion: reduce) {
   .cond-film video { transition: none; }
 }
+
+/* PageHero's clip hero (VideoHero): it fills the first screen less the
+   site's own bars -- the 65px navbar, the debug bar on staging, and the
+   phone/tablet booking bar -- so its words and "See what's below" cue always
+   land on the first screen. Never shorter than 34rem (a landscape phone
+   scrolls to the words instead of squeezing them), never taller than 60rem. */
+[data-page-hero="video"] {
+  --hero-top: 4.0625rem;
+  --hero-bottom: calc(4.75rem + env(safe-area-inset-bottom));
+  min-height: clamp(34rem, calc(100svh - var(--hero-top) - var(--hero-bottom)), 60rem);
+}
+html:has([data-debug-bar]) [data-page-hero="video"] { --hero-top: calc(4.0625rem + 41px); }
+@media (min-width: 1024px) {
+  [data-page-hero="video"] { --hero-bottom: 0px; }
+}
+/* Deepest at the foot, under the words, and nearly clear at the top, where
+   a clip's faces are: under the subtitle and buttons it is dark enough for
+   white text to pass 4.5:1 over the brightest frame. From lg a second wash
+   from the left darkens the copy's column only. */
+/* A phone: the clip is a band above the words, fading into the hero's ground. */
+.hero-video-scrim {
+  background: linear-gradient(to bottom, rgba(3, 22, 26, 0) 50%, rgba(3, 22, 26, 0.55) 78%, #03161a 100%);
+}
+@media (min-width: 640px) {
+  .hero-video-scrim {
+    background:
+      linear-gradient(to top, rgba(3, 22, 26, 0.92) 0%, rgba(3, 22, 26, 0.84) 40%, rgba(3, 22, 26, 0.5) 62%, rgba(3, 22, 26, 0.14) 82%, rgba(3, 22, 26, 0.06) 100%);
+  }
+}
+@media (min-width: 1024px) {
+  .hero-video-scrim {
+    background:
+      linear-gradient(to right, rgba(3, 22, 26, 0.55) 0%, rgba(3, 22, 26, 0.3) 38%, rgba(3, 22, 26, 0) 62%),
+      linear-gradient(to top, rgba(3, 22, 26, 0.9) 0%, rgba(3, 22, 26, 0.74) 30%, rgba(3, 22, 26, 0.36) 55%, rgba(3, 22, 26, 0.08) 78%, rgba(3, 22, 26, 0.04) 100%);
+  }
+}

@@ -26,13 +26,26 @@ import { useClipPlayback } from "@/lib/useClipPlayback";
  *   refuses to autoplay it).
  * - It plays only while on screen, and never on its own for anyone who has
  *   reduced motion turned on: they keep the still and can press play.
+ * - In a hero (`priority`) the still is the page's largest element, so it is
+ *   fetched ahead of everything else and the box is never empty.
  * - A click or tap on it pauses or plays; the button appears on mouse
  *   hover, on keyboard focus, and whenever the clip is stopped, so there is
  *   always a visible way to start it again. The still carries the alt text;
  *   the video itself is hidden from screen readers.
  */
-export default function SceneClip({ clip }: { clip: Clip }) {
+export default function SceneClip({ clip, priority = false, variant = "frame" }: {
+  clip: Clip;
+  /** The page's largest element (a hero's clip): its still is fetched first. */
+  priority?: boolean;
+  /** "hero": the clip is a full-bleed page background (PageHero), so its
+   *  pause button is always on screen and sits above the hero's scrim and
+   *  words; "frame": a clip in a photo's box, button on hover. */
+  variant?: "frame" | "hero";
+}) {
   const sources = sceneClipSources(clip);
+  // A hero's clip is cropped at the sides on a portrait screen: keep the
+  // centre a little left, where the pair sits. Wide screens crop nothing sideways.
+  const focus = variant === "hero" ? "object-[45%_50%]" : "";
   const boxRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   // Shown over the still once the first frame is up; kept after a pause.
@@ -49,12 +62,18 @@ export default function SceneClip({ clip }: { clip: Clip }) {
     <div ref={boxRef} className="group absolute inset-0" data-scene-clip={clip.file}>
       <picture>
         {sources.tablet && <source media={SCENE_CLIP_TABLET_MEDIA} srcSet={sources.tablet.poster} type="image/webp" />}
-        <img src={sources.poster} alt={clip.label} className="absolute inset-0 h-full w-full object-cover" decoding="async" />
+        <img
+          src={sources.poster}
+          alt={clip.label}
+          className={`absolute inset-0 h-full w-full object-cover ${focus}`}
+          decoding="async"
+          fetchPriority={priority ? "high" : undefined}
+        />
       </picture>
       <video
         ref={videoRef}
         data-clip-video=""
-        className={`absolute inset-0 h-full w-full cursor-pointer object-cover transition-opacity duration-500 data-[shown]:opacity-100 ${
+        className={`absolute inset-0 h-full w-full cursor-pointer object-cover ${focus} transition-opacity duration-500 data-[shown]:opacity-100 ${
           shown ? "opacity-100" : "opacity-0"
         }`}
         // Mouse and touch; keyboard users have the button below.
@@ -81,8 +100,10 @@ export default function SceneClip({ clip }: { clip: Clip }) {
         type="button"
         onClick={toggle}
         aria-label={playing ? "Pause video" : "Play video"}
-        className={`absolute right-4 top-4 z-10 inline-flex h-10 w-10 items-center justify-center rounded-full bg-slate-900/60 text-white backdrop-blur-sm transition-opacity duration-200 hover:bg-slate-900/80 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white group-hover:opacity-100 ${
-          showButton ? "opacity-100" : "opacity-0"
+        className={`absolute inline-flex h-10 w-10 items-center justify-center rounded-full bg-slate-900/60 text-white backdrop-blur-sm transition-opacity duration-200 hover:bg-slate-900/80 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white group-hover:opacity-100 ${
+          variant === "hero"
+            ? "right-4 top-4 z-[3] border border-white/25 opacity-100 sm:right-6 sm:top-6"
+            : `right-4 top-4 z-10 ${showButton ? "opacity-100" : "opacity-0"}`
         }`}
         data-stopped={showButton ? "true" : "false"}
         data-testid="scene-clip-toggle"
