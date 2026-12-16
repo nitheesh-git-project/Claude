@@ -1436,8 +1436,12 @@ the phone's bottom bar are the layout's, as on every page.
   words: it is a full-width band above them, as tall as they leave, fading
   into the hero's dark ground. Filling a phone's full height cropped the
   clip so narrow that only one of the two people talking showed, and the
-  owner rejected that. Its still is fetched first (`SceneClip priority`). `/conditions` (a consultation) and `/how-it-works` (a
-  physiotherapist explaining on a video call) are the owner's Pexels picks;
+  owner rejected that. Its still is fetched first (`SceneClip priority`). `/conditions` (a consultation), `/how-it-works` (a
+  physiotherapist explaining on a video call) and `/home-visit` (a
+  physiotherapist guiding a patient's arms, both versions of the page) are
+  the owner's Pexels picks; a clip whose faces would sit behind the
+  headline is encoded mirrored (`--mirror`); anything a page adds under the
+  buttons (`extras`) is styled to read white on the clip;
   a hero's one-fact card sits at its right from lg, level with the buttons; each page's hero copy is rewritten to match its clip when
   the clip lands.
 

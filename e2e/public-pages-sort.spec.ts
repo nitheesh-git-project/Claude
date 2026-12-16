@@ -178,7 +178,7 @@ test.describe("public pages sorted by what each is for", () => {
     await expect(page.locator("#after-the-first").getByRole("link", { name: /Read the FAQ/ })).toHaveAttribute("href", "/faq");
   });
 
-  test("PPS-006: /conditions and /how-it-works open on their clips, full bleed, with the words and the cue on them", async ({
+  test("PPS-006: /conditions, /how-it-works and /home-visit open on their clips, full bleed, with the words and the cue on them", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
@@ -218,5 +218,10 @@ test.describe("public pages sorted by what each is for", () => {
     await waitForSplashToClear(page);
     await expect(page.locator('[data-page-hero] [data-scene-clip="consult-online"]')).toHaveCount(1);
     await expect(page.locator("[data-page-hero]")).toContainText("About two minutes");
+
+    // /home-visit too, its pincode box still in the hero.
+    await page.goto(`${BASE}/home-visit`);
+    await waitForSplashToClear(page);
+    await expect(page.locator('[data-page-hero] [data-scene-clip="home-yoga"]')).toHaveCount(1);
   });
 });

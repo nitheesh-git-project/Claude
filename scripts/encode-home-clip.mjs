@@ -3,7 +3,7 @@
 //
 //   node scripts/encode-home-clip.mjs --id 3209828 --file v6-exercise \
 //     [--focus 0.5,0.4] [--start 2] [--length 12] [--fade 0.6] [--src local.mp4]
-//     [--dir conditions] [--blur 4] [--zoom 1.2] [--aspect 4:5]
+//     [--dir conditions] [--blur 4] [--zoom 1.2] [--aspect 4:5] [--mirror]
 //
 // Writes to public/videos/<dir>/ (home unless --dir says otherwise):
 //   <file>-1080.mp4    1728x1080 H.264, wider screens
@@ -20,6 +20,10 @@
 // --zoom crops tighter than the largest box (1.2 = a box 1/1.2 the
 // size), which leaves room to move the subject with --focus when it sits
 // too near an edge of the source.
+//
+// --mirror flips the clip left to right (after the crop, so --focus is
+// read on the original frame): for a hero whose words would otherwise sit
+// over a face.
 //
 // --blur bakes a soft Gaussian blur (its strength in pixels of the 1080
 // file) into every output, for a clip that plays behind text: the browser
@@ -62,6 +66,7 @@ if (!(aw > 0 && ah > 0 && aw / ah >= 0.5 && aw / ah <= 2)) fail("--aspect is wid
 const ratio = aw / ah;
 const blur = Number(args.blur ?? 0);
 if (!(blur >= 0 && blur <= 20)) fail("--blur is a strength from 0 to 20");
+const mirror = "mirror" in args && args.mirror !== "false";
 
 const OUT = resolve("public/videos", dir);
 mkdirSync(OUT, { recursive: true });
@@ -112,7 +117,7 @@ const F = fade;
 run("ffmpeg", [
   "-y", "-v", "error", "-ss", String(start), "-t", String(L), "-i", src,
   "-filter_complex",
-  `[0:v]${crop},scale=${big.w}:${big.h}:flags=lanczos${blur > 0 ? `,gblur=sigma=${blur}` : ""},fps=30,format=yuv420p,setsar=1,split=2[a][b];` +
+  `[0:v]${crop}${mirror ? ",hflip" : ""},scale=${big.w}:${big.h}:flags=lanczos${blur > 0 ? `,gblur=sigma=${blur}` : ""},fps=30,format=yuv420p,setsar=1,split=2[a][b];` +
     `[a]trim=start=${F},setpts=PTS-STARTPTS[A];[b]trim=end=${F},setpts=PTS-STARTPTS[B];` +
     `[A][B]xfade=transition=fade:duration=${F}:offset=${(L - 2 * F).toFixed(3)}[v]`,
   "-map", "[v]", "-an", "-c:v", "libx264", "-preset", "slow", "-crf", "12", master,

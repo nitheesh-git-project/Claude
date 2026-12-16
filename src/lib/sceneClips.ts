@@ -17,7 +17,7 @@ import { narrowerThan, type ClipSource } from "@/lib/clipPlayback";
  * 720 file and poster only, encoded at that shape so the browser never crops
  * the subject out.
  */
-export type SceneClipKey = "real-benefits" | "hero-conditions" | "hero-how-it-works";
+export type SceneClipKey = "real-benefits" | "hero-conditions" | "hero-how-it-works" | "hero-home-visit";
 
 export type SceneClip = {
   /** File stem under public/videos/scenes, e.g. "couple-walk-portrait". */
@@ -49,6 +49,11 @@ export const SCENE_CLIPS: Record<SceneClipKey, SceneClip> = {
     tablet: "couple-walk-landscape",
     pexelsId: 8795667,
     label: "An older couple walking arm in arm along a park path",
+  },
+  "hero-home-visit": {
+    file: "home-yoga",
+    pexelsId: 5991844,
+    label: "A physiotherapist steadying an older woman's outstretched arms in a bright room",
   },
   // A hero's clip (PageHero `clip`): 16:9, full bleed behind the hero's
   // words (a band above them on a phone).

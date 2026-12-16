@@ -122,7 +122,7 @@ export default function PincodeCheck() {
           </p>
         )}
         {result.state === "error" && (
-          <p role="alert" className="text-red-700">
+          <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-red-800">
             {result.message}
           </p>
         )}
