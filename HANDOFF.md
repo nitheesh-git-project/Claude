@@ -23,6 +23,10 @@ when they say continue. Plan and decisions: `docs/audit/SECURITY-AUDIT-RUNBOOK.m
 - Email links use `emailOrigin()` (allow-listed domains), not the request Host
   (item 13).
 - graphify pinned in `.github/workflows/graphify.yml` (item 15).
+- Rate limiter trusts `x-real-ip` only on Vercel, dev servers, or with
+  `RATE_LIMIT_TRUST_X_REAL_IP=true` (item 12).
+- Phone code verify capped per number too, `phoneCodeVerifyNumber` (item 7).
+- Password change ends the account's other sessions (item 8).
 - Not yet run for these: `npm run test:a11y` and the build (`npm run verify`);
   run both before any merge to `staging`. The other medium items are still open.
 

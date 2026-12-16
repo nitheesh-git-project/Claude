@@ -21,6 +21,7 @@ export default function AccountSecuritySection({ email }: { email: string }) {
   const [saving, setSaving] = useState(false);
   const [changeError, setChangeError] = useState<string | null>(null);
   const [changed, setChanged] = useState(false);
+  const [changeWarning, setChangeWarning] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [resetError, setResetError] = useState<string | null>(null);
@@ -61,6 +62,7 @@ export default function AccountSecuritySection({ email }: { email: string }) {
       // person has set their own, as after a reset. Best effort.
       await fetch("/api/clear-temp-password", { method: "POST" }).catch(() => {});
       setChanged(true);
+      setChangeWarning(typeof data.warning === "string" ? data.warning : null);
       setCurrent("");
       setNext("");
       setConfirm("");
@@ -96,7 +98,7 @@ export default function AccountSecuritySection({ email }: { email: string }) {
         <h3 className="font-semibold text-slate-800">Change password</h3>
         {changed && (
           <p role="status" className="rounded-lg border border-teal-200 bg-teal-50 p-3 text-teal-800">
-            Your password is changed. Use the new one next time you sign in.
+            {changeWarning ?? "Your password is changed, and your other devices are signed out. Use the new one next time you sign in."}
           </p>
         )}
         {changeError && (

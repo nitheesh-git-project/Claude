@@ -285,6 +285,18 @@ export const RATE_LIMITS = {
     message: "We can't check that code just now. Please wait a few minutes and ask for a new one.",
   },
 
+  /** The same, per phone number, whoever asks: the per-caller cap alone is
+   *  only a cap per IP, and changing IP gets around it. Ten checks per number
+   *  in 15 minutes leaves room for typos and is a tiny share of a million
+   *  codes; at most five codes an hour reach that number to guess at. */
+  phoneCodeVerifyNumber: {
+    scope: "phone-code-verify-number",
+    onCheckFailure: "closed",
+    limit: 10,
+    windowSeconds: 900,
+    message: "We can't check another code for this number just now. Please wait a few minutes and ask for a new one.",
+  },
+
   /** Creating an account from a referral link. */
   registration: {
     scope: "registration",
@@ -561,10 +573,16 @@ export type RateLimitName = keyof typeof RATE_LIMITS;
  */
 export function clientIdentifier(
   headers: { get(name: string): string | null },
-  options: { trustedProxyHops?: number } = {}
+  options: { trustedProxyHops?: number; trustRealIp?: boolean } = {}
 ): string | null {
-  const real = headers.get("x-real-ip")?.trim();
-  if (real) return real;
+  // x-real-ip is only an address when a trusted hop wrote it (Vercel
+  // overwrites it). Anywhere else the caller can send their own value on
+  // every request and get a fresh bucket each time, so it counts only when
+  // the caller of this function says the platform sets it.
+  if (options.trustRealIp) {
+    const real = headers.get("x-real-ip")?.trim();
+    if (real) return real;
+  }
 
   const forwarded = headers.get("x-forwarded-for");
   if (forwarded) {

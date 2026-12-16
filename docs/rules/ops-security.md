@@ -512,7 +512,11 @@ client is the only writer and the log is append-only from any session.
      user id cannot, so the checkout limit sits *below* `auth.getUser()` and
      passes `user.id`, falling back to the IP for the anonymous quote and
      promo preview that `checkoutQuote` deliberately answers. `x-real-ip` is
-     preferred over `x-forwarded-for`, and where it falls back to the
+     preferred over `x-forwarded-for` **only where a trusted hop writes it**:
+     on Vercel, on a dev server, or with `RATE_LIMIT_TRUST_X_REAL_IP=true`
+     (`trustRealIp()` in `rateLimitServer.ts`). Elsewhere a caller sends their
+     own on every request and would get a fresh bucket each time, so it is
+     ignored. Where it falls back to the
      forwarded header it reads the list from the **right**. A proxy
      *appends* the address it saw, so the leftmost entry is whatever the
      original caller claimed and the rightmost is the only one a trusted hop
