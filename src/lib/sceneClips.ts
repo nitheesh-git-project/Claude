@@ -1,3 +1,5 @@
+import { narrowerThan, type ClipSource } from "@/lib/clipPlayback";
+
 /**
  * Video clips that stand in for a public page's photograph: a muted loop
  * in the photo's own frame, with the photo's facts still floating on it.
@@ -73,6 +75,19 @@ export function sceneClipSources(clip: SceneClip): SceneClipSources {
  * there is one; otherwise the small file on a narrow screen or when the
  * browser asks to save data, the large one elsewhere.
  */
+/**
+ * The same choice as pickSceneClipSource, as `<source>`s for the server HTML
+ * (save-data aside: the browser cannot ask for it in a media query).
+ */
+export function sceneClipSourceList(sources: SceneClipSources): ClipSource[] {
+  if (!sources.tablet) return [{ src: sources.narrow, media: narrowerThan(SCENE_CLIP_WIDE_MIN_PX) }, { src: sources.wide }];
+  return [
+    { src: sources.narrow, media: narrowerThan(SCENE_CLIP_TABLET_MIN_PX) },
+    { src: sources.tablet.video, media: SCENE_CLIP_TABLET_MEDIA },
+    { src: sources.wide },
+  ];
+}
+
 export function pickSceneClipSource(sources: SceneClipSources, viewportWidth: number, saveData: boolean): string {
   if (sources.tablet && viewportWidth >= SCENE_CLIP_TABLET_MIN_PX && viewportWidth <= SCENE_CLIP_TABLET_MAX_PX) {
     return sources.tablet.video;
