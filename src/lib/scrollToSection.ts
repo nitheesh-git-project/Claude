@@ -17,19 +17,36 @@ export function scrollToSection(id: string) {
 }
 
 /**
- * The nearest section that still starts below the current scroll position.
- * Chosen by measured position rather than by list order, so the arrow lands
- * correctly even if a page lists its sections out of document order. The 4px
- * slack absorbs sub-pixel layout rounding, which would otherwise make a tap
- * re-target the section already sitting at the top of the viewport.
+ * Of sections measured as `{ id, top }` (top relative to the viewport, less
+ * its scroll margin), the nearest one that starts more than 4px below
+ * `floor`. The 4px slack absorbs sub-pixel layout rounding, which would
+ * otherwise make a tap re-target the section already sitting at the top of
+ * the viewport.
  */
-export function nextSectionId(ids: string[]): string | null {
+export function pickNextSection(sections: { id: string; top: number }[], floor = 0): string | null {
   let best: { id: string; top: number } | null = null;
-  for (const id of ids) {
-    const el = document.getElementById(id);
-    if (!el) continue;
-    const top = sectionOffsetTop(el);
-    if (top > 4 && (best === null || top < best.top)) best = { id, top };
+  for (const s of sections) {
+    if (s.top > floor + 4 && (best === null || s.top < best.top)) best = s;
   }
   return best?.id ?? null;
+}
+
+/**
+ * The nearest section that still starts below the current scroll position.
+ * Chosen by measured position rather than by list order, so the arrow lands
+ * correctly even if a page lists its sections out of document order.
+ *
+ * `after` is the section a glide is still heading for: a tap while the page
+ * is on its way there means "the one after that", not the section the page
+ * has not reached yet (which a mid-glide position would pick again, so a
+ * quick second tap did nothing).
+ */
+export function nextSectionId(ids: string[], after: string | null = null): string | null {
+  const sections: { id: string; top: number }[] = [];
+  for (const id of ids) {
+    const el = document.getElementById(id);
+    if (el) sections.push({ id, top: sectionOffsetTop(el) });
+  }
+  const target = after ? sections.find((s) => s.id === after) : undefined;
+  return pickNextSection(sections, target ? Math.max(0, target.top) : 0);
 }
