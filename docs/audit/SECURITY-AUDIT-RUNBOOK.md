@@ -69,6 +69,33 @@ node "$SKILL_DIR/unit-review/plan-units.cjs" --repo "$PWD" --out "$OUT/plan" --e
 The cloud container is temporary: a long audit must stay in one live session, and the
 results must be published before it ends.
 
+## Status and resume (2026-12-16)
+
+The first audit is paused partway, waiting for the account's usage limit to reset.
+Audited commit `5c31d0c`. Done: unit review (188/188), second check, cross-unit
+round 1 and its check, dependency scan and reachability, an interim report. Not run:
+cross-unit round 2, lifecycle, entry-point, history lens, dependency parsers, variant
+search, chain step, final report (their prompts were written; no replies yet).
+
+The findings and all saved state live only in the owner's private artifact "MoveRestore
+security audit (interim)" (`FINAL-REPORT.md` and `audit-state.json`, path -> text),
+never in this public repository. The 15 medium findings were fixed in
+nitheesh-git-project/Claude#241; the low ones are open.
+
+To resume, on a fresh branch from `staging`:
+
+1. Read `audit-state.json` from the artifact and write each entry under
+   `~/security-audit-skill/moverestore/` (a new container has nothing).
+2. `git worktree add <dir> 5c31d0c`; `cp -rL .claude/skills/security-audit
+   ~/security-audit-skill/moverestore/skill`.
+3. Regenerate what was dropped (deterministic, no agents): `plan-units.cjs --repo
+   <worktree> --out run-1/plan --exclude .claude`, and `scan-deps.cjs --advisories
+   --fetch-sources run-1/deps/src --fetch-package @supabase/auth-js --yes`.
+4. Re-run the written prompt dirs with `delegate/run-agents.cjs --harness claude
+   --effort high --yes` (saved replies are skipped): `cross-unit-r2` (`--read
+   run-1/deps/src`), `lifecycle-map`, `history`, `entry-map`; then each merge's `next:`.
+5. Republish the artifact with the final report.
+
 ## After the audit
 
 - Owners answer "Facts for the owners" and confirm or correct the `(assumed)` entries
