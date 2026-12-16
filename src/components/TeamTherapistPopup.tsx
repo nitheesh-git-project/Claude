@@ -130,24 +130,33 @@ export default function TeamTherapistPopup({ therapists }: { therapists: TeamThe
                   </span>
                 </div>
 
-                <dl className="mt-5 grid grid-cols-2 gap-3 border-t border-slate-100 pt-5">
-                  <div>
-                    <dt className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                      Experience
-                    </dt>
-                    <dd className="font-display mt-0.5 text-sm font-bold text-slate-900">
-                      {t.years_experience != null ? `${t.years_experience}+ yrs` : "-"}
-                    </dd>
-                  </div>
-                  <div className="min-w-0">
-                    <dt className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                      Languages
-                    </dt>
-                    <dd className="mt-0.5 truncate text-sm font-medium text-slate-700">
-                      {langs.length ? langs.join(", ") : "-"}
-                    </dd>
-                  </div>
-                </dl>
+                {/* Only the facts the therapist has filled in: a blank used
+                    to print "-", which reads as "none" (no experience, no
+                    language) rather than "not said". */}
+                {(t.years_experience != null || langs.length > 0) && (
+                  <dl className="mt-5 grid grid-cols-2 gap-3 border-t border-slate-100 pt-5">
+                    {t.years_experience != null && (
+                      <div>
+                        <dt className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                          Experience
+                        </dt>
+                        <dd className="font-display mt-0.5 text-sm font-bold text-slate-900">
+                          {`${t.years_experience}+ yrs`}
+                        </dd>
+                      </div>
+                    )}
+                    {langs.length > 0 && (
+                      <div className="min-w-0">
+                        <dt className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                          Languages
+                        </dt>
+                        <dd className="mt-0.5 truncate text-sm font-medium text-slate-700">
+                          {langs.join(", ")}
+                        </dd>
+                      </div>
+                    )}
+                  </dl>
+                )}
 
                 <span className="mt-auto inline-flex items-center gap-1.5 pt-5 text-xs font-semibold text-teal-700">
                   View full profile
@@ -211,14 +220,16 @@ export default function TeamTherapistPopup({ therapists }: { therapists: TeamThe
               <div className="px-6 py-6 sm:px-8">
                 {/* Trust indicators */}
                 <dl className="grid grid-cols-2 gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-3">
-                  <div>
-                    <dt className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                      Experience
-                    </dt>
-                    <dd className="font-display mt-1 text-base font-bold text-slate-900">
-                      {open.years_experience != null ? `${open.years_experience}+ years` : "-"}
-                    </dd>
-                  </div>
+                  {open.years_experience != null && (
+                    <div>
+                      <dt className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                        Experience
+                      </dt>
+                      <dd className="font-display mt-1 text-base font-bold text-slate-900">
+                        {`${open.years_experience}+ years`}
+                      </dd>
+                    </div>
+                  )}
                   <div>
                     <dt className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
                       Verification

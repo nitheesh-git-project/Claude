@@ -522,11 +522,11 @@ before.
   the service-role key, so a missing check inside a body is a bug in a route
   rather than a door for a stranger -- and the moment one *is* reachable, its
   arguments are attacker-controlled and every assumption the body makes about
-  them is a hole. Three are deliberately reachable and each carries its reason
-  in the script's `ALLOWED` map: `is_admin()` and `is_active_therapist()`,
-  which the policies invoke as the querying role, and `rls_auto_enable()`,
-  which is Supabase's own event trigger rather than ours. The bar for adding a
-  fourth is the one `is_admin()` set -- **no arguments**, so a caller cannot
+  them is a hole. Five are deliberately reachable and each carries its reason
+  in the script's `ALLOWED` map: `is_admin()`, `is_active_therapist()`,
+  `is_money_admin()` and `is_master_admin()`, which the policies invoke as the
+  querying role, and `rls_auto_enable()`, which is Supabase's own event
+  trigger rather than ours. The bar for adding another is the one `is_admin()` set -- **no arguments**, so a caller cannot
   steer it, and an answer about nobody but themselves. Its negative control
   was run before it was trusted: granting `execute on check_rate_limit to
   anon` failed it by name, and revoking the grant made it pass again.
@@ -601,6 +601,19 @@ before.
   `admin_activity_log` with the same token. Two policies are compound
   ("the treating therapist OR an admin") and only the admin disjunct is the
   call. A new admin policy uses the function.
+- **Admin policies on money and log tables follow the admin's scope.**
+  `is_admin()` never reads `admin_scope`, and a scoped admin's own token goes
+  to PostgREST and Realtime with the anon key, past every `requireAdminScope`
+  route guard: an Operations admin read every payment and could write promo
+  codes (`promo_codes_admin_all` is `for all`). The Money tables' admin
+  policies call `is_money_admin()` (scope `full` or `finance`); the Logs
+  tables' (audit log, impersonation record, contact reveals, user activity,
+  the four `risk_*` tables) call `is_master_admin()` (scope `full`). Both
+  mirror `src/lib/adminScope.ts`; a missing scope reads as `full`, the
+  column's default. A new money or log table uses the matching helper, not
+  `is_admin()`. Side effect, intended: Operations and Clinical no longer get
+  Realtime pings for those tables. People, session and clinical tables still
+  use `is_admin()`: every route reads them with the service-role client.
 - **Suspending an account ends its sessions.** `profiles.active` is read by
   `src/proxy.ts` and `requireActiveProfile`, and both are this application;
   a session cookie reaches PostgREST without passing either, and Supabase
@@ -815,6 +828,12 @@ exists`. On a table with real volume that takes a lock that blocks writes for
 the duration. **After launch, add the index by hand with `concurrently`
 first**; this file then catches up as a no-op through its `if not exists`.
 
+The Supabase performance advisor still lists about 90 unindexed foreign keys.
+Those left are audit columns (`created_by`, `updated_by`, `reviewed_by`) and
+links nothing filters on; they are unindexed on purpose under the first rule
+above, not forgotten. An advisor count is not a to-do list: add one only when
+a call site or a policy earns it.
+
 ## RLS predicates: always `(select auth.uid())`
 
 Never write `auth.uid()` bare in a policy. Write `(select auth.uid())`.
@@ -827,7 +846,12 @@ changes. Inside an `exists (...)` subquery it is worse again: the per-row call
 sits in the inner scan too, so the clinical-access policies were paying it
 across the product of two row counts.
 
-`npm run lint` fails on a bare one (`scripts/check-rls-initplan.mjs`). The
+`npm run lint` fails on a bare one (`scripts/check-rls-initplan.mjs`),
+including `auth.jwt()` and `auth.role()`, which read the same GUC. It matches
+policy names both quoted and bare: until December 2026 it read only the quoted
+form, and three bare-named policies (`care_plan_reviews_select_author`,
+`patient_invites_select_own`, `pay_later_payments_select_own`) shipped with a
+bare call that only the Supabase performance advisor caught. The
 check only looks at the **live** definition of each policy: this file is
 re-runnable and later sections supersede earlier ones, so an earlier
 declaration is dead text, and a policy whose last mention is a `drop policy

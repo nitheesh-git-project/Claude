@@ -111,7 +111,7 @@ for (const height of [700, 420]) {
       await toggle.tap();
       await expect(toggle).toHaveAttribute("aria-expanded", "true");
       await page.waitForTimeout(700);
-      expect(await bodyOverflow(page)).toBe("hidden");
+      expect(await bodyOverflow(page), "the body is clipped, never its own scroll box (PM-004)").toBe("clip");
 
       // The dim is for the PAGE behind the menu, never the menu. It used to sit
       // inside the bar, painted over the bar's own white, so the header and the
@@ -158,7 +158,7 @@ for (const height of [700, 420]) {
       await toggle.tap();
       await expect(toggle).toHaveAttribute("aria-expanded", "false");
       await page.waitForTimeout(500);
-      expect(await bodyOverflow(page)).not.toBe("hidden");
+      expect(["hidden", "clip"], "the page is let go").not.toContain(await bodyOverflow(page));
       await swipeUp(cdp, 195, Math.min(560, height - 40), 250);
       await page.waitForTimeout(500);
       expect(await pageScroll(page), "the page scrolls again once the menu is shut").toBeGreaterThan(50);
@@ -177,20 +177,20 @@ test("PM-002: the lock lets go when the menu closes by another road: a link, the
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
     await page.keyboard.press("Escape");
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(await bodyOverflow(page), "Escape").not.toBe("hidden");
+    expect(["hidden", "clip"], "Escape").not.toContain(await bodyOverflow(page));
 
     await toggle.tap();
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
     await page.touchscreen.tap(195, 690); // the dimmed page under the menu
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(await bodyOverflow(page), "tap outside").not.toBe("hidden");
+    expect(["hidden", "clip"], "tap outside").not.toContain(await bodyOverflow(page));
 
     await toggle.tap();
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
     await page.locator("[data-menu-panel] a", { hasText: "Home" }).first().tap();
     await page.waitForURL(`${BASE}/`);
     await page.waitForTimeout(500);
-    expect(await bodyOverflow(page), "navigating from the menu").not.toBe("hidden");
+    expect(["hidden", "clip"], "navigating from the menu").not.toContain(await bodyOverflow(page));
 
     // Open, then the phone turns sideways far enough to show the desktop bar:
     // the page must not stay frozen behind a menu nobody can see.
@@ -198,7 +198,37 @@ test("PM-002: the lock lets go when the menu closes by another road: a link, the
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.waitForTimeout(500);
-    expect(await bodyOverflow(page), "resized to desktop").not.toBe("hidden");
+    expect(["hidden", "clip"], "resized to desktop").not.toContain(await bodyOverflow(page));
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("PM-004: opened halfway down a page, the menu is on the screen, not above it", async ({ browser }) => {
+  // The lock used to put `overflow: hidden` on <body> as well as <html>. With
+  // <html> hidden, that makes the body its own scroll box, scrolled to 0, and
+  // the sticky header stuck to the top of the document instead of the screen:
+  // tapped halfway down a page, the menu opened ~1400px above the viewport
+  // behind a dimmed, locked page -- "nothing shows up and the page freezes".
+  const { ctx, page } = await openPhone(browser, "/faq", 700, null);
+  try {
+    await page.evaluate(() => window.scrollTo(0, 1500));
+    await page.waitForTimeout(400);
+    expect(await page.evaluate(() => window.scrollY), "the page is scrolled down").toBeGreaterThan(400);
+    const toggle = page.locator('button[aria-label="Toggle menu"]');
+    await toggle.tap();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    const panel = page.locator("[data-menu-panel]");
+    await expect(panel).toBeVisible();
+    await expect
+      .poll(async () => (await panel.boundingBox())?.y ?? -9999, { message: "the panel sits under the bar, on screen" })
+      .toBeGreaterThan(0);
+    expect((await panel.boundingBox())!.y).toBeLessThan(200);
+    await expect(panel.getByRole("link", { name: "FAQ" }).first()).toBeInViewport();
+    expect(await bodyOverflow(page), "the body is clipped, never a scroll box").toBe("clip");
+    await page.keyboard.press("Escape");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(await page.evaluate(() => window.scrollY), "closing keeps the reader where they were").toBeGreaterThan(400);
   } finally {
     await ctx.close();
   }
@@ -222,7 +252,7 @@ for (const d of DASHBOARDS) {
         const panel = page.locator('[role="dialog"]').first();
         await expect(panel).toBeVisible();
         await page.waitForTimeout(700);
-        expect(await bodyOverflow(page)).toBe("hidden");
+        expect(await bodyOverflow(page), "the body is clipped, never its own scroll box (PM-004)").toBe("clip");
 
         const before = await pageScroll(page);
         const box = (await panel.boundingBox())!;
@@ -242,7 +272,7 @@ for (const d of DASHBOARDS) {
 
         await page.keyboard.press("Escape");
         await expect(panel).toBeHidden();
-        expect(await bodyOverflow(page), "the lock is released on close").not.toBe("hidden");
+        expect(["hidden", "clip"], "the lock is released on close").not.toContain(await bodyOverflow(page));
       } finally {
         await ctx.close();
       }

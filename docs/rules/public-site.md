@@ -192,13 +192,30 @@ Eight pages from one design system, the word budgets, why every photograph carri
   `MarketingPage` and `CareArea` carry the two separately because the grids
   used to pass the blurb as `alt`, which announced the same sentence twice to
   a screen reader and said nothing about the image itself.
-- **Every Explore band ends on booking, and its rows square up.**
+- **Every Explore band ends on its action, and its rows square up.**
   `BOOK_CONNECTOR` was on the home page's grid alone, so the six inner pages
   ended their index on another page to read -- the one band still answering
   "what now?" with "here is more to look at", on a site whose whole shape is
   that the next step is always in the same place. `exploreConnectors()` is
   the one list both use now.
-  The tiles above it are squared up by arithmetic rather than by a
+  **Only the home page draws it as photographs.** There the band *is* the
+  site's index; at the foot of an inner page the visitor has already read a
+  page, and eight 4:3 photo cards were a second page to scroll through before
+  the closing call to action. `ExploreSection` passes `variant="compact"`:
+  rows with a 64px thumbnail, the name and its one line, about a third of the
+  height, three across from lg. The action row (teal) fills what the last row
+  of pages left over (`compactPrimarySpan()` in `exploreGridSpans.ts`), so no
+  page sits alone beside a gap, and spells out "Book now" only where it is
+  wider than one column. The thumbnail is `alt=""`: the name beside it
+  already says where the link goes.
+  **`/hospitals` gets a hospital's band, not the patient's.** A referring
+  hospital is not choosing a condition or booking a video session for
+  itself, so `hospitalConnectors()` offers How it works and Our team
+  (re-worded for the patient they refer), "For referred patients"
+  (`/faq#faq-getting-started`, where "My hospital referred me" sits) and
+  ends on `PARTNER_SIGN_IN_CONNECTOR` (`/hospital/login`) instead of
+  booking. Our team drops out on an empty roster here too.
+  The photo grid's tiles are squared up by arithmetic rather than by a
   hand-placed exception (`src/lib/exploreGridSpans.ts`), because the count
   moves: the page being read is always missing and Home Visit drops out when
   the switch is off, so which row ends short is not something a fixed rule
@@ -672,8 +689,9 @@ Eight pages from one design system, the word budgets, why every photograph carri
   profile has drawn at that width, so the page below does not move. On
   `/how-it-works` it sits above the five-step strip (profile, goal and
   milestones, scores after each session, reviews, the PDF record). **The home
-  page does not carry the tour**: it tells one recovery story at a time
-  (`RecoveryGist`, `recovery/RecoveryStory`). The sample's drawn figure
+  page does not carry the tour**: the classic home tells one recovery story
+  at a time (`RecoveryGist`, `recovery/RecoveryStory`), and the new home
+  shows the sample dashboards (`ProgressDashboardDeck`, below). The sample's drawn figure
   (`BodyFocus`) glows rose where it hurts and cools to teal, the headline
   figure counts from the first visit to the latest review, the bar refills,
   four review dots light in turn, and the tools that profile uses
@@ -704,8 +722,22 @@ Eight pages from one design system, the word budgets, why every photograph carri
 - **The home page's mission band steps from the concrete to the why: Why
   choose us, then The real benefits, then mission and vision.** Six reasons
   as icon cards and six numbered outcomes, one line each on the home page
-  (`WhyChooseUsGrid compact` / `RealBenefitsList compact`), and in full on
-  `/mission` in the same order, each card adding how the platform does it.
+  (`WhyChooseUsGrid compact` / `RealBenefitsList compact`). `/mission` is
+  sorted differently on purpose (the owner's call, after the public-pages
+  audit): it leads with the mission itself -- the two sentences, the
+  promises, the limits -- and only then "Why patients pick us", in full
+  with how the platform does each, **without** the "physios" tile
+  (`omit`; that point opens `/team`, where a visitor is judging who will
+  treat them) and **without** "What changes for you", which is the home
+  page's. `whyChooseUsWide()` keeps the bento's rows full for six or five
+  tiles. Headings never count the tiles.
+- **Each page says a thing once.** `/team` opens on "Qualified, every one"
+  (the physios point from `WHY_CHOOSE_US`, which `/mission` omits), and a
+  therapist card shows experience and languages only when the profile has
+  them -- never a "-" standing in for a missing fact. `/how-it-works` does
+  not repeat the FAQ: its "Common questions" band and its "One therapist,
+  all the way" card (the same promise the steps above make) are gone, and
+  "After session one" ends on a link to `/faq` instead.
   The copy is `src/lib/whyChooseUs.ts`, and every line is something the
   product keeps (a profile per specialty, the Pain Map, the language picked
   at booking, the price before paying) -- distinct from "What we promise",
@@ -915,6 +947,21 @@ Eight pages from one design system, the word budgets, why every photograph carri
   country picker shows only when local prices and the picker are both on;
   the debug bar's Country dropdown forces any country while the bar exists.
 
+- **/faq is grouped by topic, and an untagged question still lands
+  somewhere sensible.** Forty-odd questions in one list read as a wall. Each
+  sits under one of seven headings (`FAQ_TOPICS` in `src/lib/faqTopics.ts`:
+  Getting started, Booking, Video sessions, Home visits, Payments &
+  refunds, Programmes, Your data), in that order, with a "Jump to" row of the
+  headings that have questions and their counts. The admin picks a topic in
+  Settings -> Your website -> FAQ (`faqs.topic`, CHECKed against the same
+  keys); "Automatic" (null) places the question by the words in its question
+  (`guessFaqTopic`, unit-tested against every published question), so the page
+  was grouped on the first deploy without anyone tagging forty rows, and the
+  shipped fallback answers and the live coverage answer need no tag. A search
+  keeps the headings it matched under. The topic is a migration-dependent
+  column: `/faq`, the admin list and both FAQ routes read and write it in
+  their own call, so a database without it still shows and saves every
+  question (the route says "Saved, but the topic was not").
 - **The FAQ never carries coverage or a price as typed text.** FAQ rows are
   admin-written and nothing re-reads them when Catalog moves: staging's
   answered "do you visit me?" with `600020` and ₹499 + ₹100 travel long after
@@ -930,10 +977,23 @@ Eight pages from one design system, the word budgets, why every photograph carri
   "6-digit pincode", not a real one: an example pincode reads as a served
   one.
 
-- **On /conditions the programmes come first, the areas of practice
-  second.** What a visitor can book today ("Structured programmes") leads;
-  "Areas of practice" sits below it and answers "what if mine is not one of
-  those". The section rail follows the same order.
+- **/conditions and /home-visit filter their cards by what hurts.** The
+  list is what a visitor can book today, and at nineteen cards nobody reads
+  it top to bottom. `ConditionFilterChips` sits above the grid: All, then
+  Back, neck & joint pain, After surgery, Stroke & Parkinson's, Children,
+  and "Something else" for the rest, each with its count, in that order
+  (`src/lib/conditionFilter.ts`, built on the same title patterns as
+  `patientConditionLabels.ts`). A group with no cards is not offered, and
+  with fewer than two groups there are no chips at all -- a filter with one
+  choice is a decoration. They are toggle buttons (`aria-pressed`) in a
+  labelled group, with an `aria-live` "N shown" line, and a filtered-out card
+  is not rendered rather than hidden. Both grids use `compact` cards, and the
+  grid is `grid-cols-1` below md: an implicit column grows to the card's
+  min-content and pushed the phone page 27px wide.
+- **/home-visit says where it goes before what it costs.** "Where we visit"
+  (the live areas) comes straight after how a visit works and before the
+  condition list, because the first question at a front door is "do you
+  come to me?". One city is one centred card, not half of an empty pair.
 - **The sign-in pages keep the nav's whole signed-out cluster** - Sign In,
   Get Started, Book - so tapping Sign In does not appear to break the nav.
   `isAuthCtaSignedOutRoute` pins it there whatever the session says, which
@@ -1182,3 +1242,170 @@ Eight pages from one design system, the word budgets, why every photograph carri
 - A patient's session card says why Reschedule is missing instead of showing nothing; the
   button is called **Reschedule**. The booking wizard's steps are browser history entries,
   so Back shows step 1 with the answers kept.
+
+## The new home page (My Mix)
+
+`/` renders `ClassicHome` (the current page, moved unchanged from
+`src/app/page.tsx`) or `MixHome` (`src/components/home/mix/`) from
+`site_settings.home_variant`; the switch and its preview are Settings'
+(see `admin.md`, "Home page"). Order, as the owner assembled it on the
+design canvas: the "What do you need help with?" picker, a numbers band,
+How it works in three steps, the dark progress card, What changes for you,
+In their own words, Before you book, the closing band, Explore. Footer and
+the phone's bottom bar are the layout's, as on every page.
+
+- **Everything on it is live, and a section with nothing real is not
+  drawn.** The picker's tiles are the catalogue (`pickHeroConditions`:
+  featured first, then rows with a cover photo, then the rest, eight at
+  most), each with its own price (`<Price>`) and length
+  (`durationRangeLabel`); the numbers band shows only real figures
+  (`homeFigures`: the rating once there are `MIN_PUBLIC_RATINGS`, the
+  physiotherapists on /team, the conditions offered, the catalogue's
+  session length) and is not drawn without one; stories are
+  `consentedPublicTestimonials`, two at most; Before you book is the first
+  four of `readPublicFaqs()` -- the same reader /faq uses, so the two never
+  disagree; the progress card's dashboards are the health-profile samples
+  (see "The dark progress card" below). No typed session length anywhere (`sessionLengthCopy.test.ts`
+  lists the files).
+- **The tiles list down on a phone and scroll sideways on a laptop.** Two
+  across on a phone (every tile in view, no swipe: the owner's call), four
+  on a tablet, and from `lg` one row that scrolls: arrow buttons that fade
+  out at their own end, a trackpad swipe, a mouse drag (snapping is off while
+  dragging, and a drag never picks the tile it started on), edge fades and a
+  thumb showing how much of the row is in view. The tiles are a radio group
+  with arrow keys; focus scrolls the row.
+- **Tapping a condition glides the page to "You picked".** A pointer tap or
+  click on a tile (`event.detail > 0`) scrolls the panel's top to just under
+  the sticky header: 12px below it under 1024px, 16px from there.
+  `panelScroll.ts` does the maths: the debug bar is included, and so is the
+  new home's bar easing from 64px to 56px, which lifts the page under it.
+  After the glide, one settling pass puts the panel on the exact spot (browsers
+  differ on absorbing that lift), but only if the visitor did not scroll during
+  it. The page stays put when the whole panel is already on screen, and for
+  arrow keys and keyboard Enter/Space, so keyboard browsing never jumps away
+  from the focused tile. Reduced motion jumps instead of gliding. A chip in
+  the booking card never scrolls: it is already in the panel.
+- **The quick-start card never books or prices anything itself.** It is the
+  canvas's booking card (`QuickStartCard`): 1 how to be seen (video "From
+  anywhere", or a home visit naming the served cities, offered only while
+  `homeVisitBookable`), 2 the condition as chips kept in step with the tiles,
+  3 the next step. A video session's time is picked in the real wizard, so
+  the card says that and shows **no example times**. A home visit asks for
+  the pincode and runs the real `check-area` route: served opens
+  `/book-home-visit?category=&pincode=` (the wizard's box arrives filled and
+  checks again itself), not served offers the video session, and a check
+  that could not run (503, 429, offline) is "couldn't check", never a no, and
+  lets the visitor carry on. The price row is the catalogue's price for
+  video and "Shown before you pay" for a visit (the area sets it). WhatsApp
+  appears only with a real number (`readPublicContact`).
+- **Motion is the "balanced" set and is always an enhancement.** Reveal and
+  Stagger on scroll, hover lifts on tiles and cards, a count-up on the
+  numbers (the server HTML prints the real figure; only a band still below
+  the fold after mount counts), springy button presses, the picked
+  condition cross-fading (`AnimatePresence initial={false}`), and the site
+  header easing from 64px to 56px on scroll -- on this page only, through
+  `html[data-home="mix"]` (HomeMixMarker) and the Navbar's
+  `data-site-nav` / `data-scrolled` hooks. Reduced motion turns each off.
+- **The dark progress card is a deck of sample dashboards, one per kind of
+  care offered** (the owner's design, replacing "Example of what you get").
+  `ProgressDashboardDeck` shows one at a time: the headline ring with the
+  change since the first visit, the headline at each review as bars, two or
+  three measures with their bars, the goal in the patient's (or the
+  family's) words with its milestones, the physiotherapist's short summary
+  and exercise plan, and the unlock (your own dashboard opens with your
+  first booking). Every figure comes from `progressDashboard.ts`, which
+  reads the sample records through the product's own view functions -- the
+  Strength and balance headline is `latestSteadiTests` at each review -- so
+  nothing is typed twice; `progressDashboard.test.ts` holds each headline to
+  the showcase's from/to. Only the summaries, plans and hints are written
+  there, with no figures in the summaries. The sample note sits small at the
+  card's bottom right, under an asterisk after the patient's name (the
+  owner's call: a footnote, not a badge). It **never moves on its own**: the
+  tabs (arrow keys, Home/End), the arrows, the dots, the card peeking
+  behind, a swipe of 50px and the review buttons move it, and "Play the
+  reviews" is the one timer, stepping the four reviews once and stopping at
+  any other touch. Reduced motion turns the movement off (`MotionConfig`).
+  Which kinds appear follows `enabledShowcaseProfiles`, as the showcase.
+- **Each "How it works" step has its clip: V7 booking on a phone, V5 an
+  assessment over video, V6 a doctor writing up the plan at home** (the
+  owner's Pexels picks, listed in `src/lib/homeClips.ts`). A step whose
+  clip is taken out shows a plain teal block naming it in the admin preview
+  only; the live page then lays the three steps out as cards, and the page
+  cannot go live without all three (`MIX_HOME_VIDEOS_READY`). Because the
+  owner can now switch `/` to it, no spec relies on the classic home's
+  catalogue cards on `/`: `catalog-detail` CD-002 and CD-008 open them on
+  `/conditions`, and HOME-003 checks "Make it live" is offered without
+  pressing it.
+- **A clip is made with `scripts/encode-home-clip.mjs`, never dropped in
+  raw.** It cuts the source to the slot's 16:10 box at a focus point, so
+  the browser never crops it again and every screen shows the frame that
+  was checked; cross-fades the end into the start so the loop has no jump;
+  drops the audio; and writes a 1080 file (wider screens), a 720 file
+  (under 768px, or a browser asking to save data) and a poster (the first
+  frame). `StepClip` puts the poster and the file's `<source>`s in the
+  server HTML (buffering only its start, `metadata`), buffers the rest
+  from about a screen before the step scrolls into view (so it is moving
+  when it arrives), plays only while on screen, never autoplays under
+  reduced motion, and keeps its pause control out of the
+  frame until wanted (owner's call): a click or tap on the clip pauses or
+  plays it, and the button shows on hover, on keyboard focus and whenever
+  the clip is stopped -- moving content over five seconds needs a way to
+  stop it, so the button is hidden, never removed. The clip is decoration, hidden from
+  screen readers: the step's text carries the meaning. `homeClips.test.ts`
+  fails on a listed clip whose files are missing or too heavy. Check a new
+  clip at phone, tablet and desktop widths before listing it.
+- **The picked condition's film plays behind "You picked", never behind
+  the booking card.** `ConditionFilm` (listed in `src/lib/conditionClips.ts`,
+  keyed by the catalogue row's link name) plays the owner's Pexels pick for
+  that condition, its blur baked in by `encode-home-clip.mjs --dir
+  conditions --blur 4`, under a wash of the panel's own surface colour
+  (`.cond-scrim` in `globals.css`, so dark mode gets a dark wash). The panel
+  is a size container: under 1100px wide the film is a band across its top
+  that fades out; from 1100px it fills the panel, the words narrow to 35rem
+  and the wash is solid behind them (its stops are anchored to where the
+  words end, not to percentages) and clears to a window of film before the
+  card, which keeps its own opaque white. The text colours are fixed for
+  every condition (teal-900 eyebrow, slate-900 title, slate-700/800 body,
+  ticks in teal-100 circles, chips white/70 with a teal-200 ring), so no
+  clip can change how the panel reads. The condition picked when the page
+  loads autoplays from the server HTML; another condition's file is only
+  fetched once it is picked; switching cross-fades the old
+  film into the new; reduced motion keeps the poster, with the same hidden
+  pause/play button as the step clips. A condition with no
+  clip keeps the plain white panel. The film is hidden from screen readers.
+- **Every clip plays through `useClipPlayback`, and a clip that cannot
+  autoplay says so.** The step clips, the scene clips and the condition film
+  share one hook. A clip that must move the moment it is seen (the scene
+  clips, the film's first condition) has its `<source>`s and `autoplay` in
+  the server HTML (`ssr`), so the browser fetches and starts it while it
+  parses the page instead of after React loads -- on a mid phone that was
+  the difference between about two and four seconds. Each `<source>` list
+  (`sceneClipSourceList` and its siblings) must pick the same file as the
+  matching `pick…` function, phone file first (`clipPlayback.test.ts`).
+  `CLIP_BOOT_SCRIPT` in `<head>` takes `autoplay` off under reduced motion
+  as each clip starts loading and fades a clip in once it moves (a
+  `playing` event can fire before React listens). The three step clips do
+  not autoplay from the HTML: that would fetch all three on a phone at
+  once. Any other clip's download starts about a screen early
+  (`CLIP_PRELOAD_MARGIN`); every clip plays while a quarter is on screen, and gives
+  save-data the small file rather than a still. When the browser refuses to
+  start a clip (iOS Low Power Mode, an autoplay policy: a `NotAllowedError`,
+  never an `AbortError`), the play button stays visible and the visitor's
+  next tap or key anywhere starts it; a refused clip must never look like a
+  broken still. Returning to the tab restarts a clip the browser paused
+  while it was hidden. `/videos/*` is cached a day in the browser and at
+  Vercel's edge until the next deploy (`next.config.ts`), so a returning
+  visitor does not wait on a fresh download.
+- **A photograph can become a scene clip, keeping its frame and its facts.**
+  `SceneClip` (listed in `src/lib/sceneClips.ts`) fills the photo's own box,
+  so what floats on it stays put; "The real benefits" is the owner's couple
+  walking in a park. A slot that changes shape with the screen gets a cut
+  per shape (`encode-home-clip.mjs --aspect 4:5` and `--aspect 4:3`): the
+  server HTML's `<picture>` picks the right still by media query, and the
+  video's `<source>`s pick the matching file the same way, so the subject
+  is never cropped out. The still carries the photo's alt text; the video
+  is hidden from screen readers, starts from the server HTML (fading in
+  over the still), plays only in view, never autoplays under reduced motion, and
+  has the hidden pause button. The clip shows on the classic home too, so
+  it reaches the live site with the next release.
+

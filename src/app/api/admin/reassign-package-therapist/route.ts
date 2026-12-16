@@ -104,9 +104,9 @@ export async function POST(request: NextRequest) {
       new_therapist_id: therapistId,
     });
 
-    // Keeps the same Meet link, just repoints the attendee and re-sends
-    // the calendar update -- same call update-appointment makes for a
-    // single reassignment.
+    // Repoints the attendee and re-sends the calendar update; a session
+    // with a Meet link also gets a new conference, so the old therapist's
+    // link stops working -- same call update-appointment makes.
     await updateMeetEventForAppointment(admin, {
       appointmentId: appointment.id,
       googleEventId: appointment.google_event_id,
@@ -115,6 +115,7 @@ export async function POST(request: NextRequest) {
       slotTime: appointment.slot_time,
       durationMinutes: appointment.duration_minutes,
       timezone: appointment.timezone,
+      therapistChanged: appointment.therapist_id !== therapistId,
     });
 
     reassigned.push(appointment.id);

@@ -41,7 +41,9 @@ jobs:
           python-version: "3.12"
 
       - name: Install graphify
-        run: pip install "graphifyy[gemini]"
+        # Pinned: this job holds a contents:write token and the Gemini key, so
+        # a new release must not run here unreviewed. Bump on purpose.
+        run: pip install "graphifyy[gemini]==0.9.130"
 
       - name: Rebuild the graph
         env:

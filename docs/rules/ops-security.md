@@ -447,7 +447,22 @@ client is the only writer and the log is append-only from any session.
     (`googleAnalyticsServer.ts`; `GA4_*`, server-only) and are aggregates
     only -- cities, countries, channels, counts; no user or client id is
     requested. Unset, the two widgets say GA is not connected; a failed
-    read says so, never a zero. Visitor figures elsewhere come from the
+    read says so, never a zero. Google search performance (clicks,
+    impressions, click rate, position, top queries, pages, countries,
+    devices) comes from Google Search Console the same way, read-only and
+    aggregate (`searchConsoleServer.ts`; `GSC_*`, server-only, signing in
+    with the `GA4_SERVICE_ACCOUNT_*` pair, or with the GA OAuth client and
+    Search Console's own `GSC_OAUTH_REFRESH_TOKEN`, when no `GSC_*` one is
+    set; Analytics' refresh token is never reused). Its
+    four Live widgets follow 7D / 30D / 90D / All only (Search Console runs
+    two to three days behind and has no "today"); Today and picked dates say
+    so. A page under `/admin` or `/stats` is never listed. A fifth widget,
+    "Pages Google has indexed", asks Google's URL Inspection API about each
+    sitemap page (one call a page, 2,000 a day allowed) once a day per
+    server, after the page is sent (`after`), so the page never waits on
+    it: until the first answer lands it says it is checking, a page whose
+    check failed is "couldn't check" and is left out of the count, never
+    counted as not indexed, and not one page checked is a failed read. Visitor figures elsewhere come from the
     cookie-banner answers and the activity log. The page names no back-office screen or path and links
     into none for a door holder: whoever holds the identity may not be an
     admin. Only a signed-in admin gets links from a figure to the admin list
@@ -512,7 +527,11 @@ client is the only writer and the log is append-only from any session.
      user id cannot, so the checkout limit sits *below* `auth.getUser()` and
      passes `user.id`, falling back to the IP for the anonymous quote and
      promo preview that `checkoutQuote` deliberately answers. `x-real-ip` is
-     preferred over `x-forwarded-for`, and where it falls back to the
+     preferred over `x-forwarded-for` **only where a trusted hop writes it**:
+     on Vercel, on a dev server, or with `RATE_LIMIT_TRUST_X_REAL_IP=true`
+     (`trustRealIp()` in `rateLimitServer.ts`). Elsewhere a caller sends their
+     own on every request and would get a fresh bucket each time, so it is
+     ignored. Where it falls back to the
      forwarded header it reads the list from the **right**. A proxy
      *appends* the address it saw, so the leftmost entry is whatever the
      original caller claimed and the rightmost is the only one a trusted hop
@@ -824,7 +843,11 @@ client is the only writer and the log is append-only from any session.
      lapse on its own max-age would drop the banner while the swap ran on
      underneath it. `updateSession` checks the window on every dashboard
      request and signs out past it -- a forgotten tab is an open window into
-     a health record, and the safe direction for one is closed.
+     a health record, and the safe direction for one is closed. That check
+     only fires while the marker is present, so the marker's cookie lifetime
+     is `IMPERSONATION_MARKER_MAX_AGE_SECONDS` (30 days), never the window:
+     a marker set to die with the window took the check with it and left the
+     swap running with no banner and no audit.
   5. **The banner is the only thing that differs from what they see**, so it
      sits above every dashboard screen (`ImpersonationGate`, a layout on each
      of the three trees -- never the root layout, which is shared with the
@@ -887,6 +910,21 @@ client is the only writer and the log is append-only from any session.
   `onRequestError` in `src/instrumentation.ts`. Source maps upload only when
   `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT` are all set at build
   time. Tests: `sentryScrub.test.ts`, `sentryOptions.test.ts`.
+- **A failure nobody is watching still reaches the owner.** Two failures
+  never throw out of their route, so Sentry's automatic capture misses them:
+  a Razorpay webhook the app could not apply (it answers 500 and Razorpay
+  retries, then gives up quietly) and a maintenance sweep step that failed
+  (pg_cron records the HTTP call as sent, whatever the route answered). Both
+  report through `src/lib/opsAlert.ts`: `reportOpsFailure(area, step)` sends
+  a fixed area and step name and nothing else, never an id, amount, email or
+  database error text, grouped by fingerprint so a webhook failing on every
+  retry is one issue with a count. Every sweep also checks in with Sentry
+  Crons (`maintenance-sweep`, every 30 minutes, 15 minutes' grace), so a
+  timer that stopped is an email, not a silence. `/api/health` is what an
+  uptime monitor pings: 200 `{status: "ok"}` when the app can read its
+  database, 503 `{status: "degraded"}` when it cannot, uncached and with
+  nothing else in it. The alert rules and the uptime monitor themselves live
+  in Sentry, set by a person. Tests: `opsAlert.test.ts`, SEC-006.
 
 - **Signing in returns to the dashboard page that was asked for, and only
   into the door's own dashboard.** A signed-out request for a page under
@@ -1173,6 +1211,20 @@ reset the database.
   set deliberately: `true` only against a project whose data is throwaway
   (staging), `false` on production (`STAGING.md`). Check the hosting
   dashboard's own env vars too, since a file cannot clear those.
+- **An intercepted overlay route guards itself, and so does its content.**
+  `@modal/(.)patients|therapists|conditions/[id]` render instead of the full
+  page on a soft navigation, so the full page's `getAdminContext()` check never
+  runs for them, and the proxy's role check can come from a cached cookie or a
+  session `getAdminContext` refuses. Each overlay page calls
+  `getAdminContext()` and answers `notFound()` (never the login, which would
+  name the back office), and `PatientDetailContent`, `TherapistDetailContent`
+  and `ConditionDetailContent` refuse a null viewer before any service-role
+  read. A null viewer means "not allowed", never "hide the controls".
+- **Links in outgoing email come from `emailOrigin()`** (`src/lib/emailOrigin.ts`),
+  never straight from the request's `Host` / `X-Forwarded-Host`: the sender
+  chooses that header, and the email goes from the clinic's sender to someone
+  else. Only the clinic's own domains and a local dev server are kept; anything
+  else falls back to the deployment's fixed domain.
 - **The page behind an intercepted overlay is the dashboard, not a frame
   that looks like it.** The admin's patient, therapist and condition details
   are normally an overlay -- the dashboard intercepts the route

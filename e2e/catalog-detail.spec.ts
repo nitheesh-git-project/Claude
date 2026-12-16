@@ -139,11 +139,13 @@ test.describe("Catalog detail dialogs", () => {
     }).toPass({ timeout: 30_000 });
     await expect(dialog.getByRole("heading", { name: expectedTitle })).toBeVisible();
     await expect(page.getByRole("button", { name: /^Close/ })).toBeFocused();
-    expect(await page.evaluate(() => document.body.style.overflow)).toBe("hidden");
+    // The shared lock clips the body (never `hidden`: that made it a scroll
+    // box and threw the sticky header off screen -- see pageScrollLock.ts).
+    expect(await page.evaluate(() => document.body.style.overflow)).toBe("clip");
 
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
-    expect(await page.evaluate(() => document.body.style.overflow)).not.toBe("hidden");
+    expect(["hidden", "clip"]).not.toContain(await page.evaluate(() => document.body.style.overflow));
     expect(
       await page.evaluate(
         () => document.activeElement?.getAttribute("aria-haspopup") === "dialog"
@@ -166,10 +168,12 @@ test.describe("Catalog detail dialogs", () => {
     }
   });
 
-  test("CD-002: a programme card opens its dialog on both pages that show it", async ({
+  test("CD-002: a programme card opens its dialog on /conditions", async ({
     page,
   }) => {
-    for (const path of ["/", "/conditions"]) {
+    // Not on /: the home page can now be switched to the new one, whose
+    // condition picker is not a catalogue card.
+    for (const path of ["/conditions"]) {
       await page.goto(`${BASE}${path}`);
       // Tapped before hydration (the splash) the card opens nothing.
       await waitForSplashToClear(page);
@@ -328,7 +332,7 @@ test.describe("Catalog detail dialogs", () => {
   });
 
   test("CD-008: a backdrop click closes the dialog", async ({ page }) => {
-    await page.goto(`${BASE}/`);
+    await page.goto(`${BASE}/conditions`);
     // Tapped before hydration (the splash) the card opens nothing.
     await waitForSplashToClear(page);
     await page.getByText(CATEGORY_TITLE, { exact: false }).first().click();

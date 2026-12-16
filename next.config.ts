@@ -109,7 +109,19 @@ const nextConfig: NextConfig = {
     })),
   },
   async headers() {
-    return [{ source: "/:path*", headers: SECURITY_HEADERS }];
+    return [
+      { source: "/:path*", headers: SECURITY_HEADERS },
+      // The site's clips (public/videos) were served "max-age=0,
+      // must-revalidate", so every visit checked again before a 1-3 MB file
+      // could start and a returning visitor saw the still frame for a beat.
+      // A day in the browser, a year at Vercel's edge (cleared on every
+      // deploy, so a re-cut clip still reaches everyone by the next day), and
+      // a week of serving the old copy while a new one is fetched.
+      {
+        source: "/videos/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=86400, s-maxage=31536000, stale-while-revalidate=604800" }],
+      },
+    ];
   },
 };
 

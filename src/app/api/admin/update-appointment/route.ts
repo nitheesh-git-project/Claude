@@ -269,6 +269,7 @@ export async function POST(request: NextRequest) {
       slotTime: newSlotIso,
       durationMinutes,
       timezone: appointment.timezone,
+      therapistChanged,
     });
   }
 

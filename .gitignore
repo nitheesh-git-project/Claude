@@ -90,3 +90,14 @@ devserver.log
 
 # check:merge-ready logs
 /.merge-ready/
+
+# Security audit output (docs/audit/SECURITY-AUDIT-RUNBOOK.md): it lists unfixed
+# defects and this repository is public. The audit writes outside the checkout;
+# these names are a second line of defence.
+FINAL-REPORT.md
+final.json
+findings.json
+baseline.json
+coverage-ledger.json
+*.sarif
+security-audit-out/

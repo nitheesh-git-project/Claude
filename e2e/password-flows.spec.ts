@@ -49,6 +49,8 @@ test.describe("passwords", () => {
       await section.getByLabel("Current password").fill(TEST_PASSWORD);
       await section.getByRole("button", { name: "Change password" }).click();
       await expect(section.getByRole("status")).toContainText("Your password is changed", { timeout: 30_000 });
+      // A new password ends every other signed-in session (signOut "others").
+      await expect(section.getByRole("status")).toContainText("other devices are signed out");
       expect(await canSignIn(who.email, "brand-new-pass")).toBe(true);
       expect(await canSignIn(who.email, TEST_PASSWORD)).toBe(false);
       // The way in for somebody who has forgotten it sits beside it.

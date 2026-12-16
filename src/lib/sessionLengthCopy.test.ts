@@ -66,7 +66,12 @@ describe("session length copy", () => {
   // rows above (or names no length); a literal creeping back is the bug.
   it("no public page that quotes a session hard-codes its length", () => {
     const files = [
-      "src/app/page.tsx",
+      "src/components/home/ClassicHome.tsx",
+      "src/components/home/mix/MixHome.tsx",
+      "src/components/home/mix/ConditionPicker.tsx",
+      "src/components/home/mix/MixSteps.tsx",
+      "src/components/home/mix/NumbersBand.tsx",
+      "src/lib/homeMix.ts",
       "src/app/how-it-works/page.tsx",
       "src/app/mission/page.tsx",
       "src/lib/mission.ts",

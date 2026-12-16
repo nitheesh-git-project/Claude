@@ -796,3 +796,88 @@ input::-ms-clear {
 @media (prefers-reduced-motion: reduce) {
   .auth-photo, .auth-rise { animation: none; }
 }
+
+/* The new home page's header (MixHome, html[data-home="mix"] set by
+   HomeMixMarker): the bar eases from 64px to 56px once the page scrolls.
+   Every other page leaves these attributes unread. */
+html[data-home="mix"] [data-site-nav-row] {
+  transition: height 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+html[data-home="mix"] [data-site-nav][data-scrolled] [data-site-nav-row] {
+  height: 3.5rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-home="mix"] [data-site-nav-row] {
+    transition: none;
+  }
+}
+
+/* The condition film behind the new home page's "You picked" panel
+   (ConditionFilm.tsx). The panel is the container: below 1100px wide the
+   film is a band across its top that fades out (the text and the booking
+   card stack under it); from 1100px it fills the panel, and the wash is
+   solid behind the words and clears to a window between them and the card.
+   The wash is the panel's own surface colour (white, or the dark card in
+   dark mode), so the text keeps its contrast in both. */
+.cond-film {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: var(--cond-film-h, 620px);
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(#000 55%, transparent);
+  mask-image: linear-gradient(#000 55%, transparent);
+}
+.cond-film video {
+  position: absolute;
+  inset: -4%;
+  width: 108%;
+  height: 108%;
+  object-fit: cover;
+  filter: saturate(1.05);
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+.cond-film video[data-on="true"] { opacity: 1; }
+.cond-scrim {
+  --cond-wash: var(--background-color-white);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--cond-wash) 76%, transparent) 0%,
+    color-mix(in srgb, var(--cond-wash) 80%, transparent) calc(var(--cond-film-h, 620px) * 0.55),
+    var(--cond-wash) var(--cond-film-h, 620px)
+  );
+}
+@container (min-width: 600px) {
+  .cond-film, .cond-scrim { --cond-film-h: 640px; }
+}
+@container (min-width: 1100px) {
+  .cond-film {
+    bottom: 0;
+    height: auto;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  /* Stops anchored to where the words end (the panel's 40px padding plus
+     the copy column's 35rem at most), not to percentages, so the wash is
+     solid behind the text at every width and the window opens after it. */
+  .cond-scrim {
+    --cond-copy-end: calc(40px + 35rem);
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--cond-wash) 92%, transparent) 0,
+      color-mix(in srgb, var(--cond-wash) 88%, transparent) calc(var(--cond-copy-end) * 0.86),
+      color-mix(in srgb, var(--cond-wash) 85%, transparent) var(--cond-copy-end),
+      color-mix(in srgb, var(--cond-wash) 30%, transparent) calc(var(--cond-copy-end) + 120px),
+      color-mix(in srgb, var(--cond-wash) 10%, transparent) calc(var(--cond-copy-end) + 250px),
+      color-mix(in srgb, var(--cond-wash) 6%, transparent) 100%
+    );
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cond-film video { transition: none; }
+}

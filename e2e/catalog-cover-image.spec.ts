@@ -307,7 +307,15 @@ test.describe("Catalog cover images", () => {
     // photograph must look like one whose photo has not been chosen yet.
     const card = page.locator("article").filter({ hasText: CATEGORY_TITLE }).first();
     await expect(card).toBeVisible();
-    await expect(card.getByText("Cover point one")).toBeVisible();
+    // /conditions draws the shorter card (the public-pages audit): its points
+    // live in the dialog, so the card's substance is proved by opening it.
+    const details = card.getByRole("button", { name: `View full details for ${CATEGORY_TITLE}` }).first();
+    const dialog = page.getByRole("dialog");
+    await expect(async () => {
+      if (!(await dialog.isVisible())) await details.click();
+      await expect(dialog).toBeVisible({ timeout: 3_000 });
+    }).toPass({ timeout: 30_000 });
+    await expect(dialog.getByText("Cover point one")).toBeVisible();
 
     await admin
       .from("treatment_categories")

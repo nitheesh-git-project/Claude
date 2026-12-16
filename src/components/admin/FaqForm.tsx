@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "@/lib/useRouter";
 import { quotesDriftingFigure } from "@/lib/faqLiveFacts";
 import { forgetDraft } from "@/lib/textDrafts";
+import { FAQ_TOPICS, faqTopicLabel, guessFaqTopic, isFaqTopic } from "@/lib/faqTopics";
 
 type Faq = {
   id: string;
@@ -11,20 +12,28 @@ type Faq = {
   answer: string;
   display_order: number;
   active: boolean;
+  topic?: string | null;
 };
 
 export default function FaqForm({
   faq,
   onCancel,
+  topicsReadable = true,
 }: {
   faq?: Faq;
   onCancel?: () => void;
+  // False when the topic column could not be read (a database without it):
+  // the picker is not drawn, and nothing is sent for it.
+  topicsReadable?: boolean;
 }) {
   const isEdit = !!faq;
   const [question, setQuestion] = useState(faq?.question ?? "");
   const [answer, setAnswer] = useState(faq?.answer ?? "");
   const [displayOrder, setDisplayOrder] = useState(faq ? String(faq.display_order) : "0");
   const [active, setActive] = useState(faq?.active ?? true);
+  // "" is Automatic: /faq places the question by its own words.
+  const [topic, setTopic] = useState<string>(isFaqTopic(faq?.topic) ? faq!.topic! : "");
+  const [warning, setWarning] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
@@ -33,6 +42,7 @@ export default function FaqForm({
     e.preventDefault();
     setLoading(true);
     setError(null);
+    setWarning(null);
 
     const body = {
       ...(isEdit ? { id: faq!.id } : {}),
@@ -40,6 +50,7 @@ export default function FaqForm({
       answer,
       displayOrder,
       active,
+      ...(topicsReadable ? { topic } : {}),
     };
 
     const res = await fetch(isEdit ? "/api/admin/update-faq" : "/api/admin/create-faq", {
@@ -58,9 +69,15 @@ export default function FaqForm({
       setAnswer("");
       forgetDraft("admin-faq:new:answer");
       setDisplayOrder("0");
+      setTopic("");
+    }
+    router.refresh();
+    // Saved, but not all of it: keep the form open so the note is read.
+    if (data.warning) {
+      setWarning(data.warning);
+      return;
     }
     onCancel?.();
-    router.refresh();
   }
 
   return (
@@ -69,6 +86,11 @@ export default function FaqForm({
       className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3 text-xs"
     >
       {error && <p className="text-red-600">{error}</p>}
+      {warning && (
+        <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-amber-800">
+          {warning}
+        </p>
+      )}
       <label className="block">
         <span className="block font-semibold mb-1">Question</span>
         <input
@@ -96,6 +118,29 @@ export default function FaqForm({
           </span>
         )}
       </label>
+      {topicsReadable && (
+        <label className="block">
+          <span className="block font-semibold mb-1">Topic</span>
+          <select
+            value={topic}
+            onChange={(e) => setTopic(e.target.value)}
+            data-testid="faq-topic-select"
+            className="w-full max-w-xs p-2 rounded-lg border border-slate-300 bg-white"
+          >
+            <option value="">
+              Automatic{question.trim() ? ` (${faqTopicLabel(guessFaqTopic(question))})` : ""}
+            </option>
+            {FAQ_TOPICS.map((t) => (
+              <option key={t.key} value={t.key}>
+                {t.label}
+              </option>
+            ))}
+          </select>
+          <span className="mt-1 block text-slate-500">
+            The heading this question sits under on the FAQ page. Automatic reads the question&apos;s own words.
+          </span>
+        </label>
+      )}
       <label className="block">
         <span className="block font-semibold mb-1">Order</span>
         <input

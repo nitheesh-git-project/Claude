@@ -43,21 +43,27 @@ const TABLE = "([a-z0-9_]+(?:\\.[a-z0-9_]+)?)";
 const normalise = (table) =>
   table.startsWith("public.") ? table.slice("public.".length) : table;
 
+/** A policy name, quoted (`"Patients read own"`) or bare
+ *  (`pay_later_payments_select_own`). Matching only the quoted form let
+ *  three bare-named policies ship with a bare auth.uid() unnoticed. */
+const NAME = `(?:"([^"]+)"|([a-z0-9_]+))`;
+
 const createRe = new RegExp(
-  `create\\s+policy\\s+"([^"]+)"\\s+on\\s+${TABLE}(.*?);\\s*(?=\\n)`,
+  `create\\s+policy\\s+${NAME}\\s+on\\s+${TABLE}(.*?);\\s*(?=\\n)`,
   "gis"
 );
 const dropRe = new RegExp(
-  `drop\\s+policy\\s+if\\s+exists\\s+"([^"]+)"\\s+on\\s+${TABLE}\\s*;`,
+  `drop\\s+policy\\s+if\\s+exists\\s+${NAME}\\s+on\\s+${TABLE}\\s*;`,
   "gis"
 );
 
 /** Last `create policy` per (name, table) -- the one a re-run leaves standing. */
 const lastCreate = new Map();
 for (const m of sql.matchAll(createRe)) {
-  lastCreate.set(`${m[1]}\u0000${normalise(m[2])}`, {
-    name: m[1],
-    table: normalise(m[2]),
+  const name = m[1] ?? m[2];
+  lastCreate.set(`${name}\u0000${normalise(m[3])}`, {
+    name,
+    table: normalise(m[3]),
     at: m.index,
     text: m[0],
   });
@@ -66,12 +72,13 @@ for (const m of sql.matchAll(createRe)) {
 /** Last `drop policy` per (name, table). */
 const lastDrop = new Map();
 for (const m of sql.matchAll(dropRe)) {
-  const key = `${m[1]}\u0000${normalise(m[2])}`;
+  const key = `${m[1] ?? m[2]}\u0000${normalise(m[3])}`;
   lastDrop.set(key, Math.max(lastDrop.get(key) ?? -1, m.index));
 }
 
-/** Bare, i.e. not already the `(select auth.uid())` form. */
-const BARE_AUTH_UID = /(?<!\(select )auth\.uid\(\)/;
+/** Bare, i.e. not already the `(select auth.uid())` form. auth.jwt() and
+ *  auth.role() read the same GUC and are re-evaluated per row the same way. */
+const BARE_AUTH_UID = /(?<!\(select )auth\.(?:uid|jwt|role)\(\)/;
 
 const failures = [];
 let liveCount = 0;

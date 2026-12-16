@@ -13,10 +13,21 @@ const headers = (map: Record<string, string>) => ({
 });
 
 describe("clientIdentifier", () => {
-  it("prefers x-real-ip, which is single-valued and cannot be padded", () => {
+  it("prefers x-real-ip where the platform sets it, which is single-valued and cannot be padded", () => {
     expect(
-      clientIdentifier(headers({ "x-real-ip": "203.0.113.7", "x-forwarded-for": "1.1.1.1" }))
+      clientIdentifier(headers({ "x-real-ip": "203.0.113.7", "x-forwarded-for": "1.1.1.1" }), {
+        trustRealIp: true,
+      })
     ).toBe("203.0.113.7");
+  });
+
+  // A caller can send their own x-real-ip on every request. Where no trusted
+  // hop writes it, honouring it gave each request a fresh bucket.
+  it("ignores x-real-ip unless it is trusted, and reads the forwarded list instead", () => {
+    expect(
+      clientIdentifier(headers({ "x-real-ip": "203.0.113.7", "x-forwarded-for": "1.1.1.1, 70.41.3.18" }))
+    ).toBe("70.41.3.18");
+    expect(clientIdentifier(headers({ "x-real-ip": "203.0.113.7" }))).toBeNull();
   });
 
   // These two asserted the LEFTMOST forwarded entry, which is the value the
@@ -187,10 +198,11 @@ describe("clientIdentifier: the forwarded list is read from the right", () => {
     };
   }
 
-  it("prefers x-real-ip, which a caller cannot pad", () => {
+  it("prefers a trusted x-real-ip, which a caller cannot pad", () => {
     expect(
       clientIdentifier(
-        headers({ "x-real-ip": "9.9.9.9", "x-forwarded-for": "1.1.1.1, 2.2.2.2" })
+        headers({ "x-real-ip": "9.9.9.9", "x-forwarded-for": "1.1.1.1, 2.2.2.2" }),
+        { trustRealIp: true }
       )
     ).toBe("9.9.9.9");
   });

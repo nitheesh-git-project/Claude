@@ -150,11 +150,12 @@ test.describe("Public booking service picker", () => {
     // dialogs: labelled, Close focused, background scroll locked, and on
     // Escape the lock released and focus handed back to what opened it.
     await expect(page.getByRole("button", { name: /^Close/ })).toBeFocused();
-    expect(await page.evaluate(() => document.body.style.overflow)).toBe("hidden");
+    // The shared lock clips the body, never `hidden` (pageScrollLock.ts).
+    expect(await page.evaluate(() => document.body.style.overflow)).toBe("clip");
 
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
-    expect(await page.evaluate(() => document.body.style.overflow)).not.toBe("hidden");
+    expect(["hidden", "clip"]).not.toContain(await page.evaluate(() => document.body.style.overflow));
     expect(
       await page.evaluate(
         () => document.activeElement?.getAttribute("aria-haspopup") === "dialog"

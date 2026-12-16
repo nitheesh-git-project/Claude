@@ -124,7 +124,7 @@ and the verdict (which summaries must exist). Today:
 | `platform` | 3 | ~140 s |
 | `therapist` | 2 | ~125 s |
 | `hospital` | 1 | ~255 s (phone-menu-scroll, ortho-health-profile and camera-measure run here: they need a runner with room, not a hospital) |
-| `integrity` | 1 | ~190 s plus its scripts (booking-details-editable, search-and-previews, return-after-sign-in and security-headers run here: they need a runner with room, and the hospital and platform runners are full) |
+| `integrity` | 1 | ~190 s plus its scripts (booking-details-editable, search-and-previews, return-after-sign-in, security-headers and public-pages-sort run here: they need a runner with room, and the hospital and platform runners are full) |
 
 A split file's slice also runs on several Playwright workers
 (`GATE_SPLIT_WORKERS`, default 3; `run-runner.mjs`): it is read-only and its
