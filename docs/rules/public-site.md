@@ -95,7 +95,8 @@ Eight pages from one design system, the word budgets, why every photograph carri
 - **The eight public pages are one template, not eight layouts.** `/`,
   `/conditions`, `/how-it-works`, `/home-visit`, `/team`, `/mission`, `/faq`
   and `/hospitals` all assemble from `src/components/marketing/`: a `PageHero`
-  (photo right, one headline, one sentence, up to two CTAs), `TrustBar`, some
+  (photo right, or a full-bleed clip under the words; one headline, one
+  sentence, up to two CTAs), `TrustBar`, some
   `Section` bands, an `ExploreSection`, and a `ClosingCta`. Every page ends
   the same way on purpose - wherever a visitor stops reading, the next step
   is in the same place. Before adding a bespoke block to one page, check
@@ -158,8 +159,9 @@ Eight pages from one design system, the word budgets, why every photograph carri
 
 - **The photograph is load-bearing, not decoration.** A visitor should be
   able to tell what a page is about with the text blurred out, which is why
-  `PageHero` requires `photo` and `alt` rather than accepting a page with no
-  image. Every photo is a static import through `src/lib/marketingPhotos.ts`
+  `PageHero` requires a photograph (`photoId` and `alt`) or a clip (`clip`)
+  rather than accepting a page with no image; its type allows one or the
+  other, never both. Every photo is a static import through `src/lib/marketingPhotos.ts`
   (real dimensions at build time, generated blur placeholder, a missing file
   is a compile error) - never a `/photos/x.jpg` string, and never a remote
   URL. Pages name a `PhotoId`; only that one module imports the files. The
@@ -177,7 +179,10 @@ Eight pages from one design system, the word budgets, why every photograph carri
   Crops are the trap: `public/photos/` files are pre-cropped, and a source
   with the laptop low in frame loses it to a centre crop, which silently
   turns an online photo back into a clinic one. Check the cropped file, not
-  the original.
+  the original. One owner-chosen exception: the `/conditions` hero clip is
+  an in-person conversation (a patient describing her symptoms to a
+  physiotherapist), picked because the page's headline is "Tell us what
+  hurts".
 - **Every photograph shows a face, and the face is glad to be there.** Stock
   read as untrustworthy while the shots were backs of heads, hands on a
   phone, and an empty desk with a laptop on it - a patient cannot tell what a
@@ -263,8 +268,10 @@ Eight pages from one design system, the word budgets, why every photograph carri
   strip of equal cells (`HeroStats`). Each cell is a reversed flex column, so
   it needs `justify-end`: without it the column stacked from the bottom, and a
   label that wrapped lifted its own value above the others (the "price, time
-  and rating not in a straight line" report). Labels stay short enough not to
-  wrap at 360px ("Each session", "Starting price", "N ratings"). From lg the
+  and rating not in a straight line" report). With it a label may wrap to a
+  second line and the values stay level, so labels wrap and never truncate
+  ("Initial assessment" was cut to "Initial assess..." in a third of a 390px
+  phone). From lg the
   strip closes the copy column, and the photograph keeps its own landscape
   shape, centred against it. A stretched crop lost the laptop, which every
   photo here must show. On a phone the order is words, photograph, figures.
@@ -363,13 +370,17 @@ Eight pages from one design system, the word budgets, why every photograph carri
   while there is more below and, at the foot of the page, turns into "Back
   to top". Guards: `e2e/section-nav.spec.ts` SN-003 and SN-008.
 - **Every public hero but the home page's ends in a "See what's below" cue, on
-  large screens only.** On a laptop or desktop the hero is a finished
+  large screens only (at every width on a clip hero).** On a laptop or desktop the hero is a finished
   composition, and a page that ends there reads as a landing page with nothing
   below it (visitors said so of /conditions, /faq and the rest); a phone never
   has this problem because the hero runs past the fold. `HeroScrollCue` sits in the
   hero's own flow at its foot from `lg` (1024px) up, so it cannot cover the
   overlay card or the figures at any width. The design is the owner's pick of
   five: the words over three chevrons that light up in turn, no circle or box.
+  The wave has to read at a glance: 24px chevrons in the brand teal, resting
+  at 0.3 opacity (0.18 read as nothing on a bright screen) and each dropping
+  a few pixels as it lights, so the motion itself points down; hover
+  underlines the words and nudges the stack.
   Its row is sized by its content plus a reserved bottom margin -- the old
   bouncing circle was taller than its fixed 64px row, so the next band was
   drawn over it. It fades out after `HERO_CUE_HIDE_AFTER_PX` (8px,
@@ -394,6 +405,10 @@ Eight pages from one design system, the word budgets, why every photograph carri
   with nothing to sign, and a bucket would mean an upload pipeline to
   maintain. Rendered through a plain `<img>`, since optimising it would need a
   `remotePatterns` allowlist for every host an admin might paste from.
+  That `<img>` (and both in `ProgrammeCover`) is `loading="lazy"`: without
+  it React 19 puts a `<link rel="preload">` for every cover at the top of the
+  document, and on `/conditions` and `/home-visit` seven full-size photos took
+  the bandwidth the hero clip needed (first frame 5.5 s on slow 4G).
 - **A catalog cover is uploaded, and positioned rather than cropped.** The
   three catalog tables carried `image_url` as a text box an admin pasted a
   link into, and that cost twice: in practice nobody pastes links, so the live
@@ -1346,7 +1361,17 @@ the phone's bottom bar are the layout's, as on every page.
   was checked; cross-fades the end into the start so the loop has no jump;
   drops the audio; and writes a 1080 file (wider screens), a 720 file
   (under 768px, or a browser asking to save data) and a poster (the first
-  frame). `StepClip` puts the poster and the file's `<source>`s in the
+  frame). Each size is written twice: H.264 (`x-1080.mp4`, plays
+  everywhere) and AV1 (`x-1080.av1.mp4`), which every player lists first
+  (`withAv1`; the Conditions film's in-browser pick uses `preferAv1`), so a
+  browser that plays AV1 waits for about half the bytes and Safari without
+  an AV1 decoder skips it by its type. The encoder picks the AV1 file's
+  CRF by measurement: the highest whose SSIM against the master is at
+  least the H.264 file's, so the smaller file is never the worse picture.
+  `--av1-only` rebuilds a clip's master with its original options and adds
+  only the AV1 copies, refusing when the master does not match the served
+  file. `clipAv1.test.ts` fails on any clip file without a smaller AV1
+  copy. `StepClip` puts the poster and the file's `<source>`s in the
   server HTML (buffering only its start, `metadata`), buffers the rest
   from about a screen before the step scrolls into view (so it is moving
   when it arrives), plays only while on screen, never autoplays under
@@ -1411,5 +1436,39 @@ the phone's bottom bar are the layout's, as on every page.
   is hidden from screen readers, starts from the server HTML (fading in
   over the still), plays only in view, never autoplays under reduced motion, and
   has the hidden pause button. The clip shows on the classic home too, so
-  it reaches the live site with the next release.
+  it reaches the live site with the next release. A public page's hero can
+  open on a clip instead (`PageHero clip`, `SCENE_CLIPS["hero-…"]`, encoded
+  `--aspect 16:9`): then there is no card. The clip fills the hero edge to
+  edge and the hero is one screen tall less the site's bars (navbar, the
+  staging debug bar, the phone booking bar: `[data-page-hero="video"]` in
+  globals.css, clamped 34-60rem), so the words and the cue are always on the
+  first screen. The words sit at its foot, white, over `.hero-video-scrim`,
+  which is deepest under the copy (AA for white text over the brightest
+  frame) and nearly clear over the faces at the top. The pause button is
+  always visible there (`SceneClip variant="hero"`: a moving full-screen
+  background must be stoppable), and the cue is white and shows at every
+  width (`HeroScrollCue tone="light" everywhere`; `ScrollHint` waits while
+  any drawn cue is showing). Below `sm` (640px) the clip is not under the
+  words: it is a full-width band above them, as tall as they leave, fading
+  into the hero's dark ground. Filling a phone's full height cropped the
+  clip so narrow that only one of the two people talking showed, and the
+  owner rejected that. Its still is fetched first (`SceneClip priority`). `/conditions` (a consultation), `/how-it-works` (a
+  physiotherapist explaining on a video call) and `/home-visit` (a
+  physiotherapist guiding a patient's arms, both versions of the page) and
+  `/team` (a clinic's team together, so its words say you request one of
+  them, never that the clip shows our own staff) and `/mission` (a
+  physiotherapist watching a patient move on her laptop, which is the
+  page's own line, so its words stay) and `/faq` (a physiotherapist
+  answering a patient on his tablet; cut from 2 s, where the camera has
+  settled and no head is cropped) and `/hospitals` (a doctor reading an
+  X-ray on his tablet, framed right so a tablet keeps the X-ray) are the
+  owner's Pexels picks; a clip hero's figures strip is glass (a white card
+  read as a grey slab over the video), and its labels wrap rather than
+  truncate on every hero; a
+  clip's `heroFocusX` moves the crop where a portrait tablet would lose its
+  subject (45 by default); a clip whose faces would sit behind the
+  headline is encoded mirrored (`--mirror`); anything a page adds under the
+  buttons (`extras`) is styled to read white on the clip;
+  a hero's one-fact card sits at its right from lg, level with the buttons; each page's hero copy is rewritten to match its clip when
+  the clip lands.
 

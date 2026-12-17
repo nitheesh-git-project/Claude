@@ -3,6 +3,7 @@
 import { useRef } from "react";
 import { homeClipSourceList, homeClipSources, pickHomeClipSource, type HomeClip } from "@/lib/homeClips";
 import { useClipPlayback } from "@/lib/useClipPlayback";
+import { withAv1 } from "@/lib/clipPlayback";
 
 /**
  * One step's muted, looping clip on the new home page.
@@ -63,8 +64,8 @@ export default function StepClip({ clip }: { clip: HomeClip }) {
         onPlay={() => onPlay(clip.file)}
         onPause={() => onPause(clip.file)}
       >
-        {homeClipSourceList(sources).map((s) => (
-          <source key={s.src} src={s.src} media={s.media} type="video/mp4" />
+        {withAv1(homeClipSourceList(sources)).map((s) => (
+          <source key={s.src} src={s.src} media={s.media} type={s.type} />
         ))}
       </video>
       <button

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { clipControlVisible, isAutoplayRefusal, CLIP_PRELOAD_MARGIN, CLIP_PLAY_THRESHOLD } from "@/lib/clipPlayback";
+import { clipControlVisible, isAutoplayRefusal, preferAv1, CLIP_PRELOAD_MARGIN, CLIP_PLAY_THRESHOLD } from "@/lib/clipPlayback";
 import { useHydrationSafeReducedMotion } from "@/lib/useHydrationSafeReducedMotion";
 
 /**
@@ -75,7 +75,15 @@ export function useClipPlayback({
     setSrcs((s) =>
       s[key]
         ? s
-        : { ...s, [key]: key === live.current.ssrKey ? SSR_SOURCES : live.current.pick(key, window.innerWidth, saveData.current) }
+        : {
+            ...s,
+            [key]:
+              key === live.current.ssrKey
+                ? SSR_SOURCES
+                : preferAv1(live.current.pick(key, window.innerWidth, saveData.current), (t) =>
+                    document.createElement("video").canPlayType(t)
+                  ),
+          }
     );
   }
 

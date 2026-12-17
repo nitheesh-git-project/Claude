@@ -17,6 +17,7 @@ import { oneToOneLine, refundWindowLine } from "@/lib/sessionLengthCopy";
 import Link from "@/components/system/ProgressLink";
 import TreatmentGoals from "@/components/marketing/TreatmentGoals";
 import HealthProfileShowcase from "@/components/marketing/HealthProfileShowcase";
+import { SCENE_CLIPS } from "@/lib/sceneClips";
 import { enabledShowcaseProfiles } from "@/lib/healthProfileShowcase";
 
 // No per-user content, and createPublicClient() never touches cookies(), so
@@ -129,10 +130,11 @@ export default async function HowItWorksPage() {
       <PageHero
         eyebrow="How it works"
         title="Booking to recovery, in four steps"
-        subtitle="What actually happens, from picking a slot to keeping the plan."
+        // Says what the clip shows: a physiotherapist explaining a plan on a video call.
+        subtitle="Pick a slot, meet your physio on video, then keep the plan."
         primary={{ href: "/book", label: "Book a video session", icon: "fa-calendar-check" }}
-        photoId="hero-how-it-works"
-        alt="A physiotherapist smiling at his desk, ready to start a patient's video session"
+        secondary={{ href: "/faq", label: "Read common questions" }}
+        clip={SCENE_CLIPS["hero-how-it-works"]}
         overlay={{
           icon: "fa-clock",
           title: "About two minutes",

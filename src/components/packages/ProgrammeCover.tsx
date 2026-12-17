@@ -43,6 +43,8 @@ export default function ProgrammeCover({
         src={src}
         alt=""
         aria-hidden="true"
+        loading="lazy"
+        decoding="async"
         className="absolute inset-0 h-full w-full scale-110 object-cover opacity-70 blur-2xl"
         style={{ objectPosition: focalPosition({ image_focal_x: focalX, image_focal_y: focalY }) }}
       />
@@ -51,6 +53,8 @@ export default function ProgrammeCover({
         src={src}
         alt=""
         data-cover="photo"
+        loading="lazy"
+        decoding="async"
         className="relative h-full w-full object-contain drop-shadow-sm"
       />
     </div>

@@ -3,7 +3,7 @@
 //
 //   node scripts/encode-home-clip.mjs --id 3209828 --file v6-exercise \
 //     [--focus 0.5,0.4] [--start 2] [--length 12] [--fade 0.6] [--src local.mp4]
-//     [--dir conditions] [--blur 4] [--zoom 1.2] [--aspect 4:5]
+//     [--dir conditions] [--blur 4] [--zoom 1.2] [--aspect 4:5] [--mirror] [--av1-only]
 //
 // Writes to public/videos/<dir>/ (home unless --dir says otherwise):
 //   <file>-1080.mp4    1728x1080 H.264, wider screens
@@ -21,6 +21,21 @@
 // size), which leaves room to move the subject with --focus when it sits
 // too near an edge of the source.
 //
+// Every clip is written twice per size: H.264 (<file>-1080.mp4, plays
+// everywhere) and AV1 (<file>-1080.av1.mp4, about half the bytes, listed
+// first by the players for the browsers that play it). Each AV1 file starts
+// at CRF 40 and steps down until its SSIM against the master is at least
+// the H.264 file's, so it is never the worse picture of the two.
+//
+// --av1-only rebuilds the master with the clip's original options and writes
+// only the AV1 files, leaving the served H.264 files and poster untouched
+// (for clips cut before AV1). It refuses when the master does not match the
+// served 1080 file (SSIM under 0.95: the options were not the original ones).
+//
+// --mirror flips the clip left to right (after the crop, so --focus is
+// read on the original frame): for a hero whose words would otherwise sit
+// over a face.
+//
 // --blur bakes a soft Gaussian blur (its strength in pixels of the 1080
 // file) into every output, for a clip that plays behind text: the browser
 // then has no filter to run, and a blurred file is far smaller.
@@ -28,7 +43,7 @@
 // Then add { file, pexelsId } to HOME_CLIPS in src/lib/homeClips.ts, or for
 // --dir conditions to CONDITION_CLIPS in src/lib/conditionClips.ts.
 // Needs ffmpeg/ffprobe and curl. Downloads only from pexels.com.
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, statSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -62,6 +77,8 @@ if (!(aw > 0 && ah > 0 && aw / ah >= 0.5 && aw / ah <= 2)) fail("--aspect is wid
 const ratio = aw / ah;
 const blur = Number(args.blur ?? 0);
 if (!(blur >= 0 && blur <= 20)) fail("--blur is a strength from 0 to 20");
+const mirror = "mirror" in args && args.mirror !== "false";
+const av1Only = "av1-only" in args && args["av1-only"] !== "false";
 
 const OUT = resolve("public/videos", dir);
 mkdirSync(OUT, { recursive: true });
@@ -112,17 +129,71 @@ const F = fade;
 run("ffmpeg", [
   "-y", "-v", "error", "-ss", String(start), "-t", String(L), "-i", src,
   "-filter_complex",
-  `[0:v]${crop},scale=${big.w}:${big.h}:flags=lanczos${blur > 0 ? `,gblur=sigma=${blur}` : ""},fps=30,format=yuv420p,setsar=1,split=2[a][b];` +
+  `[0:v]${crop}${mirror ? ",hflip" : ""},scale=${big.w}:${big.h}:flags=lanczos${blur > 0 ? `,gblur=sigma=${blur}` : ""},fps=30,format=yuv420p,setsar=1,split=2[a][b];` +
     `[a]trim=start=${F},setpts=PTS-STARTPTS[A];[b]trim=end=${F},setpts=PTS-STARTPTS[B];` +
     `[A][B]xfade=transition=fade:duration=${F}:offset=${(L - 2 * F).toFixed(3)}[v]`,
   "-map", "[v]", "-an", "-c:v", "libx264", "-preset", "slow", "-crf", "12", master,
 ]);
 
-// 5. The two files the page serves, and the poster.
+// 5. The files the page serves, and the poster.
 const h264 = ["-an", "-c:v", "libx264", "-preset", "slow", "-profile:v", "high", "-pix_fmt", "yuv420p", "-g", "60", "-movflags", "+faststart"];
-run("ffmpeg", ["-y", "-v", "error", "-i", master, ...h264, "-crf", "25", join(OUT, `${file}-1080.mp4`)]);
-run("ffmpeg", ["-y", "-v", "error", "-i", master, "-vf", `scale=${small.w}:${small.h}:flags=lanczos`, ...h264, "-crf", "27", join(OUT, `${file}-720.mp4`)]);
-run("ffmpeg", ["-y", "-v", "error", "-i", master, "-frames:v", "1", "-vf", `scale=${small.w}:${small.h}:flags=lanczos`, "-c:v", "libwebp", "-quality", "80", join(OUT, `${file}-poster.webp`)]);
+const out = (size, av1 = false) => join(OUT, `${file}-${size}${av1 ? ".av1" : ""}.mp4`);
+const scaleTo = (s) => ["-vf", `scale=${s.w}:${s.h}:flags=lanczos`];
+if (!av1Only) {
+  run("ffmpeg", ["-y", "-v", "error", "-i", master, ...h264, "-crf", "25", out(1080)]);
+  run("ffmpeg", ["-y", "-v", "error", "-i", master, ...scaleTo(small), ...h264, "-crf", "27", out(720)]);
+  run("ffmpeg", ["-y", "-v", "error", "-i", master, "-frames:v", "1", ...scaleTo(small), "-c:v", "libwebp", "-quality", "80", join(OUT, `${file}-poster.webp`)]);
+}
+
+// SSIM ("All") of a file against the master, scaled to the file's size.
+function ssim(p, size) {
+  const ref = size.h === 1080 ? "[1:v]null[r]" : `[1:v]scale=${size.w}:${size.h}:flags=lanczos[r]`;
+  const log = spawnSync("ffmpeg", ["-v", "info", "-i", p, "-i", master, "-lavfi", `${ref};[0:v][r]ssim`, "-f", "null", "-"], {
+    encoding: "utf8",
+  }).stderr;
+  return Number(/All:([0-9.]+)/.exec(log)?.[1] ?? NaN);
+}
+
+// The served 1080 file must come from this master, or the AV1 files would
+// not show the clip the page shows.
+if (av1Only && existsSync(out(1080))) {
+  const match = ssim(out(1080), big);
+  console.log(`master vs served 1080: SSIM ${match.toFixed(4)}`);
+  if (!(match >= 0.95)) fail(`the rebuilt master does not match ${out(1080)} -- use the clip's original options`);
+}
+
+for (const size of [big, small]) {
+  if (!existsSync(out(size.h))) continue; // a size this clip does not serve
+  const target = ssim(out(size.h), size);
+  const tries = new Map();
+  const encodeAt = (c) => {
+    if (!tries.has(c)) {
+      const p = join(work, `${file}-${size.h}-crf${c}.av1.mp4`);
+      run("ffmpeg", [
+        "-y", "-v", "error", "-i", master, ...(size.h === 1080 ? [] : scaleTo(size)),
+        "-an", "-c:v", "libsvtav1", "-preset", "5", "-crf", String(c), "-g", "60", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+        p,
+      ]);
+      tries.set(c, { p, score: ssim(p, size) });
+    }
+    return tries.get(c);
+  };
+  // The highest CRF (smallest file) whose SSIM still reaches the H.264 file's.
+  let crf = null;
+  if (encodeAt(40).score >= target) {
+    crf = 40;
+    for (let c = 44; c <= 56 && encodeAt(c).score >= target; c += 4) crf = c;
+  } else {
+    for (let c = 37; c >= 22; c -= 3) if (encodeAt(c).score >= target) { crf = c; break; }
+  }
+  if (crf === null) fail(`AV1 ${size.h} stayed below the H.264 file's SSIM`);
+  const score = tries.get(crf).score;
+  execFileSync("cp", [tries.get(crf).p, out(size.h, true)]);
+  const kbOf = (p) => Math.round(statSync(p).size / 1024);
+  console.log(
+    `${size.h}: H.264 ${kbOf(out(size.h))} KB SSIM ${target.toFixed(4)} | AV1 crf ${crf} ${kbOf(out(size.h, true))} KB SSIM ${score.toFixed(4)}`
+  );
+}
 
 // 6. A contact sheet of four frames, to check the subject stays in frame.
 const sheet = join(work, `${file}-sheet.jpg`);
@@ -133,9 +204,9 @@ run("ffmpeg", [
 ]);
 
 const kb = (p) => `${Math.round(statSync(p).size / 1024)} KB`;
-for (const suffix of ["-1080.mp4", "-720.mp4", "-poster.webp"]) {
+for (const suffix of ["-1080.mp4", "-1080.av1.mp4", "-720.mp4", "-720.av1.mp4", "-poster.webp"]) {
   const p = join(OUT, `${file}${suffix}`);
-  console.log(`${p}  ${kb(p)}`);
+  if (existsSync(p)) console.log(`${p}  ${kb(p)}`);
 }
 console.log(`contact sheet: ${sheet}`);
 console.log(`\nAdd to ${dir === "conditions" ? "CONDITION_CLIPS in src/lib/conditionClips.ts" : "HOME_CLIPS in src/lib/homeClips.ts"}:\n  { file: "${file}", pexelsId: ${id} }`);

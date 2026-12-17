@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { createPublicClient } from "@/lib/supabase/public";
 import SectionNav, { type SectionNavItem } from "@/components/SectionNav";
 import PageHero from "@/components/marketing/PageHero";
+import { SCENE_CLIPS } from "@/lib/sceneClips";
 import Section from "@/components/marketing/Section";
 import { WhyChooseUsGrid } from "@/components/marketing/WhyChooseUs";
 import IconCard from "@/components/marketing/IconCard";
@@ -133,8 +134,7 @@ export default async function MissionPage() {
         subtitle="Physiotherapy needs someone watching you move. It never needed the same room."
         primary={{ href: "/book", label: "Book a video session", icon: "fa-calendar-check" }}
         secondary={{ href: "/team", label: "Meet the team" }}
-        photoId="hero-mission"
-        alt="Two patients following their exercise plan together at home, laptop open in front of them"
+        clip={SCENE_CLIPS["hero-mission"]}
       />
 
       {/* Mission and vision as one band, not two. They answer the same

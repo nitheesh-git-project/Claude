@@ -14,6 +14,7 @@ import {
   resolveHomeVisitOffer,
 } from "@/lib/homeVisitOffer";
 import PageHero from "@/components/marketing/PageHero";
+import { SCENE_CLIPS } from "@/lib/sceneClips";
 import Section from "@/components/marketing/Section";
 import IconCard from "@/components/marketing/IconCard";
 import ExploreSection from "@/components/marketing/ExploreSection";
@@ -161,8 +162,7 @@ export default async function HomeVisitPage() {
           // only answer no.
           primary={{ href: "/book", label: "Book a video session", icon: "fa-calendar-check" }}
           secondary={{ href: "/how-it-works", label: "See how it works" }}
-          photoId="hero-home-visit"
-          alt="A physiotherapist guiding an older patient through an arm exercise in their living room"
+          clip={SCENE_CLIPS["hero-home-visit"]}
         />
 
         <Section id="coming" tone="tint" eyebrow="In the meantime" title="The same physiotherapists, by video">
@@ -203,16 +203,16 @@ export default async function HomeVisitPage() {
         extras={
           <>
             {weVisit && (
-              <p className="mt-6 text-base font-semibold text-slate-700">
-                <i aria-hidden="true" className="fa-solid fa-location-dot mr-2 text-teal-600" />
+              // White: it sits on the hero's clip, over the scrim.
+              <p className="mt-6 text-base font-semibold text-white">
+                <i aria-hidden="true" className="fa-solid fa-location-dot mr-2 text-teal-300" />
                 {weVisit}
               </p>
             )}
             <PincodeCheck />
           </>
         }
-        photoId="hero-home-visit"
-        alt="A physiotherapist guiding an older patient through an arm exercise in their living room"
+        clip={SCENE_CLIPS["hero-home-visit"]}
         overlay={{
           icon: "fa-house-medical",
           title: "At your address",
