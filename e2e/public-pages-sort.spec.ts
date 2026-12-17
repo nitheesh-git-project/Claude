@@ -194,9 +194,17 @@ test.describe("public pages sorted by what each is for", () => {
     const video = clip.locator("video");
     await expect(video).toHaveAttribute("autoplay", "");
     await expect(video).toHaveAttribute("aria-hidden", "true");
-    for (const file of await video.locator("source").evaluateAll((ss) => ss.map((s) => s.getAttribute("src")))) {
-      expect(file).toMatch(/^\/videos\/scenes\/consult-talk-(720|1080)\.mp4$/);
-      expect((await page.request.head(`${BASE}${file}`)).status()).toBe(200);
+    // Each size as the AV1 copy, typed so a browser without the decoder
+    // skips it, then the H.264 file it falls back to (withAv1).
+    const sources = await video
+      .locator("source")
+      .evaluateAll((ss) => ss.map((s) => ({ src: s.getAttribute("src"), type: s.getAttribute("type") })));
+    expect(sources.length).toBeGreaterThan(1);
+    for (const [i, { src, type }] of sources.entries()) {
+      const av1 = i % 2 === 0;
+      expect(src).toMatch(av1 ? /^\/videos\/scenes\/consult-talk-(720|1080)\.av1\.mp4$/ : /^\/videos\/scenes\/consult-talk-(720|1080)\.mp4$/);
+      expect(type).toBe(av1 ? 'video/mp4; codecs="av01.0.08M.08"' : "video/mp4");
+      expect((await page.request.head(`${BASE}${src}`)).status()).toBe(200);
     }
     await expect.poll(() => video.evaluate((v) => !(v as HTMLVideoElement).paused), { timeout: 20_000 }).toBe(true);
     // Full bleed, one screen tall: the clip spans the window, and the headline,
