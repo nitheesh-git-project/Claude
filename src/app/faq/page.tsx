@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import FaqAccordion from "@/components/FaqAccordion";
 import SectionNav, { type SectionNavItem } from "@/components/SectionNav";
 import PageHero from "@/components/marketing/PageHero";
+import { SCENE_CLIPS } from "@/lib/sceneClips";
 import Section from "@/components/marketing/Section";
 import ExploreSection from "@/components/marketing/ExploreSection";
 import ClosingCta from "@/components/marketing/ClosingCta";
@@ -36,8 +37,7 @@ export default async function FaqPage() {
         subtitle="Cost, refunds, privacy, and what a session is actually like."
         primary={{ href: "/book", label: "Book a video session", icon: "fa-calendar-check" }}
         secondary={{ href: "/how-it-works", label: "See how it works" }}
-        photoId="hero-faq"
-        alt="A physiotherapist at her laptop, answering a patient's questions on a call"
+        clip={SCENE_CLIPS["hero-faq"]}
       />
 
       <Section id="questions" eyebrow="Common questions" title="Everything people ask">

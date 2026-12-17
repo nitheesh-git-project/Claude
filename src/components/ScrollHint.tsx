@@ -1,7 +1,7 @@
 "use client";
 
 import { heroCueAtTop } from "@/lib/heroScrollCue";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRoutePathname } from "@/lib/useRoutePathname";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { isFrontPageRoute } from "@/lib/dashboardShellRoutes";
@@ -21,7 +21,9 @@ import { nextSectionId, scrollToSection } from "@/lib/scrollToSection";
  * controls always agree on what "the next section" is. It was previously a
  * decorative div with no handler, which read as a button and did nothing.
  * Where a page publishes no sections it falls back to one viewport-worth of
- * scroll, so the control is never inert.
+ * scroll, so the control is never inert. A tap while the page is still
+ * gliding to a section moves on to the one after it, so two quick taps
+ * advance two sections (nextSectionId's `after`).
  *
  * Scoped to isFrontPageRoute rather than the inverse of the dashboard/auth
  * checks -- see that function's comment. Sign-in and every account/booking
@@ -37,6 +39,8 @@ export default function ScrollHint() {
   const [visible, setVisible] = useState(false);
   // At the foot of the page the same button turns round and goes back up.
   const [atBottom, setAtBottom] = useState(false);
+  // The section a glide is still heading for; cleared when the scroll ends.
+  const gliding = useRef<string | null>(null);
 
   useEffect(() => {
     // No listeners to attach off a front page -- render already gates on
@@ -47,12 +51,12 @@ export default function ScrollHint() {
       const scrollable = document.documentElement.scrollHeight > window.innerHeight + 80;
       const nearBottom =
         window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 48;
-      // While a page's own hero cue is showing (lg and up, at the top) the
-      // corner arrow would be a second arrow saying the same thing.
-      const heroCueShowing =
-        heroCueAtTop(window.scrollY) &&
-        window.matchMedia("(min-width: 1024px)").matches &&
-        document.querySelector("[data-hero-scroll-cue]") !== null;
+      // While a page's own hero cue is showing (at the top, at the widths it
+      // is drawn: lg and up, or every width on a clip hero) the corner arrow
+      // would be a second arrow saying the same thing. Hidden by CSS, the cue
+      // has no box.
+      const cue = document.querySelector("[data-hero-scroll-cue]");
+      const heroCueShowing = heroCueAtTop(window.scrollY) && cue !== null && cue.getClientRects().length > 0;
       setVisible(scrollable && !heroCueShowing);
       setAtBottom(scrollable && nearBottom);
     }
@@ -72,14 +76,24 @@ export default function ScrollHint() {
 
   function goToNext() {
     if (atBottom) {
+      gliding.current = null;
       window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
       return;
     }
-    const id = nextSectionId(sectionIds);
+    const id = nextSectionId(sectionIds, gliding.current);
     if (id) {
+      gliding.current = id;
+      const done = () => {
+        if (gliding.current === id) gliding.current = null;
+      };
+      // scrollend where the browser has it; the timer covers the rest (and a
+      // glide that never starts because the page cannot scroll that far).
+      window.addEventListener("scrollend", done, { once: true });
+      window.setTimeout(done, 1500);
       scrollToSection(id);
       return;
     }
+    gliding.current = null;
     // No section left below (or none published): move a screenful rather
     // than nothing, which keeps the last tap before the fade-out useful.
     window.scrollBy({ top: Math.round(window.innerHeight * 0.9), behavior: "smooth" });

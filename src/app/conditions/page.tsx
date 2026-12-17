@@ -9,6 +9,7 @@ import ClosingCta from "@/components/marketing/ClosingCta";
 import { readHomeVisitBookable } from "@/lib/homeVisitFlag";
 import { loadCategorySlugs } from "@/lib/categorySlugsServer";
 import { programmesLede } from "@/lib/sessionLengthCopy";
+import { SCENE_CLIPS } from "@/lib/sceneClips";
 
 export const metadata: Metadata = {
   title: "Conditions Treated",
@@ -100,11 +101,11 @@ export default async function ConditionsPage() {
       <PageHero
         eyebrow="Conditions treated"
         title="Tell us what hurts"
-        subtitle="Each area of practice has a real programme behind it."
+        // Says what the clip shows: a patient talking, a physiotherapist listening.
+        subtitle="Describe it in your own words. We'll match the right programme."
         primary={{ href: "/book", label: "Book a video session", icon: "fa-calendar-check" }}
         secondary={{ href: "/faq", label: "Read common questions" }}
-        photoId="hero-conditions"
-        alt="A patient holding a balance exercise on her mat at home, laptop open beside her"
+        clip={SCENE_CLIPS["hero-conditions"]}
       />
 
       {rows.length > 0 && (

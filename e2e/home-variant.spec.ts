@@ -129,8 +129,11 @@ test("HOME-004 an admin previews the new home page on their own browser, then tu
   await expect(sceneVideo).toHaveAttribute("autoplay", "");
   const files = await sceneVideo.locator("source").evaluateAll((ss) => ss.map((s) => s.getAttribute("src")));
   expect(files.length).toBeGreaterThan(1);
+  // Each size twice: the smaller AV1 copy first, then the H.264 file a
+  // browser without an AV1 decoder falls back to (withAv1).
+  expect(files.filter((f) => f?.endsWith(".av1.mp4")).length * 2).toBe(files.length);
   for (const file of files) {
-    expect(file).toMatch(/^\/videos\/scenes\/couple-walk-(portrait|landscape)-(720|1080)\.mp4$/);
+    expect(file).toMatch(/^\/videos\/scenes\/couple-walk-(portrait|landscape)-(720|1080)(\.av1)?\.mp4$/);
     expect((await page.request.head(`${BASE}${file}`)).status()).toBe(200);
   }
 

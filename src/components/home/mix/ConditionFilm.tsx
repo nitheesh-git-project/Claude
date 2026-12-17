@@ -8,6 +8,7 @@ import {
   type ConditionClip,
 } from "@/lib/conditionClips";
 import { useClipPlayback } from "@/lib/useClipPlayback";
+import { withAv1 } from "@/lib/clipPlayback";
 
 /**
  * The picked condition's film, behind the "You picked" panel's words
@@ -86,8 +87,8 @@ export default function ConditionFilm({ clip }: { clip: ConditionClip | null }) 
               onPause={() => onPause(m.file)}
             >
               {m.file === first &&
-                conditionClipSourceList(conditionClipSources(m)).map((s) => (
-                  <source key={s.src} src={s.src} media={s.media} type="video/mp4" />
+                withAv1(conditionClipSourceList(conditionClipSources(m))).map((s) => (
+                  <source key={s.src} src={s.src} media={s.media} type={s.type} />
                 ))}
             </video>
           );

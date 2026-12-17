@@ -9,6 +9,7 @@
 //    hospital's links and ends on Partner sign-in, not patient booking.
 //  - /mission leads with the mission, /team leads with qualifications, and
 //    /how-it-works no longer repeats the FAQ.
+//  - /conditions opens on a full-bleed clip, not a photograph (PageHero `clip`).
 //
 // PPS-002 adds one FAQ row, moves it between topics and deletes it.
 import { test, expect, type Page } from "@playwright/test";
@@ -175,5 +176,81 @@ test.describe("public pages sorted by what each is for", () => {
     await page.goto(`${BASE}/how-it-works`);
     await expect(page.locator("#common-questions")).toHaveCount(0);
     await expect(page.locator("#after-the-first").getByRole("link", { name: /Read the FAQ/ })).toHaveAttribute("href", "/faq");
+  });
+
+  test("PPS-006: /conditions, /how-it-works, /home-visit, /team, /mission, /faq and /hospitals open on their clips, full bleed, with the words and the cue on them", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`${BASE}/conditions`);
+    await waitForSplashToClear(page);
+    const hero = page.locator("[data-page-hero]");
+    const clip = hero.locator('[data-scene-clip="consult-talk"]');
+    await expect(clip).toHaveCount(1);
+    // The still carries the alt text and is fetched first; the video is hidden from screen readers.
+    const still = clip.getByRole("img", { name: /describing her symptoms to a physiotherapist/ });
+    await expect(still).toHaveAttribute("fetchpriority", "high");
+    expect((await page.request.get(`${BASE}${await still.getAttribute("src")}`)).status()).toBe(200);
+    const video = clip.locator("video");
+    await expect(video).toHaveAttribute("autoplay", "");
+    await expect(video).toHaveAttribute("aria-hidden", "true");
+    // Each size as the AV1 copy, typed so a browser without the decoder
+    // skips it, then the H.264 file it falls back to (withAv1).
+    const sources = await video
+      .locator("source")
+      .evaluateAll((ss) => ss.map((s) => ({ src: s.getAttribute("src"), type: s.getAttribute("type") })));
+    expect(sources.length).toBeGreaterThan(1);
+    for (const [i, { src, type }] of sources.entries()) {
+      const av1 = i % 2 === 0;
+      expect(src).toMatch(av1 ? /^\/videos\/scenes\/consult-talk-(720|1080)\.av1\.mp4$/ : /^\/videos\/scenes\/consult-talk-(720|1080)\.mp4$/);
+      expect(type).toBe(av1 ? 'video/mp4; codecs="av01.0.08M.08"' : "video/mp4");
+      expect((await page.request.head(`${BASE}${src}`)).status()).toBe(200);
+    }
+    await expect.poll(() => video.evaluate((v) => !(v as HTMLVideoElement).paused), { timeout: 20_000 }).toBe(true);
+    // Full bleed, one screen tall: the clip spans the window, and the headline,
+    // the buttons, the pause button and the cue are all on the first screen.
+    const heroBox = (await hero.boundingBox())!;
+    expect(heroBox.width).toBeGreaterThanOrEqual(1270);
+    expect(heroBox.y + heroBox.height).toBeLessThanOrEqual(900 + 1);
+    await expect(hero.getByRole("heading", { level: 1, name: "Tell us what hurts" })).toBeInViewport();
+    await expect(hero.getByRole("link", { name: "Book a video session" })).toBeInViewport();
+    await expect(hero.getByRole("button", { name: "Pause video" })).toBeVisible();
+    await expect(hero.getByRole("button", { name: "See what's below" })).toBeInViewport();
+
+    // On a phone too: the clip fills the first screen, so the cue shows there.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(hero.getByRole("button", { name: "See what's below" })).toBeInViewport();
+
+    // /how-it-works opens on its own clip the same way, its card still there.
+    await page.goto(`${BASE}/how-it-works`);
+    await waitForSplashToClear(page);
+    await expect(page.locator('[data-page-hero] [data-scene-clip="consult-online"]')).toHaveCount(1);
+    await expect(page.locator("[data-page-hero]")).toContainText("About two minutes");
+
+    // /home-visit too, its pincode box still in the hero.
+    await page.goto(`${BASE}/home-visit`);
+    await waitForSplashToClear(page);
+    await expect(page.locator('[data-page-hero] [data-scene-clip="home-yoga"]')).toHaveCount(1);
+
+    // /team as well.
+    await page.goto(`${BASE}/team`);
+    await waitForSplashToClear(page);
+    await expect(page.locator('[data-page-hero] [data-scene-clip="team-pose"]')).toHaveCount(1);
+
+    // And /mission.
+    await page.goto(`${BASE}/mission`);
+    await waitForSplashToClear(page);
+    await expect(page.locator('[data-page-hero] [data-scene-clip="mission-call"]')).toHaveCount(1);
+
+    // And /faq.
+    await page.goto(`${BASE}/faq`);
+    await waitForSplashToClear(page);
+    await expect(page.locator('[data-page-hero] [data-scene-clip="faq-explain"]')).toHaveCount(1);
+
+    // And /hospitals, its figures whole on a phone.
+    await page.goto(`${BASE}/hospitals`);
+    await waitForSplashToClear(page);
+    await expect(page.locator('[data-page-hero] [data-scene-clip="hospital-xray"]')).toHaveCount(1);
+    await expect(page.locator("[data-page-hero] dt", { hasText: "Initial assessment" })).toBeVisible();
   });
 });
