@@ -128,6 +128,8 @@ export function lastDays(n: number, nowMs: number): number[] {
 export function dayAxis(days: number[], lastIsToday = true): string[] {
   if (days.length === 0) return [];
   const last = lastIsToday ? "Today" : formatClinicDateShort(days[days.length - 1]);
+  // One or two bars (a window of hours) name their ends only, never a day twice.
+  if (days.length <= 2) return [days.length === 2 ? formatClinicDateShort(days[0]) : "", "", last];
   return [formatClinicDateShort(days[0]), formatClinicDateShort(days[Math.floor(days.length / 2)]), last];
 }
 

@@ -48,7 +48,7 @@ import {
   within,
 } from "./statsBentoCommon";
 import type { BAppt, BentoInputs, BPayment } from "./statsBentoInputs";
-import { bentoFilterDays, bentoFiltersNoun, bentoRangeNoun, istDayStart } from "./statsBento";
+import { bentoDayPreset, bentoFilterDays, bentoFiltersNoun, bentoRangeNoun, istDayStart } from "./statsBento";
 import type { StatsSnapshot } from "./statsOverview";
 import { compareFigures } from "./statsCompare";
 
@@ -139,14 +139,15 @@ export function moneyHero(c: BentoCtx): BentoWidgetData {
     blocks.push({ k: "bars", label: `Money in by hour today, ${inr(total)} in all`, values: hours.slice(from, nowHour + 1), points: Array.from({ length: nowHour + 1 - from }, (_, i) => hourPoint(from + i)), tone: "brand", axis: [`${from === 0 ? "12" : from} AM`, "", "Now"], height: 56, highlightLast: true, paise: true });
   } else {
     // The range's own last days (picked dates end where they end, not today), at most 30 bars.
-    const n = Math.max(1, Math.min(30, bentoFilterDays(c.f)));
+    // A window of hours shows the one or two days it touches.
+    const n = Math.max(1, Math.min(30, bentoFilterDays(c.f, c.nowMs)));
     const days = lastDays(n, Math.min(c.nowMs, b.toMs - 1));
     const values = perDay(
       [...paid.map((p) => ms(p.captured_at)), ...cash.map((a) => ms(a.cash_collected_at))],
       days,
       [...paid.map(capturedPaise), ...cash.map((a) => a.cash_collected_amount_paise ?? 0)]
     );
-    blocks.push({ k: "bars", label: c.f.range === "custom" ? `Money in per day, ${bentoFiltersNoun(c.f)}${n < bentoFilterDays(c.f) ? ` (the last ${n} days)` : ""}` : `Money in per day, last ${n} days`, values, points: dayPoints(days, b.toMs > c.nowMs), tone: "brand", axis: dayAxis(days, b.toMs > c.nowMs), height: 56, highlightLast: true, paise: true });
+    blocks.push({ k: "bars", label: !bentoDayPreset(c.f) ? `Money in per day, ${bentoFiltersNoun(c.f)}${n < bentoFilterDays(c.f, c.nowMs) ? ` (the last ${n} days)` : ""}` : `Money in per day, last ${n} days`, values, points: dayPoints(days, b.toMs >= c.nowMs), tone: "brand", axis: dayAxis(days, b.toMs >= c.nowMs), height: 56, highlightLast: true, paise: true });
   }
   // Top earners: what the money was for.
   const byWhat = new Map<string, number>();
@@ -244,7 +245,9 @@ function ordersPane(c: BentoCtx, range: "today" | "7d" | "30d", label: string): 
 
 export function orders(c: BentoCtx): BentoWidgetData {
   if (!c.inputs.payments) return unreadableWidget("orders", "Orders");
-  const start: "today" | "7d" | "30d" = c.f.range === "7d" ? "7d" : c.f.range === "today" ? "today" : "30d";
+  // The pane nearest the page's range: a window of hours opens Today, yesterday 7D.
+  const r = c.f.range;
+  const start: "today" | "7d" | "30d" = r === "7d" || r === "yesterday" ? "7d" : r === "today" || r === "15m" || r === "1h" || r === "6h" || r === "24h" ? "today" : "30d";
   const panes = (["today", "7d", "30d"] as const).map((r) => ({ label: r === "today" ? "Today" : r.toUpperCase(), blocks: ordersPane(c, r, r) }));
   // The pane matching the page's range opens first.
   const first = panes.findIndex((p) => p.label.toLowerCase() === (start === "today" ? "today" : start));
