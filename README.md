@@ -304,6 +304,8 @@ A red runner uploads a sanitised failure bundle - triage from that, not the raw 
 
 Both branches refuse direct pushes. Hosted on Vercel: set every variable above in the project settings, with the service-role key, Razorpay secret and Google credentials as server-only. **→ [STAGING.md](STAGING.md)**
 
+Moving to Cloudflare Workers (OpenNext adapter): config is in `wrangler.jsonc` and `open-next.config.ts`, and the variables, limits and domain steps are in **→ [docs/CLOUDFLARE.md](docs/CLOUDFLARE.md)**. Vercel stays live until the domain is switched.
+
 * * *
 
 ## Documentation map
