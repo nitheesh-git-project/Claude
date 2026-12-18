@@ -965,6 +965,13 @@ Eight pages from one design system, the word budgets, why every photograph carri
   (`payments.md`). Home-visit prices pass `rupeesOnly`. The footer's
   country picker shows only when local prices and the picker are both on;
   the debug bar's Country dropdown forces any country while the bar exists.
+  The proxy writes `mr_geo` on a public page **only while it is missing**
+  (a `missing` condition in the matcher in `src/proxy.ts`): running it on
+  every view of a cached page spent compute on a cookie the browser
+  already held, and that compute is what used up the hosting plan's
+  Active CPU and took the site offline. The matcher spells the cookie
+  names out as literals; `src/proxyMatcher.test.ts` keeps them in step
+  with `GEO_COOKIE` and `HOME_PREVIEW_COOKIE`.
 
 - **/faq is grouped by topic, and an untagged question still lands
   somewhere sensible.** Forty-odd questions in one list read as a wall. Each
