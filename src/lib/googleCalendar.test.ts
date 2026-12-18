@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { clearGoogleTokenCache } from "@/lib/googleApi";
+import { clearGoogleTokenCache, setGoogleRetryDelayForTests } from "@/lib/googleApi";
 import {
   createSessionCalendarEvent,
   deleteSessionMeetEvent,
@@ -24,6 +24,7 @@ beforeEach(() => {
   calls = [];
   answers = [];
   clearGoogleTokenCache();
+  setGoogleRetryDelayForTests(0);
   vi.stubEnv("GOOGLE_CALENDAR_ID", "clinic@group.calendar.google.com");
   vi.stubEnv("GOOGLE_CALENDAR_CLIENT_ID", "cid");
   vi.stubEnv("GOOGLE_CALENDAR_CLIENT_SECRET", "secret");
@@ -187,9 +188,16 @@ describe("deleteSessionMeetEvent", () => {
     await expect(deleteSessionMeetEvent("appt-1", "evt1")).resolves.toBe(true);
   });
 
-  it("reports any other refusal as a failure", async () => {
-    answers.push(() => json(500, { error: { code: 500, message: "Backend Error" } }));
+  it("retries a server error three times, then reports a failure", async () => {
+    for (let i = 0; i < 4; i++) answers.push(() => json(500, { error: { code: 500, message: "Backend Error" } }));
     await expect(deleteSessionMeetEvent("appt-1", "evt1")).resolves.toBe(false);
+    expect(calls).toHaveLength(4);
+  });
+
+  it("reports a refusal straight away", async () => {
+    answers.push(() => json(403, { error: { code: 403, message: "Forbidden" } }));
+    await expect(deleteSessionMeetEvent("appt-1", "evt1")).resolves.toBe(false);
+    expect(calls).toHaveLength(1);
   });
 });
 

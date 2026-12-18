@@ -56,16 +56,39 @@ function base64Url(bytes: Uint8Array | string): string {
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-function pemToPkcs8(pem: string): ArrayBuffer {
-  const body = pem
-    .replace(/\\n/g, "\n")
+function derLength(length: number): number[] {
+  if (length < 0x80) return [length];
+  const bytes: number[] = [];
+  for (let n = length; n > 0; n >>= 8) bytes.unshift(n & 0xff);
+  return [0x80 | bytes.length, ...bytes];
+}
+
+// AlgorithmIdentifier for rsaEncryption (1.2.840.113549.1.1.1) with NULL
+// parameters, as PKCS#8 wraps an RSA key.
+const RSA_ALGORITHM = [0x30, 0x0d, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01, 0x05, 0x00];
+
+/**
+ * The key as PKCS#8 DER, which is what Web Crypto imports. Google's
+ * service-account JSON gives "BEGIN PRIVATE KEY" (already PKCS#8); an older
+ * "BEGIN RSA PRIVATE KEY" (PKCS#1) is wrapped, since the Node library this
+ * replaced accepted both.
+ */
+export function pemToPkcs8(pem: string): ArrayBuffer {
+  const text = pem.replace(/\\n/g, "\n");
+  const pkcs1 = /-----BEGIN RSA PRIVATE KEY-----/.test(text);
+  const body = text
     .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----/, "")
     .replace(/-----END [A-Z ]*PRIVATE KEY-----/, "")
     .replace(/\s+/g, "");
   const binary = atob(body);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return bytes.buffer;
+  let der: number[] = new Array(binary.length);
+  for (let i = 0; i < binary.length; i++) der[i] = binary.charCodeAt(i);
+  if (pkcs1) {
+    const octet = [0x04, ...derLength(der.length), ...der];
+    const inner = [0x02, 0x01, 0x00, ...RSA_ALGORITHM, ...octet];
+    der = [0x30, ...derLength(inner.length), ...inner];
+  }
+  return new Uint8Array(der).buffer;
 }
 
 /** The signed RS256 assertion a service account trades for a token. */
@@ -89,17 +112,41 @@ export async function serviceAccountAssertion(
   return `${header}.${claims}.${base64Url(new Uint8Array(signature))}`;
 }
 
-async function fetchJson(url: string, init: RequestInit, timeoutMs?: number): Promise<{ status: number; ok: boolean; body: unknown }> {
+// Retry rules carried over from the library this replaced (gaxios, as
+// googleapis and google-auth-library configured it): a request that got
+// 408, 429 or a 5xx is retried up to 3 times, one that got no answer at all
+// (a network failure) up to 2, waiting 100 ms and doubling. The token call
+// always retries; an API call only for GET and DELETE, the methods
+// googleapis retried -- a POST or PATCH is never sent twice, so a retry can
+// never create a second event. A timeout is not retried: the callers that
+// set one are page renders that would rather say "couldn't read" than wait
+// three times as long.
+const MAX_RETRIES = 3;
+const MAX_NO_RESPONSE_RETRIES = 2;
+let firstRetryDelayMs = 100;
+
+/** Test hook: the first retry's delay (each later one doubles it). */
+export function setGoogleRetryDelayForTests(ms: number): void {
+  firstRetryDelayMs = ms;
+}
+
+function retryableStatus(status: number): boolean {
+  return status === 408 || status === 429 || (status >= 500 && status <= 599);
+}
+
+type JsonAnswer = { status: number; ok: boolean; body: unknown };
+
+async function fetchJsonOnce(url: string, init: RequestInit, timeoutMs?: number): Promise<JsonAnswer> {
   let res: Response;
   try {
     res = await fetch(url, timeoutMs ? { ...init, signal: AbortSignal.timeout(timeoutMs) } : init);
   } catch (err) {
     const name = (err as { name?: string })?.name;
-    const message =
-      name === "TimeoutError" || name === "AbortError"
-        ? `Google request timed out after ${timeoutMs} ms`
-        : `Google request failed: ${err instanceof Error ? err.message : String(err)}`;
-    throw new GoogleApiError(message, 0);
+    const timedOut = name === "TimeoutError" || name === "AbortError";
+    const message = timedOut
+      ? `Google request timed out after ${timeoutMs} ms`
+      : `Google request failed: ${err instanceof Error ? err.message : String(err)}`;
+    throw Object.assign(new GoogleApiError(message, 0), { timedOut });
   }
   const text = await res.text();
   let body: unknown = null;
@@ -111,6 +158,29 @@ async function fetchJson(url: string, init: RequestInit, timeoutMs?: number): Pr
     }
   }
   return { status: res.status, ok: res.ok, body };
+}
+
+async function fetchJson(url: string, init: RequestInit, timeoutMs: number | undefined, mayRetry: boolean): Promise<JsonAnswer> {
+  let retries = 0;
+  let noResponseRetries = 0;
+  for (;;) {
+    const delay = firstRetryDelayMs * 2 ** retries;
+    try {
+      const answer = await fetchJsonOnce(url, init, timeoutMs);
+      if (!answer.ok && mayRetry && retryableStatus(answer.status) && retries < MAX_RETRIES) {
+        retries++;
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        continue;
+      }
+      return answer;
+    } catch (err) {
+      const timedOut = (err as { timedOut?: boolean }).timedOut === true;
+      if (!mayRetry || timedOut || retries >= MAX_RETRIES || noResponseRetries >= MAX_NO_RESPONSE_RETRIES) throw err;
+      retries++;
+      noResponseRetries++;
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+  }
 }
 
 /**
@@ -139,7 +209,8 @@ export async function getGoogleAccessToken(creds: GoogleCredentials, timeoutMs?:
   const { ok, status, body } = await fetchJson(
     TOKEN_URL,
     { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: form },
-    timeoutMs
+    timeoutMs,
+    true
   );
   const answer = (body ?? {}) as { access_token?: string; expires_in?: number; error?: string; error_description?: string };
   if (!ok || !answer.access_token) {
@@ -166,24 +237,37 @@ export type GoogleRequest = {
  * One authorized JSON request. Resolves to Google's parsed answer (null for
  * an empty body, such as a DELETE's 204); throws GoogleApiError for any
  * non-2xx, a network failure or a timeout.
+ *
+ * A 401 means the cached token was revoked before its expiry: it is dropped
+ * and the request made once more with a fresh one. (The old client fetched a
+ * fresh token for every call, so it never met a stale one.)
  */
 export async function googleRequest<T = unknown>(creds: GoogleCredentials, req: GoogleRequest): Promise<T> {
-  const token = await getGoogleAccessToken(creds, req.timeout);
   const url = new URL(req.url);
   for (const [name, value] of Object.entries(req.params ?? {})) {
     if (value !== undefined) url.searchParams.set(name, String(value));
   }
-  const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
-  if (req.data !== undefined) headers["Content-Type"] = "application/json";
-  const { ok, status, body } = await fetchJson(
-    url.toString(),
-    {
-      method: req.method ?? "GET",
-      headers,
-      ...(req.data !== undefined ? { body: JSON.stringify(req.data) } : {}),
-    },
-    req.timeout
-  );
+  const method = req.method ?? "GET";
+  const mayRetry = method === "GET" || method === "DELETE";
+
+  const send = async () => {
+    const token = await getGoogleAccessToken(creds, req.timeout);
+    const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
+    if (req.data !== undefined) headers["Content-Type"] = "application/json";
+    return fetchJson(
+      url.toString(),
+      { method, headers, ...(req.data !== undefined ? { body: JSON.stringify(req.data) } : {}) },
+      req.timeout,
+      mayRetry
+    );
+  };
+
+  let answer = await send();
+  if (answer.status === 401) {
+    tokenCache.delete(cacheKey(creds));
+    answer = await send();
+  }
+  const { ok, status, body } = answer;
   if (!ok) {
     const apiError = (body as { error?: { message?: string } | string } | null)?.error;
     const message =

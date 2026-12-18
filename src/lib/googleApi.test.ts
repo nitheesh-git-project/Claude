@@ -6,6 +6,7 @@ import {
   getGoogleAccessToken,
   googleRequest,
   serviceAccountAssertion,
+  setGoogleRetryDelayForTests,
   type GoogleCredentials,
 } from "@/lib/googleApi";
 
@@ -43,6 +44,7 @@ async function rejection(promise: Promise<unknown>): Promise<GoogleApiError> {
 beforeEach(() => {
   calls = [];
   clearGoogleTokenCache();
+  setGoogleRetryDelayForTests(0);
 });
 
 afterEach(() => {
@@ -163,5 +165,96 @@ describe("googleRequest", () => {
     expect(err).toBeInstanceOf(GoogleApiError);
     expect(err.status).toBe(0);
     expect(err.message).toContain("fetch failed");
+  });
+});
+
+describe("retries, as the replaced library made them", () => {
+  it("retries the token call on a 5xx and on 429", async () => {
+    const tokenAnswers = [json(503, {}), json(429, {}), json(200, { access_token: "tok", expires_in: 3600 })];
+    mockFetch(() => json(500, {}), () => tokenAnswers.shift()!);
+    await expect(getGoogleAccessToken(OAUTH)).resolves.toBe("tok");
+    expect(calls).toHaveLength(3);
+  });
+
+  it("gives up after three retries", async () => {
+    mockFetch(() => json(500, {}), () => json(503, { error: "backendError" }));
+    const err = await rejection(getGoogleAccessToken(OAUTH));
+    expect(err.status).toBe(503);
+    expect(calls).toHaveLength(4);
+  });
+
+  it("never retries a refusal such as invalid_grant", async () => {
+    mockFetch(() => json(500, {}), () => json(400, { error: "invalid_grant" }));
+    await rejection(getGoogleAccessToken(OAUTH));
+    expect(calls).toHaveLength(1);
+  });
+
+  it("retries a GET or DELETE that got a 5xx", async () => {
+    const apiAnswers = [json(500, {}), json(502, {}), json(200, { ok: 1 })];
+    mockFetch(() => apiAnswers.shift()!);
+    await expect(googleRequest(OAUTH, { url: "https://example.googleapis.com/x" })).resolves.toEqual({ ok: 1 });
+    const deleteAnswers = [json(503, {}), json(204, null)];
+    mockFetch(() => deleteAnswers.shift()!);
+    await expect(googleRequest(OAUTH, { url: "https://example.googleapis.com/x", method: "DELETE" })).resolves.toBeNull();
+  });
+
+  // A POST that failed on Google's side may still have created the event;
+  // sending it again could create a second one, with a second invite email.
+  it.each(["POST", "PATCH"] as const)("never sends a %s twice", async (method) => {
+    mockFetch(() => json(500, { error: { message: "Backend Error" } }));
+    const err = await rejection(googleRequest(OAUTH, { url: "https://example.googleapis.com/x", method, data: {} }));
+    expect(err.status).toBe(500);
+    expect(calls.filter((c) => c.url.startsWith("https://example"))).toHaveLength(1);
+  });
+
+  it("retries a GET with no answer at most twice", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        calls.push({ url, init: {} });
+        if (url === "https://oauth2.googleapis.com/token") return json(200, { access_token: "tok", expires_in: 3600 });
+        throw new TypeError("fetch failed");
+      })
+    );
+    await rejection(googleRequest(OAUTH, { url: "https://example.googleapis.com/x" }));
+    expect(calls.filter((c) => c.url.startsWith("https://example"))).toHaveLength(3);
+  });
+
+  it("does not retry a timeout", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        calls.push({ url, init: {} });
+        if (url === "https://oauth2.googleapis.com/token") return json(200, { access_token: "tok", expires_in: 3600 });
+        throw Object.assign(new Error("The operation was aborted due to timeout"), { name: "TimeoutError" });
+      })
+    );
+    const err = await rejection(googleRequest(OAUTH, { url: "https://example.googleapis.com/x", timeout: 8000 }));
+    expect(err.message).toBe("Google request timed out after 8000 ms");
+    expect(calls.filter((c) => c.url.startsWith("https://example"))).toHaveLength(1);
+  });
+
+  it("drops a token Google stopped accepting and tries once more with a fresh one", async () => {
+    const tokens = ["old", "new"];
+    mockFetch(
+      (call) =>
+        (call.init.headers as Record<string, string>).Authorization === "Bearer new" ? json(200, { ok: 1 }) : json(401, { error: { message: "Invalid Credentials" } }),
+      () => json(200, { access_token: tokens.shift(), expires_in: 3600 })
+    );
+    await expect(googleRequest(OAUTH, { url: "https://example.googleapis.com/x", method: "POST", data: {} })).resolves.toEqual({ ok: 1 });
+    expect(calls.map((c) => c.url.startsWith("https://example"))).toEqual([false, true, false, true]);
+  });
+});
+
+describe("service-account keys in the older PKCS#1 form", () => {
+  it("signs with a BEGIN RSA PRIVATE KEY exactly as with the PKCS#8 form", async () => {
+    const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+    const pkcs1 = privateKey.export({ type: "pkcs1", format: "pem" }).toString();
+    expect(pkcs1).toContain("BEGIN RSA PRIVATE KEY");
+    const jwt = await serviceAccountAssertion({ kind: "service-account", email: "x", key: pkcs1, scopes: ["s"] });
+    const [header, claims, signature] = jwt.split(".");
+    const verify = createVerify("RSA-SHA256");
+    verify.update(`${header}.${claims}`);
+    expect(verify.verify(publicKey, Buffer.from(signature, "base64url"))).toBe(true);
   });
 });
