@@ -154,10 +154,16 @@ test("SD-005 the right identity opens the stats page; closing the door drops the
   const pass = cookies.find((c) => c.name === "mr_stats_door");
   expect(pass?.httpOnly).toBe(true);
 
-  // One range for every widget; the URL carries it.
-  await page.getByRole("group", { name: "Time range for every widget" }).getByRole("button", { name: "7D" }).click();
+  // The header names only the site the figures come from, never a switch between two.
+  await expect(page.getByTestId("stats-env")).toHaveText(/^Figures from (Staging · test data|Production)$/);
+
+  // One time range button for every widget; a quick range applies in one click and the URL carries it.
+  await page.getByTestId("stats-range").click();
+  const ranges = page.getByRole("dialog", { name: "Time range" });
+  await ranges.getByRole("group", { name: "Quick ranges" }).getByRole("button", { name: "Last 7 days", exact: true }).click();
+  await expect(ranges).toBeHidden();
   await expect(page).toHaveURL(/range=7d/);
-  await expect(page.getByRole("group", { name: "Time range for every widget" }).getByRole("button", { name: "7D" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("stats-range")).toContainText("Last 7 days");
 
   // Every section from the sidebar, each with its own widgets.
   const nav = page.getByRole("navigation", { name: "Stats sections" });
@@ -426,18 +432,16 @@ test("SD-016 picked dates and filters show as tags, travel in the link and the r
   await page.getByRole("button", { name: "Enter" }).click();
   await boardReady(page);
 
-  await page.getByTestId("stats-filters").click();
-  const panel = page.getByTestId("stats-filters-panel");
-  await expect(panel).toBeVisible();
-  // Both days start on today; From is moved back to the first day the grid offers.
-  await panel.getByRole("button", { name: "From", exact: true }).click();
-  const picker = page.getByRole("dialog", { name: "From which day?" });
+  // A stretch of one's own: the first day the calendar shows, then today, then Apply.
+  await page.getByTestId("stats-range").click();
+  const picker = page.getByRole("dialog", { name: "Time range" });
   await expect(picker).toBeVisible();
-  const days = picker.getByRole("group").getByRole("button");
-  await days.and(page.locator(":enabled")).first().click();
-  await picker.getByRole("button", { name: "Done" }).click();
+  await picker.getByRole("button", { name: "Custom range" }).click();
+  await picker.locator(".bx-rp-day:visible:enabled").first().click();
+  await picker.getByRole("button", { name: /, today/ }).click();
+  await expect(picker).toContainText(/Shows .+ · vs the \d+ days before/);
+  await picker.getByRole("button", { name: "Apply" }).click();
   await expect(picker).toBeHidden();
-  await panel.getByRole("button", { name: "Show these dates" }).click();
   await expect(page).toHaveURL(/range=custom&from=\d{4}-\d{2}-\d{2}&to=\d{4}-\d{2}-\d{2}/, SEEN);
   const url = new URL(page.url());
   const from = url.searchParams.get("from")!;
@@ -448,8 +452,9 @@ test("SD-016 picked dates and filters show as tags, travel in the link and the r
     SEEN
   );
 
-  // The panel stays open; a mode becomes a tag one can take off.
-  if (!(await panel.isVisible())) await page.getByTestId("stats-filters").click();
+  // A mode becomes a tag one can take off.
+  await page.getByTestId("stats-filters").click();
+  const panel = page.getByTestId("stats-filters-panel");
   await panel.getByRole("button", { name: "Online", exact: true }).click();
   await expect(page).toHaveURL(/mode=online/, SEEN);
   const tags = page.getByRole("list", { name: "Filters on" });
@@ -470,6 +475,44 @@ test("SD-016 picked dates and filters show as tags, travel in the link and the r
   });
   expect(res.status, await res.clone().text().catch(() => "")).toBe(200);
   expect(res.headers.get("content-disposition")).toContain(`-${from}-to-${max}-`);
+});
+
+test("SD-019 a window of hours and a stretch to the minute count back from now, say what they compare with, and keep Google's day reports out", async ({ page }) => {
+  await openDoor(page);
+  await page.getByLabel("Your identity", { exact: true }).fill("123456");
+  await page.getByRole("button", { name: "Enter" }).click();
+  await boardReady(page);
+
+  // Last hour: back from now, against the hour before.
+  await page.getByTestId("stats-range").click();
+  const picker = page.getByRole("dialog", { name: "Time range" });
+  await picker.getByRole("button", { name: "Last hour", exact: true }).click();
+  await expect(page).toHaveURL(/range=1h/, SEEN);
+  await expect(page.locator('[data-widget="moneyHero"]').getByTestId("stats-delta")).toContainText("vs the hour before", SEEN);
+
+  // From 00:30 on the first day the calendar shows, until now, the time typed in: the address holds the minute and "now".
+  await page.getByTestId("stats-range").click();
+  await picker.getByRole("button", { name: "Custom range" }).click();
+  await picker.locator(".bx-rp-day:visible:enabled").first().click();
+  await picker.getByLabel("Start time").fill("00:30");
+  await picker.getByRole("checkbox", { name: "Until now" }).check();
+  await expect(picker).toContainText("Shows Since");
+  await expect(picker).toContainText("Google Analytics and Search Console widgets need");
+  await picker.getByRole("button", { name: "Apply" }).click();
+  await expect(page).toHaveURL(/range=custom&from=\d{4}-\d{2}-\d{2}T00%3A30&to=now/, SEEN);
+  await expect(page.getByTestId("stats-range")).toContainText(/^Time range: Since \d+ \w{3}, 00:30/);
+
+  // Escape closes the picker without a change.
+  await page.getByTestId("stats-range").click();
+  await page.keyboard.press("Escape");
+  await expect(picker).toBeHidden();
+  await expect(page).toHaveURL(/to=now/);
+
+  // A hand-edited stretch that ends before it starts falls back to Today.
+  const door = passCookie(await tryDoor("123456", testAddress()));
+  const bad = await (await fetch(`${BASE}/stats?range=custom&from=2026-12-12T10:00&to=2026-12-12T09:00`, { headers: { Cookie: door } })).text();
+  expect(bad).toContain("stats-board");
+  expect(bad).not.toContain("10:00 – 09:00");
 });
 
 test("SD-017 Home shows the month against its goals, says plainly when none are set, and a phone stacks it by priority", async ({ browser }) => {

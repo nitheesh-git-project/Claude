@@ -338,18 +338,31 @@ client is the only writer and the log is append-only from any session.
     office already holds.** Nine sections in a labelled sidebar (`?s=`:
     Overview, Live, People, Sessions, Money, Catalog & pricing, Trust &
     safety, Settings, System health), one set of filters for every widget
-    (`?range=today|7d|30d|90d|all`, `?mode=online|home`,
-    `?country=india|abroad`; India is `pricing_country` null or `IN`) and a
-    widget's own override (`?f_<widget>=mode.country`). Ranges run in whole
-    IST days ending with today; "Today" compares with the same weekday last
-    week. Picked dates are `?range=custom&from=YYYY-MM-DD&to=YYYY-MM-DD`,
-    whole IST days inside the last 90 (`CUSTOM_RANGE_MAX_DAYS`, the logs'
-    read window), compared with as many days just before; dates outside
-    that, reversed or unreadable fall back to Today (`parseBentoFilters`).
-    Google Analytics reports are kept per preset range, so on picked dates
-    its widgets say to pick a preset rather than show another range's
-    visits. The mode, country and dates sit behind one "Filters" button
-    and show as removable tags; "Copy link" copies the address, which
+    (a time range, `?mode=online|home`, `?country=india|abroad`; India is
+    `pricing_country` null or `IN`) and a widget's own override
+    (`?f_<widget>=mode.country`). The time range is one button
+    (`RangePicker.tsx`, its rules pure in `statsRangePicker.ts`): quick
+    ranges in a rail -- Last 15 minutes, hour, 6 hours, 24 hours
+    (`?range=15m|1h|6h|24h`, back from now, against as long before),
+    Today, Yesterday (`?range=yesterday`), Last 7, 30, 90 days, All time
+    (`?range=today|7d|30d|90d|all`) -- which apply in one click, and a
+    custom range picked on two months (one in a narrow panel, a sheet from
+    the bottom on a phone) or typed as days and times, then applied:
+    `?range=custom&from=&to=`, each end a day (`YYYY-MM-DD`, its midnight or
+    the end of it) or an IST minute (`YYYY-MM-DDTHH:MM`), and `to=now` for
+    "Until now". Presets run in whole IST days ending with today; "Today"
+    and "Yesterday" compare with the same weekday the week before, anything
+    else with as long just before. A custom range must start inside the
+    last 90 days (`CUSTOM_RANGE_MAX_DAYS`, the logs' read window), end by
+    the end of today and start before it ends; anything else, unreadable
+    or hand-edited, falls back to Today (`parseBentoFilters`), and the
+    picker refuses it with the same check before Apply. Google Analytics
+    and Search Console reports are kept per whole-day preset only
+    (`bentoDayPreset`), so on a window of hours, Yesterday or a custom
+    range their widgets say which ranges they need rather than show
+    another range's figures, and the picker says so as it is chosen. The
+    mode and country sit behind one "Filters" button and show as removable
+    tags; "Copy link" copies the address, which
     already holds every filter (the link still asks for the identity).
     A headline figure says how it moved against the period before
     (`compareFigures` in `statsCompare.ts`: ▲/▼ with a percentage, "New",
@@ -454,9 +467,9 @@ client is the only writer and the log is append-only from any session.
     with the `GA4_SERVICE_ACCOUNT_*` pair, or with the GA OAuth client and
     Search Console's own `GSC_OAUTH_REFRESH_TOKEN`, when no `GSC_*` one is
     set; Analytics' refresh token is never reused). Its
-    four Live widgets follow 7D / 30D / 90D / All only (Search Console runs
-    two to three days behind and has no "today"); Today and picked dates say
-    so. A page under `/admin` or `/stats` is never listed. A fifth widget,
+    four Live widgets follow the last 7, 30, 90 days and All time only
+    (Search Console runs two to three days behind and has no "today");
+    Today, a window of hours, Yesterday and a custom range say so. A page under `/admin` or `/stats` is never listed. A fifth widget,
     "Pages Google has indexed", asks Google's URL Inspection API about each
     sitemap page (one call a page, 2,000 a day allowed) once a day per
     server, after the page is sent (`after`), so the page never waits on
@@ -470,13 +483,15 @@ client is the only writer and the log is append-only from any session.
     widget's menu and the expanded view, opening in a new tab), and only to
     screens that admin's scope opens (`statsDrillLinks`, through
     `visibleScreenKeys`); everyone else's render carries none.
-  - **Where it is.** The header shows Staging or Production as a label only
-    (from `NEXT_PUBLIC_SHOW_DEBUG_NAV`, the debug bar's own signal) and
-    "Test data" on staging; each deployment reads its own database. Home
+  - **Where it is.** The header names only the site the figures come from,
+    one label, never a switch between the two: "Staging · test data" in
+    amber on staging, "Production" in green on the live site (from
+    `NEXT_PUBLIC_SHOW_DEBUG_NAV`, the debug bar's own signal); each
+    deployment reads its own database. Home
     and Live re-read once a minute while the tab is visible.
   - The page stands alone (`isStatsRoute`: no Navbar, no Footer) but keeps
     the debug bar, and is `noindex`.
-  Tests: `statsDoor.test.ts` (the names pass too), `statsOverview.test.ts`, `statsBento.test.ts` (picked dates too), `statsCompare.test.ts`, `statsDrill.test.ts`, `statsGoals.test.ts`, `statsWeekly.test.ts`; `e2e/stats-door.spec.ts`; `/stats` is in the
+  Tests: `statsDoor.test.ts` (the names pass too), `statsOverview.test.ts`, `statsBento.test.ts` (picked dates and the time range too), `statsRangePicker.test.ts`, `statsCompare.test.ts`, `statsDrill.test.ts`, `statsGoals.test.ts`, `statsWeekly.test.ts`; `e2e/stats-door.spec.ts`; `/stats` is in the
   accessibility scan's `PAGES`.
 - **Rate limiting is Postgres, not Redis, and it fails open.** 173 route
   handlers had nothing throttled. `src/lib/rateLimit.ts` holds the named

@@ -12,7 +12,7 @@ import { formatClinicDateShort, formatClinicTime } from "./formatDateTime";
 import { promoCodeState } from "./promoCodes";
 import { RISK_SEVERITY_LABELS, type RiskSeverity } from "./riskSignals";
 import { isUserActivityAction, USER_ACTIVITY_META } from "./userActivity";
-import { bentoFiltersNoun, istDayStart } from "./statsBento";
+import { bentoDayPreset, bentoFiltersNoun, istDayStart } from "./statsBento";
 import {
   countText,
   pctOf,
@@ -124,7 +124,7 @@ export function liveNow(c: BentoCtx): BentoWidgetData {
 // ---------------------------------------------------------------- Google Analytics widgets
 
 /** What a Google Analytics widget says while the page shows picked dates. */
-export const GA_CUSTOM_NOTE = "Google Analytics figures follow the Today, 7D, 30D, 90D and All buttons. Pick one of those to see visits.";
+export const GA_CUSTOM_NOTE = "Google Analytics keeps whole-day reports for Today, the last 7, 30 or 90 days and All time. Pick one of those in the time range to see visits.";
 
 /** The GA figures for this widget's range, or the widget to show instead. */
 function gaWindow(c: BentoCtx, id: "locations" | "sources", title: string, subtitle: string) {
@@ -132,12 +132,13 @@ function gaWindow(c: BentoCtx, id: "locations" | "sources", title: string, subti
   if (!ga || ga.state === "not-set-up") {
     return { blocked: { id, title, subtitle, panes: [{ label: "", blocks: [{ k: "empty", text: GA_NOTE, tone: "off" }] }] } as BentoWidgetData };
   }
-  // Google Analytics' reports are fetched for the preset ranges only; picked
-  // dates say so rather than show another window's visits as theirs.
-  if (c.f.range === "custom") {
+  // Google Analytics' reports are fetched for the whole-day presets only; a
+  // window of hours, yesterday or a picked stretch says so rather than show
+  // another window's visits as its own.
+  const range = bentoDayPreset(c.f);
+  if (!range) {
     return { blocked: { id, title, subtitle, panes: [{ label: "", blocks: [{ k: "empty", text: GA_CUSTOM_NOTE, tone: "off" }] }] } as BentoWidgetData };
   }
-  const range = c.f.range;
   if (ga.state !== "ok" || !ga.data?.byRange?.[range]) return { blocked: unreadableWidget(id, title) };
   return { data: ga.data, window: ga.data.byRange[range] };
 }

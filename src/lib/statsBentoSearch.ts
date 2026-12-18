@@ -12,15 +12,15 @@
 
 import { countryInfo } from "./countryPricing";
 import { formatClinicDateShort, formatClinicTime } from "./formatDateTime";
-import { bentoFiltersNoun } from "./statsBento";
+import { bentoDayPreset, bentoFiltersNoun } from "./statsBento";
 import { countText, unreadableWidget, type BentoBlock, type BentoWidgetData } from "./statsBentoBlocks";
 import type { BentoCtx } from "./statsBentoCommon";
 import { gscCountryCode, gscDeviceLabel, type GscRow, type GscWindow } from "./searchConsoleReport";
 import { summariseIndex } from "./searchConsoleIndex";
 
 export const GSC_NOTE = "Google Search Console isn't connected to this page yet. Google's search figures will show here once it is.";
-export const GSC_TODAY_NOTE = "Google Search Console reports run two to three days behind, so there is no figure for today. Pick 7D, 30D, 90D or All.";
-export const GSC_CUSTOM_NOTE = "Google Search Console figures follow the 7D, 30D, 90D and All buttons. Pick one of those to see search performance.";
+export const GSC_TODAY_NOTE = "Google Search Console reports run two to three days behind, so there is no figure for today. Pick the last 7, 30 or 90 days, or All time.";
+export const GSC_CUSTOM_NOTE = "Google Search Console keeps whole-day reports for the last 7, 30 or 90 days and All time. Pick one of those in the time range to see search performance.";
 
 type Id = "searchOverview" | "searchQueries" | "searchPages" | "searchWhere" | "searchIndex";
 
@@ -32,10 +32,11 @@ function blockedWidget(id: Id, title: string, text: string): BentoWidgetData {
 function gscWindow(c: BentoCtx, id: Id, title: string) {
   const g = c.inputs.gsc;
   if (!g || (g as { state?: string }).state === "not-set-up") return { blocked: blockedWidget(id, title, GSC_NOTE) };
-  if (c.f.range === "custom") return { blocked: blockedWidget(id, title, GSC_CUSTOM_NOTE) };
-  if (c.f.range === "today") return { blocked: blockedWidget(id, title, GSC_TODAY_NOTE) };
+  const range = bentoDayPreset(c.f);
+  if (!range) return { blocked: blockedWidget(id, title, GSC_CUSTOM_NOTE) };
+  if (range === "today") return { blocked: blockedWidget(id, title, GSC_TODAY_NOTE) };
   if (g.state !== "ok") return { blocked: unreadableWidget(id, title) };
-  const window = g.data.byRange[c.f.range];
+  const window = g.data.byRange[range];
   if (!window) return { blocked: unreadableWidget(id, title) };
   return { window, asOfMs: g.data.asOfMs };
 }

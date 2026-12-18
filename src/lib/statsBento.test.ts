@@ -9,6 +9,10 @@ import {
   bentoFilterBounds,
   bentoFilterDays,
   bentoFilterPreviousBounds,
+  bentoDayPreset,
+  BENTO_PICKER_PRESETS,
+  istMinuteOfKey,
+  istTimeKey,
   bentoFiltersLabel,
   bentoFiltersNoun,
   bentoFiltersSlug,
@@ -370,7 +374,7 @@ describe("picked dates (?range=custom&from=&to=)", () => {
     expect(new Date(b.toMs).toISOString()).toBe("2026-11-05T18:30:00.000Z");
     const prev = bentoFilterPreviousBounds(f, NOW);
     expect(prev).toMatchObject({ toMs: b.fromMs, fromMs: b.fromMs - 3 * 86_400_000, label: "vs the 3 days before" });
-    expect(bentoFilterDays(f)).toBe(3);
+    expect(bentoFilterDays(f, NOW)).toBe(3);
   });
 
   it("names the stretch in words and in a file name", () => {
@@ -388,5 +392,94 @@ describe("picked dates (?range=custom&from=&to=)", () => {
     expect(bentoFiltersLabel(f)).toBe("Last 7 days");
     expect(bentoFiltersSlug(f)).toBe("7d");
     expect(bentoFilterBounds(f, NOW)).toEqual(bentoRangeBounds("7d", NOW));
+  });
+});
+
+describe("the time range picker: windows ending now, yesterday, picked minutes", () => {
+  // 12 Dec 2026, 6 pm IST.
+  const NOW = Date.parse("2026-12-12T12:30:00Z");
+  const HOUR = 3_600_000;
+  const read = (q: Record<string, string>) => parseBentoFilters((k) => q[k], NOW);
+
+  it("lists the quick ranges in the picker's order", () => {
+    expect(BENTO_PICKER_PRESETS.map((p) => p.label)).toEqual([
+      "Last 15 minutes", "Last hour", "Last 6 hours", "Last 24 hours", "Today", "Yesterday", "Last 7 days", "Last 30 days", "Last 90 days", "All time",
+    ]);
+  });
+
+  it("counts a window of minutes or hours back from now, against as long before it", () => {
+    const f = read({ range: "6h" });
+    expect(f.range).toBe("6h");
+    expect(bentoFilterBounds(f, NOW)).toEqual({ fromMs: NOW - 6 * HOUR, toMs: NOW });
+    expect(bentoFilterPreviousBounds(f, NOW)).toEqual({ fromMs: NOW - 12 * HOUR, toMs: NOW - 6 * HOUR, label: "vs the 6 hours before" });
+    expect(bentoFiltersLabel(read({ range: "15m" }))).toBe("Last 15 minutes");
+    expect(bentoFiltersNoun(read({ range: "1h" }))).toBe("in the last hour");
+    expect(bentoFiltersSlug(read({ range: "24h" }))).toBe("24h");
+    // 24 hours back from 6 pm touches yesterday and today.
+    expect(bentoFilterDays(read({ range: "24h" }), NOW)).toBe(2);
+    expect(bentoFilterDays(read({ range: "1h" }), NOW)).toBe(1);
+  });
+
+  it("reads yesterday as the whole IST day before today, against the same weekday a week earlier", () => {
+    const f = read({ range: "yesterday" });
+    const b = bentoFilterBounds(f, NOW);
+    expect(new Date(b.fromMs).toISOString()).toBe("2026-12-10T18:30:00.000Z");
+    expect(new Date(b.toMs).toISOString()).toBe("2026-12-11T18:30:00.000Z");
+    expect(bentoFilterPreviousBounds(f, NOW)).toMatchObject({ fromMs: b.fromMs - 7 * 86_400_000, label: "vs the same day last week" });
+    expect(bentoFiltersLabel(f)).toBe("Yesterday");
+    expect(bentoFiltersNoun(f)).toBe("yesterday");
+  });
+
+  it("keeps Google's day reports to the five whole-day presets", () => {
+    expect(bentoDayPreset(read({ range: "30d" }))).toBe("30d");
+    expect(bentoDayPreset(read({ range: "today" }))).toBe("today");
+    expect(bentoDayPreset(read({ range: "1h" }))).toBeNull();
+    expect(bentoDayPreset(read({ range: "yesterday" }))).toBeNull();
+    expect(bentoDayPreset(read({ range: "custom", from: "2026-11-03", to: "2026-11-05" }))).toBeNull();
+  });
+
+  it("reads IST minutes, and refuses ones that are not real", () => {
+    expect(new Date(istMinuteOfKey("2026-12-12T09:30") as number).toISOString()).toBe("2026-12-12T04:00:00.000Z");
+    expect(istMinuteOfKey("2026-12-12T24:00")).toBeNull();
+    expect(istMinuteOfKey("2026-12-12T9:30")).toBeNull();
+    expect(istMinuteOfKey("2026-02-30T09:30")).toBeNull();
+    expect(istTimeKey(NOW)).toBe("18:00");
+  });
+
+  it("takes a picked stretch to the minute, or until now", () => {
+    const f = read({ range: "custom", from: "2026-12-10T09:00", to: "2026-12-11T18:00" });
+    expect(f.custom).toEqual({ from: "2026-12-10T09:00", to: "2026-12-11T18:00" });
+    const b = bentoFilterBounds(f, NOW);
+    expect(b.toMs - b.fromMs).toBe(33 * HOUR);
+    expect(bentoFiltersLabel(f)).toBe("10 Dec, 09:00 – 11 Dec, 18:00");
+    expect(bentoFiltersNoun(f)).toBe("between 10 Dec, 09:00 and 11 Dec, 18:00");
+    expect(bentoFiltersSlug(f)).toBe("2026-12-10T0900-to-2026-12-11T1800");
+    expect(bentoFilterPreviousBounds(f, NOW)).toMatchObject({ toMs: b.fromMs, fromMs: b.fromMs - 33 * HOUR, label: "vs the 33 hours before" });
+    expect(bentoFilterDays(f, NOW)).toBe(2);
+
+    const sameDay = read({ range: "custom", from: "2026-12-12T09:00", to: "2026-12-12T11:30" });
+    expect(bentoFiltersLabel(sameDay)).toBe("12 Dec, 09:00 – 11:30");
+
+    const since = read({ range: "custom", from: "2026-12-12T09:00", to: "now" });
+    expect(bentoFilterBounds(since, NOW)).toEqual({ fromMs: istMinuteOfKey("2026-12-12T09:00"), toMs: NOW });
+    expect(bentoFiltersLabel(since)).toBe("Since 12 Dec, 09:00");
+    expect(bentoFiltersNoun(since)).toBe("since 12 Dec, 09:00");
+    expect(bentoFiltersSlug(since)).toBe("since-2026-12-12T0900");
+    expect(bentoFilterPreviousBounds(since, NOW)?.label).toBe("vs the 9 hours before");
+
+    const sinceDay = read({ range: "custom", from: "2026-12-01", to: "now" });
+    expect(bentoFiltersLabel(sinceDay)).toBe("Since 1 Dec");
+    expect(bentoFilterPreviousBounds(sinceDay, NOW)?.label).toBe("vs the same length of time before");
+  });
+
+  it("refuses a picked stretch that is reversed, empty, too old or past today", () => {
+    expect(parseCustomRange("2026-12-12T10:00", "2026-12-12T09:00", NOW)).toBeNull();
+    expect(parseCustomRange("2026-12-12T10:00", "2026-12-12T10:00", NOW)).toBeNull();
+    expect(parseCustomRange("2026-09-13T23:00", "now", NOW)).toBeNull();
+    expect(parseCustomRange("2026-12-12T09:00", "2026-12-13T00:10", NOW)).toBeNull();
+    expect(parseCustomRange("2026-12-12T09:00", "later", NOW)).toBeNull();
+    // Later today is allowed, as a whole today is.
+    expect(parseCustomRange("2026-12-12T09:00", "2026-12-12T23:30", NOW)).toEqual({ from: "2026-12-12T09:00", to: "2026-12-12T23:30" });
+    expect(read({ range: "15x" }).range).toBe("today");
   });
 });
