@@ -1,5 +1,5 @@
 import "server-only";
-import { JWT, OAuth2Client } from "google-auth-library";
+import { googleRequest, type GoogleCredentials } from "@/lib/googleApi";
 import { gaBatchRequest, gaConfig, gaRealtimeRequest, istDate, parseGa, type GaAuth, type GaData, type GaInput } from "@/lib/googleAnalyticsReport";
 
 // Reads the stats page's Google Analytics figures through the GA4 Data API,
@@ -24,11 +24,10 @@ const SCOPE = "https://www.googleapis.com/auth/analytics.readonly";
 const API = "https://analyticsdata.googleapis.com/v1beta";
 const TIMEOUT_MS = 8_000;
 
-function gaClient(auth: GaAuth) {
-  if (auth.kind === "service-account") return new JWT({ email: auth.email, key: auth.key, scopes: [SCOPE] });
-  const client = new OAuth2Client(auth.clientId, auth.clientSecret);
-  client.setCredentials({ refresh_token: auth.refreshToken });
-  return client;
+function gaClient(auth: GaAuth): GoogleCredentials {
+  return auth.kind === "service-account"
+    ? { kind: "service-account", email: auth.email, key: auth.key, scopes: [SCOPE] }
+    : { kind: "oauth", clientId: auth.clientId, clientSecret: auth.clientSecret, refreshToken: auth.refreshToken };
 }
 
 // The page re-reads once a minute while a tab is open, and a GA4 property
@@ -56,10 +55,10 @@ export async function loadGaInput(nowMs: number): Promise<GaInput> {
   const key = `${config.propertyId}:${istDate(nowMs)}`;
   if (fresh(keptFailure, key, FAILURE_TTL_MS, now)) return { state: "unreadable" };
 
-  const client = gaClient(config.auth);
+  const creds = gaClient(config.auth);
   const property = `${API}/properties/${config.propertyId}`;
   const call = (url: string, data: unknown) =>
-    client.request({ url, method: "POST", data, timeout: TIMEOUT_MS }).then((r) => r.data);
+    googleRequest(creds, { url, method: "POST", data, timeout: TIMEOUT_MS });
   try {
     // The realtime count is extra: if it alone fails the rest still shows.
     const [batch, realtime] = await Promise.all([

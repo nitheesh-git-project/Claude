@@ -216,7 +216,7 @@ GitHub Actions (maintenance cron) ───────────────�
 | **Styling & motion** | Tailwind CSS v4, Motion (Framer Motion) 14, Font Awesome 7 |
 | **Data & auth** | Supabase - Postgres, Auth, Storage, Realtime (`@supabase/ssr`, `@supabase/supabase-js`) |
 | **Payments** | Razorpay (orders, webhooks, refunds) |
-| **Video & calendar** | Google Calendar API + Google Meet (`googleapis`, `google-auth-library`) |
+| **Video & calendar** | Google Calendar API + Google Meet (direct REST calls through `src/lib/googleApi.ts`, no Google SDK) |
 | **Rich text** | Tiptap 3 (allow-listed JSON, rendered as React elements - no HTML); tables where a surface opts in (announcements, the notebook) |
 | **Documents** | `pdf-lib` for PDF exports and receipts |
 | **Phone numbers** | `libphonenumber-js` |

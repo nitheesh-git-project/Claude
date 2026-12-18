@@ -1,5 +1,4 @@
-import { google } from "googleapis";
-import { randomUUID } from "node:crypto";
+import { googleRequest, type GoogleCredentials } from "@/lib/googleApi";
 import { BASE_DURATION_MINUTES } from "@/lib/pricing";
 import { openMeetSpaceAccess } from "@/lib/googleMeetSpace";
 import { isValidTimeZone } from "@/lib/timeZone";
@@ -17,24 +16,30 @@ function normalizeTimezone(timezone: string | null | undefined): string {
 }
 
 /**
- * Privileged server-only client for the dedicated Calendar. Bypasses no
+ * Privileged server-only credentials for the dedicated Calendar. Bypasses no
  * security itself, but the refresh token gives full read/write access to
  * calendar events on the one authorized Gmail account's dedicated calendar
  * -- never import this from a Client Component or expose it to the browser.
  * Mirrors createAdminClient()'s "fresh instance per call" shape.
  */
-function getOAuthClient() {
-  const oauth2Client = new google.auth.OAuth2(
-    process.env.GOOGLE_CALENDAR_CLIENT_ID,
-    process.env.GOOGLE_CALENDAR_CLIENT_SECRET
-  );
-  oauth2Client.setCredentials({ refresh_token: process.env.GOOGLE_CALENDAR_REFRESH_TOKEN });
-  return oauth2Client;
+function calendarCredentials(): GoogleCredentials {
+  return {
+    kind: "oauth",
+    clientId: process.env.GOOGLE_CALENDAR_CLIENT_ID ?? "",
+    clientSecret: process.env.GOOGLE_CALENDAR_CLIENT_SECRET ?? "",
+    refreshToken: process.env.GOOGLE_CALENDAR_REFRESH_TOKEN ?? "",
+  };
 }
 
-function getCalendarClient() {
-  return google.calendar({ version: "v3", auth: getOAuthClient() });
+const CALENDAR_API = "https://www.googleapis.com/calendar/v3";
+
+function eventsUrl(calendarId: string, eventId?: string): string {
+  const base = `${CALENDAR_API}/calendars/${encodeURIComponent(calendarId)}/events`;
+  return eventId ? `${base}/${encodeURIComponent(eventId)}` : base;
 }
+
+/** The two fields of a Calendar event this module reads back. */
+type CalendarEvent = { id?: string | null; hangoutLink?: string | null };
 
 function logCalendarError(action: string, appointmentId: string, err: unknown) {
   const message = err instanceof Error ? err.message : String(err);
@@ -147,20 +152,22 @@ export async function createSessionCalendarEvent(
     return { error: "GOOGLE_CALENDAR_ID is not configured" };
   }
   try {
-    const auth = getOAuthClient();
-    const calendar = google.calendar({ version: "v3", auth });
+    const auth = calendarCredentials();
     const tz = normalizeTimezone(timezone);
     const start = new Date(slotTime);
     const end = new Date(start.getTime() + (durationMinutes ?? BASE_DURATION_MINUTES) * 60_000);
 
-    const res = await calendar.events.insert({
-      calendarId,
-      // Only meaningful when a conference is actually requested; harmless
-      // otherwise, but kept conditional so a home-visit insert doesn't
-      // advertise conference support it isn't using.
-      conferenceDataVersion: withMeet ? 1 : 0,
-      sendUpdates: "all",
-      requestBody: {
+    const event = await googleRequest<CalendarEvent>(auth, {
+      url: eventsUrl(calendarId),
+      method: "POST",
+      params: {
+        // Only meaningful when a conference is actually requested; harmless
+        // otherwise, but kept conditional so a home-visit insert doesn't
+        // advertise conference support it isn't using.
+        conferenceDataVersion: withMeet ? 1 : 0,
+        sendUpdates: "all",
+      },
+      data: {
         summary: summary ?? "Physiotherapy Session",
         start: { dateTime: start.toISOString(), timeZone: tz },
         end: { dateTime: end.toISOString(), timeZone: tz },
@@ -184,12 +191,12 @@ export async function createSessionCalendarEvent(
       },
     });
 
-    const eventId = res.data.id;
+    const eventId = event?.id;
     if (!eventId) {
       return { error: "Calendar API did not return an event id" };
     }
     if (withMeet) {
-      const meetLink = res.data.hangoutLink;
+      const meetLink = event?.hangoutLink;
       if (!meetLink) {
         return { error: "Calendar API did not return an event id / Meet link" };
       }
@@ -247,7 +254,7 @@ export async function openMeetAccessForLink(
   meetLink: string
 ): Promise<true | { error: string }> {
   try {
-    const result = await openMeetSpaceAccess(getOAuthClient(), meetLink);
+    const result = await openMeetSpaceAccess(calendarCredentials(), meetLink);
     if (result !== true) {
       console.error(
         `[googleCalendar] open access failed for appointment ${appointmentId}: ${result.error}`
@@ -310,17 +317,15 @@ export async function updateSessionMeetEvent(
     return { error: "GOOGLE_CALENDAR_ID is not configured" };
   }
   try {
-    const calendar = getCalendarClient();
     const tz = normalizeTimezone(timezone);
     const start = new Date(slotTime);
     const end = new Date(start.getTime() + (durationMinutes ?? BASE_DURATION_MINUTES) * 60_000);
 
-    const res = await calendar.events.patch({
-      calendarId,
-      eventId,
-      sendUpdates: "all",
-      ...(newConference ? { conferenceDataVersion: 1 } : {}),
-      requestBody: {
+    const event = await googleRequest<CalendarEvent>(calendarCredentials(), {
+      url: eventsUrl(calendarId, eventId),
+      method: "PATCH",
+      params: { sendUpdates: "all", conferenceDataVersion: newConference ? 1 : undefined },
+      data: {
         start: { dateTime: start.toISOString(), timeZone: tz },
         end: { dateTime: end.toISOString(), timeZone: tz },
         attendees: [{ email: patientEmail }, { email: therapistEmail }],
@@ -335,7 +340,7 @@ export async function updateSessionMeetEvent(
                 // Random, unlike creation: a fixed id would hand back the
                 // existing conference instead of a new one.
                 createRequest: {
-                  requestId: `${appointmentId}-${randomUUID()}`,
+                  requestId: `${appointmentId}-${crypto.randomUUID()}`,
                   conferenceSolutionKey: { type: "hangoutsMeet" },
                 },
               },
@@ -344,7 +349,7 @@ export async function updateSessionMeetEvent(
       },
     });
     if (newConference) {
-      const meetLink = res.data.hangoutLink;
+      const meetLink = event?.hangoutLink;
       if (!meetLink) return { error: "Calendar API did not return a new Meet link" };
       return { meetLink };
     }
@@ -367,12 +372,14 @@ export async function deleteSessionMeetEvent(appointmentId: string, eventId: str
     return false;
   }
   try {
-    const calendar = getCalendarClient();
-    await calendar.events.delete({ calendarId, eventId, sendUpdates: "all" });
+    await googleRequest(calendarCredentials(), {
+      url: eventsUrl(calendarId, eventId),
+      method: "DELETE",
+      params: { sendUpdates: "all" },
+    });
     return true;
   } catch (err) {
-    const status = (err as { code?: number; response?: { status?: number } })?.code ??
-      (err as { response?: { status?: number } })?.response?.status;
+    const status = (err as { status?: number })?.status;
     if (status === 404 || status === 410) {
       return true;
     }

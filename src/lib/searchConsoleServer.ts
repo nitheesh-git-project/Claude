@@ -1,6 +1,6 @@
 import "server-only";
 import { after } from "next/server";
-import { JWT, OAuth2Client } from "google-auth-library";
+import { googleRequest, type GoogleCredentials } from "@/lib/googleApi";
 import { istDate, type GaAuth } from "@/lib/googleAnalyticsReport";
 import { gscConfig, gscRequests, parseGsc, type GscData, type GscInput } from "@/lib/searchConsoleReport";
 import {
@@ -44,11 +44,10 @@ const SCOPE = "https://www.googleapis.com/auth/webmasters.readonly";
 const API = "https://www.googleapis.com/webmasters/v3/sites";
 const TIMEOUT_MS = 8_000;
 
-function gscClient(auth: GaAuth) {
-  if (auth.kind === "service-account") return new JWT({ email: auth.email, key: auth.key, scopes: [SCOPE] });
-  const client = new OAuth2Client(auth.clientId, auth.clientSecret);
-  client.setCredentials({ refresh_token: auth.refreshToken });
-  return client;
+function gscClient(auth: GaAuth): GoogleCredentials {
+  return auth.kind === "service-account"
+    ? { kind: "service-account", email: auth.email, key: auth.key, scopes: [SCOPE] }
+    : { kind: "oauth", clientId: auth.clientId, clientSecret: auth.clientSecret, refreshToken: auth.refreshToken };
 }
 
 // Search Console's own reports only move a few times a day, and the page
@@ -74,11 +73,11 @@ export async function loadGscInput(nowMs: number): Promise<GscInput> {
   if (fresh(keptFailure, key, FAILURE_TTL_MS, now)) return { state: "unreadable" };
   if (fresh(keptData, key, REPORT_TTL_MS, now)) return { state: "ok", data: { ...keptData.value, asOfMs: keptData.at } };
 
-  const client = gscClient(config.auth);
+  const creds = gscClient(config.auth);
   const url = `${API}/${encodeURIComponent(config.siteUrl)}/searchAnalytics/query`;
   try {
     const answers = await Promise.all(
-      gscRequests(nowMs).map(({ body }) => client.request({ url, method: "POST", data: body, timeout: TIMEOUT_MS }).then((r) => r.data))
+      gscRequests(nowMs).map(({ body }) => googleRequest(creds, { url, method: "POST", data: body, timeout: TIMEOUT_MS }))
     );
     const data = parseGsc(answers, nowMs);
     keptData = { key, at: now, value: data };
@@ -125,7 +124,7 @@ async function indexPaths(): Promise<string[]> {
 }
 
 async function inspectAll(siteUrl: string, auth: GaAuth): Promise<void> {
-  const client = gscClient(auth);
+  const creds = gscClient(auth);
   const paths = await indexPaths();
   const pages: GscIndexPage[] = new Array(paths.length);
   let next = 0;
@@ -133,8 +132,8 @@ async function inspectAll(siteUrl: string, auth: GaAuth): Promise<void> {
     while (next < paths.length) {
       const i = next++;
       try {
-        const r = await client.request({ url: INSPECT_API, method: "POST", data: gscInspectionRequest(siteUrl, paths[i]), timeout: TIMEOUT_MS });
-        pages[i] = parseInspection(paths[i], r.data);
+        const answer = await googleRequest(creds, { url: INSPECT_API, method: "POST", data: gscInspectionRequest(siteUrl, paths[i]), timeout: TIMEOUT_MS });
+        pages[i] = parseInspection(paths[i], answer);
       } catch (error) {
         console.error("Google URL Inspection failed:", paths[i], error instanceof Error ? error.message : error);
         pages[i] = uncheckedPage(paths[i]);
