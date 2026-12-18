@@ -101,3 +101,8 @@ baseline.json
 coverage-ledger.json
 *.sarif
 security-audit-out/
+
+# Cloudflare (OpenNext) build output and local secrets
+.open-next/
+.wrangler/
+.dev.vars
