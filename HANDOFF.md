@@ -24,7 +24,14 @@ GitHub repo, as the base for future web apps. Nothing physio-specific.
 - Doc templates: THREAT-MODEL, DATA-POLICY, LIFECYCLE-STATES, STAGING, PRODUCT-GUIDE.
 
 ## Current state
-Questionnaire done. Waiting for the user to create the new repo via the form.
+Repo created and cloned at /home/user/webapp-starter-kit (empty remote, branch main, nothing committed yet).
+Written: package.json (+npm install done), app.config.json, src/ (config, lib incl. guards/adminScope/
+adminSettings/money/formatDateTime/rateLimit/systemHealth/payments, proxy, all pages, admin sections,
+API routes), supabase/schema.sql. Module markers: lines `>>> module:NAME` ... `<<< module:NAME`
+(modules: payments, org, debugBar) -- init strips disabled blocks.
 
 ## Next step
-Once repo exists: add_repo (push), clone, scaffold, verify (lint/test/build), push.
+Configs (next/eslint/vitest/playwright/.gitignore/.env.example/supabase config.toml), scripts (init,
+staging-sql, run-schema, seed-qa, check-*, context budget), e2e specs, .claude (settings, hook, skills
+copy), workflows, docs (CLAUDE.md, rules, templates). Then npm run verify, test init in scratch copy,
+commit + push main.
