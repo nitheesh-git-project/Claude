@@ -13,7 +13,10 @@ const DASHBOARD_PREFIXES = ["/patient/dashboard", "/therapist/dashboard", "/admi
  * so the server cannot price them per visitor; the page's own script reads
  * this and formats prices in the visitor's currency (PricingProvider).
  * Written only when it is missing or has changed, and never decides a
- * charge -- checkout routes read the header again themselves.
+ * charge -- checkout routes read the header again themselves. On public
+ * pages the matcher only runs the proxy while the cookie is missing, so a
+ * visitor who moves country keeps the old one until it expires (30 days);
+ * display only, and the footer's country picker overrides it.
  */
 function withGeoCookie(request: NextRequest, response: NextResponse): NextResponse {
   const detected = geoCountryFromHeaders(request.headers);
@@ -60,10 +63,16 @@ export async function proxy(request: NextRequest, event: NextFetchEvent) {
       NextResponse.rewrite(new URL(`${HOME_PREVIEW_PATH}${request.nextUrl.search}`, request.url))
     );
   }
-  // Every other page: nothing but the country cookie.
+  // Every other page: nothing but the country cookie. The matcher only sends
+  // a public page here while that cookie is missing, so this runs once per
+  // visitor (per cookie lifetime), not on every page view.
   return withGeoCookie(request, NextResponse.next());
 }
 
+// Matcher values must be literals (Next reads them at build time), so the
+// cookie names below are spelled out: "mr_geo" is GEO_COOKIE
+// (src/lib/countryGeo.ts) and "mr_home_preview" is HOME_PREVIEW_COOKIE
+// (src/lib/homeVariant.ts). Rename one there and it must change here too.
 export const config = {
   matcher: [
     "/patient/dashboard/:path*",
@@ -71,8 +80,12 @@ export const config = {
     "/admin/dashboard/:path*",
     "/hospital/dashboard/:path*",
     "/api/:path*",
-    // Every other page, for the country cookie only -- not Next's own
+    // The admin's home-page preview: only `/`, only with the preview cookie.
+    { source: "/", has: [{ type: "cookie", key: "mr_home_preview", value: "1" }] },
+    // Every other page, only until the visitor has a country cookie. Public
+    // pages are statically cached; running the proxy on every view of them
+    // spent compute on a cookie the browser already held. Not Next's own
     // assets, not a file with an extension, not the API (listed above).
-    "/((?!_next/|api/|.*\\..*).*)",
+    { source: "/((?!_next/|api/|.*\\..*).*)", missing: [{ type: "cookie", key: "mr_geo" }] },
   ],
 };

@@ -8,7 +8,7 @@
 // next one. The door's row is saved first and put back at the end, the
 // identity included.
 import { test, expect, type Page } from "@playwright/test";
-import { BASE, QA_EMAILS, adminClient, cookieHeaderFor, waitForSplashToClear } from "./helpers";
+import { BASE, QA_EMAILS, adminClient, answerCookieConsent, cookieHeaderFor, waitForSplashToClear } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
@@ -154,18 +154,25 @@ test("SD-005 the right identity opens the stats page; closing the door drops the
   const pass = cookies.find((c) => c.name === "mr_stats_door");
   expect(pass?.httpOnly).toBe(true);
 
-  // One range for every widget; the URL carries it.
-  await page.getByRole("group", { name: "Time range for every widget" }).getByRole("button", { name: "7D" }).click();
+  // The header names only the site the figures come from, never a switch between two.
+  await expect(page.getByTestId("stats-env")).toHaveText(/^Figures from (Staging · test data|Production)$/);
+
+  // One time range button for every widget; a quick range applies in one click and the URL carries it.
+  await page.getByTestId("stats-range").click();
+  const ranges = page.getByRole("dialog", { name: "Time range" });
+  await ranges.getByRole("group", { name: "Quick ranges" }).getByRole("button", { name: "Last 7 days", exact: true }).click();
+  await expect(ranges).toBeHidden();
   await expect(page).toHaveURL(/range=7d/);
-  await expect(page.getByRole("group", { name: "Time range for every widget" }).getByRole("button", { name: "7D" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("stats-range")).toContainText("Last 7 days");
 
   // Every section from the sidebar, each with its own widgets.
   const nav = page.getByRole("navigation", { name: "Stats sections" });
   for (const [label, id, widget] of [
+    ["Analytics", "analytics", "anSales"],
     ["Money", "money", "pl"],
     ["People", "people", "approvals"],
     ["Sessions", "sessions", "sessions"],
-    ["Live", "live", "liveNow"],
+    ["Visitors & search", "live", "liveNow"],
     ["Catalog & pricing", "catalog", "pricing"],
     ["Trust & safety", "trust", "risk"],
     ["Settings", "settings", "settings"],
@@ -198,7 +205,7 @@ test("SD-010 no section of the stats page names anybody", async () => {
   const { data, error } = await db.from("profiles").select("full_name, email").in("email", Object.values(QA_EMAILS));
   expect(error, error?.message).toBeNull();
   const names = (data ?? []).map((p) => String(p.full_name ?? "").trim()).filter((n) => n.length > 3);
-  for (const section of ["overview", "live", "people", "sessions", "money", "catalog", "trust", "settings", "health"]) {
+  for (const section of ["overview", "analytics", "liveview", "live", "people", "sessions", "money", "catalog", "trust", "settings", "health"]) {
     const html = await (await fetch(`${BASE}/stats?s=${section}&range=all`, { headers: { Cookie: cookie } })).text();
     expect(html, section).toContain("stats-board");
     for (const email of Object.values(QA_EMAILS)) expect(html, `${section} names ${email}`).not.toContain(email);
@@ -426,18 +433,16 @@ test("SD-016 picked dates and filters show as tags, travel in the link and the r
   await page.getByRole("button", { name: "Enter" }).click();
   await boardReady(page);
 
-  await page.getByTestId("stats-filters").click();
-  const panel = page.getByTestId("stats-filters-panel");
-  await expect(panel).toBeVisible();
-  // Both days start on today; From is moved back to the first day the grid offers.
-  await panel.getByRole("button", { name: "From", exact: true }).click();
-  const picker = page.getByRole("dialog", { name: "From which day?" });
+  // A stretch of one's own: the first day the calendar shows, then today, then Apply.
+  await page.getByTestId("stats-range").click();
+  const picker = page.getByRole("dialog", { name: "Time range" });
   await expect(picker).toBeVisible();
-  const days = picker.getByRole("group").getByRole("button");
-  await days.and(page.locator(":enabled")).first().click();
-  await picker.getByRole("button", { name: "Done" }).click();
+  await picker.getByRole("button", { name: "Custom range" }).click();
+  await picker.locator(".bx-rp-day:visible:enabled").first().click();
+  await picker.getByRole("button", { name: /, today/ }).click();
+  await expect(picker).toContainText(/Shows .+ · vs the \d+ days before/);
+  await picker.getByRole("button", { name: "Apply" }).click();
   await expect(picker).toBeHidden();
-  await panel.getByRole("button", { name: "Show these dates" }).click();
   await expect(page).toHaveURL(/range=custom&from=\d{4}-\d{2}-\d{2}&to=\d{4}-\d{2}-\d{2}/, SEEN);
   const url = new URL(page.url());
   const from = url.searchParams.get("from")!;
@@ -448,8 +453,9 @@ test("SD-016 picked dates and filters show as tags, travel in the link and the r
     SEEN
   );
 
-  // The panel stays open; a mode becomes a tag one can take off.
-  if (!(await panel.isVisible())) await page.getByTestId("stats-filters").click();
+  // A mode becomes a tag one can take off.
+  await page.getByTestId("stats-filters").click();
+  const panel = page.getByTestId("stats-filters-panel");
   await panel.getByRole("button", { name: "Online", exact: true }).click();
   await expect(page).toHaveURL(/mode=online/, SEEN);
   const tags = page.getByRole("list", { name: "Filters on" });
@@ -470,6 +476,158 @@ test("SD-016 picked dates and filters show as tags, travel in the link and the r
   });
   expect(res.status, await res.clone().text().catch(() => "")).toBe(200);
   expect(res.headers.get("content-disposition")).toContain(`-${from}-to-${max}-`);
+});
+
+test("SD-019 a window of hours and a stretch to the minute count back from now, say what they compare with, and keep Google's day reports out", async ({ page }) => {
+  await openDoor(page);
+  await page.getByLabel("Your identity", { exact: true }).fill("123456");
+  await page.getByRole("button", { name: "Enter" }).click();
+  await boardReady(page);
+
+  // Last hour: back from now, against the hour before.
+  await page.getByTestId("stats-range").click();
+  const picker = page.getByRole("dialog", { name: "Time range" });
+  await picker.getByRole("button", { name: "Last hour", exact: true }).click();
+  await expect(page).toHaveURL(/range=1h/, SEEN);
+  await expect(page.locator('[data-widget="moneyHero"]').getByTestId("stats-delta")).toContainText("vs the hour before", SEEN);
+
+  // From 00:30 on the first day the calendar shows, until now, the time typed in: the address holds the minute and "now".
+  await page.getByTestId("stats-range").click();
+  await picker.getByRole("button", { name: "Custom range" }).click();
+  await picker.locator(".bx-rp-day:visible:enabled").first().click();
+  await picker.getByLabel("Start time").fill("00:30");
+  await picker.getByRole("checkbox", { name: "Until now" }).check();
+  await expect(picker).toContainText("Shows Since");
+  await expect(picker).toContainText("Google Analytics and Search Console widgets need");
+  await picker.getByRole("button", { name: "Apply" }).click();
+  await expect(page).toHaveURL(/range=custom&from=\d{4}-\d{2}-\d{2}T00%3A30&to=now/, SEEN);
+  await expect(page.getByTestId("stats-range")).toContainText(/^Time range: Since \d+ \w{3}, 00:30/);
+
+  // Escape closes the picker without a change.
+  await page.getByTestId("stats-range").click();
+  await page.keyboard.press("Escape");
+  await expect(picker).toBeHidden();
+  await expect(page).toHaveURL(/to=now/);
+
+  // A hand-edited stretch that ends before it starts falls back to Today.
+  const door = passCookie(await tryDoor("123456", testAddress()));
+  const bad = await (await fetch(`${BASE}/stats?range=custom&from=2026-12-12T10:00&to=2026-12-12T09:00`, { headers: { Cookie: door } })).text();
+  expect(bad).toContain("stats-board");
+  expect(bad).not.toContain("10:00 – 09:00");
+});
+
+test("SD-020 Analytics reads its charts point by point, adds the total up, and a phone gets the same cards", async ({ page }) => {
+  await openDoor(page);
+  await page.getByLabel("Your identity", { exact: true }).fill("123456");
+  await page.getByRole("button", { name: "Enter" }).click();
+  await boardReady(page);
+  await page.goto(`${BASE}/stats?s=analytics&range=7d`);
+  await boardReady(page);
+  await expect(page.getByTestId("stats-section-analytics")).toBeVisible(SEEN);
+
+  // The headline figures first, then sales over time beside how the total adds up.
+  const cards = page.locator("[data-widget]");
+  const ids = await cards.evaluateAll((all) => all.map((e) => (e as HTMLElement).dataset.widget));
+  expect(ids.slice(0, 6)).toEqual(["anGross", "anReturning", "anCompleted", "anOrders", "anSales", "anBreakdown"]);
+  await expect(page.locator('[data-widget="anBreakdown"]')).toContainText(/Gross sales.*Discounts.*Refunds.*Total sales/);
+
+  // Seven days and the seven before: named in the legend, both read at once.
+  const sales = page.locator('[data-widget="anSales"]');
+  const chart = sales.getByTestId("stats-line");
+  await chart.focus();
+  await page.keyboard.press("End");
+  await expect(sales.getByTestId("stats-line-tip").locator("strong")).toHaveCount(2);
+  const day = sales.getByTestId("stats-line-tip").locator("em").first();
+  const last = (await day.textContent()) ?? "";
+  expect(last).toMatch(/^\d{1,2} \w+$/);
+  await page.keyboard.press("ArrowLeft");
+  await expect(day).not.toHaveText(last);
+  await page.keyboard.press("Escape");
+  await expect(sales.getByTestId("stats-line-tip")).toHaveCount(0);
+
+  // No Google Analytics here: devices say so, and visits say what they count instead.
+  await expect(page.locator('[data-widget="anDevices"]')).toContainText("Google Analytics");
+  await expect(page.locator('[data-widget="anVisits"]')).toContainText("cookie banner");
+
+  // A phone: the same cards, headline figures two across, nothing wider than its card.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(cards).toHaveCount(ids.length);
+  // Measured in one go: read one after another, the page may still be settling to its new width between two.
+  const [gross, returning, total] = await cards.evaluateAll((all) =>
+    ["anGross", "anReturning", "anSales"].map((id) => {
+      const { x, y, width } = all.find((e) => (e as HTMLElement).dataset.widget === id)!.getBoundingClientRect();
+      return { x, y, width };
+    })
+  );
+  expect(Math.abs(gross.y - returning.y)).toBeLessThan(2);
+  expect(returning.x).toBeGreaterThan(gross.x + gross.width - 1);
+  expect(total.width).toBeGreaterThan(gross.width * 1.9);
+  const wide = await page.getByTestId("stats-section-analytics").evaluate((el) => el.scrollWidth > el.clientWidth + 1);
+  expect(wide).toBe(false);
+});
+
+test("SD-021 Live View shows today beside the globe, reads itself again, says so when it cannot, and answers nobody without a pass", async ({ page }) => {
+  // The route behind it asks for the same pass as the page, on every call.
+  expect((await fetch(`${BASE}/api/stats-live`)).status).toBe(401);
+
+  // The cookie pop-up opens over the globe's own buttons, bottom right.
+  await answerCookieConsent(page);
+  await openDoor(page);
+  await page.getByLabel("Your identity", { exact: true }).fill("123456");
+  await page.getByRole("button", { name: "Enter" }).click();
+  await boardReady(page);
+  const read = page.waitForResponse((r) => r.url().includes("/api/stats-live"));
+  await page.getByRole("navigation", { name: "Stats sections" }).getByRole("button", { name: /^Live View/ }).click();
+  await expect(page).toHaveURL(/s=liveview/);
+  const figures = await (await read).json();
+  const view = page.getByTestId("live-view");
+  await expect(view).toHaveAttribute("data-state", "ok", SEEN);
+  // Listened for from here, so the next read counts whichever step it lands in.
+  const again = page.waitForResponse((r) => r.url().includes("/api/stats-live"), { timeout: 20_000 });
+
+  // What was read is what is shown, and the header says the same number of visitors.
+  await expect(page.getByTestId("live-visitors")).toContainText(String(figures.visitorsNow));
+  await expect(page.getByTestId("live-sales")).toContainText(figures.totalSales);
+  await expect(page.getByTestId("stats-live-pill")).toContainText(`${figures.visitorsNow} active now`);
+  await expect(page.getByTestId("live-behaviour")).toContainText(/Active carts.*Checking out.*Purchased/);
+  // Always today and everyone: no range and no filters to say otherwise.
+  await expect(page.getByTestId("stats-range")).toHaveCount(0);
+  await expect(page.getByTestId("stats-filters")).toHaveCount(0);
+
+  // The globe: the slow turn stops when asked, a place is found, and the map takes its place.
+  const globe = page.getByTestId("live-globe");
+  await page.getByRole("button", { name: "Stop the globe turning" }).click();
+  await expect(globe).toHaveAttribute("data-spinning", "false");
+  const search = page.getByRole("combobox", { name: "Search location" });
+  await search.fill("beng");
+  await expect(page.getByRole("option", { name: "Bengaluru, India" })).toBeVisible();
+  await search.press("Enter");
+  await expect(search).toHaveValue("Bengaluru, India");
+  await page.getByRole("button", { name: "Map", exact: true }).click();
+  await expect(globe).toHaveAttribute("data-mode", "map");
+  await page.getByRole("button", { name: "Hide the figures" }).click();
+  await expect(page.getByTestId("live-sales")).not.toContainText(figures.totalSales);
+
+  // It reads itself again. When it cannot, a first read says so and offers another try.
+  await again;
+  await page.route("**/api/stats-live", (r) => r.fulfill({ status: 503, json: { error: "down" } }));
+  await page.goto(`${BASE}/stats?s=liveview`);
+  await expect(page.getByTestId("live-failed")).toBeVisible(SEEN);
+  await expect(page.getByTestId("live-sales")).toContainText("Couldn't read this just now.");
+  await page.unroute("**/api/stats-live");
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(view).toHaveAttribute("data-state", "ok", SEEN);
+
+  // A phone: the globe first, the headline figures two across under it, nothing too wide.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const box = async (id: string) => (await page.getByTestId(id).boundingBox())!;
+  const [ball, visitors, sales] = [await box("live-globe"), await box("live-visitors"), await box("live-sales")];
+  expect(visitors.y).toBeGreaterThan(ball.y + ball.height - 1);
+  expect(Math.abs(visitors.y - sales.y)).toBeLessThan(2);
+  expect(sales.x).toBeGreaterThan(visitors.x + visitors.width - 1);
+  expect(await view.evaluate((el) => el.scrollWidth > el.clientWidth + 1)).toBe(false);
+  await page.getByRole("button", { name: "Search location" }).click();
+  await expect(search).toBeFocused();
 });
 
 test("SD-017 Home shows the month against its goals, says plainly when none are set, and a phone stacks it by priority", async ({ browser }) => {
