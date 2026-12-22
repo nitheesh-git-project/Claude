@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildLiveView, type LiveRows } from "./statsLive";
-import { gaLiveRequests, parseGaLive, type GaLiveInput } from "./googleAnalyticsReport";
+import { gaLiveRequest, parseGaLive, type GaLiveInput } from "./googleAnalyticsReport";
 
 const MIN = 60_000;
 // 10 Dec 2026, 14:46 IST; the clinic's day began at 18:30 UTC the evening before.
@@ -18,9 +18,9 @@ const paid = (appointment: string | null, minutes: number, paise: number, patien
 });
 const cookie = (visitor: string, minutes: number, country: string | null = "IN") => ({ visitor_id: visitor, country, created_at: ago(minutes) });
 const seen = (actor: string | null, minutes: number, role = "patient") => ({ actor_id: actor, actor_role: role, created_at: ago(minutes) });
-const live = (now: number, places: [string, string, number][] = [], steps: { pickedTime: number; openedCheckout: number } | null = null): GaLiveInput => ({
+const live = (now: number, places: [string, string, number][] = []): GaLiveInput => ({
   state: "ok",
-  data: { now, places: places.map(([city, country, users]) => ({ city, country, users })), steps },
+  data: { now, places: places.map(([city, country, users]) => ({ city, country, users })) },
 });
 const day = (sessions: number, cities: [string, string, number][] = [], date = "2026-12-10") =>
   ({ state: "ok", data: { daily: [{ date, sessions, users: sessions, devices: [] }], byRange: { today: { cities: cities.map(([city, country, users]) => ({ city, country, users })) } } } }) as unknown as LiveRows["ga"];
@@ -106,13 +106,10 @@ describe("customer behaviour", () => {
     });
     expect(v.behaviour).toEqual({ carts: 3, checkingOut: 2, purchased: 1 });
   });
-  it("never shows a step larger than the one before it, whatever Google counted", () => {
-    expect(view({ gaLive: live(5, [], { pickedTime: 2, openedCheckout: 4 }) }).behaviour).toEqual({ carts: 4, checkingOut: 4, purchased: 0 });
-  });
-  it("is unknown when bookings or Google's steps could not be read", () => {
+  it("counts the site's own records, so only they can make it unknown", () => {
     expect(view({ appointments: null }).behaviour).toBeNull();
-    expect(view({ gaLive: { state: "unreadable" } }).behaviour).toBeNull();
-    expect(view({ gaLive: live(5) }).behaviour).toBeNull();
+    expect(view({ payments: null }).behaviour).toBeNull();
+    expect(view({ gaLive: { state: "unreadable" } }).behaviour).toEqual({ carts: 0, checkingOut: 0, purchased: 0 });
   });
 });
 
@@ -139,17 +136,14 @@ describe("Google's live answer", () => {
     rows: [["Pune", "India", "now", "2"], ["Pune", "India", "recent", "5"], ["(not set)", "India", "recent", "1"], ["Dubai", "United Arab Emirates", "now", "1"]].map(([a, b, c, n]) => ({ dimensionValues: [{ value: a }, { value: b }, { value: c }], metricValues: [{ value: n }] })),
   };
   it("asks for no more than the thirty minutes a standard property keeps", () => {
-    for (const r of [...gaLiveRequests().people.minuteRanges, ...gaLiveRequests().steps.minuteRanges]) expect(r.startMinutesAgo).toBeLessThanOrEqual(29);
+    for (const r of gaLiveRequest().minuteRanges) expect(r.startMinutesAgo).toBeLessThanOrEqual(29);
   });
   it("splits the two windows and keeps a visitor with no town", () => {
-    const d = parseGaLive(people, null);
+    const d = parseGaLive(people);
     expect(d.now).toBe(3);
     expect(d.places).toEqual([{ city: "Pune", country: "India", users: 5 }, { city: "", country: "India", users: 1 }]);
-    expect(d.steps).toBeNull();
   });
-  it("reads the booking's steps, and refuses an answer that is not one", () => {
-    const steps = { dimensionHeaders: [{ name: "eventName" }], rows: [{ dimensionValues: [{ value: "slot_picked" }], metricValues: [{ value: "3" }] }] };
-    expect(parseGaLive(people, steps).steps).toEqual({ pickedTime: 3, openedCheckout: 0 });
-    expect(() => parseGaLive(null, null)).toThrow();
+  it("refuses an answer that is not one", () => {
+    expect(() => parseGaLive(null)).toThrow();
   });
 });

@@ -125,14 +125,12 @@ export function buildLiveView(r: LiveRows, nowMs: number): LiveView {
   const freshSince = nowMs - LIVE_STEPS_MS;
   const recent = (t: string | null) => (ms(t) ?? 0) >= freshSince;
   let behaviour: LiveView["behaviour"] = null;
-  const stepsFailed = r.gaLive.state === "unreadable" || (live !== null && live.steps === null);
-  if (r.payments && r.appointments && !stepsFailed) {
+  if (r.payments && r.appointments) {
     const paid = new Set(r.payments.filter((p) => isCaptured(p) && recent(p.captured_at)).map((p) => p.patient_id));
     const opened = new Set([...paid, ...r.payments.filter((p) => recent(p.created_at)).map((p) => p.patient_id)]);
     const started = new Set([...opened, ...r.appointments.filter((a) => recent(a.created_at)).map((a) => a.patient_id)]);
-    // Each step is part of the one before it, so none may be larger.
-    const checkingOut = Math.max(opened.size, live?.steps?.openedCheckout ?? 0);
-    behaviour = { carts: Math.max(started.size, live?.steps?.pickedTime ?? 0, checkingOut), checkingOut, purchased: paid.size };
+    // Each set holds the one before it, so no step can be larger than the last.
+    behaviour = { carts: started.size, checkingOut: opened.size, purchased: paid.size };
   }
 
   let customers: LiveView["customers"] = null;
