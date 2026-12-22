@@ -52,7 +52,7 @@ import { bentoDayPreset, bentoFilterDays, bentoFiltersNoun, bentoRangeNoun, istD
 import type { StatsSnapshot } from "./statsOverview";
 import { compareFigures } from "./statsCompare";
 
-function maps(inputs: BentoInputs) {
+export function maps(inputs: BentoInputs) {
   const apptById = new Map((inputs.appointments ?? []).map((a) => [a.id, a]));
   const packCountry = new Map((inputs.packages ?? []).map((p) => [p.id, p.pricing_country]));
   const names = new Map((inputs.profiles ?? []).map((p) => [p.id, p]));
@@ -61,7 +61,7 @@ function maps(inputs: BentoInputs) {
 }
 
 /** Captured payments in [from, to) that pass the widget's filters. */
-function capturedIn(c: BentoCtx, b: { fromMs: number; toMs: number }, f = c.f): BPayment[] {
+export function capturedIn(c: BentoCtx, b: { fromMs: number; toMs: number }, f = c.f): BPayment[] {
   const { apptById, packCountry } = maps(c.inputs);
   return (c.inputs.payments ?? []).filter(
     (p) => isCaptured(p) && within(p.captured_at, b) && paymentMatches(p, f, apptById, packCountry)
@@ -69,21 +69,21 @@ function capturedIn(c: BentoCtx, b: { fromMs: number; toMs: number }, f = c.f): 
 }
 
 /** Cash a therapist took at the door, in [from, to), for matching sessions. */
-function cashIn(c: BentoCtx, b: { fromMs: number; toMs: number }, f = c.f): BAppt[] {
+export function cashIn(c: BentoCtx, b: { fromMs: number; toMs: number }, f = c.f): BAppt[] {
   return (c.inputs.appointments ?? []).filter(
     (a) => (a.cash_collected_amount_paise ?? 0) > 0 && within(a.cash_collected_at, b) && apptMatches(a, f)
   );
 }
 
-function sumPaid(payments: BPayment[]): number {
+export function sumPaid(payments: BPayment[]): number {
   return payments.reduce((s, p) => s + capturedPaise(p), 0);
 }
-function sumCash(appts: BAppt[]): number {
+export function sumCash(appts: BAppt[]): number {
   return appts.reduce((s, a) => s + (a.cash_collected_amount_paise ?? 0), 0);
 }
 
 /** What a payment was for, in a word or two. */
-function paymentWhat(p: BPayment, c: BentoCtx): string {
+export function paymentWhat(p: BPayment, c: BentoCtx): string {
   const { apptById, cats } = maps(c.inputs);
   if (p.purpose === "session_package") return "Programme";
   if (p.purpose === "home_visit_package") return "Home pack";

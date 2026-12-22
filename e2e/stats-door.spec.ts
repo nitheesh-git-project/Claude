@@ -168,6 +168,7 @@ test("SD-005 the right identity opens the stats page; closing the door drops the
   // Every section from the sidebar, each with its own widgets.
   const nav = page.getByRole("navigation", { name: "Stats sections" });
   for (const [label, id, widget] of [
+    ["Analytics", "analytics", "anSales"],
     ["Money", "money", "pl"],
     ["People", "people", "approvals"],
     ["Sessions", "sessions", "sessions"],
@@ -204,7 +205,7 @@ test("SD-010 no section of the stats page names anybody", async () => {
   const { data, error } = await db.from("profiles").select("full_name, email").in("email", Object.values(QA_EMAILS));
   expect(error, error?.message).toBeNull();
   const names = (data ?? []).map((p) => String(p.full_name ?? "").trim()).filter((n) => n.length > 3);
-  for (const section of ["overview", "live", "people", "sessions", "money", "catalog", "trust", "settings", "health"]) {
+  for (const section of ["overview", "analytics", "live", "people", "sessions", "money", "catalog", "trust", "settings", "health"]) {
     const html = await (await fetch(`${BASE}/stats?s=${section}&range=all`, { headers: { Cookie: cookie } })).text();
     expect(html, section).toContain("stats-board");
     for (const email of Object.values(QA_EMAILS)) expect(html, `${section} names ${email}`).not.toContain(email);
@@ -513,6 +514,51 @@ test("SD-019 a window of hours and a stretch to the minute count back from now, 
   const bad = await (await fetch(`${BASE}/stats?range=custom&from=2026-12-12T10:00&to=2026-12-12T09:00`, { headers: { Cookie: door } })).text();
   expect(bad).toContain("stats-board");
   expect(bad).not.toContain("10:00 – 09:00");
+});
+
+test("SD-020 Analytics reads its charts point by point, adds the total up, and a phone gets the same cards", async ({ page }) => {
+  await openDoor(page);
+  await page.getByLabel("Your identity", { exact: true }).fill("123456");
+  await page.getByRole("button", { name: "Enter" }).click();
+  await boardReady(page);
+  await page.goto(`${BASE}/stats?s=analytics&range=7d`);
+  await boardReady(page);
+  await expect(page.getByTestId("stats-section-analytics")).toBeVisible(SEEN);
+
+  // The headline figures first, then sales over time beside how the total adds up.
+  const cards = page.locator("[data-widget]");
+  const ids = await cards.evaluateAll((all) => all.map((e) => (e as HTMLElement).dataset.widget));
+  expect(ids.slice(0, 6)).toEqual(["anGross", "anReturning", "anCompleted", "anOrders", "anSales", "anBreakdown"]);
+  await expect(page.locator('[data-widget="anBreakdown"]')).toContainText(/Gross sales.*Discounts.*Refunds.*Total sales/);
+
+  // Seven days and the seven before: named in the legend, both read at once.
+  const sales = page.locator('[data-widget="anSales"]');
+  const chart = sales.getByTestId("stats-line");
+  await chart.focus();
+  await page.keyboard.press("End");
+  await expect(sales.getByTestId("stats-line-tip").locator("strong")).toHaveCount(2);
+  const day = sales.getByTestId("stats-line-tip").locator("em").first();
+  const last = (await day.textContent()) ?? "";
+  expect(last).toMatch(/^\d{1,2} \w+$/);
+  await page.keyboard.press("ArrowLeft");
+  await expect(day).not.toHaveText(last);
+  await page.keyboard.press("Escape");
+  await expect(sales.getByTestId("stats-line-tip")).toHaveCount(0);
+
+  // No Google Analytics here: devices say so, and visits say what they count instead.
+  await expect(page.locator('[data-widget="anDevices"]')).toContainText("Google Analytics");
+  await expect(page.locator('[data-widget="anVisits"]')).toContainText("cookie banner");
+
+  // A phone: the same cards, headline figures two across, nothing wider than its card.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(cards).toHaveCount(ids.length);
+  const box = async (id: string) => (await page.locator(`[data-widget="${id}"]`).boundingBox())!;
+  const [gross, returning, total] = [await box("anGross"), await box("anReturning"), await box("anSales")];
+  expect(Math.abs(gross.y - returning.y)).toBeLessThan(2);
+  expect(returning.x).toBeGreaterThan(gross.x + gross.width - 1);
+  expect(total.width).toBeGreaterThan(gross.width * 1.9);
+  const wide = await page.getByTestId("stats-section-analytics").evaluate((el) => el.scrollWidth > el.clientWidth + 1);
+  expect(wide).toBe(false);
 });
 
 test("SD-017 Home shows the month against its goals, says plainly when none are set, and a phone stacks it by priority", async ({ browser }) => {

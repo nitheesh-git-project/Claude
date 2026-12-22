@@ -7,6 +7,7 @@
 
 export const BENTO_SECTIONS = [
   { id: "overview", label: "Overview" },
+  { id: "analytics", label: "Analytics" },
   { id: "live", label: "Live" },
   { id: "people", label: "People" },
   { id: "sessions", label: "Sessions" },
@@ -430,6 +431,9 @@ export const BENTO_WIDGET_IDS = [
   "grievances", "deletions", "downloads", "adminActivity", "declined", "consents", "conditions",
   "condCountry", "homeAreas", "pricing", "waitlist", "messages", "announcements", "promos", "ops",
   "settings", "searchOverview", "searchQueries", "searchPages", "searchWhere", "searchIndex",
+  "anGross", "anReturning", "anCompleted", "anOrders", "anSales", "anBreakdown",
+  "anByType", "anAverage", "anByCondition", "anVisits", "anConversion", "anFunnel",
+  "anDevices", "anPlaces", "anLanding", "anCohorts", "anPromo",
 ] as const;
 export type BentoWidgetId = (typeof BENTO_WIDGET_IDS)[number];
 
@@ -437,8 +441,15 @@ export function isBentoWidgetId(value: unknown): value is BentoWidgetId {
   return typeof value === "string" && (BENTO_WIDGET_IDS as readonly string[]).includes(value);
 }
 
+/** Analytics' headline figures: short cards, four across, two across on a phone. */
+export const BENTO_KPI_WIDGETS: BentoWidgetId[] = ["anGross", "anReturning", "anCompleted", "anOrders"];
+
 /** Every widget, in each section's own order (the order its page lists them). */
 export const BENTO_SECTION_WIDGETS: Record<Exclude<BentoSection, "overview">, BentoWidgetId[]> = {
+  analytics: [
+    ...BENTO_KPI_WIDGETS, "anSales", "anBreakdown", "anByType", "anAverage", "anByCondition",
+    "anVisits", "anConversion", "anFunnel", "anDevices", "anPlaces", "anLanding", "anCohorts", "anPromo",
+  ],
   live: ["liveNow", "locations", "countries", "sources", "searchOverview", "searchIndex", "searchQueries", "searchPages", "searchWhere", "actions", "dashboards", "dashRecords", "feed", "funnel"],
   people: ["people", "approvals", "healthReviews", "profileChanges", "declined", "referrals", "trusted", "trustedPatients", "ratings"],
   sessions: ["sessions", "today", "unassigned", "notesOverdue", "recs", "packages", "availability", "modes", "clinical"],
@@ -520,6 +531,23 @@ export const BENTO_WIDGET_TITLES: Record<BentoWidgetId, string> = {
   searchPages: "Top pages in search",
   searchWhere: "Search by country & device",
   searchIndex: "Pages Google has indexed",
+  anGross: "Gross sales",
+  anReturning: "Returning patients",
+  anCompleted: "Sessions completed",
+  anOrders: "Paid orders",
+  anSales: "Total sales over time",
+  anBreakdown: "Total sales breakdown",
+  anByType: "Sales by type",
+  anAverage: "Average order value over time",
+  anByCondition: "Sales by condition",
+  anVisits: "Visits over time",
+  anConversion: "Checkout conversion over time",
+  anFunnel: "Conversion breakdown",
+  anDevices: "Visits by device",
+  anPlaces: "Visitors by country",
+  anLanding: "Visitors by first page",
+  anCohorts: "Patients who came back",
+  anPromo: "Sales by promo code",
 };
 
 /**
@@ -553,6 +581,12 @@ export const BENTO_HOME: { id: BentoWidgetId; span: BentoSpan; tint: BentoTint }
   { id: "searchOverview", span: 6, tint: "indigo" }, { id: "searchIndex", span: 6, tint: "card" },
   { id: "searchQueries", span: 6, tint: "card" }, { id: "searchPages", span: 6, tint: "card" },
   { id: "searchWhere", span: 12, tint: "card" },
+  { id: "anGross", span: 3, tint: "card" }, { id: "anReturning", span: 3, tint: "card" }, { id: "anCompleted", span: 3, tint: "card" }, { id: "anOrders", span: 3, tint: "card" },
+  { id: "anSales", span: 8, tint: "card" }, { id: "anBreakdown", span: 4, tint: "card" },
+  { id: "anByType", span: 4, tint: "card" }, { id: "anAverage", span: 4, tint: "card" }, { id: "anByCondition", span: 4, tint: "card" },
+  { id: "anVisits", span: 4, tint: "card" }, { id: "anConversion", span: 4, tint: "card" }, { id: "anFunnel", span: 4, tint: "card" },
+  { id: "anDevices", span: 4, tint: "card" }, { id: "anPlaces", span: 4, tint: "card" }, { id: "anLanding", span: 4, tint: "card" },
+  { id: "anCohorts", span: 8, tint: "card" }, { id: "anPromo", span: 4, tint: "card" },
 ];
 
 /** Widgets that live in their own section and join Home only when pinned. */
@@ -560,6 +594,8 @@ export const BENTO_NOT_HOME: BentoWidgetId[] = [
   "dashRecords", "healthReviews", "declined", "referrals", "trustedPatients", "notesOverdue", "packages", "refunds",
   "abandoned", "business", "waitlist", "adminActivity", "consents", "settings", "announcements", "messages",
   "searchOverview", "searchQueries", "searchPages", "searchWhere", "searchIndex",
+  "anGross", "anReturning", "anCompleted", "anOrders", "anSales", "anBreakdown", "anByType", "anAverage", "anByCondition",
+  "anVisits", "anConversion", "anFunnel", "anDevices", "anPlaces", "anLanding", "anCohorts", "anPromo",
 ];
 
 /**

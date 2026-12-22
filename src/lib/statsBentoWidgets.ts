@@ -19,6 +19,7 @@ import * as live from "./statsBentoLive";
 import * as money from "./statsBentoMoney";
 import * as goalsWidget from "./statsBentoGoals";
 import * as ops from "./statsBentoSessions";
+import * as analytics from "./statsBentoAnalytics";
 import * as search from "./statsBentoSearch";
 
 const BUILDERS: Record<BentoWidgetId, (c: BentoCtx) => BentoWidgetData> = {
@@ -84,6 +85,23 @@ const BUILDERS: Record<BentoWidgetId, (c: BentoCtx) => BentoWidgetData> = {
   searchPages: search.searchPages,
   searchWhere: search.searchWhere,
   searchIndex: search.searchIndex,
+  anGross: analytics.anGross,
+  anReturning: analytics.anReturning,
+  anCompleted: analytics.anCompleted,
+  anOrders: analytics.anOrders,
+  anSales: analytics.anSales,
+  anBreakdown: analytics.anBreakdown,
+  anByType: analytics.anByType,
+  anAverage: analytics.anAverage,
+  anByCondition: analytics.anByCondition,
+  anVisits: analytics.anVisits,
+  anConversion: analytics.anConversion,
+  anFunnel: analytics.anFunnel,
+  anDevices: analytics.anDevices,
+  anPlaces: analytics.anPlaces,
+  anLanding: analytics.anLanding,
+  anCohorts: analytics.anCohorts,
+  anPromo: analytics.anPromo,
 };
 
 export type WidgetOverrides = Partial<Record<BentoWidgetId, { mode: BentoMode; country: BentoCountry }>>;

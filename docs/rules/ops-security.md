@@ -335,8 +335,8 @@ client is the only writer and the log is append-only from any session.
     door at all; the page and the route say nothing about who it is for.
     Off by default; recommended once the page shows real figures.
   - **Behind the door is the Bento board, and every figure is one the back
-    office already holds.** Nine sections in a labelled sidebar (`?s=`:
-    Overview, Live, People, Sessions, Money, Catalog & pricing, Trust &
+    office already holds.** Ten sections in a labelled sidebar (`?s=`:
+    Overview, Analytics, Live, People, Sessions, Money, Catalog & pricing, Trust &
     safety, Settings, System health), one set of filters for every widget
     (a time range, `?mode=online|home`, `?country=india|abroad`; India is
     `pricing_country` null or `IN`) and a widget's own override
@@ -421,13 +421,39 @@ client is the only writer and the log is append-only from any session.
     (with "Try again"), or a source not connected -- by icon and words. The
     Google Analytics widgets say how fresh their kept reports are ("as of
     <time> IST"), and the crumbs say "All times IST".
+  - **Analytics counts one way, and every card on it covers the same
+    stretch.** `statsBentoAnalytics.ts` (its line charts' points and scale
+    pure in `statsSeries.ts`) reads the page's range, filters and
+    comparison like any section. Sales are money that arrived, by when it
+    arrived: captured online payments plus cash taken at the door. *Gross*
+    adds back what a promo code took off (`discount_paise`, once per
+    session however many payments it took); *total* is gross less
+    discounts less processed refunds, so a point of the chart may go below
+    zero and is drawn there. An *order* is one such payment; the average is
+    what was received per order. *Returning* is a patient's second payment
+    or later, within the filters that are on; *completed* leaves out
+    no-shows, as the goals do. *Conversion over time* is checkouts paid
+    over checkouts opened; a point with none is a gap, never 0%. A rate or
+    an average takes five to seven days to a point from 14 days up,
+    because one order a day is only ever 0% or 100%. Visits and devices are
+    Google Analytics' daily report (180 days, date and device only) for a
+    range of whole days; an hours window, or a site with no GA, counts new
+    visitors who answered the cookie banner and its subtitle says so. The
+    cookie rows go back 90 days, so nothing is compared with days before
+    that, and "All time" says it means the last 90. A first page is named
+    from an allow-list of public pages; anything else is "Other". Patients
+    who came back always covers the last six months. The solid line is this
+    stretch and the dashed one the stretch before, both named with their
+    dates; every point reads by pointer, finger or arrow keys, and the CSV
+    carries them all.
   - **How it is built.** `src/lib/statsBentoServer.ts` reads every source
     in parallel with the service role, each one on its own: a failed or
     cut-short read is `null`, and only the widgets that need it say "We
     couldn't read this one just now" -- never a smaller total, and never
     the whole page. Logs are read for the last 90 days, message logs for 8.
     The widgets are pure builders over those rows (`statsBentoMoney.ts`,
-    `statsBentoSessions.ts`, `statsBentoLive.ts`, assembled in
+    `statsBentoSessions.ts`, `statsBentoLive.ts`,
+    `statsBentoAnalytics.ts`, assembled in
     `statsBentoWidgets.ts`, which turns a builder that throws into that
     widget's "couldn't read"), drawn by one renderer
     (`src/app/stats/BentoBlocks.tsx`). Profit & loss reuses
@@ -459,7 +485,7 @@ client is the only writer and the log is append-only from any session.
     from Google Analytics through read-only access (a service account, or an OAuth refresh token for a person who can see the property)
     (`googleAnalyticsServer.ts`; `GA4_*`, server-only) and are aggregates
     only -- cities, countries, channels, counts; no user or client id is
-    requested. Unset, the two widgets say GA is not connected; a failed
+    requested. Unset, the GA widgets say it is not connected; a failed
     read says so, never a zero. Google search performance (clicks,
     impressions, click rate, position, top queries, pages, countries,
     devices) comes from Google Search Console the same way, read-only and

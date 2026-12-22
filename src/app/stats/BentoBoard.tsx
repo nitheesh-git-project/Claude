@@ -23,6 +23,7 @@ import {
   BENTO_SECTIONS,
   BENTO_WIDGET_TITLES,
   BENTO_HOME_COMPACT,
+  BENTO_KPI_WIDGETS,
   HOME_SIZES,
   addHomeItem,
   bentoFiltersLabel,
@@ -76,6 +77,7 @@ const REFRESH_GIVE_UP_MS = 20_000;
 
 const ICONS: Record<string, string> = {
   overview: "M3 11l9-7 9 7M5 9.5V20h14V9.5",
+  analytics: "M4 4v16h16M7.5 15l3.5-4.5 3 2.5L19 7",
   live: "M12 13a1.5 1.5 0 100-3 1.5 1.5 0 000 3M7.5 7.5a6.4 6.4 0 000 8M16.5 7.5a6.4 6.4 0 010 8M4.6 4.6a10.5 10.5 0 000 13.8M19.4 4.6a10.5 10.5 0 010 13.8",
   people: "M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.5a3.5 3.5 0 010 6.5M18 14.8c2 .7 3.2 2.4 3.5 5.2",
   sessions: "M4 6.5h16V20H4zM4 10.5h16M8.5 3v4M15.5 3v4",
@@ -114,7 +116,7 @@ function Icon({ d, size = 18 }: { d: string; size?: number }) {
   );
 }
 
-const REPORT_SECTIONS: Exclude<BentoSection, "overview">[] = ["money", "sessions", "people", "live", "catalog", "trust", "health", "settings"];
+const REPORT_SECTIONS: Exclude<BentoSection, "overview">[] = ["analytics", "money", "sessions", "people", "live", "catalog", "trust", "health", "settings"];
 
 function sectionWord(s: BentoSection): string {
   return BENTO_SECTIONS.find((x) => x.id === s)?.label ?? s;
@@ -596,7 +598,7 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
         data={widgets[id]}
         span={span}
         tint={tile.tint}
-        extraClass={[compactHidden ? "bx-wide-only" : "", dragId === id ? "bx-dragging" : "", dropId === id ? "bx-dropping" : ""].filter(Boolean).join(" ")}
+        extraClass={[BENTO_KPI_WIDGETS.includes(id) ? "bx-kpi" : "", compactHidden ? "bx-wide-only" : "", dragId === id ? "bx-dragging" : "", dropId === id ? "bx-dropping" : ""].filter(Boolean).join(" ")}
         showArrow={section === "overview"}
         onOpenSection={() => goSection(bentoWidgetSection(id))}
         override={overrides[id] ?? null}
@@ -936,7 +938,7 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
                 </section>
               )}
 
-              <div className={`bx-grid${editing ? " bx-editing" : ""}`} data-testid={`stats-section-${section}`}>
+              <div className={`bx-grid${editing ? " bx-editing" : ""}${section === "analytics" ? " bx-analytics" : ""}`} data-testid={`stats-section-${section}`}>
                 {stacked.map((id) => card(id, visible.indexOf(id)))}
                 {editing && (
                   <div

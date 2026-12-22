@@ -23,7 +23,9 @@ describe("the GA request", () => {
   it("asks for aggregates only: no user, client or page identifier", () => {
     const body = JSON.stringify(gaBatchRequest(NOW));
     expect(body).not.toMatch(/userId|clientId|pageTitle|pagePath|eventName/i);
-    expect(gaBatchRequest(NOW).requests).toHaveLength(4);
+    expect(gaBatchRequest(NOW).requests).toHaveLength(5);
+    // Google answers at most five reports in one batch.
+    expect(gaBatchRequest(NOW).requests[4]).toMatchObject({ dateRanges: [{ startDate: "2026-06-14", endDate: "2026-12-10" }], dimensions: [{ name: "date" }, { name: "deviceCategory" }] });
   });
 });
 
@@ -48,6 +50,12 @@ const BATCH = {
       [["Organic Social", "today"], 2],
     ]),
     report(["sessionDefaultChannelGroup"], [[["Direct", "x"].slice(0, 1), 1200]]),
+    report(["date", "deviceCategory"], [
+      [["20261209", "mobile"], 8],
+      [["20261209", "desktop"], 3],
+      [["20261210", "Smart TV"], 1],
+      [["(other)", "mobile"], 99],
+    ]),
   ],
 };
 const REALTIME = report(["country"], [
@@ -70,12 +78,21 @@ describe("reading the GA answer", () => {
     expect(d.now).toEqual({ users: 4, countries: [{ country: "India", users: 3 }, { country: "United Arab Emirates", users: 1 }] });
   });
 
+  it("reads visits per day and device, leaving out a row with no real date", () => {
+    expect(parseGa(BATCH, null).daily).toEqual([
+      { date: "2026-12-09", device: "mobile", sessions: 8 },
+      { date: "2026-12-09", device: "desktop", sessions: 3 },
+      { date: "2026-12-10", device: "smart tv", sessions: 1 },
+    ]);
+  });
+
   it("keeps the reports when only the realtime read failed", () => {
     expect(parseGa(BATCH, null).now).toBeNull();
   });
 
-  it("refuses a batch that is not the four reports it asked for", () => {
+  it("refuses a batch that is not the five reports it asked for", () => {
     expect(() => parseGa({ reports: [] }, null)).toThrow();
+    expect(() => parseGa({ reports: BATCH.reports.slice(0, 4) }, null)).toThrow();
     expect(() => parseGa(null, null)).toThrow();
   });
 
