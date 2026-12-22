@@ -8,7 +8,7 @@
 // next one. The door's row is saved first and put back at the end, the
 // identity included.
 import { test, expect, type Page } from "@playwright/test";
-import { BASE, QA_EMAILS, adminClient, cookieHeaderFor, waitForSplashToClear } from "./helpers";
+import { BASE, QA_EMAILS, adminClient, answerCookieConsent, cookieHeaderFor, waitForSplashToClear } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
@@ -565,6 +565,8 @@ test("SD-021 Live View shows today beside the globe, reads itself again, says so
   // The route behind it asks for the same pass as the page, on every call.
   expect((await fetch(`${BASE}/api/stats-live`)).status).toBe(401);
 
+  // The cookie pop-up opens over the globe's own buttons, bottom right.
+  await answerCookieConsent(page);
   await openDoor(page);
   await page.getByLabel("Your identity", { exact: true }).fill("123456");
   await page.getByRole("button", { name: "Enter" }).click();
@@ -575,6 +577,8 @@ test("SD-021 Live View shows today beside the globe, reads itself again, says so
   const figures = await (await read).json();
   const view = page.getByTestId("live-view");
   await expect(view).toHaveAttribute("data-state", "ok", SEEN);
+  // Listened for from here, so the next read counts whichever step it lands in.
+  const again = page.waitForResponse((r) => r.url().includes("/api/stats-live"), { timeout: 20_000 });
 
   // What was read is what is shown, and the header says the same number of visitors.
   await expect(page.getByTestId("live-visitors")).toContainText(String(figures.visitorsNow));
@@ -600,7 +604,7 @@ test("SD-021 Live View shows today beside the globe, reads itself again, says so
   await expect(page.getByTestId("live-sales")).not.toContainText(figures.totalSales);
 
   // It reads itself again. When it cannot, a first read says so and offers another try.
-  await page.waitForResponse((r) => r.url().includes("/api/stats-live"), { timeout: 20_000 });
+  await again;
   await page.route("**/api/stats-live", (r) => r.fulfill({ status: 503, json: { error: "down" } }));
   await page.goto(`${BASE}/stats?s=liveview`);
   await expect(page.getByTestId("live-failed")).toBeVisible(SEEN);
