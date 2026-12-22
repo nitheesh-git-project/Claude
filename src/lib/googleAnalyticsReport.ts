@@ -92,26 +92,17 @@ export function gaRealtimeRequest() {
 // ---- Live View: who is on the site this moment, asked for on its own and
 // often, because the page above re-reads once a minute at most.
 
-/** Live View's two questions: where people are (the last 5 minutes, and the
- *  last 30), and who reached the booking's later steps in the last 10. */
-export function gaLiveRequests() {
+/** Where people are: the last 5 minutes, and the last 30. */
+export function gaLiveRequest() {
   return {
-    people: {
-      dimensions: [{ name: "city" }, { name: "country" }],
-      metrics: [{ name: "activeUsers" }],
-      minuteRanges: [
-        { name: "now", startMinutesAgo: 4, endMinutesAgo: 0 },
-        { name: "recent", startMinutesAgo: 29, endMinutesAgo: 0 },
-      ],
-      orderBys: [{ metric: { metricName: "activeUsers" }, desc: true }],
-      limit: 200,
-    },
-    steps: {
-      dimensions: [{ name: "eventName" }],
-      metrics: [{ name: "activeUsers" }],
-      minuteRanges: [{ startMinutesAgo: 9, endMinutesAgo: 0 }],
-      dimensionFilter: { filter: { fieldName: "eventName", inListFilter: { values: ["slot_picked", "begin_checkout"] } } },
-    },
+    dimensions: [{ name: "city" }, { name: "country" }],
+    metrics: [{ name: "activeUsers" }],
+    minuteRanges: [
+      { name: "now", startMinutesAgo: 4, endMinutesAgo: 0 },
+      { name: "recent", startMinutesAgo: 29, endMinutesAgo: 0 },
+    ],
+    orderBys: [{ metric: { metricName: "activeUsers" }, desc: true }],
+    limit: 200,
   };
 }
 
@@ -120,12 +111,10 @@ export type GaLive = {
   now: number;
   /** Active in the last 30 minutes, by town. */
   places: GaCity[];
-  /** In the last 10 minutes; null when that read failed. */
-  steps: { pickedTime: number; openedCheckout: number } | null;
 };
 export type GaLiveInput = { state: "not-set-up" } | { state: "unreadable" } | { state: "ok"; data: GaLive };
 
-export function parseGaLive(people: unknown, steps: unknown): GaLive {
+export function parseGaLive(people: unknown): GaLive {
   if (!people || typeof people !== "object") throw new Error("unexpected Google Analytics realtime answer");
   let now = 0;
   const places: GaCity[] = [];
@@ -133,12 +122,7 @@ export function parseGaLive(people: unknown, steps: unknown): GaLive {
     if (r.dims.dateRange === "now") now += r.metric;
     else if (r.metric > 0) places.push({ city: gaLabel(r.dims.city, ""), country: gaLabel(r.dims.country, ""), users: r.metric });
   }
-  const count = (name: string) => records(steps as Report, "all").filter((r) => r.dims.eventName === name).reduce((s, r) => s + r.metric, 0);
-  return {
-    now,
-    places,
-    steps: steps && typeof steps === "object" ? { pickedTime: count("slot_picked"), openedCheckout: count("begin_checkout") } : null,
-  };
+  return { now, places };
 }
 
 export type GaCity = { city: string; country: string; users: number };

@@ -458,9 +458,11 @@ client is the only writer and the log is append-only from any session.
     Visitors are the larger of Google's count and the site's own records
     (cookie answers, signed-in activity), never the sum, which would count
     some twice; someone who declines analytics and does not sign in is not
-    seen by either. *Customer behaviour* covers ten minutes and each step is
-    part of the one before it. A source that failed is "couldn't read",
-    never a smaller figure; after 35 seconds without an answer the screen
+    seen by either. *Customer behaviour* covers ten minutes, counts people from the
+    site's own bookings and payments (Google's realtime report fails for a
+    question by event), and each step is part of the one before it. A source that failed is "couldn't read",
+    never a smaller figure (so if Google is connected and does not answer,
+    the site's own count is not shown in its place); after 35 seconds without an answer the screen
     says its figures are delayed. A dot is a town or a country and how many,
     never a person: an order sits in its home visit's city, else the middle
     of the country it was priced in. **Land is drawn as dots and no country

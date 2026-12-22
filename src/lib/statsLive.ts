@@ -58,10 +58,12 @@ export type LiveView = {
 
 /** The larger of two counts of the same people. Neither source sees everybody
  *  (Google only those who allowed it, the site only those who answered the
- *  cookie pop-up or signed in), and adding them would count some twice. */
-function larger(a: number | null, b: number | null): number | null {
-  if (a === null) return b;
-  return b === null ? a : Math.max(a, b);
+ *  cookie pop-up or signed in), and adding them would count some twice.
+ *  Unknown when either failed: the other alone would pass a smaller figure off
+ *  as the whole. Google never connected is not a failure. */
+function larger(google: { state: GaInput["state"] }, itsCount: number | null, own: number | null): number | null {
+  if (own === null || google.state === "unreadable") return null;
+  return Math.max(itsCount ?? 0, own);
 }
 
 /** Everyone the site itself saw since a moment: cookie answers and signed-in people. */
@@ -127,9 +129,8 @@ export function buildLiveView(r: LiveRows, nowMs: number): LiveView {
     const paid = new Set(r.payments.filter((p) => isCaptured(p) && recent(p.captured_at)).map((p) => p.patient_id));
     const opened = new Set([...paid, ...r.payments.filter((p) => recent(p.created_at)).map((p) => p.patient_id)]);
     const started = new Set([...opened, ...r.appointments.filter((a) => recent(a.created_at)).map((a) => a.patient_id)]);
-    // Each step is part of the one before it, so none may be larger.
-    const checkingOut = Math.max(opened.size, live?.steps?.openedCheckout ?? 0);
-    behaviour = { carts: Math.max(started.size, live?.steps?.pickedTime ?? 0, checkingOut), checkingOut, purchased: paid.size };
+    // Each set holds the one before it, so no step can be larger than the last.
+    behaviour = { carts: started.size, checkingOut: opened.size, purchased: paid.size };
   }
 
   let customers: LiveView["customers"] = null;
@@ -153,16 +154,18 @@ export function buildLiveView(r: LiveRows, nowMs: number): LiveView {
   const place = (city: string | null, country: string | null) => locate(city, country)?.label ?? "Somewhere else";
   const visitorCountries = [...new Map((r.cookies ?? []).filter((x) => (ms(x.created_at) ?? 0) >= today.fromMs).map((x) => [x.visitor_id, x.country])).values()];
   const known = (city: string) => (city && city !== "Unknown city" ? city : null);
-  const locations = towns.length
+  const locations = r.ga.state === "unreadable"
+    ? null
+    : towns.length
     ? top(sum(towns, (t) => place(known(t.city), t.country), (t) => t.users), count)
     : r.cookies && top(sum(visitorCountries, (c) => place(null, c), () => 1), count);
 
   const dotCookies = [...new Map((r.cookies ?? []).filter((x) => (ms(x.created_at) ?? 0) >= nowMs - LIVE_DOT_MS).map((x) => [x.visitor_id, x.country])).values()];
   return {
     asOfMs: nowMs,
-    visitorsNow: larger(live?.now ?? null, seenSince(r, nowMs - LIVE_NOW_MS)),
+    visitorsNow: larger(r.gaLive, live?.now ?? null, seenSince(r, nowMs - LIVE_NOW_MS)),
     totalSales: all ? signed(totalSales(all, today)) : null,
-    sessions: larger(gaSessions, seenSince(r, today.fromMs)),
+    sessions: larger(r.ga, gaSessions, seenSince(r, today.fromMs)),
     orders: sales?.length ?? null,
     behaviour,
     locations,

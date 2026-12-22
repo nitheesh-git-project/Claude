@@ -1,6 +1,6 @@
 import "server-only";
 import { JWT, OAuth2Client } from "google-auth-library";
-import { gaBatchRequest, gaConfig, gaLiveRequests, gaRealtimeRequest, istDate, parseGa, parseGaLive, type GaAuth, type GaData, type GaInput, type GaLiveInput } from "@/lib/googleAnalyticsReport";
+import { gaBatchRequest, gaConfig, gaLiveRequest, gaRealtimeRequest, istDate, parseGa, parseGaLive, type GaAuth, type GaData, type GaInput, type GaLiveInput } from "@/lib/googleAnalyticsReport";
 
 // Reads the stats page's Google Analytics figures through the GA4 Data API,
 // read-only, signed in one of two ways (see gaConfig in googleAnalyticsReport.ts):
@@ -94,15 +94,15 @@ export async function loadGaLive(): Promise<GaLiveInput> {
   const key = config.propertyId;
   const ttl = keptLive?.value.state === "unreadable" ? FAILURE_TTL_MS : LIVE_TTL_MS;
   if (fresh(keptLive, key, ttl, now)) return keptLive.value;
-  const client = gaClient(config.auth);
-  const ask = (data: unknown) =>
-    client.request({ url: `${API}/properties/${config.propertyId}:runRealtimeReport`, method: "POST", data, timeout: TIMEOUT_MS }).then((r) => r.data);
   let value: GaLiveInput;
   try {
-    const { people, steps } = gaLiveRequests();
-    // The steps are extra: if they alone fail the visitors still show.
-    const [a, b] = await Promise.all([ask(people), ask(steps).catch(() => null)]);
-    value = { state: "ok", data: parseGaLive(a, b) };
+    const answer = await gaClient(config.auth).request({
+      url: `${API}/properties/${config.propertyId}:runRealtimeReport`,
+      method: "POST",
+      data: gaLiveRequest(),
+      timeout: TIMEOUT_MS,
+    });
+    value = { state: "ok", data: parseGaLive(answer.data) };
   } catch (error) {
     console.error("Google Analytics live read failed:", error instanceof Error ? error.message : error);
     value = { state: "unreadable" };
