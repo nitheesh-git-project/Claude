@@ -38,10 +38,11 @@ describe("visitors right now", () => {
     expect(view({ cookies: [cookie("a", 1), cookie("b", 1)], gaLive: live(7) }).visitorsNow).toBe(7);
     expect(view({ cookies: [cookie("a", 1), cookie("b", 1)], gaLive: live(1) }).visitorsNow).toBe(2);
   });
-  it("still answers from one source when the other failed, and says nothing when both did", () => {
-    expect(view({ cookies: null, gaLive: live(4) }).visitorsNow).toBe(4);
-    expect(view({ cookies: [cookie("a", 1)], gaLive: { state: "unreadable" } }).visitorsNow).toBe(1);
-    expect(view({ activity: null, gaLive: { state: "unreadable" } }).visitorsNow).toBeNull();
+  it("is unknown when either source failed: the other alone would be a smaller figure passed off as the whole", () => {
+    expect(view({ cookies: null, gaLive: live(4) }).visitorsNow).toBeNull();
+    expect(view({ cookies: [cookie("a", 1)], gaLive: { state: "unreadable" } }).visitorsNow).toBeNull();
+    // Google never connected is not a failure: the site's own count is all there is.
+    expect(view({ cookies: [cookie("a", 1)] }).visitorsNow).toBe(1);
   });
 });
 
@@ -93,6 +94,7 @@ describe("today", () => {
     expect(view({ ga: day(0), cookies: [cookie("a", 300), cookie("b", 200)] }).sessions).toBe(2);
     // Yesterday's row is not today's.
     expect(view({ ga: day(50, [], "2026-12-09"), cookies: [] }).sessions).toBe(0);
+    expect(view({ ga: { state: "unreadable" }, cookies: [cookie("a", 300)] }).sessions).toBeNull();
   });
 });
 
@@ -107,8 +109,10 @@ describe("customer behaviour", () => {
   it("never shows a step larger than the one before it, whatever Google counted", () => {
     expect(view({ gaLive: live(5, [], { pickedTime: 2, openedCheckout: 4 }) }).behaviour).toEqual({ carts: 4, checkingOut: 4, purchased: 0 });
   });
-  it("is unknown when bookings could not be read", () => {
+  it("is unknown when bookings or Google's steps could not be read", () => {
     expect(view({ appointments: null }).behaviour).toBeNull();
+    expect(view({ gaLive: { state: "unreadable" } }).behaviour).toBeNull();
+    expect(view({ gaLive: live(5) }).behaviour).toBeNull();
   });
 });
 
@@ -120,6 +124,7 @@ describe("places", () => {
   it("falls back to the countries the cookie pop-up saw", () => {
     expect(view({ cookies: [cookie("a", 100), cookie("a", 90), cookie("b", 80, "AE"), cookie("c", 70, null)] }).locations?.map((l) => [l.label, l.value])).toEqual([["India", "1"], ["Somewhere else", "1"], ["United Arab Emirates", "1"]]);
     expect(view({ cookies: null }).locations).toBeNull();
+    expect(view({ ga: { state: "unreadable" }, cookies: [cookie("a", 100)] }).locations).toBeNull();
   });
   it("keeps a visitor's dot for half an hour", () => {
     expect(view({ cookies: [cookie("a", 29), cookie("b", 31, "AE")] }).visitorDots.map((d) => d.label)).toEqual(["India"]);

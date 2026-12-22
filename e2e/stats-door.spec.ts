@@ -552,8 +552,13 @@ test("SD-020 Analytics reads its charts point by point, adds the total up, and a
   // A phone: the same cards, headline figures two across, nothing wider than its card.
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(cards).toHaveCount(ids.length);
-  const box = async (id: string) => (await page.locator(`[data-widget="${id}"]`).boundingBox())!;
-  const [gross, returning, total] = [await box("anGross"), await box("anReturning"), await box("anSales")];
+  // Measured in one go: read one after another, the page may still be settling to its new width between two.
+  const [gross, returning, total] = await cards.evaluateAll((all) =>
+    ["anGross", "anReturning", "anSales"].map((id) => {
+      const { x, y, width } = all.find((e) => (e as HTMLElement).dataset.widget === id)!.getBoundingClientRect();
+      return { x, y, width };
+    })
+  );
   expect(Math.abs(gross.y - returning.y)).toBeLessThan(2);
   expect(returning.x).toBeGreaterThan(gross.x + gross.width - 1);
   expect(total.width).toBeGreaterThan(gross.width * 1.9);
