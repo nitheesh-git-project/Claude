@@ -172,7 +172,7 @@ test("SD-005 the right identity opens the stats page; closing the door drops the
     ["Money", "money", "pl"],
     ["People", "people", "approvals"],
     ["Sessions", "sessions", "sessions"],
-    ["Live", "live", "liveNow"],
+    ["Visitors & search", "live", "liveNow"],
     ["Catalog & pricing", "catalog", "pricing"],
     ["Trust & safety", "trust", "risk"],
     ["Settings", "settings", "settings"],
@@ -205,7 +205,7 @@ test("SD-010 no section of the stats page names anybody", async () => {
   const { data, error } = await db.from("profiles").select("full_name, email").in("email", Object.values(QA_EMAILS));
   expect(error, error?.message).toBeNull();
   const names = (data ?? []).map((p) => String(p.full_name ?? "").trim()).filter((n) => n.length > 3);
-  for (const section of ["overview", "analytics", "live", "people", "sessions", "money", "catalog", "trust", "settings", "health"]) {
+  for (const section of ["overview", "analytics", "liveview", "live", "people", "sessions", "money", "catalog", "trust", "settings", "health"]) {
     const html = await (await fetch(`${BASE}/stats?s=${section}&range=all`, { headers: { Cookie: cookie } })).text();
     expect(html, section).toContain("stats-board");
     for (const email of Object.values(QA_EMAILS)) expect(html, `${section} names ${email}`).not.toContain(email);
@@ -559,6 +559,66 @@ test("SD-020 Analytics reads its charts point by point, adds the total up, and a
   expect(total.width).toBeGreaterThan(gross.width * 1.9);
   const wide = await page.getByTestId("stats-section-analytics").evaluate((el) => el.scrollWidth > el.clientWidth + 1);
   expect(wide).toBe(false);
+});
+
+test("SD-021 Live View shows today beside the globe, reads itself again, says so when it cannot, and answers nobody without a pass", async ({ page }) => {
+  // The route behind it asks for the same pass as the page, on every call.
+  expect((await fetch(`${BASE}/api/stats-live`)).status).toBe(401);
+
+  await openDoor(page);
+  await page.getByLabel("Your identity", { exact: true }).fill("123456");
+  await page.getByRole("button", { name: "Enter" }).click();
+  await boardReady(page);
+  const read = page.waitForResponse((r) => r.url().includes("/api/stats-live"));
+  await page.getByRole("navigation", { name: "Stats sections" }).getByRole("button", { name: /^Live View/ }).click();
+  await expect(page).toHaveURL(/s=liveview/);
+  const figures = await (await read).json();
+  const view = page.getByTestId("live-view");
+  await expect(view).toHaveAttribute("data-state", "ok", SEEN);
+
+  // What was read is what is shown, and the header says the same number of visitors.
+  await expect(page.getByTestId("live-visitors")).toContainText(String(figures.visitorsNow));
+  await expect(page.getByTestId("live-sales")).toContainText(figures.totalSales);
+  await expect(page.getByTestId("stats-live-pill")).toContainText(`${figures.visitorsNow} active now`);
+  await expect(page.getByTestId("live-behaviour")).toContainText(/Active carts.*Checking out.*Purchased/);
+  // Always today and everyone: no range and no filters to say otherwise.
+  await expect(page.getByTestId("stats-range")).toHaveCount(0);
+  await expect(page.getByTestId("stats-filters")).toHaveCount(0);
+
+  // The globe: the slow turn stops when asked, a place is found, and the map takes its place.
+  const globe = page.getByTestId("live-globe");
+  await page.getByRole("button", { name: "Stop the globe turning" }).click();
+  await expect(globe).toHaveAttribute("data-spinning", "false");
+  const search = page.getByRole("combobox", { name: "Search location" });
+  await search.fill("beng");
+  await expect(page.getByRole("option", { name: "Bengaluru, India" })).toBeVisible();
+  await search.press("Enter");
+  await expect(search).toHaveValue("Bengaluru, India");
+  await page.getByRole("button", { name: "Map", exact: true }).click();
+  await expect(globe).toHaveAttribute("data-mode", "map");
+  await page.getByRole("button", { name: "Hide the figures" }).click();
+  await expect(page.getByTestId("live-sales")).not.toContainText(figures.totalSales);
+
+  // It reads itself again. When it cannot, a first read says so and offers another try.
+  await page.waitForResponse((r) => r.url().includes("/api/stats-live"), { timeout: 20_000 });
+  await page.route("**/api/stats-live", (r) => r.fulfill({ status: 503, json: { error: "down" } }));
+  await page.goto(`${BASE}/stats?s=liveview`);
+  await expect(page.getByTestId("live-failed")).toBeVisible(SEEN);
+  await expect(page.getByTestId("live-sales")).toContainText("Couldn't read this just now.");
+  await page.unroute("**/api/stats-live");
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(view).toHaveAttribute("data-state", "ok", SEEN);
+
+  // A phone: the globe first, the headline figures two across under it, nothing too wide.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const box = async (id: string) => (await page.getByTestId(id).boundingBox())!;
+  const [ball, visitors, sales] = [await box("live-globe"), await box("live-visitors"), await box("live-sales")];
+  expect(visitors.y).toBeGreaterThan(ball.y + ball.height - 1);
+  expect(Math.abs(visitors.y - sales.y)).toBeLessThan(2);
+  expect(sales.x).toBeGreaterThan(visitors.x + visitors.width - 1);
+  expect(await view.evaluate((el) => el.scrollWidth > el.clientWidth + 1)).toBe(false);
+  await page.getByRole("button", { name: "Search location" }).click();
+  await expect(search).toBeFocused();
 });
 
 test("SD-017 Home shows the month against its goals, says plainly when none are set, and a phone stacks it by priority", async ({ browser }) => {

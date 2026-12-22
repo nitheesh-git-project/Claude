@@ -45,8 +45,8 @@ import {
 } from "./statsBentoCommon";
 import type { BActivity } from "./statsBentoInputs";
 
-/** "Live" means active in the last quarter of an hour. */
-export const LIVE_WINDOW_MS = 15 * MINUTE_MS;
+/** "Now" means active in the last five minutes, here and in Live View (statsLive.ts). */
+export const LIVE_WINDOW_MS = 5 * MINUTE_MS;
 
 const ROLE_WORD: Record<string, string> = { patient: "Patient", therapist: "Therapist", hospital: "Hospital", system: "System" };
 // Four hues checked for colour-blind readers, in a fixed order; a fifth or
@@ -66,7 +66,7 @@ export const GA_NOTE = "Google Analytics isn't connected to this page yet. The f
 
 export type LivePulse = { now: number; publicNow: number; signedIn: number; lastAtMs: number | null };
 
-/** Who is on the site now: signed-in people who did something, and visitors who answered the cookie banner, in the last 15 minutes. */
+/** Who is on the site now: signed-in people who did something, and visitors who answered the cookie banner, in the last 5 minutes. */
 export function livePulse(c: Pick<BentoCtx, "inputs" | "nowMs">): LivePulse | null {
   if (!c.inputs.activity || !c.inputs.cookies) return null;
   const since = c.nowMs - LIVE_WINDOW_MS;
@@ -112,7 +112,7 @@ export function liveNow(c: BentoCtx): BentoWidgetData {
   return {
     id: "liveNow",
     title: "Live visitors",
-    subtitle: "Active in the last 15 minutes",
+    subtitle: "Active in the last 5 minutes",
     panes: [
       pane("All", pulse.now, [...signedEvents, ...c.inputs.cookies], "on the site now"),
       pane("Public", pulse.publicNow, c.inputs.cookies, "visitors answering the cookie banner"),

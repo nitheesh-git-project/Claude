@@ -73,7 +73,7 @@ const LOG_DAYS = 90;
 const KINDS = ["Online sessions", "Home visits", "Programmes", "Home-visit packs", "Other"] as const;
 type Kind = (typeof KINDS)[number];
 
-type Sale = {
+export type Sale = {
   t: number;
   patientId: string | null;
   /** What the clinic received. */
@@ -84,12 +84,15 @@ type Sale = {
   condition: string;
   promoId: string | null;
   cash: boolean;
+  /** Where it was for, as far as the booking says: a home visit's city, else the country it was priced in. */
+  city: string | null;
+  country: string | null;
 };
 
-type Sales = { sales: Sale[]; refunds: { t: number; paise: number }[] };
+export type Sales = { sales: Sale[]; refunds: { t: number; paise: number }[] };
 
 /** Every sale and refund the widget's filters let through, all time, oldest first. Null when a source could not be read. */
-function salesOf(c: BentoCtx): Sales | null {
+export function salesOf(c: BentoCtx): Sales | null {
   const { payments, appointments, razorpayRefunds } = c.inputs;
   if (!payments || !appointments || !razorpayRefunds) return null;
   const { apptById, packCountry, cats } = maps(c.inputs);
@@ -100,15 +103,18 @@ function salesOf(c: BentoCtx): Sales | null {
     const t = ms(p.captured_at);
     if (t === null || !isCaptured(p) || !paymentMatches(p, c.f, apptById, packCountry)) continue;
     const a = p.target_appointment_id ? apptById.get(p.target_appointment_id) : undefined;
+    const facts = paymentFacts(p, apptById, packCountry);
     sales.push({
       t,
       patientId: p.patient_id,
       paise: capturedPaise(p),
       discount: a?.discount_paise ?? 0,
-      kind: kindOf(p, paymentFacts(p, apptById, packCountry).mode),
+      kind: kindOf(p, facts.mode),
       condition: conditionOf(a?.category_id ?? packCategory.get(p.target_package_purchase_id ?? "")),
       promoId: a?.promo_code_id ?? null,
       cash: false,
+      city: a?.visit_city ?? null,
+      country: facts.country ?? "IN",
       appt: a?.id ?? null,
     });
   }
@@ -124,6 +130,8 @@ function salesOf(c: BentoCtx): Sales | null {
       condition: conditionOf(a.category_id),
       promoId: a.promo_code_id,
       cash: true,
+      city: a.visit_city,
+      country: a.pricing_country ?? "IN",
       appt: a.id,
     });
   }
@@ -153,12 +161,12 @@ function kindOf(p: BPayment, mode: "online" | "home_visit" | null): Kind {
   return mode === "online" ? "Online sessions" : "Other";
 }
 
-const inSpan = (b: Span) => (x: { t: number }) => x.t >= b.fromMs && x.t < b.toMs;
-const add = <T,>(rows: readonly T[], value: (r: T) => number) => rows.reduce((s, r) => s + value(r), 0);
+export const inSpan = (b: Span) => (x: { t: number }) => x.t >= b.fromMs && x.t < b.toMs;
+export const add = <T,>(rows: readonly T[], value: (r: T) => number) => rows.reduce((s, r) => s + value(r), 0);
 const gross = (s: Sale) => s.paise + s.discount;
 
 /** Gross sales, less discounts, less refunds. */
-function totalSales(d: Sales, b: Span): number {
+export function totalSales(d: Sales, b: Span): number {
   return add(d.sales.filter(inSpan(b)), (s) => s.paise) - add(d.refunds.filter(inSpan(b)), (r) => r.paise);
 }
 
@@ -309,7 +317,7 @@ function wholeInr(paise: number): string {
 }
 
 /** Money that may be less than nothing: "-₹500", the sign before the rupee. */
-function signed(paise: number): string {
+export function signed(paise: number): string {
   return paise < 0 ? `-${inr(-paise)}` : inr(paise);
 }
 

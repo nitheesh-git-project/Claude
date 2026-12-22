@@ -8,7 +8,8 @@
 export const BENTO_SECTIONS = [
   { id: "overview", label: "Overview" },
   { id: "analytics", label: "Analytics" },
-  { id: "live", label: "Live" },
+  { id: "liveview", label: "Live View" },
+  { id: "live", label: "Visitors & search" },
   { id: "people", label: "People" },
   { id: "sessions", label: "Sessions" },
   { id: "money", label: "Money" },
@@ -31,7 +32,7 @@ export function bentoSectionLabel(section: BentoSection): string {
 /** What each sidebar number counts, said beside it ("8 unassigned"). */
 export const BADGE_MEANINGS: Partial<Record<string, string>> = {
   money: "taken today",
-  live: "active now",
+  liveview: "active now",
   people: "waiting for approval",
   sessions: "unassigned",
   trust: "open",
@@ -450,6 +451,8 @@ export const BENTO_SECTION_WIDGETS: Record<Exclude<BentoSection, "overview">, Be
     ...BENTO_KPI_WIDGETS, "anSales", "anBreakdown", "anByType", "anAverage", "anByCondition",
     "anVisits", "anConversion", "anFunnel", "anDevices", "anPlaces", "anLanding", "anCohorts", "anPromo",
   ],
+  // Not widgets: one screen of its own, read by itself (statsLive.ts).
+  liveview: [],
   live: ["liveNow", "locations", "countries", "sources", "searchOverview", "searchIndex", "searchQueries", "searchPages", "searchWhere", "actions", "dashboards", "dashRecords", "feed", "funnel"],
   people: ["people", "approvals", "healthReviews", "profileChanges", "declined", "referrals", "trusted", "trustedPatients", "ratings"],
   sessions: ["sessions", "today", "unassigned", "notesOverdue", "recs", "packages", "availability", "modes", "clinical"],

@@ -152,7 +152,7 @@ export function bentoBadges(w: Record<BentoWidgetId, BentoWidgetData>, inputs: B
     .reduce((s, p) => s + (p.captured_amount_paise ?? p.amount_paise), 0);
   return {
     money: todayIn === undefined ? undefined : formatInrCompact(todayIn),
-    live: pulse ? n(pulse.now) : undefined,
+    liveview: pulse ? n(pulse.now) : undefined,
     people: n(pendingPeople),
     sessions: n(unassigned),
     trust: openRisk === undefined || openGrievances === undefined ? undefined : n(openRisk + openGrievances),
