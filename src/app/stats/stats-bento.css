@@ -586,3 +586,68 @@
   @keyframes bx-rp-up { from { transform: translateY(24px); opacity: 0; } }
 }
 @media print { .bx-rp, .bx-rp-scrim { display: none !important; } }
+
+/* ---- Analytics: a figure over time, solid, with the stretch before it
+   dashed behind. The dashed grey is 3:1 or better on the card in both themes. */
+.bento { --c-before: #7b8799; }
+.bento[data-theme="dark"] { --c-before: #8494ad; }
+.bx-line { display: flex; flex-direction: column; gap: 6px; margin-top: auto; min-width: 0; }
+.bx-line-body { display: flex; gap: 8px; padding-top: 8px; }
+.bx-line-scale { position: relative; flex: 0 0 40px; font-size: 11px; color: var(--b-muted); font-variant-numeric: tabular-nums; }
+.bx-line-scale span { position: absolute; right: 0; transform: translateY(-50%); white-space: nowrap; }
+.bx-line-plot { position: relative; flex: 1; min-width: 0; border-radius: 6px; cursor: crosshair; touch-action: pan-y; }
+.bx-line-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.bx-line-now, .bx-line-before { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
+.bx-line-now { stroke: var(--c-brand); stroke-width: 2; }
+.bx-line-before { stroke: var(--c-before); stroke-width: 1.75; stroke-dasharray: 4 4; stroke-linecap: butt; }
+.bx-line-area { fill: var(--c-brand); opacity: 0.09; }
+.bx-line-rule { position: absolute; left: 0; right: 0; height: 1px; background: var(--b-line); }
+.bx-line-rule.zero { background: color-mix(in srgb, var(--b-muted) 45%, transparent); }
+.bx-line-dot { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 999px; background: var(--c-brand); box-shadow: 0 0 0 2px var(--b-card); pointer-events: none; }
+.bx-line-dot.on { width: 10px; height: 10px; margin: -5px 0 0 -5px; }
+.bx-line-dot.before { background: var(--c-before); }
+.bx-line-cross { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--b-muted); pointer-events: none; }
+.bx-line-tip { position: absolute; top: -6px; z-index: 3; display: flex; flex-direction: column; gap: 3px; margin: 0 10px; padding: 8px 10px; border-radius: 10px; background: var(--b-ink-btn); color: var(--b-on-ink); font-size: 12px; white-space: nowrap; pointer-events: none; box-shadow: var(--b-float); }
+.bx-line-tip > span { display: flex; align-items: center; gap: 7px; }
+.bx-line-tip strong { font-size: 13px; font-variant-numeric: tabular-nums; }
+.bx-line-tip em { font-style: normal; opacity: 0.85; }
+.bx-key { display: inline-block; flex: none; width: 14px; height: 0; border-top: 2px solid var(--c-brand); }
+.bx-key.before { border-top: 2px dashed var(--c-before); }
+.bx-line-axis { position: relative; height: 16px; margin-left: 48px; font-size: 11px; color: var(--b-muted); }
+.bx-line-axis span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+.bx-line-axis span.first { transform: none; }
+.bx-line-axis span.last { transform: translateX(-100%); }
+.bx-line-axis span.first.last { transform: translateX(-50%); }
+.bx-line-legend { justify-content: center; padding-top: 2px; }
+.bx-line-compact { position: relative; height: 44px; margin: auto 4px 2px 0; }
+.bx-line-compact .bx-line-dot { width: 6px; height: 6px; margin: -3px 0 0 -3px; }
+/* A narrow card names the two ends and the middle only. */
+@container (max-width: 460px) { .bx-line-axis span.extra { display: none; } }
+
+/* The change beside one row of a list: words and an arrow, no pill. */
+.bx-meterhd > span:last-child { display: inline-flex; align-items: baseline; gap: 8px; }
+.bx-kv .bx-rowdelta, .bx-meterhd .bx-rowdelta { flex: none; min-width: 48px; margin-left: 8px; font-size: 12px; font-weight: 600; text-align: right; color: var(--b-muted); }
+.bx-rowdelta.good { color: var(--b-chip-good); }
+.bx-rowdelta.bad { color: var(--b-chip-rose); }
+.bx-kv.total { border-top: 1px solid var(--b-muted); border-bottom: 0; font-size: 14px; }
+.bx-kv.total > span:first-child { font-weight: 600; }
+
+/* The headline cards: short, and the comparison is named once by the charts below. */
+.bx-kpi { gap: 8px; }
+.bx-kpi .bx-delta-vs { display: none; }
+.bx-kpi .bx-bigrow { align-items: center; }
+/* What each one counts is read out, and shown when the card is expanded. */
+.bx-kpi .bx-cardhd .bx-sub { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* Tablet: every chart keeps a partner, so the odd last card takes the row. */
+@media (max-width: 1099px) { .bx-analytics > :last-child { grid-column: 1 / -1; } }
+/* Phone: the headline cards two across, then one card at a time. */
+@media (max-width: 639px) {
+  .bx-analytics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bx-analytics > * { grid-column: 1 / -1; }
+  .bx-analytics > .bx-kpi { grid-column: span 1; padding: 14px; }
+  .bx-analytics > .bx-kpi .bx-cardhd { gap: 4px; }
+  .bx-analytics > .bx-kpi .bx-cardhd h2 { font-size: 14px; }
+  .bx-analytics > .bx-kpi .bx-big { font-size: clamp(18px, 15cqi, 24px); }
+}
+@media (max-width: 359px) { .bx-analytics > .bx-kpi .bx-cardhd h2 { font-size: 13px; } }

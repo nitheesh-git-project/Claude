@@ -205,6 +205,16 @@ export const RATE_LIMITS = {
     message: "Several reports were made just now, so this one is paused for a moment.",
   },
 
+  /** Live View's own re-read, every ten seconds while it is open (90 in a
+   *  quarter of an hour): room for a few screens behind one address. Open on
+   *  a failed check, like the page itself. */
+  statsLive: {
+    scope: "stats-live",
+    limit: 600,
+    windowSeconds: 900,
+    message: "Live View was asked for too often just now. It will carry on in a moment.",
+  },
+
   devReachout: {
     scope: "dev-reachout",
     limit: 5,

@@ -29,8 +29,8 @@ export type BentoBlock =
   | { k: "label"; text: string }
   | { k: "chips"; items: BentoChip[] }
   | { k: "stack"; label: string; parts: { label: string; value: string; weight: number; tone: BentoTone }[] }
-  | { k: "meters"; items: { label: string; value: string; pct: number; tone?: BentoTone; /** A thin line across the track at this percentage (a pace, a target), told in text elsewhere. */ mark?: number }[] }
-  | { k: "rows"; items: { label: string; value: string; tone?: BentoTone; chip?: BentoChip }[] }
+  | { k: "meters"; items: { label: string; value: string; pct: number; tone?: BentoTone; /** A thin line across the track at this percentage (a pace, a target), told in text elsewhere. */ mark?: number; /** Against the stretch before, drawn small beside the value. */ delta?: BentoDelta }[] }
+  | { k: "rows"; items: { label: string; value: string; tone?: BentoTone; chip?: BentoChip; delta?: BentoDelta; /** A sum of the rows above it. */ total?: boolean }[] }
   | { k: "list"; items: { title: string; sub: string; right?: string; chip?: BentoChip }[]; /** No initial badge: the rows are not people or things with names. */ plain?: boolean }
   | { k: "tiles"; min?: number; items: { label: string; value: string; tone?: BentoTone }[] }
   | { k: "stages"; items: { label: string; value: string; note?: string; tone?: BentoTone }[] }
@@ -47,6 +47,19 @@ export type BentoBlock =
       paise?: boolean;
       /** Each bar's own name for its tooltip ("3 Dec", "6 PM"); the axis holds only three. */
       points?: string[];
+    }
+  /** A figure over time, with the stretch before it dashed behind (Analytics). Null is a gap: nothing to measure there, or not there yet. */
+  | {
+      k: "line";
+      label: string;
+      unit: "count" | "paise" | "pct";
+      now: { label: string; values: (number | null)[]; points: string[]; names: string[] };
+      before?: { label: string; values: (number | null)[]; names: string[] };
+      height?: number;
+      /** Each point is an average, so adding them up means nothing. */
+      average?: boolean;
+      /** A small still line under a headline figure: no scale, no reading by point. */
+      compact?: boolean;
     }
   | { k: "table"; columns: string[]; rows: string[][]; caption: string }
   | { k: "heat"; columns: string[]; rows: { label: string; cells: { text: string; level: number }[] }[]; caption: string }
@@ -147,6 +160,8 @@ export function blockLines(blocks: BentoBlock[], opts: { summariseBars?: boolean
         break;
       case "meters":
       case "rows":
+        for (const i of b.items) out.push([i.label, i.delta ? `${i.value} (${i.delta.aria})` : i.value]);
+        break;
       case "tiles":
       case "stages":
         for (const i of b.items) out.push([i.label, "value" in i ? i.value : ""]);
@@ -169,6 +184,25 @@ export function blockLines(blocks: BentoBlock[], opts: { summariseBars?: boolean
           out.push([b.label, `${b.values.length} points · total ${shown(total)} · highest ${shown(peak)}`]);
         } else {
           out.push([b.label, b.values.map((v) => (b.paise ? (v / 100).toFixed(2) : String(v))).join(" ")]);
+        }
+        break;
+      }
+      case "line": {
+        // The small line repeats the chart beside it: its headline figure is already a row.
+        if (b.compact) break;
+        const plain = (v: number | null) => (v === null ? "-" : b.unit === "paise" ? (v / 100).toFixed(2) : String(Math.round(v * 100) / 100));
+        const shown = (v: number) => (b.unit === "paise" ? `₹${plain(v)}` : b.unit === "pct" ? `${Math.round(v * 10) / 10}%` : countText(v));
+        for (const s of [b.now, ...(b.before ? [b.before] : [])]) {
+          if (opts.summariseBars) {
+            const known = s.values.filter((v): v is number => v !== null);
+            const peak = known.reduce((m, v) => Math.max(m, v), 0);
+            const total = known.reduce((t, v) => t + v, 0);
+            // A total of rates or averages means nothing, so only counts and sums get one.
+            const summed = b.unit !== "pct" && !b.average ? ` · total ${shown(total)}` : "";
+            out.push([`${b.label}, ${s.label}`, known.length ? `${known.length} points${summed} · highest ${shown(peak)}` : "Nothing to show"]);
+          } else {
+            out.push([`${b.label}, ${s.label}`, s.values.map(plain).join(" ")]);
+          }
         }
         break;
       }

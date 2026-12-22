@@ -37,7 +37,7 @@ import { isDebugNavVisible } from "@/lib/debugNavVisible";
 // always prints initials -- a document leaves the page, and full names are
 // a 15-minute, logged, on-screen reveal (see /api/admin/stats-names).
 
-const REPORT_SECTIONS: Exclude<BentoSection, "overview">[] = ["money", "sessions", "people", "live", "catalog", "trust", "health", "settings"];
+const REPORT_SECTIONS: Exclude<BentoSection, "overview">[] = ["analytics", "money", "sessions", "people", "live", "catalog", "trust", "health", "settings"];
 
 export async function POST(request: NextRequest) {
   const limited = await enforceRateLimit(request, "statsReport");
