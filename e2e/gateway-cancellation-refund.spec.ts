@@ -18,7 +18,7 @@
 // disposable project only.
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { BASE, QA_EMAILS, adminClient, wholeHourFromNow } from "./helpers";
+import { BASE, QA_EMAILS, adminClient, browserCookiesFor, profileIdFor, wholeHourFromNow } from "./helpers";
 import { checkoutSignature, fakeGatewaySkipReason, gateway } from "./fakeGateway";
 import {
   apiAs,
@@ -332,8 +332,8 @@ test("CR-004: a home visit bought on its own is refunded in full, travel include
   expect(await gateway.refundsFor(paymentId)).toHaveLength(1);
 });
 
-test("CR-005: a refund Razorpay refuses is left for the clinic, who can send it from the purchase", async () => {
-  test.setTimeout(90_000);
+test("CR-005: a refund Razorpay refuses is Finance's job, sent again from the session", async ({ browser }) => {
+  test.setTimeout(150_000);
   const { purchaseId, visitId, paymentId, amount } = await payForVisit(1, 44);
   await gateway.failNextRefund({ description: "Your account does not have enough balance" });
 
@@ -347,14 +347,35 @@ test("CR-005: a refund Razorpay refuses is left for the clinic, who can send it 
   // Still refundable, and not bookable while the money is on its way back.
   expect(await purchaseRow(purchaseId)).toMatchObject({ status: "active", visits_used: 1, refund_id: null });
 
-  const adminCtx = await apiAs(QA_EMAILS.admin);
+  // Finance, because every refund route is `money`: the desk that may send it
+  // is told about it, and finds the button on the session the job opens.
+  const adminId = await profileIdFor(db, QA_EMAILS.admin);
+  const { data: visit } = await db.from("appointments").select("session_code").eq("id", visitId).single();
+  const ctx = await browser.newContext();
   try {
-    const retry = await adminCtx.post(`${BASE}/api/admin/refund-home-visit-package`, {
-      data: { purchaseId, reason: "Balance topped up" },
-    });
-    expect(retry.status(), await retry.text()).toBe(200);
+    const { error: scopeError } = await db.from("profiles").update({ admin_scope: "finance" }).eq("id", adminId);
+    expect(scopeError, scopeError?.message).toBeNull();
+    await ctx.addCookies(await browserCookiesFor(QA_EMAILS.admin));
+    const page = await ctx.newPage();
+    await page.goto(`${BASE}/admin/dashboard`, { waitUntil: "domcontentloaded" });
+    await expect(page.getByText("Refunds that failed").filter({ visible: true }).first()).toBeVisible({ timeout: 60_000 });
+
+    await page.goto(`${BASE}/admin/dashboard?section=sessions&tab=all&view=refund_failed`, { waitUntil: "domcontentloaded" });
+    await page.getByPlaceholder(/Search patient, therapist, session ID/).filter({ visible: true }).fill(visit!.session_code);
+    await page.getByRole("row").filter({ hasText: visit!.session_code }).filter({ visible: true }).first().click();
+    const drawer = page.getByRole("dialog").filter({ hasText: "Session Details" });
+    await expect(drawer).toContainText("refund it from this session");
+    // Reads the session, changes nothing on it: no control that answers 403.
+    await expect(drawer.getByRole("button", { name: "Edit address" })).toHaveCount(0);
+    await expect(drawer.getByText("Session history")).toHaveCount(0);
+
+    await drawer.getByRole("button", { name: "Send the refund again" }).click();
+    await page.getByRole("button", { name: "Send refund", exact: true }).click();
+    await expect(drawer).toContainText("Nothing is left to send", { timeout: 45_000 });
+    await expect(drawer.getByRole("button", { name: "Send the refund again" })).toHaveCount(0);
   } finally {
-    await adminCtx.dispose();
+    await ctx.close();
+    await db.from("profiles").update({ admin_scope: "full" }).eq("id", adminId);
   }
   const refunds = await gateway.refundsFor(paymentId);
   expect(refunds).toHaveLength(1);

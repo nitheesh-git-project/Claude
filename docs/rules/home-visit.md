@@ -428,8 +428,10 @@ A delivery mode rather than a parallel booking system: service areas, the travel
     visit's own price (`moneyLineFor`), since travel was never counted in;
   - the visit is not also given back. If Razorpay refuses, the purchase goes
     back to `active` with the visit still used, so it cannot be booked while
-    the money is owed, and `refund-home-visit-package` finishes the job and
-    clears the session's `failed`;
+    the money is owed. The session drawer's *Send the refund again* calls
+    `refund-home-visit-package`, which finishes the job and clears the
+    session's `failed`. The button is on the session because a single visit
+    is on no Programmes list (that holds programmes and packs);
   - a purchase that cannot be read is a 503 before anything is cancelled.
   Late cancellations and cash visits are unchanged. Guards:
   `homeVisitRefund.test.ts`, `e2e/gateway-cancellation-refund.spec.ts`

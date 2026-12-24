@@ -314,7 +314,10 @@ Razorpay verification, the one capture path, booking idempotency, every refund s
   `refundRefusalForAdmin()` -- Razorpay's own reason in quotes, plus "refunds
   come out of your Razorpay balance, wait for settlement or add funds" when
   the reason is the balance. It used to say "check Razorpay", so an unsettled
-  balance read the same as a broken key. The patient never sees the reason.
+  balance read the same as a broken key. Razorpay's own answer to a balance
+  that is too low can be only "invalid request sent" (seen live in test mode,
+  24 Dec 2026: ₹1,611 held, ₹1,650 owed), so that one names the balance as the
+  usual cause. The patient never sees the reason.
   Six rules:
   1. **A refund that cannot be recorded is not attempted.** The three admin
      routes put their claim back and answer 503 rather than calling Razorpay

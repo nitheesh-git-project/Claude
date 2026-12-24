@@ -34,6 +34,9 @@ export type MoneyAlert = {
   /** Which admin section the fix lives in, so an unreachable one is dropped
    *  rather than rendered as a link that lands somewhere else. */
   section: "money" | "settings" | "sessions" | "catalog" | "programmes";
+  /** The section whose `manage` level it takes to do the job, when that is
+   *  not the section the row opens (InboxItem.workSection in adminNav.ts). */
+  workSection?: "money";
   tab: string;
   /** Preset the target screen applies to its own filters on arrival. */
   view?: string;
@@ -162,6 +165,8 @@ export function buildMoneyAlerts(
       count: counts.refundsFailed,
       hint: "The gateway refused the refund, so the patient is still out of pocket and is being told to contact you. Open the session and refund it again.",
       section: "sessions",
+      // Every refund route is `money`, so this is Finance's to clear.
+      workSection: "money",
       tab: "all",
       view: "refund_failed",
       // Money the clinic has agreed to return and has not returned.
@@ -219,7 +224,7 @@ export function buildMoneyAlerts(
     },
   ];
 
-  return all.filter((a) => a.count > 0 && reachableSections.includes(a.section));
+  return all.filter((a) => a.count > 0 && reachableSections.includes(a.workSection ?? a.section));
 }
 
 export function moneyAlertsHeadline(alerts: MoneyAlert[]): string {

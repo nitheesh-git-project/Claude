@@ -491,6 +491,7 @@
     "gateway-cancellation-refund.spec.ts": {
       "runner": "patient",
       "levels": [
+        "browser",
         "api",
         "db"
       ],
@@ -2889,6 +2890,13 @@
             "CR-003"
           ],
           "level": "api"
+        },
+        {
+          "spec": "gateway-cancellation-refund.spec.ts",
+          "tests": [
+            "CR-005"
+          ],
+          "level": "browser"
         }
       ],
       "rules": [

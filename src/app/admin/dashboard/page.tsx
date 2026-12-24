@@ -5924,6 +5924,8 @@ export default async function AdminDashboardPage({
           label: "Refunds that failed",
           count: refundsFailed,
           section: "sessions",
+          // Opens Sessions, worked with Money: every refund route is `money`.
+          workSection: "money",
           tab: "all",
           view: "refund_failed",
           hint: "The gateway refused the refund. The patient is still out of pocket and has been told to contact you.",
@@ -6162,10 +6164,9 @@ export default async function AdminDashboardPage({
         patientsOwingAged,
         settlementsWaiting: payLaterSettlementRows?.length ?? 0,
       }}
-      // Workable, not merely open: every row on this strip is a job, and
-      // Finance reads Sessions without being able to change one -- so a
-      // failed session refund is not theirs to fix and counting it on their
-      // screen would be a figure nothing they could do would bring down.
+      // Workable, not merely open: every row on this strip is a job. A failed
+      // refund opens on Sessions but is sent with Money, so it carries
+      // `workSection` and is Finance's to clear, not Operations'.
       reachableSections={workableSections}
     />
   );

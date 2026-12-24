@@ -210,6 +210,7 @@ export default function SessionDetailDrawer({
   const [excludingRole, setExcludingRole] = useState<"patient" | "therapist" | null>(null);
   const [isExcludePending, startExcludeTransition] = useTransition();
   const [actionError, setActionError] = useState<string | null>(null);
+  const [resendingRefund, setResendingRefund] = useState(false);
   const [editingAddress, setEditingAddress] = useState(false);
   const router = useRouter();
   const { confirm, dialog: confirmDialog } = useConfirm();
@@ -242,6 +243,13 @@ export default function SessionDetailDrawer({
           (homeVisit ? Math.max(0, homeVisit.travel_fee_paise ?? 0) : 0)
       : 0
   );
+  // A visit bought on its own whose automatic refund Razorpay refused. It is
+  // on no Programmes list (that holds programmes and packs), so the job that
+  // leads here has to be finishable here.
+  const resendPurchaseId =
+    canSeeMoney && refundPosition.failed && homeVisit?.refunds_on_cancel
+      ? homeVisit.home_visit_purchase_id
+      : null;
   const durationMinutes = a.duration_minutes ?? BASE_DURATION_MINUTES;
   const canReassign = a.status === "requested" || a.status === "confirmed";
   // Assigning and reassigning are different jobs with different words. A
@@ -308,6 +316,36 @@ export default function SessionDetailDrawer({
       return;
     }
     await submitReopen(false);
+  }
+
+  async function handleResendRefund(purchaseId: string) {
+    if (
+      !(await confirm(
+        "Send this refund again? Everything the patient paid for this visit, travel included, goes back the way they paid.",
+        { confirmLabel: "Send refund" }
+      ))
+    ) {
+      return;
+    }
+    setResendingRefund(true);
+    setActionError(null);
+    try {
+      const res = await fetch("/api/admin/refund-home-visit-package", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ purchaseId, reason: "Cancelled in time" }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setActionError(data.error ?? "Could not send this refund.");
+        return;
+      }
+      router.refresh();
+    } catch {
+      setActionError("Could not reach the server, so we don't know if the refund was sent. Refresh before trying again.");
+    } finally {
+      setResendingRefund(false);
+    }
   }
 
   async function submitCancel(reason: string, overridePayoutSettled: boolean) {
@@ -739,7 +777,10 @@ export default function SessionDetailDrawer({
                       ? "No refund (this session's payout was already settled - cancelled as an admin correction, not a late cancellation)"
                       : a.refund_reason?.trim() || `No refund (cancelled within ${homeVisit ? cancellationWindows.homeVisitHours : cancellationWindows.onlineHours} hours of the slot)`,
                     viaProgramme: !!a.package_purchase_id || !!homeVisit?.home_visit_purchase_id,
-                    refundFrom: homeVisit?.home_visit_purchase_id ? "the visit's purchase, under Programmes" : undefined,
+                    refundFrom:
+                      homeVisit?.home_visit_purchase_id && !homeVisit.refunds_on_cancel
+                        ? "the visit's purchase, under Programmes"
+                        : undefined,
                   })}
                 </p>
                 {a.cancellation_reason && (
@@ -768,7 +809,8 @@ export default function SessionDetailDrawer({
 
             {/* Everything done to this session, by anyone, with filters --
                 replaces the reassignment-only history that sat here. See
-                src/lib/activityTimeline.ts. */}
+                src/lib/activityTimeline.ts. The route takes sessions:manage. */}
+            {canManageSessions && (
             <div className="pt-3 border-t border-slate-100">
               <ActivityTimeline
                 sessionId={a.id}
@@ -788,6 +830,7 @@ export default function SessionDetailDrawer({
                 ].join("|")}
               />
             </div>
+            )}
 
             {canManageSessions && canReassign && (
               <div className="pt-3 border-t border-slate-100">
@@ -899,12 +942,14 @@ export default function SessionDetailDrawer({
                               Open in Maps
                             </a>
                           )}
-                          <button
-                            onClick={() => setEditingAddress((v) => !v)}
-                            className="text-[11px] font-semibold text-slate-600 hover:underline"
-                          >
-                            {editingAddress ? "Close" : "Edit address"}
-                          </button>
+                          {canManageSessions && (
+                            <button
+                              onClick={() => setEditingAddress((v) => !v)}
+                              className="text-[11px] font-semibold text-slate-600 hover:underline"
+                            >
+                              {editingAddress ? "Close" : "Edit address"}
+                            </button>
+                          )}
                         </div>
                       </>
                     );
@@ -1040,11 +1085,28 @@ export default function SessionDetailDrawer({
                   // Paid outside Razorpay (cash, a transfer): there is no gateway
                   // payment to reverse and the route refuses it. The form used to
                   // offer "Refund via Razorpay" here and fail afterwards.
+                  resendPurchaseId ? (
+                    <button
+                      type="button"
+                      onClick={() => handleResendRefund(resendPurchaseId)}
+                      disabled={resendingRefund}
+                      className="min-h-11 rounded-lg bg-teal-700 px-4 py-2 text-xs font-bold text-white hover:bg-teal-800 disabled:opacity-60"
+                    >
+                      {resendingRefund ? "Sending..." : "Send the refund again"}
+                    </button>
+                  ) : (
                   <p className="text-[11px] text-slate-500" data-testid="refund-offline-note">
-                    {homeVisit?.home_visit_purchase_id && homeVisit.payment_method !== "cash"
+                    {homeVisit?.refunds_on_cancel
+                      ? a.status === "cancelled"
+                        ? "Cancelled too late for a refund. To give the money back anyway, refund the payment in Razorpay."
+                        : "This visit was bought on its own: cancelling it in time refunds everything paid for it."
+                      : a.refund_status === "processed"
+                      ? "Refunded through Razorpay. Nothing is left to send."
+                      : homeVisit?.home_visit_purchase_id && homeVisit.payment_method !== "cash"
                       ? "This visit was paid for with its home-visit purchase, so the money is refunded there: open the purchase under Programmes and choose Refund remaining."
                       : "This session was paid outside Razorpay, so there is nothing to refund through it. Hand any money back in person."}
                   </p>
+                  )
                 ) : (
                 <PartialRefundForm
                   appointmentId={a.id}

@@ -804,7 +804,10 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   that works it differs from the one it opens (Approvals open on Today and
   are worked with `people:manage`), and `visibleQueueTotal`, the queue list
   and the Today figures all count by it -- Finance is not told two accounts
-  are waiting on it.
+  are waiting on it. *Refunds that failed* is the same case the other way
+  round: it opens on Sessions and is worked with `money:manage`, because
+  every refund route is, so Finance is told and Operations is not
+  (`moneyAlerts.ts` carries the same `workSection`).
 - **Home -> To-do -> Health Profile reviews lists the rows the Today counts
   counted.** Pending intake answers (`condition_change_requests`) and
   therapist access requests (`condition_access_grants`) are rows -- patient,

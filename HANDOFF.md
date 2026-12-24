@@ -14,7 +14,11 @@
 
 **Fixed on staging (24 Dec).** Assigning a physiotherapist failed there: the unmerged branch `claude/practical-goldberg-1j1zze` had applied its 13-argument `claim_therapist_slot`, and a later schema apply put the 10-argument one back beside it, so PostgREST could not choose. The 13-argument copy was dropped (its source is on that branch). Production has one copy and is fine. After that, assign, move and cancel were run against real Google: event made, removed on move, nothing left after cancel.
 
-**Not tested live.** A Razorpay test-mode payment and refund. The test key itself is right; the network secret saved for `api.razorpay.com` on the cloud environment is an old one and replaces it on every request (401). Owner removes or updates that secret, then run it on this branch, whose refund behaviour is newer than staging's.
+**Razorpay live in test mode (24 Dec).** Through the real checkout, on this branch run locally against staging: a home visit paid, booked, cancelled by the patient and refunded in full (₹1,650, travel included); the webhook delivered every event. A refund Razorpay refused for low balance was sent again by a Finance admin and went through. All test rows were removed. Fixed from it: Finance is now told about *Refunds that failed* and has *Send the refund again* on the session (a single visit is on no Programmes list); the drawer no longer shows Finance two controls that answer 403; a cancelled-in-time refund no longer reads "Cancelled outside the refund window"; Razorpay's bare "invalid request sent" names the balance as the usual cause.
+
+**Known gap, not from this branch.** Nothing writes `payments.refunded_paise` or its `refunded` status, so the owner stats' *Refunded* tile reads zero and the Refunded column in a patient's data download shows a dash. `razorpay_refunds` and the session hold the right figure.
+
+**Before going live.** Refunds are paid out of the Razorpay balance, so the live account needs money left in it. The owner should replace the keys pasted into chat.
 
 **What failed / do not repeat.** Do not touch /team. Do not flip `auto_assign_therapist_enabled` (owner's switch: it is what would confirm a booking at once).
 

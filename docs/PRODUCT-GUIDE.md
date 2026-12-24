@@ -1567,9 +1567,10 @@ session refunded by hand was invisible, and adding the two together counted
 every cash visit twice because they are the same table) and
 *Refunds that failed*, which nothing was watching before. A failed refund
 links to **Sessions → All Sessions** with a `refund_failed` preset, because
-that is where it is fixed; the strip is therefore gated on workable sections
-rather than merely open ones, so Finance - who read Sessions without being
-able to change one - are not shown a figure they cannot bring down. That
+that is where it is fixed. It is counted for a desk that holds Money, whose
+routes send every refund, so Finance is told about it; Operations, who cannot
+send one, is not. A home visit bought on its own has *Send the refund again*
+in the session itself. That
 screen's payment filter also gained `refund_pending` and `refund_failed`, and
 its existing **Refunded** option now works: `payment_status` is CHECKed to
 `unpaid`/`paid`/`failed` and can never hold `refunded`, so it had been

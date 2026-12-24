@@ -69,7 +69,7 @@ export async function refundSingleVisitPurchase(
     return {
       kind: "failed",
       amountPaise: null,
-      forAdmin: "We could not check the original payment with Razorpay, so nothing was sent. Refund it from the visit's purchase.",
+      forAdmin: "We could not check the original payment with Razorpay, so nothing was sent. Open the session and send the refund again.",
     };
   }
 
@@ -85,7 +85,7 @@ export async function refundSingleVisitPurchase(
     return {
       kind: "failed",
       amountPaise,
-      forAdmin: "The refund could not be recorded, so it was not sent to Razorpay. Refund it from the visit's purchase.",
+      forAdmin: "The refund could not be recorded, so it was not sent to Razorpay. Open the session and send the refund again.",
     };
   }
   if (!claimed) {
@@ -98,7 +98,7 @@ export async function refundSingleVisitPurchase(
     return {
       kind: "failed",
       amountPaise,
-      forAdmin: "The visit's purchase changed at the same moment, so nothing was sent. Refund it from the visit's purchase.",
+      forAdmin: "The visit's purchase changed at the same moment, so nothing was sent. Open the session and send the refund again.",
     };
   }
 
@@ -125,7 +125,7 @@ export async function refundSingleVisitPurchase(
     return {
       kind: "failed",
       amountPaise,
-      forAdmin: "The refund could not be recorded, so it was not sent to Razorpay. Refund it from the visit's purchase.",
+      forAdmin: "The refund could not be recorded, so it was not sent to Razorpay. Open the session and send the refund again.",
     };
   }
 
@@ -160,7 +160,7 @@ export async function refundSingleVisitPurchase(
     homeVisitPurchaseId: purchase.id,
     kind: "refund",
     actorId: requestedBy,
-    reason: reason ?? "Cancelled outside the refund window",
+    reason: reason ?? "Cancelled in time",
   });
   return { kind: "refunded", refundId, amountPaise };
 }

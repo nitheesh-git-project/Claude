@@ -277,7 +277,7 @@ export async function cancelAppointmentAndRefund(
       appointmentId,
       actorId: cancelledBy,
       actorRole: "system",
-      reason: reason?.trim() || "Cancelled outside the refund window",
+      reason: reason?.trim() || "Cancelled in time",
     });
   }
 
@@ -297,7 +297,7 @@ export async function cancelAppointmentAndRefund(
       appointmentId,
       actorId: cancelledBy,
       actorRole: "system",
-      reason: reason?.trim() || "Cancelled outside the refund window",
+      reason: reason?.trim() || "Cancelled in time",
     });
   }
 
@@ -456,7 +456,7 @@ export async function cancelAppointmentAndRefund(
         ? {
             refund_status: "failed",
             refunded_at: decidedAt,
-            refund_reason: refundReasonFor("Cancelled outside the refund window"),
+            refund_reason: refundReasonFor("Cancelled in time"),
           }
         : visitRefunded
         ? {
@@ -464,7 +464,7 @@ export async function cancelAppointmentAndRefund(
             refund_status: "processed",
             refund_amount_paise: visitRefundPaise,
             refunded_at: decidedAt,
-            refund_reason: refundReasonFor("Cancelled outside the refund window"),
+            refund_reason: refundReasonFor("Cancelled in time"),
           }
         : sendsRefund
         ? {
@@ -475,7 +475,7 @@ export async function cancelAppointmentAndRefund(
             refund_amount_paise:
               refundablePaise === null ? null : alreadyRefundedPaise + refundablePaise,
             refunded_at: decidedAt,
-            refund_reason: refundReasonFor("Cancelled outside the refund window"),
+            refund_reason: refundReasonFor("Cancelled in time"),
           }
         : willRefundCashManually
         ? {
@@ -483,7 +483,7 @@ export async function cancelAppointmentAndRefund(
             refund_amount_paise: appointment.cash_collected_amount_paise ?? 0,
             refunded_at: decidedAt,
             refund_reason: refundReasonFor(
-              "Cancelled outside the refund window - cash was collected at the visit, so there is no card payment to reverse"
+              "Cancelled in time - cash was collected at the visit, so there is no card payment to reverse"
             ),
           }
         : isLateWithMoneyAtStake

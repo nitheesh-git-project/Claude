@@ -29,9 +29,11 @@ describe("buildMoneyAlerts", () => {
 
   // The same rule every other item follows: a link a desk cannot follow is
   // dropped rather than written carefully.
-  it("drops a failed refund for a desk that cannot work sessions", () => {
-    const alerts = buildMoneyAlerts({ ...NONE, refundsFailed: 3 }, ["today", "money", "people"]);
-    expect(alerts).toHaveLength(0);
+  // Sending a refund takes Money, whatever screen it is sent from.
+  it("gives a failed refund to the desk that can send it, not the one that cannot", () => {
+    const counts = { ...NONE, refundsFailed: 3 };
+    expect(buildMoneyAlerts(counts, ["today", "money"]).map((a) => a.key)).toEqual(["refunds_failed"]);
+    expect(buildMoneyAlerts(counts, ["today", "sessions", "people"])).toHaveLength(0);
   });
 
   it("says nothing when nothing is waiting", () => {
