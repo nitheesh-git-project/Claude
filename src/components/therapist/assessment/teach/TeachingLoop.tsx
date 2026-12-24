@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import ExercisePicture from "@/components/exercises/ExercisePicture";
+import ExerciseMovie from "@/components/exercises/ExerciseMovie";
 import Spinner from "@/components/system/Spinner";
 import { buildExerciseDisplay, type LiveDisplayText } from "@/lib/assessmentRun";
 import { exerciseByKey } from "@/lib/exerciseLibrary";
@@ -222,8 +222,8 @@ export default function TeachingLoop({
       </ol>
 
       <div className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-slate-50 p-3.5 sm:flex-row sm:items-start" data-testid="teach-current">
-        <div className="mx-auto w-40 shrink-0 sm:mx-0 sm:w-44">
-          <ExercisePicture picture={exercise.picture} name={exercise.name} tone="light" />
+        <div className="mx-auto w-full max-w-xs shrink-0 sm:mx-0 sm:w-64">
+          <ExerciseMovie key={exercise.key} picture={exercise.picture} name={exercise.name} />
         </div>
         <div className="min-w-0 flex-1 space-y-2">
           <h3 className="font-display text-xl font-extrabold text-slate-900">{exercise.name}</h3>

@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import ExerciseMovie from "@/components/exercises/ExerciseMovie";
 import ExercisePicture from "@/components/exercises/ExercisePicture";
 import { formatClinicDate } from "@/lib/formatDateTime";
 import { practisedLine, type PlanView } from "@/lib/exercisePlan";
@@ -24,6 +26,8 @@ export default function HomeExercisesCard({ read, voice, hindiOffered = false }:
   const [language, setLanguage] = useSessionLanguage(hindiOffered);
   const { hindi, failed } = useExerciseHindi(language);
   const parent = voice === "parent";
+  // The last one opened is the one that moves, so a long plan never runs several pictures at once.
+  const [open, setOpen] = useState<string | null>(null);
   const shell = "rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6";
   const head = (
     <div className="mb-3">
@@ -82,10 +86,12 @@ export default function HomeExercisesCard({ read, voice, hindiOffered = false }:
       <ul className="space-y-2.5">
         {view.items.map((item) => (
           <li key={item.key}>
-            <details className="group rounded-xl border border-slate-200 bg-slate-50" data-testid={`home-exercise-${item.key}`}>
+            <details
+              onToggle={(e) => setOpen(e.currentTarget.open ? item.key : (now) => (now === item.key ? null : now))}
+              className="group rounded-xl border border-slate-200 bg-slate-50" data-testid={`home-exercise-${item.key}`}>
               <summary className="flex min-h-[72px] cursor-pointer list-none items-center gap-3 rounded-xl px-3 py-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 [&::-webkit-details-marker]:hidden">
                 <span className="w-20 shrink-0 sm:w-24">
-                  <ExercisePicture picture={item.picture} name={item.name} tone="light" />
+                  <ExercisePicture picture={item.picture} name={item.name} />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-base font-bold text-slate-900">{say(item.name)}</span>
@@ -104,6 +110,9 @@ export default function HomeExercisesCard({ read, voice, hindiOffered = false }:
                 <i aria-hidden="true" className="fa-solid fa-chevron-down shrink-0 text-xs text-slate-600 transition-transform group-open:rotate-180" />
               </summary>
               <div className="space-y-2.5 border-t border-slate-200 px-3 pb-3.5 pt-3">
+                {open === item.key && (
+                  <ExerciseMovie picture={item.picture} name={item.name} words={{ play: words.play, pause: words.pause }} className="mx-auto max-w-md" />
+                )}
                 <div>
                   <p className="text-xs font-bold uppercase tracking-wide text-slate-700">{words.steps}</p>
                   <ol className="mt-1 list-decimal space-y-1 pl-5 text-[15px] text-slate-900">

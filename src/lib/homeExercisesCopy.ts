@@ -18,6 +18,8 @@ export function homeExercisesCopy(voice: HomeExercisesVoice) {
     notMigrated: "Home exercises are not available yet.",
     unreadable: "We couldn't load your home exercises just now. Please try again in a moment.",
     steps: "How to do it",
+    play: "Play",
+    pause: "Pause",
     safety: "Take care",
     note: "From your physiotherapist",
     set: (dateText: string) => `Set by your physiotherapist on ${dateText}.`,

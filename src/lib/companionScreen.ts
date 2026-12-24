@@ -45,6 +45,8 @@ export type ClockShown = {
   text: string;
   label: string;
   tone: "ready" | "go" | "finished";
+  /** How much of a countdown is left, 1 to 0; null on a stopwatch. */
+  share: number | null;
 };
 
 /** "19", "1:05", "1:02:03": a big clock reads as the plainest number it can. */
@@ -69,6 +71,7 @@ export function clockShown(view: LiveDisplayView, nowMs: number, offsetMs: numbe
     text: formatClockSeconds(seconds),
     label: finished ? "Finished" : view.text.clockLabel ?? (view.clock.mode === "countdown" ? "Time left" : "Time"),
     tone: finished ? "finished" : view.phase === "ready" ? "ready" : "go",
+    share: view.clock.mode === "countdown" ? Math.min(1, seconds / view.clock.seconds) : null,
   };
 }
 
@@ -91,6 +94,9 @@ export const PICTURE_DESCRIPTIONS: Record<PatientPicture, string> = {
   scale_0_4: "A scale from 0, unable, to 4, easy",
 };
 
+/** Read one after another, each with one full stop. */
+const sentences = (parts: (string | null | undefined)[]) => parts.flatMap((p) => (p ? [/[.?!…]$/.test(p) ? p : `${p}.`] : [])).join(" ");
+
 /** What the screen says to a screen reader when the moment changes. */
 export function liveAnnouncement(moment: CompanionMoment, unreadable = false): string {
   if (showsUnreadable(moment, unreadable)) return `${UNREADABLE_TEXT.title}. ${UNREADABLE_TEXT.line}`;
@@ -98,9 +104,9 @@ export function liveAnnouncement(moment: CompanionMoment, unreadable = false): s
   const t = moment.view.text;
   if (t.exercise) {
     const steps = moment.view.phase === "demo" ? t.exercise.steps.map((s, i) => `${i + 1}. ${s}`) : [];
-    return [t.exercise.counter, t.title, t.line, ...steps, t.sub].filter(Boolean).join(". ");
+    return sentences([t.exercise.counter, t.title, t.line, ...steps, t.sub]);
   }
-  return [t.progress, t.title, t.line, t.sub].filter(Boolean).join(". ");
+  return sentences([t.progress, t.title, t.line, t.sub]);
 }
 
 /** The screen has nothing it can draw because the read failed (or the row did

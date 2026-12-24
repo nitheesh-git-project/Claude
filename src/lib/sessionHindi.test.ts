@@ -23,7 +23,7 @@ describe("the patient's screen in Hindi", () => {
   });
 
   it("holds no line that is no longer said, so a reworded step is noticed", () => {
-    const own = ["Finished", "Got it. You can relax.", "Move so your whole leg is in the picture."];
+    const own = ["Finished", "Got it. You can relax.", "Move so your whole leg is in the picture.", "Pause the picture", "Play the picture"];
     expect(Object.keys(SESSION_HINDI).filter((line) => !shown.includes(line) && !own.includes(line))).toEqual([]);
   });
 

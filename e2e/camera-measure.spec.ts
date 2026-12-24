@@ -259,6 +259,8 @@ test("CM-008: the patient view opens a window of its own with this step's words,
   await expect(shown).toBeVisible(SEEN);
   await expect(shown).toContainText("Knee bend");
   await expect(shown.getByRole("button")).toHaveCount(0);
+  // The step's own movement, moving in that window.
+  await expect(shown.locator("[data-picture=heel_slide]")).toHaveAttribute("data-moving", "true");
   await expect(page.getByTestId("bar-screen-status")).toContainText("Patient view");
   // Nothing of the physiotherapist's own screen reaches the patient.
   const words = (await shown.innerText()).toLowerCase();

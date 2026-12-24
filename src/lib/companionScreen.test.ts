@@ -123,6 +123,7 @@ describe("the rest", () => {
   });
   it("announces the step to a screen reader", () => {
     expect(liveAnnouncement({ kind: "live", view: view() })).toBe("Step 6 of 8. 30-second chair stand. Stand up and sit down.");
+    expect(liveAnnouncement({ kind: "live", view: { ...view(), text: { ...view().text, line: "Have a rest.", sub: "We will carry on." } } })).toMatch(/Have a rest\. We will carry on\.$/);
     expect(liveAnnouncement({ kind: "waiting" })).toContain("Waiting");
   });
   it("keeps clinic words off the waiting screen and the picture descriptions", () => {

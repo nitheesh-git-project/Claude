@@ -2930,8 +2930,8 @@ everything else.
   heart and lung protocol no exercise until the resting heart rate, blood
   pressure and oxygen read off the patient's own devices on camera pass the
   pre-exercise check. Stop test throws the reading away. The patient's
-  companion shows only the step name, one instruction, a position picture
-  and a clock - never a result - and has nothing to press. When the run ends
+  companion shows only the step name, one instruction, a moving picture of
+  the step and a clock - never a result - and has nothing to press. When the run ends
   the physiotherapist gets a draft *Where things stand* built from what was
   saved, to edit and save as their own. Vital signs read off the patient's
   own device are labelled so on the graph, the table and the PDF. Every step

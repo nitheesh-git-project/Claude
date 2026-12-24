@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import ExercisePicture from "@/components/exercises/ExercisePicture";
-import PositionPicture from "@/components/patient/session/PositionPicture";
+import BigClock from "@/components/patient/session/BigClock";
+import StepPicture from "@/components/patient/session/StepPicture";
+import StepTrail from "@/components/patient/session/StepTrail";
 import SpokenLine from "@/components/patient/session/SpokenLine";
 import { useExerciseHindi } from "@/lib/useExerciseHindi";
 import { useCallEngine } from "@/components/therapist/assessment/call/CallMeasure";
@@ -12,8 +14,7 @@ import { PHASE_TEXT, type LiveDisplayText, type LiveDisplayView } from "@/lib/as
 import { PICTURE_ASPECT, VIEW_FRAME_RGB, VIEW_FRAME_SHARE } from "@/lib/callMeasure";
 import { clockShown } from "@/lib/companionScreen";
 import { counterInHindi, type SessionLanguage } from "@/lib/sessionHindi";
-
-const CLOCK_TONE = { ready: "#fcd34d", go: "#ffffff", finished: "#5eead4" } as const;
+import { shownPicture } from "@/lib/stepPictures";
 
 /**
  * The patient view: a bare window of its own, shared once in Meet and left up
@@ -64,6 +65,7 @@ export default function PatientView({
   const name = demo && hindi?.[text.title];
   const measured = state.measuring && !demo;
   const number = state.taken ?? state.value;
+  const isScale = !demo && !!shownPicture(text, view?.phase).scale;
 
   return createPortal(
     <div
@@ -97,45 +99,40 @@ export default function PatientView({
         </>
       ) : (
         <>
-          <p className="text-[min(2.8vw,4vh)] font-bold text-[#5eead4]">
-            <Counter text={demo?.counter ?? text.progress} language={language} /> · {name ? <span lang="hi">{name}</span> : text.title}
-          </p>
-          <p className="max-w-[88vw] text-[min(6.4vw,9vh)] font-extrabold leading-[1.15] [text-wrap:balance]">
-            <SpokenLine line={text.line} language={language} />
-          </p>
-          <div className="flex items-center justify-center gap-[4vw]">
-            {demo ? (
-              <div className="w-[min(36vw,44vh)] shrink-0">
-                <ExercisePicture picture={demo.picture} name={text.title} tone="dark" />
-              </div>
-            ) : (
-              <PositionPicture picture={text.picture} phase={view?.phase} />
-            )}
-            {demo && text.line === PHASE_TEXT.demo.line && (
-              <ol className="max-w-[44vw] list-decimal space-y-[1.2vh] pl-[4vw] text-left text-[min(3.2vw,4.4vh)] font-semibold leading-snug">
-                {demo.steps.map((step) => (
-                  <li key={step}>
-                    <SpokenLine line={step} language={language} more={hindi} />
-                  </li>
-                ))}
-              </ol>
-            )}
-            {clock && (
-              <div role="timer" aria-label={clock.label}>
-                <p className="text-[min(3vw,4vh)] font-bold text-[#94a3b8]">
-                  <SpokenLine line={clock.label} language={language} />
-                </p>
-                <p className="text-[min(20vw,28vh)] font-extrabold leading-none tabular-nums" style={{ color: CLOCK_TONE[clock.tone] }}>
-                  {clock.text}
-                </p>
-              </div>
-            )}
-          </div>
-          {text.sub && (
-            <p className="max-w-[86vw] text-[min(4vw,5.4vh)] font-semibold leading-snug text-[#e2e8f0]">
-              <SpokenLine line={text.sub} language={language} />
+          <div className="w-full shrink-0 px-[3vw] pt-[2.4vh] text-left">
+            <StepTrail progress={demo?.counter ?? text.progress} />
+            <p className="mt-[1.4vh] text-[min(3.2vw,4.4vh)] font-bold leading-tight text-[#5eead4]">
+              <Counter text={demo?.counter ?? text.progress} language={language} /> · {name ? <span lang="hi">{name}</span> : text.title}
             </p>
-          )}
+          </div>
+          <div
+            key={`${text.progress}-${demo?.key ?? ""}`}
+            className={`mr-rise grid min-h-0 w-full flex-1 content-center items-center gap-[3vw] px-[3vw] pb-[2.4vh] ${isScale ? "justify-items-center" : "grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)] text-left"}`}
+          >
+            <div className={isScale ? "order-2 w-full" : "mx-auto w-full max-w-[94vh]"}>
+              {demo ? <ExercisePicture picture={demo.picture} name={text.title} playing={view?.phase !== "done"} /> : <StepPicture text={text} phase={view?.phase} />}
+            </div>
+            <div className={`flex min-w-0 flex-col gap-[2.6vh] ${isScale ? "items-center" : "items-start"}`}>
+              <p className={`font-extrabold leading-[1.15] [text-wrap:balance] ${clock || demo ? "text-[min(4.6vw,6.4vh)]" : text.line.length > 48 ? "text-[min(5vw,7vh)]" : "text-[min(5.6vw,7.8vh)]"}`}>
+                <SpokenLine line={text.line} language={language} />
+              </p>
+              {demo && text.line === PHASE_TEXT.demo.line && (
+                <ol className="list-decimal space-y-[1.2vh] pl-[1.3em] text-[min(3.1vw,4.2vh)] font-semibold leading-snug marker:font-extrabold marker:text-[#5eead4]">
+                  {demo.steps.map((step) => (
+                    <li key={step}>
+                      <SpokenLine line={step} language={language} more={hindi} />
+                    </li>
+                  ))}
+                </ol>
+              )}
+              {clock && <BigClock clock={clock} language={language} size="min(27vw,38vh)" />}
+              {text.sub && (
+                <p className="text-[min(3.4vw,4.6vh)] font-semibold leading-snug text-[#e2e8f0]">
+                  <SpokenLine line={text.sub} language={language} />
+                </p>
+              )}
+            </div>
+          </div>
         </>
       )}
     </div>,

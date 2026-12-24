@@ -249,6 +249,10 @@ test("AC-005: the patient's screen shows only the step counter, its name and one
   await page.getByTestId("companion-language").click();
   await expect(page.getByTestId("companion-line")).toHaveText(english);
 
+  // Between steps the picture rests with them; it is still, so there is nothing to pause.
+  await expect(live.getByRole("img", { name: "Sitting back on a chair, hands on the lap, resting" })).toBeVisible();
+  await expect(page.getByTestId("companion-pause")).toHaveCount(0);
+
   // Patient-safe words only: no result, no clinic word, no back-office path.
   const text = (await page.getByTestId("companion").innerText()).toLowerCase();
   for (const word of ["triage", "specialty", "red flag", "lefs", "score", "admin", "protocol", "ortho"]) expect(text).not.toContain(word);

@@ -842,6 +842,8 @@ export function homeExercisesHindi(voice: HomeExercisesVoice) {
     heading: parent ? "आपके बच्चे के लिए घर की कसरत" : "आपकी घर की कसरत",
     intro: `${parent ? "इन्हें घर पर साथ मिलकर कीजिए।" : "इन्हें घर पर कीजिए।"} कैसे करना है, यह देखने के लिए कसरत पर टैप कीजिए।`,
     steps: "कैसे करें",
+    play: "चलाइए",
+    pause: "रोकिए",
     safety: "ध्यान रखिए",
     note: "आपके फिज़ियोथेरेपिस्ट की ओर से",
     set: (dateText: string) => `आपके फिज़ियोथेरेपिस्ट ने ${dateText} को दी।`,

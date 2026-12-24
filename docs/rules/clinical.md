@@ -1742,9 +1742,20 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
      started session).
   10. **The companion is display-only, dark and large, and counts against
      server time.** `/patient/dashboard/session`: the step name small, **one**
-     big instruction, one of seven simple position pictures (`PATIENT_PICTURES`),
-     a giant clock when the step has one and one calming line; no button, link
-     or field in the live area while a check is live. The way back to the
+     big instruction, a large picture of that step's own movement, the clock in
+     a ring that empties when the step has one and one calming line; no button,
+     link or field in the live area while a check is live. On a phone they
+     stack, picture first; on a wide screen the picture is on the left. **The
+     picture is chosen by the step's title** (`src/lib/stepPictures.ts`
+     `STEP_PICTURES`), so nothing new is sent to the screen; `patientPicture`
+     still says the position, which is what orders the tests and what an
+     unknown title falls back to. A step with two parts shows two numbered
+     pictures. `stepPictures.test.ts` fails on a step with no picture, a
+     picture no step uses and a movement that breaks half way. **A picture
+     that moves can be paused** (WCAG 2.2.2): *Pause the picture* sits in the
+     quiet row above, only while something moves; a device set to less motion
+     gets the still picture, whose grey shadow is the start and orange arrow
+     the way it goes. The way back to the
      dashboard is always there - at the foot of the waiting screen, and in a
      quiet row above the live area during a check (`companion-back`), so a
      patient is never stuck on the screen. Nothing but the
@@ -2152,7 +2163,12 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
   never suggested (`orderForPicking`); *Use this plan* is a secondary button
   so Save and next stays the step's one primary. The set-up is recorded on the run from what was
   ticked, never "all items" (the optional helper item counts only when
-  ticked). The 93 pictures (`ExercisePicture`) carry no text; the companion
+  ticked). The 93 pictures (`ExercisePicture`) carry no text and are
+  drawn by the same person as the check's pictures (`figure.tsx` the body and
+  furniture, `scenes.tsx` one pose, start and arrow for each, `PersonPicture`
+  the tile), in the same colours on every background. A list shows them still;
+  one opened on the patient's card or being taught moves, with Pause
+  (`ExerciseMovie`), and only the last one opened moves; the companion
   draws the library's own steps. The patient's card and the chart section
   say "could not read" and "not set up" apart from "nothing yet".
   11. **A mistaken mark is corrected as a new record, never rewritten

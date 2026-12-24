@@ -112,9 +112,22 @@ test("ES-002: the plan card shows each exercise with its dose and steps, read on
   await expect(sit.getByRole("listitem").first()).toBeVisible();
   await expect(sit).toContainText("Hold the kitchen counter.");
   await expect(page.getByTestId("home-exercise-practised-sit_to_stand")).toContainText("Your physiotherapist will go through this with you");
-  // Nothing to tick, type or send: the one button is the language.
+  // Opened, its picture is large and moves, and can be paused.
+  const toggle = sit.getByTestId("exercise-movie-toggle");
+  const movie = sit.locator("[data-moving=true]");
+  await expect(movie).toHaveCount(1);
+  await toggle.click();
+  await expect(movie).toHaveCount(0);
+  await expect(toggle).toHaveText("Play");
+  // Nothing to tick, type or send: the buttons are the language and the picture's.
   await expect(card.locator("input, textarea, select, a")).toHaveCount(0);
-  await expect(card.getByRole("button")).toHaveCount(1);
+  await expect(card.getByRole("button")).toHaveCount(2);
+  // Another one opened: only that one moves.
+  const heel = page.getByTestId("home-exercise-heel_raise");
+  await heel.evaluate((d) => ((d as HTMLDetailsElement).open = false));
+  await heel.locator("summary").click();
+  await expect(card.locator("[data-moving=true]")).toHaveCount(1);
+  await expect(sit.getByTestId("exercise-movie-toggle")).toHaveCount(0);
   await expect(page.locator("body")).not.toHaveCSS("overflow-x", "scroll");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await context.close();
@@ -182,9 +195,14 @@ test("ES-003: the companion shows the exercise demo, with no controls and no clo
   await page.getByTestId("companion-language").click();
   await expect(step.locator("[lang=hi]")).toHaveCount(0);
   await expect(page.getByTestId("companion-live").getByRole("img").first()).toBeVisible();
-  // The language is the patient's own choice; nothing here works the exercise.
-  await expect(page.getByTestId("companion").getByRole("button")).toHaveCount(1);
+  // The language and pausing the picture are the patient's own choice; nothing here works the exercise.
+  await expect(page.getByTestId("companion").getByRole("button")).toHaveCount(2);
   await expect(page.getByTestId("companion-language")).toBeVisible();
+  const picture = page.getByTestId("companion-live").locator("[data-picture=sit_to_stand]");
+  await expect(picture).toHaveAttribute("data-moving", "true");
+  await page.getByRole("button", { name: "Pause the picture" }).click();
+  await expect(picture).toHaveAttribute("data-moving", "false");
+  await expect(page.getByRole("button", { name: "Play the picture" })).toBeVisible();
 
   await context.close();
 });

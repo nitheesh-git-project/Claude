@@ -8,6 +8,8 @@ import BiggerScreenHelp from "@/components/patient/session/BiggerScreenHelp";
 import WaitingState from "@/components/patient/session/WaitingState";
 import { useLiveDisplay, type LiveDisplayInitial } from "@/components/patient/session/useLiveDisplay";
 import CameraMeasurePanel from "@/components/patient/session/camera/CameraMeasurePanel";
+import { spoken } from "@/lib/sessionHindi";
+import { pictureMoves } from "@/lib/stepPictures";
 import { useSessionLanguage } from "@/lib/sessionLanguage";
 import { useCameraAsk } from "@/components/patient/session/camera/useCameraAsk";
 
@@ -17,7 +19,8 @@ import { useCameraAsk } from "@/components/patient/session/camera/useCameraAsk";
  * a three-second poll as the fallback) and otherwise waits calmly. The only
  * things on it that can be pressed are the way back to the dashboard -- at the
  * foot while waiting, and in a quiet row above the live area during a check,
- * so a patient is never stuck on this screen -- and, on a phone during a
+ * so a patient is never stuck on this screen -- the pause for the moving
+ * picture, in the same row, and, on a phone during a
  * check, the folded "Use a bigger screen" help below the live area. The live
  * area itself stays display only. Where the clinic offers Hindi, the same row
  * holds the one language button.
@@ -60,6 +63,9 @@ export default function CompanionScreen({
   const [declined, setDeclined] = useState<string | null>(null);
   const showCamera = moment.kind === "live" && ask && ask.requestedAt !== declined ? ask : null;
 
+  const [playing, setPlaying] = useState(true);
+  const pauseWords = spoken(playing ? "Pause the picture" : "Play the picture", language);
+
   const languageSwitch = hindiOffered && (
     <button
       type="button"
@@ -85,11 +91,27 @@ export default function CompanionScreen({
               data-testid="companion-back"
               className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 text-base font-semibold text-[#94a3b8] underline underline-offset-4 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5eead4]"
             >
-              <span aria-hidden="true">←</span> Back to your dashboard
+              <span aria-hidden="true">←</span> <span className="sr-only sm:not-sr-only">Back to your dashboard</span>
+              <span aria-hidden="true" className="sm:hidden">Dashboard</span>
             </Link>
-            {languageSwitch}
+            <span className="flex items-center gap-2">
+              {pictureMoves(moment.view) && (
+                <button
+                  type="button"
+                  lang={pauseWords.lang}
+                  aria-label={pauseWords.text}
+                  data-testid="companion-pause"
+                  onClick={() => setPlaying((p) => !p)}
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 rounded-lg px-3 text-base font-semibold text-[#cbd5e1] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5eead4] motion-reduce:hidden"
+                >
+                  <i aria-hidden="true" className={`fa-solid text-sm ${playing ? "fa-pause" : "fa-play"}`} />
+                  <span className="hidden sm:inline">{pauseWords.text}</span>
+                </button>
+              )}
+              {languageSwitch}
+            </span>
           </nav>
-          <LiveScreen view={moment.view} clock={clock} language={language} />
+          <LiveScreen view={moment.view} clock={clock} language={language} playing={playing} />
           <BiggerScreenHelp />
           {showCamera && (
             <CameraMeasurePanel

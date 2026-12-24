@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { LiveDisplayText, LiveDisplayView } from "@/lib/assessmentRun";
 import { clockShown, type CompanionSeen } from "@/lib/companionScreen";
 import { screenStatusLine } from "@/lib/cockpit";
+import StepPicture from "@/components/patient/session/StepPicture";
 import ExercisePicture from "@/components/exercises/ExercisePicture";
 import SendScreenLink from "@/components/therapist/assessment/SendScreenLink";
 
@@ -82,7 +83,12 @@ export default function PatientPreview({
         </div>
         {text.exercise && (
           <div className="mx-auto mt-2 w-28" data-testid="preview-exercise">
-            <ExercisePicture picture={text.exercise.picture} name={text.title} tone="dark" />
+            <ExercisePicture picture={text.exercise.picture} name={text.title} />
+          </div>
+        )}
+        {!text.exercise && view && (
+          <div className="mx-auto mt-2 max-w-[15rem]" data-testid="preview-picture">
+            <StepPicture text={text} phase={view.phase} playing={false} />
           </div>
         )}
         <div className="mt-1.5 font-display text-xl font-bold leading-snug">{text.line}</div>
@@ -116,7 +122,7 @@ export default function PatientPreview({
           signed in as themselves. It follows this page by itself; nothing on it can be pressed.
         </p>
         <div className="mt-2" data-testid="open-patient-screen">
-          <SendScreenLink firstName={firstName} tone="dark" onLink={setLink} />
+          <SendScreenLink firstName={firstName} onLink={setLink} />
         </div>
       </details>
     </section>

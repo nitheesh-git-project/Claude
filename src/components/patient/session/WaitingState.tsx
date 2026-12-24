@@ -1,3 +1,4 @@
+import PersonPicture from "@/components/exercises/PersonPicture";
 import SpokenLine from "@/components/patient/session/SpokenLine";
 import { UNREADABLE_TEXT, WAITING_TEXT } from "@/lib/companionScreen";
 import type { SessionLanguage } from "@/lib/sessionHindi";
@@ -11,11 +12,17 @@ export default function WaitingState({ ended = false, unreadable = false, langua
       data-testid={unreadable ? "companion-unreadable" : "companion-waiting"}
       className="flex min-h-dvh flex-col items-center justify-center gap-[clamp(16px,3vw,32px)] px-[clamp(16px,4vw,48px)] pt-[clamp(20px,4vw,48px)] pb-32 text-center"
     >
-      <span aria-hidden="true" className="relative grid h-[clamp(96px,18vw,160px)] w-[clamp(96px,18vw,160px)] place-items-center">
-        <span className="absolute inset-0 rounded-full bg-[#5eead4]/15 motion-safe:animate-pulse" />
-        <span className="absolute inset-[18%] rounded-full bg-[#5eead4]/30" />
-        <span className="h-[28%] w-[28%] rounded-full bg-[#5eead4]" />
-      </span>
+      {unreadable ? (
+        <span aria-hidden="true" className="relative grid h-[clamp(96px,18vw,160px)] w-[clamp(96px,18vw,160px)] place-items-center">
+          <span className="absolute inset-0 rounded-full bg-[#5eead4]/15 motion-safe:animate-pulse" />
+          <span className="absolute inset-[18%] rounded-full bg-[#5eead4]/30" />
+          <span className="h-[28%] w-[28%] rounded-full bg-[#5eead4]" />
+        </span>
+      ) : (
+        <div aria-hidden="true" className="w-full max-w-[min(88vw,48dvh)]">
+          <PersonPicture picture={ended ? "resting" : "talking"} label="" />
+        </div>
+      )}
       <h1 className="max-w-[20ch] font-display text-[clamp(28px,5.5vw,56px)] font-extrabold leading-[1.15] text-white [text-wrap:balance]">
         {unreadable ? UNREADABLE_TEXT.title : ended ? "All done" : <SpokenLine line={WAITING_TEXT.title} language={language} />}
       </h1>

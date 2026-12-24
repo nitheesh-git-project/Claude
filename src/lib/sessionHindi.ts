@@ -33,6 +33,8 @@ export const SESSION_HINDI: Readonly<Record<string, string>> = {
   Finished: "समय पूरा",
   "Your physiotherapist will start soon": "आपके फिज़ियोथेरेपिस्ट जल्द शुरू करेंगे",
   "Keep your video call open.": "अपनी वीडियो कॉल चालू रखिए।",
+  "Pause the picture": "तस्वीर रोकिए",
+  "Play the picture": "तस्वीर चलाइए",
   // Over the live picture while an angle is read on the call.
   "Got it. You can relax.": "हो गया। अब आराम कीजिए।",
   "Move so your whole leg is in the picture.": "ऐसे आइए कि पूरा पैर दिखे।",
