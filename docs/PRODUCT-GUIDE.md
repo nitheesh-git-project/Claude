@@ -2992,6 +2992,16 @@ everything else.
   for the physiotherapist to check. Rules: `docs/rules/clinical.md`
   *Measuring with the patient's camera*; what every test and exercise can do
   on camera: `docs/audit/CAMERA-LIBRARY-2026-12.md`.
+  **Measuring on the call (trial: the knee bend).** On a laptop the knee
+  bend step offers **Measure on the call** first, with the two other ways
+  folded under *Other ways to measure*. The physiotherapist picks the Google
+  Meet tab once; the patient's video then appears beside the reading box with
+  the leg's lines and the live angle on it. When the patient holds still the
+  number is held and **Use this** fills the box. **Show the patient** opens
+  the *Patient view*, a window with only their video and the angle, to share
+  in Meet. The patient opens nothing and installs nothing, and the video is
+  read on the physiotherapist's computer only, never recorded. Rules:
+  `docs/rules/clinical.md` *Measuring on the call*.
   **Around the call.** From two days before a video session the patient's
   Overview shows *Get ready for your session*: the few things to have to hand
   for their condition (a sturdy chair against a wall, a towel, a clear path

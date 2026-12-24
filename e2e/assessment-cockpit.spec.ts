@@ -247,7 +247,8 @@ test("AC-005b: while a check is live every patient screen shows the live check b
   await context.addCookies(await browserCookiesFor(patient!.email));
   const page = await context.newPage();
   await page.goto(`${BASE}/patient/dashboard`);
-  const bar = page.getByTestId("guided-check-bar");
+  // In the page itself: while it streams in, a hidden second copy sits outside <main>.
+  const bar = page.getByRole("main").getByTestId("guided-check-bar");
   await expect(bar).toBeVisible(SEEN);
   // One banner: it is live, the step the physiotherapist is on, and View.
   await expect(page.getByTestId("guided-check-link")).toContainText("Your guided check is live");

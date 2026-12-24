@@ -20,7 +20,9 @@ import type { OxygenStopLimit } from "@/lib/cardioSafety";
 import { afterWalkReadings, restingReadings, unsavedBloodPressure } from "@/lib/walkMeasurements";
 import AngleTool from "@/components/profile/progress/angle/AngleTool";
 import CameraAskControl from "@/components/therapist/assessment/CameraAskControl";
+import CallMeasure, { useCanMeasureOnCall } from "@/components/therapist/assessment/call/CallMeasure";
 import { canMeasureFromImage } from "@/lib/angleMeasure";
+import { callMeasures } from "@/lib/callMeasure";
 import type { TimerClockEvent } from "@/lib/timerClock";
 import { carriedMedicationLine, type CarriedFacts } from "@/lib/cockpit";
 import TapTimer from "@/components/profile/progress/timers/TapTimer";
@@ -305,6 +307,7 @@ export default function RecordTestDialog({
   const [saving, setSaving] = useState(false);
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
   const [angleOpen, setAngleOpen] = useState(false);
+  const canMeasureOnCall = useCanMeasureOnCall();
   const savingRef = useRef(false);
   const { confirm, dialog: confirmDialog } = useConfirm();
   // Once the person chose "Save anyway" for a clock that reads ahead, the
@@ -853,26 +856,52 @@ export default function RecordTestDialog({
   // number it sends goes where a typed one would, marked as estimated over
   // video, like the image tool's.
   const cameraMovement = measure?.key === "joint_range" ? jointMovement : measure?.key ?? null;
+  const takeCameraReading = (value: number) => {
+    if (!measure) return;
+    if (measure.capture === "trials" && measure.trials) {
+      const room = maxTrialsFor(measure);
+      const texts = Array.from({ length: room }, (_, i) => editor.trialTexts[i] ?? "");
+      const at = texts.findIndex((t) => t.trim() === "");
+      texts[at < 0 ? room - 1 : at] = String(value);
+      patchEditor({ trialTexts: texts });
+    } else {
+      patchEditor({ numberText: String(value) });
+    }
+    patchCond({ setting: "video", estimatedFromImage: true });
+  };
+  const readingSide = side === "left" || side === "right" ? side : null;
+  // On a laptop the call itself is measured, and the other two ways fold away
+  // under it: one clear button, not three.
+  const onCall = !!embedded && canMeasureOnCall && callMeasures(cameraMovement);
   const cameraAsk =
     embedded && measure && cameraMovement && embedded.cameraMovements?.includes(cameraMovement) ? (
       <CameraAskControl
         runId={embedded.run.runId}
         stepId={embedded.run.stepId}
         movement={cameraMovement}
-        side={side === "left" || side === "right" ? side : null}
-        onUse={(value) => {
-          if (measure.capture === "trials" && measure.trials) {
-            const room = maxTrialsFor(measure);
-            const texts = Array.from({ length: room }, (_, i) => editor.trialTexts[i] ?? "");
-            const at = texts.findIndex((t) => t.trim() === "");
-            texts[at < 0 ? room - 1 : at] = String(value);
-            patchEditor({ trialTexts: texts });
-          } else {
-            patchEditor({ numberText: String(value) });
-          }
-          patchCond({ setting: "video", estimatedFromImage: true });
-        }}
+        side={readingSide}
+        onUse={takeCameraReading}
       />
+    ) : null;
+
+  const fromImage =
+    measure?.key === "joint_range" && jointMovement && canMeasureFromImage(jointMovement) ? (
+      <div className="rounded-xl border border-teal-200 bg-teal-50/60 p-3">
+        <button
+          type="button"
+          data-testid="measure-from-image"
+          onClick={() => setAngleOpen(true)}
+          disabled={!side || !jointMode}
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-teal-700 bg-white px-4 text-sm font-bold text-teal-900 hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          <i aria-hidden className="fa-solid fa-camera" /> Measure from an image
+        </button>
+        <p className="mt-1 text-xs text-slate-700">
+          {!side || !jointMode
+            ? "Choose the side and active or passive first."
+            : "For a video session: tap the joint on a screenshot and the angle is worked out for you. It is an estimate, and the photo is not saved."}
+        </p>
+      </div>
     ) : null;
 
   const angleTool =
@@ -1296,24 +1325,7 @@ export default function RecordTestDialog({
                 </details>
               )}
 
-              {measure?.key === "joint_range" && jointMovement && canMeasureFromImage(jointMovement) && (
-                <div className="rounded-xl border border-teal-200 bg-teal-50/60 p-3">
-                  <button
-                    type="button"
-                    data-testid="measure-from-image"
-                    onClick={() => setAngleOpen(true)}
-                    disabled={!side || !jointMode}
-                    className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-teal-700 bg-white px-4 text-sm font-bold text-teal-900 hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    <i aria-hidden className="fa-solid fa-camera" /> Measure from an image
-                  </button>
-                  <p className="mt-1 text-xs text-slate-700">
-                    {!side || !jointMode
-                      ? "Choose the side and active or passive first."
-                      : "For a video session: tap the joint on a screenshot and the angle is worked out for you. It is an estimate, and the photo is not saved."}
-                  </p>
-                </div>
-              )}
+              {!onCall && fromImage}
             </section>
 
             {measure && fields && (
@@ -1324,7 +1336,22 @@ export default function RecordTestDialog({
                 {/* 3. The result */}
                 <section className="space-y-3">
                   <h3 className="font-display text-base font-bold text-slate-900">The result</h3>
-                  {cameraAsk}
+                  {onCall && cameraMovement ? (
+                    <>
+                      <CallMeasure movement={cameraMovement} side={readingSide} onUse={takeCameraReading} />
+                      <details data-testid="other-ways" className="rounded-xl border border-slate-200 bg-white px-3">
+                        <summary className="flex min-h-[44px] cursor-pointer items-center text-sm font-semibold text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600">
+                          Other ways to measure
+                        </summary>
+                        <div className="space-y-3 pb-3">
+                          {cameraAsk}
+                          {fromImage}
+                        </div>
+                      </details>
+                    </>
+                  ) : (
+                    cameraAsk
+                  )}
                   {resultSection(measure)}
                   {timer && !trialsOnly && timerOn && !editor.timer && (
                     <button

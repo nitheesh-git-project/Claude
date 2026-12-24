@@ -18,8 +18,10 @@
 
 **Refunded figures (owner said yes, 24 Dec).** Nothing writes a refund onto `payments`, so the owner stats' *Refunded* figure and a patient's data download showed none. Both now read it through `withRefunds` (`src/lib/paymentRefunds.ts`), the map Transactions uses; no schema or data change, so past refunds are right too. The download also called every home visit "Video"; fixed.
 
+**Measuring on the call (owner chose "option 1", 24 Dec).** The owner disliked how the guided check measures angles. On a laptop the knee bend step now offers *Measure on the call*: it reads the Meet tab on the physiotherapist's computer, draws the angle on the patient beside the reading box, holds the number when they are still, and *Show the patient* opens a clean window to present in Meet. Trial of the knee bend only (`CALL_MEASURE_MOVEMENTS`); rules in `docs/rules/clinical.md` "Measuring on the call". Tried in a real browser with a stand-in call page, not yet on a real Meet call; readings there jumped by several degrees and for a moment the lines sat on the body, so the panel says to use the number only when they sit on the leg. Option 2 (our own video call) waits for the owner's word.
+
 **Before going live.** Refunds are paid out of the Razorpay balance, so the live account needs money left in it. The owner should replace the keys pasted into chat.
 
 **What failed / do not repeat.** Do not touch /team. Do not flip `auto_assign_therapist_enabled` (owner's switch: it is what would confirm a booking at once).
 
-**Next step.** Owner said no PR yet (24 Dec). Open one into `staging` only when asked. `git rm` this file before that merge.
+**Next step.** The owner tries the knee bend on a real Meet call and says what to change; then more movements, or option 2. Owner said no PR yet (24 Dec). Open one into `staging` only when asked. `git rm` this file before that merge.

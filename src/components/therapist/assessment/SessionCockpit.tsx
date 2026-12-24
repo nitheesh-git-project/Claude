@@ -58,6 +58,7 @@ import { measurementProvesMilestone, type CareMilestone } from "@/lib/careGoals"
 import type { TeachingEvent } from "@/lib/exercisePlan";
 import { addTeachMark, teachMissing } from "@/lib/teachTool";
 import type { TeachPlan } from "@/components/therapist/assessment/teach/TeachTool";
+import { CallMeasureProvider } from "@/components/therapist/assessment/call/CallMeasure";
 import ActionBar from "@/components/therapist/assessment/ActionBar";
 import FinishedPanel from "@/components/therapist/assessment/FinishedPanel";
 import PatientPreview from "@/components/therapist/assessment/PatientPreview";
@@ -158,7 +159,11 @@ export default function SessionCockpit(props: CockpitProps) {
       </p>
     );
   }
-  return <Cockpit {...props} protocolKey={protocol.key} />;
+  return (
+    <CallMeasureProvider>
+      <Cockpit {...props} protocolKey={protocol.key} />
+    </CallMeasureProvider>
+  );
 }
 
 function Cockpit(props: CockpitProps & { protocolKey: string }) {

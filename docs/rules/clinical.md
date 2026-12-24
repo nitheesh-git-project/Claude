@@ -1919,6 +1919,73 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
   document. Tests: `poseMeasure.test.ts`, `cameraCapability.test.ts`,
   `cameraMeasure.test.ts`, `cameraPanel.test.ts`;
   `e2e/camera-measure.spec.ts`.
+- **Measuring on the call: the physiotherapist's own laptop reads the Meet tab
+  they are already watching, and nobody else has to do anything (owner's
+  choice of "option 1", 24 Dec 2026; a trial of the knee bend).** The owner
+  found asking the patient's phone, or marking a screenshot, too much work in
+  the middle of a call, and wanted the angle seen on the video itself. Google
+  Meet gives nobody a way to draw inside its own video (its Media API closes
+  in January 2027), so the cockpit captures the tab and draws beside the step.
+  1. **One button, and the other two ways fold under it.** *Measure on the
+     call* (`src/components/therapist/assessment/call/`) shows where the
+     browser can share a tab (`useCanMeasureOnCall`: a laptop, no phone
+     browser) and the movement is in `CALL_MEASURE_MOVEMENTS`
+     (`src/lib/callMeasure.ts`): only the knee bend until the owner has tried
+     it on a real call. The patient's camera and *Measure from an image* are
+     then under *Other ways to measure*; anywhere else the step is as it was.
+  2. **The tab is picked once per check.** The engine lives in
+     `CallMeasureProvider` round the cockpit, not in the step, so it carries
+     on from step to step and stops when the cockpit closes. It asks the
+     browser to stay on the cockpit after the pick, and its clock is a worker
+     (`tick.worker.ts`), because a browser slows a hidden tab's own timers to
+     one a second while the physiotherapist looks at Meet.
+  3. **The patient is the person whose leg can be read, then the one being
+     followed, then someone large in the call** (`pickPatient`): the
+     physiotherapist at a desk shows no hip, knee and ankle, and nobody is
+     better than their own small tile in the patient view. Presenting
+     makes the tiles small, so when nobody can be read the search looks
+     closer at each corner of the tab (`lookAt`). *Wrong person? Switch*
+     shows when there is more than one, and that choice wins. Only the part of the tab round them is read and drawn
+     (`viewRegion`), so names, chat and most of what is not the patient stay
+     out of it, and it stays still while they are inside it (`keepRegion`).
+  4. **Two trackers, because the phone's one is not good enough here.** The
+     quick "lite" model only finds who is where, a little more than once a
+     second; the "heavy" one (31 MB, fetched the first time) reads the
+     patient's part on every frame, one person at a time, which is also what
+     lets it smooth its points. On one real clip of a still leg lite's knee
+     angle ran from 2 to 76 degrees and heavy's from 5 to 20. Do not swap it
+     back for speed, or read several people with it, without measuring again.
+     It times itself: a computer that cannot keep up moves to the processor,
+     then to the middle model (`READERS`, `readsTooSlowly`), and a hold needs
+     at least six readings, so a slow one cannot offer a lucky three.
+     For a moment the tracker can still lay the lines on the body instead of
+     the leg, so the panel says to use the number only when they sit on it.
+  5. **The number is the camera's own rule.** `measurePose` and
+     `heldReading`, unchanged: held still for 1.5 s within 3 degrees, the
+     furthest kept. *Use this* fills the first empty reading box, marked
+     `estimatedFromImage` over video, and the next hold only counts after the
+     patient has moved away (`takeHeld`). Nothing is saved before the step's
+     own Save. It says what would help: pin the patient in Meet, turn
+     side-on, or turn round when the leg asked for is behind the other one.
+  6. **The patient sees it only if the physiotherapist presents it.** *Show
+     the patient* opens the *Patient view*, a bare window with their own
+     picture, the lines, the number and one line of what to do, to pick in
+     Meet's *Share screen*. Nothing else of the check is ever drawn there:
+     the cockpit tab itself holds clinical notes and is never the thing to
+     share.
+  7. **Our own view is never measured.** Once presented, the call shows the
+     patient view back in the very tab being read: a mirror in a mirror. The
+     view has a solid frame of one colour; `findOwnView` finds it and it is
+     blacked out before the tracker looks (`pictureToRead`). Do not change the
+     frame's colour or thickness in one place only.
+  8. **The picture stays on the physiotherapist's computer.** It is drawn and
+     thrown away: no request, no storage, no recording. The physiotherapist
+     tells the patient first (the button's own line says how), and the privacy
+     policy says it under *Why we use it*. No new table or route.
+
+  Tests: `callMeasure.test.ts`; `e2e/camera-measure.spec.ts` CM-005 to
+  CM-007 (the picker stubbed; the tracker's model is on a host the gate's
+  browser cannot reach, so the live drawing is checked by hand).
 - **Home exercises are taught live on video, watched, and only read by the
   patient (Health Profile redesign, phase 7d: the server side, then the
   screens: the cockpit's teach tool, the 93 pictures, the companion demo,

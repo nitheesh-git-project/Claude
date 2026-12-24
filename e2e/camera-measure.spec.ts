@@ -10,10 +10,16 @@
 // already holds (getUserMedia is stubbed to answer NotReadableError, so no
 // camera and no tracker download is needed).
 //
+// The cockpit's own "Measure on the call" (docs/rules/clinical.md "Measuring
+// on the call") is driven up to the tracker: the browser's tab picker is
+// stubbed, and the tracker's model is refused, because the gate's browser
+// reaches no outside host. The lines, the held number and the patient view
+// were checked by hand in a real browser on a real captured tab.
+//
 // Fixtures: one throwaway orthopaedic patient (knee) with one completed video
 // session with QA Therapist A. Run events are append-only, so the rows stay --
 // disposable projects only; the cleanup ends the run.
-import { test, expect, type APIRequestContext } from "@playwright/test";
+import { test, expect, type APIRequestContext, type Browser } from "@playwright/test";
 import {
   BASE,
   QA_EMAILS,
@@ -191,4 +197,66 @@ test("CM-004: Stop asking closes the patient's camera", async ({ request }) => {
   expect(await patientAsk(request)).toBeNull();
   const read = await (await get(request, `/api/therapist/assessment-runs/camera?runId=${runId}`, QA_EMAILS.therapistA)).json();
   if (read.known) expect(read.camera).toBeNull();
+});
+
+/** The cockpit open on the knee bend, with the browser's tab picker replaced. */
+async function kneeBend(browser: Browser, picker: "closed" | "picked" | "none") {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  await context.addCookies(await browserCookiesFor(QA_EMAILS.therapistA));
+  await context.addInitScript((how) => {
+    const w = window as unknown as { pickedTrack?: MediaStreamTrack };
+    const pick = () => {
+      if (how === "closed") return Promise.reject(new DOMException("Permission denied by user", "NotAllowedError"));
+      const canvas = document.createElement("canvas");
+      canvas.getContext("2d")!.fillRect(0, 0, 10, 10);
+      const stream = canvas.captureStream();
+      w.pickedTrack = stream.getVideoTracks()[0];
+      return Promise.resolve(stream);
+    };
+    Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: how === "none" ? {} : { getDisplayMedia: pick } });
+  }, picker);
+  const page = await context.newPage();
+  await page.route("https://storage.googleapis.com/**", (route) => route.abort());
+  await page.goto(`${BASE}/therapist/dashboard/assessment/${patient!.id}`);
+  await page.getByTestId("step-bar").getByRole("button", { name: /Knee bend/ }).click(SEEN);
+  return { context, page };
+}
+
+test("CM-005: on a laptop the knee bend offers one way to measure first, and closing the picker is no fault", async ({ browser }) => {
+  const { context, page } = await kneeBend(browser, "closed");
+  const start = page.getByTestId("call-measure-start");
+  await expect(start).toBeVisible(SEEN);
+  // The other two ways are there, folded away under it.
+  await expect(page.getByTestId("camera-ask")).toBeHidden();
+  await expect(page.getByTestId("measure-from-image")).toBeHidden();
+  await page.getByTestId("other-ways").locator("summary").click();
+  await expect(page.getByTestId("camera-ask")).toBeVisible();
+  await expect(page.getByTestId("measure-from-image")).toBeVisible();
+
+  await expect(start).toBeDisabled();
+  await expect(page.getByTestId("call-measure")).toContainText("Choose the side first.");
+  await page.getByRole("radio", { name: "Right" }).check();
+  await expect(start).toBeEnabled();
+  await start.click();
+  await expect(page.getByTestId("call-measure")).toHaveAttribute("data-phase", "off");
+  await expect(start).toBeEnabled();
+  await expect(page.getByTestId("call-measure").getByRole("alert")).toHaveCount(0);
+  await context.close();
+});
+
+test("CM-006: when the measuring tool can't load, it says so and lets go of the call's picture", async ({ browser }) => {
+  const { context, page } = await kneeBend(browser, "picked");
+  await page.getByRole("radio", { name: "Right" }).check(SEEN);
+  await page.getByTestId("call-measure-start").click();
+  await expect(page.getByTestId("call-measure").getByRole("alert")).toContainText("didn't load", SEEN);
+  expect(await page.evaluate(() => (window as unknown as { pickedTrack: MediaStreamTrack }).pickedTrack.readyState)).toBe("ended");
+  await context.close();
+});
+
+test("CM-007: a browser that can't share a tab keeps the step as it was", async ({ browser }) => {
+  const { context, page } = await kneeBend(browser, "none");
+  await expect(page.getByTestId("camera-ask")).toBeVisible(SEEN);
+  await expect(page.getByTestId("measure-from-image")).toBeVisible();
+  await expect(page.getByTestId("call-measure")).toHaveCount(0);
+  await context.close();
 });
