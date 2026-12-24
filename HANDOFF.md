@@ -12,7 +12,9 @@
 
 **Live services on staging (24 Dec).** Full CI green on `065b7a9` (24 of 24 jobs). Staging's own scheduler made two real Meet links (open access on, on the clinic calendar) and sent both reminder emails, delivered to the test inbox; the test rows were removed. Booking and cancellation emails use the same sender but were not sent live.
 
-**Not tested live.** A Razorpay test-mode payment and refund: the key saved in the cloud session is refused (401) and Vercel's bot check stops an automated browser on the hosted site. Needs one booking by hand on this branch's preview (staging has the old refund behaviour), or a working `rzp_test_` key.
+**Fixed on staging (24 Dec).** Assigning a physiotherapist failed there: the unmerged branch `claude/practical-goldberg-1j1zze` had applied its 13-argument `claim_therapist_slot`, and a later schema apply put the 10-argument one back beside it, so PostgREST could not choose. The 13-argument copy was dropped (its source is on that branch). Production has one copy and is fine. After that, assign, move and cancel were run against real Google: event made, removed on move, nothing left after cancel.
+
+**Not tested live.** A Razorpay test-mode payment and refund. The test key itself is right; the network secret saved for `api.razorpay.com` on the cloud environment is an old one and replaces it on every request (401). Owner removes or updates that secret, then run it on this branch, whose refund behaviour is newer than staging's.
 
 **What failed / do not repeat.** Do not touch /team. Do not flip `auto_assign_therapist_enabled` (owner's switch: it is what would confirm a booking at once).
 

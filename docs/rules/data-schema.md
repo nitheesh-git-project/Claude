@@ -782,6 +782,17 @@ before.
 
 ---
 
+- **Changing a function's arguments leaves the old copy behind.** `create or
+  replace` only replaces the same argument list; a different one is a second
+  function, and when both have defaults PostgREST answers "could not choose
+  the best candidate function" on every call. Drop the old argument list
+  first, in the same change (as `claim_therapist_slot` does). The order of
+  applies matters too: in December 2026 an unmerged branch's schema and then
+  `staging`'s were applied to the staging database, which left two copies and
+  stopped every therapist assignment there. After trying a branch's schema on
+  staging, check with
+  `select proname, count(*) from pg_proc where pronamespace = 'public'::regnamespace group by 1 having count(*) > 1`.
+
 ## Indexes
 
 **A foreign key is not indexed automatically.** Postgres creates an index for
