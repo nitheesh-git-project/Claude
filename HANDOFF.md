@@ -10,7 +10,9 @@
 
 **Home visit refunds (owner said yes, 24 Dec).** A visit bought on its own is refunded in full, travel included, when cancelled in time; a pack keeps the visit. `src/lib/homeVisitRefund.ts` decides, `homeVisitRefundServer.ts` sends; rule in the last bullet of `docs/rules/home-visit.md`; specs CR-004 to CR-006.
 
-**Not tested here.** Real Razorpay money, real Meet links, real emails: one real booking on staging.
+**Live services on staging (24 Dec).** Full CI green on `065b7a9` (24 of 24 jobs). Staging's own scheduler made two real Meet links (open access on, on the clinic calendar) and sent both reminder emails, delivered to the test inbox; the test rows were removed. Booking and cancellation emails use the same sender but were not sent live.
+
+**Not tested live.** A Razorpay test-mode payment and refund: the key saved in the cloud session is refused (401) and Vercel's bot check stops an automated browser on the hosted site. Needs one booking by hand on this branch's preview (staging has the old refund behaviour), or a working `rzp_test_` key.
 
 **What failed / do not repeat.** Do not touch /team. Do not flip `auto_assign_therapist_enabled` (owner's switch: it is what would confirm a booking at once).
 
