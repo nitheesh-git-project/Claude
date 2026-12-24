@@ -334,7 +334,7 @@ test("RC-007: a paid recommendation keeps its condition's photo and name on My p
     await page.context().addCookies(await browserCookiesFor(QA_EMAILS.patientB));
     await page.goto(`${BASE}/patient/dashboard/packages`);
     await waitForSplashToClear(page);
-    const card = page.locator("#your-packages div.rounded-xl", { hasText: `${CONDITION} programme` }).first();
+    const card = page.getByTestId("owned-programme").filter({ hasText: `${CONDITION} programme`, visible: true }).first();
     await expect(card).toBeVisible();
     await expect(card.getByText("recommended course")).toHaveCount(0);
     await expect(card.getByTestId("programme-cover").locator('img[data-cover="photo"]')).toHaveAttribute("src", categoryImage);

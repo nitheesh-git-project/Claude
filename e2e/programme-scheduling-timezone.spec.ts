@@ -162,14 +162,16 @@ test("PST-003: a patient picks a time in the scheduler and it books", async ({ p
   await page.goto(`${BASE}/patient/dashboard/packages`);
   await waitForSplashToClear(page);
   const card = page.locator("div", { has: page.getByText(code ?? "", { exact: false }) }).filter({
-    has: page.getByRole("button", { name: "Schedule sessions" }),
+    has: page.getByRole("button", { name: "Book your next session" }),
   }).last();
+  // Said once: the card is the page's answer, with nothing above it.
+  await expect(card.getByRole("heading", { name: /left to book$/ })).toHaveCount(1);
   // The scheduler drops a suggested time no physiotherapist can take once
   // the open hours arrive -- and if they arrive after its give-up wait (a
   // slow server), that narrowing lands late. Wait for the answer itself, so
   // the rows counted below are the ones that stay.
   const openHours = page.waitForResponse((r) => r.url().includes("/api/appointments/open-hours"), { timeout: 60_000 });
-  await card.getByRole("button", { name: "Schedule sessions" }).click();
+  await card.getByRole("button", { name: "Book your next session" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
   await openHours;

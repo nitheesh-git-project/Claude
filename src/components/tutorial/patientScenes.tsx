@@ -234,7 +234,7 @@ export function PatientProgrammeScene() {
         )}
         {phase >= 2 && (
           <motion.div key="book" {...swap} className="space-y-2">
-            <FeedRow icon="fa-calendar-plus" tone="warn" title={`${6 - booked} sessions still to book`} detail={`${F.programme} - you've paid for these. Pick your times whenever suits you.`} highlight />
+            <FeedRow icon="fa-calendar-plus" tone="warn" title={`${6 - booked} sessions left to book`} detail={`${F.programme} - pick your times whenever suits you.`} highlight />
             {booked > 0 && (
               <FeedRow icon="fa-hourglass-half" tone="info" title="Video session booked - confirming your physiotherapist" detail={F.whenNext} delay={0.2} />
             )}

@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import ProgressLink from "@/components/system/ProgressLink";
 import { BOOKING_FROM_DASHBOARD } from "@/components/BookingBackToSessions";
+import { PROGRAMME_BOOKING_HREF } from "@/lib/emptyTabAction";
 import { formatSlotTime } from "@/lib/formatSlotTime";
 import type { HomeProgramme, SameAgain } from "@/lib/patientHomeCards";
 
@@ -36,6 +37,7 @@ export default function PatientHomeLead({
   sameAgain,
   seenBefore = false,
   hasUpcoming = false,
+  visitsLeft = 0,
 }: {
   programme: HomeProgramme | null;
   sameAgain: SameAgain | null;
@@ -44,21 +46,48 @@ export default function PatientHomeLead({
   /** A session is booked, or waiting for payment, and shown above: booking
    *  another is a quiet link, never "Book your first session". */
   hasUpcoming?: boolean;
+  /** Home visits left to book in a programme they already own. Like paid
+   *  sessions, these come before anything that would charge for another. */
+  visitsLeft?: number;
 }) {
-  const showSameAgain = !!sameAgain && !(programme && programme.toBook > 0);
+  const visitsWaiting = visitsLeft > 0 && !(programme && programme.toBook > 0);
+  const showSameAgain = !!sameAgain && !visitsWaiting && !(programme && programme.toBook > 0);
   const both = !!programme && showSameAgain;
-  const card = !!programme || showSameAgain || !hasUpcoming;
+  const showVisits = visitsWaiting && !hasUpcoming;
+  const card = !(visitsWaiting && hasUpcoming) && (!!programme || showSameAgain || !hasUpcoming);
+  const visitsText = `${visitsLeft} home ${visitsLeft === 1 ? "visit" : "visits"} left to book`;
   return (
     <div className="grid gap-x-4 gap-y-2 lg:grid-cols-2" data-testid="home-booking">
       {programme && <ProgrammeCard programme={programme} wide={!both} quiet={hasUpcoming} />}
       {showSameAgain && sameAgain && <SameAgainCard sameAgain={sameAgain} wide={!both} delay={both ? 80 : 0} quiet={hasUpcoming || sameAgain.upcoming} />}
-      {!programme && !showSameAgain && !hasUpcoming && <FirstBookingCard seenBefore={seenBefore} />}
+      {showVisits && (
+        <BookingCard
+          eyebrow="My programme"
+          title={visitsText}
+          body="Pick the days that suit you."
+          label="Book your next visit"
+          href={PROGRAMME_BOOKING_HREF}
+        />
+      )}
+      {!programme && !showSameAgain && !hasUpcoming && !showVisits && (
+        <BookingCard
+          eyebrow={seenBefore ? "When you're ready" : "Start here"}
+          title={seenBefore ? "Book your next session" : "Book your first session"}
+          body={
+            seenBefore
+              ? "Pick what you need now and a time. Your Health Profile comes with you."
+              : "Pick a time. Your physiotherapist takes it from there."
+          }
+          label="Book a session"
+          href={BOOKING_FROM_DASHBOARD}
+        />
+      )}
       <p className="flex flex-wrap items-center gap-x-1.5 px-1 text-[15px] text-slate-700 lg:col-span-2">
-        {card ? "Rather tap a few answers?" : "Need another session?"}
+        {card ? "Rather tap a few answers?" : visitsWaiting ? `${visitsText}.` : "Need another session?"}
         {!card && (
           <>
-            <ProgressLink href={BOOKING_FROM_DASHBOARD} className={QUIET_LINK}>
-              Book another
+            <ProgressLink href={visitsWaiting ? PROGRAMME_BOOKING_HREF : BOOKING_FROM_DASHBOARD} className={QUIET_LINK}>
+              {visitsWaiting ? "Pick a time" : "Book another"}
             </ProgressLink>
             or
           </>
@@ -181,7 +210,7 @@ function SameAgainCard({ sameAgain, wide, delay, quiet }: { sameAgain: SameAgain
   );
 }
 
-function FirstBookingCard({ seenBefore }: { seenBefore: boolean }) {
+function BookingCard({ eyebrow, title, body, label, href }: { eyebrow: string; title: string; body: string; label: string; href: string }) {
   return (
     <section
       aria-labelledby="home-first-booking-title"
@@ -189,23 +218,21 @@ function FirstBookingCard({ seenBefore }: { seenBefore: boolean }) {
     >
       <div>
         <p className="text-[13px] font-semibold uppercase tracking-wide text-teal-100">
-          {seenBefore ? "When you're ready" : "Start here"}
+          {eyebrow}
         </p>
         <h2 id="home-first-booking-title" className="mt-1 text-xl font-bold leading-snug">
-          {seenBefore ? "Book your next session" : "Book your first session"}
+          {title}
         </h2>
         <p className="mt-1 text-base text-teal-50">
-          {seenBefore
-            ? "Pick what you need now and a time. Your Health Profile comes with you."
-            : "Pick a time. Your physiotherapist takes it from there."}
+          {body}
         </p>
       </div>
       <ProgressLink
-        href={BOOKING_FROM_DASHBOARD}
+        href={href}
         className="mr-breathe inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-5 text-base font-bold text-teal-800 transition hover:bg-teal-50"
       >
         <i aria-hidden className="fa-solid fa-plus text-sm" />
-        Book a session
+        {label}
       </ProgressLink>
     </section>
   );

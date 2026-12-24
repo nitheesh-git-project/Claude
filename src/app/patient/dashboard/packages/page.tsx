@@ -3,12 +3,11 @@ import PatientDashboardShell from "@/components/patient/PatientDashboardShell";
 import { loadPatientDashboard } from "@/lib/patientDashboardData";
 import PatientPackageWidget from "@/components/packages/PatientPackageWidget";
 import HomeVisitPackageWidget from "@/components/patient/HomeVisitPackageWidget";
-import TabSummary from "@/components/dashboard/TabSummary";
 import EmptyTabCard from "@/components/patient/EmptyTabCard";
 import { emptyTabAction } from "@/lib/emptyTabAction";
 import { formatSlotTime } from "@/lib/formatSlotTime";
 import { BOOKING_FROM_DASHBOARD } from "@/components/BookingBackToSessions";
-import { pickHomeProgramme } from "@/lib/patientHomeCards";
+import { byLeftToBook } from "@/lib/packageProgress";
 
 export const metadata: Metadata = {
   title: "My programme",
@@ -17,52 +16,21 @@ export const metadata: Metadata = {
 export default async function Page() {
   const d = await loadPatientDashboard("packages");
 
-  // The programme with the most still to book, the same pick Home makes, so
-  // the two screens point at the same thing.
-  const lead = pickHomeProgramme(
-    d.ownedPackages ?? [],
-    d.completedCountByPurchase,
-    d.scheduledCountByPurchase,
-    (p) => d.programmeDisplayByPurchase.get(p.id)?.title ?? "Your programme",
-    d.therapistMap as Map<string, string>
-  );
-  const otherActive = (d.ownedPackages ?? []).filter((p) => p.status === "active").length - (lead ? 1 : 0);
+  const online = byLeftToBook(d.ownedPackages ?? [], (p) => p.session_count - p.sessions_used);
+  const visits = byLeftToBook(d.ownedHomeVisitPackages ?? [], (p) => p.visit_count - p.visits_used);
+  const both = online.length > 0 && visits.length > 0;
 
   return (
     <PatientDashboardShell data={d} title="My programme" subtitle="The treatment your physiotherapist arranged, and the sessions you have left.">
-      {lead && (
-        <TabSummary
-          testId="programme-summary"
-          eyebrow="Your programme"
-          tone="hero"
-          title={
-            lead.toBook > 0
-              ? `${lead.toBook} paid ${lead.toBook === 1 ? "session" : "sessions"} left to book`
-              : lead.scheduled > 0
-                ? "Every session is booked"
-                : "All sessions used"
-          }
-          detail={[
-            lead.title,
-            lead.therapistName ? `with ${lead.therapistName}` : null,
-            otherActive > 0 ? `+ ${otherActive} more ${otherActive === 1 ? "programme" : "programmes"} below` : null,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-          action={lead.toBook > 0 ? { label: "Book your next session", href: "#your-packages", icon: "fa-calendar-plus" } : null}
-          facts={[
-            { label: "Done", value: `${lead.completed} of ${lead.total}`, tone: "green" },
-            { label: "Booked", value: String(lead.scheduled), tone: "teal" },
-            { label: "Left to book", value: String(lead.toBook), tone: lead.toBook > 0 ? "amber" : "slate" },
-          ]}
-        />
-      )}
-      {d.ownedPackages && d.ownedPackages.length > 0 && (
-        <div id="your-packages" className="mt-8 scroll-mt-24">
+      {/* Each programme's own card is the answer: what is left and the one
+          button that books it. A summary above it said both a second time. */}
+      <div id="your-packages" className="scroll-mt-24 space-y-8">
+      {online.length > 0 && (
           <PatientPackageWidget
+            heading={both ? "Video sessions" : undefined}
             bulkScheduleMax={d.adminSettings.packageBulkScheduleMax}
             expiryReminderDays={d.adminSettings.packageExpiryReminderDays}
-            purchases={d.ownedPackages.map((p) => ({
+            purchases={online.map((p) => ({
               id: p.id,
               purchaseCode: p.purchase_code,
               programmeTag: d.programmeTagByPurchase.get(p.id) ?? null,
@@ -80,16 +48,15 @@ export default async function Page() {
               maxPerWeek: d.ownedPackageInfoMap.get(p.package_id)?.max_sessions_per_week ?? null,
             }))}
           />
-        </div>
       )}
-
-      {d.ownedHomeVisitPackages && d.ownedHomeVisitPackages.length > 0 && (
-        <div id="your-home-visit-packages" className="mt-8">
+      {visits.length > 0 && (
+        <div id="your-home-visit-packages">
           <HomeVisitPackageWidget
+            heading={both ? "Home visits" : undefined}
             bulkScheduleMax={d.adminSettings.homeVisitBulkScheduleMax}
             expiryReminderDays={d.adminSettings.packageExpiryReminderDays}
             leadTimeHours={d.adminSettings.homeVisitLeadTimeHours}
-            purchases={d.ownedHomeVisitPackages.map((p) => ({
+            purchases={visits.map((p) => ({
               id: p.id,
               purchaseCode: p.purchase_code,
               programmeTag: d.programmeTagByPurchase.get(p.id) ?? null,
@@ -107,11 +74,12 @@ export default async function Page() {
           />
         </div>
       )}
+      </div>
 
       {/* The tab is hidden from the nav until there is a programme, but the
           URL, the tutorial and an old bookmark still reach it -- and it used
           to answer with a title over a blank page. */}
-      {!d.ownedPackages?.length && !d.ownedHomeVisitPackages?.length && (
+      {online.length === 0 && visits.length === 0 && (
         <EmptyTabCard
           testId="programme-empty"
           icon="fa-box-open"

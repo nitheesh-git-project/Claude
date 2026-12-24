@@ -121,6 +121,8 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
   const needReceipts = screen === "receipts";
   const needPackageDetail = screen === "packages";
   const needFeed = screen === "overview";
+  // Home names the programme too, by the same name as My programme.
+  const needProgrammeNames = needPackageDetail || needFeed;
   // Session cards name their therapist; so does the Overview's feed.
   const needTherapistNames =
     screen === "overview" || screen === "sessions" || screen === "home-visits" || screen === "chat";
@@ -729,7 +731,7 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
       therapistIds.length > 0 && needTherapistNames
         ? admin.from("profiles").select("id, full_name").in("id", therapistIds as string[])
         : Promise.resolve({ data: [] as { id: string; full_name: string }[] }),
-      ownedPackageIds.length > 0 && needPackageDetail
+      ownedPackageIds.length > 0 && needProgrammeNames
         ? admin
             .from("treatment_category_packages")
             // The two scheduling rules come along with the title: the
@@ -748,7 +750,7 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
               max_sessions_per_week: number | null;
             }[],
           }),
-      ownedHomeVisitPackageIds.length > 0 && needPackageDetail
+      ownedHomeVisitPackageIds.length > 0 && needProgrammeNames
         ? admin
             .from("home_visit_packages")
             .select("id, title, image_url, category_id")
@@ -771,7 +773,7 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
   // newer than the rest of these columns, and a database one apply behind
   // should lose the friendlier name, not the screen.
   const programmeDisplayByPurchase = new Map<string, ProgrammeDisplay>();
-  if (needPackageDetail && (ownedPackageIds.length > 0 || ownedHomeVisitPackageIds.length > 0)) {
+  if (needProgrammeNames && (ownedPackageIds.length > 0 || ownedHomeVisitPackageIds.length > 0)) {
     const [{ data: courseSessionRows }, { data: courseVisitRows }, covers] = await Promise.all([
       ownedPackageIds.length > 0
         ? admin.from("treatment_category_packages").select("id, care_plan_course").in("id", ownedPackageIds as string[])
@@ -880,7 +882,7 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
         note: (row.note as string) ?? null,
         therapistName: therapistMap.get(row.therapist_id as string) ?? "Your therapist",
         packageTitle:
-          ownedPackageInfoMap.get(purchase.package_id)?.title ??
+          programmeDisplayByPurchase.get(purchase.id)?.title ??
           activeCategoryMap.get(purchase.category_id) ??
           "Your programme",
         // The session this would become: one past what is already claimed.
@@ -1080,7 +1082,7 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
         {
           purchaseId: p.id,
           title:
-            ownedPackageInfoMap.get(p.package_id)?.title ??
+            programmeDisplayByPurchase.get(p.id)?.title ??
             activeCategoryMap.get(p.category_id) ??
             "Your programme",
           pending: counts.pending,
@@ -1341,7 +1343,7 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
         completedCountByPurchase,
         scheduledCountByPurchase,
         (p) =>
-          (p.package_id ? ownedPackageInfoMap.get(p.package_id)?.title : undefined) ??
+          programmeDisplayByPurchase.get(p.id)?.title ??
           (p.category_id ? activeCategoryMap.get(p.category_id) : undefined) ??
           "Your programme",
         therapistMap as Map<string, string>

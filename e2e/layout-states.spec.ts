@@ -79,7 +79,7 @@ const STATES: State[] = [
     path: "/patient/dashboard/packages",
     seed: seedOwnedProgramme,
     open: async (page) => {
-      await page.getByRole("button", { name: "Schedule sessions" }).first().click();
+      await page.getByRole("button", { name: "Book your next session" }).first().click();
       await expect(page.getByRole("dialog")).toBeVisible();
     },
   },
@@ -113,7 +113,7 @@ let seededPurchaseId: string | null = null;
 
 /** A paid, active programme for patient B with sessions left to schedule --
  *  the gate's stack starts with an empty catalog, where there was no
- *  "Schedule sessions" button to press. Found-or-made, the same rows the
+ *  "Book your next session" button to press. Found-or-made, the same rows the
  *  programme-scheduling spec uses; never sold or shown to anyone. */
 async function seedOwnedProgramme() {
   const CATEGORY = "QA Scheduling Condition";

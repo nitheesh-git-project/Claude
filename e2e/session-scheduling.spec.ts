@@ -316,7 +316,8 @@ test.describe("Booking the sessions a patient paid for", () => {
     const page = await ctx.newPage();
 
     await page.goto(`${BASE}/patient/dashboard`);
-    await expect(page.getByText(/still to book/i).first()).toBeVisible({ timeout: 30_000 });
+    // Home's programme card, or the one feed line when several have some left.
+    await expect(page.getByText(/left to book|still to book/i).first()).toBeVisible({ timeout: 30_000 });
 
     await ctx.close();
   });

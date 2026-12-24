@@ -282,11 +282,9 @@ describe("buildPatientFeed: unbooked sessions", () => {
     pending,
     since: "2026-10-01T10:00:00Z",
   });
-  it("names one programme's unbooked sessions on its own", () => {
+  it("leaves one programme's unbooked sessions to Home's own card", () => {
     const items = buildPatientFeed({ appointments: [], conditionRequests: [], unscheduled: [u("a", 5)] });
-    expect(items.filter((i) => i.title.includes("still to book")).map((i) => i.title)).toEqual([
-      "5 sessions still to book",
-    ]);
+    expect(items.filter((i) => i.title.includes("still to book"))).toEqual([]);
   });
   it("merges several programmes into one item rather than a stack of copies", () => {
     const items = buildPatientFeed({ appointments: [], conditionRequests: [], unscheduled: [u("a", 5), u("b", 5), u("c", 3)] });

@@ -207,7 +207,7 @@ const PATIENT: TutorialChapter[] = [
         body: `When your physiotherapist recommends one, the clinic checks it first and then it appears as "Your physiotherapist recommended a programme". Accept it to pay once for every session.`,
         points: [
           `Accept & pay opens a Review & pay page first: the full total, a box for a promo code if you have one, then Pay.`,
-          `Then you'll see "6 sessions still to book" - pick each time whenever it suits you.`,
+          `Then your programme says "6 sessions left to book" - pick each time whenever it suits you.`,
           `Each one you book shows "Booked - confirming your physiotherapist" until the clinic confirms who runs it - then it's Confirmed.`,
         ],
       },

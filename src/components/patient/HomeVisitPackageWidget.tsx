@@ -5,9 +5,8 @@ import { computeHomeVisitCounts } from "@/lib/homeVisitProgress";
 import { patientExpiryNotice } from "@/lib/packageProgress";
 import HomeVisitDetailModal from "@/components/HomeVisitDetailModal";
 import HomeVisitBulkScheduler from "@/components/HomeVisitBulkScheduler";
-import ProgrammeIdChip from "@/components/dashboard/ProgrammeIdChip";
 import type { ProgrammeTag } from "@/lib/programmeId";
-import ProgrammeCover from "@/components/packages/ProgrammeCover";
+import OwnedProgrammeCard from "@/components/packages/OwnedProgrammeCard";
 import type { ProgrammeCoverImage } from "@/lib/programmeDisplay";
 
 export type PatientHomeVisitCard = {
@@ -36,11 +35,14 @@ export type PatientHomeVisitCard = {
 // (HomeVisitBulkScheduler, HomeVisitDetailModal), same split as the online
 // version.
 export default function HomeVisitPackageWidget({
+  heading,
   purchases,
   bulkScheduleMax,
   expiryReminderDays,
   leadTimeHours,
 }: {
+  /** Only when the page shows more than one list. */
+  heading?: string;
   purchases: PatientHomeVisitCard[];
   bulkScheduleMax: number;
   expiryReminderDays: number;
@@ -61,9 +63,9 @@ export default function HomeVisitPackageWidget({
     : null;
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-      <h2 className="font-display font-bold text-lg text-slate-800 mb-4">Your Home Visit Packages</h2>
-      <div className="grid gap-4 sm:grid-cols-2">
+    <div>
+      {heading && <h2 className="mb-3 px-1 text-lg font-bold text-slate-900">{heading}</h2>}
+      <div className={`grid gap-4 ${purchases.length > 1 ? "lg:grid-cols-2" : ""}`}>
         {purchases.map((p) => {
           const counts = computeHomeVisitCounts({
             visitCount: p.visitCount,
@@ -76,78 +78,23 @@ export default function HomeVisitPackageWidget({
             p.status === "active"
               ? patientExpiryNotice(p.expiresAt, counts.pending, now, expiryReminderDays, "visit")
               : null;
-          const progressPercent =
-            p.visitCount > 0 ? Math.round(((counts.completed + counts.scheduled) / p.visitCount) * 100) : 0;
 
           return (
-            <div key={p.id} className="overflow-hidden rounded-xl border border-slate-200">
-              {/* Shown whole rather than cropped into a strip (ProgrammeCover),
-                  and the same photo the recommendation carried. */}
-              <ProgrammeCover
-                src={p.cover?.src}
-                focalX={p.cover?.focalX}
-                focalY={p.cover?.focalY}
-                className="h-28 sm:h-40"
-                testId="programme-cover"
-              />
-              <div className="space-y-2 p-4 text-sm">
-                <div className="flex items-start justify-between gap-2">
-                  <p className="text-sm font-bold text-slate-900">{p.title}</p>
-                  <span className="shrink-0 capitalize text-[13px] font-semibold text-slate-500">{p.status}</span>
-                </div>
-                {p.programmeTag ? (
-                  <p className="flex flex-wrap items-center gap-1.5 text-slate-500">
-                    <ProgrammeIdChip tag={p.programmeTag} />
-                    <span>Quote this ID if you contact the clinic.</span>
-                  </p>
-                ) : (
-                  p.purchaseCode && <p className="font-mono text-slate-500">{p.purchaseCode}</p>
-                )}
-
-                <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
-                  <div className="h-full bg-teal-600" style={{ width: `${progressPercent}%` }} />
-                </div>
-                <p className="text-slate-500">
-                  {counts.completed} completed · {counts.scheduled} scheduled · {counts.pending} pending
-                </p>
-
-                {p.therapistName && (
-                  <p className="text-slate-500">
-                    <i className="fa-solid fa-user-doctor mr-1.5 text-teal-600" />
-                    {p.therapistName}
-                  </p>
-                )}
-                {p.paymentMode === "cash_on_visit" && (
-                  <p className="flex items-center gap-1.5 text-slate-500">
-                    <i className="fa-solid fa-money-bill-wave text-teal-600" aria-hidden="true" />
-                    Pay at the door
-                  </p>
-                )}
-                {expiryNotice && (
-                  <p className="flex items-center gap-1.5 rounded-lg bg-amber-50 px-2 py-1 font-semibold text-amber-800">
-                    <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" />
-                    {expiryNotice}
-                  </p>
-                )}
-
-                <div className="flex flex-wrap items-center gap-2 pt-2">
-                  {counts.pending > 0 && p.status === "active" && (
-                    <button
-                      onClick={() => setSchedulingId(p.id)}
-                      className="min-h-11 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white transition hover:bg-teal-800"
-                    >
-                      Schedule visits
-                    </button>
-                  )}
-                  <button
-                    onClick={() => setDetailId(p.id)}
-                    className="min-h-11 rounded-xl px-3 text-sm font-semibold text-teal-700 hover:bg-teal-50 hover:underline"
-                  >
-                    Manage
-                  </button>
-                </div>
-              </div>
-            </div>
+            <OwnedProgrammeCard
+              key={p.id}
+              title={p.title}
+              cover={p.cover}
+              programmeTag={p.programmeTag}
+              purchaseCode={p.purchaseCode}
+              status={p.status}
+              counts={counts}
+              noun="visit"
+              therapistName={p.therapistName}
+              expiryNotice={expiryNotice}
+              payAtDoor={p.paymentMode === "cash_on_visit"}
+              onBook={() => setSchedulingId(p.id)}
+              onManage={() => setDetailId(p.id)}
+            />
           );
         })}
       </div>

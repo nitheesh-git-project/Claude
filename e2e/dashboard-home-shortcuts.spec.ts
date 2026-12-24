@@ -359,3 +359,69 @@ test("HS-010: with a session booked, it leads Sessions, empty tabs point to it, 
     await expect(personal.getByLabel("Full name")).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 30_000 });
 });
+
+test("HS-011: sessions already paid for are said once, with one button, and Home never sells another first", async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const owner = await createFixtureAccount("home shortcuts owner");
+  const madePackages: { table: "treatment_category_packages" | "home_visit_packages"; id: string }[] = [];
+  const seedPackage = async (table: (typeof madePackages)[number]["table"], row: Record<string, unknown>) => {
+    const { data, error } = await db.from(table).insert(row).select("id").single();
+    if (error || !data) throw new Error(`could not seed ${table}: ${error?.message ?? "no row"}`);
+    madePackages.push({ table, id: data.id as string });
+    return data.id as string;
+  };
+  try {
+    const paidAt = new Date().toISOString();
+    const visitPackage = await seedPackage("home_visit_packages", {
+      title: "E2E home shortcuts visits", visit_count: 3, price_paise: 300000, active: false,
+    });
+    const { error: visitError } = await db.from("home_visit_package_purchases").insert({
+      patient_id: owner.id, package_id: visitPackage, visit_count: 3, visits_used: 1, amount_paid_paise: 300000,
+      travel_fee_paise: 0, payment_mode: "prepaid", payment_status: "paid", status: "active", paid_at: paidAt,
+    });
+    if (visitError) throw new Error(`could not seed the visits: ${visitError.message}`);
+
+    // Only home visits left: Home offers those, not a new booking.
+    await page.context().addCookies(await browserCookiesFor(owner.email));
+    await page.goto(`${BASE}/patient/dashboard`, { waitUntil: "domcontentloaded" });
+    await waitForSplashToClear(page);
+    const home = page.getByTestId("home-booking").filter({ visible: true });
+    await expect(home.getByRole("heading", { name: "2 home visits left to book" })).toBeVisible({ timeout: 60_000 });
+    await expect(home.getByRole("link", { name: "Book your next visit" })).toHaveAttribute("href", "/patient/dashboard/packages#your-packages");
+    await expect(home.locator('a[href="/book?from=dashboard"]')).toHaveCount(0);
+
+    const onlinePackage = await seedPackage("treatment_category_packages", {
+      category_id: category.id, title: "E2E home shortcuts programme", session_count: 5, price_paise: 500000, active: false, recommendable: false,
+    });
+    const { error: onlineError } = await db.from("patient_package_purchases").insert({
+      patient_id: owner.id, package_id: onlinePackage, category_id: category.id, session_count: 5, amount_paid_paise: 500000,
+      payment_status: "paid", paid_at: paidAt,
+    });
+    if (onlineError) throw new Error(`could not seed the programme: ${onlineError.message}`);
+
+    // A programme: its count is on Home's card and nowhere else on the page.
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await waitForSplashToClear(page);
+    await expect(home.getByText("5 paid sessions left to book")).toBeVisible({ timeout: 60_000 });
+    // By the name My programme gives it.
+    await expect(home.getByRole("heading", { name: "E2E home shortcuts programme" })).toBeVisible();
+    await expect(page.locator("main").getByText(/left to book|still to book/).filter({ visible: true })).toHaveCount(1);
+
+    // My programme: a card each, each count and each booking button once.
+    await page.goto(`${BASE}/patient/dashboard/packages`, { waitUntil: "domcontentloaded" });
+    await waitForSplashToClear(page);
+    const main = page.locator("main");
+    await expect(page.getByTestId("owned-programme").filter({ visible: true })).toHaveCount(2, { timeout: 60_000 });
+    await expect(main.getByText("E2E home shortcuts programme", { exact: true }).filter({ visible: true })).toHaveCount(1);
+    await expect(main.getByText("5 sessions left to book").filter({ visible: true })).toHaveCount(1);
+    await expect(main.getByText("2 visits left to book").filter({ visible: true })).toHaveCount(1);
+    await expect(main.getByRole("button", { name: "Book your next session" })).toHaveCount(1);
+    await expect(main.getByRole("button", { name: "Book your next visit" })).toHaveCount(1);
+  } finally {
+    await db.from("patient_package_purchases").delete().eq("patient_id", owner.id);
+    await db.from("home_visit_package_purchases").delete().eq("patient_id", owner.id);
+    for (const made of madePackages) await db.from(made.table).delete().eq("id", made.id);
+    await deleteFixtureAccount(owner.id);
+  }
+});

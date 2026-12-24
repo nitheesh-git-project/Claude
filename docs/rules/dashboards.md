@@ -867,7 +867,10 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   width under the headline and above the figures). The patient's is
   `PatientHomeLead`: **My programme** (the active programme with the most
   paid sessions left to book, its ring of done / total and "N paid sessions
-  left to book", one tap to My programme where credits are scheduled),
+  left to book", one tap to My programme where credits are scheduled; the
+  feed under it repeats nothing about it, and speaks up only when several
+  programmes have sessions left; home visits left in a programme get the same
+  place, `visitsLeft`),
   **Same again?** (the care they last had, with the physiotherapist they had
   it with, opening `/book?from=dashboard&category=…&therapist=…` -- the
   therapist is a *request*, and the card says the clinic confirms who is
@@ -933,7 +936,9 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   (`next-session`), with a quiet *Book another*; with nothing ahead the card
   says so and the list opens on Past, and with nothing at all there is no
   list under it; an empty Cancelled tab is left out), Recommendations (what is waiting, only when something is), My
-  programme (paid sessions left to book, the same pick as Home), Payments
+  programme (no summary: each programme's own card, `OwnedProgrammeCard`,
+  leads with what is left and carries the one booking button, the most left
+  first as on Home), Payments
   (the latest payment, and a count of refunds and failures only when there
   are some; under it one card of one-line receipts, `receiptRow` in
   `src/lib/receiptRow.ts`, each opening its details), My progress
@@ -963,7 +968,7 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   and never while the status needs attention. A record with no pain or intake
   line reads it from the measure its Improving status was judged on
   (`improvingMeasure`), and claims nothing when a measure has two sides.
-  Guard: `tabSummaries.test.ts`, `patientProgress.test.ts`, HS-005/HS-006/HS-010,
+  Guard: `tabSummaries.test.ts`, `patientProgress.test.ts`, HS-005/HS-006/HS-010/HS-011,
   HPL-008.
 - **Home puts the Join button where a patient looks for it.** The session card
   (`HomeSessionCard`, `#home-join`), the one place Home mentions the session,

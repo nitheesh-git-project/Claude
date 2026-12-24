@@ -234,8 +234,9 @@ export function buildPatientFeed({
   const exerciseRow = homeExercisesFeedItem(homeExercises);
   if (exerciseRow) items.push(exerciseRow);
 
-  // Several programmes with sessions left read as one item, not a stack of
-  // near-identical rows.
+  // One programme with sessions left is Home's own card (PatientHomeLead),
+  // with the count and the button, so it is not said again here. Several are
+  // one item: the card can only name one of them.
   if (unscheduled.length > 1) {
     const total = unscheduled.reduce((n, u) => n + u.pending, 0);
     const titles = [...new Set(unscheduled.map((u) => u.title))];
@@ -250,19 +251,6 @@ export function buildPatientFeed({
       href: "/patient/dashboard/packages",
     });
   }
-  for (const u of unscheduled.length > 1 ? [] : unscheduled) {
-    items.push({
-      id: `unscheduled-${u.purchaseId}`,
-      at: u.since,
-      icon: "fa-calendar-plus",
-      tone: "warn",
-      needsYou: true,
-      title: `${u.pending} session${u.pending === 1 ? "" : "s"} still to book`,
-      detail: `${u.title} - you've paid for these. Pick your times whenever suits you.`,
-      href: "/patient/dashboard/packages",
-    });
-  }
-
   for (const a of appointments) {
     const when = a.slot_time ?? a.created_at ?? "";
     const mode = a.visit_mode === "home_visit" ? "Home visit" : "Video session";

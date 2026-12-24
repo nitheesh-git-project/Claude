@@ -1991,8 +1991,8 @@ a patient actually has that kind of session.
   assign's conflict check is padded by `home_visit_travel_buffer_minutes` on
   both sides of the slot, since a therapist finishing one visit cannot be at
   another minutes later - an online session needs no such padding. The
-  patient dashboard's **Your Home Visit Packages** widget mirrors **Your
-  Packages**: progress, expiry warning, a **Schedule visits** button
+  patient dashboard's **My programme** shows them as it shows online
+  programmes (`OwnedProgrammeCard`): what is left, expiry warning, a **Book your next visit** button
   (`HomeVisitBulkScheduler.tsx` → `/api/home-visit/book-visits`, enforcing
   the package's minimum-gap/max-per-week rules and the bulk limit against a
   programme's single saved address), and a detail modal

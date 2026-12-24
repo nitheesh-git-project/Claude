@@ -220,7 +220,7 @@ export default async function PatientDashboardPage() {
 
   const hasUpcoming = !!session || awaitingPayment.length > 0;
   const booking = (
-    <PatientHomeLead programme={d.homeProgramme} sameAgain={d.homeSameAgain} seenBefore={d.homeSeenBefore} hasUpcoming={hasUpcoming} />
+    <PatientHomeLead programme={d.homeProgramme} sameAgain={d.homeSameAgain} seenBefore={d.homeSeenBefore} hasUpcoming={hasUpcoming} visitsLeft={d.leftToBook - d.unbookedSessionCount} />
   );
   const progress = d.sessionsDone > 0 ? <HomeProgressCard sessionsDone={d.sessionsDone} pain={d.homePain} /> : null;
 
