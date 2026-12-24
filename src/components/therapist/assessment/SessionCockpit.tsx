@@ -524,7 +524,10 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
           : mode === "red_flags"
             ? protocol.steps[1]?.id ?? null
             : nextStepId(protocol, state, step.id);
-      if (target) {
+      // Someone who opened another step while this one was saving stays there;
+      // a safety yes takes them to the summary all the same.
+      const movedOn = currentIdRef.current !== step.id && !(mode === "red_flags" && flaggedAfter);
+      if (target && !movedOn) {
         const targetStep = currentStep(protocol, target);
         setCurrentId(target);
         setTeachPreview(null);

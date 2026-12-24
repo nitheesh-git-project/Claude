@@ -157,27 +157,27 @@ test("GR-006: the everyday questions take one tap each on a phone, keep a half-d
   const card = page.getByRole("main").getByTestId("everyday-questions");
   await expect(card).toContainText("20 quick questions", SEEN);
   await waitForSplashToClear(page);
-  await page.getByTestId("everyday-open").click();
+  await card.getByTestId("everyday-open").click();
   await expect(card).toHaveAttribute("data-at", "1");
   for (let n = 1; n <= 5; n++) {
     await expect(card).toHaveAttribute("data-at", String(n));
-    await page.getByTestId(n === 2 ? "everyday-answer-0" : "everyday-answer-3").click();
+    await card.getByTestId(n === 2 ? "everyday-answer-0" : "everyday-answer-3").click();
   }
   // One question and its answers fit the phone without scrolling sideways.
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
   await card.getByRole("button", { name: "Back" }).click();
-  await expect(page.getByTestId("everyday-answer-3")).toHaveAttribute("aria-pressed", "true");
+  await expect(card.getByTestId("everyday-answer-3")).toHaveAttribute("aria-pressed", "true");
   await card.getByRole("button", { name: "Finish later" }).click();
   await expect.poll(async () => (await answersOf())?.filter((a) => a !== null).length, SEEN).toBe(5);
 
   await page.reload();
   await expect(card).toContainText("You have answered 5", SEEN);
   await waitForSplashToClear(page);
-  await page.getByTestId("everyday-open").click();
+  await card.getByTestId("everyday-open").click();
   await expect(card).toHaveAttribute("data-at", "6");
   for (let n = 6; n <= 20; n++) {
     await expect(card).toHaveAttribute("data-at", String(n));
-    await page.getByTestId(n === 20 ? "everyday-skip" : "everyday-answer-3").click();
+    await card.getByTestId(n === 20 ? "everyday-skip" : "everyday-answer-3").click();
   }
   await expect(card).toContainText("Your everyday answers are in");
   // No score is shown to them: it is the physiotherapist's to go over and save.
@@ -222,8 +222,14 @@ test("GR-008: the physiotherapist's step opens filled in, names the hardest task
   while ((await unticked.count()) > 0) await unticked.first().click();
   const questions = page.locator("[data-testid^=flag-]").filter({ has: page.getByRole("button", { name: "No" }) });
   for (let i = 0; i < (await questions.count()); i++) await questions.nth(i).getByRole("button", { name: "No" }).click();
+  // A slow save: the step opened meanwhile stays open when it lands.
+  await page.route("**/api/therapist/assessment-runs/event", async (route) => {
+    if (route.request().postData()?.includes("safety_confirmed")) await new Promise((r) => setTimeout(r, 1500));
+    await route.continue();
+  });
   await page.getByTestId("action-save").click();
   await page.getByTestId("step-function").click(SEEN);
+  await expect(page.getByTestId("step-safety")).toHaveAccessibleName(/done/, SEEN);
 
   const filled = page.getByTestId("answered-before");
   await expect(filled).toContainText("before the call", SEEN);
