@@ -26,10 +26,12 @@ import { buildTherapistNavItems } from "@/lib/dashboardNavItems";
 import { parseAdminSettings, SITE_SETTINGS_SELECT } from "@/lib/adminSettings";
 import {
   CONDITION_STATUS_LABEL,
+  countAnswered,
+  countedQuestions,
+  effectiveIntakeStatus,
   mergeIntakeQuestionOverrides,
   parseAreaPain,
   questionsForSpecialty,
-  type ConditionProfileStatus,
 } from "@/lib/conditionIntake";
 import { readEnabledSpecialties } from "@/lib/conditionProfileServer";
 import {
@@ -247,8 +249,8 @@ export default async function TherapistPatientHealthProfilePage({
     specialty
   );
 
-  const status = (conditionProfile?.status ?? "not_started") as ConditionProfileStatus;
   const currentData = (conditionProfile?.data ?? {}) as Record<string, string>;
+  const status = effectiveIntakeStatus({ data: currentData, status: conditionProfile?.status });
   // Same resume-priority behavior as the patient's own Health Profile
   // page - see that page's comment.
   const draftData = (conditionProfile?.draft_data ?? null) as Record<string, string> | null;
@@ -272,6 +274,8 @@ export default async function TherapistPatientHealthProfilePage({
   // "Nobody has onboarded this patient" is "there is no record on file",
   // not "the specialty column is null": the column defaults to ortho, and
   // an autosaved draft creates the row before anyone has decided anything.
+  const answersIn = countAnswered(questions, currentData);
+  const answersAsked = countedQuestions(questions, currentData).length;
   const needsOnboarding = !questions.some((q) => currentData[q.key]?.trim());
   const specialtyDef = CONDITION_SPECIALTIES.find((s) => s.key === specialty);
   const adminSettings = parseAdminSettings(settingsRow);
@@ -455,7 +459,8 @@ export default async function TherapistPatientHealthProfilePage({
             {/* "Not started" beside "needs onboarding" was the same news twice. */}
             {!needsOnboarding && (
               <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
-                {CONDITION_STATUS_LABEL[status]}
+                {/* Counted before it is called complete. */}
+                {status === "active" && answersIn < answersAsked ? `${answersIn} of ${answersAsked} answered` : CONDITION_STATUS_LABEL[status]}
               </span>
             )}
           </div>

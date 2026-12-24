@@ -13,7 +13,7 @@ import { protocolChoicesFor, type SessionProtocol } from "@/lib/sessionProtocols
 import { checkChoices, runProtocol, type CheckChoices } from "@/lib/checkPlan";
 import { readBookingHindiEnabled } from "@/lib/bookingHindiServer";
 import { loadCheckSettings } from "@/lib/checkSettingsServer";
-import { loadActiveRun, loadBriefingReads, loadFinishContext, loadLastChosenTests, loadPatientAreaHints, loadRun, loadRunMeasurements, loadRunPainScore } from "@/lib/assessmentRunServer";
+import { loadActiveRun, loadBriefingReads, loadFinishContext, loadLastChosenTests, loadOpenSessionId, loadPatientAreaHints, loadRun, loadRunMeasurements, loadRunPainScore } from "@/lib/assessmentRunServer";
 import FinishedPanel from "@/components/therapist/assessment/FinishedPanel";
 import { assessmentSummaryDraft } from "@/lib/assessmentSummaryDraft";
 import { runStateFromEvents, type AssessmentRun, type RunEvent } from "@/lib/assessmentRun";
@@ -99,7 +99,7 @@ async function wrapUpBody(input: {
           painScore,
         })
       : null;
-  const rows = protocol ? resultRows(protocol, runStateFromEvents(input.read.events), measurements) : [];
+  const rows = protocol ? resultRows(protocol, runStateFromEvents(input.read.events), measurements, painScore) : [];
   const plan = planRead.status === "ok" ? planRead.plan : null;
   return (
     <div className="mx-auto w-full max-w-3xl">
@@ -219,7 +219,7 @@ export default async function AssessmentCockpitPage({
   } else if (active.run) {
     const run = active.run;
     const protocol = runProtocol(run);
-    const [measurementsRead, savedRead, licensed, planRead, marksRead, exerciseContext, briefingReads, goalsRead, finish, runSettings, hindi, answeredBefore] = await Promise.all([
+    const [measurementsRead, savedRead, licensed, planRead, marksRead, exerciseContext, briefingReads, goalsRead, finish, runSettings, hindi, answeredBefore, painScore] = await Promise.all([
       loadMeasurements(admin, patientId),
       loadRunMeasurements(admin, active.events),
       loadEnabledLicensedMeasures(admin),
@@ -232,6 +232,7 @@ export default async function AssessmentCockpitPage({
       loadCheckSettings(admin),
       readBookingHindiEnabled(admin),
       loadAnsweredBefore(admin, { patientId, appointmentId: run.appointmentId ?? appointmentParam, nowMs: nowTimestamp() }),
+      loadRunPainScore(admin, active.events),
     ]);
     // The clinic's switches for the plan builder. Unreadable falls back to
     // the strict rule and nothing hidden; the publish route checks again.
@@ -284,6 +285,7 @@ export default async function AssessmentCockpitPage({
         chartHref={chartHref}
         exercises={exercises}
         hindiOffered={hindi === true}
+        painScore={painScore}
         answeredBefore={answeredBefore}
         briefing={cockpitBriefing({ ...briefingReads, profileKind: run.profileKind })}
         intakeAreas={briefingReads.intakeAreas}
@@ -322,15 +324,19 @@ export default async function AssessmentCockpitPage({
     );
   } else {
     const adminSettings = parseAdminSettings(settingsRow);
+    // Opened from the chart, which names no session: the one under way.
+    const appointmentId =
+      appointmentParam ??
+      (await loadOpenSessionId(admin, { therapistId: user.id, patientId, joinWindowMinutes: adminSettings.joinWindowMinutes, nowMs: nowTimestamp() }));
     const [started, briefingReads, readiness, areaHints, exerciseContext, checkSettings, lastChosen, answeredBefore] = await Promise.all([
       hasStartedSessionWithPatient(admin, user.id, patientId, adminSettings.joinWindowMinutes, nowTimestamp()),
       loadBriefingReads(admin, patientId, nowTimestamp()),
-      loadPatientReadiness(admin, { therapistId: user.id, patientId, appointmentId: appointmentParam, nowMs: nowTimestamp() }),
-      kind.profileKind === "ortho" ? loadPatientAreaHints(admin, { patientId, appointmentId: appointmentParam }) : Promise.resolve({}),
+      loadPatientReadiness(admin, { therapistId: user.id, patientId, appointmentId, nowMs: nowTimestamp() }),
+      kind.profileKind === "ortho" ? loadPatientAreaHints(admin, { patientId, appointmentId }) : Promise.resolve({}),
       loadPatientExerciseContext(admin, patientId, nowTimestamp()),
       loadCheckSettings(admin),
       loadLastChosenTests(admin, patientId),
-      loadAnsweredBefore(admin, { patientId, appointmentId: appointmentParam, nowMs: nowTimestamp() }),
+      loadAnsweredBefore(admin, { patientId, appointmentId, nowMs: nowTimestamp() }),
     ]);
     const answeredTotal = Object.values(answeredBefore).reduce((n, a) => n + answeredCount(a.answers), 0);
     const protocols = protocolChoicesFor(kind.profileKind, areaHints);
@@ -363,7 +369,7 @@ export default async function AssessmentCockpitPage({
       <StartPanel
         patientId={patientId}
         patientName={patientName}
-        appointmentId={appointmentParam}
+        appointmentId={appointmentId}
         // The patient's own area first: the check opens on it without asking.
         protocols={protocols.map((p) => ({ key: p.key, title: p.title }))}
         testChoices={choices}
@@ -378,7 +384,7 @@ export default async function AssessmentCockpitPage({
 
   return (
     // The site layout already draws the page's one <main>.
-    <div className="min-h-screen bg-slate-50 p-3 pb-6 sm:p-6">
+    <div className="dash-readable min-h-screen bg-slate-50 p-3 pb-6 sm:p-6">
       <div className="mx-auto w-full max-w-[1400px]">{body}</div>
     </div>
   );

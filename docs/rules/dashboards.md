@@ -230,6 +230,11 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   appears for a therapist with package patients. Booking is the deliberate
   exception: it is always shown, because that is how a patient gets their
   first of anything.
+- **The feed says who wrote the health profile.** `submitted_by_role` is
+  required on `buildPatientFeed`'s `conditionRequests`: dropped on the way, it
+  told every patient whose physiotherapist filled the record in that their own
+  answers were approved, and handed them the physiotherapist's returned draft
+  as a to-do. Spec LK-007.
 - **A patient's requested session says what it is waiting on.** Home's feed
   (`buildPatientFeed`) and the status pill (`patientSessionStatus`) read,
   in order: a pay-later booking the clinic has not approved -> *waiting for

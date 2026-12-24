@@ -39,6 +39,7 @@ import {
   setupProgress,
   stepAvailability,
   stepNav,
+  anotherReadingLabel,
   bloodPressureFromItems,
   restingPreview,
   summaryRows,
@@ -135,6 +136,8 @@ export type CockpitProps = {
   answeredBefore?: AnsweredBefore;
   /** The clinic's Hindi switch (Settings): the patient view may be in Hindi. */
   hindiOffered?: boolean;
+  /** The pain score this run has already saved, 0 to 10. */
+  painScore?: number | null;
   /** "Before you start": one line in the header that opens to the list. */
   briefing?: Briefing;
   /** The areas the patient marked in their intake (orthopaedic): the pain step starts on the worst. */
@@ -280,6 +283,7 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
   // The pain step's quick score (B4): its save, run by Save and next, and
   // which step it belongs to. Null when no number is picked.
   const quickPain = useRef<{ stepId: string; save: QuickPainSave } | null>(null);
+  const [painScore, setPainScore] = useState<number | null>(props.painScore ?? null);
   const [quickPainStep, setQuickPainStep] = useState<string | null>(null);
   const onQuickPain = useCallback(
     (save: QuickPainSave | null) => {
@@ -354,6 +358,7 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
 
   // --- What Save and next needs ---------------------------------------------------------------------------
   const slots = toolSlots(step);
+  const moreLabel = anotherReadingLabel(step);
   const answeredCount = (step.redFlags ?? []).filter((q) => typeof answers[q.id] === "boolean").length;
   let resultReady = true;
   let resultMissing: string | null = null;
@@ -405,7 +410,7 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
   const note = justMoveOn ? "This step is already saved. Enter a new reading to record another, or go on." : readiness.ready ? READY_NOTE : readiness.missing ?? "";
 
   const nav = stepNav(protocol, state, step.id);
-  const rows = resultRows(protocol, state, measurements);
+  const rows = resultRows(protocol, state, measurements, painScore);
   const savedCount = rows.filter((r) => r.tone === "done").length;
   const summaryLine = `${savedCount} of ${rows.length} steps recorded so far${rows.some((r) => r.tone === "skipped") ? ", some skipped" : ""}.`;
 
@@ -429,7 +434,9 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
     return null;
   }
 
-  async function save() {
+  /** `another`: save this reading and stay, with the tool cleared for the
+   *  other side or the next movement. */
+  async function save(another = false) {
     if (busy) return;
     if (justMoveOn && upcoming) {
       openStep(upcoming);
@@ -496,6 +503,7 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
           const q = await quick();
           if (!q.ok) return setFailure(q.failure);
           recordId = q.id;
+          setPainScore(q.score);
         }
         if (!recordId) return setFailure({ message: layerRecord?.missing ?? "Record the exam first.", fix: null, kind: "refused" });
         const r = await postEvent({ runId: run.id, stepId: step.id, kind: "saved", details: { recordId } });
@@ -505,6 +513,15 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
         const r = await postEvent({ runId: run.id, stepId: step.id, kind: "saved" });
         if (!r.ok) return setFailure(r.failure);
         addEvent(r.data.event);
+      }
+
+      if (another) {
+        const id = step.id;
+        setResetKeys((prev) => ({ ...prev, [id]: (prev[id] ?? 0) + 1 }));
+        setSlotStatus((prev) => Object.fromEntries(Object.entries(prev).filter(([k]) => !k.startsWith(`${id}|`))));
+        setJustSaved({ step: "Reading", how: "saved" });
+        pushDisplay(id, patientControls(step)[0], true);
+        return;
       }
 
       // 3. The summary ends the run; anything else moves on.
@@ -994,6 +1011,7 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
                 primaryLabel={primaryLabel}
                 note={note}
                 justSaved={justSaved}
+                another={mode === "measure" && readiness.ready && moreLabel ? { label: moreLabel, onClick: () => void save(true) } : null}
                 onStop={stopNow}
                 onSkip={() => setDialog("skip")}
                 onSave={() => void save()}

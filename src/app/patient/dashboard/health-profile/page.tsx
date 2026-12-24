@@ -46,6 +46,7 @@ import {
   intakeVersionForSpecialty,
   mergeIntakeQuestionOverrides,
   parseAreaPain,
+  effectiveIntakeStatus,
   patientIntakeGate,
   questionsForSpecialty,
   type ConditionProfileStatus,
@@ -232,8 +233,8 @@ export default async function PatientHealthProfilePage() {
   const profile = d.profile;
   const clinicPhone = clinicPhoneRead(adminSettings, !!settingsError);
 
-  const status = (conditionProfile?.status ?? "not_started") as ConditionProfileStatus;
   const currentData = (conditionProfile?.data ?? {}) as Record<string, string>;
+  const status = effectiveIntakeStatus({ data: currentData, status: conditionProfile?.status });
   const isPending = status === "pending_review";
   const gate = patientIntakeGate({ data: currentData, status });
   // Only when the newer set asks something required that this record has
@@ -585,7 +586,7 @@ export default async function PatientHealthProfilePage() {
   const stepsGuide = (
     <HealthProfileSteps
       specialty={specialty}
-      collapsed={gate.canEdit && conditionProfile?.last_submitted_role === "patient"}
+      collapsed={gate.canEdit}
     />
   );
   const reportsCard = (
@@ -777,11 +778,12 @@ export default async function PatientHealthProfilePage() {
             />
           )}
 
-          {/* Full while the flow is still ahead of them; one line once they
-              have written to the record themselves. */}
+          {/* Full while the first session is still ahead of them; one line once
+              the answers are on file, so it never tells them about that
+              session as if it were to come. */}
           <HealthProfileSteps
             specialty={specialty}
-            collapsed={gate.canEdit && conditionProfile?.last_submitted_role === "patient"}
+            collapsed={gate.canEdit}
           />
 
           {/* Strength and balance care and Heart and lung rehabilitation have

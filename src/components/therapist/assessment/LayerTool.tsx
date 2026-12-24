@@ -30,7 +30,7 @@ type Mine = { id: string; created_at: string; submitted_by?: string | null };
 
 /** The pain step's quick score, run by the cockpit's Save and next: it
  *  records the score as a Pain Map reading and answers that reading's id. */
-export type QuickPainSave = () => Promise<{ ok: true; id: string } | { ok: false; failure: CockpitFailure }>;
+export type QuickPainSave = () => Promise<{ ok: true; id: string; score: number } | { ok: false; failure: CockpitFailure }>;
 
 const KNOWN_REGIONS: ReadonlySet<string> = new Set(PAIN_MAP_REGIONS.map((r) => r.key as string));
 
@@ -232,7 +232,7 @@ export default function LayerTool({
       if (needsSide && (areaSide === "left" || areaSide === "right")) onSide?.(areaSide);
       setScore(null);
       void load();
-      return { ok: true, id };
+      return { ok: true, id, score: percent / 10 };
     } catch {
       return { ok: false, failure: OFFLINE_FAILURE };
     }

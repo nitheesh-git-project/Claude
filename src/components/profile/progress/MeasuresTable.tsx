@@ -1,9 +1,10 @@
+import { measureReading, patientMeasureReading } from "@/lib/patientReading";
 import { subjectWords, type ProfileSubject } from "@/lib/childVoice";
 import { IMAGE_ESTIMATE_LABEL } from "@/lib/angleMeasure";
 import { formatClinicDateShort } from "@/lib/formatDateTime";
 import { outcomeMeasure } from "@/lib/outcomeMeasures";
 import { readFromLabel, type MeasureTableRow } from "@/lib/outcomeSeries";
-import { describeDelta, formatReading } from "@/lib/progressChart";
+import { describeDelta } from "@/lib/progressChart";
 import { shortSeriesLabel } from "@/lib/measureLabels";
 import { changeWord, seriesName, type Voice } from "@/lib/progressView";
 
@@ -55,6 +56,9 @@ export default function MeasuresTable({ rows, voice, subject = "self" }: { rows:
     rows.map((row, i) => [row.seriesKey, { short: shortSeriesLabel(lines[i], voice, lines), full: seriesName(lines[i], voice) }])
   );
 
+  const say = (row: MeasureTableRow, v: number) =>
+    clinician ? measureReading(row.measureKey, v, row.decimals, row.unit) : patientMeasureReading(row, v, row.decimals, row.unit);
+  const sayPoint = (row: MeasureTableRow, p: MeasureTableRow["now"]) => (p.bottom != null ? `${p.value}/${p.bottom} mmHg` : say(row, p.value));
   const deltaOf = (row: MeasureTableRow) =>
     row.change === null
       ? null
@@ -65,7 +69,7 @@ export default function MeasuresTable({ rows, voice, subject = "self" }: { rows:
     <div className="@container">
     <ul className={`@lg:hidden ${clinician ? "space-y-2.5" : "divide-y divide-slate-200"}`} data-testid="measures-cards">
       {rows.map((row) => {
-        const reading = (v: number) => formatReading(v, row.decimals, row.unit);
+        const reading = (v: number) => say(row, v);
         const delta = deltaOf(row);
         const again = row.reviews >= 2;
         return (
@@ -79,7 +83,7 @@ export default function MeasuresTable({ rows, voice, subject = "self" }: { rows:
               <div className="min-w-0">
                 <p className="font-display text-2xl font-extrabold leading-tight text-slate-900 [overflow-wrap:anywhere]">
                   <span className="sr-only">Now </span>
-                  {reading(row.now.value)}
+                  {sayPoint(row, row.now)}
                 </p>
                 <p className="text-xs text-slate-600">{formatClinicDateShort(row.now.measuredAt)}</p>
               </div>
@@ -102,7 +106,7 @@ export default function MeasuresTable({ rows, voice, subject = "self" }: { rows:
                   <div className="flex flex-wrap items-baseline gap-x-1.5">
                     <dt className="text-xs text-slate-600">First</dt>
                     <dd className="text-slate-800">
-                      <span className="font-semibold">{reading(row.first.value)}</span>
+                      <span className="font-semibold">{sayPoint(row, row.first)}</span>
                       <span className="text-xs text-slate-600"> on {formatClinicDateShort(row.first.measuredAt)}</span>
                       {row.first.estimatedFromImage && <span className="block text-xs font-semibold text-amber-900">{IMAGE_ESTIMATE_LABEL}</span>}
                       {readFromLabel(row.first) && <span className="block text-xs text-slate-600">{readFromLabel(row.first)}</span>}
@@ -151,7 +155,7 @@ export default function MeasuresTable({ rows, voice, subject = "self" }: { rows:
         </thead>
         <tbody>
           {rows.map((row) => {
-            const reading = (v: number) => formatReading(v, row.decimals, row.unit);
+            const reading = (v: number) => say(row, v);
             const delta = deltaOf(row);
             return (
               <tr key={row.seriesKey} className="border-b border-slate-100 last:border-0 align-top">
@@ -161,13 +165,13 @@ export default function MeasuresTable({ rows, voice, subject = "self" }: { rows:
                   <span className="sr-only"> ({labels.get(row.seriesKey)?.full})</span>
                 </th>
                 <td className="px-3 py-3 text-slate-800">
-                  {reading(row.first.value)}
+                  {sayPoint(row, row.first)}
                   <span className="block text-xs text-slate-600">{formatClinicDateShort(row.first.measuredAt)}</span>
                   {row.first.estimatedFromImage && <span className="block text-xs font-semibold text-amber-900">{IMAGE_ESTIMATE_LABEL}</span>}
                   {readFromLabel(row.first) && <span className="block text-xs text-slate-600">{readFromLabel(row.first)}</span>}
                 </td>
                 <td className="px-3 py-3 font-semibold text-slate-900">
-                  {reading(row.now.value)}
+                  {sayPoint(row, row.now)}
                   <span className="block text-xs font-normal text-slate-600">{formatClinicDateShort(row.now.measuredAt)}</span>
                   {row.now.estimatedFromImage && <span className="block text-xs font-semibold text-amber-900">{IMAGE_ESTIMATE_LABEL}</span>}
                   {readFromLabel(row.now) && <span className="block text-xs text-slate-600">{readFromLabel(row.now)}</span>}

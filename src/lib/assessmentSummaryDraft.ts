@@ -2,6 +2,7 @@ import { outcomeMeasure, type ProfileKind } from "@/lib/outcomeMeasures";
 import { formatReading } from "@/lib/progressChart";
 import { patientReadings, ratingWord } from "@/lib/patientReading";
 import { CARE_STATUS_SUMMARY_MAX } from "@/lib/careStatus";
+import { SESSION_SUMMARY_MAX_CHARS } from "@/lib/sessionSummary";
 import { SKIP_REASONS, STOP_REASONS, type ProtocolStep, type SessionProtocol } from "@/lib/sessionProtocols";
 import { END_REASONS, runStateFromEvents, type AssessmentRun, type EndReason, type RunEvent } from "@/lib/assessmentRun";
 import { teachingSummarySentence, type TeachingEvent } from "@/lib/exercisePlan";
@@ -101,7 +102,7 @@ export function assessmentSummaryDraft(input: {
   /** The pain score saved in this run, 0 to 10; null when it was not taken
    *  or could not be read (the patient's draft then only says it was noted). */
   painScore?: number | null;
-}): string | null {
+}, mostResults = Infinity): string | null {
   const { run, protocol, voice } = input;
   const state = runStateFromEvents(input.events.filter((e) => e.runId === run.id));
   const byId = new Map(input.measurements.map((m) => [m.id, m]));
@@ -145,6 +146,7 @@ export function assessmentSummaryDraft(input: {
   if (!reachedAnything && !flagged && !state.redFlags) return null;
 
   const sentences: string[] = [];
+  let shown = 0;
   const total = testSteps.length;
   if (voice === "patient") {
     sentences.push(done > 0 ? `In today's video session we did ${done} of the ${total} checks together.` : "In today's video session we did not get to the checks.");
@@ -156,18 +158,24 @@ export function assessmentSummaryDraft(input: {
     const said = patientReadings(own);
     const painSaved = testSteps.some((s) => s.layer === "pain_map" && state.outcomes.get(s.id) === "saved");
     const hasPain = painSaved && typeof input.painScore === "number";
-    const results = [...(hasPain ? [`pain ${input.painScore} out of 10`] : []), ...said.results].slice(0, MAX_READINGS);
+    const all = [...(hasPain ? [`pain ${input.painScore} out of 10`] : []), ...said.results];
+    // Both sides are read now, so a check can hold more than fits: whole
+    // results are left off, and the patient is told where the rest are.
+    const fit = Math.min(all.length, mostResults);
+    shown = fit;
+    const results = all.slice(0, fit);
     const found = [
       results.length > 0 ? `Your results: ${listWords(results)}.` : null,
+      fit < all.length ? "The rest are on My progress." : null,
       said.seen.length > 0 ? `We saw that ${listWords(said.seen)}.` : null,
       said.clear.length > 0 ? `We also checked ${listWords(said.clear)}, and saw no problem.` : null,
       painSaved && !hasPain ? "We noted your pain score." : null,
     ].filter((s): s is string => !!s);
     if (found.length > 0) sentences.push(found.join(" "));
   } else {
-    const shown = readings.slice(0, MAX_READINGS);
-    const more = readings.length - shown.length;
-    const results = [...shown, ...recordedElsewhere.map((t) => `${t} recorded`)];
+    const listed = readings.slice(0, MAX_READINGS);
+    const more = readings.length - listed.length;
+    const results = [...listed, ...recordedElsewhere.map((t) => `${t} recorded`)];
     if (results.length > 0) sentences.push(`Results: ${listWords(more > 0 ? [...results, `${more} more`] : results)}.`);
   }
 
@@ -200,6 +208,9 @@ export function assessmentSummaryDraft(input: {
   }
 
   let text = sentences.slice(0, exercises || teachSkipped ? 5 : 4).join(" ");
+  // It goes in the patient's session card, whose box is shorter: one result
+  // fewer until it fits, never a sentence cut in the middle.
+  if (voice === "patient" && text.length > SESSION_SUMMARY_MAX_CHARS && shown > 1) return assessmentSummaryDraft(input, shown - 1);
   if (text.length > CARE_STATUS_SUMMARY_MAX) text = `${text.slice(0, CARE_STATUS_SUMMARY_MAX - 1).trimEnd()}…`;
   return text;
 }

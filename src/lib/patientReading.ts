@@ -105,6 +105,25 @@ export function ratingWord(measure: OutcomeMeasure, value: number): string | nul
   return word && /[a-z]/i.test(word) ? word : null;
 }
 
+/** A reading as anyone should meet it. A level picked by its words is said in
+ *  them ("Middle of the back"): "3", "1 response" and "1 where it hurts" mean
+ *  nothing without the sheet in hand. A stage or grade that clinicians know
+ *  by its number keeps the number. */
+export function measureReading(measureKey: string, value: number, decimals: number, unit: string): string {
+  const measure = outcomeMeasure(measureKey);
+  const word = measure ? ratingWord(measure, value) : null;
+  return word && !/^(\d|stage|level|could)/i.test(word) ? word : formatReading(value, decimals, unit);
+}
+
+/** The patient's own table: a knee that does not straighten reads "40° short of
+ *  straight", never "-40°". */
+export function patientMeasureReading(m: { measureKey: string; variant: string | null }, value: number, decimals: number, unit: string): string {
+  if (m.measureKey === "joint_range" && m.variant?.startsWith("knee_extension")) {
+    return value >= 0 ? "Fully straight" : `${Math.abs(value)}° short of straight`;
+  }
+  return measureReading(m.measureKey, value, decimals, unit);
+}
+
 function resultWords(m: PatientReadingInput, measure: OutcomeMeasure, title: string): string {
   const variant = measure.variants?.find((v) => v.key === m.variant)?.label ?? null;
   const bySide = m.side ? ` on the ${m.side}` : "";

@@ -298,8 +298,8 @@ export function geriatricStandSummary(input: { risk: GeriatricFallRisk; katz: Ka
   if (input.falls) {
     out.push(
       input.falls.falls === 0
-        ? "No falls are written down for the last three months."
-        : `${input.falls.falls} ${input.falls.falls === 1 ? "fall is" : "falls are"} written down for the last three months${input.falls.patientReported > 0 ? ` (${input.falls.patientReported} not yet confirmed)` : ""}.`
+        ? "No falls are written in the diary for the last three months."
+        : `${input.falls.falls} ${input.falls.falls === 1 ? "fall is" : "falls are"} written in the diary for the last three months${input.falls.patientReported > 0 ? ` (${input.falls.patientReported} not yet confirmed)` : ""}.`
     );
   }
   return out.length > 0 ? out.join(" ") : null;

@@ -2,6 +2,7 @@
 // components so they are tested and so the graph, the tiles and the table
 // call every line the same thing.
 
+import { measureReading } from "@/lib/patientReading";
 import { shortSeriesLabel } from "@/lib/measureLabels";
 import { signName } from "@/lib/patientReading";
 import { changeDirection, outcomeMeasure, type ChangeDirection, usualJointRange, type OutcomeMeasure, type ProfileKind } from "@/lib/outcomeMeasures";
@@ -178,19 +179,19 @@ export function keyTile(
     key: s.key,
     label: seriesTabLabel(s, voice, all),
     fullLabel: seriesName(s, voice),
-    valueText: readingText(now.value, s.decimals, s.unit),
+    valueText: measureReading(s.measureKey, now.value, s.decimals, s.unit),
     sparkPath: sparklinePath(s.points.map((p) => p.value)),
     deltaText: delta
       ? s.unit === SIGN_UNIT
-        ? `${readingText(first.value, s.decimals, s.unit)} at first`
-        : `${delta.text} from ${readingText(first.value, s.decimals, s.unit)}`
+        ? `${measureReading(s.measureKey, first.value, s.decimals, s.unit)} at first`
+        : `${delta.text} from ${measureReading(s.measureKey, first.value, s.decimals, s.unit)}`
       : s.points.length > 1
         ? s.joinPoints
           ? "Change not judged for this measure"
           : "State not recorded, so no change is shown"
         : "First reading",
     deltaTone: delta?.tone ?? "neutral",
-    goalText: goal ? `Goal: ${readingText(goal.value, s.decimals, s.unit)}${goal.reached ? " (reached)" : ""}` : null,
+    goalText: goal ? `Goal: ${measureReading(s.measureKey, goal.value, s.decimals, s.unit)}${goal.reached ? " (reached)" : ""}` : null,
   };
 }
 

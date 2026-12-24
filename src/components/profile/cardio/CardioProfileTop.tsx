@@ -123,6 +123,9 @@ export default function CardioProfileTop({
   const safety = show("cardio_safety");
   const cards = { walk: show("walk_track"), oxygen: show("oxygen"), effort: show("effort"), vitals: show("vitals"), breath: show("breathlessness") };
   const anyCard = Object.values(cards).some(Boolean) || safety;
+  // The patient's page can show the stop list alone: it is not named for
+  // readings it does not hold.
+  const onlyStop = !clinician && safety && !Object.values(cards).some(Boolean);
   // The surgeon's precautions are locked: drawn with the steps when the
   // steps are drawn, and on their own when they are not.
   const precautions = show("precautions");
@@ -172,11 +175,13 @@ export default function CardioProfileTop({
       <section aria-label="Condition picture" className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6" data-testid="cardio-picture">
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="details-title font-display text-lg font-bold text-slate-900">{clinician ? "Heart and lungs" : "Your heart and lungs at your last check"}</h2>
+            <h2 className="details-title font-display text-lg font-bold text-slate-900">{clinician ? "Heart and lungs" : onlyStop ? "Staying safe when you exercise" : "Your heart and lungs at your last check"}</h2>
             <p className="mt-0.5 text-sm text-slate-700">
               {clinician
                 ? "From the six-minute walk and the vitals at the latest reviews. Limits are this patient's own."
-                : "From your six-minute walk and your readings at your latest reviews."}
+                : onlyStop
+                  ? "Read this before you start."
+                  : "From your six-minute walk and your readings at your latest reviews."}
             </p>
           </div>
           {setup && (

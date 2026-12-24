@@ -57,6 +57,10 @@ export async function loadPatientPrep(supabase: SupabaseClient, patientId: strin
               typeof (profileRead.data.data as Record<string, unknown> | null)?.pain_location === "string"
                 ? ((profileRead.data.data as Record<string, unknown>).pain_location as string)
                 : null,
+            mainProblem:
+              typeof (profileRead.data.data as Record<string, unknown> | null)?.chief_complaint === "string"
+                ? ((profileRead.data.data as Record<string, unknown>).chief_complaint as string)
+                : null,
             concern: typeof (next as { concern?: unknown }).concern === "string" ? ((next as { concern?: string }).concern as string) : null,
           })
         : prepListForProtocol("ortho_general");

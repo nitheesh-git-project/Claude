@@ -118,6 +118,10 @@ export function parseMeasurementRow(row: unknown): MeasurementPoint | null {
   };
 }
 
+function bottomNumber(items: unknown): number | null {
+  return isObject(items) && typeof items.diastolic === "number" ? items.diastolic : null;
+}
+
 export function parseMeasurementRows(rows: readonly unknown[]): MeasurementPoint[] {
   const out: MeasurementPoint[] = [];
   for (const row of rows) {
@@ -209,6 +213,8 @@ export type SeriesPoint = {
   /** How many readings of this line the review held; the point is the
    *  newest of them. Above 1 means it was re-tested within the review. */
   readingsInReview: number;
+  /** Blood pressure's bottom number: "124 mmHg (top number)" alone is half a reading. */
+  bottom?: number | null;
 };
 
 /** The label a vital sign carries when it was read off the patient's own
@@ -310,6 +316,7 @@ export function buildMeasureSeries(
             ? newest.conditions.readFrom
             : null,
         readingsInReview: inReview.length,
+        ...(newest.measureKey === "blood_pressure" ? { bottom: bottomNumber(newest.items) } : {}),
       });
     }
     seriesPoints.sort((a, b) => Date.parse(a.measuredAt) - Date.parse(b.measuredAt) || (a.measurementId < b.measurementId ? -1 : 1));

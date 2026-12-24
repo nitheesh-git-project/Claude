@@ -15,6 +15,7 @@ import {
   measurementSource,
   measuresForProfileKind,
   needsMedicationState,
+  straighteningProblem,
   outcomeMeasure,
   profileKindsForSpecialty,
   riskBand,
@@ -603,5 +604,21 @@ describe("the heart and lung vitals (phase 6a)", () => {
   it("keeps both Borg scales licensed and off, with the free ratings beside them", () => {
     for (const key of ["borg_cr10", "borg_rpe", "cat"]) expect(isMeasureEnabled(key), key).toBe(false);
     for (const key of ["breathlessness_nrs", "talk_test", "blood_pressure", "resting_spo2"]) expect(isMeasureEnabled(key), key).toBe(true);
+  });
+});
+
+describe("the knee's straightening, typed the wrong way round", () => {
+  const raw = (value: number) => ({ measureKey: "joint_range", variant: "knee_extension_active", side: "right", value, measuredAt: "2026-12-23T10:00:00Z", conditions: { setting: "video" } });
+  const check = (value: number) => validateMeasurement(raw(value), { profileKind: "ortho", nowMs: Date.UTC(2026, 11, 24) });
+  it("refuses a plus no knee can do, and says how short of straight is written", () => {
+    // 40 meant as "40 short of straight" was kept as past straight, and the
+    // patient read that the knee straightens fully.
+    const r = check(40);
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.error).toContain("the reading is -40");
+    expect(check(-40)).toMatchObject({ ok: true });
+    expect(check(0).ok).toBe(true);
+    expect(check(8).ok).toBe(true);
+    expect(straighteningProblem("knee_flexion_active", 110)).toBeNull();
   });
 });

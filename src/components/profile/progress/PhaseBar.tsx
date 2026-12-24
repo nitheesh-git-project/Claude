@@ -59,7 +59,7 @@ export default function PhaseBar({
                 }`}
               />
               <p
-                className={`mt-1.5 text-[11px] leading-tight sm:text-xs [overflow-wrap:anywhere] ${
+                className={`mt-1.5 text-[11px] leading-tight sm:text-xs hyphens-auto break-words ${
                   state === "current" ? "font-bold text-slate-900" : state === "suggested" ? "font-semibold italic text-teal-900" : state === "done" ? "text-slate-700" : "text-slate-600"
                 }`}
               >

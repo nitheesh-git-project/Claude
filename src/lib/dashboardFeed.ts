@@ -188,7 +188,10 @@ export function buildPatientFeed({
   owedPayLaterIds = null,
 }: {
   appointments: FeedAppointment[];
-  conditionRequests: FeedRequest[];
+  /** Who sent it is not optional here: a read that dropped it told every
+   *  patient whose physiotherapist filled the record in that their own
+   *  answers had been approved. */
+  conditionRequests: (FeedRequest & { submitted_by_role: string | null })[];
   /**
    * The delivered pay-later sessions still owed (`isOpenPayLaterSession`), by
    * id. Null when that read failed or was not made: a completed session on
@@ -434,6 +437,7 @@ export function buildPatientFeed({
   // land on them as a to-do they cannot act on.
   for (const r of conditionRequests) {
     const byTherapist = r.submitted_by_role === "therapist";
+    const byClinic = r.submitted_by_role === "admin";
     if (r.status === "pending") {
       items.push({
         id: `cond-${r.id}`,
@@ -469,14 +473,20 @@ export function buildPatientFeed({
         at: r.created_at,
         icon: "fa-circle-check",
         tone: "good",
-        title: byTherapist ? "Your health profile is ready" : "Health profile approved",
+        title: byTherapist
+          ? "Your health profile is ready"
+          : byClinic
+            ? "The clinic updated your health profile"
+            : "Health profile approved",
         // The unlock announcement, and the most useful item in this
         // flow: until a therapist fills the record in, the patient's own
         // Health Profile is read-only and there is nothing telling them
         // when that changes.
         detail: byTherapist
           ? "Your physiotherapist has filled it in - you can read it and add to it now."
-          : "Your physiotherapist can now read your answers.",
+          : byClinic
+            ? "Open it to see what it says now."
+            : "Your physiotherapist can now read your answers.",
         href: "/patient/dashboard/health-profile",
       });
     }

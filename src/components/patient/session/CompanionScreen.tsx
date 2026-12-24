@@ -78,8 +78,9 @@ export default function CompanionScreen({
     </button>
   );
 
+  // A div: the site layout already draws the page's one <main>.
   return (
-    <main data-testid="companion" className="min-h-dvh bg-[#0f172a] text-white">
+    <div data-testid="companion" className="min-h-dvh bg-[#0f172a] text-white">
       <div role="status" aria-live="polite" className="sr-only">
         {liveAnnouncement(moment, unreadable)}
       </div>
@@ -141,6 +142,6 @@ export default function CompanionScreen({
           Reconnecting
         </p>
       )}
-    </main>
+    </div>
   );
 }

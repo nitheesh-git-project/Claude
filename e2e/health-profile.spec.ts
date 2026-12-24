@@ -345,12 +345,18 @@ test("LK-006: RLS refuses a locked patient going around the route", async () => 
   expect(error!.message).toMatch(/row-level security/i);
 });
 
-test("LK-007: the therapist's fill unlocks the patient with no admin step", async ({ request }) => {
+test("LK-007: the therapist's fill unlocks the patient with no admin step", async ({ browser, request }) => {
   await post(request, "/api/therapist/condition-profile/onboard", therapistCookie, {
     patientId,
     specialty: "ortho",
     data: ORTHO_ANSWERS,
   });
+  // Home says who wrote it: the physiotherapist, not "your answers were approved".
+  const { ctx, page } = await pageAs(browser, PATIENT);
+  await page.goto(`${BASE}/patient/dashboard`);
+  await expect(page.getByText("Your health profile is ready").first()).toBeVisible(SEEN);
+  await expect(page.getByText("Health profile approved")).toHaveCount(0);
+  await ctx.close();
   const res = await post(request, "/api/patient/condition-profile/submit", patientCookie, {
     data: { ...ORTHO_ANSWERS, notes: "Also had a hip problem two years ago." },
   });
@@ -709,6 +715,26 @@ test("SPAM-001: spamming the onboarding submit writes exactly one audit row", as
   // The Review History is the only record a live write happened. Ten
   // identical entries claiming to be the onboarding is not a record.
   expect(await countRequests("approved")).toBe(1);
+});
+
+test("SPAM-006: the wizard's own autosave cannot undo, or refuse, the onboarding it belongs to", async ({ request }) => {
+  const triageData = { age_band: "18 to 64", presenting_problem: "Injury, strain or overuse" };
+  const draft = () =>
+    post(request, "/api/therapist/condition-profile/save-draft", therapistCookie, { patientId, specialty: "ortho", triageData, data: { pain_location: "Half a wo" } });
+  // The last autosaves and Save leave the browser together.
+  const [onboard, ...drafts] = await Promise.all([
+    post(request, "/api/therapist/condition-profile/onboard", therapistCookie, { patientId, specialty: "ortho", data: ORTHO_ANSWERS, triageData }),
+    draft(),
+    draft(),
+    draft(),
+    draft(),
+  ]);
+  expect(onboard.status(), await onboard.text()).toBe(200);
+  expect(drafts.every((r) => r.status() < 500)).toBe(true);
+  const row = await profileRow();
+  // "draft" here told the patient "You started this and haven't sent it in yet".
+  expect(row?.status).toBe("active");
+  expect(row?.data).toMatchObject(ORTHO_ANSWERS);
 });
 
 test("SPAM-002: spamming the patient submit leaves exactly one pending request", async ({

@@ -301,7 +301,7 @@ export function unitSuffix(unit: string, shownValue?: string | number): string {
   if (u === "%") return "%";
   if (u === "degrees") return "°";
   if (/^[\d\s–-]+$/.test(u)) return "";
-  if (/^(stage|grade|level|raw score|standard score)\b/i.test(u)) return "";
+  if (/^(stage|grade|level|raw score|standard score|response|where it hurts)\b/i.test(u)) return "";
   return ` ${u}`;
 }
 

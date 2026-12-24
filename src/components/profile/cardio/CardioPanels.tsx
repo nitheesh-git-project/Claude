@@ -279,7 +279,7 @@ export function VitalsStrip({ view, voice }: { view: CardioView; voice: Voice })
     <section aria-label="Vitals" className={CARD} data-testid="vitals-strip">
       <h3 className="font-display text-base font-bold text-slate-900">{voice === "patient" ? "Your readings" : "Vitals"}</h3>
       <table className="mt-2 w-full table-fixed text-sm">
-        <caption className="sr-only">Latest readings at rest and after the walk</caption>
+        <caption className="sr-only">Latest readings at rest and after exercise</caption>
         <thead>
           <tr className="text-left text-xs text-slate-700">
             <th scope="col" className="w-[40%] pb-1 font-semibold">
@@ -290,7 +290,7 @@ export function VitalsStrip({ view, voice }: { view: CardioView; voice: Voice })
               {restDate && <span className="block font-normal text-slate-600">{formatClinicDate(restDate)}</span>}
             </th>
             <th scope="col" className="pb-1 font-semibold">
-              After the walk
+              After exercise
               {afterDate && <span className="block font-normal text-slate-600">{formatClinicDate(afterDate)}</span>}
             </th>
           </tr>
@@ -308,7 +308,7 @@ export function VitalsStrip({ view, voice }: { view: CardioView; voice: Voice })
         </tbody>
       </table>
       <p className="mt-1.5 text-xs text-slate-700">
-        {voice === "patient" ? "After the walk, the oxygen shown is the lowest it went." : "After the walk: the lowest oxygen on exercise. The heart rate straight after a walk is not stored."}
+        {voice === "patient" ? "After exercise, the oxygen shown is the lowest it went." : "After exercise, the oxygen is the lowest it went. The heart rate straight after exercise is not stored."}
       </p>
     </section>
   );

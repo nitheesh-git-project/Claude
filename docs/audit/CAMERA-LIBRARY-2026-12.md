@@ -165,6 +165,7 @@ is fewer taps rather than a new measurement. Not built yet.
 | Home exercises (`ortho_general.exercises`) | - |  |
 | Walking and balance (`neuro.walking_check`) | - | yes |
 | Home exercises (`neuro.exercises`) | - |  |
+| Walking and balance (`neuro_parkinsons.walking_check`) | - | yes |
 | Stand, walk and sit (`neuro_parkinsons.up_and_go`) | - | yes |
 | Walking speed (`neuro_parkinsons.walk`) | - | yes |
 | Five stands from a chair (`neuro_parkinsons.five_stands`) | - | yes |

@@ -353,3 +353,105 @@ test("AC-007: a therapist with no relationship to the patient gets a 404, never 
   await expect(page.getByTestId("session-cockpit")).toHaveCount(0);
   await context.close();
 });
+
+// A patient with a session on right now, whose body-map question was skipped:
+// the area comes from the main problem, and a check started from the chart
+// belongs to that session.
+test.describe("a check started from the chart during a session", () => {
+  let hip: { id: string; email: string; name: string } | undefined;
+  let hipRun = "";
+  let appointmentId = "";
+
+  test.beforeAll(async () => {
+    const therapistAId = await profileIdFor(db, QA_EMAILS.therapistA);
+    hip = await createFixtureAccount("Cockpit Live Session");
+    const { error } = await db
+      .from("patient_condition_profiles")
+      .insert({ patient_id: hip.id, specialty: "ortho", status: "active", data: { chief_complaint: "Left hip pain when I walk" } });
+    expect(error, error?.message).toBeNull();
+    const { data, error: apptError } = await db
+      .from("appointments")
+      .insert({
+        patient_id: hip.id,
+        therapist_id: therapistAId,
+        status: "confirmed",
+        payment_status: "paid",
+        visit_mode: "online",
+        duration_minutes: 30,
+        concern: MARKER,
+        slot_time: new Date(Date.now() - 2 * 60_000).toISOString(),
+      })
+      .select("id")
+      .single();
+    expect(apptError, apptError?.message).toBeNull();
+    appointmentId = data!.id as string;
+  });
+
+  test.afterAll(async ({ request }) => {
+    if (hipRun) {
+      await request.post(`${BASE}/api/therapist/assessment-runs/end`, {
+        headers: { cookie: await cookieHeaderFor(QA_EMAILS.therapistA), "content-type": "application/json" },
+        data: { runId: hipRun, outcome: "abandoned", reason: "other" },
+      });
+    }
+    await deleteFixtureAccount(hip?.id);
+  });
+
+  test("AC-009: it is the check for their main problem, filed to that session, and a range step takes a second reading", async ({ page }) => {
+    await asTherapist(page);
+    // No ?appointment= in the address: the chart's own door has none.
+    await page.goto(`${BASE}/therapist/dashboard/assessment/${hip!.id}`);
+    await expect(page.getByTestId("start-protocol")).toContainText("Hip pain", SEEN);
+    await waitForSplashToClear(page);
+    await page.getByRole("button", { name: "Start guided check" }).click(SEEN);
+    await expect(page.getByTestId("session-cockpit")).toBeVisible(SEEN);
+    const { data: run } = await db.from("assessment_runs").select("id, appointment_id").eq("patient_id", hip!.id).single();
+    hipRun = run!.id as string;
+    expect(run!.appointment_id).toBe(appointmentId);
+
+    const card = page.getByTestId("step-card");
+    const title = page.getByTestId("step-title");
+    const tick = async () => {
+      const open = card.getByRole("checkbox", { checked: false });
+      while ((await open.count()) > 0) await open.first().click();
+    };
+    await tick();
+    const questions = page.locator("[data-testid^=flag-]").filter({ has: page.getByRole("button", { name: "No" }) });
+    for (let i = 0; i < (await questions.count()); i++) await questions.nth(i).getByRole("button", { name: "No" }).click();
+    await page.getByTestId("action-save").click();
+    await expect(title).toHaveText("Pain score", SEEN);
+    // Straight to the range step.
+    await page.getByTestId("step-bar").getByRole("button", { name: /How far/ }).click();
+    await expect(title).toHaveText("How far the hip moves", SEEN);
+    await tick();
+
+    // Only this step's movements: another one's reading would be refused.
+    const movement = card.getByLabel("Which movement?");
+    const offered = (await movement.locator("option").allInnerTexts()).filter((o) => o !== "Choose");
+    expect(offered.length).toBe(4);
+    for (const o of offered) expect(o).toMatch(/hip/i);
+
+    const enter = async (side: "Left" | "Right", degrees: string) => {
+      const change = page.getByTestId("settled-choices").getByRole("button");
+      if (await change.isVisible().catch(() => false)) await change.click();
+      await movement.selectOption({ index: 1 });
+      await card.getByText("Active", { exact: true }).first().click();
+      await card.getByText(side, { exact: true }).first().click();
+      await card.locator("input[type=number]").first().fill(degrees);
+    };
+    await enter("Left", "80");
+    await expect(page.getByTestId("action-save-another")).toHaveText("Save, then another movement or side");
+    await page.getByTestId("action-save-another").click();
+    await expect(page.getByTestId("action-saved")).toContainText("Reading saved", SEEN);
+    // Still here, cleared for the other hip.
+    await expect(title).toHaveText("How far the hip moves");
+    await enter("Right", "110");
+    await page.getByTestId("action-save").click();
+    await expect(title).not.toHaveText("How far the hip moves", SEEN);
+    const { data: readings } = await db.from("outcome_measurements").select("side, value").eq("patient_id", hip!.id).order("value");
+    expect(readings).toEqual([
+      { side: "left", value: 80 },
+      { side: "right", value: 110 },
+    ]);
+  });
+});

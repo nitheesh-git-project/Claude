@@ -149,6 +149,16 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
   reports uploader stays **open**, because it is the one useful thing the
   patient can do beforehand.
 
+  **A draft
+  never undoes a submission:** both `save-draft` routes write through
+  `saveIntakeDraft` (compare-and-set on `updated_at`, which only a submission
+  moves; a late one is a 409), `/onboard` writes over a row that holds only a
+  draft instead of refusing, and the wizard waits for its own autosave before
+  Save. An autosave a moment behind Save used to put a finished record back to
+  `draft`, and the patient read "You started this and haven't sent it in yet";
+  screens show `effectiveIntakeStatus`, so rows left that way read right.
+  Spec SPAM-006.
+
   Patient Care Intake is filled through a one-question-at-a-time pop-up
   (`ConditionIntakeWizard.tsx`), never as a form rendered on the
   dashboard: a wall of seven fields is what patients read as paperwork
@@ -1752,6 +1762,35 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
      Entry: *Start guided check* on a video session's card (from the join
      window, judged on the debug clock) and on the chart (assigned, with a
      started session).
+     **A check started from the chart belongs to the session they are in**
+     (`loadOpenSessionId`: this therapist's confirmed video session with the
+     patient that is open now); filed to none, it ended with no note form, no
+     summary and no Done. **Which area's check opens** (`patientRegion`) is
+     read from the body-map answer, then the main problem, then the booking's
+     concern, and the area named first wins: the body map is optional, and a
+     knee patient who skipped it got the general check. **A range step offers
+     only its own movements** (`allowedVariants`; any other is a 409 on save),
+     and a step with two sides or several movements has *Save, then the other
+     side* (`anotherReadingLabel`), which saves, clears the tool and stays:
+     Save and next alone left the other side unmeasured. Spec AC-009.
+     **What Save would refuse is said before Save** (`missingNow`): a number
+     the test cannot give, ON or OFF for Parkinson's, and a straightening
+     typed the wrong way round. 0 is straight and short of straight is a minus
+     number, so a plus over `KNEE_PAST_STRAIGHT_MAX` is refused
+     (`straighteningProblem`, server too): "40" meant as 40 short was kept as
+     past straight, and the patient read that the knee straightens fully.
+     **Every check holds the examination Done asks for** (`requiredSessionExam`;
+     a test walks `SESSION_PROTOCOLS`): the Parkinson's check had no
+     neurological examination step, so the demand appeared only at the note,
+     after the call (`WALKING_CHECK`, shared by both neurological checks).
+     **A level is said in its words** (`measureReading`: "Middle of the back",
+     never "3" or "1 where it hurts") on the results, the chart, *My progress*
+     and the PDF; a stage clinicians know by number keeps it. The patient's
+     table says "8° short of straight" (`patientMeasureReading`), and blood
+     pressure keeps its bottom number (`SeriesPoint.bottom`).
+     **The patient's draft drops whole results to fit its box**, never a side
+     without saying so ("The rest are on My progress."); a cap of six hid the
+     second side once both sides were read.
   10. **The companion is display-only, dark and large, and counts against
      server time.** `/patient/dashboard/session`: the step name small, **one**
      big instruction, a large picture of that step's own movement, the clock in

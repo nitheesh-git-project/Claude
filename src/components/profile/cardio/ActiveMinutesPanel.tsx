@@ -198,7 +198,12 @@ export default function ActiveMinutesPanel({
         </div>
       </dl>
       <div className="max-w-xl">
-        <ActiveMinutesChart weeks={weeks} goal={goal} voice={voice} />
+        {/* Twelve empty weeks are a sentence, not a drawing. */}
+        {weeks.some((w) => w.written) ? (
+          <ActiveMinutesChart weeks={weeks} goal={goal} voice={voice} />
+        ) : (
+          <p className="text-sm text-slate-700">Nothing written down in the last twelve weeks. The goal is {goal} minutes a week.</p>
+        )}
       </div>
 
       {canConfirm && awaiting.length > 0 && (

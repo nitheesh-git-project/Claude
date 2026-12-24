@@ -259,11 +259,16 @@ export function TrialsEditor({
   texts,
   onTexts,
   maxTrials,
+  straightening = false,
 }: {
   measure: OutcomeMeasure;
   texts: string[];
   onTexts: (next: string[]) => void;
   maxTrials: number;
+  /** The knee's straightening, where the sign is the finding: says what the
+   *  number means and turns a plus into a minus in one tap (a phone's number
+   *  pad has no minus key). */
+  straightening?: boolean;
 }) {
   const id = useId();
   const rule = measure.trials!;
@@ -293,6 +298,23 @@ export function TrialsEditor({
           </div>
         ))}
       </div>
+      {straightening && (
+        <div data-testid="straightening-sign" className="mt-2 text-sm text-slate-800">
+          <p>0 is straight. Short of straight is a minus number: -8 is 8° short.</p>
+          {values.some((v) => v > 0) && (
+            <div role="status" className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-amber-950">
+              <p className="font-semibold">{values.filter((v) => v > 0).map((v) => `${v}°`).join(" and ")} reads as past straight.</p>
+              <button
+                type="button"
+                onClick={() => onTexts(slots.map((t) => ((parseNumberText(t) ?? 0) > 0 ? `-${t.trim().replace(/^\+/, "")}` : t)))}
+                className="min-h-[44px] rounded-lg border border-amber-700 bg-white px-3 font-bold text-amber-950 hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+              >
+                It is short of straight
+              </button>
+            </div>
+          )}
+        </div>
+      )}
       {third && (
         <p role="status" className="mt-2 text-xs font-semibold text-amber-900">
           The first two differ by more than 5 degrees. Take a third reading and the middle one is kept.

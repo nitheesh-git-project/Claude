@@ -38,6 +38,7 @@ export default function ActionBar({
   primaryLabel,
   note,
   justSaved = null,
+  another = null,
   onStop,
   onSkip,
   onSave,
@@ -55,6 +56,9 @@ export default function ActionBar({
   note: string;
   /** The step just saved or skipped ("Pain score saved"), until the next one. */
   justSaved?: { step: string; how: "saved" | "skipped" } | null;
+  /** Saves and stays, for a step with sides or several movements; null when
+   *  one reading is the whole step or none is ready. */
+  another?: { label: string; onClick: () => void } | null;
   onStop: () => void;
   onSkip: () => void;
   onSave: () => void;
@@ -123,6 +127,17 @@ export default function ActionBar({
           {saving ? "Saving…" : primaryLabel}
         </button>
       </div>
+      {another && (
+        <button
+          type="button"
+          data-testid="action-save-another"
+          onClick={another.onClick}
+          disabled={busy}
+          className="inline-flex min-h-[48px] w-full items-center justify-center rounded-xl border border-teal-700 bg-white px-4 text-base font-bold text-teal-800 hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 disabled:opacity-60"
+        >
+          {another.label}
+        </button>
+      )}
       {!skippable && (
         <p id="action-skip-reason" data-testid="action-skip-reason" className="px-1 text-center text-xs text-slate-700">
           {SKIP_REASON}.

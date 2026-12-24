@@ -441,3 +441,20 @@ describe("buildPatientFeed — pay-later sessions", () => {
     expect(item.detail).toBe("This session has happened and isn't paid for yet.");
   });
 });
+
+describe("buildPatientFeed: who wrote the health profile", () => {
+  const row = (status: string, by: string) =>
+    buildPatientFeed({
+      appointments: [],
+      conditionRequests: [{ id: "c1", status, created_at: "2026-12-24T10:00:00Z", admin_notes: "Please check the date", submitted_by_role: by }],
+    }).find((i) => i.id === "cond-c1");
+  it("never tells a patient their answers were approved when someone else wrote them", () => {
+    expect(row("approved", "therapist")?.title).toBe("Your health profile is ready");
+    expect(row("approved", "admin")?.title).toBe("The clinic updated your health profile");
+    expect(row("approved", "patient")?.title).toBe("Health profile approved");
+  });
+  it("keeps a physiotherapist's returned submission off the patient's list", () => {
+    expect(row("declined", "therapist")).toBeUndefined();
+    expect(row("declined", "patient")?.needsYou).toBe(true);
+  });
+});

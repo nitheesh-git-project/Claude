@@ -1,5 +1,6 @@
 "use client";
 
+import { measureReading } from "@/lib/patientReading";
 import { subjectWords, type ProfileSubject } from "@/lib/childVoice";
 import { IMAGE_ESTIMATE_LABEL } from "@/lib/angleMeasure";
 import { useMemo, useState } from "react";
@@ -11,7 +12,6 @@ import {
   buildChartGeometry,
   chartSummaryText,
   formatMeasureValue,
-  formatReading,
   labelAnchor,
   labelIndices,
   labelPlacement,
@@ -140,7 +140,7 @@ export default function ProgressGraph({
 
   const name = seriesName(selected, voice);
   const unit = selected.unit;
-  const reading = (v: number) => formatReading(v, selected.decimals, unit);
+  const reading = (v: number) => measureReading(selected.measureKey, v, selected.decimals, unit);
   const first = selected.points[0];
   const now = selected.points[selected.points.length - 1];
   const scale = scaleLine(selected.measureKey);

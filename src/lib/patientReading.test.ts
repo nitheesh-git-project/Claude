@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { OUTCOME_MEASURES, outcomeMeasure } from "@/lib/outcomeMeasures";
-import { SIGN_WORDS, patientReadings } from "@/lib/patientReading";
+import { SIGN_WORDS, measureReading, patientMeasureReading, patientReadings } from "@/lib/patientReading";
 
 const read = (measureKey: string, value: number, extra: { variant?: string; side?: "left" | "right"; title?: string; items?: unknown } = {}) =>
   patientReadings([
@@ -57,5 +57,26 @@ describe("a check's readings in the patient's words", () => {
         }
       }
     }
+  });
+});
+
+describe("a level said in its words", () => {
+  it("never shows a bare level number that means nothing without the sheet", () => {
+    expect(measureReading("hand_behind_back_level", 3, 0, "level 0-4")).toBe("Middle of the back");
+    expect(measureReading("painful_arc", 1, 0, "where it hurts")).toBe("Painful in the middle of the lift");
+    expect(measureReading("symptom_response", 1, 0, "response")).toBe("No change");
+    expect(measureReading("transfer_help", 2, 0, "level 0-3")).toBe("With one person helping");
+  });
+  it("tells a patient how far from straight, never a minus number", () => {
+    const knee = { measureKey: "joint_range", variant: "knee_extension_active" };
+    expect(patientMeasureReading(knee, -8, 0, "degrees")).toBe("8° short of straight");
+    expect(patientMeasureReading(knee, 0, 0, "degrees")).toBe("Fully straight");
+    expect(patientMeasureReading({ ...knee, variant: "knee_flexion_active" }, 110, 0, "degrees")).toBe("110°");
+  });
+  it("keeps a number people know the scale by", () => {
+    expect(measureReading("hoehn_yahr", 2.5, 1, "stage 1-5")).toBe("2.5");
+    expect(measureReading("four_stage_balance", 3, 0, "stage 0-4")).toBe("3");
+    expect(measureReading("joint_range", 110, 0, "degrees")).toBe("110°");
+    expect(measureReading("side_sign", 1, 0, "yes or no")).toBe("Yes");
   });
 });

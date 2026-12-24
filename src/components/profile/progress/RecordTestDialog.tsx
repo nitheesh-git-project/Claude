@@ -1,5 +1,6 @@
 "use client";
 
+import { measureReading } from "@/lib/patientReading";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import OverlayPortal from "@/components/system/OverlayPortal";
 import Spinner from "@/components/system/Spinner";
@@ -41,7 +42,7 @@ import {
   splitJointVariant,
   type JointMode,
 } from "@/lib/jointLandmarks";
-import { isVitalsMeasure, JOINT_MOVEMENTS, type CleanMeasurement, maxTrialsFor, outcomeMeasure, READ_FROM_LABELS, STANDS_WITH_ARMS_KEY, usedArmsEntry, validateMeasurement, type OutcomeMeasure, type ProfileKind } from "@/lib/outcomeMeasures";
+import { isVitalsMeasure, JOINT_MOVEMENTS, type CleanMeasurement, maxTrialsFor, needsMedicationState, outcomeMeasure, READ_FROM_LABELS, STANDS_WITH_ARMS_KEY, straighteningProblem, usedArmsEntry, validateMeasurement, validateMeasurementValue, type OutcomeMeasure, type ProfileKind } from "@/lib/outcomeMeasures";
 import type { MeasurementPoint, MeasureSeries } from "@/lib/outcomeSeries";
 import { formatReading } from "@/lib/progressChart";
 import { useConfirm } from "@/lib/useConfirm";
@@ -79,6 +80,13 @@ type PatientFacts = {
   heightCm?: number | null;
   weightKg?: number | null;
 };
+
+/** A number the test cannot give, said while it is typed and not as a refusal
+ *  after Save. */
+function outOfRange(measureKey: string, value: number): string | null {
+  const r = validateMeasurementValue(measureKey, value);
+  return r.ok ? null : r.error;
+}
 
 /** What the session cockpit asks of the dialog when it embeds it as a step's
  *  tool: no overlay, no footer, the test chosen by the step (and only its
@@ -563,7 +571,7 @@ export default function RecordTestDialog({
       }
       const variantLabel = measure.variants?.find((v) => v.key === variant)?.label;
       show(
-        `${measure.label}${variantLabel ? ` (${variantLabel})` : ""} recorded: ${formatReading(measurement.value, measure.decimals, measure.unit)}${
+        `${measure.label}${variantLabel ? ` (${variantLabel})` : ""} recorded: ${measureReading(measure.key, measurement.value, measure.decimals, measure.unit)}${
           patientName ? ` for ${patientName}` : ""
         }`
       );
@@ -668,8 +676,13 @@ export default function RecordTestDialog({
           ? entry.problem
           : entry?.value == null
             ? "Take the reading first."
-            : null;
-  const hasResultNow = !!measure && entry?.value != null && !entry.problem;
+            : outOfRange(measure.key, entry.value) ??
+              (measure.key === "joint_range" ? straighteningProblem(variant, entry.value) : null) ??
+              // Said before Save, not as a refusal after it.
+              (needsMedicationState(measure.key, profileKind) && !(cond.medicationState && cond.lastDoseTime.trim())
+                ? "Say ON or OFF, and the time of the last dose."
+                : null);
+  const hasResultNow = !!measure && entry?.value != null && missingNow === null;
   const readingValue = entry?.value ?? null;
   const readingItems = entry?.items != null ? JSON.stringify(entry.items) : null;
   useEffect(() => {
@@ -881,6 +894,7 @@ export default function RecordTestDialog({
         <TrialsEditor
           measure={m}
           texts={editor.trialTexts}
+          straightening={m.key === "joint_range" && jointMovement === "knee_extension"}
           onTexts={(trialTexts) => patchEditor({ trialTexts })}
           // In a guided check the next box comes once the last one is filled.
           maxTrials={embedded ? Math.min(maxTrialsFor(m), editor.trialTexts.findLastIndex((t) => t.trim() !== "") + 2) : maxTrialsFor(m)}
@@ -1342,7 +1356,11 @@ export default function RecordTestDialog({
                       className={`mt-1 ${FIELD}`}
                     >
                       <option value="">Choose</option>
-                      {JOINT_MOVEMENTS.map((mv) => (
+                      {/* A guided check's step takes only its own movements: any
+                          other one was offered here and refused on save. */}
+                      {JOINT_MOVEMENTS.filter(
+                        (mv) => !allowedVariants || allowedVariants.some((v) => splitJointVariant(v)?.movement === mv.key)
+                      ).map((mv) => (
                         <option key={mv.key} value={mv.key}>
                           {mv.label}
                         </option>
@@ -1491,7 +1509,7 @@ export default function RecordTestDialog({
                   <p data-testid="last-time" className="text-sm text-slate-700">
                     {previous ? (
                       <>
-                        Last time <strong className="text-slate-900">{formatReading(previous.value, previous.decimals, previous.unit)}</strong>, {formatClinicDate(previous.measuredAt)}
+                        Last time <strong className="text-slate-900">{measureReading(measure.key, previous.value, previous.decimals, previous.unit)}</strong>, {formatClinicDate(previous.measuredAt)}
                       </>
                     ) : (
                       "Nothing recorded before today."
@@ -1505,7 +1523,7 @@ export default function RecordTestDialog({
                     {previous ? (
                       <>
                         <p className="font-display text-xl font-bold text-slate-900">
-                          {formatReading(previous.value, previous.decimals, previous.unit)}
+                          {measureReading(measure.key, previous.value, previous.decimals, previous.unit)}
                         </p>
                         <p className="text-xs text-slate-600">{formatClinicDate(previous.measuredAt)}</p>
                       </>
@@ -1523,7 +1541,7 @@ export default function RecordTestDialog({
                     <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">This time</p>
                     {entry?.value != null ? (
                       <p className="font-display text-xl font-bold text-teal-900">
-                        {formatReading(entry.value, measure.decimals, measure.unit)}
+                        {measureReading(measure.key, entry.value, measure.decimals, measure.unit)}
                       </p>
                     ) : (
                       <p className="text-sm text-slate-600">Not entered yet.</p>
@@ -1536,7 +1554,7 @@ export default function RecordTestDialog({
                     {otherSide && (
                       <p>
                         <span className="font-semibold">Other side ({SIDE_LABEL[otherSide.side].toLowerCase()}):</span>{" "}
-                        {formatReading(otherSide.value, otherSide.decimals, otherSide.unit)}
+                        {measureReading(measure.key, otherSide.value, otherSide.decimals, otherSide.unit)}
                         <span className="text-slate-600"> on {formatClinicDate(otherSide.measuredAt)} - the best normal for this joint.</span>
                       </p>
                     )}
@@ -1589,7 +1607,7 @@ export default function RecordTestDialog({
           </p>
         ) : (
           <p className="text-[13px] text-slate-600">
-            {previous ? `Last time ${formatReading(previous.value, previous.decimals, previous.unit)}, ${formatClinicDate(previous.measuredAt)}` : "Nothing recorded yet."}
+            {previous ? `Last time ${measureReading(measure.key, previous.value, previous.decimals, previous.unit)}, ${formatClinicDate(previous.measuredAt)}` : "Nothing recorded yet."}
           </p>
         )}
       </div>

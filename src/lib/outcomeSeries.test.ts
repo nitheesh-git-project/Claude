@@ -52,6 +52,15 @@ function milestone(over: Partial<MilestoneTarget>): MilestoneTarget {
   };
 }
 
+describe("blood pressure on a line", () => {
+  it("keeps the bottom number beside the top one", () => {
+    const [bp] = buildMeasureSeries(points(row({ measure_key: "blood_pressure", value: 124, items: { systolic: 124, diastolic: 80 } })), { profileKind: "cardiopulmonary" });
+    expect(bp.points[0]).toMatchObject({ value: 124, bottom: 80 });
+    const [tug] = buildMeasureSeries(points(row({})), { profileKind: "geriatric" });
+    expect(tug.points[0]).not.toHaveProperty("bottom");
+  });
+});
+
 describe("parseMeasurementRow", () => {
   it("reads a stored row into the app's shape", () => {
     const p = parseMeasurementRow(row({ value: "12.5", side: "left", items: [12, 13, "x"] }))!;

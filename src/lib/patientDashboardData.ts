@@ -1170,6 +1170,7 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
       status: r.status,
       created_at: r.created_at,
       admin_notes: r.admin_notes,
+      submitted_by_role: r.submitted_by_role,
     })),
     carePlan:
       activeCarePlan?.version

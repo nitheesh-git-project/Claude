@@ -144,7 +144,7 @@ export default function CarePlanFields({
             type="button"
             onClick={start}
             disabled={conditions.length === 0}
-            className="rounded-lg bg-slate-200 px-3 py-2 text-xs font-semibold text-slate-800 transition hover:bg-slate-300 disabled:opacity-60"
+            className="min-h-[44px] rounded-lg bg-slate-200 px-3 py-2 text-xs font-semibold text-slate-800 transition hover:bg-slate-300 disabled:opacity-60"
           >
             {awaitingClinic ? "Replace it" : "Add a recommendation"}
           </button>

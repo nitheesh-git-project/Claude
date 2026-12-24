@@ -1,5 +1,6 @@
 "use client";
 
+import { measureReading } from "@/lib/patientReading";
 import { subjectWords, type ProfileSubject } from "@/lib/childVoice";
 import { useState, type ReactNode } from "react";
 import ReopenMilestoneDialog from "@/components/profile/progress/ReopenMilestoneDialog";
@@ -8,7 +9,6 @@ import type { CareGoal, MilestoneView } from "@/lib/careGoals";
 import { MILESTONE_STATUS_LABEL, milestoneCounts, type MilestoneStatus } from "@/lib/milestones";
 import { outcomeMeasure } from "@/lib/outcomeMeasures";
 import type { MeasurementPoint } from "@/lib/outcomeSeries";
-import { formatReading } from "@/lib/progressChart";
 import type { Voice } from "@/lib/progressView";
 
 const BADGE: Record<MilestoneStatus, string> = {
@@ -199,7 +199,7 @@ function MilestoneCard({
   const w = subjectWords(subject, voice);
   const status = derived.status;
   const measure = milestone.linkedMeasureKey ? outcomeMeasure(milestone.linkedMeasureKey) : null;
-  const reading = (v: number) => (measure ? formatReading(v, measure.decimals, measure.unit) : String(v));
+  const reading = (v: number) => (measure ? measureReading(measure.key, v, measure.decimals, measure.unit) : String(v));
 
   const proof = milestone.reachedMeasurementId ? measurements.find((m) => m.id === milestone.reachedMeasurementId) : undefined;
   const reachedWhen = milestone.reachedAt ? formatClinicDate(milestone.reachedAt) : null;

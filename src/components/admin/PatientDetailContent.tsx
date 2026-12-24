@@ -41,7 +41,7 @@ import {
 } from "@/lib/clinicalAccess";
 import PayLaterGrantCard from "@/components/admin/PayLaterGrantCard";
 import { PROFILE_FIELD_LABELS, profileChangeValueText } from "@/lib/profileFieldLabels";
-import { CONDITION_STATUS_LABEL, type ConditionProfileStatus } from "@/lib/conditionIntake";
+import { CONDITION_STATUS_LABEL, effectiveIntakeStatus, type ConditionProfileStatus } from "@/lib/conditionIntake";
 import { SESSION_FEE_PAISE } from "@/lib/pricing";
 import { computeRatingAggregate } from "@/lib/ratingAggregate";
 import { computeNoShowRate, computeCancellationRate } from "@/lib/adminMetrics";
@@ -140,7 +140,7 @@ export default async function PatientDetailContent({ id }: { id: string }) {
       // New/migration-dependent table, same isolation reasoning -- only
       // feeds the "Health Profile" status badge below, so it degrades to
       // "not started" rather than breaking this page if it's not migrated.
-      admin.from("patient_condition_profiles").select("status").eq("patient_id", id).maybeSingle(),
+      admin.from("patient_condition_profiles").select("status, data").eq("patient_id", id).maybeSingle(),
     ]);
   const adminSettings = parseAdminSettings(settingsRow);
 
@@ -470,7 +470,7 @@ export default async function PatientDetailContent({ id }: { id: string }) {
   );
   const cancellationStats = computeCancellationRate(appointments ?? []);
 
-  const conditionStatus = (conditionProfile?.status ?? "not_started") as ConditionProfileStatus;
+  const conditionStatus = effectiveIntakeStatus(conditionProfile);
   const CONDITION_BADGE_STYLE: Record<ConditionProfileStatus, string> = {
     not_started: "text-slate-600 bg-slate-100",
     draft: "text-slate-600 bg-slate-100",

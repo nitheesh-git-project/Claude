@@ -72,6 +72,25 @@ describe("assessmentSummaryDraft", () => {
     expect(text).not.toMatch(/patient/i);
   });
 
+  it("gives the patient both sides of every test, and says where the rest are when they do not fit", () => {
+    const draft = (count: number) => {
+      const rows: SummaryMeasurement[] = Array.from({ length: count }, (_, i) => ({
+        id: `m${i}`, measureKey: "joint_range", variant: "knee_flexion_active", side: i % 2 ? "left" : "right", value: 100 + i,
+      }));
+      return assessmentSummaryDraft({
+        run: RUN, protocol: knee, events: [clear, ...rows.map((r) => ev("knee_bend", "saved", {}, r.id))], measurements: rows, profileKind: "ortho", voice: "patient", painScore: 6,
+      })!;
+    };
+    // Six used to be the limit, so the second side of the last test vanished.
+    const eight = draft(8);
+    expect(eight).toContain("left knee bend 107°");
+    expect(eight).not.toContain("My progress");
+    const many = draft(60);
+    expect(many.length).toBeLessThanOrEqual(600);
+    expect(many).toContain("The rest are on My progress.");
+    expect(many).not.toContain("…");
+  });
+
   it("says a red flag stopped the tests, and a layer step is named without a number", () => {
     const flagged = [ev("safety", "safety_confirmed", { gate: "red_flags", answers: { unwell_or_fever: true }, flagged: ["unwell_or_fever"] })];
     expect(assessmentSummaryDraft({ run: RUN, protocol: knee, events: flagged, measurements: [], profileKind: "ortho", voice: "clinician" })).toBe(

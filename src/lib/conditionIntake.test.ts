@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isSameIntakeSubmission } from "./conditionIntake";
+import { effectiveIntakeStatus, isSameIntakeSubmission } from "./conditionIntake";
 
 const live = {
   specialty: "ortho" as const,
@@ -67,5 +67,14 @@ describe("isSameIntakeSubmission", () => {
         same
       )
     ).toBe(false);
+  });
+});
+
+describe("effectiveIntakeStatus", () => {
+  it("never calls answers on file unsent", () => {
+    expect(effectiveIntakeStatus({ status: "draft", data: { pain_location: "Knee" } })).toBe("active");
+    expect(effectiveIntakeStatus({ status: "draft", data: {} })).toBe("draft");
+    expect(effectiveIntakeStatus({ status: "pending_review", data: { pain_location: "Knee" } })).toBe("pending_review");
+    expect(effectiveIntakeStatus(null)).toBe("not_started");
   });
 });

@@ -223,7 +223,7 @@ test("HPL-003: a section hidden for one patient leaves their page, stays on the 
   const reset = await post(request, "/api/admin/profile-widgets/patient", QA_EMAILS.admin, { patientId: ortho!.id, widgetKey: "reports_scans", visible: null });
   expect(reset.status()).toBe(200);
   const again = await pageAs(browser, ortho!.email, "/patient/dashboard/health-profile");
-  await expect(again.page.getByTestId("details-reports")).toBeVisible(SEEN);
+  await expect(again.page.getByTestId("details-reports").filter({ visible: true })).toBeVisible(SEEN);
   await again.context.close();
 
   // The audit trail names both changes.

@@ -1,5 +1,6 @@
+import { measureReading } from "@/lib/patientReading";
 import { GRAPH_LINE_KEYS_BY_KIND } from "@/lib/profileWidgets";
-import { formatReading, SIGN_UNIT } from "@/lib/progressChart";
+import { SIGN_UNIT } from "@/lib/progressChart";
 import { seriesDelta } from "@/lib/progressView";
 import { effectiveStatus, type StatusResult } from "@/lib/profileStatus";
 import type { ActiveOverride } from "@/lib/careStatus";
@@ -68,7 +69,7 @@ export function improvingMeasure(
   if (!s || s.unit === SIGN_UNIT || hiddenKeys.includes(s.measureKey) || s.points.length < 2) return null;
   if (seriesDelta(s, kind)?.tone !== "good") return null;
   const values = s.points.map((p) => p.value);
-  const say = (v: number) => formatReading(v, s.decimals, s.unit);
+  const say = (v: number) => measureReading(s.measureKey, v, s.decimals, s.unit);
   return {
     measureKey: s.measureKey,
     label: s.plainName,

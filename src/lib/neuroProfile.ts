@@ -585,7 +585,7 @@ export function neuroStandSummary(input: {
     const berg = line("berg_balance");
     if (berg) {
       const now = berg.points[berg.points.length - 1].value;
-      const risk = now <= 45 ? " That is still at or below the fall-risk line of 45." : " That is above the fall-risk line of 45.";
+      const risk = now <= 45 ? ` That is ${berg.points.length > 1 ? "still " : ""}at or below the fall-risk line of 45.` : " That is above the fall-risk line of 45.";
       sentences.push(`${moveWords(berg, you ? "Your balance score" : "Berg Balance Scale", "0-56", 0).replace(/\.$/, " out of 56.")}${risk}`);
     }
   } else {
@@ -599,8 +599,8 @@ export function neuroStandSummary(input: {
 
   if (input.diary !== null) {
     const w = fallsInWindow(input.diary, input.nowMs);
-    if (w.falls === 0) sentences.push("No falls are written down for the last three months.");
-    else sentences.push(`${w.falls} ${w.falls === 1 ? "fall is" : "falls are"} written down for the last three months${w.patientReported > 0 ? ` (${w.patientReported} not yet confirmed)` : ""}.`);
+    if (w.falls === 0) sentences.push("No falls are written in the diary for the last three months.");
+    else sentences.push(`${w.falls} ${w.falls === 1 ? "fall is" : "falls are"} written in the diary for the last three months${w.patientReported > 0 ? ` (${w.patientReported} not yet confirmed)` : ""}.`);
   }
   return sentences.length > 0 ? sentences.join(" ") : null;
 }
