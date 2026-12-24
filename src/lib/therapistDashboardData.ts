@@ -1,9 +1,8 @@
-import { sameClinicDay, todaysSessions } from "@/lib/therapistToday";
+import { todaysSessions } from "@/lib/therapistToday";
 import { patientsNeedingOnboarding } from "@/lib/onboardingNeeded";
 import { payoutNoticeIsFresh } from "@/lib/payoutNotice";
 import { startEarly } from "@/lib/startEarly";
 import "server-only";
-import { formatClinicDateTime, formatClinicTime } from "@/lib/formatDateTime";
 import { loadProgrammeTags } from "@/lib/programmeTagsServer";
 import type { ProgrammeTag } from "@/lib/programmeId";
 import { readAllRowsAsData, readAllRowsByIds } from "@/lib/supabase/readAllRows";
@@ -608,9 +607,8 @@ export async function loadTherapistDashboard(screen: TherapistScreen = "overview
   const nextSession = upcomingSessions[0] ?? null;
   // The clinic's today, not the server's: compared through the clinic-zone
   // formatter, so on a UTC host a 9 AM IST session is not "yesterday" until
-  // 5:30 AM (it used to be, and the count disagreed with the Today list).
+  // 5:30 AM.
   const todayRows = todaysSessions(appointments ?? [], nowMsForOverview);
-  const todayCount = todayRows.length;
   // A session whose slot has passed but which nobody has marked complete
   // is the therapist's own to-do -- the payout can't count it until then.
   const awaitingCompletion = (appointments ?? []).filter(
@@ -848,20 +846,8 @@ export async function loadTherapistDashboard(screen: TherapistScreen = "overview
   );
 
   const overviewCells: StatCell[] = [
-    {
-      label: "Today",
-      value: String(todayCount),
-      unit: todayCount === 1 ? "session" : "sessions",
-      // "Next at 12:30 pm" over a session that is tomorrow read as a time
-      // today. The time alone only when it is today; otherwise the day too.
-      note: nextSession?.slot_time
-        ? sameClinicDay(nextSession.slot_time, nowMsForOverview)
-          ? `Next at ${formatClinicTime(nextSession.slot_time)}`
-          : `Nothing more today - next ${formatClinicDateTime(nextSession.slot_time)}`
-        : "Nothing scheduled today",
-      accent: "bg-teal-500",
-      href: "/therapist/dashboard/sessions",
-    },
+    // No "Today" figure: the Next up card and the Today list, right above
+    // the strip on Home, already say it with names and times.
     {
       label: "Upcoming",
       value: String(upcomingSessions.length),

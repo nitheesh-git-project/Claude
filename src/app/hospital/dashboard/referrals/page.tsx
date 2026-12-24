@@ -62,7 +62,7 @@ export default async function Page({
             {view && (
               <p className="mb-4 text-sm text-slate-600">
                 Showing: <strong>{view.label}</strong> ({referrals.length}).{" "}
-                <Link href="/hospital/dashboard/referrals" className="font-semibold text-blue-700 underline">
+                <Link href="/hospital/dashboard/referrals" className="font-semibold text-teal-700 underline">
                   Show all referrals
                 </Link>
               </p>
@@ -93,7 +93,7 @@ export default async function Page({
                           Home Visit
                         </span>
                       )}
-                      <span className="font-semibold text-blue-700 bg-blue-50 px-2.5 py-1 rounded-full">
+                      <span className="font-semibold text-teal-700 bg-teal-50 px-2.5 py-1 rounded-full">
                         {partnerReferralStatusLabel(r.status)}
                       </span>
                     </div>

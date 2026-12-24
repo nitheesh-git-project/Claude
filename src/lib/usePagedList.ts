@@ -35,6 +35,17 @@ export type Pager = {
   next: () => void;
 };
 
+/**
+ * Whether the paging bar is worth drawing. A list short enough to be one page
+ * at the default size has nowhere to go and nothing to resize, and "Show 8
+ * per page, Previous, 1 / 1, Next" under a single row was more controls than
+ * content. A longer list keeps the bar even when a big page size fits it all,
+ * or the reader could never make the page smaller again.
+ */
+export function pagerIsUseful(pager: Pick<Pager, "total" | "pageCount">): boolean {
+  return pager.pageCount > 1 || pager.total > DEFAULT_PAGE_SIZE;
+}
+
 export function usePagedList<T>(
   rows: T[],
   {

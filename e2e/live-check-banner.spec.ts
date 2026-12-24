@@ -136,7 +136,7 @@ test.describe("the banner on the patient's pages", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
 
     // One tap opens the check, which carries no banner of its own.
-    await page.getByTestId("guided-check-link").click();
+    await shown("guided-check-link").click();
     await expect(page).toHaveURL(/\/patient\/dashboard\/session/);
     await expect(page.getByTestId("companion-live")).toBeVisible(SEEN);
     await expect(page.getByTestId("guided-check-bar")).toHaveCount(0);

@@ -118,7 +118,9 @@ Dates in the clinic's zone, voice, no browser default ever speaking to a person,
 - **Every list pages, and every list that has a dimension filters.**
   A list of rows ends with `ListPager` (`src/components/dashboard/`), the
   one control: a "Show N per page" number field, Previous/Next that grey
-  out when there is nothing in that direction, and an "x-y of n" count. It
+  out when there is nothing in that direction, and an "x-y of n" count. It draws nothing under a
+  list that fits one default page (`pagerIsUseful`): "Show 10 per page,
+  Previous, 1 / 1, Next" under one row was more controls than content. It
   is driven by `usePagedList` (`src/lib/usePagedList.ts`), which pages the
   rows the screen already has -- these lists filter in the browser and the
   export buttons read the same filtered array, so fetching per page would
@@ -347,7 +349,10 @@ Dates in the clinic's zone, voice, no browser default ever speaking to a person,
   same way: no boundary, the loader over the page below the nav.
   **Every dashboard carries one Refresh button**
   (`src/components/dashboard/RefreshButton.tsx`), in the header of both
-  shells -- so all four get the same control in the same place. It re-runs
+  shells -- so all four get the same control in the same place. Below `lg` it
+  is the icon alone (44px, same accessible name, same badge): the page keeps
+  itself up to date, so the fallback does not get a labelled button on every
+  phone screen. It re-runs
   the Server Component and nothing else: a browser reload throws away the
   client state these shells keep on purpose (an open row, a half-typed
   filter, the collapsed sidebar) and re-downloads the bundle, and

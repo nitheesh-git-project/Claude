@@ -1,104 +1,80 @@
 import { describe, expect, it } from "vitest";
-import { patientNextStep, type NextStepInput } from "./patientNextStep";
+import { joinWindowIsOpen, patientHomeBlocks, pickHomeSession, type HomeBlocksInput } from "./patientNextStep";
 
-const idle: NextStepInput = {
-  joinSessionWhen: null,
-  awaitingPayment: [],
-  payLaterRejected: false,
-  suggestion: null,
-  getReadyWhen: null,
+const idle: HomeBlocksInput = {
+  session: null,
+  awaitingPayment: 0,
+  payLater: null,
+  getReady: null,
   profileQuestionsLeft: null,
-  unbookedSessions: 0,
-  nothingBooked: false,
 };
-const busy: NextStepInput = {
-  joinSessionWhen: "today at 6:00 pm",
-  awaitingPayment: [
-    { label: "Back pain, 4 Dec", href: "/book?resume=a" },
-    { label: "Back pain, 9 Dec", href: "/book?resume=b" },
-  ],
-  payLaterRejected: true,
-  suggestion: { kind: "plan" },
-  getReadyWhen: "tomorrow at 10:00 am",
-  profileQuestionsLeft: 4,
-  unbookedSessions: 3,
-  nothingBooked: true,
-};
+const kinds = (input: HomeBlocksInput) => patientHomeBlocks(input).map((b) => b.kind);
+const nextStep = (input: HomeBlocksInput) => patientHomeBlocks(input).find((b) => b.isNextStep)?.kind ?? null;
 
-describe("the patient's next step", () => {
-  it("is nothing when nothing waits on them", () => {
-    expect(patientNextStep(idle)).toBeNull();
+describe("the patient's Home, most urgent first", () => {
+  it("is empty when nothing waits on them", () => {
+    expect(patientHomeBlocks(idle)).toEqual([]);
   });
 
-  it("picks by urgency, one at a time", () => {
-    const order: string[] = [];
-    let input = { ...busy };
-    for (;;) {
-      const step = patientNextStep(input);
-      if (!step) break;
-      order.push(step.kind);
-      // No dead ends: every step has one button that goes somewhere.
-      expect(step.href, step.kind).toMatch(/^(#|\/)/);
-      expect(step.cta, step.kind).toBeTruthy();
-      // Clear the step just taken and ask again.
-      if (step.kind === "join") input = { ...input, joinSessionWhen: null };
-      else if (step.kind === "pay") input = { ...input, awaitingPayment: [] };
-      else if (step.kind === "payment_not_found") input = { ...input, payLaterRejected: false };
-      else if (step.kind === "answer_suggestion") input = { ...input, suggestion: null };
-      else if (step.kind === "get_ready") input = { ...input, getReadyWhen: null };
-      else if (step.kind === "finish_profile") input = { ...input, profileQuestionsLeft: 0 };
-      else if (step.kind === "book_programme") input = { ...input, unbookedSessions: 0 };
-      else input = { ...input, nothingBooked: false };
-    }
-    expect(order).toEqual([
-      "join",
-      "pay",
-      "payment_not_found",
-      "answer_suggestion",
-      "get_ready",
-      "finish_profile",
-      "book_programme",
-      "book_first",
-    ]);
+  it("puts a call that can be joined first, then paying, then the rest", () => {
+    const busy: HomeBlocksInput = {
+      session: { joinOpen: true },
+      awaitingPayment: 2,
+      payLater: { asks: true },
+      getReady: { asks: true },
+      profileQuestionsLeft: 4,
+    };
+    expect(kinds(busy)).toEqual(["join", "pay", "pay_later", "get_ready", "finish_profile"]);
+    expect(nextStep(busy)).toBe("join");
+    // Days ahead, the same session does not outrank a payment, and is not a step.
+    const ahead = { ...busy, session: { joinOpen: false } };
+    expect(kinds(ahead)).toEqual(["pay", "session", "pay_later", "get_ready", "finish_profile"]);
+    expect(nextStep(ahead)).toBe("pay");
   });
 
-  it("pays for the earliest session and counts the rest", () => {
-    const step = patientNextStep({ ...idle, awaitingPayment: busy.awaitingPayment });
-    expect(step).toMatchObject({ kind: "pay", href: "/book?resume=a" });
-    expect(step!.detail).toBe("Back pain, 4 Dec is waiting for payment, and 1 more.");
-  });
-
-  it("words suggested times and counts properly", () => {
-    expect(patientNextStep({ ...idle, suggestion: { kind: "times", count: 1 } })!.detail).toBe(
-      "Your physiotherapist suggested 1 time for your programme."
-    );
-    expect(patientNextStep({ ...idle, profileQuestionsLeft: 1 })!.detail).toMatch(/^1 question left/);
-  });
-
-  it("never points at a join button that is locked until payment: paying is the step", () => {
-    const step = patientNextStep({
+  it("names exactly one next step, and none when nothing asks for anything", () => {
+    const input: HomeBlocksInput = {
       ...idle,
-      joinSessionWhen: "today at 6:00 am",
-      joinHeldForPayment: true,
-      awaitingPayment: busy.awaitingPayment,
-    });
-    expect(step?.kind).toBe("pay");
-    expect(patientNextStep({ ...idle, joinSessionWhen: "today at 6:00 am", joinHeldForPayment: false })?.kind).toBe("join");
+      session: { joinOpen: false },
+      payLater: { asks: false },
+      getReady: { asks: true },
+      profileQuestionsLeft: 1,
+    };
+    expect(patientHomeBlocks(input).filter((b) => b.isNextStep)).toHaveLength(1);
+    expect(nextStep(input)).toBe("get_ready");
+    expect(nextStep({ ...input, getReady: { asks: false }, profileQuestionsLeft: 0 })).toBeNull();
   });
+});
 
-  it("says a session under way has started, not that it is coming up", () => {
-    const coming = patientNextStep({ ...idle, joinSessionWhen: "8 Dec 2026, 12:24 pm" });
-    expect(coming?.title).toBe("Your session is coming up");
-    const started = patientNextStep({ ...idle, joinSessionWhen: "8 Dec 2026, 12:24 pm", joinSessionStarted: true });
-    expect(started).toMatchObject({
-      kind: "join",
-      title: "Your session has started",
-      detail: "It began 8 Dec 2026, 12:24 pm. The join button is just below.",
-      href: "#home-join",
-    });
-    // Held for payment, paying is still the step, started or not.
-    expect(
-      patientNextStep({ ...idle, joinSessionWhen: "8 Dec 2026, 12:24 pm", joinSessionStarted: true, joinHeldForPayment: true, awaitingPayment: busy.awaitingPayment })?.kind
-    ).toBe("pay");
+describe("the join window", () => {
+  const start = Date.parse("2026-12-28T12:30:00Z");
+  it("opens the set number of minutes before the start and stays open", () => {
+    const slot = new Date(start).toISOString();
+    expect(joinWindowIsOpen(slot, start - 16 * 60_000, 15)).toBe(false);
+    expect(joinWindowIsOpen(slot, start - 15 * 60_000, 15)).toBe(true);
+    expect(joinWindowIsOpen(slot, start + 60_000, 15)).toBe(true);
+    expect(joinWindowIsOpen(null, start, 15)).toBe(false);
+  });
+});
+
+describe("the session Home features", () => {
+  const now = Date.parse("2026-12-28T12:00:00Z");
+  const row = (id: string, hours: number, status = "confirmed") => ({
+    id,
+    status,
+    slot_time: new Date(now + hours * 3_600_000).toISOString(),
+  });
+  it("is the call under way, even though it is no longer ahead", () => {
+    const live = row("live", -0.1);
+    expect(pickHomeSession([row("later", 5), live], live, new Set(), now)?.id).toBe("live");
+  });
+  it("is otherwise the soonest one ahead, past and cancelled ones aside", () => {
+    const rows = [row("later", 50), row("soon", 5), row("gone", -5), row("off", 1, "cancelled")];
+    expect(pickHomeSession(rows, null, new Set(), now)?.id).toBe("soon");
+  });
+  it("skips one waiting for payment, which has its own block", () => {
+    const unpaid = row("unpaid", 2);
+    expect(pickHomeSession([unpaid, row("paid", 30)], unpaid, new Set(["unpaid"]), now)?.id).toBe("paid");
+    expect(pickHomeSession([unpaid], unpaid, new Set(["unpaid"]), now)).toBeNull();
   });
 });

@@ -180,7 +180,7 @@ export default function SubmitReferralForm({
         <button
           type="button"
           onClick={() => setSuccess(false)}
-          className="mt-4 min-h-11 rounded-xl bg-blue-700 px-5 font-bold text-white hover:bg-blue-800"
+          className="mt-4 min-h-11 rounded-xl bg-teal-700 px-5 font-bold text-white hover:bg-teal-800"
         >
           Refer another
         </button>
@@ -237,7 +237,7 @@ export default function SubmitReferralForm({
               onClick={() => setVisitMode("online")}
               className={`flex-1 min-h-11 rounded-lg border px-3 py-2 font-semibold transition ${
                 visitMode === "online"
-                  ? "border-blue-700 bg-blue-50 text-blue-800"
+                  ? "border-teal-700 bg-teal-50 text-teal-800"
                   : "border-slate-300 text-slate-600"
               }`}
             >
@@ -248,7 +248,7 @@ export default function SubmitReferralForm({
               onClick={() => setVisitMode("home_visit")}
               className={`flex-1 min-h-11 rounded-lg border px-3 py-2 font-semibold transition ${
                 visitMode === "home_visit"
-                  ? "border-blue-700 bg-blue-50 text-blue-800"
+                  ? "border-teal-700 bg-teal-50 text-teal-800"
                   : "border-slate-300 text-slate-600"
               }`}
             >
@@ -293,7 +293,7 @@ export default function SubmitReferralForm({
               key={chip}
               type="button"
               onClick={() => addIssue(chip)}
-              className="min-h-9 rounded-full border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 transition hover:border-blue-500 hover:text-blue-800"
+              className="min-h-9 rounded-full border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 transition hover:border-teal-500 hover:text-teal-800"
             >
               + {chip}
             </button>
@@ -353,7 +353,7 @@ export default function SubmitReferralForm({
       <button
         type="submit"
         disabled={loading}
-        className="w-full bg-blue-700 hover:bg-blue-800 disabled:opacity-60 text-white font-bold min-h-11 py-3 rounded-xl transition"
+        className="w-full bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white font-bold min-h-11 py-3 rounded-xl transition"
       >
         {loading ? "Submitting..." : "Submit Referral"}
       </button>

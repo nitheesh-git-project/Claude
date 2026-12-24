@@ -289,7 +289,7 @@ test.describe("abandoned checkouts in the back office", () => {
         waitUntil: "domcontentloaded",
       });
       await expect(page.getByRole("heading", { name: /Pending Approvals/ })).toBeVisible({ timeout: 90_000 });
-      // Every screen stays mounted behind `hidden`, so only what is shown counts.
+      // Every opened screen stays mounted behind `hidden`, so only what is shown counts.
       await expect(page.getByText("E2E Abandoned Lead").filter({ visible: true })).toHaveCount(0);
     } finally {
       await adminClient().auth.admin.deleteUser(id);

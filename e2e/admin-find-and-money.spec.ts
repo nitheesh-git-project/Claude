@@ -152,7 +152,7 @@ test.describe("finding things in the admin dashboard", () => {
       // Counted on the session's date, so the default range (to today) leaves
       // it out of the figures -- and the line says where it went.
       await page.goto(`${BASE}/admin/dashboard?section=money&tab=summary`);
-      // Every screen is drawn at once; Business Health carries the same line.
+      // Business Health, which stays drawn once opened, carries the same line.
       const note = page.getByTestId("paid-ahead-note").filter({ visible: true });
       await expect(note).toBeVisible({ timeout: 90_000 });
       await expect(note).toContainText("Paid for upcoming sessions");

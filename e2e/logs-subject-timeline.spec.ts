@@ -33,7 +33,7 @@ test("LOG-BACK: entry and record history each offer the way back", async ({ page
   await page.goto(`${BASE}/admin/dashboard?section=logs&tab=activity`);
   await settleNetwork(page);
 
-  // Every admin screen stays mounted behind `hidden`, so the rows have to be
+  // Every opened admin screen stays mounted behind `hidden`, so the rows have to be
   // scoped to the visible one or this walks another screen's table.
   const rows = page.locator("tbody tr:visible");
   const traceLink = page.getByRole("button", { name: /See everything done to this record/ });

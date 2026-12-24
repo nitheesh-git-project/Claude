@@ -605,8 +605,8 @@ export default function DashboardShell({
               dashboard's home only, so it never pushes a task down a screen.
               Renders nothing when no live notice asks for it. */}
           {onBasePage && <AnnouncementBar />}
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 sm:mb-8">
-            <div className="min-w-0">
+          <div className="mb-6 flex items-start justify-between gap-3 sm:mb-8 lg:items-center">
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
                 <h1 className="text-2xl font-bold text-slate-900">{headerTitle}</h1>
                 {/* Replays this page's chapter of the dashboard tutorial;
@@ -617,7 +617,7 @@ export default function DashboardShell({
             </div>
             {/* Always rendered: every dashboard gets the same control in the
                 same place. */}
-            <div className="flex flex-wrap items-center gap-4">
+            <div className="flex shrink-0 items-center gap-2 lg:gap-4">
               {headerActions}
               <RefreshButton />
               {/* Phones have the bell in the top bar. */}

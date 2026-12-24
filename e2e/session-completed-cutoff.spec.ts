@@ -233,7 +233,7 @@ test.describe("Session Completed cutoff", () => {
     // 75 minutes in the past, so it sorts below the future bookings and is
     // simply not on the first page -- which looks identical to a row that
     // never rendered.
-    // Exact: the dashboard renders every screen at once, so a substring
+    // Exact: every opened screen stays in the page, so a substring
     // match also finds the global search and Payment History's own filter.
     await page.getByPlaceholder(/Search patient, therapist, session ID/).fill(seeded.session_code!);
     const row = page.getByRole("row").filter({ hasText: seeded.session_code! });

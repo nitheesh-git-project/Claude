@@ -44,11 +44,8 @@ import { useLiveUpdates } from "@/lib/liveUpdates";
 // region.
 export default function RefreshButton({
   className = "",
-  /** Icon only. For a header that is already tight, or a mobile bar. */
-  compact = false,
 }: {
   className?: string;
-  compact?: boolean;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -69,21 +66,23 @@ export default function RefreshButton({
       // screen reader mid-action; the visible text is what moves.
       aria-label="Refresh this screen"
       title="Refresh this screen"
-      className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${
+      className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs lg:min-h-0 font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${
         hasUpdates
           ? "border-teal-300 bg-teal-50 text-teal-800 hover:bg-teal-100"
-          : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+          : "border-transparent text-slate-500 hover:bg-slate-100 lg:border-slate-300 lg:bg-white lg:text-slate-700 lg:hover:bg-slate-50"
       } ${className}`}
     >
       <i
         aria-hidden
-        className={`fa-solid fa-rotate-right text-[11px] ${isPending ? "animate-spin" : ""}`}
+        className={`fa-solid fa-rotate-right text-sm lg:text-[11px] ${isPending ? "animate-spin" : ""}`}
       />
-      {!compact && <span>{isPending ? "Refreshing…" : "Refresh"}</span>}
+      {/* An icon on a phone: the page keeps itself up to date, so this is a
+          fallback and does not get a labelled button on every screen. */}
+      <span className="hidden lg:inline">{isPending ? "Refreshing…" : "Refresh"}</span>
       {hasUpdates && (
-        // Compact mode has no label to sit beside, so the count is the whole
-        // of the signal there and still has to be legible -- a bare dot would
-        // say something changed without saying it is worth a tap.
+        // On a phone there is no label to sit beside, so the count is the
+        // whole of the signal and has to be legible -- a bare dot would say
+        // something changed without saying it is worth a tap.
         <span
           aria-hidden
           className="inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-teal-700 px-1.5 py-0.5 text-[10px] font-bold text-white"

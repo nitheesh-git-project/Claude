@@ -2349,29 +2349,30 @@ export default function BookingWizard({
               type="checkbox"
               checked={consent}
               onChange={(e) => setConsent(e.target.checked)}
-              className="mt-1 w-5 h-5 accent-teal-700"
+              className="mt-0.5 h-5 w-5 flex-none accent-teal-700"
             />
-            {/* The terms are a button inside the label: activating an
-                interactive child of a label does not toggle its checkbox, so
-                reading them never ticks the box for the patient. The words
-                come from src/lib/consentTerms.ts and name the service chosen
+            {/* The way to read the terms is its own line under the sentence: a
+                button in the middle of it is one unbreakable box, so on a
+                phone it split the sentence into three centred pieces. It
+                sits outside the label, so reading never ticks the box. The
+                words come from src/lib/consentTerms.ts and name the service chosen
                 on Step 1 -- this said "musculoskeletal care" to somebody
                 booking a neurological or paediatric session. */}
-            <label
-              htmlFor="bw-consent"
-              className="text-base text-slate-700 leading-relaxed font-medium"
-            >
-              {consentCheckboxText(selectedCategory?.title).before}
+            <div className="min-w-0">
+              <label htmlFor="bw-consent" className="block text-sm leading-relaxed text-slate-700">
+                {consentCheckboxText(selectedCategory?.title).before}
+                {consentCheckboxText(selectedCategory?.title).linkText}
+                {consentCheckboxText(selectedCategory?.title).after}
+              </label>
               <button
                 type="button"
                 onClick={() => setConsentTermsOpen(true)}
                 aria-haspopup="dialog"
-                className="font-semibold text-teal-700 underline underline-offset-2 hover:text-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 rounded-sm"
+                className="-mb-2 inline-flex min-h-11 items-center rounded-sm text-left text-sm font-semibold text-teal-700 underline underline-offset-2 hover:text-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
               >
-                {consentCheckboxText(selectedCategory?.title).linkText}
+                Read the {consentCheckboxText(selectedCategory?.title).linkText}
               </button>
-              {consentCheckboxText(selectedCategory?.title).after}
-            </label>
+            </div>
           </div>
           )}
           {!isLoggedIn && (

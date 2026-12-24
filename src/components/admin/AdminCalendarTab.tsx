@@ -1,5 +1,6 @@
 "use client";
 
+import { sessionStatusStyle } from "@/lib/sessionStatusStyle";
 import { useMemo, useState } from "react";
 import SessionDetailDrawer, {
   type SessionDetailAppointment,
@@ -21,13 +22,6 @@ type Category = {
   price_paise: number;
   duration_minutes: number;
   active?: boolean;
-};
-
-const STATUS_STYLES: Record<string, string> = {
-  requested: "text-amber-700 bg-amber-50",
-  confirmed: "text-purple-700 bg-purple-50",
-  completed: "text-teal-700 bg-teal-50",
-  cancelled: "text-red-700 bg-red-50",
 };
 
 function todayKey() {
@@ -288,7 +282,7 @@ export default function AdminCalendarTab({
                   <td className="py-2 pr-3">
                     <span
                       className={`capitalize font-semibold px-2 py-1 rounded-full ${
-                        STATUS_STYLES[a.status] ?? "text-slate-600 bg-slate-100"
+                        sessionStatusStyle(a.status)
                       }`}
                     >
                       {a.status}

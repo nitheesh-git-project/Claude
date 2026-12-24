@@ -20,7 +20,7 @@ import { BASE, browserCookiesFor, QA_EMAILS, adminClient, E2E_MARKERS, waitForSp
 const NAME = E2E_MARKERS.devReachoutName;
 const SCREEN = `${BASE}/admin/dashboard?section=settings&tab=reachouts`;
 
-/** Only what is on screen: AdminShell keeps every screen mounted behind
+/** Only what is on screen: AdminShell keeps every opened screen mounted behind
  *  `hidden`, so a bare locator matches controls on screens nobody opened. */
 function onScreen(page: Page, text: string | RegExp) {
   return page.getByText(text).filter({ visible: true });

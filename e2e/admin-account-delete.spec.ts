@@ -135,7 +135,7 @@ test.describe("deleting an account", () => {
       // GoTrue reporting success is not the same as the row being gone --
       // which is the distinction the route re-reads the profile for.
       //
-      // Scoped to the dialog: every admin screen stays mounted behind
+      // Scoped to the dialog: every opened admin screen stays mounted behind
       // `hidden`, and the activity feed on another screen carries the words
       // "Deleted an account" the moment this succeeds.
       await expect(

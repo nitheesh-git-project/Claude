@@ -4,6 +4,7 @@ import {
   buildAdminHome,
   orderQueueGroups,
   reachableActions,
+  splitUrgentJobs,
   visibleQueueTotal,
   type AdminActionSpec,
   type AdminHomeCounts,
@@ -459,5 +460,36 @@ describe("reachableActions", () => {
       const specs = actionSpecsFor(scope);
       expect(reachableActions(scope, specs), `${scope}`).toHaveLength(specs.length);
     }
+  });
+});
+
+describe("splitUrgentJobs", () => {
+  const urgentGroup: InboxGroup = {
+    ...group("money", "money", 1),
+    items: [{ label: "refund", count: 1, section: "money", tab: "x", hint: "", urgent: true }],
+  };
+
+  it("puts every waiting job on the screen exactly once", () => {
+    for (const scope of ADMIN_SCOPES) {
+      const { urgent, rest } = splitUrgentJobs(GROUPS, workable(scope));
+      const labels = [...urgent, ...rest.flatMap((g) => g.items)].map((i) => i.label);
+      expect(new Set(labels).size, scope).toBe(labels.length);
+      const total = [...urgent, ...rest.flatMap((g) => g.items)].reduce((n, i) => n + i.count, 0);
+      expect(total, scope).toBe(visibleQueueTotal(GROUPS, workable(scope)));
+    }
+  });
+
+  it("names three at most, money at stake first and then the longest queue", () => {
+    const { urgent } = splitUrgentJobs([...GROUPS, urgentGroup], workable("full"));
+    expect(urgent.map((i) => i.label)).toEqual(["refund", "money", "clinical"]);
+  });
+
+  it("leaves out an empty queue and a group left with nothing in it", () => {
+    const { urgent, rest } = splitUrgentJobs(
+      [group("approvals", "today", 0), group("scheduling", "sessions", 2)],
+      workable("full")
+    );
+    expect(urgent.map((i) => i.label)).toEqual(["scheduling"]);
+    expect(rest).toEqual([]);
   });
 });

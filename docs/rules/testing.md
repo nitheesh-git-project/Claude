@@ -872,8 +872,8 @@ project but staging and any address but `qa.*@example.test`, and is deleted
 afterwards.
 
 **Four spec conventions, each learnt from a red gate:**
-- The admin dashboard keeps every section mounted and hides the inactive
-  ones, so an admin selector needs `.filter({ visible: true })` or an exact
+- The admin dashboard draws a screen when it is first opened and keeps it
+  mounted behind `hidden` after that, so an admin selector needs `.filter({ visible: true })` or an exact
   role and name; a loose `hasText` matches a hidden twin.
 - A spec that creates its own patient or therapist calls
   `markDashboardTourSeen(email)`, or the first-visit tutorial covers the page.

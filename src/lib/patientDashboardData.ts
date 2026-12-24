@@ -48,7 +48,7 @@ import type { ReceiptSettlement } from "@/lib/receipts";
 import { loadConditionCovers } from "@/lib/catalogImageServer";
 import { programmeDisplay, type ProgrammeDisplay } from "@/lib/programmeDisplay";
 import { SESSION_SUMMARY_SELECT, type SessionSummaryRow } from "@/lib/sessionSummary";
-import { hasBookingHistory, noNextSessionNote } from "@/lib/patientOverviewCopy";
+import { hasBookingHistory } from "@/lib/patientOverviewCopy";
 import { pickJoinSession } from "@/lib/joinHeadline";
 
 // Everything the patient dashboard's screens read, loaded once per
@@ -1173,19 +1173,7 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
   });
 
   const overviewCells: StatCell[] = [
-    {
-      label: "Next session",
-      value: nextSession?.slot_time
-        ? new Date(nextSession.slot_time).toLocaleDateString(undefined, { timeZone: "Asia/Kolkata", day: "numeric", month: "short" })
-        : "-",
-      note: nextSession?.slot_time
-        ? `${new Date(nextSession.slot_time).toLocaleTimeString([], { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" })}${
-            nextSession.therapist_id ? ` · ${therapistMap.get(nextSession.therapist_id) ?? "physiotherapist"}` : ""
-          }`
-        : noNextSessionNote(bookingHistory),
-      accent: "bg-teal-500",
-      href: "/patient/dashboard/sessions",
-    },
+    // No "Next session" figure: the session card at the top of Home is it.
     {
       label: "Sessions done",
       value: String(completedCount),

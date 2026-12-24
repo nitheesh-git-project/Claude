@@ -1,3 +1,4 @@
+import { sessionStatusStyle } from "@/lib/sessionStatusStyle";
 import RescheduleSessionButton from "@/components/patient/RescheduleSessionButton";
 import { patientRescheduleBlock } from "@/lib/patientReschedule";
 import type { ReactNode } from "react";
@@ -29,15 +30,6 @@ import type { PatientDashboardData } from "@/lib/patientDashboardData";
 import { formatRupees } from "@/lib/formatMoney";
 import PatientSessionSummary from "@/components/patient/PatientSessionSummary";
 import { patientSummaryState, summaryPlanHref } from "@/lib/sessionSummary";
-
-const STATUS_STYLES: Record<string, string> = {
-  requested: "text-amber-700 bg-amber-50",
-  confirmed: "text-teal-700 bg-teal-50",
-  completed: "text-slate-600 bg-slate-100",
-  cancelled: "text-red-700 bg-red-50",
-};
-
-const NO_SHOW_STYLE = "text-orange-700 bg-orange-50";
 
 /** The columns sessionPatientActions.ts reads, from the dashboard's row. */
 export function sessionActionRowOf(
@@ -172,7 +164,7 @@ export function renderPatientSessionCard(
                 clinic's (patientSessionStatus). */}
             <span
               className={`font-semibold px-3 py-1 rounded-full ${
-                a.no_show ? NO_SHOW_STYLE : STATUS_STYLES[a.status] ?? "text-slate-600 bg-slate-100"
+                sessionStatusStyle(a.status, a.no_show)
               }`}
             >
               {patientSessionStatus({

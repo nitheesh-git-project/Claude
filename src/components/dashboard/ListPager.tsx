@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { PAGE_SIZE_OPTIONS, type Pager } from "@/lib/usePagedList";
+import { PAGE_SIZE_OPTIONS, pagerIsUseful, type Pager } from "@/lib/usePagedList";
 
 // The one paging control, used under every list in the app: how many rows
 // to show, which page you are on, and a step either side. Both step
@@ -35,6 +35,8 @@ export default function ListPager({
     setLastSize(pageSize);
     setDraft(String(pageSize));
   }
+
+  if (!pagerIsUseful(pager)) return null;
 
   function commit(value: string) {
     const parsed = Number(value);

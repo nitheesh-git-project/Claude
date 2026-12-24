@@ -1,5 +1,6 @@
 "use client";
 
+import { sessionStatusStyle } from "@/lib/sessionStatusStyle";
 import { describeSessionPayment } from "@/lib/sessionPaymentState";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import RefundChip from "@/components/admin/RefundChip";
@@ -58,13 +59,6 @@ type Category = {
   active?: boolean;
 };
 type SortKey = "date" | "time" | "therapist" | "patient" | "category" | "price" | "status";
-
-const STATUS_STYLES: Record<string, string> = {
-  requested: "text-amber-700 bg-amber-50",
-  confirmed: "text-purple-700 bg-purple-50",
-  completed: "text-teal-700 bg-teal-50",
-  cancelled: "text-red-700 bg-red-50",
-};
 
 function SortHeader({
   label,
@@ -798,7 +792,7 @@ export default function AdminAllSessionsTab({
                   <span className="font-mono text-slate-500">{a.session_code ?? "-"}</span>
                   <span
                     className={`capitalize font-semibold px-2 py-1 rounded-full ${
-                      STATUS_STYLES[a.status] ?? "text-slate-600 bg-slate-100"
+                      sessionStatusStyle(a.status, a.no_show)
                     }`}
                   >
                     {a.no_show ? "No-show" : a.status}
@@ -993,7 +987,7 @@ export default function AdminAllSessionsTab({
                   <td className="py-2 pr-3">
                     <span
                       className={`capitalize font-semibold px-2 py-1 rounded-full ${
-                        STATUS_STYLES[a.status] ?? "text-slate-600 bg-slate-100"
+                        sessionStatusStyle(a.status, a.no_show)
                       }`}
                     >
                       {a.no_show ? "No-show" : a.status}

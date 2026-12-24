@@ -352,8 +352,7 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   itself.** `SettingsJumpNav` + `SettingsSection`
   (`src/components/admin/SettingsJumpNav.tsx`) put a sticky strip of anchors
   above Public Site (4,300px) and Programmes & Home Visits (3,100px). Plain
-  `<a href="#id">`, and the ids are prefixed per screen because the shell
-  keeps every screen mounted behind `hidden` -- two screens naming a section
+  `<a href="#id">`, and the ids are prefixed per screen because the shell keeps every opened screen mounted behind `hidden` -- two screens naming a section
   "Testimonials" would collide on one id. Its `offsetTop` matches
   `AdminShell`'s: the pre-launch debug bar is fixed and 41px tall, and a strip
   stuck to `top-0` parks underneath it.
@@ -526,9 +525,9 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   first**, since a remembered therapist or date range would hide rows the
   count included - the same "list disagrees with the number" bug in a
   subtler form. And it is applied **during render** (read via
-  `useSearchParams`, not at mount): every screen is mounted at once behind
-  `hidden`, so there is no mount to hang it on when an admin already on the
-  dashboard taps a figure, and an effect would paint the unfiltered table
+  `useSearchParams`, not at mount): an opened screen stays mounted behind
+  `hidden`, so there may be no mount to hang it on when an admin already on
+  the dashboard taps a figure, and an effect would paint the unfiltered table
   first. An unknown preset falls through to cleared filters, so a stale
   link shows everything rather than nothing.
 - **"Sessions with no therapist" is committed sessions only.** It counted

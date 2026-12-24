@@ -24,11 +24,6 @@ export function hasBookingHistory(rows: HistoryRow[]): boolean {
   );
 }
 
-/** The Next session tile's note when there is no next session. */
-export function noNextSessionNote(history: boolean): string {
-  return history ? "No upcoming sessions" : "Nothing booked yet";
-}
-
 /** The Overview headline when there is no next session and nothing unbooked. */
 export function noNextSessionHeadline(history: boolean): string {
   return history

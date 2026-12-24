@@ -434,7 +434,9 @@ function cellsFor(scope: AdminScope, counts: AdminHomeCounts): AdminHomeCell[] {
       return [
         sessionsTodayCell(scope, counts),
         needsYou,
-        unassignedCell(scope, counts),
+        // Not "Unassigned sessions": Most urgent, right above, already leads
+        // with it. What a Master Admin has no other line for here is money.
+        owedCell(scope, counts),
         cashToRemitCell(scope, counts),
       ];
   }
@@ -642,6 +644,34 @@ export function visibleQueueTotal(groups: InboxGroup[], workable: AdminSectionKe
       g.items.reduce((s, i) => s + (workable.includes(i.workSection ?? i.section) ? i.count : 0), 0),
     0
   );
+}
+
+/** How many jobs the Morning Brief names. */
+const URGENT_JOBS = 3;
+
+/**
+ * Today's waiting work, split so no job is on the screen twice: the few that
+ * most need a person (Most urgent, each with its own button) and the rest
+ * (Queues). Only what this viewer can work, and only rows with something in
+ * them. Together they are exactly what "Needs you" counts.
+ */
+export function splitUrgentJobs(
+  groups: InboxGroup[],
+  workable: readonly string[]
+): { urgent: InboxGroup["items"]; rest: InboxGroup[] } {
+  const mine = groups.map((g) => ({
+    ...g,
+    items: g.items.filter((i) => i.count > 0 && workable.includes(i.workSection ?? i.section)),
+  }));
+  const urgent = mine
+    .flatMap((g) => g.items)
+    .sort((a, b) => Number(Boolean(b.urgent)) - Number(Boolean(a.urgent)) || b.count - a.count)
+    .slice(0, URGENT_JOBS);
+  const taken = new Set(urgent);
+  const rest = mine
+    .map((g) => ({ ...g, items: g.items.filter((i) => !taken.has(i)) }))
+    .filter((g) => g.items.length > 0);
+  return { urgent, rest };
 }
 
 // Which queues a scope reads first. Ordering only -- nothing is removed

@@ -162,8 +162,8 @@ export default async function MixHome({ preview = false }: { preview?: boolean }
       n: 1,
       title: "Book in a few minutes",
       bullets: [
-        homeVisitEnabled ? "Video or home visit, in your timezone" : "A video session, in your timezone",
-        "Pay by UPI, price shown first",
+        homeVisitEnabled ? "On video or, where we visit, at home" : "A video session, in your timezone",
+        "Pay online, price shown first",
         "Attach scans; they're read before you meet",
       ],
       video: { code: "V7", label: "Booking on a phone" },

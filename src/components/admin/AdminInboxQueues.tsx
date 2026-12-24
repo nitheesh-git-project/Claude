@@ -1,5 +1,5 @@
 import AdminScreenLink from "@/components/admin/AdminScreenLink";
-import { adminScreenHref, type AdminSectionKey, type InboxGroup } from "@/lib/adminNav";
+import { adminScreenHref, type InboxGroup } from "@/lib/adminNav";
 import SurfaceCard, { EmptyState } from "@/components/dashboard/SurfaceCard";
 
 /**
@@ -13,25 +13,27 @@ import SurfaceCard, { EmptyState } from "@/components/dashboard/SurfaceCard";
  * says what happened, this says what to open.
  */
 export default function AdminInboxQueues({
-  groups,
-  allowedSections,
+  groups: visibleGroups,
+  othersAbove,
 }: {
+  /** What this admin can work, minus the jobs Most urgent already names
+   *  (splitUrgentJobs) -- so never a row they cannot act on, and never one
+   *  that is already on the screen. */
   groups: InboxGroup[];
-  // A limited-scope admin never sees a row pointing at a screen they
-  // cannot open -- a queue full of dead ends is worse than a shorter one.
-  allowedSections: AdminSectionKey[];
+  /** Most urgent has jobs: an empty list here is "nothing else", not "clear". */
+  othersAbove: boolean;
 }) {
-  const visibleGroups = groups
-    .map((g) => ({ ...g, items: g.items.filter((i) => i.count > 0 && allowedSections.includes(i.workSection ?? i.section)) }))
-    .filter((g) => g.items.length > 0);
-
   return (
-    <SurfaceCard title="Queues" icon="fa-inbox" subtitle="Everything waiting on a person, grouped by what it is.">
+    <SurfaceCard title="Queues" icon="fa-inbox" subtitle={othersAbove ? "Everything else waiting on a person." : "Everything waiting on a person, grouped by what it is."}>
       {visibleGroups.length === 0 ? (
         <EmptyState
           icon="fa-circle-check"
-          title="Every queue is clear"
-          body="No approvals, change requests, unassigned sessions or failed syncs are waiting."
+          title={othersAbove ? "Nothing else is waiting" : "Every queue is clear"}
+          body={
+            othersAbove
+              ? "The jobs under Most urgent are all there is."
+              : "No approvals, change requests, unassigned sessions or failed syncs are waiting."
+          }
         />
       ) : (
         <div className="space-y-4">

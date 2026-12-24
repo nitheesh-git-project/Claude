@@ -139,6 +139,7 @@ import {
 import {
   buildAdminHome,
   orderQueueGroups,
+  splitUrgentJobs,
   visibleQueueTotal,
 } from "@/lib/adminHome";
 import AdminAccessCard from "@/components/admin/AdminAccessCard";
@@ -6196,6 +6197,7 @@ export default async function AdminDashboardPage({
     owedToTherapistsPaise,
   });
 
+  const todayJobs = splitUrgentJobs(scopedInboxGroups, workableSections);
   const adminOverviewTab = (
     <DashboardOverview
       // Only an admin who can open System Health is shown its warning: the
@@ -6216,8 +6218,7 @@ export default async function AdminDashboardPage({
       headline={home.headline}
       brief={
         <AdminMorningBrief
-          groups={scopedInboxGroups}
-          workable={workableSections}
+          jobs={todayJobs.urgent}
           nowMs={nowTimestamp()}
           sessions={sessionsToday.map((a) => {
             const homeVisit = homeVisitIds.has(a.id);
@@ -6253,7 +6254,7 @@ export default async function AdminDashboardPage({
       // under the quick actions as before.
       queues={
         <>
-          <AdminInboxQueues groups={scopedInboxGroups} allowedSections={workableSections} />
+          <AdminInboxQueues groups={todayJobs.rest} othersAbove={todayJobs.urgent.length > 0} />
           {home.accessNote && <AdminAccessCard note={home.accessNote} />}
         </>
       }

@@ -65,7 +65,7 @@ test.describe("partner surfaces and back-office credentials", () => {
     await openScreen(page, "people", "partners");
 
     // The marker name appears on exactly one card, so `hasText` is the scope --
-    // and `:visible` keeps it off the 33 screens mounted behind `hidden`.
+    // and `:visible` keeps it off other opened screens, mounted behind `hidden`.
     const card = page.locator("li:visible").filter({ hasText: LEAD_NAME }).last();
     await expect(card).toBeVisible({ timeout: 60_000 });
     // The labels are the fix: one line reading `Source: ... - Details: ...` is

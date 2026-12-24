@@ -1,3 +1,4 @@
+import { sessionStatusStyle } from "@/lib/sessionStatusStyle";
 import Link from "next/link";
 import FinishSessionButton from "@/components/therapist/FinishSessionButton";
 import MarkNoShowButton from "@/components/MarkNoShowButton";
@@ -56,17 +57,6 @@ function OnboardingStrip({
     </div>
   );
 }
-
-const STATUS_BADGE_STYLES: Record<string, string> = {
-  requested: "text-amber-700 bg-amber-50",
-  confirmed: "text-purple-700 bg-purple-50",
-  completed: "text-teal-700 bg-teal-50",
-  cancelled: "text-red-700 bg-red-50",
-};
-
-// A completed session with no_show=true is otherwise visually identical to
-// one that actually happened, so it gets its own badge colour.
-const NO_SHOW_STYLE = "text-orange-700 bg-orange-50";
 
 // What the Done button needs to open the finishing note -- the same note
 // props the card's note button gets, shared by both card kinds.
@@ -193,7 +183,7 @@ export function renderTherapistSessionCard(
           </div>
           <span
             className={`capitalize font-semibold px-3 py-1 rounded-full ${
-              a.no_show ? NO_SHOW_STYLE : STATUS_BADGE_STYLES[a.status] ?? "text-slate-600 bg-slate-100"
+              sessionStatusStyle(a.status, a.no_show)
             }`}
           >
             {a.no_show ? "No-Show" : a.status}
@@ -397,7 +387,7 @@ export function renderTherapistHomeVisitCard(
           </div>
           <span
             className={`capitalize font-semibold px-3 py-1 rounded-full ${
-              a.no_show ? NO_SHOW_STYLE : STATUS_BADGE_STYLES[a.status] ?? "text-slate-600 bg-slate-100"
+              sessionStatusStyle(a.status, a.no_show)
             }`}
           >
             {a.no_show ? "No-Show" : a.status}

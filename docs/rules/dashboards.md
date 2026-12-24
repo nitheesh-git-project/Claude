@@ -97,8 +97,10 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   one of those as open - on mount, on a back/forward restore, on return to
   the tab and when another tab finishes one. By id, never by clock.
 - **Every dashboard opens on the same Overview.** Patient, therapist,
-  hospital and admin all render `DashboardOverview.tsx` - a strip of four
-  figures (`StatStrip`), the notification feed (`ActivityFeed`), and a
+  hospital and admin all render `DashboardOverview.tsx` - a strip of
+  figures (`StatStrip`; a figure the blocks above already say is left out of
+  it: the patient's next session, the therapist's Today, Master Admin's
+  unassigned count), the notification feed (`ActivityFeed`), and a
   quick-actions list - in that order, because that is the order people ask
   "how am I doing / what needs me / what do I do next". Sections are
   `SurfaceCard`, statuses are `StatusPill`, blank states are `EmptyState`
@@ -431,8 +433,8 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   `next/link`: client-side transitions into a differently-chromed route were
   silently not completing.
 - **Switching tabs is instant, the way the admin dashboard's screens are.**
-  The admin dashboard renders every screen at once and switches with
-  `setState`; the patient, therapist and hospital dashboards are one route
+  The admin dashboard's payload carries every screen, draws each one when it is
+  first opened, and switches with `setState`; the patient, therapist and hospital dashboards are one route
   per tab, so each tap used to be a full page load with the loader frame in
   between. Now every `DashboardShell` entry whose `href` is a screen of the
   *same* dashboard (`basePath` or below it -- `NavEntry`, `inApp`) is a
@@ -703,11 +705,12 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   failed read shows no card rather than a false "nothing to do".
 - **A patient nobody has onboarded is said in two places on the
   therapist's side**, because until it is done the patient's own Health
-  Profile is locked: a banner above the greeting
+  Profile is locked: a card on Home under Next up and Today, so the next
+  session stays the first thing on a phone
   (`OnboardingNeededBanner`, three by name with their next session, the rest
   counted), and an amber strip on that patient's session cards
   (`OnboardingStrip` in `TherapistSessionCards.tsx`, not on a cancelled
-  one). The banner has **no button** -- each row says **Fill in during the
+  one). That card has **no button** -- each row says **Fill in during the
   first session** (the owner's call: it reads as a first-session job, not a
   task to start now). The session card's strip has **Fill onboarding in this
   session**, which links to the patient's Health Profile with
@@ -894,7 +897,8 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   in `src/lib/tabSummaries.ts`: a reading that went the wrong way is
   "Worth raising at your next session"). Guard: `tabSummaries.test.ts`,
   HS-005/HS-006.
-- **Home puts the Join button where a patient looks for it.** The headline card
+- **Home puts the Join button where a patient looks for it.** The session card
+  (`HomeSessionCard`, `#home-join`), the one place Home mentions the session,
   carries `JoinSessionButton size="hero"` for `joinSession`
   (`pickJoinSession`, `src/lib/joinHeadline.ts`): the soonest booked online
   session that has not closed yet - so it stays on the headline from the
@@ -1019,11 +1023,12 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   again on hover or focus -- whenever, where it would sit, it would
   cover something the person can tap in the page scrolling under it: it
   probes a 3 x 3 grid over its (tilted) face with `elementsFromPoint` for a
-  link, button or field. For its first three visits, and on hover or focus,
-  a small tip beside it says *Use me for quick notes. A few words, short and
+  link, button or field. From `lg` up, for its first three visits and on
+  hover or focus, a small tip beside it says *Use me for quick notes. A few words, short and
   to the point.*; the button stays out while the tip is up, the tip goes on
   the first scroll or tap elsewhere (or after a few seconds, or its close
-  button), and never shows again once the notebook has been opened
+  button), and never shows again once the notebook has been opened. Never on
+  a phone, where it lay over the page being read
   (`mr-notebook-hint-v1`, read in a mount effect). While tucked it carries
   `data-edge-tucked`, which tells the layout audit (`e2e/layout/layoutProbe.ts`)
   that sitting past the edge is the design, not an offscreen bug. Guard:
@@ -1144,23 +1149,33 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   other history reads "Nothing else booked for now", and "No sessions booked
   yet" is kept for a therapist with none.
 
-- **Overview names the patient's one next step, and never repeats a block's
-  controls.** Overview has a block per thing a patient might need to do; what
-  none of them says is which matters most. `patientNextStep`
-  (`src/lib/patientNextStep.ts`, tested) picks one by a fixed order - a call
-  about to start (or already under way: *Your session has started*, never
-  *coming up* once its start time has passed), a session waiting for payment, a pay-later payment the
-  clinic could not find, a plan or proposed times to answer, the get-ready
-  list, an unfinished health profile, programme sessions to book, nothing
-  booked at all - and `PatientNextStepCard` says it at the top of Overview in
-  a sentence with one button. The button goes to where the step is done: an
-  anchor on this screen (`#home-join` - the whole "Your care at a glance"
-  card, `DashboardOverview`'s `headId`, so the title, the session sentence
-  and the Join button land together instead of the button alone under the
-  sticky header - `#pay-later`, `#get-ready`) or the page
-  that owns it; it never carries a second copy of a block's controls, and
-  its title never repeats a block's heading. Nothing waiting is no card.
-  Dates arrive formatted in the clinic's zone. `e2e/session-change-requests.spec.ts` SCR-009.
+- **Patient Home says each thing once, most urgent first.** Home used to put
+  a "next step" card on top of the blocks it pointed at, so one session was
+  on the screen four times and the card said "Go to the join button" days
+  before there was one. The blocks are now the list, and
+  `patientHomeBlocks` (`src/lib/patientNextStep.ts`, tested) orders them: a
+  call whose join window is open, a session waiting for payment, the next
+  session, a pay-later total, the get-ready list, an unfinished health
+  profile. The first one that *asks* for something carries "Your next step"
+  (`data-testid="patient-next-step"`, `data-step`); a session days away asks
+  for nothing and carries none. Do not add a card that points at another
+  card on the same screen, and do not bring back a "Next session" figure or
+  a feed row for something a block already shows. Proposed times to answer
+  live in the shell's own bar; booking lives in `PatientHomeLead`. Dates
+  arrive formatted in the clinic's zone.
+  `e2e/session-change-requests.spec.ts` SCR-009, `patient-upcoming-rule` PU-002.
+
+- **A session status has one colour, everywhere.** `sessionStatusStyle.ts`
+  (tested) is the only place that picks it: waiting is amber, confirmed teal,
+  completed green, cancelled red, a no-show orange. A no-show used to share
+  Completed's colour on the calendar, and Confirmed was purple on one screen
+  and teal on the next.
+
+- **Today names a waiting job once.** `splitUrgentJobs` (`adminHome.ts`,
+  tested) gives the three most urgent to the Morning Brief, each with its
+  button, and the rest to Queues; together they are exactly what "Needs you"
+  counts. With nothing left over Queues says "Nothing else is waiting", never
+  "clear".
 
 - **An announcement's picture is typed by its bytes, not by its label.**
   `/api/admin/announcements/upload-image` believed the type the browser

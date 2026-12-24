@@ -32,7 +32,7 @@ import { BASE, QA_EMAILS, adminClient, browserCookiesFor } from "./helpers";
 
 const SETTINGS = `${BASE}/admin/dashboard?section=settings`;
 
-/** Only what is on screen: AdminShell keeps every screen mounted behind
+/** Only what is on screen: AdminShell keeps every opened screen mounted behind
  *  `hidden`, so a bare getByText matches controls on screens nobody opened. */
 function onScreen(page: Page, text: string | RegExp) {
   return page.getByText(text).filter({ visible: true });

@@ -1,3 +1,6 @@
+"use client";
+
+import { useEffect, useRef } from "react";
 import { formatRupees } from "@/lib/formatMoney";
 // Stacked two-segment bar chart, hand-rolled SVG like PatientProfitChart (no
 // charting library in this codebase) -- one bar per calendar day (IST) that
@@ -22,6 +25,15 @@ export type EarningsDay = {
 };
 
 export default function TherapistEarningsChart({ days }: { days: EarningsDay[] }) {
+  // A long range scrolls sideways; it opens on the newest days, which are the
+  // ones being asked about, rather than on the oldest.
+  const scroller = useRef<HTMLDivElement>(null);
+  const dayCount = days.length;
+  useEffect(() => {
+    const el = scroller.current;
+    if (el) el.scrollLeft = el.scrollWidth;
+  }, [dayCount]);
+
   if (days.length === 0) {
     return (
       <p className="text-xs text-slate-500 py-4 text-center">
@@ -50,7 +62,7 @@ export default function TherapistEarningsChart({ days }: { days: EarningsDay[] }
           Pending
         </span>
       </div>
-      <div className="overflow-x-auto">
+      <div ref={scroller} className="overflow-x-auto" tabIndex={0} role="group" aria-label="Earnings by day, scroll sideways for more days">
         <svg
           width={svgWidth}
           height={chartHeight + labelSpace}

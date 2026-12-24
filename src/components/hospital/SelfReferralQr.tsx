@@ -32,7 +32,7 @@ export default function SelfReferralQr({ link, hospitalName }: { link: string; h
           <button type="button" onClick={copy} className="min-h-11 rounded-lg border border-slate-300 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">
             Copy link
           </button>
-          <button type="button" onClick={() => window.print()} className="min-h-11 rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800">
+          <button type="button" onClick={() => window.print()} className="min-h-11 rounded-lg bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800">
             Print
           </button>
         </div>

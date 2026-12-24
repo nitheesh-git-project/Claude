@@ -870,7 +870,7 @@ must not re-run them. A screen is therefore linkable, survives a reload, and
 is restored after `router.refresh()`.
 
 A link built by `adminScreenHref` may also carry `?view=` - a filter preset
-the target screen applies on arrival, so tapping "Unassigned sessions" on
+the target screen applies on arrival, so tapping "Sessions with no therapist" on
 Today opens All Sessions showing exactly those sessions rather than every
 session on record. It applies once: the shell drops it from the URL at the
 next tab change.
@@ -961,13 +961,10 @@ and books with a separate patient account. This is enforced server-side too:
 `/api/appointments/create`, which is where the wizard's booking row is
 written.
 
-**Overview's next step.** The patient's Overview opens with **Your next
-step**: the single most urgent thing waiting on them (a call starting, or
-one already under way - *Your session has started*, not *coming up* - a
-session to pay for, a payment the clinic could not find, a plan to answer,
-the get-ready list, the health profile, programme sessions to book, or a
-first booking), in a sentence with one button that goes to where it is done.
-Nothing waiting means no card. After a pay-later "I've paid", the total shows
+**What patient Home says.** Each thing once, most urgent first: a call to
+join, a session waiting for payment, the next session, a pay-later total,
+the get-ready list, an unfinished health profile, then booking. The first
+block that asks for something is marked **Your next step**. After a pay-later "I've paid", the total shows
 *Checking the ₹X you told us about - usually within 1 working day* until the
 clinic confirms. On a hospital referral whose registration link is out, the
 partner's card says how long ago it was sent; after 3 days unused it joins
@@ -2569,7 +2566,7 @@ anchors, so they mark the page as leaving on click; the public site reports
 through its links.
 
 **Every dashboard has a Refresh button** in its header - patient, therapist,
-hospital and admin alike. It re-runs the page's server render and leaves the
+hospital and admin alike (the icon alone on a phone). It re-runs the page's server render and leaves the
 screen's own state alone, unlike a browser reload.
 
 **Dashboard information architecture.** Patient: Overview · Book a Session ·
@@ -2615,12 +2612,12 @@ routes, and a `*DashboardShell` component for the chrome.
 
 **Dashboard Overview (all four roles).** Patient, therapist, hospital and
 admin dashboards each open on the same Overview screen
-(`src/components/dashboard/DashboardOverview.tsx`): four headline figures,
+(`src/components/dashboard/DashboardOverview.tsx`): headline figures,
 a notification feed, and a quick-actions list. The figures differ per role
-(a patient's next session and health-profile completeness; a therapist's
-sessions today, sessions to mark complete and money owed; a hospital's
+(a patient's sessions done and health-profile completeness; a therapist's
+upcoming sessions, notes to write and money owed; a hospital's
 referrals and revenue share; the admin's sessions today, queue totals,
-unassigned sessions and cash to remit) but the layout, wording style and
+money owed to therapists and cash to remit) but the layout, wording style and
 components are identical. The admin's Overview is the first tab of
 **Today**, ahead of the exhaustive Action Inbox.
 

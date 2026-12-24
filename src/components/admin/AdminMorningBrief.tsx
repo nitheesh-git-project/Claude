@@ -1,5 +1,5 @@
 import AdminScreenLink from "@/components/admin/AdminScreenLink";
-import { adminScreenHref, type InboxGroup } from "@/lib/adminNav";
+import { adminScreenHref, type InboxItem } from "@/lib/adminNav";
 import { formatClinicTime } from "@/lib/formatDateTime";
 
 export type BriefSession = {
@@ -20,27 +20,20 @@ export type BriefSession = {
  * in time order.
  *
  * Nothing here is new data. The jobs are the Today queues' own rows
- * (adminHome.ts), urgent ones first, so the count on a job and the count on
- * its queue can never disagree; the sessions are the same "today" the
+ * (splitUrgentJobs in adminHome.ts), and Queues below lists only the others,
+ * so a job is on the screen once; the sessions are the same "today" the
  * headline counts.
  */
 export default function AdminMorningBrief({
-  groups,
-  workable,
+  jobs,
   sessions,
   nowMs,
 }: {
-  groups: InboxGroup[];
-  /** Sections this admin may change: a job they cannot work is not theirs. */
-  workable: string[];
+  /** The most urgent of the Today queues' own rows (splitUrgentJobs). */
+  jobs: InboxItem[];
   sessions: BriefSession[];
   nowMs: number;
 }) {
-  const jobs = groups
-    .flatMap((g) => g.items)
-    .filter((item) => item.count > 0 && workable.includes(item.workSection ?? item.section))
-    .sort((a, b) => Number(Boolean(b.urgent)) - Number(Boolean(a.urgent)) || b.count - a.count)
-    .slice(0, 3);
   const ordered = [...sessions].sort((a, b) => a.slotTime.localeCompare(b.slotTime));
 
   return (

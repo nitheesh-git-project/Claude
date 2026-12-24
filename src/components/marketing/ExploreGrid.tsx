@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { Stagger, StaggerItem } from "@/components/motion/primitives";
 import Link from "@/components/system/ProgressLink";
+import HomeVisitOnly from "@/components/pricing/HomeVisitOnly";
 import PhotoTile from "@/components/marketing/PhotoTile";
 import { BOOK_CONNECTOR, PRIMARY_CONNECTOR_KEYS, type MarketingConnector } from "@/lib/marketingNav";
 import { photo } from "@/lib/marketingPhotos";
@@ -26,10 +27,20 @@ import { BOOK_TILE_SPAN, compactPrimarySpan, exploreTileSpans } from "@/lib/expl
  * varies (one page is always missing, and Home Visit may be switched off),
  * so which row ends short is not something a hand-placed exception can know.
  */
-export default function ExploreGrid({
-  connectors,
-  variant = "photos",
-}: {
+export default function ExploreGrid(props: ExploreGridProps) {
+  const withoutHomeVisit = props.connectors.filter((c) => c.key !== "home-visit");
+  if (withoutHomeVisit.length === props.connectors.length) return <Grid {...props} />;
+  // A visitor in a country we do not visit gets the band without the tile,
+  // as the nav and footer already do. Whole band rather than one hidden
+  // tile, because the row arithmetic below depends on how many there are.
+  return (
+    <HomeVisitOnly fallback={<Grid {...props} connectors={withoutHomeVisit} />}>
+      <Grid {...props} />
+    </HomeVisitOnly>
+  );
+}
+
+type ExploreGridProps = {
   connectors: MarketingConnector[];
   /**
    * "photos" is the home page's index. "compact" is the inner pages' foot:
@@ -37,7 +48,9 @@ export default function ExploreGrid({
    * were a second page to scroll through to reach the closing call to action.
    */
   variant?: "photos" | "compact";
-}) {
+};
+
+function Grid({ connectors, variant = "photos" }: ExploreGridProps) {
   if (variant === "compact") return <CompactExplore connectors={connectors} />;
 
   // Booking is always last and always takes the whole final row, so it is

@@ -257,7 +257,7 @@ test("SCR-008: the admin finds it in the new-time view and its drawer shows the 
   await expect(ask.getByRole("button", { name: "Reply without moving" })).toBeVisible();
 });
 
-test("SCR-009: Overview names one next step, and a session waiting for payment is it", async ({ page }) => {
+test("SCR-009: Home marks one next step, and a session waiting for payment is it", async ({ page }) => {
   const concern = `${MARKER} next-step`;
   const s = await seed({ slot_time: new Date(Date.now() + 2 * DAY).toISOString() }, concern);
   await open(page, "/patient/dashboard");
@@ -268,7 +268,7 @@ test("SCR-009: Overview names one next step, and a session waiting for payment i
   const kind = await step.getAttribute("data-step");
   expect(["join", "pay"]).toContain(kind);
   if (kind === "pay") {
-    await expect(step.getByRole("link", { name: "Pay now" })).toHaveAttribute("href", /\/book\?resume=/);
+    await expect(step.getByRole("link", { name: "Pay now" }).first()).toHaveAttribute("href", /\/book\?resume=/);
   }
   expect(s.id).toBeTruthy();
 });

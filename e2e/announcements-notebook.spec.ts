@@ -538,7 +538,7 @@ test.describe("announcements and the notebook", () => {
   test("NB-001: the notebook opens from its button with three tips, saves by itself, and keeps what was written", async ({ browser }) => {
     const page = await pageFor(browser, QA_EMAILS.patientA);
     await page.goto(`${BASE}/patient/dashboard`);
-    await page.getByTestId("notebook-button").click({ timeout: 60_000 });
+    await page.getByTestId("notebook-button").filter({ visible: true }).click({ timeout: 60_000 });
     const notebook = page.getByTestId("notebook");
     await expect(notebook).toBeVisible({ timeout: 30_000 });
     await expect(notebook).toHaveAttribute("data-stage", "open", { timeout: 15_000 });
@@ -580,7 +580,7 @@ test.describe("announcements and the notebook", () => {
     // A fresh visit, on a phone: the page is still there.
     await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();
-    await page.getByTestId("notebook-button").click({ timeout: 60_000 });
+    await page.getByTestId("notebook-button").filter({ visible: true }).click({ timeout: 60_000 });
     await expect(page.getByTestId("notebook")).toHaveAttribute("data-stage", "open", { timeout: 15_000 });
     // Through the list of pages, which is how an old page is found again.
     await page.getByTestId("notebook").getByRole("button", { name: "All pages" }).click();
@@ -592,7 +592,7 @@ test.describe("announcements and the notebook", () => {
     await page.context().close();
   });
 
-  test("NB-003: the notebook button is small, says what it is for, and stays clear of the bottom of the screen", async ({ browser }) => {
+  test("NB-003: the notebook button is small, puts no tip over a phone page, and stays clear of the bottom of the screen", async ({ browser }) => {
     const page = await pageFor(browser, QA_EMAILS.patientB, { width: 390, height: 844 });
     await page.goto(`${BASE}/patient/dashboard`);
     await page.evaluate(() => window.localStorage.removeItem("mr-notebook-hint-v1"));
@@ -602,8 +602,18 @@ test.describe("announcements and the notebook", () => {
     const button = page.getByTestId("notebook-button").filter({ visible: true });
     await expect(button).toBeVisible({ timeout: 60_000 });
 
-    // The tip appears beside it on a first visit.
-    await expect(page.getByRole("note")).toContainText("Use me for quick notes", { timeout: 15_000 });
+    // On a laptop the tip appears beside it on a first visit. On a phone it
+    // lay over the page being read, so there is none: seen on the laptop
+    // first, so its absence below is not a tip that had yet to arrive.
+    const tip = page.getByRole("note").filter({ hasText: "Use me for quick notes" });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.reload();
+    await expect(tip).toBeVisible({ timeout: 60_000 });
+    await page.evaluate(() => window.localStorage.removeItem("mr-notebook-hint-v1"));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.reload();
+    await expect(button).toBeVisible({ timeout: 60_000 });
+    await expect(tip).toBeHidden();
 
     // Above the phone's tab bar, never on it.
     const bar = await page.locator("[data-tabbar]").boundingBox();

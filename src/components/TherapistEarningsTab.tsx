@@ -98,6 +98,31 @@ function NotificationBanner({ request }: { request: CompletedRequest }) {
   );
 }
 
+function EarningStatus({ row: r }: { row: TherapistEarningRow }) {
+  return (
+    <>
+      <span
+        className={`font-semibold px-2.5 py-1 rounded-full ${
+          r.status === "paid_out"
+            ? "text-green-700 bg-green-50"
+            : "text-slate-600 bg-slate-100"
+        }`}
+      >
+        {r.status === "paid_out" ? "Paid Out" : "Pending"}
+      </span>
+      {/* When it was paid, and how, so a payout can be matched
+          to a bank statement line. */}
+      {r.status === "paid_out" && (r.paidAt || r.paidVia) && (
+        <span className="mt-1 block text-[12px] text-slate-600" data-testid="earning-paid-detail">
+          {r.paidAt ? formatDate(r.paidAt) : ""}
+          {r.paidAt && r.paidVia ? " \u00b7 " : ""}
+          {r.paidVia ?? ""}
+        </span>
+      )}
+    </>
+  );
+}
+
 export default function TherapistEarningsTab({
   rows,
   pendingOwedPaise,
@@ -227,7 +252,7 @@ export default function TherapistEarningsTab({
               {filteredRows.length} session{filteredRows.length === 1 ? "" : "s"}
             </span>
           </h2>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
             <input
               aria-label="Filter by session ID"
               type="text"
@@ -273,7 +298,7 @@ export default function TherapistEarningsTab({
               <option value="pending">Pending</option>
             </select>
           </div>
-          <div className="grid grid-cols-1 items-end gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 items-end gap-2 lg:grid-cols-4">
             <div>
               <p className="mb-1 text-[11px] font-semibold text-slate-600">From</p>
               <DateField value={fromDate} onChange={setFromDate} ariaLabel="From date" />
@@ -293,7 +318,39 @@ export default function TherapistEarningsTab({
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* On a phone each session is a card: the seven-column table put the
+            amounts, the reason for the screen, past the right edge. */}
+        <ul className="space-y-2.5 sm:hidden" data-testid="earnings-cards">
+          {filteredRows.length === 0 ? (
+            <li className="py-6 text-center text-sm text-slate-500">No sessions match these filters.</li>
+          ) : (
+            pageRows.map((r) => (
+              <li key={r.id} className="rounded-xl border border-slate-200 p-3.5 text-sm">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-bold text-slate-900 [overflow-wrap:anywhere]">{r.patientName}</p>
+                    <p className="text-slate-600">{r.categoryTitle}</p>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p className="text-base font-bold tabular-nums text-teal-700">{formatInr(r.earningPaise)}</p>
+                    <p className="text-[13px] tabular-nums text-slate-500">of {formatInr(r.feePaise)}</p>
+                  </div>
+                </div>
+                <div className="mt-2.5 flex flex-wrap items-start justify-between gap-2 border-t border-slate-100 pt-2.5 text-[13px]">
+                  <span className="text-slate-600">
+                    {formatDate(r.date)}
+                    {r.sessionCode && <span className="ml-2 font-mono text-slate-500">{r.sessionCode}</span>}
+                  </span>
+                  <span className="text-right">
+                    <EarningStatus row={r} />
+                  </span>
+                </div>
+              </li>
+            ))
+          )}
+        </ul>
+
+        <div className="hidden overflow-x-auto sm:block">
           <table className="w-full text-xs">
             <thead>
               <tr className="text-left text-slate-500 border-b border-slate-200">
@@ -325,32 +382,15 @@ export default function TherapistEarningsTab({
                       {formatInr(r.earningPaise)}
                     </td>
                     <td className="py-2.5">
-                      <span
-                        className={`font-semibold px-2.5 py-1 rounded-full ${
-                          r.status === "paid_out"
-                            ? "text-green-700 bg-green-50"
-                            : "text-slate-600 bg-slate-100"
-                        }`}
-                      >
-                        {r.status === "paid_out" ? "Paid Out" : "Pending"}
-                      </span>
-                      {/* When it was paid, and how, so a payout can be matched
-                          to a bank statement line. */}
-                      {r.status === "paid_out" && (r.paidAt || r.paidVia) && (
-                        <span className="mt-1 block text-[12px] text-slate-600" data-testid="earning-paid-detail">
-                          {r.paidAt ? formatDate(r.paidAt) : ""}
-                          {r.paidAt && r.paidVia ? " \u00b7 " : ""}
-                          {r.paidVia ?? ""}
-                        </span>
-                      )}
+                      <EarningStatus row={r} />
                     </td>
                   </tr>
                 ))
               )}
             </tbody>
           </table>
-          <ListPager pager={pager} noun="session" />
         </div>
+        <ListPager pager={pager} noun="session" />
       </div>
     </div>
   );

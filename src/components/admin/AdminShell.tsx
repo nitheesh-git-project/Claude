@@ -406,8 +406,7 @@ export default function AdminShell({
     // linking to the rows it counted carries `view`, and it has to survive
     // into the URL for the target screen to read it -- `useSearchParams`
     // follows a pushState, so the screen applies it during its own render
-    // rather than after a mount it never has (every screen is already
-    // mounted).
+    // whether that is its first or it was opened before.
     if (view) params.set("view", view);
     window.history.pushState(null, "", `${window.location.pathname}?${params.toString()}`);
   }
@@ -431,6 +430,19 @@ export default function AdminShell({
   // panel costs work and protects nothing they didn't choose.
 
   const activeSection = sections.find((s) => s.key === sectionKey) ?? firstSection;
+
+  // Only screens that have been opened are drawn. All of them used to be,
+  // hidden, on every visit: over twelve thousand elements on a clinic with
+  // twenty-nine sessions, for a page whose first screen needs a few hundred.
+  // Once opened a screen stays, hidden with CSS, so a half-typed filter or an
+  // open row survives a look at another one. Set during render, so a screen's
+  // first frame is itself and never a blank.
+  const activeTabDef = activeSection.tabs.find((t) => t.key === tabKey);
+  const activeScreenKey = activeTabDef?.visibleSubs.length
+    ? `${activeSection.key}:${tabKey}/${subByTab[`${activeSection.key}:${tabKey}`] ?? activeTabDef.visibleSubs[0].key}`
+    : `${activeSection.key}:${tabKey}`;
+  const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set([activeScreenKey]));
+  if (!opened.has(activeScreenKey)) setOpened(new Set([...opened, activeScreenKey]));
 
   // A tab with chips counts what its chips count; badges are keyed the same
   // way as `screens` ("<section>:<tab>" or "<section>:<tab>/<sub>").
@@ -524,7 +536,7 @@ export default function AdminShell({
           onClick={() => navigate(section.key, section.tabs[0].key)}
           aria-current={active ? "page" : undefined}
           title={section.label}
-          className={`relative mx-1.5 flex min-h-[60px] flex-col items-center justify-center gap-1 rounded-xl px-0.5 py-2 text-[11px] leading-tight tracking-tight transition ${
+          className={`relative mx-1.5 flex min-h-[60px] w-[calc(100%-0.75rem)] flex-col items-center justify-center gap-1 rounded-xl px-0.5 py-2 text-[11px] leading-tight tracking-tight transition ${
             active ? "bg-teal-50 font-bold text-teal-800" : "font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-900"
           }`}
         >
@@ -958,7 +970,7 @@ export default function AdminShell({
                   <div className="mt-1 max-w-2xl">
                     <p className="text-xs text-slate-600">{activeTab.blurb}</p>
                     {activeTab.example && (
-                      <p className="mt-0.5 text-xs text-slate-500">
+                      <p className="mt-0.5 hidden text-xs text-slate-500 sm:block">
                         <span className="font-semibold text-slate-600">For example:</span>{" "}
                         {activeTab.example}
                       </p>
@@ -967,7 +979,7 @@ export default function AdminShell({
                 );
               })()}
             </div>
-            <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
+            <div className="flex w-full items-center gap-2 sm:w-auto sm:gap-3">
               <AdminGlobalSearch entities={searchEntities} screens={searchScreens} />
               {/* Beside the search: it acts on the screen in front of you. */}
               <RefreshButton />
@@ -1039,14 +1051,14 @@ export default function AdminShell({
             </div>
           )}
 
-          {/* Every screen stays mounted and is hidden with CSS rather than
-              unmounted, so a half-typed filter or an open row survives a
-              look at another screen. */}
+          {/* Opened screens stay mounted and are hidden with CSS; the rest
+              are not drawn until somebody opens them (see `opened`). */}
           {sections.flatMap((section) =>
             section.tabs.map((t) => {
               const key = `${section.key}:${t.key}`;
               const shown = section.key === activeSection.key && t.key === tabKey;
               if (!t.visibleSubs.length) {
+                if (!opened.has(key)) return null;
                 return (
                   <div key={key} className={shown ? "" : "hidden"}>
                     {screens[key] ?? null}
@@ -1054,8 +1066,9 @@ export default function AdminShell({
                 );
               }
               // A tab holding several old screens: a row of chips, then the
-              // chosen screen. Every chip's screen stays mounted, like every
-              // tab's, so a half-typed filter survives a look at another.
+              // chosen screen. A chip's screen follows the same rule as a
+              // tab's: drawn when first opened, then kept.
+              if (!t.visibleSubs.some((x) => opened.has(`${key}/${x.key}`))) return null;
               const activeSubKey = subByTab[key] ?? t.visibleSubs[0].key;
               return (
                 <div key={key} className={shown ? "" : "hidden"}>
@@ -1085,7 +1098,7 @@ export default function AdminShell({
                       </div>
                     </div>
                   )}
-                  {t.visibleSubs.map((x) => (
+                  {t.visibleSubs.filter((x) => opened.has(`${key}/${x.key}`)).map((x) => (
                     <div key={x.key} className={x.key === activeSubKey ? "" : "hidden"}>
                       {screens[`${key}/${x.key}`] ?? null}
                     </div>

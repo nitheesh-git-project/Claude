@@ -247,7 +247,9 @@ export default function CatalogCard({
                   row cannot go below its one-line width. (The 9px the layout
                   audit saw on the Book page was the grid around the cards;
                   see ProgramCards.) */}
-              <span className="min-w-0 truncate">{meta.join(" · ")}</span>
+              {/* The first two facts: a third was cut to "1-..." on a phone.
+                  All of them are in "View full details". */}
+              <span className="min-w-0 truncate">{meta.slice(0, 2).join(" · ")}</span>
             </span>
             <span className="font-display shrink-0 text-lg font-bold text-slate-900">
               {data.rupeesOnly ? rupees(data.pricePaise) : <Price paise={data.pricePaise} />}

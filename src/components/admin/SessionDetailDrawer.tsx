@@ -1,5 +1,6 @@
 "use client";
 
+import { sessionStatusStyle } from "@/lib/sessionStatusStyle";
 import ActivityTimeline from "@/components/admin/ActivityTimeline";
 import CopyText from "@/components/system/CopyText";
 import AdminSessionSummary from "@/components/admin/AdminSessionSummary";
@@ -580,21 +581,13 @@ export default function SessionDetailDrawer({
 
             <div className="flex items-center justify-between flex-wrap gap-2">
               <span
-                className={`capitalize font-semibold px-2.5 py-1 rounded-full ${
-                  a.status === "completed"
-                    ? "text-teal-700 bg-teal-50"
-                    : a.status === "cancelled"
-                    ? "text-red-700 bg-red-50"
-                    : a.status === "confirmed"
-                    ? "text-purple-700 bg-purple-50"
-                    : "text-amber-700 bg-amber-50"
-                }`}
+                className={`capitalize font-semibold px-2.5 py-1 rounded-full ${sessionStatusStyle(a.status)}`}
               >
                 {a.status}
               </span>
               {a.status === "completed" && a.no_show && (
-                <span className="capitalize font-semibold px-2.5 py-1 rounded-full text-slate-600 bg-slate-100">
-                  No-Show
+                <span className={`font-semibold px-2.5 py-1 rounded-full ${sessionStatusStyle(a.status, true)}`}>
+                  No-show
                 </span>
               )}
               {/* Same one reading as the row on a patient's profile, so the

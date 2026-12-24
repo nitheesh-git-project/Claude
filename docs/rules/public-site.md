@@ -326,7 +326,11 @@ Eight pages from one design system, the word budgets, why every photograph carri
   (`readPublicSectionVisibility`), never `SITE_SETTINGS_SELECT`: a missing
   column or a failed read shows all three. Guard:
   `e2e/public-section-visibility.spec.ts`.
-- **The patient's Book a session screen uses the public cards.**
+- **The patient's Book a session screen asks how first, then shows cards.**
+  With both kinds on sale, `BookingModeSwitch` puts Video session and Home
+  visit side by side at the top and lists only the chosen kind (video first);
+  the two lists used to follow each other, so every condition was on the page
+  twice. The cards are the public ones.
   `PatientBookingHub` renders `ProgramCards` and `HomeVisitConditions`, so a
   tap on a consultation opens the same detail pop-up as `/conditions` and
   `/home-visit`; it used to draw the bare cards, and a tap did nothing.
@@ -1043,6 +1047,16 @@ Eight pages from one design system, the word budgets, why every photograph carri
   stops under reduced motion. The patient and therapist doors swap to a
   second photo on their register tab. Guard: AUTH-UI-001.
 
+- **The public site says where home visits happen, and only offers them where
+  they do.** With one or two cities the home headline names them
+  (`homeVisitHeadline`: "by video, or at home in Puttur"); past that it is
+  "at your home" and the pincode box answers. For a visitor in a country we
+  do not visit, `HomeVisitOnly` / `homeVisitsOffered` drop the headline line,
+  the home page's Home visit band, the closing button, the Explore tile and
+  the condition picker's choice, the way the nav and footer already did.
+  Payment copy on a page everybody reads says "online", never "UPI" or "in ₹":
+  the price beside it may be in dollars.
+
 - **Home visits are sold only when they can be booked.** The master switch
   alone is not "bookable": switched on with no active service area, or with no
   condition priced, the first step ("check my pincode") could only answer no.
@@ -1051,7 +1065,7 @@ Eight pages from one design system, the word budgets, why every photograph carri
   `loadHomeVisitSupply()`) answers `live` (switch + >=1 active area + >=1
   price), `coming` (switch on, one of the others missing) or `off`. Every
   public list - the nav, the footer, the Explore tiles, the sticky bar, the
-  home page's "Option two" band - treats only `live` as bookable. `coming`
+  home page's "Home visit" band - treats only `live` as bookable. `coming`
   says "Home visits are coming to <cities>" (or "soon") with no button to
   nowhere; `/home-visit` in that state is a short notice offering a video
   session, and when `live` its hero says "We visit: <areas>" and carries an

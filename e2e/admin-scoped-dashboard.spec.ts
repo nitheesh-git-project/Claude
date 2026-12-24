@@ -35,7 +35,7 @@ function sectionOf(href: string): string | null {
  * Only what is actually on screen.
  *
  * Two things make a bare getByText useless on this dashboard, and both look
- * like product bugs when they bite. Every screen is mounted at once behind
+ * like product bugs when they bite. Every opened screen stays mounted behind
  * `hidden` (AdminShell keeps a half-typed filter alive across tab changes),
  * so "Owed to therapists" also matches the Money glossary's own term list.
  * And the navigation is rendered once per width -- phone top bar and
@@ -179,7 +179,7 @@ test.describe("Suite S: scoped admin dashboards", () => {
       // A full admin's dashboard names itself too -- "Master Admin", not a
       // generic "Admin Panel" that says nothing about which of the four
       // this is. Two on screen; the copy in Team & Access's scope picker is
-      // on a mounted-but-hidden screen and does not count.
+      // on a screen nobody has opened and does not count.
       await expect(onScreen(page, DASHBOARD_NAME.full)).toHaveCount(2);
       // Nothing is withheld, so there is nothing to account for -- a card
       // saying "you can open everything" is a line nobody needs to read.
@@ -197,7 +197,7 @@ test.describe("Suite S: scoped admin dashboards", () => {
     // Nothing this feature added is a button that writes -- the Today screen
     // is a render. What it can still get wrong is identity under churn: the
     // header eyebrow and the sidebar brand re-render on every tab change
-    // (AdminShell keeps every screen mounted and swaps which is hidden), so
+    // (AdminShell keeps every opened screen mounted and swaps which is hidden), so
     // a name that duplicated or vanished after enough navigations would be
     // a real defect nobody would find by clicking twice.
     test.setTimeout(180_000);

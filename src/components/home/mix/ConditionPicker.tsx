@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "motion/react";
 import CatalogImage from "@/components/catalog/CatalogImage";
 import Link from "@/components/system/ProgressLink";
 import ConditionFilm from "@/components/home/mix/ConditionFilm";
+import { usePricing } from "@/components/pricing/PricingProvider";
 import QuickStartCard from "@/components/home/mix/QuickStartCard";
 import { conditionClipFor } from "@/lib/conditionClips";
 import { mayNudge, panelScrollTarget, type PanelScrollInput } from "@/lib/panelScroll";
@@ -59,7 +60,7 @@ const EASE = [0.16, 1, 0.3, 1] as const;
  */
 export default function ConditionPicker({
   conditions,
-  homeVisitBookable,
+  homeVisitBookable: homeVisitLive,
   hasMore,
   subtitle,
   homeVisitPlace = null,
@@ -72,6 +73,9 @@ export default function ConditionPicker({
   homeVisitPlace?: string | null;
   whatsappHref?: string | null;
 }) {
+  const { homeVisitsOffered } = usePricing();
+  // Not offered to a visitor in a country we do not visit.
+  const homeVisitBookable = homeVisitLive && homeVisitsOffered;
   const [index, setIndex] = useState(0);
   const reduce = useHydrationSafeReducedMotion();
   const tiles = useRef<(HTMLButtonElement | null)[]>([]);

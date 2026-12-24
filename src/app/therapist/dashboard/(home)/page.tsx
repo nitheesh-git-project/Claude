@@ -65,20 +65,7 @@ export default async function TherapistDashboardPage() {
         </>
       }
     >
-      <RateSessionReminder
-        role="therapist"
-        reminder={rateReminder}
-        viewerName={d.profile?.full_name ?? null}
-        sessionsHref="/therapist/dashboard/sessions"
-      />
       <DashboardOverview
-        // Above the greeting while a patient waits on onboarding: their own
-        // Health Profile is locked until it is done.
-        banner={
-          d.onboardingBanner.length > 0 ? (
-            <OnboardingNeededBanner patients={d.onboardingBanner} />
-          ) : undefined
-        }
         greeting="Your practice today"
         // The session in progress, or the next one, as a card with what can
         // be done with it now (renderTherapistNextUp).
@@ -86,12 +73,24 @@ export default async function TherapistDashboardPage() {
           renderTherapistNextUp(d) ?? therapistNoNextUpLine(d.appointments, d.nowMs)
         }
         // Today's sessions in order, right under Next up: the shape of the
-        // day without opening Sessions.
+        // day without opening Sessions. Then the upkeep: patients whose Health
+        // Profile is locked until somebody fills it in, and the session still
+        // to rate. Both used to come first, which on a phone put the next
+        // session a screen and a half down.
         lead={
-          <TherapistToday
-            rows={d.todayRows}
-            names={new Map([...d.patientMap].map(([id, p]) => [id, p.full_name ?? "A patient"]))}
-          />
+          <div className="space-y-5">
+            <TherapistToday
+              rows={d.todayRows}
+              names={new Map([...d.patientMap].map(([id, p]) => [id, p.full_name ?? "A patient"]))}
+            />
+            {d.onboardingBanner.length > 0 && <OnboardingNeededBanner patients={d.onboardingBanner} />}
+            <RateSessionReminder
+              role="therapist"
+              reminder={rateReminder}
+              viewerName={d.profile?.full_name ?? null}
+              sessionsHref="/therapist/dashboard/sessions"
+            />
+          </div>
         }
         cells={d.overviewCells}
         feed={d.therapistFeed}

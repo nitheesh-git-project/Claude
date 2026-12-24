@@ -381,7 +381,7 @@ export default function QuickStartCard({
           <span />
         )}
         <span className="text-xs text-slate-600">
-          {activeMode === "home" ? "Pay online or in cash" : "UPI · Razorpay · no app needed"}
+          {activeMode === "home" ? "Pay online or in cash" : "Secure payment · no app needed"}
         </span>
       </div>
     </div>

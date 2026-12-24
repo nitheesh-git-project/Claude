@@ -89,6 +89,8 @@ test("PU-002: a returning patient with nothing ahead is told so, not that nothin
   await expect(page.getByText(/^No upcoming sessions - book your next one/)).toBeVisible({
     timeout: 60_000,
   });
-  await expect(page.getByText("No upcoming sessions", { exact: true })).toBeVisible();
+  // Said once: the figures strip no longer has a "Next session" tile that
+  // repeats it.
+  await expect(page.getByText(/No upcoming sessions/).filter({ visible: true })).toHaveCount(1);
   await expect(page.getByText(/Nothing booked yet/)).toHaveCount(0);
 });

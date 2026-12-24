@@ -17,7 +17,7 @@ const PATHS = [
     lede: "You have pain or a recent surgery and want a specialist to assess it.",
     points: [
       "Slots shown in your own timezone",
-      "Instant UPI payment in ₹",
+      "Price shown before you pay",
       "Upload X-rays / MRI before the call",
     ],
     href: "/book",

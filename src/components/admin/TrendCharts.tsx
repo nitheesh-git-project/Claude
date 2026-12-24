@@ -122,7 +122,9 @@ export function TrendBarChart({
   const max = Math.max(...values, 1);
   const min = Math.min(...values, 0);
   const span = max - min || 1;
-  const zeroY = ((max - 0) / span) * (chartHeight - 24) + 12;
+  // Room above the tallest bar for its own figure, which used to be cut off.
+  const plotHeight = chartHeight - 32;
+  const zeroY = (max / span) * plotHeight + 20;
 
   return (
     <div ref={ref} className="w-full overflow-x-hidden">
@@ -130,7 +132,7 @@ export function TrendBarChart({
         <line x1={0} y1={zeroY} x2={width} y2={zeroY} stroke="var(--chart-grid)" strokeWidth={1} />
         {buckets.map((b, i) => {
           const value = values[i] ?? 0;
-          const h = (Math.abs(value) / span) * (chartHeight - 24);
+          const h = (Math.abs(value) / span) * plotHeight;
           const x = i * slotWidth + (slotWidth - barWidth) / 2;
           const y = value >= 0 ? zeroY - h : zeroY;
           return (

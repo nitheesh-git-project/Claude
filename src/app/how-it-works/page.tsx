@@ -46,8 +46,8 @@ function stepsFor(homeVisitEnabled: boolean, sessionLine: string): Step[] {
       alt: "A patient smiling as she books her session on her phone at home",
       title: "Book a slot",
       body: homeVisitEnabled
-        ? "Video call or home visit. Your timezone, paid over UPI."
-        : "A time in your own timezone, paid over UPI.",
+        ? "On video or, where we visit, at home. Pay online."
+        : "A time in your own timezone, paid online.",
     },
     {
       photoId: "reports",

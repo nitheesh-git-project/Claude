@@ -19,6 +19,8 @@ const NotebookDialog = dynamic(() => import("./NotebookDialog"), { ssr: false })
 /** How long after landing the hint appears, and how long it stays. */
 const HINT_DELAY_MS = 1200;
 const HINT_SHOW_MS = 7000;
+/** Room beside the button for the hint: a laptop, not a phone. */
+const WIDE = "(min-width: 1024px)";
 /** How much of the notebook stays on screen when it steps into the edge:
  *  inside the page's own side margin, so the strip never touches a card --
  *  16px on a phone, 24px from `sm`. */
@@ -35,10 +37,12 @@ const TUCK_VISIBLE_PX = { phone: 11, wide: 22 };
  * assessment's action bar), and the button lifts above it, or tucks into the
  * right edge when lifting would cost half the screen (`placeNotebook`).
  *
- * For its first few visits it says what it is for in a small bubble beside it
- * ("Use me for quick notes..."), which fades by itself and never again once
- * the notebook has been opened (`mr-notebook-hint-v1`, a per-browser
- * convenience read in a mount effect so the server render never depends on it).
+ * On a laptop, for its first few visits, it says what it is for in a small
+ * bubble beside it ("Use me for quick notes..."), which fades by itself and
+ * never again once the notebook has been opened (`mr-notebook-hint-v1`, a
+ * per-browser convenience read in a mount effect so the server render never
+ * depends on it). Never on a phone: there the bubble lay over the page being
+ * read, and the notebook explains itself when it opens (NotebookTour).
  *
  * Drawn from boxes rather than an icon, on purpose -- it is the cover of the
  * thing it opens (same colour, same band, same ribbon), so the opening
@@ -89,6 +93,7 @@ function Launcher({ ownerFirstName }: { ownerFirstName: string | null }) {
 
   // The first-visits hint.
   useEffect(() => {
+    if (!window.matchMedia(WIDE).matches) return;
     const stored = readHint();
     if (!shouldShowNotebookHint(stored)) return;
     const show = window.setTimeout(() => {
@@ -226,7 +231,7 @@ function Launcher({ ownerFirstName }: { ownerFirstName: string | null }) {
             <div
               role="note"
               id="notebook-hint"
-              className="mr-notebook-hint absolute bottom-1 right-[calc(100%+10px)] w-max max-w-[min(15rem,calc(100vw-6rem))] rounded-2xl bg-slate-900 px-3.5 py-2.5 text-[13px] font-medium leading-snug text-white shadow-lg"
+              className="mr-notebook-hint absolute hidden lg:block bottom-1 right-[calc(100%+10px)] w-max max-w-[min(15rem,calc(100vw-6rem))] rounded-2xl bg-slate-900 px-3.5 py-2.5 text-[13px] font-medium leading-snug text-white shadow-lg"
             >
               Use me for quick notes. A few words, short and to the point.
               {hint && (
