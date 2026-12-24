@@ -274,8 +274,8 @@ test.describe("Catalog cover images", () => {
     // catalogue somebody had worded differently -- which is a passing product
     // and a broken test.
     // The video list, which the page opens on; the home-visit list is the
-    // other choice at the top (BookingModeSwitch).
-    await expect(page.getByText("Cover point one").first()).toBeVisible();
+    // other choice at the top (BookingModeSwitch). A compact card leaves its
+    // points to the pop-up, read below.
     await expect(
       page.locator(`a[href="/book?category=${categoryLinkKey}"]`).first()
     ).toBeVisible();
@@ -283,13 +283,14 @@ test.describe("Catalog cover images", () => {
     // A tap on the card opens the same detail pop-up a visitor gets on
     // /conditions (it did nothing on the dashboard), with booking inside it.
     // Tap until it opens: a tap before the dashboard has hydrated is dropped.
-    const details = page.getByRole("button", { name: /^View full details for/ }).first();
+    const details = page.getByRole("button", { name: `View full details for ${CATEGORY_TITLE}` }).first();
     const dialog = page.getByRole("dialog").filter({ has: page.locator('a[href^="/book"]') });
     await expect(async () => {
       if (!(await dialog.isVisible())) await details.click();
       await expect(dialog).toBeVisible({ timeout: 3_000 });
     }).toPass({ timeout: 30_000 });
     await expect(dialog.locator('a[href^="/book"]').first()).toBeVisible();
+    await expect(dialog.getByText("Cover point one").first()).toBeVisible();
   });
 
   test("CI-011 a row with no cover still renders at the same height", async ({ page }) => {

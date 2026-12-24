@@ -258,7 +258,7 @@ export default function TherapistEarningsTab({
               type="text"
               value={sessionCodeFilter}
               onChange={(e) => setSessionCodeFilter(e.target.value)}
-              placeholder="Filter by Session ID"
+              placeholder="Session ID"
               className="h-10 w-full rounded-lg border border-slate-300 px-3 text-xs font-mono"
             />
             <select

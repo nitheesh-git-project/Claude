@@ -1,3 +1,4 @@
+import HomeVisitOnly from "@/components/pricing/HomeVisitOnly";
 import { Reveal, Stagger, StaggerItem } from "@/components/motion/primitives";
 import { SCENE_CLIPS } from "@/lib/sceneClips";
 import SceneClip from "@/components/marketing/SceneClip";
@@ -14,13 +15,18 @@ import { REAL_BENEFITS, whyChooseUsFor, whyChooseUsWide, type WhyItem } from "@/
  * (site_settings.booking_languages), so the language tile never offers one
  * the booking form does not.
  */
-export function WhyChooseUsGrid({
-  compact = false,
-  languages,
-  teamInitials = [],
-  homeVisitBookable = true,
-  omit = [],
-}: {
+export function WhyChooseUsGrid(props: WhyChooseUsGridProps) {
+  if (props.homeVisitBookable === false) return <Grid {...props} />;
+  // The "at home" half of a tile is not promised to a visitor in a country
+  // we do not visit.
+  return (
+    <HomeVisitOnly fallback={<Grid {...props} homeVisitBookable={false} />}>
+      <Grid {...props} />
+    </HomeVisitOnly>
+  );
+}
+
+type WhyChooseUsGridProps = {
   /** Tiles another band on the same page already says. /mission leaves out
    *  "physios": the credentials point lives on /team, where a visitor is
    *  judging who will treat them. */
@@ -32,7 +38,15 @@ export function WhyChooseUsGrid({
   /** Initials of therapists actually published on /team. Empty draws no
    *  avatars -- the tile used to show four invented people. */
   teamInitials?: string[];
-}) {
+};
+
+function Grid({
+  compact = false,
+  languages,
+  teamInitials = [],
+  homeVisitBookable = true,
+  omit = [],
+}: WhyChooseUsGridProps) {
   const items = whyChooseUsFor(homeVisitBookable).filter((item) => !omit.includes(item.key));
   const wide = whyChooseUsWide(items.map((item) => item.key));
   return (

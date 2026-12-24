@@ -302,23 +302,26 @@ test.describe("Session Completed cutoff", () => {
     const card = page.locator("div", { hasText: "Session Completed Cutoff" }).last();
     const input = card.locator('input[type="number"]');
     await input.waitFor({ timeout: 30_000 });
-    await input.fill("45");
-    await card.getByRole("button", { name: "Save" }).click();
-    // The write is what matters; the badge waits on a router.refresh() that
-    // re-runs the whole admin page, which is slow enough to outlast a tight
-    // assertion while the save itself has already landed.
-    await expect
-      .poll(
-        async () => {
-          const { data } = await db
-            .from("site_settings")
-            .select("session_completed_after_minutes")
-            .maybeSingle();
-          return data?.session_completed_after_minutes;
-        },
-        { timeout: 60_000 }
-      )
-      .toBe(45);
+    // A number typed before the page has hydrated never reaches the form, and
+    // Save then sends the old one. Saving 45 twice is harmless, so both are
+    // repeated until the row says 45. The write is what matters; the badge
+    // waits on a router.refresh() of the whole admin page.
+    await expect(async () => {
+      await input.fill("45");
+      await card.getByRole("button", { name: "Save" }).click();
+      await expect
+        .poll(
+          async () => {
+            const { data } = await db
+              .from("site_settings")
+              .select("session_completed_after_minutes")
+              .maybeSingle();
+            return data?.session_completed_after_minutes;
+          },
+          { timeout: 5_000 }
+        )
+        .toBe(45);
+    }).toPass({ timeout: 60_000 });
     await expect(card.getByText("Saved.")).toBeVisible({ timeout: 60_000 });
     await ctx.close();
   });
