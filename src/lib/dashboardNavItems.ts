@@ -124,10 +124,11 @@ export function buildPatientNavItems({
       href: "/patient/dashboard/profile",
       children: [
         { id: "profile-photo", label: "Photo", icon: "fa-image" },
-        { id: "personal-details", label: "Personal Details", icon: "fa-id-card" },
-        { id: "contact-details", label: "Contact Details", icon: "fa-address-book" },
-        { id: "my-addresses", label: "My Addresses", icon: "fa-map-pin" },
-        { id: "account-security", label: "Account Security", icon: "fa-lock" },
+        { id: "personal-details", label: "Personal details", icon: "fa-id-card" },
+        { id: "contact-details", label: "Emergency contact", icon: "fa-address-book" },
+        { id: "my-addresses", label: "My addresses", icon: "fa-map-pin" },
+        { id: "account-security", label: "Sign-in and password", icon: "fa-lock" },
+        { id: "your-data", label: "Your data", icon: "fa-file-shield" },
       ],
     },
   ];

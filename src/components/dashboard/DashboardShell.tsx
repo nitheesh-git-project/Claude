@@ -201,6 +201,11 @@ export default function DashboardShell({
   function scrollToSection(id: string) {
     const el = document.getElementById(id);
     if (!el) return;
+    // A section can be a closed row (the patient's Edit Profile), or sit in
+    // one: arriving there means it is open.
+    for (let node: HTMLElement | null = el; node; node = node.parentElement) {
+      if (node instanceof HTMLDetailsElement) node.open = true;
+    }
     const y = el.getBoundingClientRect().top + window.scrollY - (offsetTop ? 96 : 88);
     window.scrollTo({ top: y, behavior: "smooth" });
     // preventDefault skipped the browser's own hash update -- set it so

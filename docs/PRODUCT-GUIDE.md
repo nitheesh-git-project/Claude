@@ -2594,6 +2594,10 @@ same question:
   what have I been paid.
 - The patient's three package entries became one Packages screen.
 
+A patient's Edit Profile is a list of rows, each saying what is on file; a row
+opens to read, and to change after **Edit**. Payments lists each receipt on one
+line, and a tap opens its details.
+
 Naming follows one rule per role, so no word carries two meanings: money
 owed *to* you is **Earnings** (therapist and hospital alike), money going
 *out* is **Payments** (patient), and the clinic's own books are **Money**

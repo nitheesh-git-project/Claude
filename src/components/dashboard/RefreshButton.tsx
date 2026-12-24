@@ -66,7 +66,7 @@ export default function RefreshButton({
       // screen reader mid-action; the visible text is what moves.
       aria-label="Refresh this screen"
       title="Refresh this screen"
-      className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs lg:min-h-0 font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${
+      className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-xl border px-3 py-2 text-[13px] lg:min-h-0 font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${
         hasUpdates
           ? "border-teal-300 bg-teal-50 text-teal-800 hover:bg-teal-100"
           : "border-transparent text-slate-500 hover:bg-slate-100 lg:border-slate-300 lg:bg-white lg:text-slate-700 lg:hover:bg-slate-50"

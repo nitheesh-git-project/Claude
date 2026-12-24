@@ -60,6 +60,7 @@ export default function SessionFilterList({
   emptyBody,
   nowMs,
   openOnPast = false,
+  open = false,
 }: {
   sessions: FilterableSession[];
   cardsById: Record<string, ReactNode>;
@@ -72,6 +73,8 @@ export default function SessionFilterList({
   /** With nothing ahead, open on Past instead of an empty Upcoming -- the
    *  patient's page, whose summary has just said nothing is coming up. */
   openOnPast?: boolean;
+  /** See SessionsView. */
+  open?: boolean;
 }) {
   const [picked, setWhen] = useState<When | null>(null);
   const [mode, setMode] = useState<Mode>("all");
@@ -127,14 +130,14 @@ export default function SessionFilterList({
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {/* Full width on a phone, each tab an equal share: as an
             inline-flex it ran off a 360px screen once the counts grew. */}
-        <div className="flex w-full rounded-xl bg-slate-100 p-1 sm:inline-flex sm:w-auto">
-          {(["upcoming", "past", "cancelled", "all"] as When[]).map((key) => (
+        <div className={`flex w-full rounded-xl p-1 sm:inline-flex sm:w-auto ${open ? "bg-slate-200/70" : "bg-slate-100"}`}>
+          {(["upcoming", "past", "cancelled", "all"] as When[]).filter((key) => !(open && key === "cancelled" && counts.cancelled === 0)).map((key) => (
             <button
               key={key}
               type="button"
               aria-pressed={when === key}
               onClick={() => setWhen(key)}
-              className={`flex flex-1 flex-col items-center whitespace-nowrap rounded-lg px-1 py-1.5 text-xs font-semibold transition sm:flex-none sm:flex-row sm:px-3 ${
+              className={`flex min-h-11 flex-1 flex-col items-center justify-center whitespace-nowrap rounded-lg px-1 py-1 text-xs font-semibold leading-tight transition sm:flex-none sm:flex-row sm:px-3 lg:min-h-9 ${
                 when === key ? "bg-white text-slate-800 shadow-sm" : "text-slate-600 hover:text-slate-900"
               }`}
             >
@@ -147,7 +150,7 @@ export default function SessionFilterList({
         </div>
 
         {hasBothModes && (
-          <div className="flex w-full rounded-xl bg-slate-100 p-1 sm:inline-flex sm:w-auto">
+          <div className={`flex w-full rounded-xl p-1 sm:inline-flex sm:w-auto ${open ? "bg-slate-200/70" : "bg-slate-100"}`}>
             {(
               [
                 ["all", "Both"],
@@ -160,7 +163,7 @@ export default function SessionFilterList({
                 type="button"
                 aria-pressed={mode === key}
                 onClick={() => setMode(key)}
-                className={`flex-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-semibold transition sm:flex-none sm:px-3 ${
+                className={`min-h-11 flex-1 whitespace-nowrap rounded-lg px-2 text-xs lg:min-h-9 font-semibold transition sm:flex-none sm:px-3 ${
                   mode === key ? "bg-white text-slate-800 shadow-sm" : "text-slate-600 hover:text-slate-900"
                 }`}
               >

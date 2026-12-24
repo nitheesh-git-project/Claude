@@ -49,7 +49,7 @@ export default function PatientBookingHub({
 
   if (!hasAnything) {
     return (
-      <p className="py-6 text-center text-sm text-slate-500">
+      <p className="rounded-2xl border border-slate-200 bg-white p-5 text-base text-slate-700">
         Nothing is available to book right now - please check back shortly.
       </p>
     );
@@ -58,12 +58,12 @@ export default function PatientBookingHub({
   // The public cards themselves (/conditions, /home-visit), so a tap on one
   // opens the same detail pop-up a visitor gets, with booking one button away.
   // Compact, as on the home page: photo, name, two lines, time and price,
-  // Book. At phone width the full card (chips and four ticks) was ~800px, and
-  // the list of services ran past 20,000px.
+  // Book. On a phone each is a list row (CatalogCard `phoneRow`): the picture
+  // above the name left about one option to a screen.
   const video = (
-    <ProgramCards programs={categories.map((c) => ({ ...c, points: c.points ?? null }))} columns="three" compact />
+    <ProgramCards programs={categories.map((c) => ({ ...c, points: c.points ?? null }))} columns="three" compact phoneRow />
   );
-  const home = <HomeVisitConditions conditions={homeVisitConditions} />;
+  const home = <HomeVisitConditions conditions={homeVisitConditions} phoneRow />;
 
   // One kind on sale: its cards, and nothing to choose.
   if (homeVisitConditions.length === 0) return video;

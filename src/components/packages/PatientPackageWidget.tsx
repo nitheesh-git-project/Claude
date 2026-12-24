@@ -94,7 +94,7 @@ export default function PatientPackageWidget({
                 src={p.cover?.src}
                 focalX={p.cover?.focalX}
                 focalY={p.cover?.focalY}
-                className="h-40"
+                className="h-28 sm:h-40"
                 testId="programme-cover"
               />
               <div className="space-y-2 p-4 text-xs">
@@ -131,18 +131,18 @@ export default function PatientPackageWidget({
                   </p>
                 )}
 
-                <div className="flex items-center gap-3 pt-2">
+                <div className="flex flex-wrap items-center gap-2 pt-2">
                   {counts.pending > 0 && p.status === "active" && (
                     <button
                       onClick={() => setSchedulingId(p.id)}
-                      className="rounded-lg bg-teal-700 px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-teal-800"
+                      className="min-h-11 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white transition hover:bg-teal-800"
                     >
                       Schedule sessions
                     </button>
                   )}
                   <button
                     onClick={() => setDetailId(p.id)}
-                    className="text-[11px] font-semibold text-teal-700 hover:underline"
+                    className="min-h-11 rounded-xl px-3 text-sm font-semibold text-teal-700 hover:bg-teal-50 hover:underline"
                   >
                     Manage
                   </button>

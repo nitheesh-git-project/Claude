@@ -100,6 +100,25 @@ function readableUnder(el: Element, box: Box): boolean {
   return false;
 }
 
+/** Whether something a person can tap or is reading lies under `face`, seen
+ *  at a 3 x 3 grid of points across it. `own` is the notebook itself. */
+function coversPageAt(face: Box, own: HTMLElement | null): boolean {
+  const xs = [face.left, (face.left + face.right) / 2, face.right];
+  const ys = [face.top, (face.top + face.bottom) / 2, face.bottom];
+  return xs.flatMap((x) => ys.map((y) => [x, y])).some(([x, y]) => {
+    const under = document.elementsFromPoint(x, y).find((el) => !own?.contains(el));
+    if (!under) return false;
+    if (under.closest("a[href], button, input, select, textarea, [role='button'], [data-notebook-avoid]")) return true;
+    return readableUnder(under, face);
+  });
+}
+
+/** Where the tip would sit: its widest (15rem) and two lines tall, to the
+ *  left of the notebook. */
+function tipBox(rest: Box): Box {
+  return { left: rest.left - 10 - 240, right: rest.left - 10, top: rest.bottom - 64, bottom: rest.bottom - 4 };
+}
+
 function Launcher({ ownerFirstName }: { ownerFirstName: string | null }) {
   const [open, setOpen] = useState(false);
   const [hint, setHint] = useState(false);
@@ -114,6 +133,9 @@ function Launcher({ ownerFirstName }: { ownerFirstName: string | null }) {
     const stored = readHint();
     if (!shouldShowNotebookHint(stored)) return;
     const show = window.setTimeout(() => {
+      // Not over a price or a button: this visit goes without, uncounted.
+      const anchor = anchorRef.current;
+      if (!anchor || coversPageAt(tipBox(toBox(anchor.getBoundingClientRect())), anchor)) return;
       setHint(true);
       writeHint(nextNotebookHintValue(stored));
     }, HINT_DELAY_MS);
@@ -161,15 +183,13 @@ function Launcher({ ownerFirstName }: { ownerFirstName: string | null }) {
     // A 3 x 3 grid over its whole face, reaching a few px past the box: the
     // notebook is drawn tilted, so its corners poke out of its rectangle,
     // and a control can clip just a corner.
-    const xs = [rest.left - 3, (rest.left + rest.right) / 2, rest.right + 3];
-    const ys = [rest.top - 3, (rest.top + rest.bottom) / 2, rest.bottom + 3].map((v) => v - lifted.lift);
-    const face: Box = { left: xs[0], right: xs[2], top: ys[0], bottom: ys[2] };
-    const coversPage = xs.flatMap((x) => ys.map((py) => [x, py])).some(([x, py]) => {
-      const under = document.elementsFromPoint(x, py).find((el) => !anchorRef.current?.contains(el));
-      if (!under) return false;
-      if (under.closest("a[href], button, input, select, textarea, [role='button'], [data-notebook-avoid]")) return true;
-      return readableUnder(under, face);
-    });
+    const face: Box = {
+      left: rest.left - 3,
+      right: rest.right + 3,
+      top: rest.top - 3 - lifted.lift,
+      bottom: rest.bottom + 3 - lifted.lift,
+    };
+    const coversPage = coversPageAt(face, anchorRef.current);
     const next = {
       ...(coversPage ? placeNotebook(rest, obstacles, window.innerHeight, true) : lifted),
       // Tucked only because of what is under it (not because a pinned bar

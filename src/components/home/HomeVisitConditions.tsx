@@ -33,10 +33,13 @@ export type PublicHomeVisitCondition = HomeVisitConditionRow & {
 export default function HomeVisitConditions({
   conditions,
   filterable = false,
+  phoneRow = false,
 }: {
   conditions: PublicHomeVisitCondition[];
   /** Filter chips over the grid by what hurts (/home-visit). */
   filterable?: boolean;
+  /** A list row each on a phone (the patient's Book page). */
+  phoneRow?: boolean;
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const selected = conditions.find((c) => c.id === openId) ?? null;
@@ -59,7 +62,7 @@ export default function HomeVisitConditions({
           idPrefix="home-visit"
         />
       )}
-      <Stagger className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+      <Stagger className={`grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 ${phoneRow ? "gap-3 sm:gap-6" : "gap-6"}`}>
         {visible.map((condition) => {
           const option = homeVisitConditionOption(condition);
           return (
@@ -82,7 +85,8 @@ export default function HomeVisitConditions({
                   icon: option.icon,
                 }}
                 onOpenDetails={() => setOpenId(condition.id)}
-                compact={filterable}
+                compact={filterable || phoneRow}
+                phoneRow={phoneRow}
               />
             </StaggerItem>
           );

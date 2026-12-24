@@ -68,6 +68,7 @@ export default function ProgramCards({
   programs,
   columns = "two",
   compact = false,
+  phoneRow = false,
   filterable = false,
 }: {
   programs: PublicProgram[];
@@ -76,6 +77,8 @@ export default function ProgramCards({
   filterable?: boolean;
   /** The home page's shorter cards (CatalogCard `compact`). */
   compact?: boolean;
+  /** A list row each on a phone (the patient's Book page). */
+  phoneRow?: boolean;
   /** /conditions runs a two-column grid; the home page matches it. */
   columns?: "two" | "three";
 }) {
@@ -115,7 +118,7 @@ export default function ProgramCards({
         />
       )}
       <Stagger
-        className={`grid grid-cols-1 gap-6 ${
+        className={`grid grid-cols-1 ${phoneRow ? "gap-3 sm:gap-6" : "gap-6"} ${
           columns === "three" ? "md:grid-cols-2 lg:grid-cols-3" : "md:grid-cols-2"
         }`}
       >
@@ -150,6 +153,7 @@ export default function ProgramCards({
                 }}
                 onOpenDetails={() => setSelected({ program, index: i })}
                 compact={compact}
+                phoneRow={phoneRow}
               />
             </StaggerItem>
           );

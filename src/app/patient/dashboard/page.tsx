@@ -13,6 +13,7 @@ import { formatSlotTime } from "@/lib/formatSlotTime";
 import PatientHomeLead from "@/components/patient/PatientHomeLead";
 import HomeProgressCard from "@/components/patient/HomeProgressCard";
 import HomeSessionCard from "@/components/patient/HomeSessionCard";
+import { patientGreeting } from "@/lib/patientGreeting";
 import { joinWindowIsOpen, patientHomeBlocks, pickHomeSession, type HomeBlockKind } from "@/lib/patientNextStep";
 import { noNextSessionHeadline } from "@/lib/patientOverviewCopy";
 import { formatSessionWhen } from "@/lib/sessionWhenLabel";
@@ -217,10 +218,16 @@ export default async function PatientDashboardPage() {
     }
   }
 
+  const hasUpcoming = !!session || awaitingPayment.length > 0;
+  const booking = (
+    <PatientHomeLead programme={d.homeProgramme} sameAgain={d.homeSameAgain} seenBefore={d.homeSeenBefore} hasUpcoming={hasUpcoming} />
+  );
+  const progress = d.sessionsDone > 0 ? <HomeProgressCard sessionsDone={d.sessionsDone} pain={d.homePain} /> : null;
+
   return (
     <PatientDashboardShell
       data={d}
-      title={`Welcome back, ${d.profile?.full_name ?? "there"}`}
+      title={patientGreeting(d.profile?.full_name, d.appointments.length > 0)}
       // With nothing coming up, the first line says so; with a session, the
       // card under it is the answer.
       subtitle={blocks.some((b) => b.kind === "session" || b.kind === "join" || b.kind === "pay") ? undefined : noNextSessionHeadline(d.bookingHistory)}
@@ -257,18 +264,14 @@ export default async function PatientDashboardPage() {
           every other -- this page used to carry a second, plainer copy. */}
 
       <DashboardOverview
-        lead={
-          <PatientHomeLead
-            programme={d.homeProgramme}
-            sameAgain={d.homeSameAgain}
-            seenBefore={d.homeSeenBefore}
-            hasUpcoming={!!session || awaitingPayment.length > 0}
-          />
-        }
+        // With a session ahead, booking another is the less likely reason to be
+        // here, so how they are doing comes first.
+        lead={hasUpcoming ? progress ?? booking : booking}
         // No figures: every one of them (paid sessions left, how much of the
         // Health Profile is filled in) is said by the card that acts on it.
         cells={[]}
-        brief={d.sessionsDone > 0 ? <HomeProgressCard sessionsDone={d.sessionsDone} pain={d.homePain} /> : undefined}
+        brief={hasUpcoming ? (progress ? booking : undefined) : progress ?? undefined}
+        feedSubtitle="Newest first."
         feed={feed}
         hideEmptyFeed
         // No Quick actions: sessions, payments and My progress are one tap away

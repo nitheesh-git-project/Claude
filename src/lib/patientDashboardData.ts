@@ -1089,6 +1089,15 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
       ];
     });
 
+  // The same count, home-visit programmes included, for every screen that
+  // offers a booking: it goes to the programme before a page that charges.
+  const leftToBook =
+    unscheduled.reduce((sum, u) => sum + u.pending, 0) +
+    ownedHomeVisitPackagesForDisplay.reduce(
+      (sum, p) => sum + (p.status === "active" ? Math.max(p.visit_count - p.visits_used, 0) : 0),
+      0
+    );
+
   // Home exercises for the Overview row: the patient's OWN client, so RLS is
   // the gate; its own call, and anything but a readable plan shows nothing.
   let homeExercises: HomeExercisesFeedInput | null = null;
@@ -1375,6 +1384,7 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
     // be run offers nothing (the companion screen itself is the check).
     liveCheck,
     liveCheckServerNow: new Date(liveNowMs).toISOString(),
+    leftToBook,
     ownedPackages: ownedPackagesForDisplay,
     ownedHomeVisitPackages: ownedHomeVisitPackagesForDisplay,
     bookableCategories: hubCategoriesWithCovers,

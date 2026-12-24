@@ -60,8 +60,8 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   is on file" invited people to retype details that exist or resend a change
   already queued. It is scoped to the section that failed -- a patient's
   saved-addresses read fails on its own and withholds only that card (an
-  empty list offers "Add address", i.e. a duplicate) -- and Account Security
-  always renders. The notice carries the replaced sections' ids, so the
+  empty list offers "Add an address", i.e. a duplicate) -- and Account Security
+  (*Sign-in and password* on the patient's) always renders. The notice carries the replaced sections' ids, so the
   sidebar's section links land on it rather than on nothing.
   The admin dashboard follows the same rule for every read over a table
   that grows (appointments' supplementary column groups, profiles,
@@ -852,8 +852,14 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   Panel". The strip's programme tile ("Programme sessions left") exists only
   for a patient who owns a programme. My programme's nav entry is hidden
   until there is one, but its URL still answers (the tutorial, an old
-  bookmark), so with nothing owned it says so and points at Recommendations
-  (`programme-empty`) instead of a title over a blank page. Change a label here and change it in
+  bookmark), so with nothing owned it says so (`programme-empty`) instead of
+  a title over a blank page. **An empty patient tab never sends anyone to
+  another empty tab:** My programme and Recommendations share `EmptyTabCard`,
+  whose one button is `emptyTabAction` (`src/lib/emptyTabAction.ts`) -- a
+  recommendation only when one is waiting, else the session already booked,
+  with its date, else the programme sessions they have already paid for
+  (`leftToBook`; Sessions' booking buttons follow the same rule, so nobody is
+  sent to pay for a session they own), else booking. Change a label here and change it in
   `src/lib/tutorial.ts` and `patientScenes.tsx` in the same commit; the
   therapist, hospital and admin dashboards keep their own words.
 - **Under the headline, Home is the shortest way to the next booking.**
@@ -866,7 +872,11 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   it with, opening `/book?from=dashboard&category=…&therapist=…` -- the
   therapist is a *request*, and the card says the clinic confirms who is
   free; a card built from a session still to come asks **Need another
-  session?** in outline buttons and never says "last time"). **One main
+  session?** in outline buttons and never says "last time"; so does any
+  *Same again?* while a session is booked or waiting for payment, and it then
+  sits under the progress card, so the booked session is the one main card).
+  The greeting is the first name, and *Welcome back* only for somebody who
+  has booked before (`patientGreeting`). **One main
   button at a time (owner-approved, Dec 2026):** with paid programme sessions
   still to book, "Same again?" is left out; there are no tiles, because the
   Book tab is always there; **Chat to book** is one quiet link under the
@@ -918,12 +928,15 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
 - **Every dashboard tab opens with its answer.** Each patient and therapist
   tab starts with a `TabSummary` (`src/components/dashboard/`): the one
   question the tab exists for, answered in a line, with its one action and
-  at most four small figures -- Sessions (the next session, and no figures:
-  upcoming / past / cancelled are on the list's own tabs, once; with nothing
-  ahead the list opens on Past, and with nothing at all there is no list
-  under a card that has said so), Recommendations (what is waiting, only when something is), My
+  at most four small figures -- Sessions (with a session ahead there is no
+  summary: that session's own card leads the list, marked *Your next session*
+  (`next-session`), with a quiet *Book another*; with nothing ahead the card
+  says so and the list opens on Past, and with nothing at all there is no
+  list under it; an empty Cancelled tab is left out), Recommendations (what is waiting, only when something is), My
   programme (paid sessions left to book, the same pick as Home), Payments
-  (the latest payment; counts of payments, refunds and failures), My progress
+  (the latest payment, and a count of refunds and failures only when there
+  are some; under it one card of one-line receipts, `receiptRow` in
+  `src/lib/receiptRow.ts`, each opening its details), My progress
   ("Am I getting better?" from the same series the charts draw, with the
   graph inside the same card so the question is asked once; home exercises,
   when there are any, come above it), the
@@ -931,7 +944,10 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   Availability (hours a week, the next date that differs, time off),
   Earnings (owed to you, inside the loaded branch only) and My Patients
   (onboarding, profiles not opened, active programmes). Long tabs add
-  `JumpChips`, plain anchors to each section; `.dash-content [id]` keeps a
+  `JumpChips`, plain anchors to each section, except the patient's profile,
+  which is a list of closed rows (`ProfileDetailsList`): each says what is on
+  file (`src/lib/profileSummaries.ts`), opens to read, and shows fields only
+  after **Edit**; a hash or a sidebar entry opens its row (`scrollToSection`); `.dash-content [id]` keeps a
   jumped-to section below the phone's sticky header. Everything the tab held
   before is still below, unchanged. Three rules hold the figures honest:
   **a count is made by the list's own rule** (`sessionsSummary` uses
@@ -947,7 +963,7 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   and never while the status needs attention. A record with no pain or intake
   line reads it from the measure its Improving status was judged on
   (`improvingMeasure`), and claims nothing when a measure has two sides.
-  Guard: `tabSummaries.test.ts`, `patientProgress.test.ts`, HS-005/HS-006,
+  Guard: `tabSummaries.test.ts`, `patientProgress.test.ts`, HS-005/HS-006/HS-010,
   HPL-008.
 - **Home puts the Join button where a patient looks for it.** The session card
   (`HomeSessionCard`, `#home-join`), the one place Home mentions the session,
@@ -1084,7 +1100,8 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   once the page has been still for 0.7 seconds (`holdTuck`), so it does not
   pop in and out at every gap between cards. From `lg` up, for its first three visits and on
   hover or focus, a small tip beside it says *Use me for quick notes. A few words, short and
-  to the point.*; the button stays out while the tip is up, the tip goes on
+  to the point.*; the tip is left out of a visit where it would lie over
+  something to tap or read; the button stays out while the tip is up, the tip goes on
   the first scroll or tap elsewhere (or after a few seconds, or its close
   button), and never shows again once the notebook has been opened. Never on
   a phone, where it lay over the page being read

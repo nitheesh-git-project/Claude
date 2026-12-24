@@ -112,6 +112,7 @@ export default function CatalogCard({
   selected = false,
   selectLabel,
   compact = false,
+  phoneRow = false,
 }: (LinkMode | SelectMode) & {
   /**
    * The home page's version: a two-line summary, no bullet points (they are
@@ -121,6 +122,14 @@ export default function CatalogCard({
    * the page's densest block of text.
    */
   compact?: boolean;
+  /**
+   * The patient's Book page, with `compact`: on a phone a small square picture
+   * beside the name and price, and Book and Details on one line, so about four
+   * options fit a screen instead of one; from a tablet up, the ordinary card
+   * with a shorter picture. A patient is choosing from a list, not being shown
+   * the clinic.
+   */
+  phoneRow?: boolean;
   /**
    * Opens the detail dialog. Optional, because a "View full details" link
    * that opened nothing would be worse than its absence -- every catalogue
@@ -140,7 +149,7 @@ export default function CatalogCard({
         focalY={data.focalY}
         art={data.art}
         icon={data.icon}
-        className="aspect-[4/3] h-auto"
+        className={phoneRow ? "aspect-square h-auto sm:aspect-[16/9]" : "aspect-[4/3] h-auto"}
       />
       {data.badge && (
         <span className="absolute left-2.5 top-2.5 rounded-full bg-white/95 px-2.5 py-1 text-[10.5px] font-semibold text-teal-800 shadow-sm">
@@ -161,7 +170,7 @@ export default function CatalogCard({
 
   return (
     <article
-      className={`flex h-full flex-col rounded-2xl border bg-white p-2.5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg ${
+      className={`${phoneRow ? "grid h-full grid-cols-[84px_minmax(0,1fr)] gap-x-3 sm:flex" : "flex h-full"} flex-col rounded-2xl border bg-white p-2.5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg ${
         selected || data.highlight
           ? "border-teal-500 ring-[3px] ring-teal-50"
           : "border-slate-200 hover:border-teal-400"
@@ -185,7 +194,7 @@ export default function CatalogCard({
         cover
       )}
 
-      <div className="flex flex-1 flex-col px-2 pt-3.5">
+      <div className={`flex flex-1 flex-col ${phoneRow ? "sm:px-2 sm:pt-3.5" : "px-2 pt-3.5"}`}>
         {/* The title opens the dialog as surely as the cover does. The old
             card was one large button, so a tap anywhere on it worked; making
             only the photograph tappable left the most obvious target on the
@@ -209,7 +218,7 @@ export default function CatalogCard({
           </h3>
         )}
         {data.summary && (
-          <p className={`mt-1 text-[15px] leading-relaxed text-slate-600 ${compact ? "line-clamp-2" : ""}`}>
+          <p className={`mt-1 text-[15px] leading-relaxed text-slate-600 ${phoneRow ? "max-sm:hidden" : ""} ${compact ? "line-clamp-2" : ""}`}>
             {data.summary}
           </p>
         )}
@@ -240,7 +249,7 @@ export default function CatalogCard({
         )}
 
         {compact ? (
-          <div className="mt-auto flex items-center justify-between gap-3 border-t border-slate-100 pt-3.5">
+          <div className={`mt-auto flex items-center justify-between gap-3 ${phoneRow ? "sm:border-t sm:border-slate-100 sm:pt-3.5" : "border-t border-slate-100 pt-3.5"}`}>
             <span className="flex min-w-0 items-center gap-1.5 text-sm font-medium text-slate-600">
               <i aria-hidden className="fa-solid fa-clock shrink-0 text-xs text-teal-600" />
               {/* Its own box, so `truncate` can shrink it: bare text in a flex
@@ -249,7 +258,15 @@ export default function CatalogCard({
                   see ProgramCards.) */}
               {/* The first two facts: a third was cut to "1-..." on a phone.
                   All of them are in "View full details". */}
-              <span className="min-w-0 truncate">{meta.slice(0, 2).join(" · ")}</span>
+              <span className="min-w-0 truncate">{phoneRow ? (
+                  // The Video / Home visit switch above already says which.
+                  <>
+                    {meta[0]}
+                    <span className="max-sm:hidden">{meta[1] ? ` · ${meta[1]}` : ""}</span>
+                  </>
+                ) : (
+                  meta.slice(0, 2).join(" · ")
+                )}</span>
             </span>
             <span className="font-display shrink-0 text-lg font-bold text-slate-900">
               {data.rupeesOnly ? rupees(data.pricePaise) : <Price paise={data.pricePaise} />}
@@ -280,7 +297,7 @@ export default function CatalogCard({
         )}
       </div>
 
-      <div className="flex flex-col gap-1.5 px-2 pb-1.5 pt-3">
+      <div className={phoneRow ? "col-span-2 flex gap-1.5 pt-2.5 sm:flex-col sm:px-2 sm:pb-1.5 sm:pt-3" : "flex flex-col gap-1.5 px-2 pb-1.5 pt-3"}>
         {/* Select mode is a button, link mode is a link, and the difference
             is not styling: inside the wizard there is nowhere to navigate to
             -- the patient's date, hour and language are in React state on
@@ -302,7 +319,7 @@ export default function CatalogCard({
         ) : (
           <Link
             href={data.bookHref as string}
-            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2"
+            className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2"
           >
             <i aria-hidden className="fa-solid fa-calendar-check text-xs" />
             {data.bookLabel}
@@ -315,7 +332,14 @@ export default function CatalogCard({
             aria-haspopup="dialog"
             className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg px-3 text-sm font-semibold text-teal-800 transition hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
           >
-            View full details →
+            {phoneRow ? (
+              <>
+                <span className="sm:hidden">Details</span>
+                <span className="max-sm:hidden">View full details →</span>
+              </>
+            ) : (
+              "View full details →"
+            )}
           </button>
         )}
       </div>

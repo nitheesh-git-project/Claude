@@ -343,7 +343,7 @@ export function TherapistProfileScene() {
         <p className="mt-2">
           <AnimatePresence mode="wait">
             <motion.span key={phase} {...swap} className="inline-block">
-              {phase === 0 ? <Chip tone="neutral" icon="fa-user-shield">Needs clinic approval</Chip> : <Chip tone="warn" icon="fa-hourglass-half">Pending Review</Chip>}
+              {phase === 0 ? <Chip tone="neutral" icon="fa-user-shield">Needs clinic approval</Chip> : <Chip tone="warn" icon="fa-hourglass-half">Clinic is checking</Chip>}
             </motion.span>
           </AnimatePresence>
         </p>

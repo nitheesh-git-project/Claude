@@ -1,11 +1,13 @@
 "use client";
 
-import { useOptimistic, useState, useTransition } from "react";
+import { useId, useOptimistic, useState, useTransition } from "react";
 import { useRouter } from "@/lib/useRouter";
 import { createClient } from "@/lib/supabase/client";
 import { isValidStoredPhone } from "@/lib/phoneNumber";
 import PhoneNumberField from "@/components/PhoneNumberField";
 import { forgetDraft } from "@/lib/textDrafts";
+import ProfileRows from "@/components/profile/ProfileRows";
+import { PROFILE_PRIMARY, PROFILE_SECONDARY } from "@/components/profile/profileButtons";
 
 type FieldConfig = {
   name: string;
@@ -27,6 +29,7 @@ export default function InstantProfileFields({
   // happens), matches the new props on success once router.refresh() lands.
   const [optimisticValues, setOptimisticValues] = useOptimistic(currentValues);
   const [editing, setEditing] = useState(false);
+  const baseId = useId();
   const [values, setValues] = useState<Record<string, string>>(currentValues);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -83,32 +86,42 @@ export default function InstantProfileFields({
     setEditing(false);
   }
 
+  if (!editing) {
+    return (
+      <div className="space-y-3">
+        <ProfileRows rows={fields.map((f) => ({ label: f.label, value: optimisticValues[f.name] }))} />
+        <button type="button" onClick={() => setEditing(true)} className={PROFILE_SECONDARY}>
+          Edit
+        </button>
+      </div>
+    );
+  }
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-3 text-xs">
+    <form onSubmit={handleSubmit} className="space-y-3 text-sm">
       {error && (
-        <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-red-700">
+        <div role="alert" className="bg-red-50 border border-red-200 rounded-lg p-3 text-red-700">
           {error}
         </div>
       )}
       {fields.map((f) => (
         <div key={f.name}>
-          <label className="block font-semibold mb-1">{f.label}</label>
-          {!editing ? (
-            <p className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-700">
-              {optimisticValues[f.name] || "Not set"}
-            </p>
-          ) : f.type === "textarea" ? (
-            <textarea data-draft={`profile:${userId}:${f.name}`}
+          <label htmlFor={f.type === "phone" ? undefined : `${baseId}-${f.name}`} className="block font-semibold mb-1">
+            {f.label}
+          </label>
+          {f.type === "textarea" ? (
+            <textarea id={`${baseId}-${f.name}`} data-draft={`profile:${userId}:${f.name}`}
               rows={3}
               value={values[f.name] ?? ""}
               onChange={(e) => setValues((v) => ({ ...v, [f.name]: e.target.value }))}
-              className="w-full p-2.5 rounded-lg border border-slate-300"
+              className="w-full min-h-11 p-2.5 rounded-lg border border-slate-300"
             />
           ) : f.type === "select" ? (
             <select
+              id={`${baseId}-${f.name}`}
               value={values[f.name] ?? ""}
               onChange={(e) => setValues((v) => ({ ...v, [f.name]: e.target.value }))}
-              className="w-full p-2.5 rounded-lg border border-slate-300 bg-white"
+              className="w-full min-h-11 p-2.5 rounded-lg border border-slate-300 bg-white"
             >
               <option value="" disabled hidden>
                 Select {f.label}
@@ -127,40 +140,23 @@ export default function InstantProfileFields({
             />
           ) : (
             <input
+              id={`${baseId}-${f.name}`}
               type={f.type}
               value={values[f.name] ?? ""}
               onChange={(e) => setValues((v) => ({ ...v, [f.name]: e.target.value }))}
-              className="w-full p-2.5 rounded-lg border border-slate-300"
+              className="w-full min-h-11 p-2.5 rounded-lg border border-slate-300"
             />
           )}
         </div>
       ))}
-      {!editing ? (
-        <button
-          type="button"
-          onClick={() => setEditing(true)}
-          className="bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold px-4 py-2.5 rounded-xl transition"
-        >
-          Edit
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" disabled={isPending} className={PROFILE_PRIMARY}>
+          {isPending ? "Saving…" : "Save"}
         </button>
-      ) : (
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={handleCancel}
-            className="bg-slate-200 hover:bg-slate-300 text-slate-800 font-semibold px-4 py-2.5 rounded-xl transition"
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={isPending}
-            className="bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white font-bold px-4 py-2.5 rounded-xl transition"
-          >
-            {isPending ? "Saving..." : "Save"}
-          </button>
-        </div>
-      )}
+        <button type="button" onClick={handleCancel} disabled={isPending} className={PROFILE_SECONDARY}>
+          Cancel
+        </button>
+      </div>
     </form>
   );
 }

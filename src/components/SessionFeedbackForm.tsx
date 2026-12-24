@@ -247,7 +247,7 @@ export default function SessionFeedbackForm({
         })}
       </div>
       <p aria-live="polite" className={`-mt-1 text-sm font-bold ${rating ? "text-amber-700" : "text-slate-500"}`}>
-        {rating ? ratingWord(rating) : "Tap a star"}
+        {rating ? ratingWord(rating) : bare ? "" : "Tap a star"}
       </p>
 
       {rating > 0 && (
@@ -296,6 +296,9 @@ export default function SessionFeedbackForm({
         </p>
       )}
 
+      {/* On Home the stars are the ask; a grey button that sends nothing under
+          them only looked broken. It arrives with the first star. */}
+      {(!bare || rating > 0) && (
       <button
         type="submit"
         disabled={sending}
@@ -311,6 +314,7 @@ export default function SessionFeedbackForm({
         )}
         {sending ? "Sending…" : rating ? "Send feedback" : "Choose a rating to send"}
       </button>
+      )}
     </form>
   );
 }

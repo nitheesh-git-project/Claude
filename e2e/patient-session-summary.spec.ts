@@ -81,7 +81,10 @@ async function sessionsPageText(browser: Browser, email: string): Promise<{ text
     await page.goto(`${BASE}/patient/dashboard/sessions`);
     await waitForSplashToClear(page);
     await expect(page.getByRole("heading", { name: "Your Sessions" }).first()).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByTestId("sessions-summary").filter({ visible: true })).toBeVisible({ timeout: 60_000 });
+    // "Nothing coming up" when nothing is ahead, else the list leads.
+    await expect(
+      page.getByTestId("sessions-summary").or(page.getByTestId("next-session")).filter({ visible: true }).first()
+    ).toBeVisible({ timeout: 60_000 });
     // A patient who has never booked has the summary and no list under it.
     const past = page.getByRole("button", { name: /^Past/ }).filter({ visible: true });
     if ((await past.count()) > 0) await past.first().click();

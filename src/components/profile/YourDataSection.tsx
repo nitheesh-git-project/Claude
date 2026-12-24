@@ -10,7 +10,7 @@ const KEPT: Record<DataRequestRole, string> = {
 
 /** Reads the person's live deletion request (their own row, under RLS) and
  *  draws the card. Its own read, so a failure here touches nothing else. */
-export default async function YourDataSection({ userId, role }: { userId: string; role: DataRequestRole }) {
+export default async function YourDataSection({ userId, role, bare }: { userId: string; role: DataRequestRole; bare?: boolean }) {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("data_requests")
@@ -21,5 +21,5 @@ export default async function YourDataSection({ userId, role }: { userId: string
     .order("created_at", { ascending: false })
     .limit(1);
   const open = (data?.[0] ?? null) as OpenDeletion;
-  return <YourDataCard openDeletion={open} readFailed={!!error} keptRecords={KEPT[role]} />;
+  return <YourDataCard openDeletion={open} readFailed={!!error} keptRecords={KEPT[role]} bare={bare} />;
 }

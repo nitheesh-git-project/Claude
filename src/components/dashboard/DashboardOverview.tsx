@@ -36,6 +36,7 @@ export default function DashboardOverview({
   stripFooter,
   feed,
   feedTitle = "What's happening",
+  feedSubtitle = "Newest first. Anything waiting on you is pinned to the top.",
   feedEmptyBody,
   hideEmptyFeed = false,
   actions = [],
@@ -59,6 +60,7 @@ export default function DashboardOverview({
   stripFooter?: ReactNode;
   feed: FeedItem[];
   feedTitle?: string;
+  feedSubtitle?: string;
   feedEmptyBody?: string;
   /** The patient's Home: with no updates there is no card, rather than a card
    *  saying there is nothing in it. */
@@ -121,7 +123,7 @@ export default function DashboardOverview({
       {(spotlight || feed.length > 0 || !hideEmptyFeed) && (
       <div className="ov-feed space-y-5">
         {spotlight}
-        <SurfaceCard title={feedTitle} icon="fa-bell" subtitle="Newest first. Anything waiting on you is pinned to the top.">
+        <SurfaceCard title={feedTitle} icon="fa-bell" subtitle={feedSubtitle}>
           <ActivityFeed items={feed} emptyBody={feedEmptyBody} />
         </SurfaceCard>
       </div>

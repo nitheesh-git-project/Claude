@@ -7,6 +7,7 @@ import PasswordField from "@/components/auth/PasswordField";
 import ConfirmPasswordField from "@/components/auth/ConfirmPasswordField";
 import { MIN_PASSWORD_LENGTH } from "@/lib/passwordChange";
 import { rateLimitNotice } from "@/lib/rateLimit";
+import { PROFILE_PRIMARY, PROFILE_SECONDARY } from "@/components/profile/profileButtons";
 
 /**
  * Account security, the same on all four profiles: change the password
@@ -88,13 +89,16 @@ export default function AccountSecuritySection({ email }: { email: string }) {
   }
 
   return (
-    <div className="space-y-5 text-xs" data-testid="account-security">
-      <p>
-        <span className="text-slate-500">Signed in as</span>{" "}
-        <span className="font-semibold text-slate-700">{email}</span>
-      </p>
+    <div className="space-y-5 text-sm" data-testid="account-security">
+      <div>
+        <p className="[overflow-wrap:anywhere]">
+          <span className="text-slate-600">Signed in as</span>{" "}
+          <span className="font-semibold text-slate-900">{email}</span>
+        </p>
+        <p className="mt-0.5 text-slate-600">To change your email address, contact us. This keeps your sign-in secure.</p>
+      </div>
 
-      <form onSubmit={handleChange} className="space-y-3 rounded-xl border border-slate-200 p-4" noValidate>
+      <form onSubmit={handleChange} className="space-y-3 border-t border-slate-200 pt-4" noValidate>
         <h3 className="font-semibold text-slate-800">Change password</h3>
         {changed && (
           <p role="status" className="rounded-lg border border-teal-200 bg-teal-50 p-3 text-teal-800">
@@ -126,20 +130,20 @@ export default function AccountSecuritySection({ email }: { email: string }) {
         <button
           type="submit"
           disabled={saving}
-          className="rounded-lg bg-teal-700 px-4 py-2 font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60"
+          className={PROFILE_PRIMARY}
         >
           {saving ? "Changing…" : "Change password"}
         </button>
       </form>
 
-      <div className="space-y-2">
+      <div className="space-y-2 border-t border-slate-200 pt-4">
         <p className="text-slate-600">
           <span className="font-semibold text-slate-800">Forgot your current password?</span>
           {" We'll email you a link to set a new one - no current password needed."}
         </p>
         {resetError && <p className="text-red-600">{resetError}</p>}
         {sent ? (
-          <p className="rounded-lg border border-teal-200 bg-teal-50 p-3 text-teal-700">
+          <p role="status" className="rounded-lg border border-teal-200 bg-teal-50 p-3 text-teal-800 [overflow-wrap:anywhere]">
             Check your inbox - we&apos;ve sent a link to {email} to set a new password.
           </p>
         ) : (
@@ -147,16 +151,12 @@ export default function AccountSecuritySection({ email }: { email: string }) {
             type="button"
             onClick={handleSendReset}
             disabled={sending}
-            className="rounded-lg bg-slate-800 px-3 py-2 font-semibold text-white transition hover:bg-slate-900 disabled:opacity-60"
+            className={PROFILE_SECONDARY}
           >
-            {sending ? "Sending..." : "Email me a reset link"}
+            {sending ? "Sending…" : "Email me a reset link"}
           </button>
         )}
       </div>
-
-      <p className="text-[11px] text-slate-500">
-        To change your email address, please contact us - this keeps your sign-in secure.
-      </p>
     </div>
   );
 }

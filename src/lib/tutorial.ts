@@ -223,7 +223,7 @@ const PATIENT: TutorialChapter[] = [
         id: "payments",
         scene: "patient-payments",
         title: "Every payment and refund in one list",
-        body: "Download a receipt for anything you've paid. If a session is cancelled in time, the refund shows here too.",
+        body: "Tap any payment to see its details. If a session is cancelled in time, the refund shows here too.",
         points: [
           `"${F.price} refunded" - it's on its way back to the card or account you paid with.`,
           `"Refund delayed - our team is sending it by hand" - it didn't go through automatically, and nothing is needed from you.`,
@@ -280,7 +280,7 @@ const PATIENT: TutorialChapter[] = [
         id: "profile",
         scene: "patient-profile",
         title: "Your details and addresses",
-        body: "Keep your phone number and email up to date so your physiotherapist can reach you. Save addresses for home visits, and change your password here.",
+        body: "Tap a row to see it or change it. Keep your phone number up to date so your physiotherapist can reach you, save addresses for home visits, and change your password here.",
       },
     ],
   },

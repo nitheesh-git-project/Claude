@@ -153,6 +153,12 @@ test("PST-003: a patient picks a time in the scheduler and it books", async ({ p
   test.setTimeout(120_000);
   const { id, code } = await freshPurchase();
   await page.context().addCookies(await browserCookiesFor(QA_EMAILS.patientB));
+  // Sessions already paid for are what Sessions offers, not a page that
+  // would charge for another.
+  await page.goto(`${BASE}/patient/dashboard/sessions`);
+  await expect(page.locator('main a[href="/patient/dashboard/packages#your-packages"]').filter({ visible: true }).first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('main a[href="/book?from=dashboard"]').filter({ visible: true })).toHaveCount(0);
+
   await page.goto(`${BASE}/patient/dashboard/packages`);
   await waitForSplashToClear(page);
   const card = page.locator("div", { has: page.getByText(code ?? "", { exact: false }) }).filter({

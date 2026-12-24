@@ -57,7 +57,9 @@ export function sessionActionRowOf(
 export function renderPatientSessionCard(
   data: PatientDashboardData,
   a: PatientDashboardData["appointments"][number],
-  visit: ReturnType<PatientDashboardData["visitDetailById"]["get"]> | null = null
+  visit: ReturnType<PatientDashboardData["visitDetailById"]["get"]> | null = null,
+  /** The session coming up next: marked, and the one teal-edged card. */
+  { lead = false }: { lead?: boolean } = {}
 ): ReactNode {
   const { profile, therapistMap, categoryPriceMap, purchaseCodeById, programmeTagByPurchase, adminSettings } = data;
     // The programme this session was drawn from, by its ID and progress
@@ -116,7 +118,11 @@ export function renderPatientSessionCard(
       serverNowMs: data.nowMs,
     };
     return (
-      <div className="p-4 rounded-xl border border-slate-200 text-sm space-y-3">
+      <div
+        {...(lead ? { "data-testid": "next-session" } : {})}
+        className={`p-4 rounded-xl border bg-white text-sm space-y-3 ${lead ? "border-teal-600 ring-1 ring-teal-600" : "border-slate-200"}`}
+      >
+        {lead && <p className="text-[13px] font-semibold uppercase tracking-wide text-teal-700">Your next session</p>}
         {visit?.visit_mode === "home_visit" && (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-2.5 py-1 text-[13px] font-bold uppercase tracking-wide text-teal-700">
             <i className="fa-solid fa-house-medical" /> Home visit

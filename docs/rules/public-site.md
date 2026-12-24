@@ -283,7 +283,9 @@ Eight pages from one design system, the word budgets, why every photograph carri
   card's foot, so a row of cards ends on one baseline. The patient
   dashboard's Book page (`PatientBookingHub`) uses them too: a signed-in
   patient came to book, and full cards ran that page past 20,000px on a
-  phone. `/conditions` keeps the full card.
+  phone. There, and only there, each is a list row on a phone (`phoneRow`: a
+  small picture beside the name, length and price, with Book and Details on
+  one line) and has a shorter picture on a laptop. `/conditions` keeps the full card.
 - **The header and the sticky bar never cut a word off.** The header keeps
   the full brand name and tagline at every width (see the header rule
   below); from 1024 to 1279px Our team moves into More to make room, where

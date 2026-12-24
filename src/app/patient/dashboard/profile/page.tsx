@@ -1,4 +1,3 @@
-import { JumpChips } from "@/components/dashboard/TabSummary";
 import type { Metadata } from "next";
 import ProfileLoadFailed from "@/components/profile/ProfileLoadFailed";
 import { createClient } from "@/lib/supabase/server";
@@ -15,6 +14,8 @@ import { LANGUAGE_OPTIONS } from "@/lib/languageOptions";
 import YourDataSection from "@/components/profile/YourDataSection";
 import WhatsAppConsentSection from "@/components/profile/WhatsAppConsentSection";
 import MyAddresses from "@/components/profile/MyAddresses";
+import ProfileDetails, { ProfileDetailsList } from "@/components/profile/ProfileDetails";
+import { addressesSummary, emergencySummary, personalSummary } from "@/lib/profileSummaries";
 
 export const metadata: Metadata = {
   title: "Edit Profile",
@@ -73,134 +74,145 @@ export default async function PatientProfilePage() {
   // fail on its own and leave the details editable, and Account Security
   // depends on neither.
   const profileUnreadable = !!profileError || !!changeRequestsError;
+  const email = profile?.email ?? user.email ?? "";
 
   return (
     <PatientDashboardShell
       data={d}
       title="Edit Profile"
-      subtitle="Update your personal details, contact info, and account security."
+      subtitle="Tap a row to see it or change it."
       extraRealtimeTables={["profile_change_requests"]}
     >
-      <div className="max-w-2xl mx-auto">
-      {/* One tap to each section where the sidebar's own sub-entries are not
-          on screen (phone, tablet, the icon rail). */}
-      <JumpChips
-        items={[
-          { id: "personal-details", label: "Personal" },
-          { id: "contact-details", label: "Contact" },
-          { id: "my-addresses", label: "Addresses" },
-          { id: "account-security", label: "Security" },
-          { id: "your-data", label: "Your data" },
-        ]}
-      />
-      {profileUnreadable ? (
-        <ProfileLoadFailed
-          title="We couldn't load your details"
-          anchorIds={["profile-photo", "personal-details", "contact-details"]}
-          body="Your details and any change you've asked for are safe - they just didn't load this time. Nothing can be edited or sent from here until they do."
-        />
-      ) : (
-      <>
-      <div id="profile-photo" className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 mb-6">
-        <AvatarUpload
-          userId={user.id}
-          currentUrl={profile?.avatar_url ?? null}
-          name={profile?.full_name ?? "P"}
-        />
-        <div className="mt-4 pt-4 border-t border-slate-100">
-          <AccountCreatedNote createdAt={profile?.created_at} />
-        </div>
-      </div>
-
-      <div id="personal-details" className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 mb-6">
-        <h2 className="font-display font-bold text-lg text-slate-800 mb-1">Personal Details</h2>
-        <p className="text-xs text-slate-500 mb-4">
-          These require admin approval before they take effect.
-        </p>
-        <GatedProfileFields
-          userId={user.id}
-          fields={[
-            { name: "full_name", label: "Full Name", type: "text" },
-            {
-              name: "date_of_birth",
-              label: "Date of Birth",
-              type: "date",
-              max: new Date().toISOString().slice(0, 10),
-            },
-            {
-              name: "gender",
-              label: "Gender",
-              type: "select",
-              options: ["Female", "Male", "Other", "Prefer not to say"],
-            },
-            { name: "phone", label: "Phone Number", type: "phone" },
-          ]}
-          currentValues={{
-            full_name: profile?.full_name ?? "",
-            date_of_birth: profile?.date_of_birth ?? "",
-            gender: profile?.gender ?? "",
-            phone: profile?.phone ?? "",
-          }}
-          fieldStatus={fieldStatus}
-        />
-      </div>
-
-      <div id="contact-details" className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 mb-6">
-        <h2 className="font-display font-bold text-lg text-slate-800 mb-4">Contact Details</h2>
-        <InstantProfileFields
-          userId={user.id}
-          fields={[
-            {
-              name: "preferred_language",
-              label: "Preferred Language",
-              type: "select",
-              options: LANGUAGE_OPTIONS,
-            },
-            { name: "emergency_contact_name", label: "Emergency Contact Name", type: "text" },
-            { name: "emergency_contact_phone", label: "Emergency Contact Phone", type: "phone" },
-          ]}
-          currentValues={{
-            preferred_language: profile?.preferred_language ?? "",
-            emergency_contact_name: profile?.emergency_contact_name ?? "",
-            emergency_contact_phone: profile?.emergency_contact_phone ?? "",
-          }}
-        />
-      </div>
-
-      </>
-      )}
-
-      <div id="my-addresses" className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 mb-6">
-        {/* An empty list here offers "Add address" -- which, after a failed
-            read, is an invitation to save one the patient already has. */}
-        {savedAddressesError ? (
+      {/* Who you are, then five rows that each say what they hold. The page
+          used to be about four phone screens of open form, with three empty
+          password boxes, for a visit that is nearly always "is my number
+          right?". A link to a section (the sidebar's sub-entries, an address
+          from booking) opens its row: DashboardShell's scrollToSection. */}
+      <div className="mx-auto max-w-2xl space-y-5">
+        {profileUnreadable ? (
           <ProfileLoadFailed
-            compact
-            title="We couldn't load your saved addresses"
-            body="Your addresses are safe - they just didn't load this time. Adding one now could save it twice, so this waits until they do."
+            title="We couldn't load your details"
+            anchorIds={["profile-photo", "personal-details", "contact-details"]}
+            body="Your details and any change you've asked for are safe - they just didn't load this time. Nothing can be edited or sent from here until they do."
           />
         ) : (
-          <MyAddresses addresses={savedAddresses ?? []} />
+          <div id="profile-photo" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <AvatarUpload
+              userId={user.id}
+              currentUrl={profile?.avatar_url ?? null}
+              name={profile?.full_name ?? "Your name"}
+              showName
+            />
+          </div>
         )}
-      </div>
 
-      {/* Only once WhatsApp is set up on the server (whatsappServer.ts). */}
-      <WhatsAppConsentSection userId={user.id} phone={profile?.phone ?? null} />
+        <ProfileDetailsList title="Your details">
+          {!profileUnreadable && (
+            <>
+              <ProfileDetails
+                id="personal-details"
+                title="Personal details"
+                icon="fa-id-card"
+                summary={personalSummary(
+                  { date_of_birth: profile?.date_of_birth ?? null, gender: profile?.gender ?? null, phone: profile?.phone ?? null },
+                  fieldStatus
+                )}
+              >
+                <GatedProfileFields
+                  readFirst
+                  userId={user.id}
+                  fields={[
+                    { name: "full_name", label: "Full name", type: "text" },
+                    {
+                      name: "date_of_birth",
+                      label: "Date of birth",
+                      type: "date",
+                      max: new Date().toISOString().slice(0, 10),
+                    },
+                    {
+                      name: "gender",
+                      label: "Gender",
+                      type: "select",
+                      options: ["Female", "Male", "Other", "Prefer not to say"],
+                    },
+                    { name: "phone", label: "Phone number", type: "phone" },
+                  ]}
+                  currentValues={{
+                    full_name: profile?.full_name ?? "",
+                    date_of_birth: profile?.date_of_birth ?? "",
+                    gender: profile?.gender ?? "",
+                    phone: profile?.phone ?? "",
+                  }}
+                  fieldStatus={fieldStatus}
+                />
+              </ProfileDetails>
 
-      {/* Only while phone sign-in is switched on (phoneLogin.ts). */}
+              <ProfileDetails
+                id="contact-details"
+                title="Emergency contact and language"
+                icon="fa-address-book"
+                summary={emergencySummary({
+                  emergency_contact_name: profile?.emergency_contact_name ?? null,
+                  emergency_contact_phone: profile?.emergency_contact_phone ?? null,
+                  preferred_language: profile?.preferred_language ?? null,
+                })}
+              >
+                <InstantProfileFields
+                  userId={user.id}
+                  fields={[
+                    { name: "emergency_contact_name", label: "Emergency contact name", type: "text" },
+                    { name: "emergency_contact_phone", label: "Emergency contact phone", type: "phone" },
+                    {
+                      name: "preferred_language",
+                      label: "Preferred language",
+                      type: "select",
+                      options: LANGUAGE_OPTIONS,
+                    },
+                  ]}
+                  currentValues={{
+                    preferred_language: profile?.preferred_language ?? "",
+                    emergency_contact_name: profile?.emergency_contact_name ?? "",
+                    emergency_contact_phone: profile?.emergency_contact_phone ?? "",
+                  }}
+                />
+              </ProfileDetails>
+            </>
+          )}
 
-      <PhoneSignInSetupSection suggestedPhone={profile?.phone ?? null} />
+          <ProfileDetails
+            id="my-addresses"
+            title="My addresses"
+            icon="fa-map-pin"
+            summary={addressesSummary(savedAddressesError ? null : savedAddresses ?? [])}
+          >
+            {/* An empty list here offers "Add address" -- which, after a failed
+                read, is an invitation to save one the patient already has. */}
+            {savedAddressesError ? (
+              <ProfileLoadFailed
+                compact
+                title="We couldn't load your saved addresses"
+                body="Your addresses are safe - they just didn't load this time. Adding one now could save it twice, so this waits until they do."
+              />
+            ) : (
+              <MyAddresses addresses={savedAddresses ?? []} />
+            )}
+          </ProfileDetails>
 
+          <ProfileDetails id="account-security" title="Sign-in and password" icon="fa-lock" summary={email}>
+            {/* Only while phone sign-in is switched on (phoneLogin.ts). */}
+            <PhoneSignInSetupSection suggestedPhone={profile?.phone ?? null} bare />
+            <AccountSecuritySection email={email} />
+          </ProfileDetails>
 
-      <YourDataSection userId={user.id} role="patient" />
+          <ProfileDetails id="your-data" title="Your data" icon="fa-file-shield" summary="Download it, or close your account">
+            <YourDataSection userId={user.id} role="patient" bare />
+          </ProfileDetails>
+        </ProfileDetailsList>
 
-      <div id="account-security" className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-        <h2 className="font-display font-bold text-lg text-slate-800 mb-1">Account Security</h2>
-        <p className="text-xs text-slate-500 mb-4">
-          Change your password with your current one, or ask for a reset link by email if you have forgotten it.
-        </p>
-        <AccountSecuritySection email={profile?.email ?? user.email ?? ""} />
-      </div>
+        {/* Only once WhatsApp is set up on the server (whatsappServer.ts). */}
+        <WhatsAppConsentSection userId={user.id} phone={profile?.phone ?? null} />
+
+        <AccountCreatedNote createdAt={profile?.created_at} className="px-1 text-sm text-slate-600" />
       </div>
     </PatientDashboardShell>
   );

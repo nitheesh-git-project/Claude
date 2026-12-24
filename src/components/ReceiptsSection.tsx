@@ -5,18 +5,15 @@ import { usePagedList } from "@/lib/usePagedList";
 import { useState } from "react";
 import Modal from "@/components/admin/Modal";
 import CopyText from "@/components/system/CopyText";
-import type { PatientReceipt, BookingReceiptStage } from "@/lib/receipts";
+import type { PatientReceipt } from "@/lib/receipts";
+import { receiptRow, type ReceiptRowTone } from "@/lib/receiptRow";
+import { formatClinicDate } from "@/lib/formatDateTime";
 import { formatSlotTime } from "@/lib/formatSlotTime";
-import { CANCELLATION_FULL_REFUND_HOURS } from "@/lib/pricing";
 import {
   SETTLEMENT_METHOD_LABELS,
   type SettlementMethod,
 } from "@/lib/payLaterSettlement";
-import { formatRupees } from "@/lib/formatMoney";
-
-function formatInr(paise: number) {
-  return `₹${formatRupees(paise)}`;
-}
+import { formatInr } from "@/lib/formatMoney";
 
 function formatDateTime(iso: string) {
   return new Date(iso).toLocaleString("en-IN", {
@@ -26,29 +23,11 @@ function formatDateTime(iso: string) {
   });
 }
 
-function formatDateHeading(iso: string) {
-  return new Date(iso).toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "Asia/Kolkata",
-  });
-}
-
-const STAGE_LABEL: Record<BookingReceiptStage, string> = {
-  payment_confirmed: "Payment Confirmed",
-  service_completed: "Service Completed",
-  cancelled: "Cancelled",
-  refunded: "Refunded",
-  refund_failed: "Refund Failed",
-};
-
-const STAGE_PILL_STYLE: Record<BookingReceiptStage, string> = {
-  payment_confirmed: "text-teal-800 bg-teal-100",
-  service_completed: "text-blue-800 bg-blue-100",
-  cancelled: "text-slate-600 bg-slate-100",
-  refunded: "text-slate-600 bg-slate-100",
-  refund_failed: "text-red-800 bg-red-100",
+const STATUS_TEXT: Record<ReceiptRowTone, string> = {
+  good: "text-emerald-800",
+  warn: "text-amber-800",
+  bad: "text-red-700",
+  neutral: "text-slate-700",
 };
 
 export default function ReceiptsSection({
@@ -67,129 +46,50 @@ export default function ReceiptsSection({
     defaultPageSize: 5,
   });
 
+  const chosen = selected ? receiptRow(selected) : null;
+
   return (
-    <div className="mt-8">
-      <h2 className="font-display font-bold text-lg text-slate-800 mb-1">Receipts</h2>
-      <p className="text-xs text-slate-500 mb-4">
-        A record of every payment, completed session, and payment attempt on your account.
-      </p>
-
-      {receipts.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-          <p className="text-xs text-slate-500 py-8 text-center">
-            Nothing to show yet - receipts appear here once you make a payment.
-          </p>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {pageReceipts.map((r) => {
-            const pillLabel =
-              r.kind === "booking"
-                ? r.stage === "payment_confirmed" && r.amountPaise === 0 && r.discountPaise > 0 && !r.isPackageCovered
-                  ? // Nothing was paid, so nothing was "confirmed" as a payment.
-                    "Booked, nothing to pay"
-                  : STAGE_LABEL[r.stage]
-                : r.kind === "settlement"
-                  ? "Payment Received"
-                  : "Payment Failed";
-            const pillStyle =
-              r.kind === "booking"
-                ? STAGE_PILL_STYLE[r.stage]
-                : r.kind === "settlement"
-                  ? "text-teal-800 bg-teal-100"
-                  : "text-red-800 bg-red-100";
-            // A settlement covers several sessions, so it has no one session
-            // code to show -- the sessions are listed inside it instead.
-            const appointmentId = r.kind === "settlement" ? null : r.appointmentId;
-            const sessionCode = appointmentId
-              ? sessionCodeByAppointmentId?.[appointmentId] ?? null
-              : null;
-            const amountLabel =
-              r.kind === "booking"
-                ? r.isPackageCovered
-                  ? "Covered by package"
-                  : r.amountPaise === 0 && r.discountPaise > 0
-                    ? // Paid for in full by a discount: "₹0" alone read as a
-                      // price gone wrong. See More names the discount.
-                      "Free"
-                    : formatInr(r.amountPaise)
-                : r.amountPaise !== null
-                ? formatInr(r.amountPaise)
-                : "-";
-            return (
-              <div
-                key={`${r.kind}-${r.id}`}
-                className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5"
+    <section aria-labelledby="receipts-title">
+      <h2 id="receipts-title" className="mb-2 px-1 text-base font-bold text-slate-900">
+        Receipts <span className="font-semibold text-slate-600">· {receipts.length}</span>
+      </h2>
+      {/* One card, one line per payment, and the line is the button: the
+          detail (session time, payment ID, refund date) is a tap away and
+          asked for by few. The refund is not detail -- it is on the line
+          (receiptRow), because a patient opens this screen to find out where
+          their money is. */}
+      <ul className="divide-y divide-slate-200 overflow-clip rounded-2xl border border-slate-200 bg-white">
+        {pageReceipts.map((r) => {
+          const row = receiptRow(r);
+          return (
+            <li key={`${r.kind}-${r.id}`}>
+              <button
+                type="button"
+                data-testid="receipt-row"
+                onClick={() => setSelected(r)}
+                className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-600 sm:px-5"
               >
-                <div className="flex items-start justify-between gap-3 flex-wrap">
-                  <div>
-                    <p className="text-[11px] text-slate-500">
-                      {r.kind === "booking" ? "Payment Date" : "Payment Attempted"}
-                    </p>
-                    <div className="flex items-center gap-2 flex-wrap mt-0.5">
-                      <p className="text-xl font-bold text-slate-900">{formatDateHeading(r.date)}</p>
-                      <span className={`font-semibold text-[11px] px-2.5 py-1 rounded-full ${pillStyle}`}>
-                        {pillLabel}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-xl font-bold text-slate-900">{amountLabel}</p>
-                    <button
-                      type="button"
-                      onClick={() => setSelected(r)}
-                      className="text-teal-700 font-semibold text-xs hover:underline"
-                    >
-                      See More <i className="fa-solid fa-chevron-down text-[10px] ml-0.5"></i>
-                    </button>
-                  </div>
-                </div>
-
-                <p className="text-xs text-slate-500 mt-3">
-                  {r.title}
-                  {sessionCode && (
-                    <span className="ml-2 font-mono text-slate-500">{sessionCode}</span>
-                  )}
-                </p>
-
-                {/* On the row, not only behind "See More". A patient opens
-                    this screen to find out where their money is; a refund
-                    that is one tap away from the list is a refund they have
-                    to already suspect to find. It sits under the amount
-                    charged because it is the second half of the same fact
-                    -- and it appears whatever the stage, so a partial refund
-                    on a completed session is stated rather than hidden by a
-                    pill that reads "Completed". */}
-                {r.kind === "booking" && r.refund && (
-                  <p
-                    className={`mt-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-                      r.refund.tone === "bad"
-                        ? "text-red-800 bg-red-50"
-                        : r.refund.tone === "warn"
-                          ? "text-amber-800 bg-amber-50"
-                          : "text-slate-600 bg-slate-100"
-                    }`}
-                  >
-                    <i aria-hidden className="fa-solid fa-rotate-left text-[9px]" />
-                    {r.refund.label}
-                  </p>
-                )}
-
-                <div className="mt-3 pt-3 border-t border-slate-100">
-                  <button
-                    type="button"
-                    onClick={() => setSelected(r)}
-                    className="text-teal-700 font-semibold text-xs hover:underline inline-flex items-center gap-1.5"
-                  >
-                    View Payment Details <i className="fa-solid fa-circle-info"></i>
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-          <ListPager pager={pager} noun="receipt" />
-        </div>
-      )}
+                <span className="min-w-0 flex-1">
+                  <span className="block text-base font-semibold leading-snug text-slate-900 [overflow-wrap:anywhere]">{r.title}</span>
+                  <span className="mt-0.5 block text-sm text-slate-600">
+                    {formatClinicDate(r.date)} ·{" "}
+                    <span className={`font-semibold ${STATUS_TEXT[row.tone]}`}>{row.status}</span>
+                    {row.refund && (
+                      <>
+                        {" "}
+                        · <span className={`font-semibold ${STATUS_TEXT[row.refund.tone]}`}>{row.refund.label}</span>
+                      </>
+                    )}
+                  </span>
+                </span>
+                {row.amount && <span className="shrink-0 text-base font-bold tabular-nums text-slate-900">{row.amount}</span>}
+                <i aria-hidden className="fa-solid fa-chevron-right shrink-0 text-sm text-slate-500" />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <ListPager pager={pager} noun="receipt" />
 
       {selected && (
         <Modal
@@ -201,11 +101,7 @@ export default function ReceiptsSection({
             <div className="space-y-3 text-xs">
               <div className="flex items-center justify-between">
                 <span className="text-slate-500">Status</span>
-                <span
-                  className={`font-semibold px-3 py-1 rounded-full ${STAGE_PILL_STYLE[selected.stage]}`}
-                >
-                  {STAGE_LABEL[selected.stage]}
-                </span>
+                <span className={`text-right font-semibold ${STATUS_TEXT[chosen!.tone]}`}>{chosen!.status}</span>
               </div>
               {selected.appointmentId && sessionCodeByAppointmentId?.[selected.appointmentId] && (
                 <div className="flex items-center justify-between">
@@ -217,7 +113,7 @@ export default function ReceiptsSection({
               )}
               {selected.slotTime && (
                 <div className="flex items-center justify-between">
-                  <span className="text-slate-500">Session Time</span>
+                  <span className="text-slate-500">Session time</span>
                   <span className="font-semibold text-slate-800">
                     {formatSlotTime(selected.slotTime, selected.slotTimezone)}
                   </span>
@@ -249,7 +145,7 @@ export default function ReceiptsSection({
                   {selected.discountPaise > 0 ? "You paid" : "Amount"}
                 </span>
                 <span className="font-semibold text-slate-800">
-                  {selected.isPackageCovered ? "Covered by package" : formatInr(selected.amountPaise)}
+                  {selected.isPackageCovered ? "Covered by your programme" : formatInr(selected.amountPaise)}
                 </span>
               </div>
               {selected.transactionId && (
@@ -282,13 +178,13 @@ export default function ReceiptsSection({
               )}
               {(selected.stage === "refund_failed" ||
                 selected.stage === "refunded" ||
-                selected.stage === "cancelled") && (
+                (selected.stage === "cancelled" && !selected.refund)) && (
                 <p className="text-slate-500 pt-2 border-t border-slate-100">
                   {selected.stage === "refund_failed"
                     ? "The refund for this cancelled session couldn't be processed automatically - please contact us."
                     : selected.stage === "refunded"
                     ? "This session was cancelled and refunded. It can take a few working days to reach your account."
-                    : `This session was cancelled - no refund (cancelled within ${CANCELLATION_FULL_REFUND_HOURS} hours of the slot).`}
+                    : "This session was cancelled with no refund. If that looks wrong, ask the clinic."}
                 </p>
               )}
             </div>
@@ -346,13 +242,11 @@ export default function ReceiptsSection({
             <div className="space-y-3 text-xs">
               <div className="flex items-center justify-between">
                 <span className="text-slate-500">Status</span>
-                <span className="font-semibold text-red-800 bg-red-100 px-3 py-1 rounded-full">
-                  Failed
-                </span>
+                <span className={`font-semibold ${STATUS_TEXT[chosen!.tone]}`}>{chosen!.status}</span>
               </div>
               {selected.amountPaise !== null && (
                 <div className="flex items-center justify-between">
-                  <span className="text-slate-500">Amount Attempted</span>
+                  <span className="text-slate-500">Amount</span>
                   <span className="font-semibold text-slate-800">
                     {formatInr(selected.amountPaise)}
                   </span>
@@ -370,6 +264,6 @@ export default function ReceiptsSection({
           )}
         </Modal>
       )}
-    </div>
+    </section>
   );
 }

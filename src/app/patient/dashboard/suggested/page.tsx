@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import PatientDashboardShell from "@/components/patient/PatientDashboardShell";
 import { loadPatientDashboard } from "@/lib/patientDashboardData";
-import SurfaceCard, { EmptyState } from "@/components/dashboard/SurfaceCard";
+import SurfaceCard from "@/components/dashboard/SurfaceCard";
+import EmptyTabCard from "@/components/patient/EmptyTabCard";
+import { emptyTabAction } from "@/lib/emptyTabAction";
+import { formatSlotTime } from "@/lib/formatSlotTime";
+import { BOOKING_FROM_DASHBOARD } from "@/components/BookingBackToSessions";
 import CarePlanOfferCard from "@/components/packages/CarePlanOfferCard";
 import PatientSuggestionCard from "@/components/packages/PatientSuggestionCard";
 import AcceptAllSuggestions from "@/components/packages/AcceptAllSuggestions";
@@ -76,7 +80,7 @@ export default async function Page() {
       subtitle="What your physiotherapist has recommended, and times they've proposed."
     >
       {/* What is waiting, in one line, with a jump to each part. Only when
-          something is: the "Nothing waiting on you" card below already says
+          something is: the "Nothing waiting for you" card below already says
           the other case, and saying it twice is noise. */}
       {!nothingWaiting && (
         <>
@@ -123,13 +127,13 @@ export default async function Page() {
             <div className="mt-4 flex flex-wrap gap-3">
               <Link
                 href="/patient/dashboard/packages"
-                className="rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800"
+                className="inline-flex min-h-12 items-center rounded-xl bg-teal-700 px-5 text-base font-bold text-white transition hover:bg-teal-800"
               >
                 See your sessions
               </Link>
               <Link
                 href="/patient/dashboard/book"
-                className="rounded-lg bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-200"
+                className="inline-flex min-h-12 items-center rounded-xl border border-slate-300 bg-white px-5 text-base font-semibold text-slate-800 transition hover:border-teal-500"
               >
                 Book a session
               </Link>
@@ -139,15 +143,18 @@ export default async function Page() {
       )}
 
       {nothingWaiting && !justPurchased && (
-        <div className="mt-8">
-          <SurfaceCard title="Nothing waiting on you" icon="fa-lightbulb">
-            <EmptyState
-              icon="fa-lightbulb"
-              title="No recommendations right now"
-              body="After a session, your physiotherapist may recommend a programme of treatment. It will appear here for you to accept or decline - nothing is ever charged without you choosing it."
-            />
-          </SurfaceCard>
-        </div>
+        <EmptyTabCard
+          testId="recommendations-empty"
+          icon="fa-lightbulb"
+          title="Nothing waiting for you"
+          body="After a session, your physiotherapist may recommend a programme. It shows here for you to accept or say no to, and nothing is charged unless you choose it."
+          action={emptyTabAction({
+            waiting: null,
+            nextSessionWhen: d.nextSession?.slot_time ? formatSlotTime(d.nextSession.slot_time, d.nextSession.timezone) : null,
+            leftToBook: d.leftToBook,
+            bookHref: BOOKING_FROM_DASHBOARD,
+          })}
+        />
       )}
 
       {version && plan && (

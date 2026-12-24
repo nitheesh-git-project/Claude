@@ -51,7 +51,7 @@ export default function PatientHomeLead({
   return (
     <div className="grid gap-x-4 gap-y-2 lg:grid-cols-2" data-testid="home-booking">
       {programme && <ProgrammeCard programme={programme} wide={!both} quiet={hasUpcoming} />}
-      {showSameAgain && sameAgain && <SameAgainCard sameAgain={sameAgain} wide={!both} delay={both ? 80 : 0} />}
+      {showSameAgain && sameAgain && <SameAgainCard sameAgain={sameAgain} wide={!both} delay={both ? 80 : 0} quiet={hasUpcoming || sameAgain.upcoming} />}
       {!programme && !showSameAgain && !hasUpcoming && <FirstBookingCard seenBefore={seenBefore} />}
       <p className="flex flex-wrap items-center gap-x-1.5 px-1 text-[15px] text-slate-700 lg:col-span-2">
         {card ? "Rather tap a few answers?" : "Need another session?"}
@@ -133,16 +133,18 @@ function ProgrammeCard({ programme, wide, quiet }: { programme: HomeProgramme; w
   );
 }
 
-function SameAgainCard({ sameAgain, wide, delay }: { sameAgain: SameAgain; wide: boolean; delay: number }) {
+/** `quiet` as for the programme card: with a session already booked, the one
+ *  above is the main card and this one only offers another. */
+function SameAgainCard({ sameAgain, wide, delay, quiet }: { sameAgain: SameAgain; wide: boolean; delay: number; quiet: boolean }) {
   const first = sameAgain.therapistName?.replace(/^Dr\.?\s+/i, "").split(" ")[0] ?? null;
   return (
     <section
       aria-labelledby="home-same-again-title"
       style={{ "--d": `${delay}ms` } as CSSProperties}
-      className={`mr-rise flex flex-col gap-4 rounded-2xl bg-white p-5 shadow-sm sm:p-6 ${sameAgain.upcoming ? "border border-slate-200" : "border-2 border-teal-600"} ${wide ? "lg:col-span-2" : ""}`}
+      className={`mr-rise flex flex-col gap-4 rounded-2xl bg-white p-5 sm:p-6 ${quiet ? "border border-slate-200" : "border-2 border-teal-600 shadow-sm"} ${wide ? "lg:col-span-2" : ""}`}
     >
       <div>
-        <p className="text-[13px] font-semibold uppercase tracking-wide text-teal-700">{sameAgain.upcoming ? "Need another session?" : "Same again?"}</p>
+        <p className="text-[13px] font-semibold uppercase tracking-wide text-teal-700">{quiet ? "Need another session?" : "Same again?"}</p>
         <h2 id="home-same-again-title" className="mt-1 text-xl font-bold leading-snug text-slate-900">
           {sameAgain.title}
         </h2>
@@ -156,8 +158,8 @@ function SameAgainCard({ sameAgain, wide, delay }: { sameAgain: SameAgain; wide:
             The wizard checks the roster and clears an hour nobody can take. */}
         <ProgressLink
           href={sameAgain.sameTimeHref}
-          className={`inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl px-5 text-base font-bold transition sm:flex-none ${
-            sameAgain.upcoming ? "border border-teal-700 bg-white text-teal-800 hover:bg-teal-50" : "mr-breathe bg-teal-700 text-white hover:bg-teal-800"
+          className={`inline-flex min-h-12 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-5 text-base font-bold transition sm:flex-none ${
+            quiet ? "border border-teal-700 bg-white text-teal-800 hover:bg-teal-50" : "mr-breathe bg-teal-700 text-white hover:bg-teal-800"
           }`}
         >
           Same day and time
@@ -165,7 +167,7 @@ function SameAgainCard({ sameAgain, wide, delay }: { sameAgain: SameAgain; wide:
         </ProgressLink>
         <ProgressLink
           href={sameAgain.href}
-          className="inline-flex min-h-12 flex-1 items-center justify-center rounded-xl border border-slate-300 bg-white px-5 text-base font-semibold text-slate-800 transition hover:border-teal-500 sm:flex-none"
+          className="inline-flex min-h-12 flex-1 items-center justify-center whitespace-nowrap rounded-xl border border-slate-300 bg-white px-5 text-base font-semibold text-slate-800 transition hover:border-teal-500 sm:flex-none"
         >
           Another time
         </ProgressLink>
@@ -187,7 +189,7 @@ function FirstBookingCard({ seenBefore }: { seenBefore: boolean }) {
     >
       <div>
         <p className="text-[13px] font-semibold uppercase tracking-wide text-teal-100">
-          {seenBefore ? "Welcome back" : "Start here"}
+          {seenBefore ? "When you're ready" : "Start here"}
         </p>
         <h2 id="home-first-booking-title" className="mt-1 text-xl font-bold leading-snug">
           {seenBefore ? "Book your next session" : "Book your first session"}

@@ -606,12 +606,14 @@ test.describe("announcements and the notebook", () => {
     // lay over the page being read, so there is none: seen on the laptop
     // first, so its absence below is not a tip that had yet to arrive.
     const tip = page.getByRole("note").filter({ hasText: "Use me for quick notes" });
+    // On a page with room beside the notebook: it never lies over something
+    // to read or tap (Chat to book ends well above it).
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.reload();
+    await page.goto(`${BASE}/patient/dashboard/chat`);
     await expect(tip).toBeVisible({ timeout: 60_000 });
     await page.evaluate(() => window.localStorage.removeItem("mr-notebook-hint-v1"));
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.reload();
+    await page.goto(`${BASE}/patient/dashboard`);
     await expect(button).toBeVisible({ timeout: 60_000 });
     await expect(tip).toBeHidden();
 

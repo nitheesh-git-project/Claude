@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import PatientDashboardShell from "@/components/patient/PatientDashboardShell";
-import SurfaceCard from "@/components/dashboard/SurfaceCard";
+import { emptyTabAction } from "@/lib/emptyTabAction";
+import ProgressLink from "@/components/system/ProgressLink";
 import SessionsView from "@/components/dashboard/SessionsView";
 import { renderPatientSessionCard } from "@/components/patient/PatientSessionCard";
 import { loadPatientDashboard } from "@/lib/patientDashboardData";
@@ -8,7 +9,6 @@ import { patientSessionStatus } from "@/lib/sessionRowStatus";
 import { BOOKING_FROM_DASHBOARD } from "@/components/BookingBackToSessions";
 import TabSummary from "@/components/dashboard/TabSummary";
 import { sessionsSummary } from "@/lib/tabSummaries";
-import { formatSlotTime } from "@/lib/formatSlotTime";
 
 export const metadata: Metadata = {
   title: "Your Sessions",
@@ -42,54 +42,58 @@ export default async function Page() {
       home_visit_purchase_id: d.visitDetailById.get(a.id)?.home_visit_purchase_id ?? null,
     }),
   }));
-  const cardsById = Object.fromEntries(
-    d.appointments.map((a) => [a.id, renderPatientSessionCard(d, a, d.visitDetailById.get(a.id) ?? null)])
-  );
-
-  // The answer first: when is the next one. How many are ahead, past and
-  // cancelled is on the list's own tabs, once. Picked by the list's own rule (sessionBucket), so the two never disagree.
+  // The next one, by the list's own rule (sessionBucket), so the card marked
+  // here is the one the list opens on.
   const summary = sessionsSummary(sessions, d.nowMs);
-  const nextAppt = summary.next ? d.appointments.find((a) => a.id === summary.next!.id) ?? null : null;
-  const nextIsHome = nextAppt ? d.visitDetailById.get(nextAppt.id)?.visit_mode === "home_visit" : false;
-  const nextWith = nextAppt?.therapist_id ? d.therapistMap.get(nextAppt.therapist_id) ?? null : null;
+  // Sessions already paid for are booked from the programme, not bought again.
+  const offer = emptyTabAction({ waiting: null, nextSessionWhen: null, leftToBook: d.leftToBook, bookHref: BOOKING_FROM_DASHBOARD });
+  const cardsById = Object.fromEntries(
+    d.appointments.map((a) => [
+      a.id,
+      renderPatientSessionCard(d, a, d.visitDetailById.get(a.id) ?? null, { lead: a.id === summary.next?.id }),
+    ])
+  );
 
   return (
     <PatientDashboardShell
       data={d}
       title="Your Sessions"
-      subtitle="Every session you have booked - video consultations and home visits together."
+      subtitle="Video sessions and home visits, in one list."
     >
-      <TabSummary
-        testId="sessions-summary"
-        eyebrow="Your next session"
-        tone={nextAppt ? "hero" : "plain"}
-        title={nextAppt ? formatSlotTime(nextAppt.slot_time, nextAppt.timezone) : "Nothing coming up"}
-        detail={
-          nextAppt
-            ? [nextAppt.concern ?? "General Consultation", nextIsHome ? "Home visit" : "Video consultation", nextWith ?? "Physiotherapist not yet assigned"].join(" · ")
-            : "Book a session and it shows up here with your joining details."
-        }
-        action={nextAppt ? null : { label: "Book a session", href: BOOKING_FROM_DASHBOARD, icon: "fa-plus" }}
-        secondary={nextAppt ? { label: "Book another", href: BOOKING_FROM_DASHBOARD, icon: "fa-plus" } : null}
-      />
-      {/* Nothing booked at all: the summary has said so, and a list with
-          empty tabs would only say it again. */}
+      {/* With a session ahead the list opens with it, marked "Your next
+          session", and nothing above repeats it. With none, this says so and
+          offers one -- and for somebody who has never booked it is the page. */}
+      {!summary.next && (
+        <TabSummary
+          testId="sessions-summary"
+          eyebrow="Your next session"
+          title="Nothing coming up"
+          detail={offer.line ?? "Book a session and it shows up here with your joining details."}
+          action={{ label: offer.label, href: offer.href, icon: offer.icon }}
+        />
+      )}
       {sessions.length > 0 && (
-        <SurfaceCard
-          title="Your Sessions"
-          info="card:session-status"
-          icon="fa-calendar-check"
-        >
-          <SessionsView
-            sessions={sessions}
-            cardsById={cardsById}
-            nowMs={d.nowMs}
-            showMotivation
-            openOnPast
-            emptyTitle="Nothing here yet"
-            emptyBody="Book a session and it shows up here with your joining details."
-          />
-        </SurfaceCard>
+        <SessionsView
+          sessions={sessions}
+          cardsById={cardsById}
+          nowMs={d.nowMs}
+          showMotivation
+          openOnPast
+          open
+          actions={
+            summary.next ? (
+              <ProgressLink
+                href={offer.href}
+                className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-teal-700 bg-white px-4 text-sm font-semibold text-teal-800 transition hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+              >
+                <i aria-hidden className="fa-solid fa-plus text-sm" />
+                Book another
+              </ProgressLink>
+            ) : null
+          }
+          emptyTitle="Nothing here yet"
+          emptyBody="Book a session and it shows up here with your joining details."
+        />
       )}
     </PatientDashboardShell>
   );

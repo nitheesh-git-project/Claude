@@ -252,7 +252,8 @@ test("HS-005: each patient tab opens with its answer", async ({ page }) => {
     await page.goto(`${BASE}${path}`, { waitUntil: "domcontentloaded" });
     await waitForSplashToClear(page);
     if (testId) await expect(page.getByTestId(testId).filter({ visible: true }), path).toBeVisible({ timeout: 60_000 });
-    else await expect(page.getByRole("navigation", { name: "On this page" })).toBeVisible({ timeout: 60_000 });
+    // The profile is a list of rows, each saying what is on file.
+    else await expect(page.locator("details#personal-details, #personal-details").filter({ visible: true }).first()).toBeVisible({ timeout: 60_000 });
     const sideways = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(sideways, `${path} scrolls sideways`).toBeLessThanOrEqual(1);
   }
@@ -312,4 +313,49 @@ test("HS-007: a new patient's phone tab bar keeps Book in the middle, labels in 
     els.map((el) => Math.round(el.querySelector("[data-tab-label]")!.getBoundingClientRect().top))
   );
   expect(new Set(tops).size, `label tops ${tops.join(",")}`).toBe(1);
+});
+
+test("HS-010: with a session booked, it leads Sessions, empty tabs point to it, and rows open", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.context().addCookies(await browserCookiesFor(booked.email));
+
+  // Sessions: the next one is the first card, marked, and no summary repeats it.
+  await page.goto(`${BASE}/patient/dashboard/sessions`, { waitUntil: "domcontentloaded" });
+  await waitForSplashToClear(page);
+  await expect(page.getByTestId("next-session").filter({ visible: true })).toHaveCount(1, { timeout: 60_000 });
+  await expect(page.getByTestId("sessions-summary")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Book another" }).filter({ visible: true })).toHaveCount(1);
+  // Nothing was cancelled, so there is no empty tab for it.
+  await expect(page.getByRole("button", { name: /^Cancelled/ })).toHaveCount(0);
+
+  // An empty tab sends them to the session they have, never to another empty tab.
+  for (const [path, testId] of [["packages", "programme-empty"], ["suggested", "recommendations-empty"]]) {
+    await page.goto(`${BASE}/patient/dashboard/${path}`, { waitUntil: "domcontentloaded" });
+    await waitForSplashToClear(page);
+    const card = page.getByTestId(testId).filter({ visible: true });
+    await expect(card.getByRole("link", { name: "See your session" })).toHaveAttribute("href", "/patient/dashboard/sessions", { timeout: 60_000 });
+  }
+
+  // Payments: one line each, details on a tap.
+  await page.goto(`${BASE}/patient/dashboard/payments`, { waitUntil: "domcontentloaded" });
+  await waitForSplashToClear(page);
+  const receipt = page.getByTestId("receipt-row").filter({ visible: true });
+  await expect(receipt).toHaveCount(1, { timeout: 60_000 });
+  await expect(receipt).toContainText("Paid");
+  await expect(async () => {
+    await receipt.click();
+    await expect(page.getByRole("dialog")).toContainText("Session time", { timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+
+  // Profile: read first; the fields come with Edit.
+  await page.goto(`${BASE}/patient/dashboard/profile#personal-details`, { waitUntil: "domcontentloaded" });
+  await waitForSplashToClear(page);
+  const personal = page.locator("#personal-details").filter({ visible: true }).first();
+  await expect(personal.getByRole("button", { name: "Edit" })).toBeVisible({ timeout: 60_000 });
+  await expect(personal.getByLabel("Full name")).toHaveCount(0);
+  await expect(async () => {
+    await personal.getByRole("button", { name: "Edit" }).click({ timeout: 2_000 });
+    await expect(personal.getByLabel("Full name")).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
 });
