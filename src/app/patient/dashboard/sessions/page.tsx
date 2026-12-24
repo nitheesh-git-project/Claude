@@ -29,7 +29,7 @@ export default async function Page() {
     isHomeVisit: d.visitDetailById.get(a.id)?.visit_mode === "home_visit",
     // The desktop list's row: the same words the card leads with.
     title: a.concern ?? "General Consultation",
-    detail: a.therapist_id ? d.therapistMap.get(a.therapist_id) ?? undefined : "Therapist not yet assigned",
+    detail: a.therapist_id ? d.therapistMap.get(a.therapist_id) ?? undefined : "Physiotherapist not yet assigned",
     // The card's own status word, so the row and the card agree.
     statusLabel: patientSessionStatus({
       status: a.status,
@@ -46,8 +46,8 @@ export default async function Page() {
     d.appointments.map((a) => [a.id, renderPatientSessionCard(d, a, d.visitDetailById.get(a.id) ?? null)])
   );
 
-  // The answer first: when is the next one, and how many are ahead / done.
-  // Counted by the list's own rule (sessionBucket), so the two never disagree.
+  // The answer first: when is the next one. How many are ahead, past and
+  // cancelled is on the list's own tabs, once. Picked by the list's own rule (sessionBucket), so the two never disagree.
   const summary = sessionsSummary(sessions, d.nowMs);
   const nextAppt = summary.next ? d.appointments.find((a) => a.id === summary.next!.id) ?? null : null;
   const nextIsHome = nextAppt ? d.visitDetailById.get(nextAppt.id)?.visit_mode === "home_visit" : false;
@@ -71,26 +71,26 @@ export default async function Page() {
         }
         action={nextAppt ? null : { label: "Book a session", href: BOOKING_FROM_DASHBOARD, icon: "fa-plus" }}
         secondary={nextAppt ? { label: "Book another", href: BOOKING_FROM_DASHBOARD, icon: "fa-plus" } : null}
-        facts={[
-          { label: "Upcoming", value: String(summary.upcoming), tone: "teal" },
-          { label: "Done", value: String(summary.done), tone: "green" },
-          { label: "Cancelled", value: String(summary.cancelled), tone: "slate" },
-        ]}
       />
-      <SurfaceCard
-        title="Your Sessions"
-        info="card:session-status"
-        icon="fa-calendar-check"
-      >
-        <SessionsView
-          sessions={sessions}
-          cardsById={cardsById}
-          nowMs={d.nowMs}
-          showMotivation
-          emptyTitle="Nothing here yet"
-          emptyBody="Book a session and it shows up here with your joining details."
-        />
-      </SurfaceCard>
+      {/* Nothing booked at all: the summary has said so, and a list with
+          empty tabs would only say it again. */}
+      {sessions.length > 0 && (
+        <SurfaceCard
+          title="Your Sessions"
+          info="card:session-status"
+          icon="fa-calendar-check"
+        >
+          <SessionsView
+            sessions={sessions}
+            cardsById={cardsById}
+            nowMs={d.nowMs}
+            showMotivation
+            openOnPast
+            emptyTitle="Nothing here yet"
+            emptyBody="Book a session and it shows up here with your joining details."
+          />
+        </SurfaceCard>
+      )}
     </PatientDashboardShell>
   );
 }

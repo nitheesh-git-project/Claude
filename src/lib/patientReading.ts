@@ -1,5 +1,5 @@
 import { outcomeMeasure, type OutcomeMeasure } from "@/lib/outcomeMeasures";
-import { formatReading } from "@/lib/progressChart";
+import { formatReading, SIGN_UNIT } from "@/lib/progressChart";
 
 // A guided check's readings in the patient's own words, for the summary the
 // physiotherapist starts from ("What we did today"). The clinic's label for a
@@ -56,7 +56,17 @@ export const SIGN_WORDS: Record<string, SignWords> = {
   sways_eyes_shut: { seen: () => "standing with your feet together and eyes shut is unsteady", checked: "standing with your eyes shut" },
 };
 
-const isSign = (m: OutcomeMeasure) => m.unit === "yes or no";
+const isSign = (m: OutcomeMeasure) => m.unit === SIGN_UNIT;
+
+/** A sign as a patient's list of measures names it: the finding itself, side
+ *  included ("Your right knee drifts inwards when you step down"), so the Yes
+ *  or No beside it can only be read one way. Null for anything but a sign. */
+export function signName(variant: string | null | undefined, side: string | null | undefined): string | null {
+  const words = variant ? SIGN_WORDS[variant] : undefined;
+  if (!words) return null;
+  const said = words.seen(side ?? "");
+  return said.charAt(0).toUpperCase() + said.slice(1);
+}
 
 /** Joint movements whose clinic label is not everyday English. */
 const MOVEMENT_WORDS: readonly [RegExp, string][] = [

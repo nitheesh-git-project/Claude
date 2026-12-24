@@ -58,7 +58,9 @@ test("PU-001: a past confirmed session is Past on the list and not coming up on 
 
   // The List: nothing upcoming, one past.
   await expect(page.getByRole("button", { name: /^Upcoming\s*0$/ })).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByRole("button", { name: /^Past\s*1$/ })).toBeVisible();
+  // With nothing ahead the list opens on Past, where the session is, not on
+  // an empty Upcoming under a summary that has just said so.
+  await expect(page.getByRole("button", { name: /^Past\s*1$/ })).toHaveAttribute("aria-pressed", "true");
 
   // The Calendar, over the same rows. Click until it says pressed -- a click
   // before hydration is dropped.

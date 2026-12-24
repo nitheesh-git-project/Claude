@@ -96,6 +96,10 @@ test("HS-001: nothing booked yet -- Home offers the first session and Chat to bo
   await expect(page.getByRole("heading", { name: "Book your first session" })).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole("link", { name: /Chat to book/ }).first()).toBeVisible();
   await expect(page.getByText("Same again?")).toHaveCount(0);
+  // One booking button on the page itself, and no list of links the phone
+  // bar and the sidebar already hold.
+  await expect(page.getByRole("main").locator('a[href^="/book"]').filter({ visible: true })).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: "Quick actions" })).toHaveCount(0);
 });
 
 test("HS-009: a first session already booked -- Home shows it, not Book your first session", async ({ page }) => {
@@ -252,7 +256,11 @@ test("HS-005: each patient tab opens with its answer", async ({ page }) => {
   // Upcoming, on both the card and the list (sessionBucket).
   await page.goto(`${BASE}/patient/dashboard/sessions`, { waitUntil: "domcontentloaded" });
   await waitForSplashToClear(page);
-  await expect(page.getByTestId("sessions-summary").filter({ visible: true })).toContainText("Nothing coming up", { timeout: 60_000 });
+  const summary = page.getByTestId("sessions-summary").filter({ visible: true });
+  await expect(summary).toContainText("Nothing coming up", { timeout: 60_000 });
+  // The counts are on the list's tabs, once, and it opens where the session is.
+  await expect(summary.locator("dl")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Past\s*1$/ })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("HS-006: each therapist tab opens with its answer", async ({ page }) => {

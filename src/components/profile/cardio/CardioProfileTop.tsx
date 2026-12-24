@@ -253,7 +253,6 @@ export default function CardioProfileTop({
         record={record}
         planner={planner}
         reopen={reopen}
-        title={{ patient: "Is your fitness coming back?", clinician: "Progress" }}
         recordExtras={{ patient: view.patientFacts, walkEquation: view.equation, oxygenLimit: view.limit }}
         stepsExtra={precautions ? <PrecautionsStep view={view} voice={voice} /> : null}
       />

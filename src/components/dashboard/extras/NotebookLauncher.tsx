@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { WithDashboardExtras } from "./DashboardExtrasProvider";
 import {
   NOTEBOOK_HINT_KEY,
+  holdTuck,
   nextNotebookHintValue,
   placeNotebook,
   shouldShowNotebookHint,
@@ -84,12 +85,28 @@ function toBox(r: DOMRect): Box {
   return { top: r.top, bottom: r.bottom, left: r.left, right: r.right };
 }
 
+/** Words drawn straight inside `el`, or a picture or chart, under `box`: the
+ *  text's own lines, not the element's empty padding. */
+function readableUnder(el: Element, box: Box): boolean {
+  if (el.closest("img, svg[role='img'], canvas, video")) return true;
+  for (const node of el.childNodes) {
+    if (node.nodeType !== Node.TEXT_NODE || !node.textContent?.trim()) continue;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    for (const r of range.getClientRects()) {
+      if (r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top) return true;
+    }
+  }
+  return false;
+}
+
 function Launcher({ ownerFirstName }: { ownerFirstName: string | null }) {
   const [open, setOpen] = useState(false);
   const [hint, setHint] = useState(false);
   const [hover, setHover] = useState(false);
-  const [placement, setPlacement] = useState({ lift: 0, tucked: false, overControl: false, tuckShift: 0 });
+  const [placement, setPlacement] = useState({ lift: 0, tucked: false, overPage: false, tuckShift: 0 });
   const anchorRef = useRef<HTMLDivElement>(null);
+  const lastScroll = useRef(Number.NEGATIVE_INFINITY);
 
   // The first-visits hint.
   useEffect(() => {
@@ -138,23 +155,26 @@ function Launcher({ ownerFirstName }: { ownerFirstName: string | null }) {
     });
     // What is under the button where it would sit (lifted, not tucked): the
     // first thing at its centre and at its left edge that is not the
-    // notebook itself. A link, a button or a field there means it would
-    // cover something the person can tap.
+    // notebook itself. A link, a button, a field, words or a chart there
+    // means it would cover something the person can tap or is reading.
     const lifted = placeNotebook(rest, obstacles, window.innerHeight);
     // A 3 x 3 grid over its whole face, reaching a few px past the box: the
     // notebook is drawn tilted, so its corners poke out of its rectangle,
     // and a control can clip just a corner.
     const xs = [rest.left - 3, (rest.left + rest.right) / 2, rest.right + 3];
     const ys = [rest.top - 3, (rest.top + rest.bottom) / 2, rest.bottom + 3].map((v) => v - lifted.lift);
-    const coversControl = xs.flatMap((x) => ys.map((py) => [x, py])).some(([x, py]) => {
+    const face: Box = { left: xs[0], right: xs[2], top: ys[0], bottom: ys[2] };
+    const coversPage = xs.flatMap((x) => ys.map((py) => [x, py])).some(([x, py]) => {
       const under = document.elementsFromPoint(x, py).find((el) => !anchorRef.current?.contains(el));
-      return !!under?.closest("a[href], button, input, select, textarea, [role='button'], [data-notebook-avoid]");
+      if (!under) return false;
+      if (under.closest("a[href], button, input, select, textarea, [role='button'], [data-notebook-avoid]")) return true;
+      return readableUnder(under, face);
     });
     const next = {
-      ...(coversControl ? placeNotebook(rest, obstacles, window.innerHeight, true) : lifted),
+      ...(coversPage ? placeNotebook(rest, obstacles, window.innerHeight, true) : lifted),
       // Tucked only because of what is under it (not because a pinned bar
       // left no room): the first-visit tip may hold it out for a moment.
-      overControl: coversControl && !lifted.tucked,
+      overPage: coversPage && !lifted.tucked,
       // How far to slide right so that exactly TUCK_VISIBLE_PX of it stays on
       // screen, measured from where it rests -- it rests further from the
       // edge on a tablet or laptop than on a phone.
@@ -163,11 +183,13 @@ function Launcher({ ownerFirstName }: { ownerFirstName: string | null }) {
         Math.round(window.innerWidth - rest.left - (window.innerWidth < 640 ? TUCK_VISIBLE_PX.phone : TUCK_VISIBLE_PX.wide))
       ),
     };
+    const sinceScroll = performance.now() - lastScroll.current;
     setPlacement((prev) =>
-      prev.lift === next.lift &&
-      prev.tucked === next.tucked &&
-      prev.overControl === next.overControl &&
-      prev.tuckShift === next.tuckShift
+      holdTuck(prev, next.tucked, sinceScroll) ||
+      (prev.lift === next.lift &&
+        prev.tucked === next.tucked &&
+        prev.overPage === next.overPage &&
+        prev.tuckShift === next.tuckShift)
         ? prev
         : next
     );
@@ -182,8 +204,12 @@ function Launcher({ ownerFirstName }: { ownerFirstName: string | null }) {
         measure();
       });
     };
+    const onScroll = () => {
+      lastScroll.current = performance.now();
+      schedule();
+    };
     schedule();
-    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", schedule);
     // Toasts, banners and pinned bars come and go without a scroll.
     const observer = new MutationObserver(schedule);
@@ -191,7 +217,7 @@ function Launcher({ ownerFirstName }: { ownerFirstName: string | null }) {
     const settle = window.setInterval(schedule, 1500);
     return () => {
       if (frame) window.cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", schedule);
       observer.disconnect();
       window.clearInterval(settle);
@@ -206,7 +232,7 @@ function Launcher({ ownerFirstName }: { ownerFirstName: string | null }) {
 
   // While the first-visit tip is up it stays out so the tip can be read; the
   // tip itself goes on the first scroll or tap, and then the tuck applies.
-  const tucked = placement.tucked && !hover && !(hint && placement.overControl);
+  const tucked = placement.tucked && !hover && !(hint && placement.overPage);
   const bubbleVisible = (hint || hover) && !open && !tucked;
 
   return (

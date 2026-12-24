@@ -616,7 +616,7 @@ test.describe("announcements and the notebook", () => {
     await expect(tip).toBeHidden();
 
     // Above the phone's tab bar, never on it.
-    const bar = await page.locator("[data-tabbar]").boundingBox();
+    const bar = await page.locator("[data-tabbar]").filter({ visible: true }).boundingBox();
     let box = await button.boundingBox();
     expect(box && bar && box.y + box.height <= bar.y).toBe(true);
     // 44 x 52, tilted a few degrees.
@@ -639,6 +639,22 @@ test.describe("announcements and the notebook", () => {
       }, { timeout: 5_000 })
       .toBeLessThanOrEqual(pinned!.y);
     await page.screenshot({ path: "e2e/screenshots/announcements/notebook-lifted-phone.png" });
+    await page.evaluate(() => document.getElementById("e2e-pinned")!.remove());
+
+    // Words under it: it steps into the edge, so they can be read, and stays
+    // one tap away. Still page, so the settle time has passed.
+    await page.evaluate(() => {
+      const words = document.createElement("p");
+      words.id = "e2e-words";
+      words.textContent = "Words someone is reading. ".repeat(80);
+      Object.assign(words.style, { position: "fixed", inset: "auto 0 0 0", height: "60vh", overflow: "hidden", zIndex: "20", background: "#fff", margin: "0" });
+      document.body.appendChild(words);
+    });
+    const slid = page.locator("[data-edge-tucked]");
+    await expect(slid).toHaveCount(1, { timeout: 5_000 });
+    await expect.poll(async () => 390 - ((await button.boundingBox())?.x ?? 0), { timeout: 5_000 }).toBeLessThanOrEqual(20);
+    await button.click();
+    await expect(page.getByRole("dialog").first()).toBeVisible({ timeout: 30_000 });
     await page.context().close();
   });
 

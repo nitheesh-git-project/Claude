@@ -59,7 +59,7 @@ export default function SessionFilterList({
   emptyTitle,
   emptyBody,
   nowMs,
-  defaultWhen = "upcoming",
+  openOnPast = false,
 }: {
   sessions: FilterableSession[];
   cardsById: Record<string, ReactNode>;
@@ -69,9 +69,11 @@ export default function SessionFilterList({
    *  make the first client render disagree with the server's HTML, and
    *  "upcoming" would briefly classify differently on each side. */
   nowMs: number;
-  defaultWhen?: When;
+  /** With nothing ahead, open on Past instead of an empty Upcoming -- the
+   *  patient's page, whose summary has just said nothing is coming up. */
+  openOnPast?: boolean;
 }) {
-  const [when, setWhen] = useState<When>(defaultWhen);
+  const [picked, setWhen] = useState<When | null>(null);
   const [mode, setMode] = useState<Mode>("all");
 
   const hasBothModes =
@@ -86,6 +88,8 @@ export default function SessionFilterList({
       all: sessions.length,
     };
   }, [sessions, nowMs]);
+
+  const when: When = picked ?? (openOnPast && counts.upcoming === 0 && counts.past > 0 ? "past" : "upcoming");
 
   const visible = useMemo(() => {
     const now = nowMs;
@@ -170,10 +174,10 @@ export default function SessionFilterList({
       {visible.length === 0 ? (
         <EmptyState
           icon="fa-calendar-xmark"
-          title={when === "upcoming" ? "Nothing coming up" : emptyTitle}
+          title={when === "upcoming" ? "No upcoming sessions" : emptyTitle}
           body={
             when === "upcoming" && counts.past > 0
-              ? "No upcoming sessions. Past sessions are under the Past tab."
+              ? "Past sessions are under the Past tab."
               : emptyBody
           }
         />

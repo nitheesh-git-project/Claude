@@ -415,7 +415,7 @@ test("AU-001/002: a therapist-written record is not presented as the patient's t
   const { ctx, page } = await pageAs(browser, PATIENT);
   await page.goto(`${BASE}/patient/dashboard/health-profile`);
   await openProfileBlocks(page);
-  await expect(page.getByText(/3 answered with your therapist · 4 you can add/i)).toBeVisible(SEEN);
+  await expect(page.getByText(/3 answered with your physiotherapist · 4 you can add/i)).toBeVisible(SEEN);
   await expect(page.getByRole("button", { name: /Add more detail/i })).toBeVisible(SEEN);
   await expect(page.getByRole("button", { name: /Add the missing answers/i })).toHaveCount(0);
   await ctx.close();

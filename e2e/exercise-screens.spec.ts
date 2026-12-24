@@ -104,6 +104,9 @@ test("ES-002: the plan card shows each exercise with its dose and steps, read on
   const card = page.getByTestId("home-exercises");
   await expect(card).toHaveAttribute("data-state", "plan", SEEN);
   await expect(card.getByRole("heading", { name: "Your home exercises" })).toBeVisible();
+  // What to do comes before how it is going.
+  const top = async (id: string) => (await page.getByTestId(id).filter({ visible: true }).boundingBox())!.y;
+  expect(await top("home-exercises")).toBeLessThan(await top("progress-summary"));
   await expect(sit).toContainText("Sit to stand");
   await expect(sit).toContainText("2 sets of 8. Once a day, 5 days a week.");
   await expect(sit.getByRole("img")).toBeVisible();

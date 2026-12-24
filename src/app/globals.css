@@ -533,6 +533,10 @@ input::-ms-clear {
     grid-template-columns: minmax(0, 1fr) 380px;
   }
 }
+/* Nothing for the side column (the patient's Home): the feed takes the row. */
+@media (min-width: 1024px) {
+  .overview-grid.overview-grid-single { grid-template-columns: minmax(0, 1fr); grid-template-areas: "banner" "head" "lead" "brief" "strip" "feed"; grid-template-rows: none; }
+}
 
 /* SessionCalendarTab: stacked below 2xl; month beside the chosen day from
    2xl, the month's motivation card under the month. */

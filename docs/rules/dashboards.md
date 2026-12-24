@@ -552,13 +552,24 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   Each `*ProfileTop` takes `only` (the widget keys to draw,
   `src/lib/profileWidgets.ts`), so the therapist's chart and the admin's
   record draw it whole in the order below, and the patient's page draws it in
-  slices (B2): the status and Where things stand in **one card** (with the
-  intake status and the locked safety pieces) -> home exercises -> *Log a
-  fall* (where the record keeps a diary) -> the one graph -> closed
+  slices (B2): home exercises, once there are any -> **"Am I getting
+  better?"** with the one graph inside it -> the status and Where things
+  stand in **one card** (with where their answers stand and the locked safety
+  pieces) -> *Log a fall* (where the record keeps a diary) -> closed
   `<details>` blocks (*Your measures*, *Your body map / examination*, *Your
   diary*, *Your answers*, *Reports and scans*, *Past recommendations*) ->
   *Share with another doctor* (Download as PDF, Print; print opens every
-  block). No `SpecialtySnapshotStrip` on any new-layout patient page. The
+  block). The status card comes first of all when something in it should be
+  read before exercising: a status that needs attention, and always for
+  Strength and balance care and Heart and lung rehabilitation
+  (`statusBeforeExercises`, `src/lib/patientProgress.ts`). An empty exercises
+  card goes below it. The graph is drawn once a line has two readings, only
+  those lines are tabs, and a yes-or-no sign is never one
+  (`patientGraphLines`). **The answers line counts before it claims**
+  (`answersLine`): the green tick is for a complete set, a part-filled one
+  reads *Your physiotherapist has 3 of your 7 answers*, and *Open the
+  questions* opens the closed block (`#your-answers`, which Home's card links
+  to). No `SpecialtySnapshotStrip` on any new-layout patient page. The
   page wrapper carries the kind's test id. Both patient stand-alone pages
   (Health Profile, Edit Profile) use `PatientDashboardShell`, so the
   guided-check bar, Suggested bar, load banner and `assessment_live_display`
@@ -737,7 +748,10 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   (the admin's "what needs you"): its own grid area, placed **before the feed
   on a phone** -- what is waiting on you is read before the log of what
   happened -- and under Quick actions from `lg`, spanned by the feed. Absent
-  on the other three dashboards, where the empty area costs nothing.
+  on the other three dashboards, where the empty area costs nothing. The
+  patient passes no `actions`: sessions, payments and My progress are each
+  one tap away in the phone bar or the sidebar, so their Home has no Quick
+  actions and the feed takes the full width (`.overview-grid-single`).
   `PagedList` also takes `viewPresets` / `focusPrefix` so a `?view=` link
   opens a list on the rows a count counted (admin.md). Sessions (`SessionFilterList`) shows a compact row
   per session on the left and the chosen session's card on the right
@@ -834,19 +848,25 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   it with, opening `/book?from=dashboard&category=…&therapist=…` -- the
   therapist is a *request*, and the card says the clinic confirms who is
   free; a card built from a session still to come asks **Need another
-  session?** and never says "last time"), and two tiles, **Something new** (the wizard) and **Chat to book**.
+  session?** in outline buttons and never says "last time"). **One main
+  button at a time (owner-approved, Dec 2026):** with paid programme sessions
+  still to book, "Same again?" is left out; there are no tiles, because the
+  Book tab is always there; **Chat to book** is one quiet link under the
+  card; and the recap card says *Not booked yet* rather than carrying its own
+  way in.
   A patient with neither a programme nor a "Same again?" sees one booking
   card: **Book your first session** if they have never been seen, **Book your
   next session** if they have (`hasBeenSeen`: a completed session that was not
   a no-show), and none while a session is booked or waiting for payment
-  (`hasUpcoming`: the first tile is then **Book another**) -- a long history whose service was retired must never be greeted
-  as new. The Health Profile shortcut's hint follows the same flag. The choices are `pickHomeProgramme` and
+  (`hasUpcoming`: the quiet line is then *Need another session?* **Book
+  another** or **Chat to book**) -- a long history whose service was retired must never be greeted
+  as new. The choices are `pickHomeProgramme` and
   `pickSameAgain` (`src/lib/patientHomeCards.ts`): only single sessions are
   rebooked (programme sessions are already paid for and scheduled from My
   programme), never a no-show, a cancellation or a service the clinic has
   switched off, and a physiotherapist is only requested when they can be
   named. The headline card above it keeps the Join button, so a call that
-  is due still comes first. Quick actions no longer repeat "Book a session".
+  is due still comes first.
   **Same again?** has two buttons (owner-approved UX change, Dec 2026):
   **Same day and time** adds `&again=<last slot>`, and the wizard opens on
   the same weekday and hour, the first week it clears the lead time
@@ -866,7 +886,7 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   slots, lead time, prices, consent, the pincode check and payment are
   decided in one place. It is a sidebar entry after Book a Session; on a
   phone it is in More (the bar stays Home, Sessions, Book, My progress) and
-  on Home's tile. Guard: HS-003.
+  under Home's booking card. Guard: HS-003.
 - **The therapist's Home lists today, in the clinic's day.** Under Next up,
   `TherapistToday` lists every non-cancelled session on today's date in
   Asia/Kolkata (`todaysSessions`, `src/lib/therapistToday.ts`), in time
@@ -880,11 +900,15 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
 - **Every dashboard tab opens with its answer.** Each patient and therapist
   tab starts with a `TabSummary` (`src/components/dashboard/`): the one
   question the tab exists for, answered in a line, with its one action and
-  at most four small figures -- Sessions (the next session; upcoming / done /
-  cancelled), Recommendations (what is waiting, only when something is), My
+  at most four small figures -- Sessions (the next session, and no figures:
+  upcoming / past / cancelled are on the list's own tabs, once; with nothing
+  ahead the list opens on Past, and with nothing at all there is no list
+  under a card that has said so), Recommendations (what is waiting, only when something is), My
   programme (paid sessions left to book, the same pick as Home), Payments
   (the latest payment; counts of payments, refunds and failures), My progress
-  ("Am I getting better?" from the same series the charts draw), the
+  ("Am I getting better?" from the same series the charts draw, with the
+  graph inside the same card so the question is asked once; home exercises,
+  when there are any, come above it), the
   therapist's Sessions (next session; today, upcoming, notes to write),
   Availability (hours a week, the next date that differs, time off),
   Earnings (owed to you, inside the loaded branch only) and My Patients
@@ -1013,7 +1037,7 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   Guard: `e2e/announcements-notebook.spec.ts` ANN-001..007,
   `src/lib/announcements.test.ts`.
 - **The notebook button is small, says what it is for, and never covers
-  anything.** It is a 44 x 52 closed notebook (50 x 60 from `lg`) in the
+  anything, words included.** It is a 44 x 52 closed notebook (50 x 60 from `lg`) in the
   bottom-right corner, above the phone's tab bar through
   `--app-bottom-inset`. Anything else that claims the bottom of the screen
   carries `data-notebook-avoid` -- every toast, the cookie card, the
@@ -1025,9 +1049,11 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   attribute.** It also tucks -- a strip of it showing at the edge (11px on a
   phone, 22px from `sm`, inside the page's side margin), still one tap, out
   again on hover or focus -- whenever, where it would sit, it would
-  cover something the person can tap in the page scrolling under it: it
-  probes a 3 x 3 grid over its (tilted) face with `elementsFromPoint` for a
-  link, button or field. From `lg` up, for its first three visits and on
+  cover something the person can tap or read in the page scrolling under it:
+  it probes a 3 x 3 grid over its (tilted) face with `elementsFromPoint` for a
+  link, a button, a field, a line of text or a picture. It comes back out only
+  once the page has been still for 0.7 seconds (`holdTuck`), so it does not
+  pop in and out at every gap between cards. From `lg` up, for its first three visits and on
   hover or focus, a small tip beside it says *Use me for quick notes. A few words, short and
   to the point.*; the button stays out while the tip is up, the tip goes on
   the first scroll or tap elsewhere (or after a few seconds, or its close

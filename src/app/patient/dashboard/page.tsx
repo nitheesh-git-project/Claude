@@ -190,7 +190,7 @@ export default async function PatientDashboardPage() {
         // behind it is worse than no ask.
         return (
           <Link
-            href="/patient/dashboard/health-profile"
+            href="/patient/dashboard/health-profile#your-answers"
             className="flex items-center justify-between gap-4 rounded-2xl border border-teal-200 bg-white p-4 shadow-sm transition hover:border-teal-400 sm:p-5"
           >
             <span className="min-w-0 flex-1">
@@ -266,39 +266,9 @@ export default async function PatientDashboardPage() {
         }
         cells={d.overviewCells}
         feed={feed}
+        // No Quick actions: sessions, payments and My progress are one tap away
+        // in the phone bar or the sidebar, and Home said all three twice.
         feedEmptyBody="Past sessions are under Sessions, and every receipt is under Payments."
-        actions={[
-          // Booking itself is the lead above (programme, "Same again?",
-          // Something new, Chat to book); repeating it here was a second
-          // copy of the same button. These are the next places a patient goes.
-          // The health profile only while no block above is asking for it.
-          ...(profileOpen && profileQuestionsLeft > 0
-            ? []
-            : [
-                {
-                  label: d.intakeGate.canEdit ? "Review your health profile" : "See your health profile",
-                  hint: d.intakeGate.canEdit
-                    ? "Keep it current before your next session"
-                    : d.homeSeenBefore
-                      ? "Your physiotherapist keeps this up to date"
-                      : "Your physiotherapist fills this in at your first session",
-                  icon: "fa-notes-medical",
-                  href: "/patient/dashboard/health-profile",
-                },
-              ]),
-          {
-            label: "Your sessions",
-            hint: "Join, reschedule or cancel",
-            icon: "fa-calendar-check",
-            href: "/patient/dashboard/sessions",
-          },
-          {
-            label: "Your payments",
-            hint: "Every payment and refund",
-            icon: "fa-receipt",
-            href: "/patient/dashboard/payments",
-          },
-        ]}
       />
 
       {/* Below the overview, deliberately. Somebody's next session and what

@@ -255,7 +255,7 @@ const PATIENT: TutorialChapter[] = [
         points: [
           "Your answers about your condition, in your physiotherapist's words and yours.",
           "The Pain Map - where it hurts and how much, from each exam.",
-          `"Are you getting better?" - one point per exam, so you can see your progress.`,
+          `"Am I getting better?" - one point per exam, so you can see your progress.`,
         ],
       },
       {

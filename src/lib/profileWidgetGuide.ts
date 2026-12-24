@@ -69,7 +69,7 @@ const SECTIONS: Record<string, WidgetGuide> = {
     preview: { kind: "tiles", items: [{ label: "Pain", value: "3/10" }, { label: "Knee bend", value: "115°" }, { label: "Strength", value: "92%" }, { label: "Function", value: "64/80" }] },
   },
   progress_graph: {
-    what: "\"Are you getting better?\" - one dot per review against the goal band.",
+    what: "\"Am I getting better?\" - one dot per review against the goal band.",
     why: "Seeing the line move is what keeps people doing their exercises.",
     how: `Each review ${T} records adds a dot; the measures below choose which lines it draws.`,
     preview: { kind: "line", label: "Pain", unit: "/10", points: [7, 6, 6, 4, 3], min: 0, max: 10, better: "down" },

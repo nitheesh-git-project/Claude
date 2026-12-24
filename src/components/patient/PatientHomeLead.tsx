@@ -6,6 +6,9 @@ import type { HomeProgramme, SameAgain } from "@/lib/patientHomeCards";
 
 export const CHAT_TO_BOOK_HREF = "/patient/dashboard/chat";
 
+const QUIET_LINK =
+  "inline-flex min-h-11 items-center rounded font-semibold text-teal-800 underline underline-offset-2 hover:text-teal-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600";
+
 const RING_R = 38;
 const RING_LEN = 2 * Math.PI * RING_R;
 
@@ -17,13 +20,16 @@ const RING_LEN = 2 * Math.PI * RING_R;
  *    one tap to My programme where those are scheduled.
  *  - **Same again?**: the care they last had, with the physiotherapist they
  *    had it with, one tap into the booking wizard with both filled in.
- *  - **Something new** and **Chat to book**: the two ways to start from
- *    scratch -- the step-by-step booking, or the tap-only chat.
  *
- * A patient with neither a programme nor a "Same again?" sees one large
- * booking card instead of the first two: "Book your first session" for
- * someone never seen, "Book your next session" for someone who has been
- * (their past service may simply no longer be offered).
+ * One main button at a time. Paid sessions waiting to be booked come before
+ * "Same again?", which is then left out; the phone's Book tab and the
+ * sidebar are the way to anything else, so Home no longer carries tiles for
+ * it. **Chat to book** stays as one quiet link under the card.
+ *
+ * A patient with neither sees one large booking card: "Book your first
+ * session" for someone never seen, "Book your next session" for someone who
+ * has been (their past service may simply no longer be offered). With a
+ * session already ahead there is no card, only the quiet line.
  */
 export default function PatientHomeLead({
   programme,
@@ -36,25 +42,31 @@ export default function PatientHomeLead({
   /** They have had at least one session: never "your first". */
   seenBefore?: boolean;
   /** A session is booked, or waiting for payment, and shown above: booking
-   *  another is a small tile, never "Book your first session". */
+   *  another is a quiet link, never "Book your first session". */
   hasUpcoming?: boolean;
 }) {
-  const both = !!programme && !!sameAgain;
+  const showSameAgain = !!sameAgain && !(programme && programme.toBook > 0);
+  const both = !!programme && showSameAgain;
+  const card = !!programme || showSameAgain || !hasUpcoming;
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid gap-x-4 gap-y-2 lg:grid-cols-2" data-testid="home-booking">
       {programme && <ProgrammeCard programme={programme} wide={!both} />}
-      {sameAgain && <SameAgainCard sameAgain={sameAgain} wide={!both} delay={both ? 80 : 0} />}
-      {!programme && !sameAgain && !hasUpcoming && <FirstBookingCard seenBefore={seenBefore} />}
-      <div className="grid grid-cols-2 gap-3 lg:col-span-2">
-        <Tile
-          href={BOOKING_FROM_DASHBOARD}
-          icon="fa-plus"
-          title={programme || sameAgain || seenBefore ? "Something new" : hasUpcoming ? "Book another" : "Step by step"}
-          hint="Video or home visit"
-          delay={140}
-        />
-        <Tile href={CHAT_TO_BOOK_HREF} icon="fa-comment-medical" title="Chat to book" hint="Tap answers, no typing" delay={180} />
-      </div>
+      {showSameAgain && sameAgain && <SameAgainCard sameAgain={sameAgain} wide={!both} delay={both ? 80 : 0} />}
+      {!programme && !showSameAgain && !hasUpcoming && <FirstBookingCard seenBefore={seenBefore} />}
+      <p className="flex flex-wrap items-center gap-x-1.5 px-1 text-[15px] text-slate-700 lg:col-span-2">
+        {card ? "Rather tap a few answers?" : "Need another session?"}
+        {!card && (
+          <>
+            <ProgressLink href={BOOKING_FROM_DASHBOARD} className={QUIET_LINK}>
+              Book another
+            </ProgressLink>
+            or
+          </>
+        )}
+        <ProgressLink href={CHAT_TO_BOOK_HREF} className={QUIET_LINK}>
+          Chat to book
+        </ProgressLink>
+      </p>
     </div>
   );
 }
@@ -125,7 +137,7 @@ function SameAgainCard({ sameAgain, wide, delay }: { sameAgain: SameAgain; wide:
     <section
       aria-labelledby="home-same-again-title"
       style={{ "--d": `${delay}ms` } as CSSProperties}
-      className={`mr-rise flex flex-col gap-4 rounded-2xl border-2 border-teal-600 bg-white p-5 shadow-sm sm:p-6 ${wide ? "lg:col-span-2" : ""}`}
+      className={`mr-rise flex flex-col gap-4 rounded-2xl bg-white p-5 shadow-sm sm:p-6 ${sameAgain.upcoming ? "border border-slate-200" : "border-2 border-teal-600"} ${wide ? "lg:col-span-2" : ""}`}
     >
       <div>
         <p className="text-[13px] font-semibold uppercase tracking-wide text-teal-700">{sameAgain.upcoming ? "Need another session?" : "Same again?"}</p>
@@ -142,7 +154,9 @@ function SameAgainCard({ sameAgain, wide, delay }: { sameAgain: SameAgain; wide:
             The wizard checks the roster and clears an hour nobody can take. */}
         <ProgressLink
           href={sameAgain.sameTimeHref}
-          className="mr-breathe inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 text-base font-bold text-white transition hover:bg-teal-800 sm:flex-none"
+          className={`inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl px-5 text-base font-bold transition sm:flex-none ${
+            sameAgain.upcoming ? "border border-teal-700 bg-white text-teal-800 hover:bg-teal-50" : "mr-breathe bg-teal-700 text-white hover:bg-teal-800"
+          }`}
         >
           Same day and time
           <i aria-hidden className="fa-solid fa-arrow-right text-sm" />
@@ -190,23 +204,5 @@ function FirstBookingCard({ seenBefore }: { seenBefore: boolean }) {
         Book a session
       </ProgressLink>
     </section>
-  );
-}
-
-function Tile({ href, icon, title, hint, delay }: { href: string; icon: string; title: string; hint: string; delay: number }) {
-  return (
-    <ProgressLink
-      href={href}
-      style={{ "--d": `${delay}ms` } as CSSProperties}
-      className="mr-rise group flex min-h-[88px] flex-col justify-start gap-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-md sm:flex-row sm:items-center sm:justify-start sm:gap-3"
-    >
-      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-teal-50 text-teal-700">
-        <i aria-hidden className={`fa-solid ${icon}`} />
-      </span>
-      <span className="min-w-0">
-        <span className="block text-base font-bold text-slate-900">{title}</span>
-        <span className="block text-sm text-slate-500">{hint}</span>
-      </span>
-    </ProgressLink>
   );
 }

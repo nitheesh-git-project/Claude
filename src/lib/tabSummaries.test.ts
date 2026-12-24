@@ -137,6 +137,10 @@ describe("progressHeadline", () => {
   it("never alarms on a reading that went the wrong way", () => {
     expect(progressHeadline({ verdict: "worse" }, { awaitingTherapist: false, parent: false })).toBe("Worth raising at your next session");
   });
+  it("points at the other results when only they have moved", () => {
+    expect(progressHeadline(null, { awaitingTherapist: false, parent: false, otherResults: true })).toBe("See how each result is changing");
+    expect(progressHeadline({ verdict: "better" }, { awaitingTherapist: false, parent: false, otherResults: true })).toMatch(/^Yes/);
+  });
   it("asks for two readings before it reads a trend", () => {
     expect(progressHeadline(null, { awaitingTherapist: false, parent: false })).toMatch(/two readings/);
   });

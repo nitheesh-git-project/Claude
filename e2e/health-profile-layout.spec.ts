@@ -96,25 +96,38 @@ test("HPL-001: the routes refuse a locked section, an unknown one and a caller o
 
 test("HPL-002: the patient's page is in the patient's order, the extra blocks closed", async ({ browser }) => {
   const { page, context } = await pageAs(browser, ortho!.email, "/patient/dashboard/health-profile");
-  const root = page.getByTestId("ortho-profile");
+  const root = page.getByTestId("ortho-profile").filter({ visible: true });
   await expect(root).toBeVisible(SEEN);
-  // The graph is open; the measures and reports are closed blocks below it.
-  await expect(page.locator('section[aria-label="Progress"]')).toBeVisible(SEEN);
+  // "Am I getting better?" is asked once, in the open. With nothing measured
+  // twice there is no graph, rather than an empty one; the measures and
+  // reports are closed blocks below.
+  await expect(page.getByTestId("progress-summary")).toBeVisible(SEEN);
+  await expect(page.getByText(/(am I|are you) getting better\?/i).filter({ visible: true })).toHaveCount(1);
+  await expect(page.locator('section[aria-label="Progress"]')).toHaveCount(0);
   for (const id of ["details-measures", "details-picture", "details-answers", "details-reports"]) {
     const block = page.getByTestId(id);
     await expect(block).toBeVisible(SEEN);
     await expect(block).not.toHaveAttribute("open", /.*/);
   }
-  // Exercises come before the graph, the graph before the closed blocks.
+  // The answer comes before the closed blocks.
   const order = await page.evaluate(() => {
     const at = (sel: string) => {
       const el = document.querySelector(sel);
       return el ? el.getBoundingClientRect().top + window.scrollY : Number.NaN;
     };
-    return { graph: at('section[aria-label="Progress"]'), measures: at('[data-testid="details-measures"]'), share: at('[data-testid="share-profile-card"]') };
+    return { graph: at('[data-testid="progress-summary"]'), measures: at('[data-testid="details-measures"]'), share: at('[data-testid="share-profile-card"]') };
   });
   expect(order.graph).toBeLessThan(order.measures);
   expect(order.measures).toBeLessThan(order.share);
+  // One question of the set is answered, and that is what it says: no tick
+  // and no "has your answers" over a part-filled record. The way in opens
+  // the closed block at the foot of the page.
+  const answers = page.getByTestId("answers-status");
+  await expect(answers).toContainText(/Your physiotherapist has 1 of your \d+ answers/);
+  await expect(page.getByText("Phase not set")).toHaveCount(0);
+  await answers.getByRole("button", { name: "Open the questions" }).click();
+  await expect(page.getByTestId("details-answers")).toHaveAttribute("open", /.*/);
+  await expect(page.getByTestId("details-answers").locator("summary").first()).toBeInViewport();
   // No duplicate snapshot strip on the orthopaedic page.
   await expect(page.getByTestId("specialty-snapshot-strip")).toHaveCount(0);
   await context.close();
@@ -125,7 +138,7 @@ test("HPL-003: a section hidden for one patient leaves their page, stays on the 
   expect(hide.status(), await hide.text()).toBe(200);
 
   const own = await pageAs(browser, ortho!.email, "/patient/dashboard/health-profile");
-  await expect(own.page.getByTestId("ortho-profile")).toBeVisible(SEEN);
+  await expect(own.page.getByTestId("ortho-profile").filter({ visible: true })).toBeVisible(SEEN);
   await expect(own.page.getByTestId("details-reports")).toHaveCount(0);
   // The safety card is never hidden.
   await expect(own.page.getByText(/Where things stand/i).first()).toBeVisible(SEEN);
@@ -160,7 +173,7 @@ test("HPL-003: a section hidden for one patient leaves their page, stays on the 
 test("HPL-004: a condition-kind choice applies to every patient of the kind, and a patient override beats it", async ({ browser, request }) => {
   expect((await post(request, "/api/admin/profile-widgets/kind", QA_EMAILS.admin, { profileKind: "ortho", widgetKey: "care_plan_history", visible: false })).status()).toBe(200);
   const own = await pageAs(browser, ortho!.email, "/patient/dashboard/health-profile");
-  await expect(own.page.getByTestId("ortho-profile")).toBeVisible(SEEN);
+  await expect(own.page.getByTestId("ortho-profile").filter({ visible: true })).toBeVisible(SEEN);
   await expect(own.page.getByTestId("details-recommendations")).toHaveCount(0);
   await own.context.close();
   expect((await post(request, "/api/admin/profile-widgets/kind", QA_EMAILS.admin, { profileKind: "ortho", widgetKey: "care_plan_history", visible: null })).status()).toBe(200);
@@ -210,7 +223,7 @@ test("HPL-007: Settings finds one patient by name, changes their own layout with
   await context.close();
 
   const own = await pageAs(browser, ortho!.email, "/patient/dashboard/health-profile");
-  await expect(own.page.getByTestId("ortho-profile")).toBeVisible(SEEN);
+  await expect(own.page.getByTestId("ortho-profile").filter({ visible: true })).toBeVisible(SEEN);
   await expect(own.page.getByTestId("details-reports")).toHaveCount(0);
   await own.context.close();
 

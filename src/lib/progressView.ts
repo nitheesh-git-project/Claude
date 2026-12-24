@@ -3,14 +3,15 @@
 // call every line the same thing.
 
 import { shortSeriesLabel } from "@/lib/measureLabels";
+import { signName } from "@/lib/patientReading";
 import { changeDirection, outcomeMeasure, type ChangeDirection, usualJointRange, type OutcomeMeasure, type ProfileKind } from "@/lib/outcomeMeasures";
 import { goalForSeries, type MeasureSeries, type MilestoneTarget } from "@/lib/outcomeSeries";
 import { PHASES_BY_PROFILE_KIND } from "@/lib/milestoneTemplates";
-import { describeDelta, formatMeasureValue, sparklinePath, unitSuffix, type Delta, type DeltaTone } from "@/lib/progressChart";
+import { describeDelta, formatReading, SIGN_UNIT, sparklinePath, unitSuffix, type Delta, type DeltaTone } from "@/lib/progressChart";
 
 export type Voice = "patient" | "clinician";
 
-type LineLike = Pick<MeasureSeries, "label" | "plainName" | "variantLabel" | "side" | "medicationState">;
+type LineLike = Pick<MeasureSeries, "label" | "plainName" | "variantLabel" | "side" | "medicationState"> & Partial<Pick<MeasureSeries, "variant">>;
 
 /** The name of one line: a patient reads the plain name ("Strength compared
  *  with the other side"), a clinician the test's own ("Limb symmetry index"),
@@ -18,6 +19,8 @@ type LineLike = Pick<MeasureSeries, "label" | "plainName" | "variantLabel" | "si
  *  that keep two lines of one test apart. */
 export function seriesName(s: LineLike, voice: Voice): string {
   const base = voice === "clinician" ? s.label : s.plainName;
+  const sign = voice === "patient" ? signName(s.variant, s.side) : null;
+  if (sign) return sign;
   const parts = [base];
   if (s.variantLabel) parts.push(s.variantLabel);
   const tail: string[] = [];
@@ -119,8 +122,7 @@ export function pickHeadlineSeries(series: readonly MeasureSeries[], max = 4): M
 
 /** The reading beside its unit, "122°", "0.85 m/s", "58". */
 export function readingText(value: number, decimals: number, unit: string): string {
-  const shown = formatMeasureValue(value, decimals);
-  return `${shown}${unitSuffix(unit, shown)}`;
+  return formatReading(value, decimals, unit);
 }
 
 /**
@@ -176,7 +178,9 @@ export function keyTile(
     valueText: readingText(now.value, s.decimals, s.unit),
     sparkPath: sparklinePath(s.points.map((p) => p.value)),
     deltaText: delta
-      ? `${delta.text} from ${readingText(first.value, s.decimals, s.unit)}`
+      ? s.unit === SIGN_UNIT
+        ? `${readingText(first.value, s.decimals, s.unit)} at first`
+        : `${delta.text} from ${readingText(first.value, s.decimals, s.unit)}`
       : s.points.length > 1
         ? s.joinPoints
           ? "Change not judged for this measure"

@@ -11,10 +11,10 @@ import {
   buildChartGeometry,
   chartSummaryText,
   formatMeasureValue,
+  formatReading,
   labelAnchor,
   labelIndices,
   labelPlacement,
-  unitSuffix,
 } from "@/lib/progressChart";
 import {
   boundsFor,
@@ -136,10 +136,7 @@ export default function ProgressGraph({
 
   const name = seriesName(selected, voice);
   const unit = selected.unit;
-  const reading = (v: number) => {
-    const shown = formatMeasureValue(v, selected.decimals);
-    return `${shown}${unitSuffix(unit, shown)}`;
-  };
+  const reading = (v: number) => formatReading(v, selected.decimals, unit);
   const first = selected.points[0];
   const now = selected.points[selected.points.length - 1];
   const scale = scaleLine(selected.measureKey);

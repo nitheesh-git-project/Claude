@@ -131,7 +131,7 @@ export default function ConditionIntakePanel({
             .{" "}
             {clinician
               ? "It is not on their record until you send it."
-              : "Nothing reaches your therapist until you send it in."}
+              : "Nothing reaches your physiotherapist until you send it in."}
           </p>
         </div>
       )}
@@ -166,7 +166,7 @@ export default function ConditionIntakePanel({
             ? `${split.byPatient + split.byClinician} of ${countedTotal} answered`
             : split.unanswered === 0
               ? `All ${countedTotal} answered`
-              : `${split.byClinician} answered with your therapist · ${split.unanswered} you can add`}
+              : `${split.byClinician} answered with your physiotherapist · ${split.unanswered} you can add`}
         </span>
       </div>
       )}

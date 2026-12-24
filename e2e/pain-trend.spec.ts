@@ -1,4 +1,4 @@
-// "Are you getting better?" draws one point per exam (the ortho layout's
+// "Am I getting better?" draws one point per exam (the ortho layout's
 // progress graph, a dot per review). It used to be one
 // point per calendar day, so a second exam on the same day replaced the
 // first on the line and the patient could not see the change.
@@ -48,7 +48,11 @@ test("PT-001: two exams on the same day are two points, the older one kept", asy
   // PainTrendChart is only the fallback for a database without the Health
   // Profile tables, which is not what a patient here sees.
   const section = page.getByRole("region", { name: "Progress" });
-  await expect(section).toContainText("Are you getting better?");
+  // The question is asked once, by the card the graph sits in.
+  const summary = page.getByTestId("progress-summary").filter({ visible: true });
+  await expect(summary).toContainText("Am I getting better?");
+  await expect(summary.getByRole("region", { name: "Progress" })).toBeVisible();
+  await expect(page.getByText("Are you getting better?")).toHaveCount(0);
   const chart = section.getByRole("img", { name: /^Pain score: / });
   const label = (await chart.getAttribute("aria-label")) ?? "";
   const reviews = Number(/over (\d+) reviews/.exec(label)?.[1] ?? "0");

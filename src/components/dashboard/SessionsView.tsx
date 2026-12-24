@@ -23,6 +23,7 @@ export default function SessionsView({
   emptyBody,
   nowMs,
   showMotivation,
+  openOnPast,
 }: {
   sessions: FilterableSession[];
   cardsById: Record<string, ReactNode>;
@@ -30,6 +31,8 @@ export default function SessionsView({
   emptyBody: string;
   nowMs: number;
   showMotivation?: boolean;
+  /** See SessionFilterList. */
+  openOnPast?: boolean;
 }) {
   const [view, setView] = useState<"list" | "calendar">("list");
 
@@ -78,6 +81,7 @@ export default function SessionsView({
           nowMs={nowMs}
           emptyTitle={emptyTitle}
           emptyBody={emptyBody}
+          openOnPast={openOnPast}
         />
       ) : (
         <SessionCalendarTab

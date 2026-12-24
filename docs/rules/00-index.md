@@ -164,7 +164,8 @@ rg -i "<the thing you are seeing>" docs/rules/
 - Session notes are clinician-only, and they are the prep loop
 - A follow-up note starts from the last one, and can be spoken
 - What the patient reads about a session is the summary, never the note
-- "Are you getting better?" is one point per exam, never per day
+- A patient reads a sign as what was seen, and its value as Yes or No
+- "Am I getting better?" is one point per exam, never per day
 - What a patient's Health Profile shows is the clinic's choice, per condition kind and per patient, and the safety sections are never hidden
 - A patient withdraws a diary entry by saying it was saved by mistake, and nothing is deleted (E1)
 - The patient's own words on the profile (C1/D2/D3)
@@ -227,7 +228,7 @@ rg -i "<the thing you are seeing>" docs/rules/
 - A patient waiting on approval is not made to wait
 - The second-screen help is written for a patient with one device
 - Notifications are read once by the layout and drawn by the shell: a bell on every screen, a pop-up once if asked for, and a Home banner only if asked for
-- The notebook button is small, says what it is for, and never covers anything
+- The notebook button is small, says what it is for, and never covers anything, words included
 - The notebook teaches itself in three tips, the first time it opens
 - The notebook is private to its owner, and that is enforced in three places
 - A dashboard's reads start as soon as their inputs are known, and nothing in a dashboard layout waits for data

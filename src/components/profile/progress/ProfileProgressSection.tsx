@@ -11,6 +11,7 @@ import TutorialInfoButton from "@/components/tutorial/TutorialInfoButton";
 import type { CareGoal, MilestoneView } from "@/lib/careGoals";
 import type { MeasureSeries, MeasureTableRow, MeasurementPoint } from "@/lib/outcomeSeries";
 import type { ProfileKind } from "@/lib/outcomeMeasures";
+import { hasLineToDraw, patientGraphLines } from "@/lib/patientProgress";
 import type { Voice } from "@/lib/progressView";
 import type { ReactNode } from "react";
 import type { OxygenStopLimit } from "@/lib/cardioSafety";
@@ -22,7 +23,7 @@ const ACTION =
 
 /**
  * The progress half of a Health Profile (orthopaedic or neurological): the
- * graph ("Are you getting better?"), the plan's steps, and the first / now /
+ * graph, the plan's steps, and the first / now /
  * goal table.
  *
  * Who may do what is decided by the page and passed in, so a control the
@@ -61,7 +62,6 @@ export default function ProfileProgressSection({
   planner,
   reopen,
   riskOverrides,
-  title,
   recordExtras,
   stepsExtra,
   parts,
@@ -100,8 +100,6 @@ export default function ProfileProgressSection({
   reopen: boolean;
   /** A person-specific risk line for a measure, by key (ProgressGraph). */
   riskOverrides?: Record<string, { value: number; label: string }>;
-  /** The patient's heading for the graph ("Are you getting steadier?"). */
-  title?: { patient: string; clinician?: string };
   /** A card that sits with the plan's steps but is not one of them (the
    *  surgeon's precautions end date, on the heart and lung page). */
   stepsExtra?: ReactNode;
@@ -130,7 +128,12 @@ export default function ProfileProgressSection({
   const surviving = survivingKeys ?? ["pain_nprs"];
   const painOnly = (graphSeries ?? series).filter((s) => surviving.includes(s.measureKey));
   const hiddenLines = new Set(hiddenGraphKeys ?? []);
-  const drawn = (measuresFailed ? painOnly : (graphSeries ?? series)).filter((s) => !hiddenLines.has(s.measureKey));
+  // The patient's lines (patientProgress.ts): never a yes-or-no sign, and only
+  // those with two readings while any has them -- a row of tabs that each say
+  // "once it has been recorded twice" is not an answer.
+  const lines = (measuresFailed ? painOnly : (graphSeries ?? series)).filter((s) => !hiddenLines.has(s.measureKey));
+  const readable = clinician ? lines : patientGraphLines(profileKind, lines, []);
+  const drawn = clinician || !hasLineToDraw(readable) ? readable : readable.filter((s) => s.points.length >= 2);
   const showGraph = parts?.graph !== false;
   const showSteps = parts?.steps !== false;
   const showMeasures = parts?.measures !== false;
@@ -138,16 +141,18 @@ export default function ProfileProgressSection({
   return (
     <>
       {showGraph && (
-      <section aria-label="Progress" className={CARD}>
+      // The patient's page asks "Am I getting better?" once, at the top of the
+      // card this sits in, so here the graph has no card or question of its own.
+      <section aria-label="Progress" className={clinician ? CARD : undefined}>
         <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="flex items-center gap-2 font-display text-lg font-bold text-slate-900">
-              {clinician ? (title?.clinician ?? "Progress") : title ? title.patient : profileKind === "neuro_parkinsons" ? "Is it holding, or getting better?" : subject === "child"
-                  ? "Is your child getting better?"
-                  : "Are you getting better?"}
-              <TutorialInfoButton section="card:health-profile" label="your progress" size="sm" />
-            </h2>
-            <p className="mt-0.5 text-sm text-slate-700">One dot per review. The green band is where we are aiming.</p>
+            {clinician && (
+              <h2 className="flex items-center gap-2 font-display text-lg font-bold text-slate-900">
+                Progress
+                <TutorialInfoButton section="card:health-profile" label="your progress" size="sm" />
+              </h2>
+            )}
+            <p className="mt-0.5 text-sm text-slate-700">One dot per review.{(clinician || targets.length > 0) && " The green band is where we are aiming."}</p>
           </div>
           {(record || planner) && (
             <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row print:hidden">

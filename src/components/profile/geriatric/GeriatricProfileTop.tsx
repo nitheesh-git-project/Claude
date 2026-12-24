@@ -243,7 +243,6 @@ export default function GeriatricProfileTop({
         planner={planner}
         reopen={reopen}
         riskOverrides={riskOverrides}
-        title={{ patient: "Are you getting steadier?", clinician: "Progress" }}
       />
       )}
     </div>

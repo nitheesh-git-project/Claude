@@ -2,7 +2,8 @@
 // stored is stated plainly. When none is stored but the plan's milestones
 // imply one (progressView.inferPhase), it is shown as a clearly labelled
 // suggestion -- never as the physiotherapist's own call. With nothing to go
-// on it stays "Phase not set". Shared by ortho, neuro and paediatric pages.
+// on it stays "Phase not set" for the clinician, and for the patient, who can
+// do nothing about it, just names the bar under it. Shared by ortho, neuro and paediatric pages.
 
 import { subjectWords, type ProfileSubject } from "@/lib/childVoice";
 import type { Voice } from "@/lib/progressView";
@@ -17,7 +18,7 @@ export type PhaseHeadline = {
 
 export function describePhase(input: { phase: string | null; suggested: boolean; voice: Voice; subject?: ProfileSubject }): PhaseHeadline {
   const { phase, suggested, voice, subject = "self" } = input;
-  if (!phase) return { headline: "Phase not set", detail: null, state: "unset" };
+  if (!phase) return { headline: voice === "clinician" ? "Phase not set" : "Stages of recovery", detail: null, state: "unset" };
   if (!suggested) return { headline: phase, detail: null, state: "confirmed" };
   if (voice === "clinician") {
     return { headline: `Suggested: ${phase}`, detail: "(from the milestones) - set the phase to confirm", state: "suggested" };

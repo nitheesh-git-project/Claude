@@ -37,7 +37,7 @@ export default function DashboardOverview({
   feed,
   feedTitle = "What's happening",
   feedEmptyBody,
-  actions,
+  actions = [],
   aside,
   queues,
   spotlight,
@@ -59,7 +59,9 @@ export default function DashboardOverview({
   feed: FeedItem[];
   feedTitle?: string;
   feedEmptyBody?: string;
-  actions: QuickAction[];
+  /** Left out by the patient, whose bar and sidebar already hold them all:
+   *  the feed then takes the full width. */
+  actions?: QuickAction[];
   /** Anything role-specific that belongs beside the feed rather than in
    *  its own section - the admin's queue counts, a patient's next visit. */
   aside?: ReactNode;
@@ -77,13 +79,14 @@ export default function DashboardOverview({
    *  urgent jobs and today's sessions). Other dashboards leave it out. */
   brief?: ReactNode;
 }) {
+  const hasSide = actions.length > 0 || !!aside || !!queues;
   return (
     // One set of blocks, placed by width (`.overview-grid` in globals.css):
     // stacked on a phone; on a laptop the feed and the actions side by side
     // under the figures; on a desktop the headline and the actions become a
     // panel on the right, so the figures and the feed get the middle
     // column's full width. Nothing is rendered twice.
-    <section id="overview" className="overview-grid scroll-mt-24">
+    <section id="overview" className={`overview-grid scroll-mt-24 ${hasSide ? "" : "overview-grid-single"}`}>
       {banner && <div className="ov-banner">{banner}</div>}
       {(greeting || headline) && (
         <div className="ov-head scroll-mt-24 rounded-2xl border border-slate-200 bg-gradient-to-br from-teal-50/80 via-white to-white p-5 shadow-sm sm:p-6">
@@ -117,7 +120,9 @@ export default function DashboardOverview({
         </SurfaceCard>
       </div>
 
+      {(actions.length > 0 || aside) && (
       <div className="ov-side space-y-5">
+        {actions.length > 0 && (
         <SurfaceCard title="Quick actions" icon="fa-bolt">
           <ul className="space-y-2">
             {actions.map((action) => (
@@ -157,9 +162,11 @@ export default function DashboardOverview({
             ))}
           </ul>
         </SurfaceCard>
+        )}
 
         {aside}
       </div>
+      )}
     </section>
   );
 }

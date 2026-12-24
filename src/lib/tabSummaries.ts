@@ -118,9 +118,16 @@ export function availabilitySummary(
  */
 export function progressHeadline(
   trend: { verdict: "better" | "worse" | "same" } | null,
-  opts: { awaitingTherapist: boolean; parent: boolean }
+  opts: {
+    awaitingTherapist: boolean;
+    parent: boolean;
+    /** Another result has two readings: the graph has something to show even
+     *  when the headline measure has not moved yet. */
+    otherResults?: boolean;
+  }
 ): string {
   if (opts.awaitingTherapist) return "Your physiotherapist fills this in at your first session";
+  if (!trend && opts.otherResults) return "See how each result is changing";
   if (!trend) return opts.parent ? "Your child's progress shows here after two readings" : "Your progress shows here after two readings";
   if (trend.verdict === "better") return opts.parent ? "Yes, your child is improving" : "Yes, you're improving";
   if (trend.verdict === "same") return "Holding steady";

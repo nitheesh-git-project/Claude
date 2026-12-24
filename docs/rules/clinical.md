@@ -1859,7 +1859,7 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
      optional extra. **Recap (P6):** for a week after a summary is shared
      (`sessionRecap`, by its latest edit), the Overview shows *Your session
      recap*: the summary's two fields, the home exercises as a count with
-     *See how*, and the next session (or *Book your next session*) - read with
+     *See how*, and the next session (or *Not booked yet*: the booking card is just below) - read with
      the patient's own client, a failed read shows no card. Tests:
      `sessionPrep.test.ts`, `sessionRecap.test.ts`, `bookingEmails.test.ts`;
      `e2e/session-prep.spec.ts`.
@@ -2460,7 +2460,15 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
   `patientSummaryState()` - decides it belongs to *this* patient and *this*
   session, that the session was delivered, and keeps "could not load" apart
   from "none written". `e2e/patient-session-summary.spec.ts`.
-- **"Are you getting better?" is one point per exam, never per day.**
+- **A patient reads a sign as what was seen, and its value as Yes or No.**
+  *Your right knee drifts inwards when you step down · No*, on their tiles and
+  measures table (`signName`, `src/lib/patientReading.ts`; `formatReading`),
+  never the clinician's *What we saw on each side - Knee drifts ...* or a
+  bare 1. With no phase set their bar is headed *Stages of recovery*; *Phase
+  not set* is the clinician's wording. `progressView.test.ts`,
+  `phaseSuggestion.test.ts`.
+
+- **"Am I getting better?" is one point per exam, never per day.**
   `painTrendSeries()` (`src/lib/healthProfileSummary.ts`) closes an exam at a
   gap of more than an hour or when an area already scored in it is scored
   again, and plots the patient's overall pain after it: the average of the
