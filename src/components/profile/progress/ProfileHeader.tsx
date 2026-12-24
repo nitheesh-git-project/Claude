@@ -53,7 +53,9 @@ export default function ProfileHeader({
   subject?: ProfileSubject;
   /** Which kind's four phases the bar shows. */
   profileKind: ProfileKind;
-  name: string;
+  /** Null when the page's title is already the name: the card then leads with
+   *  what they came in with. */
+  name: string | null;
   /** "Right knee pain after a fall" - the patient's own words, or null. */
   conditionLine: string | null;
   chipLabel: string;
@@ -93,6 +95,7 @@ export default function ProfileHeader({
   clinicPhone?: ClinicPhoneRead | null;
 }) {
   const clinician = voice === "clinician";
+  const heading = name ?? (conditionLine || chipLabel);
   // The patient reads one card: the status, where things stand and the next
   // step together (B2). A clinician keeps the two cards they work from.
   const oneCard = !clinician;
@@ -110,17 +113,19 @@ export default function ProfileHeader({
         <div className="grid gap-5 lg:grid-cols-2 lg:gap-8">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="font-display text-2xl font-extrabold tracking-tight text-slate-900 [overflow-wrap:anywhere]">{name}</h2>
-              <span className="rounded-full border border-teal-200 bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-900">
-                {chipLabel}
-              </span>
+              <h2 className={`font-display font-extrabold tracking-tight text-slate-900 [overflow-wrap:anywhere] ${name ? "text-2xl" : "text-xl"}`}>{heading}</h2>
+              {heading !== chipLabel && (
+                <span className="rounded-full border border-teal-200 bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-900">
+                  {chipLabel}
+                </span>
+              )}
               {extraChips.map((chip) => (
                 <span key={chip} className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-800">
                   {chip}
                 </span>
               ))}
             </div>
-            {conditionLine && <p className="mt-1.5 text-sm leading-relaxed text-slate-700 [overflow-wrap:anywhere]">{conditionLine}</p>}
+            {name && conditionLine && <p className="mt-1.5 text-sm leading-relaxed text-slate-700 [overflow-wrap:anywhere]">{conditionLine}</p>}
             {provenance && <p className="mt-0.5 text-xs text-slate-600">{provenance}</p>}
             {carerLine && <p className="mt-0.5 text-xs text-slate-600 [overflow-wrap:anywhere]">{carerLine}</p>}
             {safetyRow && <div className="mt-3">{safetyRow}</div>}

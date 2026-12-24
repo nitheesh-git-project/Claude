@@ -947,6 +947,10 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   opens is there only within half a day of the start, and while a note is
   still to write the rating waits behind *Rate this session*. The next
   session's card leads the list with the teal edge (`next-session`).
+- **The therapist's page about a patient says the name once.** The title is the
+  name, so the record's first card leads with what they came in with
+  (`nameInTitle`), and the guided check has one door, the card at the top.
+  Progress has none: a session that started days ago is not "in session".
 - **A new patient's page names what is empty once.** `chart-not-on-file` is
   one line; a section with nothing in it and nothing to do there is not drawn, and
   before onboarding the blank exam is folded (`chart-before-onboarding`). A
@@ -975,8 +979,8 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   place the figure is said; cash they are holding when there is some, because
   it comes off the payout) and My Patients
   (onboarding, profiles not opened, active programmes). Long tabs add
-  `JumpChips`, plain anchors to each section, except the patient's profile,
-  which is a list of closed rows (`ProfileDetailsList`): each says what is on
+  `JumpChips`, plain anchors to each section, except the patient's and
+  the therapist's profile, a list of closed rows (`ProfileDetailsList`): each says what is on
   file (`src/lib/profileSummaries.ts`), opens to read, and shows fields only
   after **Edit**; a hash or a sidebar entry opens its row (`scrollToSection`); `.dash-content [id]` keeps a
   jumped-to section below the phone's sticky header. Everything the tab held

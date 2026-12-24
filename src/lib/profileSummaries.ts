@@ -1,17 +1,25 @@
 import { formatClinicDate } from "./formatDateTime";
 
-/** What each closed row of the patient's profile says before it is opened, so
+/** What each closed row of a patient's or therapist's profile says before it is opened, so
  *  most visits ("is my number right?") end without opening anything. */
 
 type Status = { status: "pending" | "declined"; notes?: string | null };
+
+/** Where a change stands with the clinic, which matters more than what is on
+ *  file; null when there is nothing to say. */
+function reviewLine(fieldStatus: Record<string, Status>): string | null {
+  const states = Object.values(fieldStatus);
+  if (states.some((s) => s.status === "pending")) return "The clinic is checking your change";
+  if (states.some((s) => s.status === "declined" && s.notes)) return "The clinic wrote back about your change";
+  return null;
+}
 
 export function personalSummary(
   p: { date_of_birth: string | null; gender: string | null; phone: string | null },
   fieldStatus: Record<string, Status>
 ): string {
-  const states = Object.values(fieldStatus);
-  if (states.some((s) => s.status === "pending")) return "The clinic is checking your change";
-  if (states.some((s) => s.status === "declined" && s.notes)) return "The clinic wrote back about your change";
+  const waiting = reviewLine(fieldStatus);
+  if (waiting) return waiting;
   const known = [p.date_of_birth ? formatClinicDate(p.date_of_birth) : null, p.gender, p.phone].filter(Boolean);
   return known.length > 0 ? known.join(" · ") : "Add your date of birth and phone number";
 }
@@ -31,4 +39,27 @@ export function addressesSummary(addresses: { label: string | null; is_default: 
   if (addresses.length === 0) return "None saved yet";
   if (addresses.length === 1) return addresses[0].label || "1 saved";
   return `${addresses.length} saved`;
+}
+
+/** The therapist's bio and languages: what patients read on Our Team. */
+export function publicProfileSummary(
+  p: { bio: string | null; languages: string | null },
+  bioStatus: "pending" | "declined" | null
+): string {
+  if (bioStatus === "pending") return "The clinic is checking your bio";
+  if (bioStatus === "declined") return "Your last bio wasn't approved";
+  return [p.bio?.trim() ? "Bio added" : "No bio yet", p.languages?.trim()].filter(Boolean).join(" · ");
+}
+
+/** The therapist's qualifications. `fieldStatus` also carries the bio, which
+ *  has a row of its own, so only this row's fields are read. */
+export function credentialsSummary(
+  p: { credentials: string | null; years_experience: number | null; phone: string | null },
+  fieldStatus: Record<string, Status>
+): string {
+  const waiting = reviewLine(Object.fromEntries(Object.entries(fieldStatus).filter(([field]) => field !== "bio")));
+  if (waiting) return waiting;
+  const years = p.years_experience;
+  const known = [p.credentials?.trim(), years === null ? null : `${years} ${years === 1 ? "year" : "years"}`, p.phone].filter(Boolean);
+  return known.length > 0 ? known.join(" · ") : "Add your qualifications";
 }

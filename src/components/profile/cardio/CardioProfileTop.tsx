@@ -58,7 +58,7 @@ export default function CardioProfileTop({
   enabledLicensed,
   licenceUnreadable,
   only,
-  liveSession,
+  nameInTitle = false,
   testId,
   hiddenGraphKeys,
   quotedAbove = null,
@@ -84,8 +84,9 @@ export default function CardioProfileTop({
   /** The widgets this rendering draws (profileWidgets.ts); every one when
    *  left out. A page draws the profile in slices, or whole. */
   only?: WidgetPick;
-  /** The assigned therapist's started video session (B11), for "Record a test". */
-  liveSession?: { href: string; patientName: string } | null;
+  /** The page's own title is already the patient's name (the therapist's
+   *  chart), so the card leads with what they came in with instead. */
+  nameInTitle?: boolean;
   /** The root's test id; null for none (a page that wraps its slices in its
    *  own root). Left out: the kind's id on the slice with the status. */
   testId?: string | null;
@@ -134,7 +135,7 @@ export default function CardioProfileTop({
         clinicPhone={clinicPhone}
         voice={voice}
         profileKind={view.kind}
-        name={patientName}
+        name={nameInTitle ? null : patientName}
         conditionLine={conditionLine}
         chipLabel={chipLabel}
         provenance={provenance}
@@ -235,7 +236,6 @@ export default function CardioProfileTop({
       {(progressParts.graph || progressParts.steps || progressParts.measures) && (
       <ProfileProgressSection
         parts={progressParts}
-        liveSession={liveSession}
         hiddenGraphKeys={hiddenGraphKeys}
         quotedAbove={quotedAbove}
         profileKind={view.kind}

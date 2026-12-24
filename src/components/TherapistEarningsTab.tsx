@@ -288,11 +288,11 @@ export default function TherapistEarningsTab({
           <div className="grid grid-cols-2 items-end gap-2 lg:grid-cols-4">
             <div>
               <p className="mb-1 text-[13px] font-semibold text-slate-600">From</p>
-              <DateField value={fromDate} onChange={setFromDate} ariaLabel="From date" />
+              <DateField value={fromDate} onChange={setFromDate} ariaLabel="From date" className="min-h-11" />
             </div>
             <div>
               <p className="mb-1 text-[13px] font-semibold text-slate-600">To</p>
-              <DateField value={toDate} onChange={setToDate} ariaLabel="To date" />
+              <DateField value={toDate} onChange={setToDate} ariaLabel="To date" className="min-h-11" />
             </div>
             {hasActiveFilters && (
               <button

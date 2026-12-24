@@ -1205,7 +1205,7 @@ per option, plus *Something else* for free text and *Not set* for nobody
 having said. A therapist who has not said shows no chip at all.
 
 **The bio and the admin's display content are formatted text.** A therapist
-writes their bio (Edit Profile → Public Details → Bio) and an admin writes the
+writes their bio (Edit Profile → What patients see → Bio) and an admin writes the
 display content on the therapist's page in the same Docs-style editor
 (`RichTextEditor`, built on Tiptap): headings, bold, italic, underline,
 strikethrough, bulleted and numbered lists, quotes, links, alignment, undo and

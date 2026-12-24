@@ -330,8 +330,20 @@ test("HS-006: each therapist tab opens with its answer", async ({ page }) => {
   }
   await page.goto(`${BASE}/therapist/dashboard/profile`, { waitUntil: "domcontentloaded" });
   await waitForSplashToClear(page);
-  await page.getByRole("navigation", { name: "On this page" }).getByRole("link", { name: "Credentials" }).click();
-  await expect(page.locator("#credentials")).toBeInViewport();
+  // The profile is a list of closed rows, each saying what is on file; a row
+  // opens to read, and its fields come only after Edit.
+  const row = page.locator("details#credentials").filter({ visible: true });
+  await expect(row).not.toHaveAttribute("open", "", { timeout: 60_000 });
+  await row.locator("summary").click();
+  await expect(row.getByText("Years of experience")).toBeVisible();
+  await expect(row.getByRole("textbox")).toHaveCount(0);
+  await row.getByRole("button", { name: "Edit" }).click();
+  await expect(row.getByRole("textbox", { name: "Full name" })).toBeVisible();
+  // Arriving from another page at one part of the profile opens its row.
+  await page.goto(`${BASE}/therapist/dashboard/earnings`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${BASE}/therapist/dashboard/profile#account-security`, { waitUntil: "domcontentloaded" });
+  await waitForSplashToClear(page);
+  await expect(page.locator("details#account-security").filter({ visible: true })).toHaveAttribute("open", "", { timeout: 60_000 });
 });
 
 // A new patient has no Sessions entry. The phone bar used to be Home, Book,

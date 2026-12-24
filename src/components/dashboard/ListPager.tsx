@@ -48,7 +48,7 @@ export default function ListPager({
   }
 
   const stepClass =
-    "flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-teal-300 hover:text-teal-700 disabled:cursor-not-allowed disabled:border-slate-100 disabled:bg-slate-50 disabled:text-slate-300 disabled:hover:border-slate-100 disabled:hover:text-slate-300";
+    "flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-teal-300 hover:text-teal-700 disabled:cursor-not-allowed disabled:border-slate-100 disabled:bg-slate-50 disabled:text-slate-300 disabled:hover:border-slate-100 disabled:hover:text-slate-300";
 
   return (
     <div
@@ -71,7 +71,7 @@ export default function ListPager({
             }
           }}
           aria-label={`How many ${plural} to show per page`}
-          className="w-16 rounded-lg border border-slate-200 px-2 py-1.5 text-xs font-semibold text-slate-800 focus:border-teal-400 focus:outline-none"
+          className="min-h-11 w-16 rounded-lg border border-slate-200 px-2 py-1.5 text-xs font-semibold text-slate-800 focus:border-teal-400 focus:outline-none"
         />
         <span className="hidden font-normal text-slate-500 sm:inline">per page</span>
         {/* Datalist rather than a select: the field takes any number, and

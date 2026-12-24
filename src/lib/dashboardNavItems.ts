@@ -176,9 +176,9 @@ export const THERAPIST_NAV_ITEMS: ShellNavItem[] = [
     href: "/therapist/dashboard/profile",
     children: [
       { id: "profile-photo", label: "Photo", icon: "fa-image" },
-      { id: "public-details", label: "Public Details", icon: "fa-address-card" },
-      { id: "credentials", label: "Credentials", icon: "fa-graduation-cap" },
-      { id: "account-security", label: "Account Security", icon: "fa-lock" },
+      { id: "public-details", label: "What patients see", icon: "fa-address-card" },
+      { id: "credentials", label: "Qualifications and contact", icon: "fa-graduation-cap" },
+      { id: "account-security", label: "Sign-in and password", icon: "fa-lock" },
     ],
   },
 ];

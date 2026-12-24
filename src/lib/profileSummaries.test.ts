@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addressesSummary, emergencySummary, personalSummary } from "./profileSummaries";
+import { addressesSummary, credentialsSummary, emergencySummary, personalSummary, publicProfileSummary } from "./profileSummaries";
 
 const me = { date_of_birth: "1988-05-15", gender: "Female", phone: "+919876543210" };
 
@@ -23,6 +23,23 @@ describe("the profile's closed rows", () => {
   it("names the emergency contact, or says there is none", () => {
     expect(emergencySummary({ emergency_contact_name: "Ravi", emergency_contact_phone: "+91", preferred_language: "Tamil" })).toBe("Ravi · Tamil");
     expect(emergencySummary({ emergency_contact_name: null, emergency_contact_phone: null, preferred_language: null })).toBe("No emergency contact yet");
+  });
+
+  it("says what patients can read about a therapist, a bio in review first", () => {
+    const pub = { bio: "Ten years in sports rehab.", languages: "English, Hindi" };
+    expect(publicProfileSummary(pub, null)).toBe("Bio added · English, Hindi");
+    expect(publicProfileSummary({ bio: " ", languages: null }, null)).toBe("No bio yet");
+    expect(publicProfileSummary(pub, "pending")).toMatch(/checking your bio/);
+    expect(publicProfileSummary(pub, "declined")).toMatch(/wasn't approved/);
+  });
+
+  it("says a therapist's qualifications, and never blames them for the bio's review", () => {
+    const on = { credentials: "MPT (Ortho)", years_experience: 9, phone: "+91" };
+    expect(credentialsSummary(on, {})).toBe("MPT (Ortho) · 9 years · +91");
+    expect(credentialsSummary(on, { bio: { status: "pending" } })).toBe("MPT (Ortho) · 9 years · +91");
+    expect(credentialsSummary(on, { phone: { status: "pending" } })).toBe("The clinic is checking your change");
+    expect(credentialsSummary({ credentials: null, years_experience: 0, phone: null }, {})).toBe("0 years");
+    expect(credentialsSummary({ credentials: null, years_experience: null, phone: null }, {})).toBe("Add your qualifications");
   });
 
   it("never calls addresses that failed to load an empty list", () => {

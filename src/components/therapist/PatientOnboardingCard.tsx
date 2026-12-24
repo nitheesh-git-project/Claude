@@ -205,7 +205,7 @@ function RetriagePrompt({
       <button
         type="button"
         onClick={onStart}
-        className="shrink-0 rounded-lg border border-slate-300 px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-white"
+        className="min-h-11 shrink-0 rounded-lg border border-slate-300 px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-white"
       >
         Change condition type
       </button>

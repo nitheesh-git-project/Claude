@@ -115,6 +115,9 @@ test.describe("Formatted therapist profile copy", () => {
     const page = await context.newPage();
     try {
       await page.goto(`${BASE}/therapist/dashboard/profile`);
+      // The bio is in the first of the profile's closed rows.
+      const row = page.getByRole("main").locator("details#public-details");
+      await row.locator("summary").click({ timeout: 60_000 });
       // The copy says who writes it and that the clinic approves it.
       await expect(page.getByText(/Once the clinic approves it, it appears on your profile on the public Our Team page/)).toBeVisible({
         timeout: 60_000,
@@ -138,6 +141,9 @@ test.describe("Formatted therapist profile copy", () => {
       // hold a hidden copy of the same content (<div id="S:0">) before
       // swapping it in, so a page-wide test id briefly matches twice.
       const main = page.getByRole("main");
+      // The closed row already says it is waiting.
+      await expect(row.locator("summary")).toContainText("The clinic is checking your bio", { timeout: 60_000 });
+      await row.locator("summary").click();
       await expect(main.getByTestId("therapist-bio-pending")).toBeVisible({ timeout: 60_000 });
       await expect(main.getByTestId("therapist-bio-saved").locator("p")).toHaveCount(2);
       const { data: still } = await admin.from("profiles").select("bio").eq("id", therapistId).single();
