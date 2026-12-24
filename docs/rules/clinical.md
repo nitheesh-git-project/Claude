@@ -2460,6 +2460,22 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
   `patientSummaryState()` - decides it belongs to *this* patient and *this*
   session, that the session was delivered, and keeps "could not load" apart
   from "none written". `e2e/patient-session-summary.spec.ts`.
+- **The patient's open page says a result once.** The first card quotes the
+  pain ("down from 7 to 3 out of 10"), so its graph line carries no sentence
+  of its own (`quotedAbove`, `ProgressGraph`), the worked-out *Where things
+  stand* leaves pain out (`painSaidAbove`, `standSummary`), and an
+  orthopaedic patient's *Your measures* shows the list without the four tiles
+  that repeat its first rows. Another line, chosen from the tabs, does get its
+  sentence. The big latest figure and the First / Now box under the graph are
+  the clinician's. What the physiotherapist wrote is never trimmed.
+  `orthoProfile.test.ts`, `e2e/health-profile-layout.spec.ts` HPL-008.
+
+- **On a phone each measure is a card, latest reading first.** The
+  five-column table put *Now*, *Goal* and *Change* behind a sideways scroll.
+  `MeasuresTable` shows cards in a box under 32rem and the table above it (a
+  container query, so a narrow column on a laptop gets cards too), and only
+  one of the two is ever displayed. Clinicians get the same.
+
 - **A patient reads a sign as what was seen, and its value as Yes or No.**
   *Your right knee drifts inwards when you step down · No*, on their tiles and
   measures table (`signName`, `src/lib/patientReading.ts`; `formatReading`),

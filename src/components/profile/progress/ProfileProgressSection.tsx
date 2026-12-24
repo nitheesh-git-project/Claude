@@ -66,6 +66,7 @@ export default function ProfileProgressSection({
   stepsExtra,
   parts,
   hiddenGraphKeys,
+  quotedAbove = null,
   liveSession,
 }: {
   profileKind: ProfileKind;
@@ -108,6 +109,8 @@ export default function ProfileProgressSection({
   parts?: { graph?: boolean; steps?: boolean; measures?: boolean };
   /** Graph lines the clinic hides from the patient's page (measure keys). */
   hiddenGraphKeys?: readonly string[];
+  /** The measure the patient's card has already quoted (ProgressGraph). */
+  quotedAbove?: string | null;
   /** The assigned therapist's started video session with this patient (B11):
    *  "Record a test" leads with the guided check, where a reading taken
    *  over video belongs. The routes' own gates are unchanged. */
@@ -207,6 +210,7 @@ export default function ProfileProgressSection({
           subject={subject}
           loadFailed={measuresFailed && painOnly.length === 0}
           riskOverrides={riskOverrides}
+          quotedAbove={quotedAbove}
         />
       </section>
       )}

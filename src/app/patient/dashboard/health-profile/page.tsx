@@ -311,9 +311,12 @@ export default async function PatientHealthProfilePage() {
         })
       : null;
   const trendPoints = painTrendSeries(assessments ?? []);
+  // Out of 10, as the graph under it says it. Once the first card has said
+  // "down from 7 to 3", nothing else on the open page says it again.
+  const painHeadline = isOrtho ? trendSentence(trendPoints.map((p) => Math.round(p.percent) / 10), "down", "out of 10") : null;
   const orthoView =
     isOrtho && orthoReads
-      ? shapeOrthoView({ ...orthoReads, assessments: assessments ?? [] }, "patient", orthoReads.nowMs)
+      ? shapeOrthoView({ ...orthoReads, assessments: assessments ?? [] }, "patient", orthoReads.nowMs, { painSaidAbove: painHeadline !== null })
       : null;
   const intakeTrend =
     isOrtho ? [] : intakeTrendSeries((intakeHistory ?? []) as IntakeTrendRow[], specialty);
@@ -491,6 +494,7 @@ export default async function PatientHealthProfilePage() {
           view={orthoView}
           assessments={assessments ?? []}
           areaPain={selfReportedAreas}
+          quotedAbove={painHeadline ? "pain_nprs" : null}
         />
       );
     }
@@ -530,7 +534,11 @@ export default async function PatientHealthProfilePage() {
   // status comes first of all when something in it should be read before
   // exercising (statusBeforeExercises).
   const statusSlice = shown(["status_header", "fall_risk", "orthostatic", "cardio_safety", "precautions"]);
-  const measuresSlice = shown(["key_numbers", "steps", "measures_table"]);
+  // On an orthopaedic record the four tiles are the first rows of the
+  // measures list again, so the patient gets the list; the tiles stand in for
+  // it when the clinic hides it. (Other kinds' tiles hold figures it lacks.)
+  const tilesRepeatList = isOrtho && has("measures_table");
+  const measuresSlice = shown([...(tilesRepeatList ? [] : ["key_numbers"]), "steps", "measures_table"]);
   const pictureSlice = shown([
     "body_map",
     "exam_picture",
@@ -606,8 +614,7 @@ export default async function PatientHealthProfilePage() {
           ? "Daily activities without help"
           : "Breathlessness grade";
   const progressTrend = isOrtho
-    ? // Out of 10, as the graph under it and "Where things stand" say it.
-      trendSentence(trendPoints.map((p) => Math.round(p.percent) / 10), "down", "out of 10")
+    ? painHeadline
     : trendSentence(
         intakeTrend.map((p) => p.value),
         specialty === "cardiopulmonary" ? "down" : "up",

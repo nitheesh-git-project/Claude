@@ -133,6 +133,51 @@ test("HPL-002: the patient's page is in the patient's order, the extra blocks cl
   await context.close();
 });
 
+test("HPL-008: the pain result is said once in the open, and a phone gets each measure as a card", async ({ browser }) => {
+  const therapistAId = await profileIdFor(db, QA_EMAILS.therapistA);
+  for (const [daysAgo, pain, lefs] of [[30, 70, 40], [2, 30, 61]] as const) {
+    const at = new Date(Date.now() - daysAgo * 86_400_000).toISOString();
+    const exam = await db.from("pain_assessments").insert({
+      patient_id: ortho!.id, region: "knee", side: "right", answers: {}, pain_percent: pain,
+      submitted_by: therapistAId, submitted_by_role: "therapist", created_at: at,
+    });
+    expect(exam.error, exam.error?.message).toBeNull();
+    const reading = await db.from("outcome_measurements").insert({
+      patient_id: ortho!.id, recorded_by: therapistAId, recorded_by_role: "therapist",
+      measure_key: "lefs", value: lefs, measured_at: at, conditions: { setting: "in_person" },
+    });
+    expect(reading.error, reading.error?.message).toBeNull();
+  }
+
+  const { page, context } = await pageAs(browser, ortho!.email, "/patient/dashboard/health-profile");
+  const summary = page.getByTestId("progress-summary").filter({ visible: true });
+  await expect(summary).toContainText("Overall pain down from 7 to 3 out of 10", SEEN);
+  await expect(page.getByText(/down from 7 to 3/).filter({ visible: true })).toHaveCount(1);
+  // The pain line adds no sentence of its own; another line, which the
+  // headline did not quote, does.
+  await expect(summary.getByRole("img", { name: /^Pain score: 7 on/ })).toBeVisible();
+  await expect(summary.getByTestId("graph-lead")).toHaveCount(0);
+  await summary.getByRole("button", { name: /^Everyday tasks/ }).click();
+  await expect(summary.getByTestId("graph-lead")).toContainText("40");
+
+  // The latest reading is inside the screen, not behind a sideways scroll.
+  const measures = page.getByTestId("details-measures");
+  await measures.locator("summary").first().click();
+  await expect(measures.getByRole("table")).toHaveCount(0);
+  const card = measures.getByTestId("measures-cards").getByRole("listitem").filter({ hasText: "Pain score" });
+  await expect(card).toHaveCount(1);
+  await expect(card).toContainText(/Now 3/);
+  await expect(card).toContainText(/First\s*7/);
+  const box = (await card.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
+  // With room for it, the same rows are the table, and only the table.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(measures.getByRole("table", { name: /first, latest and goal reading/i })).toBeVisible();
+  await expect(measures.getByTestId("measures-cards")).toBeHidden();
+  await context.close();
+});
+
 test("HPL-003: a section hidden for one patient leaves their page, stays on the clinicians'", async ({ browser, request }) => {
   const hide = await post(request, "/api/admin/profile-widgets/patient", QA_EMAILS.admin, { patientId: ortho!.id, widgetKey: "reports_scans", visible: false, reason: "E2E" });
   expect(hide.status(), await hide.text()).toBe(200);

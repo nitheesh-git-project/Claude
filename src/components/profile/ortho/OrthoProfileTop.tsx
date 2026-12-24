@@ -45,6 +45,7 @@ export default function OrthoProfileTop({
   liveSession,
   testId,
   hiddenGraphKeys,
+  quotedAbove = null,
   headerExtra,
   clinicPhone,
 }: {
@@ -74,6 +75,8 @@ export default function OrthoProfileTop({
   testId?: string | null;
   /** Graph lines the clinic hides from the patient's page. */
   hiddenGraphKeys?: readonly string[];
+  /** The measure the patient's page has already quoted (ProgressGraph). */
+  quotedAbove?: string | null;
   /** Inside the status card, under the pill (the patient's page: the intake
    *  status and the call line). */
   headerExtra?: ReactNode;
@@ -140,6 +143,7 @@ export default function OrthoProfileTop({
         parts={progressParts}
         liveSession={liveSession}
         hiddenGraphKeys={hiddenGraphKeys}
+        quotedAbove={quotedAbove}
         profileKind="ortho"
         patientId={patientId}
         patientName={patientName}

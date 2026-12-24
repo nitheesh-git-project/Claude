@@ -164,6 +164,8 @@ rg -i "<the thing you are seeing>" docs/rules/
 - Session notes are clinician-only, and they are the prep loop
 - A follow-up note starts from the last one, and can be spoken
 - What the patient reads about a session is the summary, never the note
+- The patient's open page says a result once
+- On a phone each measure is a card, latest reading first
 - A patient reads a sign as what was seen, and its value as Yes or No
 - "Am I getting better?" is one point per exam, never per day
 - What a patient's Health Profile shows is the clinic's choice, per condition kind and per patient, and the safety sections are never hidden

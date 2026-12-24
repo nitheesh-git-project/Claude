@@ -14,12 +14,17 @@ const CHANGE_CLASS: Record<NonNullable<MeasureTableRow["change"]>, string> = {
   changed: "text-slate-600",
 };
 
+const ESTIMATE_NOTE = "One end is a photo estimate, good to about 5 to 10 degrees.";
+
 /**
  * First, now, goal and change for every measure on the record
- * (`measureTableRows`). The table scrolls sideways inside its own
- * container on a phone rather than squeezing five columns into 360 px; the
- * measure's name stays in the first column and is a row header, so a
- * screen reader reads each value with its measure. Change is always a word
+ * (`measureTableRows`). Where there is room it is a table, the measure's name
+ * a row header so a screen reader reads each value with its measure. In a
+ * box narrower than 32rem (a phone) each measure is a card instead, the
+ * latest reading first and largest: the five-column table put it past the
+ * right edge, behind a sideways scroll. The box decides, not the screen, so
+ * a narrow column on a laptop gets the cards too. Only one is ever shown,
+ * to eyes and to a screen reader. Change is always a word
  * as well as a colour, and a move inside the measurement error reads "No
  * real change" - never green.
  */
@@ -48,8 +53,79 @@ export default function MeasuresTable({ rows, voice, subject = "self" }: { rows:
     rows.map((row, i) => [row.seriesKey, { short: shortSeriesLabel(lines[i], voice, lines), full: seriesName(lines[i], voice) }])
   );
 
+  const deltaOf = (row: MeasureTableRow) =>
+    row.change === null
+      ? null
+      : describeDelta({ first: row.first.value, now: row.now.value, decimals: row.decimals, unit: row.unit, change: row.change });
+  const noChangeText = (row: MeasureTableRow) => (row.reviews < 2 ? "First reading" : row.stateUnrecorded ? "No change shown" : "Not judged");
+
   return (
-    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+    <div className="@container">
+    <ul className="space-y-2.5 @lg:hidden" data-testid="measures-cards">
+      {rows.map((row) => {
+        const reading = (v: number) => formatReading(v, row.decimals, row.unit);
+        const delta = deltaOf(row);
+        const again = row.reviews >= 2;
+        return (
+          <li key={row.seriesKey} className="rounded-xl border border-slate-200 bg-white p-3.5 text-sm">
+            <p className="font-semibold text-slate-900 [overflow-wrap:anywhere]">
+              {labels.get(row.seriesKey)?.short}
+              <span className="sr-only"> ({labels.get(row.seriesKey)?.full})</span>
+            </p>
+            {row.stateUnrecorded && <p className="text-xs text-slate-700">State not recorded</p>}
+            <div className="mt-1.5 flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+              <div className="min-w-0">
+                <p className="font-display text-2xl font-extrabold leading-tight text-slate-900 [overflow-wrap:anywhere]">
+                  <span className="sr-only">Now </span>
+                  {reading(row.now.value)}
+                </p>
+                <p className="text-xs text-slate-600">{formatClinicDateShort(row.now.measuredAt)}</p>
+              </div>
+              <div className="min-w-0 text-right">
+                {row.change === null ? (
+                  <p className="text-slate-600">{noChangeText(row)}</p>
+                ) : (
+                  <>
+                    <p className={`font-semibold ${CHANGE_CLASS[row.change]}`}>{changeWord(row.change)}</p>
+                    {delta && <p className="text-xs text-slate-600">{delta.text}</p>}
+                  </>
+                )}
+              </div>
+            </div>
+            {row.now.estimatedFromImage && <p className="text-xs font-semibold text-amber-900">{IMAGE_ESTIMATE_LABEL}</p>}
+            {readFromLabel(row.now) && <p className="text-xs text-slate-600">{readFromLabel(row.now)}</p>}
+            {(again || row.goal) && (
+              <dl className="mt-2.5 flex flex-wrap gap-x-6 gap-y-1 border-t border-slate-100 pt-2.5">
+                {again && (
+                  <div className="flex flex-wrap items-baseline gap-x-1.5">
+                    <dt className="text-xs text-slate-600">First</dt>
+                    <dd className="text-slate-800">
+                      <span className="font-semibold">{reading(row.first.value)}</span>
+                      <span className="text-xs text-slate-600"> on {formatClinicDateShort(row.first.measuredAt)}</span>
+                      {row.first.estimatedFromImage && <span className="block text-xs font-semibold text-amber-900">{IMAGE_ESTIMATE_LABEL}</span>}
+                      {readFromLabel(row.first) && <span className="block text-xs text-slate-600">{readFromLabel(row.first)}</span>}
+                    </dd>
+                  </div>
+                )}
+                {row.goal && (
+                  <div className="flex flex-wrap items-baseline gap-x-1.5">
+                    <dt className="text-xs text-slate-600">Goal</dt>
+                    <dd className="text-slate-800">
+                      <span className="font-semibold">{reading(row.goal.value)}</span>
+                      {row.goal.reached && <span className="text-xs font-semibold text-emerald-700"> Reached</span>}
+                    </dd>
+                  </div>
+                )}
+              </dl>
+            )}
+            {row.change !== null && (row.first.estimatedFromImage || row.now.estimatedFromImage) && (
+              <p className="mt-1.5 text-xs text-slate-600">{ESTIMATE_NOTE}</p>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+    <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white @lg:block">
       <table className="w-full min-w-[30rem] border-collapse text-left text-sm">
         <caption className="sr-only">First, latest and goal reading for each measure</caption>
         <thead>
@@ -74,10 +150,7 @@ export default function MeasuresTable({ rows, voice, subject = "self" }: { rows:
         <tbody>
           {rows.map((row) => {
             const reading = (v: number) => formatReading(v, row.decimals, row.unit);
-            const delta =
-              row.change === null
-                ? null
-                : describeDelta({ first: row.first.value, now: row.now.value, decimals: row.decimals, unit: row.unit, change: row.change });
+            const delta = deltaOf(row);
             return (
               <tr key={row.seriesKey} className="border-b border-slate-100 last:border-0 align-top">
                 <th scope="row" className="px-3 py-3 font-semibold text-slate-900 [overflow-wrap:anywhere]">
@@ -109,13 +182,13 @@ export default function MeasuresTable({ rows, voice, subject = "self" }: { rows:
                 </td>
                 <td className="px-3 py-3">
                   {row.change === null ? (
-                    <span className="text-slate-600">{row.reviews < 2 ? "First reading" : row.stateUnrecorded ? "No change shown" : "Not judged"}</span>
+                    <span className="text-slate-600">{noChangeText(row)}</span>
                   ) : (
                     <>
                       <span className={`font-semibold ${CHANGE_CLASS[row.change]}`}>{changeWord(row.change)}</span>
                       {delta && <span className="block text-xs text-slate-600">{delta.text}</span>}
                       {(row.first.estimatedFromImage || row.now.estimatedFromImage) && (
-                        <span className="block text-xs text-slate-600">One end is a photo estimate, good to about 5 to 10 degrees.</span>
+                        <span className="block text-xs text-slate-600">{ESTIMATE_NOTE}</span>
                       )}
                     </>
                   )}
@@ -125,6 +198,7 @@ export default function MeasuresTable({ rows, voice, subject = "self" }: { rows:
           })}
         </tbody>
       </table>
+    </div>
     </div>
   );
 }

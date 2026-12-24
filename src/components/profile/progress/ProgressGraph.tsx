@@ -66,6 +66,7 @@ export default function ProgressGraph({
   loadFailed = false,
   initialSeriesKey,
   riskOverrides,
+  quotedAbove = null,
 }: {
   /** Every line on the record (buildMeasureSeries). */
   series: MeasureSeries[];
@@ -81,6 +82,9 @@ export default function ProgressGraph({
   /** A risk line for a measure whose line depends on the person (the chair
    *  stand's age-and-sex norm), by measure key; replaces the registry's. */
   riskOverrides?: Record<string, { value: number; label: string }>;
+  /** The measure the card around this graph has already given first and
+   *  latest for (its key): that line does not say it a second time. */
+  quotedAbove?: string | null;
 }) {
   const router = useRouter();
   const clinician = voice === "clinician";
@@ -183,8 +187,10 @@ export default function ProgressGraph({
       <h3 className="mt-4 font-display text-base font-bold text-slate-900 [overflow-wrap:anywhere]">{name}</h3>
       {/* The patient's graph leads with one plain sentence (the same one a
           screen reader gets) and says which way is good once, above the
-          chart, rather than in the small print under it. */}
-      {!clinician && view && (
+          chart, rather than in the small print under it. That sentence and
+          the dots' own labels are the whole answer: the big figure and the
+          First / Now box below are the clinician's. */}
+      {!clinician && view && selected.measureKey !== quotedAbove && (
         <p className="mt-1 text-lg leading-snug text-slate-900 [overflow-wrap:anywhere]" data-testid="graph-lead">
           {w(summary)}
         </p>
@@ -212,6 +218,7 @@ export default function ProgressGraph({
         </div>
       ) : (
         <>
+          {clinician && (
           <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <p className="font-display text-3xl font-bold leading-none text-slate-900">
               {now.estimatedFromImage && <span aria-hidden>~</span>}
@@ -219,7 +226,7 @@ export default function ProgressGraph({
             </p>
             {now.estimatedFromImage && <p className="text-xs font-semibold text-amber-900">{IMAGE_ESTIMATE_LABEL}</p>}
             <p className="text-xs text-slate-600">
-              {clinician ? "latest" : w("at your latest review")}
+              latest
               {view.delta && (
                 <>
                   {" · "}
@@ -228,6 +235,7 @@ export default function ProgressGraph({
               )}
             </p>
           </div>
+          )}
 
           <svg
             viewBox={`0 0 ${view.geometry.width} ${view.geometry.height}`}
@@ -396,6 +404,7 @@ export default function ProgressGraph({
             )}
           </ul>
 
+          {clinician && (
           <dl className="mt-3 grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3 text-sm">
             <div>
               <dt className="text-xs font-semibold uppercase tracking-wide text-slate-600">First</dt>
@@ -410,6 +419,7 @@ export default function ProgressGraph({
               {now.estimatedFromImage && <dd className="text-xs font-semibold text-amber-900">{IMAGE_ESTIMATE_LABEL}</dd>}
             </div>
           </dl>
+          )}
         </>
       )}
 

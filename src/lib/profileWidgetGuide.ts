@@ -65,7 +65,7 @@ const SECTIONS: Record<string, WidgetGuide> = {
   key_numbers: {
     what: "Four tiles with the latest figure for each headline measure.",
     why: "Progress in one glance, without reading a chart.",
-    how: `The latest value of each measure ${T} records at reviews.`,
+    how: `The latest value of each measure ${T} records at reviews. On an orthopaedic patient's own page the measures list says the same, so the tiles show there only when that list is hidden.`,
     preview: { kind: "tiles", items: [{ label: "Pain", value: "3/10" }, { label: "Knee bend", value: "115°" }, { label: "Strength", value: "92%" }, { label: "Function", value: "64/80" }] },
   },
   progress_graph: {
