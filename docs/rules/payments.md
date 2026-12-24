@@ -299,7 +299,8 @@ Razorpay verification, the one capture path, booking idempotency, every refund s
   is gone, `refund_id` is null, and on every screen that is indistinguishable
   from a refund which was claimed and never sent. All four refund writers had
   that window -- `refund-session-partial`, `refund-package`,
-  `refund-home-visit-package` and `cancelAppointmentAndRefund` -- and in all
+  `refund-home-visit-package` and `cancelAppointmentAndRefund` (which now also
+  sends a single home visit's refund, `homeVisitRefundServer.ts`) -- and in all
   four the only thing that noticed was a `console.error`, which is not a
   place a clinic owner looks.
   `refund_attempts` closes it, through `src/lib/refundAttempt.ts`: a row
@@ -385,8 +386,9 @@ Razorpay verification, the one capture path, booking idempotency, every refund s
   `site_settings.online_cancellation_refund_hours`, and a screen printing the
   constant quotes the wrong number at every patient the moment a clinic
   changes it. Home visits use their own window
-  instead (`home_visit_cancellation_refund_hours`, `cancelAppointmentAndRefund`) -
-  see the Home Visit bullet below.
+  instead (`home_visit_cancellation_refund_hours`, `cancelAppointmentAndRefund`),
+  and a visit bought on its own is refunded from its purchase, travel included -
+  see the last bullet of `home-visit.md`.
   **The payment screen names the deadline, not the rule**, and that is the
   difference between a policy and something a patient can act on.
   `describeCancellationWindow` (`src/lib/cancellationWindow.ts`) is

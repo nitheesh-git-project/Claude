@@ -22,6 +22,7 @@ export default function CancelSessionButton({
   payLater = false,
   viaProgramme = false,
   homeVisit = false,
+  visitRefunds = false,
   refundablePaise = 0,
   noTherapistInTime = false,
   label = "Cancel Session",
@@ -30,6 +31,8 @@ export default function CancelSessionButton({
 }: {
   /** A home visit drawn from its own purchase (home_visit_purchase_id). */
   homeVisit?: boolean;
+  /** That purchase was this one visit, so cancelling in time refunds it. */
+  visitRefunds?: boolean;
   /** Present only when the same session may be moved by the patient
    *  (`patientRescheduleBlock` returned null). The button then asks
    *  "Move it instead?" first and calls this when they choose to move. */
@@ -120,6 +123,7 @@ export default function CancelSessionButton({
         windowHours: noTherapistInTime ? Number.NEGATIVE_INFINITY : refundWindowHours,
         paidDirect: paid && !viaProgramme,
         viaProgramme,
+        visitRefunds,
         cashCollected: false,
         cashCollectedPaise: null,
         refundablePaise: Math.max(0, refundablePaise),

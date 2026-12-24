@@ -19,6 +19,7 @@ export type CancelOutcomeKind =
   | "card_refund"
   | "card_late"
   | "already_refunded"
+  | "visit_refund"
   | "credit_back"
   | "credit_forfeited"
   | "cash_hand_back"
@@ -36,6 +37,9 @@ export type CancelOutcomeInput = {
   paidDirect: boolean;
   /** Drawn from a package or a home-visit programme -- no card payment on it. */
   viaProgramme: boolean;
+  /** A home visit bought on its own and paid online: cancelled in time, the
+   *  whole payment goes back (visitRefundsOnCancel). */
+  visitRefunds?: boolean;
   /** A cash home visit whose cash has already been taken at the door. */
   cashCollected: boolean;
   cashCollectedPaise: number | null;
@@ -101,6 +105,15 @@ export function describeCancelOutcome(input: CancelOutcomeInput): CancelOutcome 
         amountPaise: null,
       };
     }
+    if (input.visitRefunds) {
+      // No figure: the total includes travel only where travel was charged,
+      // which the order knows and this screen does not.
+      return {
+        kind: "visit_refund",
+        text: "Everything paid for this visit, travel included, goes back to the patient's card.",
+        amountPaise: null,
+      };
+    }
     if (input.cashCollected && (input.cashCollectedPaise ?? 0) > 0) {
       return {
         kind: "cash_hand_back",
@@ -136,9 +149,9 @@ export function cancelDialogMessage(outcome: CancelOutcome): string {
 export function patientCancelMessage(
   input: CancelOutcomeInput & {
     payLater: boolean;
-    /** Set for a home visit drawn from its own purchase, and whether that was
-     *  paid. Most people bought one visit and have no "programme", and the
-     *  paid visit is kept to book again rather than refunded by itself. */
+    /** Set for a home visit drawn from a home-visit purchase, and whether
+     *  that was paid. A visit bought on its own is refunded (`visitRefunds`);
+     *  one from a pack is kept to book again. */
     homeVisit?: "paid" | "unpaid" | null;
   }
 ): string {
@@ -155,10 +168,13 @@ export function patientCancelMessage(
     case "already_refunded":
       money = "This session has already been refunded in full.";
       break;
+    case "visit_refund":
+      money = "Everything you paid for this visit, travel included, will be refunded to the card or account you paid with.";
+      break;
     case "credit_back":
       money =
         input.homeVisit === "paid"
-          ? "The visit you paid for is kept for you: book it again from My programme whenever you like. If you'd rather have your money back, write to the clinic."
+          ? "The visit you paid for is kept for you: book it again from My programme whenever you like. To stop the rest of your visits and get that money back, write to the clinic."
           : input.homeVisit === "unpaid"
             ? "Nothing is charged. You can book the visit again from My programme."
             : "Nothing is charged. The session goes back to your programme to book again.";

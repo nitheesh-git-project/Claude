@@ -411,8 +411,26 @@ A delivery mode rather than a parallel booking system: service areas, the travel
   trigger's message if a race reaches it. My Addresses shows that sentence in
   place of "+ Add an address" at five. Editing a saved address is unaffected.
   `e2e/home-visit-edge-cases.spec.ts` HV-005.
-- **Cancelling a paid home visit in time keeps the visit; it does not refund
-  it.** The purchase gets its visit back to book again from My programme, and a
-  refund is the clinic's to make (`refund-home-visit-package`). The patient's
-  Cancel box says exactly that (`patientCancelMessage`, `homeVisit`): most
-  people bought one visit and have no "programme" to send it back to.
+- **A home visit bought on its own is refunded when it is cancelled in time; a
+  visit from a pack goes back on the pack.** Owner's rule (24 Dec 2026): the
+  refund page promises a full refund and the visit used to be kept as a credit
+  instead. `visitRefundsOnCancel` (`src/lib/homeVisitRefund.ts`) is the one
+  reading of which is which - one visit, prepaid, paid, none delivered - used
+  by `cancelAppointmentAndRefund` and by both Cancel dialogs, so the words and
+  the money cannot disagree. `refundSingleVisitPurchase`
+  (`homeVisitRefundServer.ts`) sends it:
+  - the figure is the **Razorpay order's** amount, which includes travel.
+    `amount_paid_paise` leaves travel out, and whether the price absorbed it is
+    not recorded on the purchase;
+  - the money is recorded on the purchase (`refunded`) **and** on the session's
+    `refund_*` columns, because every patient screen, the email and the
+    failed-refund queue read the session. Revenue takes off no more than the
+    visit's own price (`moneyLineFor`), since travel was never counted in;
+  - the visit is not also given back. If Razorpay refuses, the purchase goes
+    back to `active` with the visit still used, so it cannot be booked while
+    the money is owed, and `refund-home-visit-package` finishes the job and
+    clears the session's `failed`;
+  - a purchase that cannot be read is a 503 before anything is cancelled.
+  Late cancellations and cash visits are unchanged. Guards:
+  `homeVisitRefund.test.ts`, `e2e/gateway-cancellation-refund.spec.ts`
+  CR-004 to CR-006.

@@ -81,6 +81,10 @@ export function renderPatientSessionCard(
     const paymentView = patientPaymentView(actionRow, data.nowMs, data.unassignedRescueHours);
     const joinHeld = joinHeldForPayment(actionRow);
     const isHomeVisit = visit?.visit_mode === "home_visit";
+    // Bought as one visit, so cancelling in time sends the money back.
+    const visitRefunds =
+      a.payment_status === "paid" && !!visitPurchaseId && data.refundableVisitPurchaseIds.has(visitPurchaseId);
+    const sessionKept = Boolean(a.package_purchase_id || visitPurchaseId) && !visitRefunds;
     // Whether the patient may move this session themselves
     // (patientReschedule.ts), judged on the page's request clock; the route
     // re-checks on the debug-aware one. Null means movable.
@@ -103,6 +107,7 @@ export function renderPatientSessionCard(
       payLater: a.payment_terms === "pay_later",
       viaProgramme: Boolean(a.package_purchase_id || visit?.home_visit_purchase_id),
       homeVisit: Boolean(visit?.home_visit_purchase_id),
+      visitRefunds,
       refundablePaise:
         a.payment_status === "paid"
           ? Math.max(0, (a.amount_paid_paise ?? 0) - (a.refund_amount_paise ?? 0))
@@ -360,7 +365,7 @@ export function renderPatientSessionCard(
             </p>
             <p className="text-amber-900">
               We&apos;re sorry. {a.payment_status === "paid"
-                ? a.package_purchase_id || visit?.home_visit_purchase_id
+                ? sessionKept
                   ? "You can cancel it and have the session back on your programme, or pick a new time."
                   : "You can cancel it for a full refund, or pick a new time."
                 : "You can cancel it - nothing has been charged - or pick a new time."}{" "}
@@ -385,6 +390,7 @@ export function renderPatientSessionCard(
                 payLater={a.payment_terms === "pay_later"}
                 viaProgramme={Boolean(a.package_purchase_id || visit?.home_visit_purchase_id)}
                 homeVisit={Boolean(visit?.home_visit_purchase_id)}
+                visitRefunds={visitRefunds}
                 refundablePaise={
                   a.payment_status === "paid"
                     ? Math.max(0, (a.amount_paid_paise ?? 0) - (a.refund_amount_paise ?? 0))
@@ -392,7 +398,7 @@ export function renderPatientSessionCard(
                 }
                 cutoffMinutes={null}
                 serverNowMs={data.nowMs}
-                label={a.payment_status === "paid" && !a.package_purchase_id && !visit?.home_visit_purchase_id ? "Cancel and refund" : "Cancel session"}
+                label={a.payment_status === "paid" && !sessionKept ? "Cancel and refund" : "Cancel session"}
               />
             </div>
           </div>

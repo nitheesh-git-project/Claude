@@ -130,6 +130,24 @@ describe("moneyByBucketFor - the two identities", () => {
     expect(r.clinic).toBe(r.splittable - r.therapist - r.hospital);
   });
 
+  it("holds net = gross - refunds when a home visit's refund also returned travel", () => {
+    // Paid 2,000 for the visit plus 499 travel; the whole 2,499 goes back.
+    // Travel was never in gross, so only the visit's own 2,000 comes off.
+    const r = run([
+      appointment({
+        id: "hv",
+        visit_mode: "home_visit",
+        status: "cancelled",
+        amount_paid_paise: 200000,
+        refund_status: "processed",
+        refund_amount_paise: 249900,
+      }),
+      appointment({ id: "s1" }),
+    ]);
+    expect(r.refunds).toBe(200000);
+    expect(r.net).toBe(r.gross - r.refunds);
+  });
+
   it("holds both identities on an empty range rather than dividing by nothing", () => {
     const r = run([]);
     expect(r).toMatchObject({

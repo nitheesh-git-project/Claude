@@ -232,7 +232,12 @@ export default function SessionDetailDrawer({
   // home visit, as refund-session-partial's ceiling does.
   const refundPosition = describeRefundPosition(
     a,
-    a.payment_status === "paid"
+    // A visit bought on its own is refunded in full from its purchase, so
+    // what went back is what was paid. Adding travel here would show a visit
+    // whose price included it as part refunded.
+    homeVisit?.home_visit_purchase_id && a.refund_status === "processed"
+      ? a.refund_amount_paise
+      : a.payment_status === "paid"
       ? (a.amount_paid_paise ?? 0) +
           (homeVisit ? Math.max(0, homeVisit.travel_fee_paise ?? 0) : 0)
       : 0
@@ -365,11 +370,15 @@ export default function SessionDetailDrawer({
       windowHours: homeVisit ? cancellationWindows.homeVisitHours : cancellationWindows.onlineHours,
       paidDirect: a.payment_status === "paid" && !viaProgramme,
       viaProgramme,
+      visitRefunds: !!homeVisit?.refunds_on_cancel,
       cashCollected: !!homeVisit?.cash_collected_at && homeVisit.payment_method === "cash",
       cashCollectedPaise: homeVisit?.cash_collected_amount_paise ?? null,
       refundablePaise: refundPosition.refundablePaise,
     });
-    const reason = await prompt(cancelDialogMessage(outcome));
+    const reason = await prompt(cancelDialogMessage(outcome), "", undefined, {
+      confirmLabel: "Cancel session",
+      cancelLabel: "Keep it",
+    });
     if (reason === null) return;
     await submitCancel(reason, false);
   }
@@ -729,7 +738,8 @@ export default function SessionDetailDrawer({
                     noRefundDue: a.therapist_payout_paid_at
                       ? "No refund (this session's payout was already settled - cancelled as an admin correction, not a late cancellation)"
                       : a.refund_reason?.trim() || `No refund (cancelled within ${homeVisit ? cancellationWindows.homeVisitHours : cancellationWindows.onlineHours} hours of the slot)`,
-                    viaProgramme: !!a.package_purchase_id,
+                    viaProgramme: !!a.package_purchase_id || !!homeVisit?.home_visit_purchase_id,
+                    refundFrom: homeVisit?.home_visit_purchase_id ? "the visit's purchase, under Programmes" : undefined,
                   })}
                 </p>
                 {a.cancellation_reason && (
@@ -1031,7 +1041,9 @@ export default function SessionDetailDrawer({
                   // payment to reverse and the route refuses it. The form used to
                   // offer "Refund via Razorpay" here and fail afterwards.
                   <p className="text-[11px] text-slate-500" data-testid="refund-offline-note">
-                    This session was paid outside Razorpay, so there is nothing to refund through it. Hand any money back in person.
+                    {homeVisit?.home_visit_purchase_id && homeVisit.payment_method !== "cash"
+                      ? "This visit was paid for with its home-visit purchase, so the money is refunded there: open the purchase under Programmes and choose Refund remaining."
+                      : "This session was paid outside Razorpay, so there is nothing to refund through it. Hand any money back in person."}
                   </p>
                 ) : (
                 <PartialRefundForm
@@ -1095,6 +1107,10 @@ export default function SessionDetailDrawer({
                   <p className="text-[11px] text-slate-500 mt-1">
                     {a.razorpay_payment_id
                       ? "Refunds the amount paid via Razorpay as part of cancelling."
+                      : homeVisit?.refunds_on_cancel
+                        ? "Cancelled in time, refunds everything paid for this visit via Razorpay."
+                        : homeVisit?.home_visit_purchase_id && homeVisit.payment_method !== "cash"
+                          ? "Cancelled in time, the visit goes back on the patient's programme. No money moves."
                       : "Paid outside Razorpay (cash, a transfer or a settlement), so nothing is refunded automatically - hand any refund back yourself."}
                   </p>
                 )}

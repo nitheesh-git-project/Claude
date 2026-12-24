@@ -213,7 +213,14 @@ export function describeCancellationRefund(
   {
     noRefundDue,
     viaProgramme = false,
-  }: { noRefundDue: string; viaProgramme?: boolean }
+    refundFrom = "this session",
+  }: {
+    noRefundDue: string;
+    viaProgramme?: boolean;
+    /** Where the refund is made again after a refusal: a home visit's money
+     *  is on its purchase, not on the session. */
+    refundFrom?: string;
+  }
 ): string {
   const earlier =
     position.refundedPaise > 0 ? `${formatInr(position.refundedPaise)} refunded earlier` : null;
@@ -226,8 +233,8 @@ export function describeCancellationRefund(
       // Whatever is left is what the refused attempt should have returned,
       // and it was not refunded -- a failure is never counted as money back.
       return earlier
-        ? `${earlier}; the refund of the remaining ${formatInr(position.refundablePaise)} failed - refund it from this session`
-        : `The refund of ${formatInr(position.refundablePaise)} failed - refund it from this session`;
+        ? `${earlier}; the refund of the remaining ${formatInr(position.refundablePaise)} failed - refund it from ${refundFrom}`
+        : `The refund of ${formatInr(position.refundablePaise)} failed - refund it from ${refundFrom}`;
     case "manual_pending":
       return `${formatInr(position.owedBackPaise)} to hand back to the patient`;
     case "not_eligible":

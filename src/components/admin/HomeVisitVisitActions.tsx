@@ -53,6 +53,8 @@ export type HomeVisitRow = {
   home_visit_purchase_id: string | null;
   refund_status: string | null;
   refund_amount_paise: number | null;
+  /** Bought as one visit, so cancelling it in time refunds the payment. */
+  refunds_on_cancel?: boolean;
   patientName: string;
   patientCode: string | null;
   therapistName: string | null;

@@ -171,6 +171,7 @@ import { readPromoClaims } from "@/lib/promoClaimsServer";
 import { resolveThemeMode, type ThemeMode } from "@/lib/deviceTheme";
 import PublicSectionVisibilityToggle from "@/components/admin/PublicSectionVisibilityToggle";
 import { readPublicSectionVisibility } from "@/lib/publicSectionVisibilityServer";
+import { visitRefundsOnCancel } from "@/lib/homeVisitRefund";
 import { clinicWideHomeVisitRate, isHomeVisitPriceRow } from "@/lib/homeVisitRates";
 import { formatInr, formatRupees } from "@/lib/formatMoney";
 import TestimonialManager from "@/components/admin/TestimonialManager";
@@ -3360,8 +3361,24 @@ export default async function AdminDashboardPage({
   // from. Names come from the profile map this page already builds, the same
   // avoid-a-blocked-RLS-join approach used everywhere else here.
   const timeRequestById = await timeRequestsPromise;
+  // Which visits were bought on their own, so cancelling one refunds it
+  // (homeVisitRefund.ts) and the drawer's Cancel dialog says so.
+  const deliveredByVisitPurchase = new Map<string, number>();
+  for (const v of homeVisitAppointments ?? []) {
+    if (v.status === "completed" && v.home_visit_purchase_id) {
+      const id = v.home_visit_purchase_id as string;
+      deliveredByVisitPurchase.set(id, (deliveredByVisitPurchase.get(id) ?? 0) + 1);
+    }
+  }
+  const refundableVisitPurchases = new Set(
+    (homeVisitPurchases ?? [])
+      .filter((p) => visitRefundsOnCancel(p, deliveredByVisitPurchase.get(p.id as string) ?? 0))
+      .map((p) => p.id as string)
+  );
   const homeVisitRows = (homeVisitAppointments ?? []).map((v) => ({
     ...v,
+    refunds_on_cancel:
+      !!v.home_visit_purchase_id && refundableVisitPurchases.has(v.home_visit_purchase_id as string),
     time_request: timeRequestById.get(v.id) ?? null,
     patientName: profileMap.get(v.patient_id)?.full_name ?? "Unknown patient",
     patientCode: roleCodeMap.get(v.patient_id)?.patient_code ?? null,

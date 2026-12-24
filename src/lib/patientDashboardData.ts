@@ -4,6 +4,7 @@ import {
   type HomeVisitTimeRequestRow,
 } from "@/lib/homeVisitTimeRequest";
 import { hasBeenSeen, pickHomeProgramme, pickSameAgain } from "@/lib/patientHomeCards";
+import { visitRefundsOnCancel } from "@/lib/homeVisitRefund";
 import { startEarly } from "@/lib/startEarly";
 import "server-only";
 import { readProgrammeCodes, tagsForPurchases } from "@/lib/programmeTagsServer";
@@ -464,7 +465,7 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
     supabase
       .from("home_visit_package_purchases")
       .select(
-        "id, package_id, purchase_code, visit_count, visits_used, status, locked_therapist_id, expires_at, travel_fee_paise, payment_mode"
+        "id, package_id, purchase_code, visit_count, visits_used, status, locked_therapist_id, expires_at, travel_fee_paise, payment_mode, payment_status, amount_paid_paise"
       )
       .eq("patient_id", user.id)
       .or("payment_status.eq.paid,payment_mode.eq.cash_on_visit")
@@ -945,6 +946,14 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
     }
   }
 
+  // Visits bought on their own: cancelling one in time refunds it, so the
+  // card and its Cancel dialog say so (homeVisitRefund.ts).
+  const refundableVisitPurchaseIds = new Set(
+    ownedHomeVisitPackagesForDisplay
+      .filter((p) => visitRefundsOnCancel(p, completedCountByHomeVisitPurchase.get(p.id) ?? 0))
+      .map((p) => p.id)
+  );
+
   // Each programme's ID with its progress (PED_PKG001-2/6): the reference
   // the patient quotes to the clinic, the same one the admin searches. Its
   // own read; without the column the old SP/HS code stands in.
@@ -1378,6 +1387,7 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
     onlineAppointments,
     homeVisitAppointments,
     visitDetailById,
+    refundableVisitPurchaseIds,
     allPackagePurchases,
     paymentFailures,
     // The substituted rows, not the raw ones -- the Packages screen and the

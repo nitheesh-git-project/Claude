@@ -2014,7 +2014,9 @@ a patient actually has that kind of session.
   cancellation refund and the admin's partial one: `amount_paid_paise`
   deliberately excludes travel while the Razorpay order charged it, so
   refunding that column alone left the patient paying for a journey nobody
-  made. Admin can
+  made. A visit the patient bought on its own and cancels in time is refunded
+  automatically, travel included, and its purchase closes; a visit from a pack
+  goes back on the pack instead (`src/lib/homeVisitRefund.ts`). Admin can
   also reassign a whole programme to a new therapist, extend its expiry,
   restore a forfeited visit, or pro-rata refund a prepaid programme's unused
   balance (sourced from the actual Razorpay order total, since

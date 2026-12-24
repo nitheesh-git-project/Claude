@@ -365,7 +365,7 @@ rg -i "<the thing you are seeing>" docs/rules/
 - A condition's price change never lands on the clinic-wide price
 - Cash bookings store a real timezone
 - A patient keeps at most five saved addresses (owner's decision, Dec 2026)
-- Cancelling a paid home visit in time keeps the visit; it does not refund it
+- A home visit bought on its own is refunded when it is cancelled in time; a visit from a pack goes back on the pack
 
 ## The money model
 

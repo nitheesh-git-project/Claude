@@ -8,8 +8,10 @@
 
 **Tested start to end (24 Dec).** Full CI gate by manual run (`workflow_dispatch`, tier full) plus a hand walk on a local stack: sign-up, pay, assign, session, note, rating, payout; hospital referral to paid patient; home visit; cancel and refund. Fixed from it: referral form suggested an hour nobody works, the home-visit Cancel box spoke of a "programme", "last time" on a future session, wording at zero owed.
 
-**Owner to decide.** A paid home visit cancelled in time is kept as a visit, not refunded, while /refunds promises a full refund.
+**Home visit refunds (owner said yes, 24 Dec).** A visit bought on its own is refunded in full, travel included, when cancelled in time; a pack keeps the visit. `src/lib/homeVisitRefund.ts` decides, `homeVisitRefundServer.ts` sends; rule in the last bullet of `docs/rules/home-visit.md`; specs CR-004 to CR-006.
+
+**Not tested here.** Real Razorpay money, real Meet links, real emails: one real booking on staging.
 
 **What failed / do not repeat.** Do not touch /team. Do not flip `auto_assign_therapist_enabled` (owner's switch: it is what would confirm a booking at once).
 
-**Next step.** Owner's look on staging, then a PR into `staging` when asked. `git rm` this file before that merge.
+**Next step.** Owner said no PR yet (24 Dec). Open one into `staging` only when asked. `git rm` this file before that merge.

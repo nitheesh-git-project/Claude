@@ -501,7 +501,10 @@ export function moneyLineFor(
   // cancellation refund failed or was not due. Reading `processed` alone
   // dropped those earlier refunds from net revenue the moment the status
   // moved on (QA F-22).
-  const refundPaise = refundedPaiseOf(a);
+  // Never more than the session line: a home visit's refund also returns the
+  // travel fee, which was never in revenue, so counting it here would take
+  // off money that was never added (`net = gross - refunds`).
+  const refundPaise = Math.min(paidPaise, refundedPaiseOf(a));
   const netPaise = Math.max(0, paidPaise - refundPaise);
 
   const base = {
