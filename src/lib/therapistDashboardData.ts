@@ -19,7 +19,9 @@ import { describePayout, computeTherapistEarningRows, computeTherapistPendingOwe
 import { buildTherapistPayoutReceipts } from "@/lib/receipts";
 import { computeRatingAggregate } from "@/lib/ratingAggregate";
 import { computePerVisitFeePaise } from "@/lib/homeVisitPricing";
-import { sessionsAwaitingNote, type SessionNoteRow } from "@/lib/sessionNotes";
+import type { SessionNoteRow } from "@/lib/sessionNotes";
+import { nameList, onboardingSessionIds, sessionsToWriteUp } from "@/lib/therapistJobs";
+import type { TherapistJob } from "@/components/therapist/TherapistJobs";
 import { SESSION_SUMMARY_SELECT, type SessionSummaryRow } from "@/lib/sessionSummary";
 import type { StatCell } from "@/components/dashboard/StatStrip";
 import { loadCarePlanReviews, loadRecommendableRates } from "@/lib/carePlanServer";
@@ -225,7 +227,7 @@ export async function loadTherapistDashboard(screen: TherapistScreen = "overview
       supabase
         .from("appointments")
         .select(
-          "id, visit_mode, visit_label, visit_address_line1, visit_address_line2, visit_landmark, visit_city, visit_state, visit_pincode, visit_latitude, visit_longitude, visit_contact_phone, visit_access_notes, travel_fee_paise, home_visit_purchase_id, cash_collected_at, cash_collected_amount_paise"
+          "id, visit_mode, visit_label, visit_address_line1, visit_address_line2, visit_landmark, visit_city, visit_state, visit_pincode, visit_latitude, visit_longitude, visit_contact_phone, visit_access_notes, travel_fee_paise, home_visit_purchase_id, cash_collected_at, cash_collected_amount_paise, cash_remitted_at"
         )
         .eq("therapist_id", user.id)
         .order("id")
@@ -505,9 +507,9 @@ export async function loadTherapistDashboard(screen: TherapistScreen = "overview
   const patientNameById = new Map(
     (patients ?? []).map((p) => [p.id, p.full_name ?? "Unknown patient"])
   );
-  // Which of this therapist's patients nobody has onboarded yet. Overview
-  // only -- it feeds one feed item, and every other screen would pay for
-  // a query it never renders.
+  // Which of this therapist's patients nobody has onboarded yet, for Home and
+  // the Sessions list only: every other screen would pay for a query it never
+  // renders.
   //
   // Its own call, and keyed off whether there is a record on file rather
   // than off the specialty column: `specialty` defaults to ortho, and an
@@ -572,6 +574,12 @@ export async function loadTherapistDashboard(screen: TherapistScreen = "overview
     nowTimestamp(),
     homeVisitSharePercent
   );
+  // Cash collected at the door and not yet handed to the clinic: settling
+  // pays what is owed less this. Every row here is this therapist's own.
+  const cashHeldPaise = (visitDetailRows ?? []).reduce(
+    (sum, r) => (r.cash_collected_at && !r.cash_remitted_at ? sum + Math.max(0, r.cash_collected_amount_paise ?? 0) : sum),
+    0
+  );
   // A request only means something while there is something to pay. With
   // nothing owed (the sessions were settled another way, or an earlier
   // request already covered them) an open row is history, and showing it left
@@ -609,24 +617,10 @@ export async function loadTherapistDashboard(screen: TherapistScreen = "overview
   // formatter, so on a UTC host a 9 AM IST session is not "yesterday" until
   // 5:30 AM.
   const todayRows = todaysSessions(appointments ?? [], nowMsForOverview);
-  // A session whose slot has passed but which nobody has marked complete
-  // is the therapist's own to-do -- the payout can't count it until then.
-  const awaitingCompletion = (appointments ?? []).filter(
-    (a) => a.status === "confirmed" && a.slot_time && new Date(a.slot_time).getTime() < nowMsForOverview
-  ).length;
-  // Delivered sessions with nothing written about them yet. Nudge, never
-  // block: completion stays a one-tap action, and this is what keeps the
-  // note from being forgotten instead.
-  const notesOwed = sessionsAwaitingNote(
-    (appointments ?? []).map((a) => ({
-      id: a.id,
-      slot_time: a.slot_time,
-      status: a.no_show ? "cancelled" : a.status,
-      patient_id: a.patient_id,
-    })),
-    noteByAppointmentId,
-    nowMsForOverview
-  );
+  // Sessions that happened and are not written up: no note yet, or still to be
+  // marked Done (which opens the note; the payout can't count it until then).
+  // Home's To do and the Sessions list both read this one list.
+  const toWriteUp = sessionsToWriteUp(appointments ?? [], (id) => noteByAppointmentId.has(id), nowMsForOverview);
 
   // Recommendations this therapist wrote that the patient has now answered.
   // Overview only, and in its own call: it is one feed item, and every
@@ -649,8 +643,8 @@ export async function loadTherapistDashboard(screen: TherapistScreen = "overview
   // after a completed session, so this one step is the whole distance
   // between a delivered consultation and a course of treatment -- and it
   // was carried only by an aggregate figure, which reads as a score rather
-  // than as a list of people waiting to hear. One item per patient, most
-  // recently seen first, capped like the note nudge beside it.
+  // than as a list of people waiting to hear. One line per patient, most
+  // recently seen first.
   const { data: openPlanRows } = await openPlanRowsEarly;
 
   // A patient with a live, queued or already-purchased recommendation is not
@@ -714,7 +708,7 @@ export async function loadTherapistDashboard(screen: TherapistScreen = "overview
                 },
               ])
           ).values()
-        ).slice(0, 4)
+        )
       : [];
 
   // What the clinic decided about this therapist's own submissions. Its own
@@ -760,7 +754,6 @@ export async function loadTherapistDashboard(screen: TherapistScreen = "overview
   );
 
   const therapistFeed = buildTherapistFeed({
-    awaitingRecommendation,
     carePlanDecisions: (decidedPlans ?? []).flatMap((p) => {
       const latest = reviewsByPlan.get(p.id)?.[0];
       if (!latest || !p.reviewed_at) return [];
@@ -812,60 +805,69 @@ export async function loadTherapistDashboard(screen: TherapistScreen = "overview
     // as well put the same "Onboarding needed" sentence on the screen twice
     // per patient -- 22 patients was 22 repeats under the banner.
     onboardingPatients: [],
-  }).concat(
-    // One line for several notes rather than one per session -- on a phone
-    // a stack of "Session note needed" rows was a long scroll of the same
-    // sentence. A single note keeps its own line with the patient's name.
-    notesOwed.length > 1
-      ? [
-          {
-            id: "notes-owed",
-            at:
-              notesOwed
-                .map((s) => s.slot_time ?? "")
-                .sort()
-                .at(-1) || new Date(nowMsForOverview).toISOString(),
-            icon: "fa-file-pen",
-            tone: "warn" as const,
-            title: `${notesOwed.length} session notes to write`,
-            detail: `${[...new Set(notesOwed.map((s) => patientNameById.get(s.patient_id) ?? "a patient"))].join(", ")} - write them while they're fresh.`,
-            href: "/therapist/dashboard/sessions",
-            needsYou: true,
-          },
-        ]
-      : notesOwed.map((s) => ({
-      id: `note-${s.id}`,
-      at: s.slot_time ?? new Date(nowMsForOverview).toISOString(),
+    // What still needs the therapist is Home's To do card (therapistJobs
+    // below) or the Next up card's Done, so the feed is news only.
+  }).filter((item) => !item.needsYou);
+
+  const patientHref = (id: string) => `/therapist/dashboard/health-profile/${id}`;
+  const jobs: TherapistJob[] = [];
+  if (toWriteUp.length > 0) {
+    const names = nameList(toWriteUp.map((w) => patientNameById.get(w.patientId) ?? "A patient"));
+    const needDone = toWriteUp.filter((w) => w.needsDone).length;
+    jobs.push({
+      id: "notes",
       icon: "fa-file-pen",
-      tone: "warn" as const,
-      title: `Session note needed - ${patientNameById.get(s.patient_id) ?? "a patient"}`,
-      detail: "Write it while it's fresh; it's what you'll read before their next session.",
-      href: "/therapist/dashboard/sessions",
-      needsYou: true,
-    }))
-  );
+      title: `${toWriteUp.length} session ${toWriteUp.length === 1 ? "note" : "notes"} to write`,
+      detail:
+        needDone > 0
+          ? `${names}. ${needDone === toWriteUp.length ? (needDone === 1 ? "It is" : "They are") : `${needDone} ${needDone === 1 ? "is" : "are"}`} still to be marked Done, which is what gets you paid.`
+          : `${names}. Write ${toWriteUp.length === 1 ? "it" : "them"} while ${toWriteUp.length === 1 ? "it's" : "they're"} fresh.`,
+      href: "/therapist/dashboard/sessions?show=notes",
+    });
+  }
+  // A recommendation the clinic turned down: the patient has been told
+  // nothing, and only the person who wrote it can put that right.
+  for (const p of decidedPlans ?? []) {
+    const latest = reviewsByPlan.get(p.id)?.[0];
+    if (!latest || latest.decision !== "rejected") continue;
+    jobs.push({
+      id: `rejected-${p.id}`,
+      icon: "fa-circle-xmark",
+      title: `Rewrite your recommendation for ${patientNameById.get(p.patient_id) ?? "a patient"}`,
+      detail: `The clinic turned it down: ${latest.reason}`,
+      href: patientHref(p.patient_id),
+    });
+  }
+  // Not while that session's own note is unwritten: the recommendation is a
+  // part of the note, so the line above already covers it.
+  const unwritten = new Set(toWriteUp.map((w) => w.id));
+  const toRecommend = awaitingRecommendation.filter((w) => !unwritten.has(w.appointmentId));
+  if (toRecommend.length > 0) {
+    const shown = toRecommend.slice(0, 3);
+    jobs.push({
+      id: "recommend",
+      icon: "fa-notes-medical",
+      title:
+        toRecommend.length === 1
+          ? "1 patient has no recommendation yet"
+          : `${toRecommend.length} patients have no recommendation yet`,
+      detail: "Add what comes next to their last session note, or leave it if nothing is needed.",
+      people: shown.map((w) => ({ name: w.patientName, href: `/therapist/dashboard/sessions?session=${w.appointmentId}` })),
+      ...(toRecommend.length > shown.length
+        ? { more: { label: `${toRecommend.length - shown.length} more in My Patients`, href: "/therapist/dashboard/health-profile" } }
+        : {}),
+    });
+  }
 
   const overviewCells: StatCell[] = [
-    // No "Today" figure: the Next up card and the Today list, right above
-    // the strip on Home, already say it with names and times.
+    // No "Today" and no "Notes to write" figure: Next up, the Today list and
+    // To do, right above the strip on Home, already say them.
     {
       label: "Upcoming",
       value: String(upcomingSessions.length),
       unit: upcomingSessions.length === 1 ? "session" : "sessions",
-      note: "Confirmed and awaiting-assignment work",
+      note: upcomingSessions.some((a) => a.status === "requested") ? "Including some the clinic is still confirming" : undefined,
       accent: "bg-blue-500",
-      href: "/therapist/dashboard/sessions",
-    },
-    {
-      label: "Notes to write",
-      value: String(notesOwed.length),
-      note:
-        notesOwed.length === 0
-          ? awaitingCompletion > 0
-            ? `${awaitingCompletion} still to mark complete`
-            : "Every delivered session is written up"
-          : "Delivered sessions with nothing recorded yet",
-      accent: notesOwed.length > 0 ? "bg-amber-500" : "bg-emerald-500",
       href: "/therapist/dashboard/sessions",
     },
     {
@@ -904,6 +906,8 @@ export async function loadTherapistDashboard(screen: TherapistScreen = "overview
     // the session card's flag, and the Home banner with each one's next
     // session so the therapist can see which first session it belongs in.
     onboardingNeededIds,
+    // The one card per patient that says so (onboardingSessionIds).
+    onboardingSessionIds: onboardingSessionIds(appointments ?? [], onboardingNeededIds, nowMsForOverview),
     onboardingBanner:
       screen === "overview"
         ? [...onboardingNeededIds]
@@ -1013,6 +1017,7 @@ export async function loadTherapistDashboard(screen: TherapistScreen = "overview
     })),
     earningRows,
     pendingOwedPaise,
+    cashHeldPaise,
     requestStatus,
     latestCompletedRequest,
     payoutReceipts,
@@ -1026,12 +1031,11 @@ export async function loadTherapistDashboard(screen: TherapistScreen = "overview
     recommendableRates,
     patientsAwaitingClinic,
     carePlanRequiresApproval,
-    notesOwed,
+    therapistJobs: jobs,
+    toWriteUpIds: toWriteUp.map((w) => w.id),
     therapistFeed,
     overviewCells,
     todayRows,
-    // The Sessions tab's summary reads the same count Home's figure shows.
-    notesOwedCount: notesOwed.length,
     nextSession,
     homeVisitPerVisitFeeByPurchaseId,
     nowMs: nowMsForOverview,

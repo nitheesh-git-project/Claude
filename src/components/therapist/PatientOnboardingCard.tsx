@@ -166,11 +166,8 @@ function FirstFillPrompt({
             {patientName.split(" ")[0]} needs onboarding
           </p>
           <p className="mt-1 max-w-md text-sm text-slate-600">
-            Four questions to decide the condition type - orthopaedic, neurological or paediatric
-            - then that type&apos;s own short set of seven. Go through it with them in the first
-            session: it goes on their record straight away, and it is what opens their Health
-            Profile to them. You can change the condition type later if the case turns out to be
-            something else.
+            Go through it with them in the session: four questions for the condition type, then
+            seven about it. It opens their Health Profile to them, and you can change the type later.
           </p>
         </div>
       </div>
@@ -178,7 +175,7 @@ function FirstFillPrompt({
         <button
           type="button"
           onClick={onStart}
-          className="rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800"
+          className="min-h-[44px] rounded-lg bg-teal-700 px-5 text-base font-semibold text-white transition hover:bg-teal-800"
         >
           Start onboarding
         </button>

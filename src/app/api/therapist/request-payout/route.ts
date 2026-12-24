@@ -39,7 +39,7 @@ export async function POST() {
   }
   if (profile.revenue_share_percent === null) {
     return NextResponse.json(
-      { error: "Ask admin to set your revenue share % before requesting a payout." },
+      { error: "Ask the clinic to set your revenue share before you request a payout." },
       { status: 400 }
     );
   }

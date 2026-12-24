@@ -155,8 +155,11 @@ test("OHP-002: the page opens in the new order, and the First exam / Latest swit
   expect(at(/where things stand/i)).toBeGreaterThan(-1);
   expect(at(/where things stand/i)).toBeLessThan(at(/body map/i));
   expect(at(/body map/i)).toBeLessThan(at(/^progress$/i));
-  expect(at(/^progress$/i)).toBeLessThan(at(/^steps$/i));
-  expect(at(/^steps$/i)).toBeLessThan(at(/^measures$/i));
+  // Nobody has set a step, so there is no empty Steps card; the way to set
+  // one is the button on Progress.
+  expect(at(/^steps$/i)).toBe(-1);
+  await expect(root.getByRole("button", { name: "Goal and steps" })).toBeVisible();
+  expect(at(/^progress$/i)).toBeLessThan(at(/^measures$/i));
 
   // First exam shows what the first exam found; Latest the newest.
   await root.getByRole("button", { name: "First exam" }).click();

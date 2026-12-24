@@ -172,7 +172,7 @@ test("HPL-008: the pain result is said once in the open, and a phone gets each m
   // opened block is not one more card inside the card.
   const small = await page.evaluate(() => {
     const found: string[] = [];
-    const walk = document.createTreeWalker(document.querySelector(".patient-readable")!, NodeFilter.SHOW_TEXT);
+    const walk = document.createTreeWalker(document.querySelector(".dash-readable")!, NodeFilter.SHOW_TEXT);
     while (walk.nextNode()) {
       const el = walk.currentNode.parentElement!;
       if (el.closest("svg") || el.getClientRects().length === 0 || !walk.currentNode.textContent?.trim()) continue;
@@ -210,7 +210,8 @@ test("HPL-003: a section hidden for one patient leaves their page, stays on the 
 
   const chart = await pageAs(browser, QA_EMAILS.therapistA, `/therapist/dashboard/health-profile/${ortho!.id}`);
   await expect(chart.page.getByTestId("hidden-for-patient")).toContainText("1 section hidden for this patient", SEEN);
-  await expect(chart.page.getByText("Test reports and scans").first()).toBeVisible(SEEN);
+  // Still theirs to read; with nothing uploaded it is named, not drawn empty.
+  await expect(chart.page.getByTestId("chart-not-on-file").filter({ visible: true })).toContainText("test reports", SEEN);
   await chart.context.close();
 
   const admin = await pageAs(browser, QA_EMAILS.admin, `/admin/dashboard/conditions/${ortho!.id}`);

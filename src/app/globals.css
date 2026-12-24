@@ -606,23 +606,23 @@ input::-ms-clear {
   .dash-content [id] { scroll-margin-top: 1.5rem; }
 }
 
-/* Everything a patient reads on their dashboard keeps the text floor
-   (docs/rules/dashboards.md): smallest words 14px, secondary 15px, and no
-   size written by hand under 13px. Set once here, on the patient shell, because
-   the clinical cards are shared with the physiotherapist's denser screens.
+/* Everything a patient or a physiotherapist reads on their dashboard keeps
+   the text floor (docs/rules/dashboards.md): smallest words 14px, secondary
+   15px, and no size written by hand under 13px. Set once here, on the two
+   shells, because the cards are shared with the back office's denser screens.
    Tailwind's sizes read these variables, so a new card keeps the floor
    without being told. Icons are left alone. A dialog is drawn on the body
    (OverlayPortal), so it is named here too. The grey for notes is one step
    darker than the shared one. */
-.patient-readable,
-body:has(.patient-readable) > [data-overlay] {
+.dash-readable,
+body:has(.dash-readable) > [data-overlay] {
   --text-xs: 0.875rem;
   --text-xs--line-height: 1.4;
   --text-sm: 0.9375rem;
   --text-sm--line-height: 1.5;
   --color-slate-500: var(--color-slate-600);
 }
-:is(.patient-readable, body:has(.patient-readable) > [data-overlay])
+:is(.dash-readable, body:has(.dash-readable) > [data-overlay])
   :is([class*="text-[9px]"], [class*="text-[10px]"], [class*="text-[11px]"], [class*="text-[12px]"]):not(i) {
   font-size: 0.8125rem;
 }

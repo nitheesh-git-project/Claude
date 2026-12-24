@@ -92,6 +92,18 @@ export default function OrthoBodyMap({
   ) : null;
   const sideWord = (side: string | null) => (side ? `${side[0].toUpperCase()}${side.slice(1)} ` : "");
 
+  // Nobody has examined or marked anything yet: one line and the way to the
+  // first exam, not two blank figures and a colour key for no colours.
+  if (clinician && areas.length === 0 && areaPain.length === 0 && !kneeBend && !legStrength && !straightening && !measuresFailed) {
+    return (
+      <section aria-label="Body map" className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+        <h2 className="font-display text-lg font-bold text-slate-900">Pain Map</h2>
+        <p className="mb-3 mt-0.5 text-sm text-slate-700">No area has been scored yet. {record ? "Record an exam to start the body map." : "It fills in at the first exam."}</p>
+        {record && <PainMapExplorer assessments={assessments} areaPain={areaPain} showStandings={false} figure={false} record={record} sideWords="short" />}
+      </section>
+    );
+  }
+
   return (
     <section aria-label="Body map" className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
@@ -146,7 +158,7 @@ export default function OrthoBodyMap({
             <h3 className="text-sm font-bold text-slate-900">Area by area</h3>
             {areas.length === 0 ? (
               <p className="mt-2 rounded-xl border border-dashed border-slate-300 bg-slate-50/60 px-4 py-4 text-sm text-slate-700">
-                {clinician ? "No area has been scored yet. Record an exam to start the body map." : "Your physiotherapist scores each painful area at an exam. They appear here after that."}
+                {clinician ? "No area has been scored yet." : "Your physiotherapist scores each painful area at an exam. They appear here after that."}
               </p>
             ) : (
               <ul className="mt-2 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">

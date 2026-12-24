@@ -41,6 +41,7 @@ export default function TabSummary({
   secondary,
   tone = "plain",
   testId,
+  control,
   children,
 }: {
   eyebrow: string;
@@ -51,6 +52,9 @@ export default function TabSummary({
   secondary?: SummaryAction | null;
   tone?: "hero" | "plain" | "win";
   testId?: string;
+  /** A button that does something rather than goes somewhere (Request
+   *  payout), in the same place as `action`. */
+  control?: ReactNode;
   children?: ReactNode;
 }) {
   const hero = tone === "hero";
@@ -75,6 +79,7 @@ export default function TabSummary({
           <h2 className={`mt-1 font-bold leading-snug ${win ? "text-2xl sm:text-3xl" : "text-xl sm:text-2xl"}`}>{title}</h2>
           {detail && <p className={`mt-1 text-sm ${hero ? "text-teal-50" : "text-slate-600"}`}>{detail}</p>}
         </div>
+        {control}
         {(action || secondary) && (
           <div className="flex shrink-0 flex-wrap gap-2">
             {action && (

@@ -16,6 +16,7 @@ import {
   cookieHeaderFor,
   createFixtureAccount,
   deleteFixtureAccount,
+  insertPastFixtureAppointment,
   profileIdFor,
   waitForSplashToClear,
 } from "./helpers";
@@ -231,6 +232,47 @@ test("HS-004: the therapist's Home lists today", async ({ page }) => {
   await expect(today.getByRole("link", { name: "All sessions" })).toHaveAttribute("href", "/therapist/dashboard/sessions");
 });
 
+// What waits on a therapist is one card, said once, and each line in it goes
+// to the place where the job is done.
+test("HS-012: the therapist's To do card opens the notes still to write", async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const patient = await createFixtureAccount("home todo patient");
+  try {
+    const tid = await profileIdFor(db, QA_EMAILS.therapistA);
+    const id = await insertPastFixtureAppointment(
+      db,
+      { patient_id: patient.id, therapist_id: tid, status: "completed", payment_status: "paid", amount_paid_paise: 100000, concern: "e2e home todo" },
+      { daysAgo: 2 }
+    );
+    await page.context().addCookies(await browserCookiesFor(QA_EMAILS.therapistA));
+    await page.goto(`${BASE}/therapist/dashboard`, { waitUntil: "domcontentloaded" });
+    await waitForSplashToClear(page);
+    const job = page.getByTestId("therapist-jobs").filter({ visible: true }).locator('[data-job="notes"]');
+    await expect(job).toContainText(/session notes? to write/, { timeout: 60_000 });
+    await expect(page.getByText("Quick actions")).toHaveCount(0);
+    // Nothing in the feed asks for the same thing again.
+    await expect(page.getByText("mark it complete")).toHaveCount(0);
+
+    await job.getByRole("link").first().click();
+    await expect(page).toHaveURL(/\/sessions\?show=notes/, { timeout: 60_000 });
+    await expect(page.getByRole("button", { name: /^To write/ })).toHaveAttribute("aria-pressed", "true", { timeout: 60_000 });
+
+    // One session on its own, with a way back to the list.
+    await page.goto(`${BASE}/therapist/dashboard/sessions?session=${id}`, { waitUntil: "domcontentloaded" });
+    await waitForSplashToClear(page);
+    const card = page.locator("div.rounded-xl", { hasText: "e2e home todo" }).filter({ visible: true });
+    await expect(card).toHaveCount(1, { timeout: 60_000 });
+    // The note is the card's job; the rating waits behind a line.
+    await expect(card.getByRole("button", { name: "Add session note" })).toBeVisible();
+    await expect(card.getByRole("form", { name: "Rate this session" })).toBeHidden();
+    await page.getByRole("button", { name: "All sessions" }).click();
+    await expect(page.getByRole("button", { name: /^To write/ })).toBeVisible();
+  } finally {
+    await deleteFixtureAccount(patient.id);
+  }
+});
+
 // Every tab opens with its answer (TabSummary). The summary's figures are
 // unit-tested in src/lib/tabSummaries.test.ts; here, that each tab's real
 // page renders one, on a phone, without pushing the page sideways.
@@ -274,7 +316,8 @@ test("HS-006: each therapist tab opens with its answer", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.context().addCookies(await browserCookiesFor(QA_EMAILS.therapistA));
   for (const [path, testId] of [
-    ["/therapist/dashboard/sessions", "therapist-sessions-summary"],
+    // The next session's own card when there is one, or a line saying none.
+    ["/therapist/dashboard/sessions", /^(therapist-sessions-summary|next-session)$/],
     ["/therapist/dashboard/availability", "availability-summary"],
     ["/therapist/dashboard/earnings", "earnings-summary"],
     ["/therapist/dashboard/health-profile", "patients-summary"],

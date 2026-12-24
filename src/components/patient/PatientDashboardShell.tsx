@@ -77,7 +77,7 @@ export default function PatientDashboardShell({
       headerTitle={title}
       headerSubtitle={subtitle}
     >
-      <div className="patient-readable">
+      <div className="dash-readable">
       {data.liveCheck && <GuidedCheckBar banner={data.liveCheck} serverNow={data.liveCheckServerNow} offsetTop={showDebugNav} />}
       {data.loadIssues.missing.length > 0 && (
         <div className="mb-6">

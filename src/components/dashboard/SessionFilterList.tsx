@@ -27,10 +27,11 @@ export type FilterableSession = {
   statusLabel?: { label: string; tone: RowStatusTone };
 };
 
-type When = "upcoming" | "past" | "cancelled" | "all";
+type When = "write" | "upcoming" | "past" | "cancelled" | "all";
 type Mode = "all" | "online" | "home_visit";
 
 const WHEN_LABEL: Record<When, string> = {
+  write: "To write",
   upcoming: "Upcoming",
   past: "Past",
   cancelled: "Cancelled",
@@ -61,6 +62,9 @@ export default function SessionFilterList({
   nowMs,
   openOnPast = false,
   open = false,
+  writeUpIds = [],
+  startOnWriteUp = false,
+  onlyId = null,
 }: {
   sessions: FilterableSession[];
   cardsById: Record<string, ReactNode>;
@@ -75,6 +79,14 @@ export default function SessionFilterList({
   openOnPast?: boolean;
   /** See SessionsView. */
   open?: boolean;
+  /** The therapist's sessions still to be written up (sessionsToWriteUp).
+   *  Their own tab, there only while there are some. */
+  writeUpIds?: string[];
+  /** Open on that tab: where Home's "notes to write" lands. */
+  startOnWriteUp?: boolean;
+  /** Open on this one session, with a way back to the list: where Home's
+   *  "no recommendation yet" lands. */
+  onlyId?: string | null;
 }) {
   const [picked, setWhen] = useState<When | null>(null);
   const [mode, setMode] = useState<Mode>("all");
@@ -85,14 +97,19 @@ export default function SessionFilterList({
   const counts = useMemo(() => {
     const now = nowMs;
     return {
+      write: sessions.filter((s) => writeUpIds.includes(s.id)).length,
       upcoming: sessions.filter((s) => sessionBucket(s, now) === "upcoming").length,
       past: sessions.filter((s) => sessionBucket(s, now) === "past").length,
       cancelled: sessions.filter((s) => s.status === "cancelled").length,
       all: sessions.length,
     };
-  }, [sessions, nowMs]);
+  }, [sessions, nowMs, writeUpIds]);
 
-  const when: When = picked ?? (openOnPast && counts.upcoming === 0 && counts.past > 0 ? "past" : "upcoming");
+  // Writing up the last one while on its tab leaves no tab to be on.
+  const chosen = picked === "write" && counts.write === 0 ? null : picked;
+  const when: When =
+    chosen ??
+    (startOnWriteUp && counts.write > 0 ? "write" : openOnPast && counts.upcoming === 0 && counts.past > 0 ? "past" : "upcoming");
 
   const visible = useMemo(() => {
     const now = nowMs;
@@ -101,6 +118,7 @@ export default function SessionFilterList({
         if (mode === "online" && s.isHomeVisit) return false;
         if (mode === "home_visit" && !s.isHomeVisit) return false;
         if (when === "all") return true;
+        if (when === "write") return writeUpIds.includes(s.id);
         // An open session that has started stays under Upcoming -- see
         // sessionBucket.ts.
         return sessionBucket(s, now) === when;
@@ -112,7 +130,7 @@ export default function SessionFilterList({
         // else reads newest-first (what happened last).
         return when === "upcoming" ? at - bt : bt - at;
       });
-  }, [sessions, when, mode, nowMs]);
+  }, [sessions, when, mode, nowMs, writeUpIds]);
 
   const { rows: pageSessions, pager } = usePagedList(visible, {
     storageKey: "sessions-list",
@@ -122,8 +140,25 @@ export default function SessionFilterList({
   // Which session's card the desktop layout shows beside the list. Falls
   // back to the first on the page, so a filter or page change never leaves
   // the right-hand side empty while there are rows on the left.
+  const [only, setOnly] = useState<string | null>(onlyId);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = pageSessions.find((s) => s.id === selectedId) ?? pageSessions[0];
+
+  if (only && cardsById[only]) {
+    return (
+      <div className="space-y-3">
+        <button
+          type="button"
+          onClick={() => setOnly(null)}
+          className="inline-flex min-h-[44px] items-center gap-2 text-sm font-semibold text-teal-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+        >
+          <i aria-hidden className="fa-solid fa-arrow-left text-[13px]" />
+          All sessions
+        </button>
+        {cardsById[only]}
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -131,7 +166,8 @@ export default function SessionFilterList({
         {/* Full width on a phone, each tab an equal share: as an
             inline-flex it ran off a 360px screen once the counts grew. */}
         <div className={`flex w-full rounded-xl p-1 sm:inline-flex sm:w-auto ${open ? "bg-slate-200/70" : "bg-slate-100"}`}>
-          {(["upcoming", "past", "cancelled", "all"] as When[]).filter((key) => !(open && key === "cancelled" && counts.cancelled === 0)).map((key) => (
+          {(["upcoming", "write", "past", "cancelled", "all"] as When[])
+            .filter((key) => counts[key] > 0 || (key !== "write" && !(open && key === "cancelled"))).map((key) => (
             <button
               key={key}
               type="button"

@@ -98,7 +98,7 @@ export default function ListPager({
             <i aria-hidden className="fa-solid fa-chevron-left text-[10px]" />
             Previous
           </button>
-          <span className="px-1 text-xs font-semibold text-slate-500">
+          <span className="whitespace-nowrap px-1 text-xs font-semibold text-slate-500">
             {page + 1} / {pageCount}
           </span>
           <button

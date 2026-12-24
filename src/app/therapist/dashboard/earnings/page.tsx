@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import TherapistPayoutReceiptsSection from "@/components/TherapistPayoutReceiptsSection";
 import TherapistDashboardShell from "@/components/therapist/TherapistDashboardShell";
 import { loadTherapistDashboard } from "@/lib/therapistDashboardData";
+import RequestPayoutButton from "@/components/RequestPayoutButton";
 import TherapistEarningsTab from "@/components/TherapistEarningsTab";
 import SurfaceCard, { EmptyState } from "@/components/dashboard/SurfaceCard";
 
@@ -33,10 +34,9 @@ export default async function Page() {
         </div>
       ) : (
       <>
-      {/* What is owed, said once at the top -- the same figure, to the paisa,
-          as Home's "Owed to you" and the Pending Payout below (all three read
-          pendingOwedPaise). Inside the loaded branch only: money is shown
-          whole or not at all. */}
+      {/* What is owed, said once on this page, with the way to ask for it --
+          the same figure, to the paisa, as Home's "Owed to you". Inside the
+          loaded branch only: money is shown whole or not at all. */}
       <TabSummary
         testId="earnings-summary"
         eyebrow="Owed to you"
@@ -45,12 +45,13 @@ export default async function Page() {
         detail={
           d.requestStatus === "none"
             ? d.pendingOwedPaise > 0
-              ? "Not yet requested. Request a payout below when you're ready."
+              ? "From sessions you have completed and not been paid for yet."
               : "Nothing owed right now. Each session you complete adds up here."
             : d.requestStatus === "reviewing"
-              ? "Your payout request is under review."
-              : "Your payout request has been sent."
+              ? "The clinic is reviewing your payout request."
+              : "Your payout request has been sent to the clinic."
         }
+        control={<RequestPayoutButton owedPaise={d.pendingOwedPaise} requestStatus={d.requestStatus} />}
         facts={[
           ...(d.profile?.revenue_share_percent !== null && d.profile?.revenue_share_percent !== undefined
             ? [{ label: "Your share", value: `${d.profile.revenue_share_percent}%`, tone: "teal" as const }]
@@ -64,21 +65,21 @@ export default async function Page() {
                 : `${d.ownRating.count} ${d.ownRating.count === 1 ? "rating" : "ratings"}${d.profile?.rating_visible === false ? " · hidden from public pages" : ""}`,
             tone: "amber" as const,
           },
-          { label: "Payouts settled", value: String(d.payoutReceipts.length), tone: "green" as const },
+          ...(d.payoutReceipts.length > 0 ? [{ label: "Payouts settled", value: String(d.payoutReceipts.length), tone: "green" as const }] : []),
+          // Settling pays what is owed less this, so the two are said together.
+          ...(d.cashHeldPaise > 0 ? [{ label: "Cash you're holding", value: formatInr(d.cashHeldPaise), note: "Comes off your payout", tone: "amber" as const }] : []),
         ]}
       />
       <JumpChips
         className=""
         items={[
           { id: "earnings", label: "Earnings" },
-          { id: "receipts", label: "Payouts" },
+          ...(d.payoutReceipts.length > 0 ? [{ id: "receipts", label: "Payouts" }] : []),
         ]}
       />
-      <div id="earnings" className="mt-8">
+      <div id="earnings">
         <TherapistEarningsTab
           rows={d.earningRows}
-          pendingOwedPaise={d.pendingOwedPaise}
-          requestStatus={d.requestStatus}
           latestCompletedRequest={
             d.latestCompletedRequest
               ? {
@@ -91,12 +92,11 @@ export default async function Page() {
           }
         />
       </div>
-      <div id="receipts">
-        <TherapistPayoutReceiptsSection
-          receipts={d.payoutReceipts}
-          sessionCodeByAppointmentId={d.sessionCodeByAppointmentId}
-        />
-      </div>
+      {d.payoutReceipts.length > 0 && (
+        <div id="receipts">
+          <TherapistPayoutReceiptsSection receipts={d.payoutReceipts} sessionCodeByAppointmentId={d.sessionCodeByAppointmentId} />
+        </div>
+      )}
       </>
       )}
     </TherapistDashboardShell>

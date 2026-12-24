@@ -148,8 +148,11 @@ test("NHP-001: the neurological chart opens in the shared layout, with the exami
   expect(at(/where things stand/i)).toBeLessThan(at(/condition picture/i));
   expect(at(/condition picture/i)).toBeLessThan(at(/^diary$/i));
   expect(at(/^diary$/i)).toBeLessThan(at(/^progress$/i));
-  expect(at(/^progress$/i)).toBeLessThan(at(/^steps$/i));
-  expect(at(/^steps$/i)).toBeLessThan(at(/^measures$/i));
+  // Nobody has set a step, so there is no empty Steps card; the way to set
+  // one is the button on Progress.
+  expect(at(/^steps$/i)).toBe(-1);
+  await expect(root.getByRole("button", { name: "Goal and steps" })).toBeVisible();
+  expect(at(/^progress$/i)).toBeLessThan(at(/^measures$/i));
 
   // Four key numbers, always four: balance and walking speed come from the exams.
   // The key-number tile, not the diary panel's own "Falls, last 3 months" line.

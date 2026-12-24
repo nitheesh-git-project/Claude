@@ -19,7 +19,7 @@ export default function RequestConditionAccessButton({ patientId }: { patientId:
         body: JSON.stringify({ patientId }),
       });
       if (res.ok) {
-        show("Access requested. An admin will review it.");
+        show("Access requested. The clinic will review it.");
         router.refresh();
       } else {
         const data = await res.json().catch(() => ({}));

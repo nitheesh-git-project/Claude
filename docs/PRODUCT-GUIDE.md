@@ -2309,8 +2309,9 @@ may open the call and how long after it ends the link still works; the
 **Session Completed Cutoff** (`session_completed_after_minutes`, default 60,
 at least 1) decides when it stops being a call at all - past that many
 minutes from the scheduled start, every "Tap to Join" button reads
-**Session Completed** and is inert, on the patient, therapist and hospital
-dashboards and in the admin's own lists alike. The admin's button is exempt
+**Session Completed** and is inert, on the patient and hospital dashboards
+and in the admin's own lists alike (a therapist's card says "This video call
+has ended." with no button). The admin's button is exempt
 from the window, deliberately, but never from this cutoff: a session an hour
 past its start should read the same way wherever it is listed. A cancelled
 session reads **Session Cancelled** rather than being called completed.

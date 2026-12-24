@@ -151,8 +151,8 @@ export default function CarePlanFields({
         </div>
         {conditions.length === 0 && (
           <p className="mt-2 text-[11px] text-slate-500">
-            No condition has a price set yet, so there is nothing to recommend. An admin
-            sets them on Catalog → Conditions.
+            No condition has a price set yet, so there is nothing to recommend. The clinic
+            sets the prices.
           </p>
         )}
       </div>

@@ -332,10 +332,10 @@ const THERAPIST: TutorialChapter[] = [
         id: "feed",
         scene: "therapist-feed",
         title: "Home is your to-do list",
-        body: "New patients, upcoming sessions, sessions to mark complete and payouts all land here. Items marked as needing you come first.",
+        body: "Your next session is on top, with Join when it opens. Under it, To do is everything waiting on you: tap a line to go and do it.",
         points: [
-          `"... needs onboarding" at the top - each new patient's health profile is waiting for you to start it.`,
-          `"Finished - mark it complete" - you're only paid for sessions marked complete.`,
+          `"... need onboarding" - new patients whose health profile you fill in with them during the session.`,
+          `"Session notes to write" - you're only paid for sessions marked complete, and saving the note does that.`,
         ],
       },
     ],
@@ -366,7 +366,10 @@ const THERAPIST: TutorialChapter[] = [
         scene: "therapist-session",
         title: "Join, then mark complete",
         body: "Tap Join for a video session when it's time. Afterwards, mark it complete and write a short session note - only clinicians ever see notes.",
-        points: ["Marking complete is what makes the session count towards your earnings."],
+        points: [
+          "Marking complete is what makes the session count towards your earnings.",
+          "The To write tab holds every finished session whose note is still missing.",
+        ],
       },
     ],
   },
@@ -380,7 +383,7 @@ const THERAPIST: TutorialChapter[] = [
         id: "triage",
         scene: "therapist-hp-triage",
         title: "1. Start with four questions",
-        body: `When a new patient is assigned to you, ${F.patientShort} joins the onboarding list at the top of Home. Open their profile and answer four quick questions - they suggest a condition type with the reason shown. You decide.`,
+        body: `When a new patient is assigned to you, ${F.patientShort} joins the onboarding list on Home. Open their profile and answer four quick questions - they suggest a condition type with the reason shown. You decide.`,
         points: ["Orthopaedic, Neurological or Paediatric - each has its own question set."],
       },
       {
@@ -740,7 +743,6 @@ export function tutorialStepCount(chapters: TutorialChapter[]): number {
 const FEED_SECTIONS: [prefix: string, section: string, step?: string][] = [
   ["care-plan-decision-", "card:health-profile", "recommend"],
   ["care-plan-answer-", "card:health-profile", "recommend"],
-  ["awaiting-recommendation-", "card:health-profile", "recommend"],
   ["appt-done-", "card:session-status"],
   ["unscheduled-", "card:care-plan"],
   ["care-plan-", "card:care-plan"],

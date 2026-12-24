@@ -138,8 +138,11 @@ export default function ProfileProgressSection({
   const readable = clinician ? lines : patientGraphLines(profileKind, lines, []);
   const drawn = clinician || !hasLineToDraw(readable) ? readable : readable.filter((s) => s.points.length >= 2);
   const showGraph = parts?.graph !== false;
-  const showSteps = parts?.steps !== false;
-  const showMeasures = parts?.measures !== false;
+  // A clinician's empty chart is the Progress card with its two buttons
+  // (Record a test, Goal and steps). The Steps and Measures cards join it once
+  // they hold something; a read that failed still says so in its own card.
+  const showSteps = parts?.steps !== false && !(planner && !goal && views.length === 0 && !goalsFailed && !stepsExtra);
+  const showMeasures = parts?.measures !== false && !(clinician && tableRows.length === 0 && !measuresFailed);
 
   return (
     <>

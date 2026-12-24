@@ -42,7 +42,14 @@ export default function JoinSessionButton({
   size = "default",
   heroDetail,
   paymentHold = false,
+  quiet = false,
 }: {
+  /** The therapist's cards: a button only while it can be pressed. Before the
+   *  window it is one line saying when it opens, and once the session is
+   *  finished or cancelled nothing, since the card's status says so.
+   *  "near" leaves the line out too until the session is within half a day:
+   *  on a list, "opens at 1:45 am" under a session next week says nothing. */
+  quiet?: boolean | "near";
   /** Unpaid, paid up front: the link stays shut until it is paid
    *  (joinHeldForPayment, sessionPatientActions.ts). The page also leaves
    *  the link out of what it sends, so this is the words, not the lock. */
@@ -123,6 +130,7 @@ export default function JoinSessionButton({
   // The clinic-zone date as of mount, so the hero can say "on 28 Oct" when the
   // button opens on another day than today (read once, not during render).
   const [todayLabel] = useState(() => formatClinicDate(debugNow()));
+  const [isNear] = useState(() => slotTimeMs !== null && slotTimeMs - debugNow() < 12 * 3_600_000);
   const [isJoinable, setIsJoinable] = useState(() => computeJoinable(slotTimeMs));
   const [isPastCutoff, setIsPastCutoff] = useState(() => computeCompleted(slotTimeMs));
   const [hasOpened, setHasOpened] = useState(() => computeOpened(slotTimeMs));
@@ -184,13 +192,13 @@ export default function JoinSessionButton({
   // "the link isn't ready yet" at 5:45. Its own timer because isJoinable's
   // is skipped on admin surfaces, and this one only ever fires once.
   useEffect(() => {
-    if (hasOpened || slotTimeMs === null || meetLink) return;
+    if (hasOpened || slotTimeMs === null) return;
     const timer = setTimeout(
       () => setHasOpened(true),
       Math.max(0, slotTimeMs - beforeMs - debugNow())
     );
     return () => clearTimeout(timer);
-  }, [hasOpened, slotTimeMs, beforeMs, meetLink]);
+  }, [hasOpened, slotTimeMs, beforeMs]);
 
   // When the Join button opens, as a clock time in the clinic's zone -- "at
   // 5:45 PM" answers "when do I get my link?" without arithmetic.
@@ -308,6 +316,16 @@ export default function JoinSessionButton({
   const label = cancelled ? "Session Cancelled" : completed ? "Session Completed" : "Tap to Join";
   const disabled = cancelled || completed || !isJoinable;
 
+  if (quiet && disabled) {
+    if (cancelled || status === "completed" || (quiet === "near" && !isNear)) return null;
+    return (
+      <p data-testid="join-wait" className="flex items-center gap-2 text-sm text-slate-600">
+        <i aria-hidden className="fa-solid fa-video text-[13px] text-teal-700" />
+        {hasOpened ? "This video call has ended." : isNear ? `Join opens at ${opensAt}.` : `Join opens ${beforeMinutes} minutes before the start.`}
+      </p>
+    );
+  }
+
   // The one line under the button, and the only place either of these two
   // things is ever said. Both answer a question the button was leaving
   // unanswered and that people were asking a human instead:
@@ -330,6 +348,8 @@ export default function JoinSessionButton({
     ? null
     : isJoinable
       ? `Opens straight into the call. ${nameLine}`
+      : hasOpened
+        ? "This video call has ended."
       : beforeMinutes > 0
         ? `Opens at ${opensAt} - ${beforeMinutes} minutes before the session.`
         : `Opens at ${opensAt}, the session time.`;

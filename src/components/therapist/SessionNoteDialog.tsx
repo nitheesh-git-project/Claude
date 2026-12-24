@@ -633,8 +633,8 @@ export default function SessionNoteDialog({
               <i aria-hidden className="fa-solid fa-lock mt-0.5 text-[10px] text-slate-500" />
               <span>
                 {inline
-                  ? `Only you and the clinic's admin read this note. ${firstName} reads only the part marked Shared with the patient.`
-                  : "Only you and the clinic's admin can read the note. The patient never sees it - write it the way you would for a colleague covering your next session. The one part they read is marked Shared with the patient, below."}
+                  ? `Only you and the clinic read this note. ${firstName} reads only the part marked Shared with the patient.`
+                  : "Only you and the clinic can read the note. The patient never sees it - write it the way you would for a colleague covering your next session. The one part they read is marked Shared with the patient, below."}
               </span>
             </p>
             {existing && !locked && hoursLeft !== null && (

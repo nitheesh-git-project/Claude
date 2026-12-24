@@ -74,13 +74,13 @@ export default function SessionNoteButton({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${
+        className={`inline-flex min-h-[44px] items-center gap-2 rounded-lg px-4 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 ${
           note
-            ? "border border-slate-200 bg-white text-slate-600 hover:border-teal-300 hover:text-teal-700"
-            : "bg-amber-500 text-white hover:bg-amber-600"
+            ? "border border-slate-300 bg-white text-slate-700 hover:border-teal-500 hover:text-teal-800"
+            : "bg-teal-700 text-white hover:bg-teal-800"
         }`}
       >
-        <i aria-hidden className={`fa-solid ${note ? "fa-file-lines" : "fa-pen-to-square"} text-[10px]`} />
+        <i aria-hidden className={`fa-solid ${note ? "fa-file-lines" : "fa-pen-to-square"} text-[13px]`} />
         {note ? (editable ? "Edit session note" : "View session note") : "Add session note"}
       </button>
 

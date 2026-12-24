@@ -49,7 +49,16 @@ function when(iso: string) {
  * reads under time pressure; everything else is history and stays in
  * chronological order below it.
  */
-export default function ActivityFeed({ items, emptyBody }: { items: FeedItem[]; emptyBody?: string }) {
+export default function ActivityFeed({
+  items,
+  emptyBody,
+  pageSize = 8,
+}: {
+  items: FeedItem[];
+  emptyBody?: string;
+  /** Rows before the pager. */
+  pageSize?: number;
+}) {
   const [filter, setFilter] = useState<"all" | "needs_you">("all");
 
   const needsYou = items.filter((i) => i.needsYou);
@@ -60,8 +69,8 @@ export default function ActivityFeed({ items, emptyBody }: { items: FeedItem[]; 
   // always the part that matters. Called before the empty-state return:
   // a hook cannot sit behind a condition.
   const { rows: pageItems, pager } = usePagedList(ordered, {
-    storageKey: "activity-feed",
-    defaultPageSize: 8,
+    storageKey: pageSize === 8 ? "activity-feed" : `activity-feed-${pageSize}`,
+    defaultPageSize: pageSize,
   });
 
   if (items.length === 0) {

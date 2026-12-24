@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pickNextUp, therapistNoNextUpLine } from "@/lib/therapistNextUp";
+import { pickNextUp, therapistNoNextUpLine, therapistWhen } from "@/lib/therapistNextUp";
 
 const now = Date.parse("2026-10-27T12:30:00Z");
 const at = (iso: string, over: Record<string, unknown> = {}) => ({ id: iso, status: "confirmed", slot_time: iso, duration_minutes: 45, no_show: false, ...over });
@@ -33,5 +33,19 @@ describe("therapistNoNextUpLine", () => {
   it("says no sessions booked only when there are none", () => {
     expect(therapistNoNextUpLine([], NOW_MS)).toMatch(/^No sessions booked yet/);
     expect(therapistNoNextUpLine([{ status: "cancelled", slot_time: past }], NOW_MS)).toMatch(/^No sessions booked yet/);
+  });
+});
+
+describe("therapistWhen", () => {
+  // 11:30 pm on 24 December in the clinic, still the 24th in UTC.
+  const NOW_MS = Date.parse("2026-12-24T18:00:00Z");
+  it("says today and tomorrow by the clinic's day, not the server's", () => {
+    expect(therapistWhen("2026-12-24T12:15:00Z", NOW_MS)).toBe("Today, 5:45 pm");
+    expect(therapistWhen("2026-12-24T19:00:00Z", NOW_MS)).toBe("Tomorrow, 12:30 am");
+  });
+  it("names the day otherwise, and the year only when it is another one", () => {
+    expect(therapistWhen("2026-12-27T12:15:00Z", NOW_MS)).toBe("Sun 27 Dec, 5:45 pm");
+    expect(therapistWhen("2027-01-03T12:15:00Z", NOW_MS)).toBe("Sun 3 Jan 2027, 5:45 pm");
+    expect(therapistWhen(null, NOW_MS)).toBe("Time to be confirmed");
   });
 });

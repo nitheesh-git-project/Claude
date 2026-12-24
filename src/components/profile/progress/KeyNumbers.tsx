@@ -47,13 +47,14 @@ export default function KeyNumbers({
   const tiles = voice === "clinician" ? shaped : shaped.filter((t) => !t.empty);
 
   if (tiles.length === 0 && !sessions) {
+    // The chart's Progress card, just below, is where the first one is
+    // recorded; a box saying numbers will appear here is one more empty box.
+    if (voice === "clinician") return null;
     return (
       <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50/60 px-4 py-5 text-sm text-slate-600">
-        {voice === "clinician"
-          ? "Headline numbers appear once a measure has been recorded."
-          : subject === "child"
-            ? "Your child's key numbers appear after their first measurements."
-            : "Your key numbers appear after your first measurements."}
+        {subject === "child"
+          ? "Your child's key numbers appear after their first measurements."
+          : "Your key numbers appear after your first measurements."}
       </p>
     );
   }

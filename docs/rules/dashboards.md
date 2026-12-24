@@ -85,10 +85,11 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
 - **The therapist's headline is a "Next up" card** (`renderTherapistNextUp`,
   `therapistNextUp.ts`): the session in progress (until half an hour after
   its end, for the note) or else the next one, with Join, Start guided
-  check, Done and Chart - each only when it can be used (Join and the
+  check, Done and Health Profile - each only when it can be used, and until
+  Join opens one line saying when (Join and the
   guided check decide on the debug clock in the browser, Done once a
   confirmed session has started) - its time through `formatDateTime`.
-  Availability is the last quick action, not the primary one. **A finished
+  There are no quick actions on this Home: the menu has them. **A finished
   session never stays on Next up**: the copy of Home the browser kept (Back
   from the guided check, the router cache, a restored tab) was drawn before
   it closed, so every Done, no-show and wrap-up records the session on the
@@ -99,7 +100,7 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
 - **Every dashboard opens on the same Overview.** Patient, therapist,
   hospital and admin all render `DashboardOverview.tsx` - a strip of
   figures (`StatStrip`; a figure the blocks above already say is left out of
-  it: the therapist's Today, Master Admin's
+  it: the therapist's shows Upcoming and Owed to you only, Master Admin's
   unassigned count; the patient's Home has no figures at all and leaves the
   feed out when it is empty, `hideEmptyFeed`), the notification feed (`ActivityFeed`), and a
   quick-actions list - in that order, because that is the order people ask
@@ -734,12 +735,12 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   therapist's side**, because until it is done the patient's own Health
   Profile is locked: a card on Home under Next up and Today, so the next
   session stays the first thing on a phone
-  (`OnboardingNeededBanner`, three by name with their next session, the rest
+  (`OnboardingNeededBanner`, by name with their next session, the rest
   counted), and an amber strip on that patient's session cards
-  (`OnboardingStrip` in `TherapistSessionCards.tsx`, not on a cancelled
-  one). That card has **no button** -- each row says **Fill in during the
-  first session** (the owner's call: it reads as a first-session job, not a
-  task to start now). The session card's strip has **Fill onboarding in this
+  (`OnboardingStrip` in `TherapistSessionCards.tsx`, on one open session per
+  patient, the nearest: `onboardingSessionIds`). That card has **no button**
+  -- it says once to fill it in with them **during the session** (the owner's
+  call: it reads as a job for the session, not a task to start now). The session card's strip has **Fill onboarding in this
   session**, which links to the patient's Health Profile with
   `?start=onboarding` so the triage opens on arrival (consumed once, first
   fill only). Both have **How onboarding works**. The link from a session
@@ -928,6 +929,28 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   same list's length: it used to compare dates in the server's zone, so on a
   UTC host a 9 AM IST session counted as yesterday until 5:30 AM. Guard:
   `src/lib/therapistToday.test.ts`, HS-004.
+- **What waits on a therapist is said once, in one "To do" card.**
+  `TherapistJobs`, under Next up: session notes to write (one line, which
+  opens Sessions on its **To write** tab, `?show=notes`), a recommendation
+  the clinic turned down, and patients with no recommendation yet (each name
+  opens that one session, `?session=<id>`; not while its own note is
+  unwritten, because the recommendation is part of the note). The rules are
+  in `src/lib/therapistJobs.ts`. With the card there, the feed below is news
+  only and shows four rows, and no row in it asks for anything. A session
+  counts as *to write* when it was completed with no note, or is confirmed
+  and ended over half an hour ago. From `xl` the page is two columns (To do
+  and Today beside onboarding, the rating under both); on a phone it is one, in that
+  order. Guard: `therapistJobs.test.ts`, HS-012.
+- **A therapist's session card has one job at a time.** Name and status,
+  when, what for; then the one thing that can be done now (Join, Done, or the
+  note); then Health Profile and the number. A line about when Join or Done
+  opens is there only within half a day of the start, and while a note is
+  still to write the rating waits behind *Rate this session*. The next
+  session's card leads the list with the teal edge (`next-session`).
+- **A new patient's page names what is empty once.** `chart-not-on-file` is
+  one line; a section with nothing in it and nothing to do there is not drawn, and
+  before onboarding the blank exam is folded (`chart-before-onboarding`). A
+  read that failed says so and is never listed as "nothing on file".
 - **Every dashboard tab opens with its answer.** Each patient and therapist
   tab starts with a `TabSummary` (`src/components/dashboard/`): the one
   question the tab exists for, answered in a line, with its one action and
@@ -945,9 +968,12 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   ("Am I getting better?" from the same series the charts draw, with the
   graph inside the same card so the question is asked once; home exercises,
   when there are any, come above it), the
-  therapist's Sessions (next session; today, upcoming, notes to write),
+  therapist's Sessions (the next session's own card; a summary only when
+  nothing is ahead),
   Availability (hours a week, the next date that differs, time off),
-  Earnings (owed to you, inside the loaded branch only) and My Patients
+  Earnings (owed to you with *Request payout* in the same card, the only
+  place the figure is said; cash they are holding when there is some, because
+  it comes off the payout) and My Patients
   (onboarding, profiles not opened, active programmes). Long tabs add
   `JumpChips`, plain anchors to each section, except the patient's profile,
   which is a list of closed rows (`ProfileDetailsList`): each says what is on
@@ -987,7 +1013,7 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
 - **Patient text floor: 16px body, 14px secondary, nothing under 13px** on
   everything a patient reads (the booking wizard, session cards, the waiting
   screen, the pending-approval page). On the dashboard it is one place,
-  `.patient-readable` (globals.css, set by `PatientDashboardShell`): shared
+  `.dash-readable` (globals.css, set by `PatientDashboardShell`): shared
   components keep `text-xs` for clinicians and read as 14px there, small print
   a shade darker, and dialogs opened from it follow (`data-overlay`,
   `OverlayPortal`). Never raise a size in a shared component for the patient's

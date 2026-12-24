@@ -5,6 +5,7 @@ import { useToast } from "@/lib/toast";
 import { useRouter } from "@/lib/useRouter";
 import Spinner from "@/components/system/Spinner";
 
+/** On the Earnings page's teal "Owed to you" card, so it is drawn for it. */
 export default function RequestPayoutButton({
   owedPaise,
   requestStatus,
@@ -37,33 +38,31 @@ export default function RequestPayoutButton({
     router.refresh();
   }
 
-  if (requestStatus === "pending" || requestStatus === "reviewing") {
-    return (
-      <button
-        disabled
-        className="text-xs font-semibold px-4 py-2 rounded-xl bg-slate-100 text-slate-600 cursor-not-allowed"
-      >
-        {requestStatus === "reviewing" ? "Under Review" : "Request Pending"}
-      </button>
-    );
-  }
+  // Nothing to ask for, or already asked: the card this sits in says which,
+  // so there is no button that cannot be pressed.
+  if (requestStatus !== "none" || owedPaise <= 0) return null;
 
   return (
-    <div className="flex flex-col items-start gap-1">
+    <div className="flex w-full flex-col gap-1.5 sm:w-auto">
       <button
+        type="button"
         onClick={handleRequest}
-        disabled={loading || owedPaise <= 0}
-        className="text-xs font-semibold px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-60 disabled:cursor-not-allowed text-white transition"
+        disabled={loading}
+        className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-white px-5 text-base font-bold text-teal-800 transition hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-teal-700 disabled:cursor-not-allowed disabled:opacity-70 sm:w-auto"
       >
         {loading ? (
           <span className="inline-flex items-center gap-1.5">
             <Spinner /> Sending…
           </span>
         ) : (
-          "Request Payout"
+          "Request payout"
         )}
       </button>
-      {error && <span className="text-[11px] text-red-600">{error}</span>}
+      {error && (
+        <span role="alert" className="rounded-lg bg-white px-3 py-2 text-sm font-semibold text-red-700">
+          {error}
+        </span>
+      )}
     </div>
   );
 }

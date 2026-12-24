@@ -15,7 +15,7 @@ import SessionNoteHistory from "@/components/therapist/SessionNoteHistory";
 import CarePlanHistory from "@/components/therapist/CarePlanHistory";
 import HomeExercisesChart, { type HomeExercisesChartRead } from "@/components/therapist/HomeExercisesChart";
 import { loadHomeExercisesChartRead } from "@/lib/homeExercisesChartServer";
-import { loadCarePlanHistory, loadCarePlanReviews } from "@/lib/carePlanServer";
+import { readCarePlanHistory, loadCarePlanReviews } from "@/lib/carePlanServer";
 import type { SessionNoteRow } from "@/lib/sessionNotes";
 import MedicalDocumentsPanel from "@/components/profile/MedicalDocumentsPanel";
 import type { MedicalDocumentRow } from "@/lib/medicalDocuments";
@@ -120,7 +120,7 @@ export default async function TherapistPatientHealthProfilePage({
     { data: conditionProfile },
     { data: lastRequest },
     { data: assessments },
-    { data: medicalDocuments },
+    { data: medicalDocuments, error: documentsError },
     { data: grant },
     { data: overrideRows },
     { data: settingsRow },
@@ -234,7 +234,7 @@ export default async function TherapistPatientHealthProfilePage({
   // This therapist's clinical notes for this patient. Own query --
   // session_notes is new/migration-dependent, and RLS already scopes it to
   // clinicians who may read it (see session_notes_select_clinician).
-  const { data: noteRows } = await supabase
+  const { data: noteRows, error: notesError } = await supabase
     .from("session_notes")
     .select("id, appointment_id, patient_id, therapist_id, data, free_text, created_at, updated_at")
     .eq("patient_id", patientId)
@@ -329,7 +329,7 @@ export default async function TherapistPatientHealthProfilePage({
   // recommendation of theirs sitting in the clinic's queue -- or turned down
   // -- is exactly what they need to see. The patient's copy of this band
   // gets the default, which drops both.
-  const carePlanVersions = await loadCarePlanHistory(admin, patientId, {
+  const { versions: carePlanVersions, failed: plansFailed } = await readCarePlanHistory(admin, patientId, {
     includeUnapproved: true,
   });
   // The clinic's decisions, so a thread that reads "Not approved" also says
@@ -355,9 +355,32 @@ export default async function TherapistPatientHealthProfilePage({
   // admin client after the access checks above, and said as "could not load"
   // or "not set up" when it is, never as "none yet".
   const exercisesRead: HomeExercisesChartRead = await loadHomeExercisesChartRead(admin, patientId);
-  const exercisesSection = <HomeExercisesChart read={exercisesRead} />;
+  const noExercises = exercisesRead.status === "ok" && exercisesRead.versions.length === 0;
+  const exercisesSection = noExercises ? null : <HomeExercisesChart read={exercisesRead} />;
 
-  const reportsSection = (
+  // What has nothing in it is named once, on one line at the foot of the
+  // chart, instead of a card each saying it is empty. A read that failed is
+  // never in that line: it keeps its card and says it could not be read.
+  const documents = (medicalDocuments ?? []) as MedicalDocumentRow[];
+  const notOnFile = [
+    ...(!plansFailed ? ["recommendations"] : []),
+    ...(noExercises ? ["home exercises"] : []),
+    ...(!notesError && notes.length === 0 ? ["session notes"] : []),
+    ...(!documentsError && documents.length === 0 ? ["test reports"] : []),
+  ];
+  const notOnFileLine =
+    notOnFile.length > 0 ? (
+      <p data-testid="chart-not-on-file" className="px-1 text-sm text-slate-600">
+        Nothing on file yet: {notOnFile.join(", ")}.
+      </p>
+    ) : null;
+  const couldNotLoad = (what: string) => (
+    <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+      We couldn&apos;t load {what} just now. Refresh the page to try again.
+    </p>
+  );
+
+  const reportsSection = !documentsError && documents.length === 0 ? null : (
     <>
       {/* Above the notes: what the patient brought with them is context
           for reading everything below it, and reading these needs no
@@ -365,33 +388,34 @@ export default async function TherapistPatientHealthProfilePage({
       <SurfaceCard
         title="Test reports and scans"
         icon="fa-folder-open"
-        subtitle="Uploaded by the patient. Worth opening before the session - these are the films and results another clinician has already taken."
+        subtitle="Uploaded by the patient. Worth opening before the session."
       >
-        <MedicalDocumentsPanel
-          documents={(medicalDocuments ?? []) as MedicalDocumentRow[]}
-          canManage={false}
-          emptyMessage="This patient hasn't uploaded any reports."
-        />
+        {documentsError ? (
+          couldNotLoad("the reports")
+        ) : (
+          <MedicalDocumentsPanel documents={documents} canManage={false} emptyMessage="This patient hasn't uploaded any reports." />
+        )}
       </SurfaceCard>
     </>
   );
 
-  const notesSection = (
+  const notesSection = !notesError && notes.length === 0 ? null : (
     <>
       <SurfaceCard
         title="Session notes" info="card:health-profile"
         icon="fa-file-lines"
-        subtitle="What was treated, how they responded, and the plan - written after each session. Only you and the clinic's admin can read this; the patient never sees it."
+        subtitle="Only you and the clinic can read these; the patient never sees them."
       >
-        <SessionNoteHistory
-          notes={notes}
-          emptyBody="After your first session with this patient, what you record appears here and becomes the prep for the next one."
-        />
+        {notesError ? (
+          couldNotLoad("the session notes")
+        ) : (
+          <SessionNoteHistory notes={notes} emptyBody="What you record after each session appears here." />
+        )}
       </SurfaceCard>
     </>
   );
 
-  const plansSection = (
+  const plansSection = plansFailed ? couldNotLoad("the recommendations") : carePlanVersions.length === 0 ? null : (
     <>
       {/* Recommendations sit beside the notes rather than on a screen of
           their own: "what I did" and "what I think should happen next"
@@ -407,8 +431,10 @@ export default async function TherapistPatientHealthProfilePage({
 
   const conditionCard = (
     <>
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+      {/* Onboarding brings its own amber card, so before it there is no white
+          one around it. */}
+      <div className={needsOnboarding ? undefined : "rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"}>
+        <div className={needsOnboarding ? "sr-only" : "mb-1 flex flex-wrap items-center justify-between gap-2"}>
           <h2 className="font-display font-bold text-lg text-slate-800">Health Profile</h2>
           <div className="flex items-center gap-2">
             {!needsOnboarding && specialtyDef && (
@@ -419,9 +445,12 @@ export default async function TherapistPatientHealthProfilePage({
                 {specialtyDef.label}
               </span>
             )}
-            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
-              {CONDITION_STATUS_LABEL[status]}
-            </span>
+            {/* "Not started" beside "needs onboarding" was the same news twice. */}
+            {!needsOnboarding && (
+              <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
+                {CONDITION_STATUS_LABEL[status]}
+              </span>
+            )}
           </div>
         </div>
         {status !== "pending_review" && lastRequest?.status === "declined" && (
@@ -462,7 +491,7 @@ export default async function TherapistPatientHealthProfilePage({
             currentData={currentData}
             formInitialData={formInitialData}
             locked={status === "pending_review"}
-            lockedMessage="A submission for this patient is already waiting on admin review - one at a time."
+            lockedMessage="A submission for this patient is already waiting for the clinic to review - one at a time."
           />
         ) : (
           // Read-only until an access grant is approved -- the same
@@ -496,14 +525,14 @@ export default async function TherapistPatientHealthProfilePage({
           <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
             <p className="text-xs font-semibold text-slate-700">
               {grant?.status === "requested"
-                ? "Waiting for an admin to approve your access."
+                ? "Waiting for the clinic to approve your access."
                 : grant?.status === "declined"
                 ? "Your last request to edit this was declined."
                 : "You can read this, but not change it."}
             </p>
             <p className="mt-1 text-xs text-slate-500">
               These are the patient&apos;s own words about their history, so editing them on their
-              behalf needs an admin to approve it first. Recording your own exam findings does
+              behalf needs the clinic to approve it first. Recording your own exam findings does
               not, and neither does changing the condition type - those are your clinical
               judgement from a session you ran.
             </p>
@@ -702,6 +731,16 @@ export default async function TherapistPatientHealthProfilePage({
   const geriTop = geriTopFor(shownKeys);
   const cardioTop = cardioTopFor(shownKeys);
   const pedsTop = pedsTopFor(shownKeys);
+  // Nobody has onboarded them and nothing has been measured, read whole.
+  const blankChart =
+    needsOnboarding &&
+    !!orthoView &&
+    orthoView.series.length === 0 &&
+    orthoView.areas.length === 0 &&
+    !orthoView.goal &&
+    !orthoView.measuresFailed &&
+    !orthoView.goalsFailed &&
+    !orthoView.statusFailed;
   const hiddenForPatient = layout ? (
     <HiddenForPatient
       names={layout.hiddenSections.map((r) => r.widget.label)}
@@ -737,7 +776,7 @@ export default async function TherapistPatientHealthProfilePage({
       headerTitle={patient.full_name}
       headerSubtitle={patient.patient_code ?? "Patient"}
     >
-      <div className={`mx-auto space-y-6 ${orthoView || neuroView || pedsView || geriView || cardioView ? "max-w-6xl" : "max-w-2xl"}`}>
+      <div className={`dash-readable mx-auto space-y-6 ${orthoView || neuroView || pedsView || geriView || cardioView ? "max-w-6xl" : "max-w-2xl"}`}>
         {/* No "Back to My Patients" link: this page sits inside the dashboard
             shell, whose sidebar keeps My Patients highlighted and one tap
             away. */}
@@ -750,7 +789,7 @@ export default async function TherapistPatientHealthProfilePage({
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-teal-200 bg-teal-50/60 p-4">
             <div className="min-w-0">
               <p className="text-sm font-bold text-slate-900">Guided check</p>
-              <p className="text-xs text-slate-700">Lead the checks live over the video call, one step at a time, from a second screen.</p>
+              <p className="text-sm text-slate-700">Lead the checks on the video call, one step at a time.</p>
             </div>
             <Link
               href={cockpitHref(patientId)}
@@ -771,13 +810,29 @@ export default async function TherapistPatientHealthProfilePage({
           // onboarding happens.
           <>
             {needsOnboarding && conditionCard}
-            {orthoTop}
-            {hiddenForPatient}
+            {!blankChart && orthoTop}
+            {!blankChart && hiddenForPatient}
             {plansSection}
             {exercisesSection}
             {notesSection}
             {reportsSection}
             {!needsOnboarding && conditionCard}
+            {/* Before onboarding there is nothing to chart: the measuring half
+                of the page waits behind one line, still there for whoever
+                wants to record something first. */}
+            {blankChart && (
+              <details data-testid="chart-before-onboarding" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                <summary className="flex min-h-[44px] cursor-pointer items-center gap-2 text-base font-semibold text-teal-800">
+                  <i aria-hidden className="fa-solid fa-ruler text-sm" />
+                  Record an exam or a test before onboarding
+                </summary>
+                <div className="mt-4 space-y-5">
+                  {orthoTop}
+                  {hiddenForPatient}
+                </div>
+              </details>
+            )}
+            {notOnFileLine}
           </>
         ) : pedsTop ? (
           // A paediatric chart opens on the layout shared with the parent's
@@ -793,6 +848,7 @@ export default async function TherapistPatientHealthProfilePage({
             {notesSection}
             {reportsSection}
             {!needsOnboarding && conditionCard}
+            {notOnFileLine}
           </>
         ) : neuroTop ? (
           // A neurological chart opens on the layout shared with the patient's
@@ -808,6 +864,7 @@ export default async function TherapistPatientHealthProfilePage({
             {notesSection}
             {reportsSection}
             {!needsOnboarding && conditionCard}
+            {notOnFileLine}
           </>
         ) : geriTop || cardioTop ? (
           // Strength and balance care and Heart and lung rehabilitation open
@@ -822,6 +879,7 @@ export default async function TherapistPatientHealthProfilePage({
             {notesSection}
             {reportsSection}
             {!needsOnboarding && conditionCard}
+            {notOnFileLine}
           </>
         ) : (
           <>
@@ -833,6 +891,7 @@ export default async function TherapistPatientHealthProfilePage({
                 have no exam layer (phase 6a); their measurements are drawn
                 by their own layout in phase 6b. */}
             {specialty !== "geriatric" && specialty !== "cardiopulmonary" && examCard}
+            {notOnFileLine}
           </>
         )}
       </div>

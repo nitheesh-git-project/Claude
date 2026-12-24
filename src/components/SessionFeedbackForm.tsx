@@ -45,6 +45,7 @@ export default function SessionFeedbackForm({
   viewerName,
   onSent,
   bare = false,
+  folded = false,
 }: {
   appointmentId: string;
   role: "patient" | "therapist";
@@ -61,6 +62,9 @@ export default function SessionFeedbackForm({
   /** Inside a card that already asks the question (Home's reminder): just
    *  the stars, with no second box and no second heading. */
   bare?: boolean;
+  /** Starts behind a "Rate this session" line, for a card whose one job is
+   *  something else (a therapist's note still to write). */
+  folded?: boolean;
 }) {
   const [rating, setRating] = useState(0);
   // Bumped on every star tap so the pop replays even on the same star.
@@ -205,7 +209,7 @@ export default function SessionFeedbackForm({
         ? `How did the session with ${other} go?`
         : "How did the session go?";
 
-  return (
+  const form = (
     <form
       onSubmit={handleSubmit}
       aria-label="Rate this session"
@@ -316,5 +320,15 @@ export default function SessionFeedbackForm({
       </button>
       )}
     </form>
+  );
+  if (!folded) return form;
+  return (
+    <details data-testid="rate-later">
+      <summary className="flex min-h-[44px] w-fit cursor-pointer items-center gap-2 text-sm font-semibold text-teal-700">
+        <i aria-hidden className="fa-solid fa-star text-[13px]" />
+        Rate this session
+      </summary>
+      {form}
+    </details>
   );
 }

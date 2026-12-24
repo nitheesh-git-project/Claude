@@ -1,3 +1,4 @@
+import { therapistWhen } from "@/lib/therapistNextUp";
 import TabSummary from "@/components/dashboard/TabSummary";
 import type { Metadata } from "next";
 import { loadProgrammeTags } from "@/lib/programmeTagsServer";
@@ -211,6 +212,15 @@ export default async function TherapistHealthProfilesPage() {
     if (!nextSessionByPatient.has(row.patient_id)) nextSessionByPatient.set(row.patient_id, row.slot_time);
   }
 
+  // Whoever they have already seen: "after their first session" was said of a
+  // patient three sessions in.
+  const seenPatientIds = new Set([
+    ...(appointmentPatients ?? []).filter((r) => r.status === "completed").map((r) => r.patient_id),
+    ...(upcomingRows ?? [])
+      .filter((r) => r.status === "confirmed" && r.slot_time && new Date(r.slot_time).getTime() < nowMs)
+      .map((r) => r.patient_id),
+  ]);
+
   const { data: programmePackageInfo } =
     programmePackageIds.length > 0
       ? await admin
@@ -256,6 +266,7 @@ export default async function TherapistHealthProfilesPage() {
   const newPatientCount = sortedPatients.filter(
     (p) => !approvedPatientIds.has(p.id) && !onboardingPatientIds.has(p.id)
   ).length;
+  const activeProgrammes = programmePurchases.filter((p) => p.status === "active").length;
   const adminSettings = parseAdminSettings(settingsRow);
 
   const showDebugNav = isDebugNavVisible();
@@ -274,31 +285,28 @@ export default async function TherapistHealthProfilesPage() {
       sessionTimeoutMinutes={adminSettings.sessionTimeoutMinutes}
       realtimeTables={["condition_access_grants", "patient_condition_profiles", "session_notes"]}
       headerTitle="My Patients"
-      headerSubtitle="Everyone assigned to you, soonest session first - with what you recorded last time, so you can walk in prepared. Switch to Programmes for package patients by purchase."
+      headerSubtitle="Everyone assigned to you, with what you recorded last time."
     >
-      <div className="mx-auto max-w-2xl">
+      <div className="dash-readable mx-auto max-w-3xl">
         <TabSummary
           testId="patients-summary"
           eyebrow="Your patients"
           tone={onboardingCount > 0 ? "plain" : "hero"}
           title={`${sortedPatients.length} ${sortedPatients.length === 1 ? "patient" : "patients"}`}
           detail={
-            onboardingCount > 0
-              ? `${onboardingCount} ${onboardingCount === 1 ? "needs" : "need"} onboarding at their first session - their Health Profile stays locked to them until then.`
-              : "Soonest session first, with what you recorded last time."
+            sortedPatients.length === 0
+              ? undefined
+              : onboardingCount > 0
+                ? "Whoever needs onboarding is listed first, then by soonest session."
+                : "Listed by soonest session."
           }
           facts={[
-            { label: "Need onboarding", value: String(onboardingCount), tone: onboardingCount > 0 ? "amber" : "slate" },
-            { label: "Profile not opened yet", value: String(newPatientCount), tone: "teal" },
-            {
-              label: "Active programmes",
-              value: String(programmePurchases.filter((p) => p.status === "active").length),
-              tone: "green",
-            },
-          ]}
+            { label: "Need onboarding", value: String(onboardingCount), tone: "amber" as const, count: onboardingCount },
+            { label: "Profile not opened yet", value: String(newPatientCount), tone: "teal" as const, count: newPatientCount },
+            { label: "Active programmes", value: String(activeProgrammes), tone: "green" as const, count: activeProgrammes },
+          ].filter((f) => f.count > 0)}
         />
-      </div>
-      <div className="max-w-2xl mx-auto bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
         <TherapistPatientsView
           patientCount={sortedPatients.length}
           suggestionsEnabled={suggestionsEnabled}
@@ -341,43 +349,21 @@ export default async function TherapistHealthProfilesPage() {
                     className="-mx-2 block rounded-xl px-3 py-3 transition hover:bg-slate-50"
                   >
                     <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-bold text-slate-800">{p.full_name}</p>
-                        <p className="truncate text-xs text-slate-500">{p.patient_code ?? "-"}</p>
-                      </div>
-                      <div className="flex shrink-0 flex-col items-end gap-1">
-                        {nextSession ? (
-                          <span className="rounded-full bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-700">
-                            Next{" "}
-                            {new Date(nextSession).toLocaleString(undefined, { timeZone: "Asia/Kolkata",
-                              day: "numeric",
-                              month: "short",
-                              hour: "numeric",
-                              minute: "2-digit",
-                            })}
-                          </span>
-                        ) : (
-                          <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-500">
-                            Nothing booked
-                          </span>
-                        )}
-                        {onboardingPatientIds.has(p.id) ? (
-                          <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-800">
-                            Needs onboarding
-                          </span>
-                        ) : grantStatus ? (
-                          <span
-                            className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${GRANT_STYLE[grantStatus] ?? GRANT_STYLE.requested}`}
-                          >
-                            {GRANT_LABEL[grantStatus] ?? grantStatus}
-                          </span>
-                        ) : (
-                          <span className="rounded-full bg-teal-100 px-2.5 py-1 text-[11px] font-semibold text-teal-700">
-                            New
-                          </span>
-                        )}
-                      </div>
+                      <p className="min-w-0 text-base font-bold leading-snug text-slate-900 [overflow-wrap:anywhere]">{p.full_name}</p>
+                      {onboardingPatientIds.has(p.id) ? (
+                        <span className="shrink-0 rounded-full bg-amber-100 px-2.5 py-1 text-[13px] font-semibold text-amber-900">Needs onboarding</span>
+                      ) : grantStatus ? (
+                        <span className={`shrink-0 rounded-full px-2.5 py-1 text-[13px] font-semibold ${GRANT_STYLE[grantStatus] ?? GRANT_STYLE.requested}`}>
+                          {GRANT_LABEL[grantStatus] ?? grantStatus}
+                        </span>
+                      ) : (
+                        <span className="shrink-0 rounded-full bg-teal-100 px-2.5 py-1 text-[13px] font-semibold text-teal-800">New</span>
+                      )}
                     </div>
+                    <p className={`text-sm ${nextSession ? "font-semibold text-slate-800" : "text-slate-600"}`}>
+                      {nextSession ? therapistWhen(nextSession, nowMs) : "Nothing booked"}
+                      {p.patient_code && <span className="ml-2 font-mono text-[13px] font-normal text-slate-500">{p.patient_code}</span>}
+                    </p>
 
                     {/* The one line that makes this a prep surface rather
                         than a directory: what you left for yourself last
@@ -385,12 +371,12 @@ export default async function TherapistHealthProfilesPage() {
                     {prep.lastNote ? (
                       <div className="mt-2 space-y-1 rounded-xl bg-slate-50 px-3 py-2.5">
                         {prep.plan && (
-                          <p className="text-xs text-slate-700">
-                            <span className="font-semibold text-slate-500">Plan: </span>
+                          <p className="text-sm text-slate-700">
+                            <span className="font-semibold text-slate-600">Plan: </span>
                             {prep.plan}
                           </p>
                         )}
-                        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500">
+                        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-slate-500">
                           {prep.response && (
                             <span className="font-semibold text-slate-600">Last time: {prep.response}</span>
                           )}
@@ -398,14 +384,13 @@ export default async function TherapistHealthProfilesPage() {
                             {prep.notesCount} note{prep.notesCount === 1 ? "" : "s"} on file
                           </span>
                           {prep.redFlags && (
-                            <span className="font-semibold text-red-600">Watch: {prep.redFlags}</span>
+                            <span className="font-semibold text-red-700">Watch: {prep.redFlags}</span>
                           )}
                         </p>
                       </div>
                     ) : (
-                      <p className="mt-2 text-[11px] text-slate-500">
-                        No session notes yet - after their first session with you, what you record shows up
-                        here.
+                      <p className="mt-1 text-[13px] text-slate-600">
+                        {seenPatientIds.has(p.id) ? "No session notes written yet." : "First session still to come."}
                       </p>
                     )}
                   </Link>
@@ -415,6 +400,7 @@ export default async function TherapistHealthProfilesPage() {
           </ul>
         )}
         </TherapistPatientsView>
+      </div>
       </div>
     </DashboardShell>
   );

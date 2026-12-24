@@ -243,7 +243,7 @@ test.describe("Session Completed cutoff", () => {
     await ctx.close();
   });
 
-  test("SC-007 the therapist sees the same thing", async ({ browser }) => {
+  test("SC-007 the therapist is told the call has ended, and has no button to press", async ({ browser }) => {
     await seedSession({ minutesOld: 75 });
     const ctx = await browser.newContext();
     await ctx.addCookies(await browserCookiesFor(QA_EMAILS.therapistA));
@@ -251,8 +251,9 @@ test.describe("Session Completed cutoff", () => {
     await page.goto(`${BASE}/therapist/dashboard/sessions`, { waitUntil: "domcontentloaded" });
     await showAllSessions(page);
     await expect(
-      page.getByRole("button", { name: "Session Completed" }).first()
+      page.getByTestId("join-wait").filter({ hasText: "This video call has ended." }).first()
     ).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("button", { name: "Session Completed" })).toHaveCount(0);
     await ctx.close();
   });
 

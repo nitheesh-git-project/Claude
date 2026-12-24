@@ -112,7 +112,7 @@ export default async function TherapistProfilePage() {
       headerTitle="Edit Profile"
       headerSubtitle="Update your public details, credentials, and account security."
     >
-      <div className="max-w-2xl mx-auto">
+      <div className="dash-readable max-w-2xl mx-auto">
       <JumpChips
         items={[
           { id: "public-details", label: "Public details" },
@@ -195,7 +195,7 @@ export default async function TherapistProfilePage() {
           Credentials &amp; Specialization
         </h2>
         <p className="text-xs text-slate-500 mb-4">
-          These require admin approval before they take effect - patients
+          These need the clinic&apos;s approval before they take effect - patients
           rely on this information.
         </p>
         <GatedProfileFields

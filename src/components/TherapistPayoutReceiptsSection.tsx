@@ -47,61 +47,30 @@ export default function TherapistPayoutReceiptsSection({
 
   return (
     <div className="mt-8">
-      <h2 className="font-display font-bold text-lg text-slate-800 mb-1">Payout Receipts</h2>
-      <p className="text-xs text-slate-500 mb-4">
-        A record of every settlement paid out to you, and exactly which sessions each one covered.
-      </p>
-
-      {receipts.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-          <p className="text-xs text-slate-500 py-8 text-center">
-            No payouts settled yet - this fills in once the clinic pays you out.
-          </p>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {pageReceipts.map((r) => (
-            <div key={r.id} className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
-              <div className="flex items-start justify-between gap-3 flex-wrap">
-                <div>
-                  <p className="text-[11px] text-slate-500">Payout Date</p>
-                  <div className="flex items-center gap-2 flex-wrap mt-0.5">
-                    <p className="text-xl font-bold text-slate-900">{formatDateHeading(r.settledAt)}</p>
-                    <span className="font-semibold text-[11px] px-2.5 py-1 rounded-full text-teal-800 bg-teal-100">
-                      Paid
-                    </span>
-                  </div>
-                </div>
-                <div className="text-right">
-                  <p className="text-xl font-bold text-slate-900">{formatInr(r.amountPaise)}</p>
-                  <button
-                    type="button"
-                    onClick={() => setSelected(r)}
-                    className="text-teal-700 font-semibold text-xs hover:underline"
-                  >
-                    See More <i className="fa-solid fa-chevron-down text-[10px] ml-0.5"></i>
-                  </button>
-                </div>
-              </div>
-
-              <p className="text-xs text-slate-500 mt-3">
-                {r.sessionCount} session{r.sessionCount === 1 ? "" : "s"} settled • {r.method}
-              </p>
-
-              <div className="mt-3 pt-3 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setSelected(r)}
-                  className="text-teal-700 font-semibold text-xs hover:underline inline-flex items-center gap-1.5"
-                >
-                  View Payout Details <i className="fa-solid fa-circle-info"></i>
-                </button>
-              </div>
+      <h2 className="mb-3 text-lg font-bold text-slate-900">Payouts</h2>
+      <ul className="space-y-3">
+        {pageReceipts.map((r) => (
+          <li key={r.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+              <p className="text-base font-bold text-slate-900">{formatDateHeading(r.settledAt)}</p>
+              <p className="text-lg font-bold tabular-nums text-slate-900">{formatInr(r.amountPaise)}</p>
             </div>
-          ))}
-          <ListPager pager={pager} noun="payout" />
-        </div>
-      )}
+            <div className="flex flex-wrap items-center justify-between gap-x-3">
+              <p className="text-sm text-slate-600">
+                Paid · {r.sessionCount} session{r.sessionCount === 1 ? "" : "s"} · {r.method}
+              </p>
+              <button
+                type="button"
+                onClick={() => setSelected(r)}
+                className="min-h-[44px] text-sm font-semibold text-teal-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+              >
+                See the sessions<span className="sr-only"> paid on {formatDateHeading(r.settledAt)}</span>
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <ListPager pager={pager} noun="payout" />
 
       {selected && (
         <Modal

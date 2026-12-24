@@ -51,12 +51,12 @@ export default function TherapistPatientsView({
               type="button"
               aria-pressed={view === key}
               onClick={() => setView(key)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+              className={`min-h-[44px] rounded-lg px-4 text-sm font-semibold transition ${
                 view === key ? "bg-white text-slate-800 shadow-sm" : "text-slate-600 hover:text-slate-900"
               }`}
             >
               {label}
-              <span className="ml-1.5 text-[10px] font-bold text-slate-600">{count}</span>
+              <span className="ml-1.5 text-[13px] font-bold text-slate-600">{count}</span>
             </button>
           ))}
         </div>
@@ -66,10 +66,7 @@ export default function TherapistPatientsView({
         children
       ) : (
         <>
-          <p className="mb-3 text-xs text-slate-500">
-            Package purchases locked to you for their whole programme - tap one for the full
-            completed/upcoming/pending picture.
-          </p>
+          <p className="mb-3 text-sm text-slate-600">Programmes you are treating from start to finish. Tap one to see every session in it.</p>
           <TherapistProgrammePatients
             purchases={programmes}
             suggestionsEnabled={suggestionsEnabled}

@@ -4,7 +4,6 @@ import ListPager from "@/components/dashboard/ListPager";
 import { usePagedList } from "@/lib/usePagedList";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "@/lib/useRouter";
-import RequestPayoutButton from "@/components/RequestPayoutButton";
 import TherapistEarningsChart, { type EarningsDay } from "@/components/TherapistEarningsChart";
 import type { TherapistEarningRow } from "@/lib/therapistEarnings";
 import { istDateKey } from "@/lib/formatSlotRange";
@@ -125,13 +124,9 @@ function EarningStatus({ row: r }: { row: TherapistEarningRow }) {
 
 export default function TherapistEarningsTab({
   rows,
-  pendingOwedPaise,
-  requestStatus,
   latestCompletedRequest,
 }: {
   rows: TherapistEarningRow[];
-  pendingOwedPaise: number;
-  requestStatus: "none" | "pending" | "reviewing";
   latestCompletedRequest: CompletedRequest | null;
 }) {
   const [sessionCodeFilter, setSessionCodeFilter] = useState("");
@@ -219,39 +214,31 @@ export default function TherapistEarningsTab({
     <div>
       {latestCompletedRequest && <NotificationBanner request={latestCompletedRequest} />}
 
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 mb-6 flex items-center justify-between flex-wrap gap-4">
-        <div>
-          <p className="text-xs text-slate-500">Pending Payout</p>
-          <p className="text-2xl font-bold text-slate-900">{formatInr(pendingOwedPaise)}</p>
-          <p className="text-[11px] text-slate-500 mt-1">
-            What you&apos;ve earned from completed sessions that haven&apos;t been settled yet.
-          </p>
-          {requestStatus === "reviewing" && (
-            <p className="text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 mt-2 inline-block">
-              Admin is reviewing your payout request.
-            </p>
-          )}
-        </div>
-        <RequestPayoutButton owedPaise={pendingOwedPaise} requestStatus={requestStatus} />
-      </div>
-
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 mb-6">
-        <h2 className="font-display font-bold text-lg text-slate-800 mb-4">Earnings Over Time</h2>
+      {/* Nothing earned yet: the card above has said so, and an empty chart
+          and six filters over an empty table say nothing more. */}
+      {rows.length === 0 ? null : (
+      <>
+      <div className="mb-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+        <h2 className="mb-4 text-lg font-bold text-slate-900">Earnings over time</h2>
         <TherapistEarningsChart days={chartDays} />
       </div>
 
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-        {/* Heading first, filters on their own rows under it. They used to
-            share the heading's row with justify-between, so on anything but
-            a wide screen the controls wrapped into a ragged block pushed to
-            the right. */}
-        <div className="mb-4 space-y-3">
-          <h2 className="font-display font-bold text-lg text-slate-800">
-            Sessions
-            <span className="ml-2 text-xs font-normal text-slate-500">
-              {filteredRows.length} session{filteredRows.length === 1 ? "" : "s"}
-            </span>
-          </h2>
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+        <h2 className="text-lg font-bold text-slate-900">
+          Sessions
+          <span className="ml-2 text-sm font-normal text-slate-600">
+            {filteredRows.length} session{filteredRows.length === 1 ? "" : "s"}
+          </span>
+        </h2>
+        {/* Six filters stood between the heading and the money on a phone.
+            They open on a tap, and only once there is a list to narrow. */}
+        {(rows.length > 5 || hasActiveFilters) && (
+        <details className="mt-1">
+          <summary className="flex min-h-[44px] w-fit cursor-pointer items-center gap-2 text-sm font-semibold text-teal-700">
+            <i aria-hidden className="fa-solid fa-filter text-[13px]" />
+            Filter sessions{hasActiveFilters ? " (on)" : ""}
+          </summary>
+          <div className="space-y-3 pb-1 pt-2">
           <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
             <input
               aria-label="Filter by session ID"
@@ -259,13 +246,13 @@ export default function TherapistEarningsTab({
               value={sessionCodeFilter}
               onChange={(e) => setSessionCodeFilter(e.target.value)}
               placeholder="Session ID"
-              className="h-10 w-full rounded-lg border border-slate-300 px-3 text-xs font-mono"
+              className="h-11 w-full rounded-lg border border-slate-300 px-3 text-xs font-mono"
             />
             <select
               aria-label="Filter by patient"
               value={patientFilter}
               onChange={(e) => setPatientFilter(e.target.value)}
-              className="h-10 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs"
+              className="h-11 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs"
             >
               <option value="all">All Patients</option>
               {patients.map(([id, name]) => (
@@ -278,7 +265,7 @@ export default function TherapistEarningsTab({
               aria-label="Filter by treatment category"
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
-              className="h-10 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs"
+              className="h-11 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs"
             >
               <option value="all">All Categories</option>
               {categories.map(([id, title]) => (
@@ -291,7 +278,7 @@ export default function TherapistEarningsTab({
               aria-label="Filter by session status"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}
-              className="h-10 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs"
+              className="h-11 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs"
             >
               <option value="all">All Statuses</option>
               <option value="paid_out">Paid Out</option>
@@ -300,23 +287,26 @@ export default function TherapistEarningsTab({
           </div>
           <div className="grid grid-cols-2 items-end gap-2 lg:grid-cols-4">
             <div>
-              <p className="mb-1 text-[11px] font-semibold text-slate-600">From</p>
+              <p className="mb-1 text-[13px] font-semibold text-slate-600">From</p>
               <DateField value={fromDate} onChange={setFromDate} ariaLabel="From date" />
             </div>
             <div>
-              <p className="mb-1 text-[11px] font-semibold text-slate-600">To</p>
+              <p className="mb-1 text-[13px] font-semibold text-slate-600">To</p>
               <DateField value={toDate} onChange={setToDate} ariaLabel="To date" />
             </div>
             {hasActiveFilters && (
               <button
                 onClick={clearFilters}
-                className="h-10 justify-self-start text-xs font-semibold text-teal-700 hover:underline lg:col-start-4 lg:justify-self-end"
+                className="h-11 justify-self-start text-xs font-semibold text-teal-700 hover:underline lg:col-start-4 lg:justify-self-end"
               >
                 Clear filters
               </button>
             )}
           </div>
         </div>
+        </details>
+        )}
+        <div className="mt-3" />
 
         {/* On a phone each session is a card: the seven-column table put the
             amounts, the reason for the screen, past the right edge. */}
@@ -392,6 +382,8 @@ export default function TherapistEarningsTab({
         </div>
         <ListPager pager={pager} noun="session" />
       </div>
+      </>
+      )}
     </div>
   );
 }

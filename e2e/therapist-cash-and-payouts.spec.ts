@@ -140,13 +140,13 @@ async function earningsScreen(page: Page) {
   await page.goto(`${BASE}/therapist/dashboard/earnings`);
   await waitForSplashToClear(page);
   const card = page.locator("#earnings");
-  await expect(card.getByText("Pending Payout")).toBeVisible();
+  await expect(page.getByTestId("earnings-summary")).toBeVisible();
   return card;
 }
 
-/** The figure printed under "Pending Payout" on the therapist's screen. */
-function pendingPayout(card: ReturnType<Page["locator"]>) {
-  return card.getByText("Pending Payout", { exact: true }).locator("xpath=following-sibling::p[1]");
+/** "Owed to you", the one place the therapist's screen says the figure. */
+function owedToYou(page: Page) {
+  return page.getByTestId("earnings-summary").getByRole("heading");
 }
 
 /** The therapist's row on Money -> Payouts, found across the list's pages. */
@@ -166,10 +166,11 @@ test("TCP-001: the therapist's earnings screen and the admin's Payouts row owe t
   const adminPage = await browser.newPage();
   try {
     const card = await earningsScreen(therapistPage);
-    await expect(pendingPayout(card)).toHaveText(formatInr(owed));
+    await expect(owedToYou(therapistPage)).toHaveText(formatInr(owed));
+    await expect(therapistPage.getByTestId("earnings-summary").getByRole("button", { name: "Request payout" })).toBeVisible();
     // The two delivered sessions, the settled one marked as paid out.
     await expect(card.getByText("2 sessions", { exact: true })).toBeVisible();
-    await expect(card.getByText(formatInr(owed), { exact: true }).nth(1)).toBeVisible();
+    await expect(card.getByText(formatInr(owed), { exact: true }).filter({ visible: true }).first()).toBeVisible();
     await expect(card.getByText(formatInr(settledCut), { exact: true }).first()).toBeVisible();
 
     const row = await payoutsRow(adminPage);
@@ -260,8 +261,11 @@ test("TCP-003: a payout request asks for the net figure once, and settling it cl
 
   const therapistPage = await browser.newPage();
   try {
-    const card = await earningsScreen(therapistPage);
-    await expect(card.getByRole("button", { name: "Request Pending" })).toBeVisible();
+    await earningsScreen(therapistPage);
+    // Asked for: the card says so, and there is no button left to press.
+    const summary = therapistPage.getByTestId("earnings-summary");
+    await expect(summary).toContainText("Your payout request has been sent to the clinic.");
+    await expect(summary.getByRole("button", { name: "Request payout" })).toHaveCount(0);
   } finally {
     await therapistPage.close();
   }
@@ -293,8 +297,8 @@ test("TCP-003: a payout request asks for the net figure once, and settling it cl
   const afterTherapist = await browser.newPage();
   const afterAdmin = await browser.newPage();
   try {
-    const card = await earningsScreen(afterTherapist);
-    await expect(pendingPayout(card)).toHaveText(formatInr(0));
+    await earningsScreen(afterTherapist);
+    await expect(owedToYou(afterTherapist)).toHaveText(formatInr(0));
     await expect(afterTherapist.locator("#receipts").getByText(formatInr(net), { exact: true }).first()).toBeVisible();
     const row = await payoutsRow(afterAdmin);
     await expect(row.getByRole("cell").nth(6)).toHaveText("Paid");

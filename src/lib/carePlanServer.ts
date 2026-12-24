@@ -362,8 +362,18 @@ export type CarePlanHistoryVersion = {
 export async function loadCarePlanHistory(
   admin: AdminClient,
   patientId: string,
-  { includeUnapproved = false }: { includeUnapproved?: boolean } = {}
+  options: { includeUnapproved?: boolean } = {}
 ): Promise<CarePlanHistoryVersion[]> {
+  return (await readCarePlanHistory(admin, patientId, options)).versions;
+}
+
+/** The same, saying when it could not be read: an empty list is then not
+ *  "nothing recommended". */
+export async function readCarePlanHistory(
+  admin: AdminClient,
+  patientId: string,
+  { includeUnapproved = false }: { includeUnapproved?: boolean } = {}
+): Promise<{ versions: CarePlanHistoryVersion[]; failed: boolean }> {
   try {
     let plansQuery = admin
       .from("care_plans")
@@ -372,11 +382,12 @@ export async function loadCarePlanHistory(
     if (!includeUnapproved) {
       plansQuery = plansQuery.not("status", "in", "(pending_review,rejected)");
     }
-    const { data: plans } = await plansQuery;
-    if (!plans || plans.length === 0) return [];
+    const { data: plans, error: plansError } = await plansQuery;
+    if (plansError || !plans) return { versions: [], failed: true };
+    if (plans.length === 0) return { versions: [], failed: false };
 
     const statusById = new Map(plans.map((p) => [p.id, p.status]));
-    const { data: versions } = await admin
+    const { data: versions, error: versionsError } = await admin
       .from("care_plan_versions")
       .select(
         "id, care_plan_id, version_no, authored_by, authored_at, offer_snapshot, hands_on_required, frequency_per_week, clinical_rationale, instructions, is_current"
@@ -386,8 +397,9 @@ export async function loadCarePlanHistory(
         plans.map((p) => p.id)
       )
       .order("authored_at", { ascending: false });
+    if (versionsError || !versions) return { versions: [], failed: true };
 
-    return (versions ?? []).map((v) => ({
+    const shaped = versions.map((v) => ({
       id: v.id,
       planId: v.care_plan_id,
       planStatus: statusById.get(v.care_plan_id) ?? "active",
@@ -401,8 +413,9 @@ export async function loadCarePlanHistory(
       instructions: v.instructions,
       isCurrent: v.is_current,
     }));
+    return { versions: shaped, failed: false };
   } catch {
-    return [];
+    return { versions: [], failed: true };
   }
 }
 

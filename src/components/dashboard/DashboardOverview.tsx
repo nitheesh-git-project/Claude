@@ -38,6 +38,7 @@ export default function DashboardOverview({
   feedTitle = "What's happening",
   feedSubtitle = "Newest first. Anything waiting on you is pinned to the top.",
   feedEmptyBody,
+  feedPageSize,
   hideEmptyFeed = false,
   actions = [],
   aside,
@@ -62,6 +63,8 @@ export default function DashboardOverview({
   feedTitle?: string;
   feedSubtitle?: string;
   feedEmptyBody?: string;
+  /** Rows of the feed before its pager. */
+  feedPageSize?: number;
   /** The patient's Home: with no updates there is no card, rather than a card
    *  saying there is nothing in it. */
   hideEmptyFeed?: boolean;
@@ -124,7 +127,7 @@ export default function DashboardOverview({
       <div className="ov-feed space-y-5">
         {spotlight}
         <SurfaceCard title={feedTitle} icon="fa-bell" subtitle={feedSubtitle}>
-          <ActivityFeed items={feed} emptyBody={feedEmptyBody} />
+          <ActivityFeed items={feed} emptyBody={feedEmptyBody} pageSize={feedPageSize} />
         </SurfaceCard>
       </div>
       )}

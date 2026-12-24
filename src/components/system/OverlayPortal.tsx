@@ -50,7 +50,7 @@ export default function OverlayPortal({ children }: { children: ReactNode }) {
   );
   if (isServer) return null;
   // `contents`: the wrapper has no box of its own. It is there so a screen can
-  // carry its text sizes into the dialogs it opens (`.patient-readable`).
+  // carry its text sizes into the dialogs it opens (`.dash-readable`).
   return createPortal(
     <div data-overlay="" className="contents">
       {children}

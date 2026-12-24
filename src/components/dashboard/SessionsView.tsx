@@ -25,6 +25,9 @@ export default function SessionsView({
   showMotivation,
   openOnPast,
   open = false,
+  writeUpIds,
+  startOnWriteUp,
+  onlyId,
   actions,
 }: {
   sessions: FilterableSession[];
@@ -39,6 +42,10 @@ export default function SessionsView({
    *  the calendar then brings its own card, and an empty Cancelled tab is
    *  left out. */
   open?: boolean;
+  /** See SessionFilterList. */
+  writeUpIds?: string[];
+  startOnWriteUp?: boolean;
+  onlyId?: string | null;
   /** Beside the List / Calendar switch. */
   actions?: ReactNode;
 }) {
@@ -94,6 +101,9 @@ export default function SessionsView({
           emptyBody={emptyBody}
           openOnPast={openOnPast}
           open={open}
+          writeUpIds={writeUpIds}
+          startOnWriteUp={startOnWriteUp}
+          onlyId={onlyId}
         />
       ) : (
         <div className={open ? "rounded-2xl border border-slate-200 bg-white p-4 sm:p-6" : undefined}>

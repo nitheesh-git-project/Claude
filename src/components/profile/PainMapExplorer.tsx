@@ -30,6 +30,7 @@ export default function PainMapExplorer({
   assessments,
   areaPain,
   showStandings = true,
+  figure = true,
   snapshot = "latest",
   record,
   sideWords = "short",
@@ -41,6 +42,9 @@ export default function PainMapExplorer({
   /** The ranked exam list under the figure. Off where the surrounding
    *  page already lists the same numbers (the admin's condition detail). */
   showStandings?: boolean;
+  /** Off while there is nothing to mark: two blank figures say nothing, and
+   *  the button is the way to the first exam. */
+  figure?: boolean;
   /** Which exam the figure shows: the latest score of each area (the
    *  default), or the first one on record. Only the "Therapist's exam" view
    *  changes - the comparison and the recording dialog always work from the
@@ -79,7 +83,7 @@ export default function PainMapExplorer({
               type="button"
               aria-pressed={active === key}
               onClick={() => setMode(key)}
-              className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
+              className={`min-h-[44px] rounded-lg px-3.5 text-xs font-semibold transition ${
                 active === key ? "bg-white text-slate-800 shadow-sm" : "text-slate-500 hover:text-slate-700"
               }`}
             >
@@ -95,7 +99,7 @@ export default function PainMapExplorer({
         <button
           type="button"
           onClick={() => setRecording({ region: null, side: null })}
-          className="min-h-[44px] rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white transition hover:bg-teal-800"
+          className="min-h-[44px] rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-teal-800"
         >
           <i className="fa-solid fa-notes-medical mr-1.5" />
           Record an exam
@@ -103,7 +107,7 @@ export default function PainMapExplorer({
       )}
       </div>
 
-      {active === "compare" ? (
+      {!figure ? null : active === "compare" ? (
         <PainComparisonView assessments={assessments} areaPain={areaPain} />
       ) : (
         <PainMapView
