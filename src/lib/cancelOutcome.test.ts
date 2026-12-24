@@ -98,4 +98,16 @@ describe("patientCancelMessage", () => {
     expect(patientCancelMessage({ ...prog, slotTime: inHours(30) })).toContain("goes back to your programme");
     expect(patientCancelMessage({ ...prog, slotTime: inHours(5) })).toContain("used up");
   });
+
+  it("says a paid home visit is kept, never 'your programme', and how to ask for the money", () => {
+    const visit = { ...unpaid, viaProgramme: true, payLater: false, homeVisit: "paid" as const };
+    const early = patientCancelMessage({ ...visit, slotTime: inHours(30) });
+    expect(early).toContain("The visit you paid for is kept for you");
+    expect(early).toContain("write to the clinic");
+    expect(early).not.toContain("your programme");
+    expect(patientCancelMessage({ ...visit, slotTime: inHours(5) })).toContain("used up and isn't refunded");
+    const cash = patientCancelMessage({ ...visit, homeVisit: "unpaid", slotTime: inHours(30) });
+    expect(cash).toContain("Nothing is charged");
+    expect(cash).not.toContain("paid for");
+  });
 });

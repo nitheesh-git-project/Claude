@@ -133,7 +133,15 @@ export function cancelDialogMessage(outcome: CancelOutcome): string {
  * cancel cost nothing. It now says what will happen to the money in every
  * case, from the very branches the route takes.
  */
-export function patientCancelMessage(input: CancelOutcomeInput & { payLater: boolean }): string {
+export function patientCancelMessage(
+  input: CancelOutcomeInput & {
+    payLater: boolean;
+    /** Set for a home visit drawn from its own purchase, and whether that was
+     *  paid. Most people bought one visit and have no "programme", and the
+     *  paid visit is kept to book again rather than refunded by itself. */
+    homeVisit?: "paid" | "unpaid" | null;
+  }
+): string {
   const o = describeCancelOutcome(input);
   const window = `${input.windowHours} hours`;
   let money: string;
@@ -148,10 +156,17 @@ export function patientCancelMessage(input: CancelOutcomeInput & { payLater: boo
       money = "This session has already been refunded in full.";
       break;
     case "credit_back":
-      money = "Nothing is charged. The session goes back to your programme to book again.";
+      money =
+        input.homeVisit === "paid"
+          ? "The visit you paid for is kept for you: book it again from My programme whenever you like. If you'd rather have your money back, write to the clinic."
+          : input.homeVisit === "unpaid"
+            ? "Nothing is charged. You can book the visit again from My programme."
+            : "Nothing is charged. The session goes back to your programme to book again.";
       break;
     case "credit_forfeited":
-      money = `It's within ${window} of your session, so the session is used up and doesn't go back to your programme.`;
+      money = input.homeVisit
+        ? `It's within ${window} of your visit, so the visit is used up${input.homeVisit === "paid" ? " and isn't refunded" : ""}.`
+        : `It's within ${window} of your session, so the session is used up and doesn't go back to your programme.`;
       break;
     case "cash_hand_back":
       money = `The ${formatInr(o.amountPaise ?? 0)} you paid in cash will be handed back, and the visit goes back to your programme.`;

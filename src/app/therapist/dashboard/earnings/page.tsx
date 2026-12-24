@@ -44,7 +44,9 @@ export default async function Page() {
         title={formatInr(d.pendingOwedPaise)}
         detail={
           d.requestStatus === "none"
-            ? "Not yet requested. Request a payout below when you're ready."
+            ? d.pendingOwedPaise > 0
+              ? "Not yet requested. Request a payout below when you're ready."
+              : "Nothing owed right now. Each session you complete adds up here."
             : d.requestStatus === "reviewing"
               ? "Your payout request is under review."
               : "Your payout request has been sent."

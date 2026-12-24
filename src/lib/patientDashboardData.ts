@@ -1348,7 +1348,7 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
   // Home's two shortcut cards (patientHomeCards.ts). Overview only: no other
   // screen draws them, so no other screen pays for them.
   const homeSameAgain = needFeed || screen === "chat"
-    ? pickSameAgain(appointments ?? [], activeCategoryMap, therapistMap as Map<string, string>)
+    ? pickSameAgain(appointments ?? [], activeCategoryMap, therapistMap as Map<string, string>, nowMs)
     : null;
   const homeSeenBefore = hasBeenSeen(appointments ?? []);
   const homeProgramme = needFeed

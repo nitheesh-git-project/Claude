@@ -1,6 +1,6 @@
 "use client";
 
-import { CLINIC_TIMEZONE } from "@/lib/bookingSlots";
+import { CLINIC_TIMEZONE, type SlotOpenCheck } from "@/lib/bookingSlots";
 import { useTherapistUnavailable } from "@/components/admin/TherapistUnavailableDialog";
 import { useEffect, useState } from "react";
 import { useRouter } from "@/lib/useRouter";
@@ -53,9 +53,11 @@ export default function AssignReferralForm({
     // server must not read -- see AdminNewBookingTab for the long version.
     /* eslint-disable react-hooks/set-state-in-effect */
     setNowMs(now);
-    setSlot(earliestSlot(now));
+    setSlot(earliestSlot(now, leadTimeMs));
     /* eslint-enable react-hooks/set-state-in-effect */
-  }, []);
+  }, [leadTimeMs]);
+  // Whether the time on screen is the admin's own choice or the form's.
+  const [slotPicked, setSlotPicked] = useState(false);
   const [loading, setLoading] = useState(false);
   // The chosen therapist's free hours (openHours.ts): the assign route
   // refuses a therapist who is not working or already booked, so the picker
@@ -69,6 +71,20 @@ export default function AssignReferralForm({
     // AdminSlotPicker draws the clinic's hours.
     gridTimeZone: CLINIC_TIMEZONE,
   });
+  // Once the hours are in, a time this therapist cannot take is not left on
+  // screen to be refused on submit (it used to open on 10 PM, when nobody
+  // works): the form's own suggestion moves to their first free hour, and an
+  // hour the admin picked is cleared for them to pick again.
+  const [appliedOpenHours, setAppliedOpenHours] = useState<SlotOpenCheck>(null);
+  if (isSlotOpen !== appliedOpenHours) {
+    // Wrapped: a bare function passed to a state setter runs as an updater.
+    setAppliedOpenHours(() => isSlotOpen);
+    const chosenMs = slotToMs(slot.dateKey, slot.hour);
+    if (isSlotOpen && nowMs !== null) {
+      if (!slotPicked) setSlot(earliestSlot(nowMs, leadTimeMs, CLINIC_TIMEZONE, isSlotOpen));
+      else if (chosenMs !== null && !isSlotOpen(chosenMs)) setSlot({ dateKey: slot.dateKey, hour: null });
+    }
+  }
   const [error, setError] = useState<string | null>(null);
   const [inviteLink, setInviteLink] = useState<string | null>(null);
   const router = useRouter();
@@ -190,7 +206,10 @@ export default function AssignReferralForm({
         <AdminSlotPicker
           dateKey={slot.dateKey}
           hour={slot.hour}
-          onChange={setSlot}
+          onChange={(next) => {
+            setSlotPicked(true);
+            setSlot(next);
+          }}
           nowMs={nowMs}
           leadTimeMs={leadTimeMs}
           disabled={loading}

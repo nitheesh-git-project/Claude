@@ -411,3 +411,8 @@ A delivery mode rather than a parallel booking system: service areas, the travel
   trigger's message if a race reaches it. My Addresses shows that sentence in
   place of "+ Add an address" at five. Editing a saved address is unaffected.
   `e2e/home-visit-edge-cases.spec.ts` HV-005.
+- **Cancelling a paid home visit in time keeps the visit; it does not refund
+  it.** The purchase gets its visit back to book again from My programme, and a
+  refund is the clinic's to make (`refund-home-visit-package`). The patient's
+  Cancel box says exactly that (`patientCancelMessage`, `homeVisit`): most
+  people bought one visit and have no "programme" to send it back to.

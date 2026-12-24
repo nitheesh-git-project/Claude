@@ -21,12 +21,15 @@ export default function CancelSessionButton({
   serverNowMs = null,
   payLater = false,
   viaProgramme = false,
+  homeVisit = false,
   refundablePaise = 0,
   noTherapistInTime = false,
   label = "Cancel Session",
   onMoveInstead,
   moveInsteadCutoffHours = 24,
 }: {
+  /** A home visit drawn from its own purchase (home_visit_purchase_id). */
+  homeVisit?: boolean;
   /** Present only when the same session may be moved by the patient
    *  (`patientRescheduleBlock` returned null). The button then asks
    *  "Move it instead?" first and calls this when they choose to move. */
@@ -121,7 +124,12 @@ export default function CancelSessionButton({
         cashCollectedPaise: null,
         refundablePaise: Math.max(0, refundablePaise),
         payLater,
-      })
+        homeVisit: homeVisit ? (paid ? "paid" : "unpaid") : null,
+      }),
+      "",
+      undefined,
+      // "Cancel" and "OK" on a question about cancelling read either way.
+      { confirmLabel: "Cancel session", cancelLabel: "Keep it" }
     );
     if (reason === null) return; // dismissed the prompt
     setError(null);

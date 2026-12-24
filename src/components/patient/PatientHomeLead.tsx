@@ -124,13 +124,13 @@ function SameAgainCard({ sameAgain, wide, delay }: { sameAgain: SameAgain; wide:
       className={`mr-rise flex flex-col gap-4 rounded-2xl border-2 border-teal-600 bg-white p-5 shadow-sm sm:p-6 ${wide ? "lg:col-span-2" : ""}`}
     >
       <div>
-        <p className="text-[13px] font-semibold uppercase tracking-wide text-teal-700">Same again?</p>
+        <p className="text-[13px] font-semibold uppercase tracking-wide text-teal-700">{sameAgain.upcoming ? "Need another session?" : "Same again?"}</p>
         <h2 id="home-same-again-title" className="mt-1 text-xl font-bold leading-snug text-slate-900">
           {sameAgain.title}
         </h2>
         <p className="mt-1 text-sm text-slate-600">
           {sameAgain.therapistName ? `With ${sameAgain.therapistName} · ` : ""}
-          Last time {formatSlotTime(sameAgain.lastSlotTime, sameAgain.lastTimezone)}
+          {sameAgain.upcoming ? "You have one on" : "Last time"} {formatSlotTime(sameAgain.lastSlotTime, sameAgain.lastTimezone)}
         </p>
       </div>
       <div className="flex flex-wrap gap-2.5">

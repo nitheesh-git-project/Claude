@@ -873,7 +873,9 @@ export async function loadTherapistDashboard(screen: TherapistScreen = "overview
       value: `₹${formatRupees(pendingOwedPaise)}`,
       note:
         requestStatus === "none"
-          ? "Not yet requested"
+          ? pendingOwedPaise > 0
+            ? "Not yet requested"
+            : "Nothing owed right now"
           : requestStatus === "reviewing"
             ? "Payout request under review"
             : "Payout request sent",

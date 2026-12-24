@@ -25,7 +25,6 @@ import WrongAccountForBooking, {
 import {
   bookableHoursForDate,
   earliestBookableDateKey,
-  formatDateKeyLong,
   leadTimeMsFromHours,
   type SlotOpenCheck,
 } from "@/lib/bookingSlots";
@@ -1204,7 +1203,6 @@ export default function HomeVisitBookingWizard({
             <div className="flex justify-between gap-4">
               <dt className="shrink-0 text-slate-500">When</dt>
               <dd className="min-w-0 text-right text-slate-700 [overflow-wrap:anywhere]">
-                {bookDate && formatDateKeyLong(bookDate)},{" "}
                 {slotDateTime && formatSlotTime(new Date(slotDateTime).toISOString(), timezone)}
               </dd>
             </div>
@@ -1257,7 +1255,7 @@ export default function HomeVisitBookingWizard({
                 >
                   <span className="block font-bold text-slate-900">Pay online now</span>
                   <span className="mt-1 block text-slate-500">
-                    Confirmed faster - a locked-in therapist doesn&apos;t need admin approval.
+                    Confirmed faster, and nothing to pay at the visit.
                   </span>
                 </button>
                 <button

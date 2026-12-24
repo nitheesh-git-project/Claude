@@ -278,6 +278,10 @@ Lead time, the whole-hour rule, the one month grid, the service picker, and aski
   a clock shifted to the zone's wall time. Built in local time, an admin on a
   UTC laptop chose "10:00", sent 15:30 IST, and every route refused it as
   "Sessions start on the hour". `bookingSlotsZoned.test.ts` pins it.
+  A form that suggests a time suggests one somebody can take: the referral
+  form moves its suggestion to the chosen therapist's first free hour once
+  the hours are in (`earliestSlot` with `isOpen`), and clears an hour the
+  admin picked that they cannot take. It opened on 10 PM and was refused.
   **The service is chosen before the slot, from one picker.** Both public
   wizards used a native `<select>` of one line per option -- `/book` in Step
   2, so a patient picked a date and an hour while the header still read

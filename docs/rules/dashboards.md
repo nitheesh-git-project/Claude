@@ -831,7 +831,8 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   **Same again?** (the care they last had, with the physiotherapist they had
   it with, opening `/book?from=dashboard&category=…&therapist=…` -- the
   therapist is a *request*, and the card says the clinic confirms who is
-  free), and two tiles, **Something new** (the wizard) and **Chat to book**.
+  free; a card built from a session still to come asks **Need another
+  session?** and never says "last time"), and two tiles, **Something new** (the wizard) and **Chat to book**.
   A patient with neither a programme nor a "Same again?" sees one booking
   card: **Book your first session** if they have never been seen, **Book your
   next session** if they have (`hasBeenSeen`: a completed session that was not

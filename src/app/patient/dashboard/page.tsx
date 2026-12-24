@@ -258,7 +258,7 @@ export default async function PatientDashboardPage() {
         lead={<PatientHomeLead programme={d.homeProgramme} sameAgain={d.homeSameAgain} seenBefore={d.homeSeenBefore} />}
         cells={d.overviewCells}
         feed={feed}
-        feedEmptyBody="Bookings, payments and health-profile updates show up here as they happen."
+        feedEmptyBody="Past sessions are under Sessions, and every receipt is under Payments."
         actions={[
           // Booking itself is the lead above (programme, "Same again?",
           // Something new, Chat to book); repeating it here was a second

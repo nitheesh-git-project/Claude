@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { hasBeenSeen, pickHomeProgramme, pickSameAgain, type HomeAppointment, type HomeProgrammePurchase } from "./patientHomeCards";
+import { hasBeenSeen, pickHomeProgramme, pickSameAgain as pick, type HomeAppointment, type HomeProgrammePurchase } from "./patientHomeCards";
 
 const active = new Map([
   ["cat-ortho", "Orthopaedic care"],
   ["cat-desk", "Desk and posture care"],
 ]);
 const names = new Map([["th-1", "Dr. Priya Nair"]]);
+const NOW = Date.parse("2026-11-20T10:00:00Z");
+const pickSameAgain = (rows: HomeAppointment[], cats: typeof active, who: typeof names, nowMs = NOW) =>
+  pick(rows, cats, who, nowMs);
 
 function appt(p: Partial<HomeAppointment>): HomeAppointment {
   return {
@@ -47,6 +50,14 @@ describe("pickSameAgain", () => {
       names
     );
     expect(s?.categoryId).toBe("cat-ortho");
+    expect(s?.upcoming).toBe(false);
+  });
+
+  it("says when the session it is built from has not happened yet", () => {
+    const rows = [appt({ id: "up", status: "confirmed", slot_time: "2026-12-01T10:00:00Z" })];
+    expect(pickSameAgain(rows, active, names)?.upcoming).toBe(true);
+    // Past its time and not marked done yet: that was the last one.
+    expect(pickSameAgain(rows, active, names, Date.parse("2026-12-02T10:00:00Z"))?.upcoming).toBe(false);
   });
 
   it("skips programme sessions, no-shows, cancellations and switched-off services", () => {

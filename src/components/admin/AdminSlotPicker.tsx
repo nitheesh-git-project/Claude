@@ -202,18 +202,22 @@ export default function AdminSlotPicker({
  * The initial `{dateKey, hour}` for a fresh picker: the earliest slot the
  * lead-time rule allows, so the commonest choice needs no taps. Returns an
  * empty date when nothing qualifies, which the caller must treat as "no
- * availability" rather than assuming a day.
+ * availability" rather than assuming a day. With `isOpen` (the roster's free
+ * hours, real instants) it is the earliest slot somebody can take.
  */
 export function earliestSlot(
   nowMs: number,
   leadTimeMs: number = BOOKING_LEAD_TIME_MS,
-  timeZone: string | null = CLINIC_TIMEZONE
+  timeZone: string | null = CLINIC_TIMEZONE,
+  isOpen: SlotOpenCheck = null
 ): { dateKey: string; hour: number | null } {
   const wallNowMs = wallClockMs(nowMs, timeZone);
-  const dateKey = earliestBookableDateKey(wallNowMs, leadTimeMs) ?? "";
+  const shift = wallClockShiftMs(nowMs, timeZone);
+  const openOnGrid: SlotOpenCheck = isOpen ? (shiftedMs: number) => isOpen(shiftedMs - shift) : null;
+  const dateKey = earliestBookableDateKey(wallNowMs, leadTimeMs, openOnGrid) ?? "";
   return {
     dateKey,
-    hour: dateKey ? (bookableHoursForDate(dateKey, wallNowMs, leadTimeMs)[0] ?? null) : null,
+    hour: dateKey ? (bookableHoursForDate(dateKey, wallNowMs, leadTimeMs, openOnGrid)[0] ?? null) : null,
   };
 }
 
