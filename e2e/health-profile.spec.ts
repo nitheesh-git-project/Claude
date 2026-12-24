@@ -834,10 +834,13 @@ test("SPAM-005: a double click inside one frame sends one request", async ({ bro
     button?.click();
     button?.click();
   });
-  expect(sent, `${sent} requests reached the server from one double click`).toBe(1);
-  // The route handler holds the request 1.5s before letting it through, so
-  // give the write time to land before counting.
+  // The route handler hears of a request a moment after the click, so counting
+  // at once could read 0 on a busy runner. It then holds the request 1.5s, so
+  // give the write time to land.
+  await expect.poll(() => sent, { timeout: 10_000 }).toBeGreaterThan(0);
   await expect.poll(() => countRequests("pending"), { timeout: 30_000 }).toBe(1);
+  // Counted last: by now a second or third request would have been heard too.
+  expect(sent, `${sent} requests reached the server from one double click`).toBe(1);
   await ctx.close();
 });
 
