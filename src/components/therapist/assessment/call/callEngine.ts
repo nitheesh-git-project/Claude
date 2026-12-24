@@ -25,13 +25,15 @@ import {
   peopleBut,
   pickPatient,
   pictureAdvice,
+  bodyOf,
+  nextTry,
   readsTooSlowly,
   steadyValue,
-  takeHeld,
   type Box,
   type HoldState,
   type Seen,
 } from "@/lib/callMeasure";
+import type { Pt } from "@/lib/angleMeasure";
 import { cameraViewFor, imageToolPoints, measurePose, type PoseLandmark, type Side } from "@/lib/poseMeasure";
 
 // Reads the video call's tab on the physiotherapist's own computer and works
@@ -41,6 +43,10 @@ import { cameraViewFor, imageToolPoints, measurePose, type PoseLandmark, type Si
 // picked once for the whole check and carries on from step to step.
 
 export type CallTarget = { movement: string; side: Side };
+/** The very picture a held reading was read from, with its points in the
+ *  picture's own pixels, for the physiotherapist to check. It stays in this
+ *  computer's memory until the next reading, step or Stop. */
+export type CallShot = { value: number; picture: HTMLCanvasElement; points: readonly Pt[] };
 export type CallState = {
   phase: "off" | "starting" | "on";
   problem: string | null;
@@ -61,9 +67,13 @@ export type CallState = {
    *  then is the patient told to relax. A leg lying still before the bend
    *  holds as well as one at the end of it. */
   taken: number | null;
+  /** The picture of the reading just used, up to be checked. */
+  checking: CallShot | null;
+  /** This computer is too slow for the accurate tracker. */
+  rough: boolean;
 };
 
-const OFF: CallState = { phase: "off", problem: null, value: null, held: null, advice: null, people: 0, patientView: "closed", measuring: false, reading: false, taken: null };
+const OFF: CallState = { phase: "off", problem: null, value: null, held: null, advice: null, people: 0, patientView: "closed", measuring: false, reading: false, taken: null, checking: null, rough: false };
 const PEOPLE = 3; // the patient, the physiotherapist's own tile, and our own view shown back
 const FIND_EVERY_MS = 700;
 const SEARCH_EVERY_MS = 200;
@@ -112,6 +122,7 @@ export function createCallEngine() {
   let finder: PoseTracker | null = null;
   let reader: PoseTracker | null = null;
   let readerAt = 0;
+  let rough = false;
   let took: number[] = [];
   let swapping = false;
   /** When a reading was last taken. */
@@ -123,6 +134,8 @@ export function createCallEngine() {
   let reading: CanvasRenderingContext2D | null = null;
   let clock: Ticker | null = null;
   let hold: HoldState = NO_HOLD;
+  /** The picture of the best hold so far: only a hold with one is offered. */
+  let shot: (CallShot & { of: number }) | null = null;
   let following: { x: number; y: number } | null = null;
   let region: Box | null = null;
   let people: Seen[] = [];
@@ -156,6 +169,7 @@ export function createCallEngine() {
       try {
         const loaded = await loadPoseTracker(READERS[i]);
         readerAt = i;
+        rough = READERS[i].model !== "heavy";
         took = [];
         return loaded;
       } catch (err) {
@@ -207,6 +221,7 @@ export function createCallEngine() {
     look = 0;
     personAt = null;
     hold = NO_HOLD;
+    shot = null;
     following = null;
     region = null;
     people = [];
@@ -451,7 +466,7 @@ export function createCallEngine() {
           const from = performance.now();
           landmarks = reader.detect(reading.canvas, now);
           took = [...took.slice(0, 1), ...took.slice(1).slice(-7), performance.now() - from];
-          if (readsTooSlowly(took)) void quickerReader();
+          if (readsTooSlowly(took, READERS[readerAt]?.slowMs ?? Infinity)) void quickerReader();
         } catch {
           // This frame could not be read; the next one is on its way.
         }
@@ -462,9 +477,18 @@ export function createCallEngine() {
       readAt = now;
       givenUp = null;
     }
-    hold = addReading(hold, result?.ok ? result.value : null, now);
-    const value = steadyValue(hold);
     const points = landmarks && result?.ok ? imageToolPoints({ ...target, landmarks, frame: READ }) : null;
+    const read = result?.ok ? result.value : null;
+    hold = addReading(hold, read, now, target.movement, landmarks && region && result?.ok ? bodyOf({ ...target, landmarks, region }) : null);
+    const value = steadyValue(hold);
+    // Offered as one: a picture from the hold, and the number its own dots give.
+    if (hold.best !== null && hold.best !== shot?.of && read !== null && Math.abs(read - hold.best) <= 1 && points && reading) {
+      const picture = document.createElement("canvas");
+      picture.width = READ.width;
+      picture.height = READ.height;
+      picture.getContext("2d")?.drawImage(reading.canvas, 0, 0);
+      shot = { of: hold.best, value: read, picture, points };
+    }
     const shown: CallPicture | null = region && {
       tab: picture,
       region,
@@ -485,11 +509,12 @@ export function createCallEngine() {
     const other = target.side === "left" ? "right" : "left";
     set({
       value,
-      held: hold.best,
+      held: state.checking ? null : (shot?.value ?? null),
+      rough,
       people: people.length,
       measuring: now - shownAt < KEEP_PICTURE_MS,
       reading: points !== null,
-      taken: hold.leaving ?? (now - tookAt < SAY_GOT_IT_MS ? state.taken : null),
+      taken: state.checking?.value ?? hold.leaving ?? (now - tookAt < SAY_GOT_IT_MS ? state.taken : null),
       advice: !region
         ? "Can't see the patient yet. In Meet, pin their video so it is large in the tab you picked."
         : ((landmarks && personAt && pictureAdvice({ landmarks, frame: READ, box: personAt, view: cameraViewFor(target.movement) })) ??
@@ -555,22 +580,33 @@ export function createCallEngine() {
       if (next && target && next.movement === target.movement && next.side === target.side) return;
       target = next;
       hold = NO_HOLD;
-      set({ value: null, held: null, taken: null, advice: null, ...(next ? {} : { measuring: false, reading: false }) });
+      shot = null;
+      set({ value: null, held: null, taken: null, checking: null, advice: null, ...(next ? {} : { measuring: false, reading: false }) });
     },
     setPanel(canvas: HTMLCanvasElement | null) {
       panel = canvas;
     },
-    /** The held reading was used: the next hold is a new try. */
+    /** The held reading was used: its picture stays up to be checked. */
     take() {
-      hold = takeHeld(hold);
+      if (!shot) return;
       tookAt = performance.now();
-      set({ held: null, taken: hold.leaving });
+      set({ held: null, taken: shot.value, checking: shot });
+      shot = null;
+      hold = NO_HOLD;
+    },
+    /** The next hold is a new try. */
+    again() {
+      if (!state.checking || !target) return;
+      hold = nextTry(state.checking.value, target.movement);
+      shot = null;
+      set({ checking: null, taken: hold.leaving });
     },
     switchPerson() {
       following = nextPerson(people.map((p) => p.box), following, ownView);
       chosen = true;
       region = null; // looked for again at once, starting from them
       hold = NO_HOLD;
+      shot = null;
       set({ value: null, held: null, taken: null });
     },
   };

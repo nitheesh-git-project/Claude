@@ -14,15 +14,21 @@ import {
   MIN_VISIBILITY,
   POSE_POINTS,
   betterHeld,
+  imageToolPoints,
   type FrameSize,
   type PoseLandmark,
   type Sample,
 } from "@/lib/poseMeasure";
 
-/** The movements offered on the call. A trial of the knee bend first (owner,
- *  24 Dec 2026): the engine reads every movement poseMeasure.ts does, so
- *  another joins by being listed here, after it has been tried on a call. */
-export const CALL_MEASURE_MOVEMENTS: readonly string[] = ["knee_flexion"];
+/** The movements offered on the call: the knee, bent and straightened, which
+ *  are the same three points read from the side (owner, 24 Dec 2026). The
+ *  engine reads every movement poseMeasure.ts does, so another joins by being
+ *  listed here, after it has been tried on real pictures of it. */
+export const CALL_MEASURE_MOVEMENTS: readonly string[] = ["knee_flexion", "knee_extension"];
+
+/** Straightening: short of straight is a minus number, so the end of the range
+ *  is the reading nearest to straight, not the one furthest from it. */
+const straightens = (movement: string) => movement === "knee_extension";
 
 export function callMeasures(movement: string | null | undefined): boolean {
   return !!movement && CALL_MEASURE_MOVEMENTS.includes(movement);
@@ -253,51 +259,91 @@ export function findOwnView(rgba: ArrayLike<number>, width: number, height: numb
 /** What the live number is doing: the last few readings, the best one held,
  *  and - after one is used - the reading to move away from before the next
  *  hold counts, so one hold is not offered twice. */
-export type HoldState = { samples: readonly Sample[]; best: number | null; leaving: number | null };
+export type HoldState = { samples: readonly CallSample[]; best: number | null; leaving: number | null };
+/** A reading, and where the body was: the points that must keep still for it
+ *  to be a hold, and the limb's own length to judge that by. */
+export type CallSample = Sample & { body?: Body | null };
+export type Body = { points: readonly Spot[]; limb: number };
 export const NO_HOLD: HoldState = { samples: [], best: null, leaving: null };
 
 /** A hold on the call needs this many readings in it. On a slow computer a
  *  second and a half can hold three, and three that happen to agree are not a
- *  person holding still: there the hold is timed over up to twice as long. */
+ *  person holding still: there the hold is timed over for longer instead. */
 const HOLD_READINGS = 6;
-const SLOW_HOLD_MS = HOLD_MS * 2;
+const SLOW_HOLD_MS = 4000;
 /** How far apart a hold's readings may lie. Wider than the patient's own
  *  camera (HOLD_TOLERANCE): a call's video is softer, and its numbers wobble. */
-const CALL_HOLD_DEGREES = 6;
-/** Losing sight for less than this is a blink, not the end of the hold. */
-const BLINK_MS = 600;
+const CALL_HOLD_DEGREES = 4;
+/** How far a point of the body may move during a hold, as a share of the limb.
+ *  A patient who leans or reaches drags the tracker's knee off their own knee
+ *  while the leg lies still. On a real clip of a leg bent about 10 degrees,
+ *  read four ways, the highest hold was 14 to 18 without these two limits on
+ *  three of them, and 8 to 12 with them. */
+const BODY_STILL_SHARE = 0.18;
+/** Losing sight for less than this is a blink (one missed picture on a slow
+ *  computer), not the end of the hold. */
+const BLINK_MS = 1000;
+
+/** The shoulder and the limb's own points, in the tab's pixels: `region` is the
+ *  part of the tab the landmarks were read in. Null when they are not seen. */
+export function bodyOf(input: { movement: string; side: "left" | "right"; landmarks: readonly PoseLandmark[]; region: Box }): Body | null {
+  const { movement, side, landmarks, region } = input;
+  const limb = imageToolPoints({ movement, side, landmarks, frame: region });
+  const shoulder = landmarks[POSE_POINTS[`${side}_shoulder`]];
+  if (!limb || limb.length < 2 || !shoulder) return null;
+  const points = [...limb, { x: shoulder.x * region.width, y: shoulder.y * region.height }].map((p) => ({ x: p.x + region.x, y: p.y + region.y }));
+  return { points, limb: Math.hypot(limb[0].x - limb[1].x, limb[0].y - limb[1].y) };
+}
+
+/** Whether the body kept still over these readings. The outermost place on each
+ *  side is set aside, like the outermost readings. */
+function keptStill(hold: readonly CallSample[]): boolean {
+  const bodies = hold.flatMap((s) => (s.body ? [s.body] : []));
+  if (bodies.length < HOLD_READINGS) return true; // Nothing to judge it by.
+  const limbs = bodies.map((b) => b.limb).sort((a, b) => a - b);
+  const allowed = BODY_STILL_SHARE * limbs[Math.floor(limbs.length / 2)];
+  const spread = (values: number[]) => {
+    const inner = values.sort((a, b) => a - b).slice(1, -1);
+    return inner[inner.length - 1] - inner[0];
+  };
+  return bodies[0].points.every((_, i) => Math.hypot(spread(bodies.map((b) => b.points[i].x)), spread(bodies.map((b) => b.points[i].y))) <= allowed);
+}
 
 /** The number held just now, or null. The highest and the lowest reading are
  *  set aside, so one stray picture does not spoil a real hold. */
-function heldOnCall(samples: readonly Sample[], nowMs: number): number | null {
+function heldOnCall(samples: readonly CallSample[], nowMs: number): number | null {
   const lately = samples.filter((s) => s.atMs >= nowMs - HOLD_MS);
   const hold = lately.length >= HOLD_READINGS ? lately : samples.filter((s) => s.atMs >= nowMs - SLOW_HOLD_MS).slice(-HOLD_READINGS);
   if (hold.length < HOLD_READINGS || nowMs - hold[0].atMs < HOLD_MS * 0.8) return null;
   const values = hold.map((s) => s.value).sort((x, y) => x - y).slice(1, -1);
-  if (values[values.length - 1] - values[0] > CALL_HOLD_DEGREES) return null;
+  if (values[values.length - 1] - values[0] > CALL_HOLD_DEGREES || !keptStill(hold)) return null;
   return Math.round(values[Math.floor(values.length / 2)]);
 }
 
 /** Moving this far from a used reading starts the next try. */
 export const NEXT_TRY_DEGREES = 10;
 
-export function addReading(state: HoldState, value: number | null, nowMs: number): HoldState {
+export function addReading(state: HoldState, value: number | null, nowMs: number, movement = "knee_flexion", body: Body | null = null): HoldState {
   if (value === null) {
     const last = state.samples[state.samples.length - 1];
     return !last || nowMs - last.atMs < BLINK_MS ? state : { ...state, samples: [] };
   }
-  const samples = [...state.samples.filter((s) => s.atMs >= nowMs - SLOW_HOLD_MS), { atMs: nowMs, value }];
+  const samples = [...state.samples.filter((s) => s.atMs >= nowMs - SLOW_HOLD_MS), { atMs: nowMs, value, body }];
   if (state.leaving !== null) {
     if (Math.abs(value - state.leaving) <= NEXT_TRY_DEGREES) return { ...state, samples };
-    return { samples: [{ atMs: nowMs, value }], best: null, leaving: null };
+    return { samples: [{ atMs: nowMs, value, body }], best: null, leaving: null };
   }
   const held = heldOnCall(samples, nowMs);
-  return { ...state, samples, best: held === null ? state.best : betterHeld(state.best, held) };
+  if (held === null) return { ...state, samples };
+  const best = straightens(movement) ? Math.max(state.best ?? held, held) : betterHeld(state.best, held);
+  return { ...state, samples, best };
 }
 
-/** The physiotherapist used the held reading: the next try starts clean. */
-export function takeHeld(state: HoldState): HoldState {
-  return { samples: [], best: null, leaving: state.best };
+/** The physiotherapist asked for the next reading: it starts clean. After a
+ *  bend it waits until they have moved away from the one just used. A knee that
+ *  is straightening has only a few degrees to move, so there it does not. */
+export function nextTry(used: number, movement: string): HoldState {
+  return { samples: [], best: null, leaving: straightens(movement) ? null : used };
 }
 
 /** The number to show: the middle of the last third of a second, or of the last
@@ -306,27 +352,30 @@ export function takeHeld(state: HoldState): HoldState {
 export function steadyValue(state: HoldState): number | null {
   const newest = state.samples[state.samples.length - 1]?.atMs ?? 0;
   const near = state.samples.filter((s) => s.atMs >= newest - 300);
-  const last = (near.length >= 3 ? near : state.samples.filter((s) => s.atMs >= newest - 1000).slice(-3)).map((s) => s.value).sort((a, b) => a - b);
+  const last = (near.length >= 3 ? near : state.samples.filter((s) => s.atMs >= newest - 1500).slice(-3)).map((s) => s.value).sort((a, b) => a - b);
   return last.length === 0 ? null : last[Math.floor(last.length / 2)];
 }
 
-/** The ways to run the accurate tracker, best first. A laptop with an ordinary
- *  graphics chip stays on the first; one whose browser only imitates a chip
- *  is far quicker on the processor, and an old one needs the middle model. */
+/** The ways to run the accurate tracker, best first, and how long a picture may
+ *  take before the next is tried. A laptop with an ordinary graphics chip stays
+ *  on the first; one whose browser only imitates a chip is far quicker on the
+ *  processor. The middle model is the last resort, for an old computer: on the
+ *  clip above it read 16 to 26 degrees where the accurate one kept to 6 to 9, so
+ *  the accurate one is kept while it can still take a hold's six readings in
+ *  time. The panel says when it could not be (`rough`). */
 export const READERS = [
-  { model: "heavy", on: "GPU" },
-  { model: "heavy", on: "CPU" },
-  { model: "full", on: "CPU" },
+  { model: "heavy", on: "GPU", slowMs: 220 },
+  { model: "heavy", on: "CPU", slowMs: 650 },
+  { model: "full", on: "CPU", slowMs: Infinity },
 ] as const;
 
-/** Slower than this per picture and a person's movement is not followed. */
-const SLOW_READ_MS = 220;
 const STUCK_READ_MS = 900;
 
-/** Whether one picture after the first took so long that nothing else on the
- *  page gets a turn. */
+/** Whether pictures after the first take so long that nothing else on the page
+ *  gets a turn. One is a hiccup (a call starting to share, say) and does not
+ *  cost the accurate tracker; two are how this computer is. */
 export function isStuck(tookMs: readonly number[]): boolean {
-  return tookMs.slice(1).some((ms) => ms > STUCK_READ_MS);
+  return tookMs.slice(1).filter((ms) => ms > STUCK_READ_MS).length >= 2;
 }
 
 /** Whether the browser's graphics chip is an imitation, by its own name: a
@@ -335,14 +384,14 @@ export function imitatesChip(renderer: string | null): boolean {
   return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(renderer ?? "");
 }
 
-/** Whether the tracker in use is too slow, from how long its last pictures
+/** Whether the tracker in use is slower than `slowMs`, from how long its last pictures
  *  took. The first is its own warming up, and says nothing by itself. */
-export function readsTooSlowly(tookMs: readonly number[]): boolean {
+export function readsTooSlowly(tookMs: readonly number[], slowMs: number): boolean {
   const warm = tookMs.slice(1);
   if (isStuck(tookMs)) return true;
   if (warm.length < 4) return false;
   const sorted = [...warm].sort((a, b) => a - b);
-  return sorted[Math.floor(sorted.length / 2)] > SLOW_READ_MS;
+  return sorted[Math.floor(sorted.length / 2)] > slowMs;
 }
 
 /**

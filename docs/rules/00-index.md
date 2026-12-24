@@ -153,7 +153,7 @@ rg -i "<the thing you are seeing>" docs/rules/
 - Strength and balance care and Heart and lung rehabilitation are condition types of their own (Health Profile redesign, phase 6a: the server side and the data; phase 6b draws the screens)
 - The guided video assessment is live, therapist-led, and gated by the server (Health Profile redesign, phase 7a: the server side; phase 7b: the therapist's session cockpit and the patient's companion screen)
 - Measuring with the patient's camera: the picture stays on the patient's device, only one number crosses, and the physiotherapist decides (owner's items 11-13, 2026-12)
-- Measuring on the call: the physiotherapist's own laptop reads the Meet tab they are already watching, and nobody else has to do anything (owner's choice of "option 1", 24 Dec 2026; a trial of the knee bend)
+- Measuring on the call: the physiotherapist's own laptop reads the Meet tab they are already watching, and nobody else has to do anything (owner's choice of "option 1", 24 Dec 2026; a trial of the knee bend and straightening)
 - Home exercises are taught live on video, watched, and only read by the patient (Health Profile redesign, phase 7d: the server side, then the screens: the cockpit's teach tool, the 93 pictures, the companion demo, the patient's card and the chart section)
 - A test step shows what to say, the box to fill and Save; the rest is under *More* (owner asked for the easiest check for both sides, 24 Dec 2026)
 - Everyday questions before the call: the patient answers on their phone, the physiotherapist goes over them and saves (owner asked, 24 Dec 2026)

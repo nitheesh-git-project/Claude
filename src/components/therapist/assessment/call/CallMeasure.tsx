@@ -1,7 +1,10 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
-import { CALL_OFF, createCallEngine, type CallEngine, type CallState } from "@/components/therapist/assessment/call/callEngine";
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import AngleStage from "@/components/profile/progress/angle/AngleStage";
+import { CALL_OFF, createCallEngine, type CallEngine, type CallShot, type CallState } from "@/components/therapist/assessment/call/callEngine";
+import { angleMovementFor, meaningLine, measureAngle, type Pt } from "@/lib/angleMeasure";
+import { IDENTITY } from "@/lib/angleView";
 import { PICTURE_ASPECT } from "@/lib/callMeasure";
 import type { Side } from "@/lib/poseMeasure";
 
@@ -46,19 +49,116 @@ const quiet = `${button} border border-slate-300 bg-white text-slate-800 hover:b
 /** The picture has just arrived under a long form: bring all of it on screen. */
 const bringIntoView = (el: HTMLElement | null) => el?.scrollIntoView({ block: "nearest" });
 
+/** Puts a reading in the step's box; `instead`: in place of that earlier one. */
+type UseReading = (value: number, instead?: number) => void;
+
+/** The live picture's own shape and place, so nothing jumps when it freezes. */
+const STAGE = "aspect-[2/1] min-h-[220px] w-full min-w-0 self-start sm:w-auto sm:flex-[2_1_0]";
+const nothing = () => {};
+
+/**
+ * The picture the reading came from, with its dots. The tracker can put a dot
+ * on the other knee, or read a soft picture ten degrees out, and a number alone
+ * does not show it: here the physiotherapist sees each dot and drags one that
+ * is off, and the number in the box follows. Right already, it asks nothing.
+ */
+function CheckDots({ shot, movement, rough, onUse, onAgain, onStop }: { shot: CallShot; movement: string; rough: boolean; onUse: UseReading; onAgain: () => void; onStop: () => void }) {
+  const def = angleMovementFor(movement)!;
+  const [points, setPoints] = useState<readonly Pt[]>(shot.points);
+  const [active, setActive] = useState<number | null>(null);
+  const [opposite, setOpposite] = useState(false);
+  // Which way the knee went matters at straight, never at the end of a bend.
+  const pastStraight = movement === "knee_extension" ? def.oppositeLabel : null;
+  const moved = points !== shot.points || opposite;
+  const image = { width: shot.picture.width, height: shot.picture.height };
+  const result = moved ? measureAngle({ movement, points: [...points], image, opposite }) : null;
+  const value = result === null ? shot.value : result.ok ? result.value : null;
+
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => headingRef.current?.focus({ preventScroll: true }), []);
+
+  // What the box holds from here, so a correction replaces it and nothing else.
+  const inBox = useRef(shot.value);
+  useEffect(() => {
+    if (value === null || value === inBox.current) return;
+    onUse(value, inBox.current);
+    inBox.current = value;
+  }, [value, onUse]);
+
+  return (
+    <div
+      ref={bringIntoView}
+      data-testid="call-measure"
+      data-phase="checking"
+      className="scroll-mb-60 scroll-mt-20 space-y-3 rounded-xl border border-teal-200 bg-teal-50/60 p-3"
+    >
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <div className={STAGE}>
+          <AngleStage
+            img={shot.picture}
+            original={image}
+            matrix={IDENTITY}
+            points={points.map((pt, i) => ({ pt, tone: "landmark", label: `Dot ${i + 1}, the ${def.landmarks[i].label.toLowerCase()}` }))}
+            activeIndex={active}
+            vertexIndex={1}
+            armIndices={[0, 2]}
+            referenceIndices={null}
+            uprightFrom={null}
+            onBegin={nothing}
+            onPlace={nothing}
+            onMove={(i, pt) => setPoints((all) => all.map((p, j) => (j === i ? pt : p)))}
+            onSelect={setActive}
+          />
+        </div>
+        <div className="flex min-w-0 flex-col gap-2 sm:flex-[1_1_0]">
+          <p data-testid="call-measure-used" className="font-display text-5xl font-extrabold tabular-nums text-slate-900">
+            {value === null ? "–" : `${value}°`}
+          </p>
+          {pastStraight && value !== null && <p className="text-sm font-semibold text-slate-800">{meaningLine(movement, value)}</p>}
+          <h4 ref={headingRef} tabIndex={-1} className="text-base font-bold text-slate-900 outline-none">
+            Is each dot on the joint?
+          </h4>
+          <p className="text-sm text-slate-700">
+            {result && !result.ok
+              ? result.message
+              : rough
+                ? "Look closely: on this computer the dots are less exact. Drag any that is off."
+                : "Drag one if it is off. The number in the box follows."}
+          </p>
+          <p role="status" className="sr-only">
+            {value === null ? "" : `${meaningLine(movement, value) ?? `${value} degrees.`} It is in the box.`}
+          </p>
+          {pastStraight && (
+            <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-sm font-semibold text-slate-800">
+              <input type="checkbox" checked={opposite} onChange={(e) => setOpposite(e.target.checked)} className="h-4 w-4 accent-teal-700" />
+              {pastStraight}
+            </label>
+          )}
+          <button type="button" data-testid="call-measure-again" onClick={onAgain} className={quiet}>
+            Take another reading
+          </button>
+          <button type="button" data-testid="call-measure-stop" onClick={onStop} className={quiet}>
+            Stop measuring
+          </button>
+        </div>
+      </div>
+      <p className="text-xs text-slate-600">An estimate. This picture is on this computer only, and is gone when you move on.</p>
+    </div>
+  );
+}
+
 /**
  * "Measure on the call": the patient's video from the Meet tab, here beside
  * the reading box, with the limb's lines and the live angle on it. When they
- * hold still the number is held, and "Use this" puts it in the box; nothing
+ * hold still the number is held, and "Use this" puts it in the box and keeps
+ * the picture it was read from up to be checked (CheckDots); nothing
  * is saved until the step's own Save. The patient sees it too when the
  * patient view is shared in Meet (PatientView.tsx).
  */
-export default function CallMeasure({ movement, side, onUse }: { movement: string; side: Side | null; onUse: (value: number) => void }) {
+export default function CallMeasure({ movement, side, onUse }: { movement: string; side: Side | null; onUse: UseReading }) {
   const engine = useContext(CallContext)!;
-  const { subscribe, getState, setPanel, start, stop, take, switchPerson } = engine;
+  const { subscribe, getState, setPanel, start, stop, take, again, switchPerson } = engine;
   const state = useSyncExternalStore(subscribe, getState, () => CALL_OFF);
-
-  const [used, setUsed] = useState<number | null>(null);
 
   useEffect(() => {
     engine.setTarget(side ? { movement, side } : null);
@@ -89,6 +189,10 @@ export default function CallMeasure({ movement, side, onUse }: { movement: strin
         )}
       </div>
     );
+  }
+
+  if (state.checking) {
+    return <CheckDots shot={state.checking} movement={movement} rough={state.rough} onUse={onUse} onAgain={again} onStop={stop} />;
   }
 
   return (
@@ -123,7 +227,6 @@ export default function CallMeasure({ movement, side, onUse }: { movement: strin
                 data-testid="call-measure-use"
                 onClick={() => {
                   onUse(state.held!);
-                  setUsed(state.held);
                   take();
                 }}
                 className={`${button} min-h-[52px] w-full bg-teal-700 text-base text-white hover:bg-teal-800`}
@@ -132,7 +235,7 @@ export default function CallMeasure({ movement, side, onUse }: { movement: strin
               </button>
             ) : (
               <p className="flex min-h-[52px] items-center text-sm font-semibold text-slate-700">
-                {used === null ? "Ask them to hold still at the end." : `${used}° is in the box. Save it, or measure again.`}
+                Ask them to hold still at the end, arms off the leg.
               </p>
             )}
           </div>

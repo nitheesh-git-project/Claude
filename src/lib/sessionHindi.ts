@@ -7,7 +7,8 @@
 // The Hindi is a first draft: a native speaker on the clinic's side should read
 // it before it is relied on (docs/rules/clinical.md, "Hindi on the patient's
 // screen"). Offered only while Settings -> Booking rules has Hindi on, the one
-// switch for every Hindi draft. The scored questionnaires are not here: a
+// switch for every Hindi draft. The home exercises have their own file
+// (exerciseHindi.ts). The scored questionnaires are not here: a
 // questionnaire counts only in a translation that has been tested.
 
 const score = (part: string) => `अभी आपके ${part} में कितना दर्द है? 0 से 10 तक एक नंबर बताइए।`;
@@ -173,9 +174,9 @@ export function counterInHindi(text: string): string {
 export type SessionLanguage = "en" | "hi";
 
 /** The line a screen shows large, and the English to keep under it when the
- *  large one is Hindi. */
-export function spoken(line: string, language: SessionLanguage): { text: string; lang: SessionLanguage; english: string | null } {
-  const hindi = language === "hi" ? inHindi(line) : null;
+ *  large one is Hindi. `more`: lines kept elsewhere (the home exercises'). */
+export function spoken(line: string, language: SessionLanguage, more?: Readonly<Record<string, string>>): { text: string; lang: SessionLanguage; english: string | null } {
+  const hindi = language === "hi" ? (inHindi(line) ?? more?.[line]) : null;
   return hindi ? { text: hindi, lang: "hi", english: line } : { text: line, lang: "en", english: null };
 }
 

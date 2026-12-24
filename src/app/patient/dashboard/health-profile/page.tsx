@@ -23,6 +23,7 @@ import HealthProfileActions from "@/components/profile/HealthProfileActions";
 import MedicalDocumentsPanel from "@/components/profile/MedicalDocumentsPanel";
 import CarePlanHistory from "@/components/therapist/CarePlanHistory";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { readBookingHindiEnabled } from "@/lib/bookingHindiServer";
 import { loadCarePlanHistory } from "@/lib/carePlanServer";
 import { parseAdminSettings, SITE_SETTINGS_SELECT } from "@/lib/adminSettings";
 import {
@@ -334,7 +335,10 @@ export default async function PatientHealthProfilePage() {
   // (profiles_select_own), which is the same lookup every dashboard makes
   // for a therapist's name.
   const carePlanAdmin = createAdminClient();
-  const carePlanVersions = await loadCarePlanHistory(carePlanAdmin, user.id);
+  const [carePlanVersions, hindiOffered] = await Promise.all([
+    loadCarePlanHistory(carePlanAdmin, user.id),
+    readBookingHindiEnabled(carePlanAdmin).then((on) => on === true),
+  ]);
   const carePlanAuthorNames = new Map<string, string>();
   if (carePlanVersions.length > 0) {
     const { data: authors } = await carePlanAdmin
@@ -658,7 +662,7 @@ export default async function PatientHealthProfilePage() {
           >
             {statusSlice.length > 0 && profileTop(statusSlice, intakeBanner)}
 
-            {gate.reason !== "awaiting_therapist" && <HomeExercisesCard read={homeExercises} voice={isPeds ? "parent" : "patient"} />}
+            {gate.reason !== "awaiting_therapist" && <HomeExercisesCard read={homeExercises} voice={isPeds ? "parent" : "patient"} hindiOffered={hindiOffered} />}
 
             {diaryKinds.length > 0 && <DiaryLogButton profileKind={profileKind} />}
 
@@ -807,7 +811,7 @@ export default async function PatientHealthProfilePage() {
           )}
           </>
 
-            {gate.reason !== "awaiting_therapist" && <HomeExercisesCard read={homeExercises} voice={isPeds ? "parent" : "patient"} />}
+            {gate.reason !== "awaiting_therapist" && <HomeExercisesCard read={homeExercises} voice={isPeds ? "parent" : "patient"} hindiOffered={hindiOffered} />}
 
             {/* Full width under both columns: reports belong to the whole
                 chart rather than to either side of it. */}

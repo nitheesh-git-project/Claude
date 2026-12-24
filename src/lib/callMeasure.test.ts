@@ -25,7 +25,9 @@ import {
   pictureAdvice,
   readsTooSlowly,
   steadyValue,
-  takeHeld,
+  nextTry,
+  bodyOf,
+  READERS,
   viewRegion,
   type Box,
   type HoldState,
@@ -225,23 +227,52 @@ describe("the number that is held", () => {
     expect(run(NO_HOLD, [90, 91, 90, 91, 90, 91, 90], 0, 240).best).toBe(91);
     // A slow computer gets there too, over a longer hold.
     expect(run(NO_HOLD, [90, 91, 90, 91, 90, 91], 0, 480).best).toBe(91);
+    expect(run(NO_HOLD, [90, 91, 90, 91, 90, 91], 0, 650).best).toBe(91);
   });
 
   it("allows for the wobble of a call's picture, and for one stray reading, but not for a moving knee", () => {
-    const wobble = [88, 92, 90, 87, 91, 93, 89, 90, 88, 92, 91, 87, 90, 92, 89, 91];
+    const wobble = [89, 91, 90, 88, 91, 92, 89, 90, 88, 92, 91, 88, 90, 92, 89, 91];
     expect(run(NO_HOLD, wobble, 0).best).toBe(90);
     expect(run(NO_HOLD, wobble.map((v, i) => (i === 8 ? 40 : v)), 0).best).toBe(90);
     expect(run(NO_HOLD, Array.from({ length: 16 }, (_, i) => 60 + i * 2), 0).best).toBeNull();
   });
 
+  it("is not taken while the body moves, however still the number", () => {
+    // Leaning forward over a still leg: the number can sit still 10 degrees out.
+    const at = (lean: number) => ({ points: [{ x: 400, y: 600 }, { x: 600, y: 580 }, { x: 800, y: 620 }, { x: 380 + lean, y: 300 }], limb: 200 });
+    const lying = (lean: (i: number) => number) =>
+      still(18).reduce<HoldState>((s, v, i) => addReading(s, v, i * 100, "knee_flexion", at(lean(i))), NO_HOLD);
+    expect(lying((i) => i * 8).best).toBeNull();
+    expect(lying((i) => (i % 2) * 6).best).toBe(18);
+    expect(lying((i) => (i === 5 ? 90 : 0)).best).toBe(18); // one stray picture
+  });
+
+  it("keeps the straightest reading of a knee that is straightening", () => {
+    const go = (state: HoldState, v: number, from: number) => still(v).reduce<HoldState>((s, x, i) => addReading(s, x, from + i * 100, "knee_extension"), state);
+    const first = go(go(NO_HOLD, -12, 0), -4, 4000);
+    expect(first.best).toBe(-4);
+    expect(go(first, -9, 8000).best).toBe(-4);
+    // Only a few degrees to move: the next try is not made to wait for more.
+    expect(go(nextTry(-4, "knee_extension"), -5, 0).best).toBe(-5);
+  });
+
+  it("judges stillness by the shoulder and the limb, in the tab's own pixels", () => {
+    const points = body({ right_shoulder: [400, 300], right_hip: [400, 600], right_knee: [600, 600], right_ankle: [800, 600] });
+    const region = { x: 100, y: 50, width: FRAME.width, height: FRAME.height };
+    const got = bodyOf({ movement: "knee_flexion", side: "right", landmarks: points, region })!;
+    expect(got.limb).toBeCloseTo(200);
+    expect(got.points[3].x).toBeCloseTo(500);
+    expect(got.points[3].y).toBeCloseTo(350);
+  });
+
   it("starts again when the patient is lost from view, but not for a blink", () => {
     const half = run(NO_HOLD, still(90).slice(0, 8), 0);
-    expect(run(half, [...Array(7).fill(null), ...still(90).slice(0, 8)], 800).best).toBeNull();
+    expect(run(half, [...Array(11).fill(null), ...still(90).slice(0, 8)], 800).best).toBeNull();
     expect(run(half, [null, ...still(90).slice(0, 8)], 800).best).toBe(90);
   });
 
   it("does not offer one hold twice: they move away before the next try counts", () => {
-    const used = takeHeld(run(NO_HOLD, still(95), 0));
+    const used = nextTry(run(NO_HOLD, still(95), 0).best!, "knee_flexion");
     expect(used.best).toBeNull();
     const same = run(used, still(96), 2000);
     expect(same.best).toBeNull();
@@ -252,12 +283,16 @@ describe("the number that is held", () => {
 
 describe("a computer that cannot keep up", () => {
   it("is told from its pictures after the first, not from one slow one", () => {
-    expect(readsTooSlowly([3000])).toBe(false);
-    expect(readsTooSlowly([3000, 40, 35, 300, 38, 41])).toBe(false);
-    expect(readsTooSlowly([500, 260, 270, 250, 280])).toBe(true);
-    expect(readsTooSlowly([500, 2500])).toBe(true);
+    expect(readsTooSlowly([3000], 220)).toBe(false);
+    expect(readsTooSlowly([3000, 40, 35, 300, 38, 41], 220)).toBe(false);
+    expect(readsTooSlowly([500, 260, 270, 250, 280], READERS[0].slowMs)).toBe(true);
+    // The accurate tracker is kept a little longer on the processor.
+    expect(readsTooSlowly([500, 260, 270, 250, 280], READERS[1].slowMs)).toBe(false);
+    expect(readsTooSlowly([500, 2500, 260], 350)).toBe(false);
+    expect(readsTooSlowly([500, 2500, 2600], 350)).toBe(true);
     expect(isStuck([2500, 260, 270])).toBe(false);
-    expect(isStuck([500, 2500])).toBe(true);
+    expect(isStuck([500, 2500])).toBe(false); // One hiccup keeps the accurate tracker.
+    expect(isStuck([500, 2500, 260, 1200])).toBe(true);
   });
 
   it("is known at once when its graphics chip is an imitation, and an unnamed chip is tried", () => {

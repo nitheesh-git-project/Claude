@@ -1921,7 +1921,8 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
   `e2e/camera-measure.spec.ts`.
 - **Measuring on the call: the physiotherapist's own laptop reads the Meet tab
   they are already watching, and nobody else has to do anything (owner's
-  choice of "option 1", 24 Dec 2026; a trial of the knee bend).** The owner
+  choice of "option 1", 24 Dec 2026; a trial of the knee bend and
+  straightening).** The owner
   found asking the patient's phone, or marking a screenshot, too much work in
   the middle of a call, and wanted the angle seen on the video itself. Google
   Meet gives nobody a way to draw inside its own video (its Media API closes
@@ -1930,8 +1931,9 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
      call* (`src/components/therapist/assessment/call/`) shows where the
      browser can share a tab (`useCanMeasureOnCall`: a laptop, no phone
      browser) and the movement is in `CALL_MEASURE_MOVEMENTS`
-     (`src/lib/callMeasure.ts`): only the knee bend until the owner has tried
-     it on a real call. The patient's camera and *Measure from an image* are
+     (`src/lib/callMeasure.ts`): the knee bend and knee straightening, until
+     the owner has tried them on a real call. No other joint is added without
+     real footage to prove it on. The patient's camera and *Measure from an image* are
      then under *More* at the foot of the step, with how to measure and how
      it was done; anywhere else the camera shows openly.
   2. **The tab is picked once per check.** The engine lives in
@@ -1962,21 +1964,31 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
      angle ran from 2 to 76 degrees and heavy's from 5 to 20. Do not swap it
      back for speed, or read several people with it, without measuring again.
      It times itself: a computer that cannot keep up moves to the processor,
-     then to the middle model (`READERS`, `readsTooSlowly`), and a hold needs
-     at least six readings, so a slow one cannot offer a lucky three. A browser
+     and only then to the middle model (`READERS`, `readsTooSlowly`). The middle
+     one is a last resort, not a faster equal: on a clip where heavy kept to 6
+     to 9 degrees it read 16 to 26, so heavy is kept up to 650 ms a picture and
+     one hiccup does not cost it, and the check of the dots says when it could
+     not be kept (`rough`). A hold needs at least six readings, so a slow
+     computer cannot offer a lucky three. A browser
      that only imitates a graphics chip skips it (`imitatesChip`), and a stuck
      reader stops reading while the next loads (`isStuck`): at three seconds a
      picture it kept its own replacement waiting for half a minute.
-     For a moment the tracker can still lay the lines on the body instead of
-     the leg, so the panel says to use the number only when they sit on it.
   5. **The angle is the camera's own rule; the hold is looser.** The angle is
      `measurePose`, unchanged. A call's picture wobbles more than the
-     patient's own camera, so a hold here is 1.5 s (up to 3 s on a slow
-     computer) within 6 degrees, the highest and lowest reading set aside,
-     and losing sight for a blink does not end it. The furthest is kept. *Use this* fills the first empty reading box, marked
-     `estimatedFromImage` over video, and the next hold only counts after the
-     patient has moved away (`takeHeld`). Nothing is saved before the step's
-     own Save. It says what would help: pin the patient in Meet, turn
+     patient's own camera, so a hold here is 1.5 s (up to 4 s on a slow
+     computer) within 4 degrees, the highest and lowest reading set aside,
+     and losing sight for a blink does not end it. **The body must be still
+     too, not only the number** (`keptStill`): a patient who leans or reaches
+     drags the tracker's knee off their own, and the number can sit still ten
+     degrees out. The furthest is kept; for straightening, the straightest.
+     **Then the dots are checked** (`CheckDots`): *Use this* fills the first
+     empty reading box and keeps the very picture the number came from up,
+     with its three dots. Dragging one replaces that reading, and only that
+     one; right already, it asks for nothing. Straightening also has *The knee
+     goes past straight*, which a side view alone cannot tell. *Take another
+     reading* starts again, and after a bend waits until the patient has moved
+     away (`nextTry`). The reading is marked `estimatedFromImage` over video,
+     and nothing is saved before the step's own Save. It says what would help: pin the patient in Meet, turn
      side-on, or turn round when the leg asked for is behind the other one.
   6. **The patient view is one window for the whole check, for the patient
      with one phone.** *Show it on the call* in the cockpit's bar opens
@@ -1998,13 +2010,14 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
      `VIEW_FRAME_RGB` and `VIEW_FRAME_SHARE` in both places: never a colour of
      its own in the window.
   8. **The picture stays on the physiotherapist's computer.** It is drawn and
-     thrown away: no request, no storage, no recording. The physiotherapist
+     thrown away, the one being checked as soon as they move on: no request, no storage, no recording. The physiotherapist
      tells the patient first (the button's own line says how), and the privacy
      policy says it under *Why we use it*. No new table or route.
 
   Tests: `callMeasure.test.ts`; `e2e/camera-measure.spec.ts` CM-005 to
   CM-008 (the picker stubbed; the tracker's model is on a host the gate's
-  browser cannot reach, so the live drawing is checked by hand).
+  browser cannot reach, so the live drawing and the check of the dots are
+  tried by hand).
 - **Home exercises are taught live on video, watched, and only read by the
   patient (Health Profile redesign, phase 7d: the server side, then the
   screens: the cockpit's teach tool, the 93 pictures, the companion demo,
@@ -2228,8 +2241,16 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
   `sessionHindi.test.ts` fails when a line a patient can see has none, so a new
   or changed line needs its Hindi in the same change. **The wording is to be
   checked by a native Hindi speaker who knows physiotherapy**, like the rest of
-  the clinical content. Exercise steps and the everyday questions are English
-  for now: a questionnaire's score only holds in a validated translation.
+  the clinical content. **The home exercises** (every name, step and safety
+  note, the dose, the reminder) have their own file, `exerciseHindi.ts`,
+  fetched only when somebody has chosen Hindi (`useExerciseHindi.ts`) because
+  it is large; `exerciseHindi.test.ts` fails on a missing line, a lost number
+  or a lost "stop". The same button is on the patient's Home exercises card,
+  where a plan reads in Hindi with the exercise's English name kept under it;
+  the physiotherapist's own note stays as typed. **The everyday questions stay
+  English**: a questionnaire's score only holds in a translation that has been
+  tested. Hindi versions of the LEFS have been studied, so the way there is to
+  get that wording and leave to use it from its authors, never to write one.
 - **Check, find, treat: the physiotherapist picks today's tests, the check
   finds, and the home plan treats what it found (owner approved Dec 2026).**
   Seven rules:

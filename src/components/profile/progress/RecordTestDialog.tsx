@@ -934,12 +934,15 @@ export default function RecordTestDialog({
   // number it sends goes where a typed one would, marked as estimated over
   // video, like the image tool's.
   const cameraMovement = measure?.key === "joint_range" ? jointMovement : measure?.key ?? null;
-  const takeCameraReading = (value: number) => {
+  // `instead` is the reading this one corrects: it takes that one's place, and
+  // changes nothing if the box has been typed over since.
+  const takeCameraReading = (value: number, instead?: number) => {
     if (!measure) return;
     if (measure.capture === "trials" && measure.trials) {
       const room = maxTrialsFor(measure);
       const texts = Array.from({ length: room }, (_, i) => editor.trialTexts[i] ?? "");
-      const at = texts.findIndex((t) => t.trim() === "");
+      const at = instead === undefined ? texts.findIndex((t) => t.trim() === "") : texts.lastIndexOf(String(instead));
+      if (at < 0 && instead !== undefined) return;
       texts[at < 0 ? room - 1 : at] = String(value);
       patchEditor({ trialTexts: texts });
     } else {

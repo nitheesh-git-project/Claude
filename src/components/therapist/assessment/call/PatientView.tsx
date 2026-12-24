@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import ExercisePicture from "@/components/exercises/ExercisePicture";
 import PositionPicture from "@/components/patient/session/PositionPicture";
 import SpokenLine from "@/components/patient/session/SpokenLine";
+import { useExerciseHindi } from "@/lib/useExerciseHindi";
 import { useCallEngine } from "@/components/therapist/assessment/call/CallMeasure";
 import { CALL_OFF } from "@/components/therapist/assessment/call/callEngine";
 import { PHASE_TEXT, type LiveDisplayText, type LiveDisplayView } from "@/lib/assessmentRun";
@@ -55,9 +56,12 @@ export default function PatientView({
     return () => win.clearInterval(id);
   }, [win, ticking]);
 
+  const demo = text.exercise;
+  const hindi = useExerciseHindi(language, !!win && !!demo).hindi?.EXERCISE_HINDI;
+
   if (!win) return null;
   const clock = view && ticking && now !== null ? clockShown(view, now, offsetMs) : null;
-  const demo = text.exercise;
+  const name = demo && hindi?.[text.title];
   const measured = state.measuring && !demo;
   const number = state.taken ?? state.value;
 
@@ -78,7 +82,7 @@ export default function PatientView({
             className="block w-full shrink-0"
           />
           <div className="flex min-h-0 w-full flex-1 items-center gap-[3vw] px-[3vw] pb-[2vh] text-left">
-            {number !== null && <p className="shrink-0 text-[min(12vw,17vh)] font-extrabold leading-none tabular-nums">{number}°</p>}
+            {number !== null && <p className="shrink-0 text-[min(12vw,17vh)] font-extrabold leading-none tabular-nums">{Math.abs(number)}°</p>}
             <div className="min-w-0 space-y-[1vh]">
               <p className="text-[min(4.4vw,6vh)] font-extrabold leading-tight">
                 <SpokenLine line={state.taken === null ? text.line : "Got it. You can relax."} language={language} />
@@ -94,7 +98,7 @@ export default function PatientView({
       ) : (
         <>
           <p className="text-[min(2.8vw,4vh)] font-bold text-[#5eead4]">
-            <Counter text={demo?.counter ?? text.progress} language={language} /> · {text.title}
+            <Counter text={demo?.counter ?? text.progress} language={language} /> · {name ? <span lang="hi">{name}</span> : text.title}
           </p>
           <p className="max-w-[88vw] text-[min(6.4vw,9vh)] font-extrabold leading-[1.15] [text-wrap:balance]">
             <SpokenLine line={text.line} language={language} />
@@ -110,7 +114,9 @@ export default function PatientView({
             {demo && text.line === PHASE_TEXT.demo.line && (
               <ol className="max-w-[44vw] list-decimal space-y-[1.2vh] pl-[4vw] text-left text-[min(3.2vw,4.4vh)] font-semibold leading-snug">
                 {demo.steps.map((step) => (
-                  <li key={step}>{step}</li>
+                  <li key={step}>
+                    <SpokenLine line={step} language={language} more={hindi} />
+                  </li>
                 ))}
               </ol>
             )}

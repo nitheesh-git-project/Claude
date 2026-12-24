@@ -87,7 +87,7 @@ export function drawPicture(ctx: CanvasRenderingContext2D, at: Box, { tab, regio
       const keep = (v: number, lo: number, hi: number) => Math.max(lo + size, Math.min(v, hi - size));
       label(
         ctx,
-        `${value}°`,
+        `${Math.abs(value)}°`, // the arc's own size: "5 short of straight" is -5 in the record
         keep(joint.x + Math.cos(half) * away, at.x, at.x + at.width),
         keep(joint.y + Math.sin(half) * away, at.y, at.y + at.height),
         size

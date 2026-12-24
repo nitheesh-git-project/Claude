@@ -674,7 +674,8 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   "do this with another adult beside you" line where needed, and *practised
   with your physiotherapist on <date>* with the one cue to remember, the
   date through `formatDateTime.ts`. Nothing on it is a control the patient
-  fills in. `exercise_plans` is on the realtime publication, so a version
+  fills in: its one button is the language, where the clinic offers Hindi
+  (`clinical.md`, "Hindi on the patient's screen"). `exercise_plans` is on the realtime publication, so a version
   published in the session appears on the patient's dashboard without a
   reload (`exercise_plans` is in the Health Profile pages' `realtimeTables`;
   RLS decides what the socket delivers). The card has three states apart

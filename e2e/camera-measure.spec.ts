@@ -222,7 +222,7 @@ async function kneeBend(browser: Browser, picker: "closed" | "picked" | "none") 
   return { context, page };
 }
 
-test("CM-005: on a laptop the knee bend offers one way to measure first, and closing the picker is no fault", async ({ browser }) => {
+test("CM-005: on a laptop the knee bend and straightening offer one way to measure first, and closing the picker is no fault", async ({ browser }) => {
   const { context, page } = await kneeBend(browser, "closed");
   const start = page.getByTestId("call-measure-start");
   await expect(start).toBeVisible(SEEN);
@@ -241,6 +241,12 @@ test("CM-005: on a laptop the knee bend offers one way to measure first, and clo
   await expect(page.getByTestId("call-measure")).toHaveAttribute("data-phase", "off");
   await expect(start).toBeEnabled();
   await expect(page.getByTestId("call-measure").getByRole("alert")).toHaveCount(0);
+
+  // Straightening the knee is read the same way; standing up from a chair is not.
+  await page.getByTestId("step-bar").getByRole("button", { name: /Straightening/ }).click();
+  await expect(start).toBeEnabled();
+  await page.getByTestId("step-bar").getByRole("button", { name: /Sit to stand|Chair/ }).click();
+  await expect(start).toHaveCount(0);
   await context.close();
 });
 

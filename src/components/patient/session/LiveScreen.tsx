@@ -5,6 +5,7 @@ import PositionPicture from "@/components/patient/session/PositionPicture";
 import ExercisePicture from "@/components/exercises/ExercisePicture";
 import SpokenLine from "@/components/patient/session/SpokenLine";
 import { counterInHindi, type SessionLanguage } from "@/lib/sessionHindi";
+import { useExerciseHindi } from "@/lib/useExerciseHindi";
 
 /**
  * What the patient sees during a guided check: the step name small, one big
@@ -55,6 +56,8 @@ export default function LiveScreen({ view, clock, language = "en" }: { view: Liv
 function ExerciseDemo({ view, exercise, language }: { view: LiveDisplayView; exercise: NonNullable<LiveDisplayView["text"]["exercise"]>; language: SessionLanguage }) {
   const t = view.text;
   const showSteps = view.phase === "demo";
+  const hindi = useExerciseHindi(language).hindi?.EXERCISE_HINDI;
+  const name = hindi?.[t.title];
   return (
     <div
       data-testid="companion-live"
@@ -63,7 +66,7 @@ function ExerciseDemo({ view, exercise, language }: { view: LiveDisplayView; exe
       className="flex min-h-[calc(100dvh-3.5rem)] select-none flex-col items-center justify-center gap-[clamp(14px,2.5vw,28px)] px-[clamp(16px,4vw,48px)] py-[clamp(20px,4vw,48px)] text-center"
     >
       <p data-testid="companion-step" className="text-[clamp(15px,2vw,20px)] font-bold uppercase tracking-[0.06em] text-[#5eead4]">
-        <span data-testid="companion-counter">{language === "hi" ? counterInHindi(exercise.counter) : exercise.counter}</span> · {t.title}
+        <span data-testid="companion-counter">{language === "hi" ? counterInHindi(exercise.counter) : exercise.counter}</span> · {name ? <span lang="hi">{name}</span> : t.title}
       </p>
       <h1 data-testid="companion-line" className="max-w-[22ch] font-display text-[clamp(28px,5vw,56px)] font-extrabold leading-[1.12] text-white [text-wrap:balance]">
         <SpokenLine line={t.line} language={language} />
@@ -82,7 +85,9 @@ function ExerciseDemo({ view, exercise, language }: { view: LiveDisplayView; exe
                 >
                   {i + 1}
                 </span>
-                <span className="text-[clamp(20px,2.7vw,32px)] font-semibold leading-[1.3] text-white">{step}</span>
+                <span className="text-[clamp(20px,2.7vw,32px)] font-semibold leading-[1.3] text-white">
+                  <SpokenLine line={step} language={language} more={hindi} />
+                </span>
               </li>
             ))}
           </ol>

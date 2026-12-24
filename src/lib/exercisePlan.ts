@@ -760,6 +760,8 @@ export type PlanItemView = {
   picture: Exercise["picture"];
   steps: readonly string[];
   dose: string;
+  /** The dose's own numbers, for the same line in Hindi (exerciseHindi.ts). */
+  amount: ExerciseDose;
   note: string | null;
   safety: string;
   /** "Do this with another adult beside you." for an exercise that needs one. */
@@ -794,6 +796,7 @@ export function exercisePlanView(plan: ExercisePlan, events: readonly TeachingEv
       picture: ex.picture,
       steps: ex.steps,
       dose: doseText(item.dose),
+      amount: item.dose,
       note: item.dose.note,
       safety: ex.safety,
       helperLine: ex.needsHelper ? (opts.parent ? HELPER_LINE.parent : HELPER_LINE.patient) : null,
