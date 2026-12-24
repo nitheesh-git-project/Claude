@@ -73,7 +73,7 @@ async function post(path: string, email: string, data: Record<string, unknown>) 
   return { status: res.status, json, text };
 }
 
-async function sessionsPageText(browser: Browser, email: string, past = true): Promise<{ text: string; summaryVisible: boolean }> {
+async function sessionsPageText(browser: Browser, email: string): Promise<{ text: string; summaryVisible: boolean }> {
   const ctx = await browser.newContext();
   try {
     await ctx.addCookies(await browserCookiesFor(email));
@@ -81,7 +81,10 @@ async function sessionsPageText(browser: Browser, email: string, past = true): P
     await page.goto(`${BASE}/patient/dashboard/sessions`);
     await waitForSplashToClear(page);
     await expect(page.getByRole("heading", { name: "Your Sessions" }).first()).toBeVisible({ timeout: 60_000 });
-    if (past) await page.getByRole("button", { name: /^Past/ }).first().click();
+    await expect(page.getByTestId("sessions-summary").filter({ visible: true })).toBeVisible({ timeout: 60_000 });
+    // A patient who has never booked has the summary and no list under it.
+    const past = page.getByRole("button", { name: /^Past/ }).filter({ visible: true });
+    if ((await past.count()) > 0) await past.first().click();
     const summary = page.getByTestId("patient-session-summary").filter({ hasText: DID });
     const summaryVisible = await pageUntilVisible(page, "sessions", summary, { timeout: 15_000 });
     return { text: await page.locator("main").innerText(), summaryVisible };

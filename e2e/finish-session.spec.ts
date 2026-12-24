@@ -278,8 +278,14 @@ test("FS-006: a completed session sits under Past even while its slot is ahead",
       const page = await context.newPage();
       await page.goto(`${BASE}${path}`);
       const card = page.locator("div.rounded-xl", { hasText: concern }).first();
-      // Upcoming is the default tab; the session must not be on any page of it.
-      await expect(page.getByRole("button", { name: /^Upcoming/ }).first()).toBeVisible();
+      // The session must not be on any page of Upcoming. Chosen by hand: the
+      // patient's list opens on Past when nothing is ahead. Clicked until it
+      // says pressed, because a click before hydration is dropped.
+      const upcoming = page.getByRole("button", { name: /^Upcoming/ }).first();
+      await expect(async () => {
+        await upcoming.click();
+        await expect(upcoming).toHaveAttribute("aria-pressed", "true", { timeout: 2_000 });
+      }).toPass({ timeout: 30_000 });
       expect(await countAcrossPages(page, "sessions", card)).toBe(0);
       await page.getByRole("button", { name: /^Past/ }).first().click();
       expect(await pageUntilVisible(page, "sessions", card)).toBe(true);
