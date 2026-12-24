@@ -606,9 +606,9 @@ input::-ms-clear {
   .dash-content [id] { scroll-margin-top: 1.5rem; }
 }
 
-/* Everything a patient or a physiotherapist reads on their dashboard keeps
+/* Everything a patient, a physiotherapist or a hospital reads on their dashboard keeps
    the text floor (docs/rules/dashboards.md): smallest words 14px, secondary
-   15px, and no size written by hand under 13px. Set once here, on the two
+   15px, and no size written by hand under 13px. Set once here, on the three
    shells, because the cards are shared with the back office's denser screens.
    Tailwind's sizes read these variables, so a new card keeps the floor
    without being told. Icons are left alone. A dialog is drawn on the body
@@ -970,4 +970,27 @@ html:has([data-debug-bar]) [data-page-hero="video"] { --hero-top: calc(4.0625rem
       linear-gradient(to right, rgba(3, 22, 26, 0.55) 0%, rgba(3, 22, 26, 0.3) 38%, rgba(3, 22, 26, 0) 62%),
       linear-gradient(to top, rgba(3, 22, 26, 0.9) 0%, rgba(3, 22, 26, 0.74) 30%, rgba(3, 22, 26, 0.36) 55%, rgba(3, 22, 26, 0.08) 78%, rgba(3, 22, 26, 0.04) 100%);
   }
+}
+
+/* The partner hospital's QR poster (QrPoster): on paper it is the only thing
+   on the page; on screen it is never drawn. */
+.print-poster { display: none; }
+@media print {
+  body:has(> .print-poster) > *:not(.print-poster) { display: none !important; }
+  body:has(> .print-poster) { background: #fff; }
+  .print-poster {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 8mm 0 0;
+    color: #0f172a;
+    text-align: center;
+    break-inside: avoid;
+  }
+  .print-poster-brand { font-size: 16pt; font-weight: 700; color: #0f766e; }
+  .print-poster-title { margin-top: 10mm; font-size: 38pt; font-weight: 800; line-height: 1.1; }
+  .print-poster-lead { margin: 4mm 0 8mm; font-size: 18pt; }
+  .print-poster-steps { margin-top: 8mm; list-style: decimal inside; font-size: 15pt; line-height: 1.7; text-align: left; }
+  .print-poster-link { margin-top: 7mm; font-size: 12pt; font-weight: 600; overflow-wrap: anywhere; }
+  .print-poster-from { margin-top: 4mm; font-size: 12pt; }
 }

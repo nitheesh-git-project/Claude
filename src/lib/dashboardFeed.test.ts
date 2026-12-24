@@ -373,6 +373,17 @@ describe("buildHospitalFeed (F-02)", () => {
     expect(byId("1").title).toBe("Referral waiting on the clinic - A");
     for (const id of ["2", "3", "4", "5"]) expect(byId(id).title).not.toContain("waiting on the clinic");
   });
+  it("dates an update by when it happened, and shows no date when nothing records it", () => {
+    const [declined, registered] = buildHospitalFeed({
+      referrals: [
+        { id: "6", status: "declined", created_at: at, changed_at: "2026-11-24T10:00:00Z", patient_name: "F" },
+        { id: "7", status: "converted", created_at: at, patient_name: "G" },
+      ],
+    });
+    expect(declined).toMatchObject({ at: "2026-11-24T10:00:00Z", undated: false });
+    expect(registered.undated).toBe(true);
+    expect(byId("1").undated).toBe(false);
+  });
   it("names what happened to the others", () => {
     expect(byId("2").title).toBe("Registration link sent - B");
     expect(byId("3").title).toBe("Referral declined - C");

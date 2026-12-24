@@ -7,6 +7,7 @@ import { readAllRows, readAllRowsAsData, readAllRowsByIds } from "@/lib/supabase
 import { hospitalSessionLine } from "@/lib/hospitalEarnings";
 import { buildHospitalFeed } from "@/lib/dashboardFeed";
 import { HOSPITAL_NAV_ITEMS } from "@/lib/dashboardNavItems";
+import { formatInr } from "@/lib/formatMoney";
 import type { StatCell } from "@/components/dashboard/StatStrip";
 import {
   isReferralAccepted,
@@ -254,7 +255,6 @@ export async function loadHospitalDashboard(screen: HospitalScreen = "overview")
   });
   const totalRevenuePaise = deliveredSessions.reduce((sum, s) => sum + s.netPaise, 0);
   const hospitalCutPaise = deliveredSessions.reduce((sum, s) => sum + s.partnerCutPaise, 0);
-  const totalRevenue = totalRevenuePaise / 100;
   const hospitalCut = hospitalCutPaise / 100;
   const companyCut = (totalRevenuePaise - hospitalCutPaise) / 100;
 
@@ -275,40 +275,41 @@ export async function loadHospitalDashboard(screen: HospitalScreen = "overview")
       status: r.status,
       created_at: r.created_at,
       patient_name: r.patient_name,
+      changed_at: closedAtMap.get(r.id) ?? inviteSentAtMap?.get(r.id) ?? null,
     })),
   });
 
-  const overviewCells: StatCell[] = [
+  // A partner who has sent nobody has no figures yet: four zeros said "nothing
+  // here" four times beside the one thing to do.
+  const overviewCells: StatCell[] = referralRows.length === 0 && deliveredSessions.length === 0 ? [] : [
     {
       label: "Referrals sent",
       value: String(referralRows.length),
       note:
-        pendingReferrals > 0
-          ? `${pendingReferrals} still with the clinic`
-          : referralRows.length === 0
-            ? "None yet"
-            : "All of them have been actioned",
+        pendingReferrals > 0 ? `${pendingReferrals} still with the clinic` : "None waiting on the clinic",
       accent: "bg-teal-500",
       href: "/hospital/dashboard/referrals",
     },
     {
       label: "Accepted",
       value: String(acceptedReferrals),
-      note: referralRows.length === 0 ? "Send your first referral" : "Patients the clinic took on",
+      note: "Taken on by the clinic",
       accent: "bg-emerald-500",
       href: "/hospital/dashboard/referrals?show=accepted",
     },
     {
-      label: "Sessions delivered",
+      label: "Sessions",
       value: String(deliveredSessions.length),
-      note: "Completed sessions for patients you referred",
+      note: "Delivered to your patients",
       accent: "bg-blue-500",
       href: "/hospital/dashboard/revenue",
     },
     {
       label: "Your share",
-      value: `₹${hospitalCut.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`,
-      note: `${sharePercent}% of ₹${totalRevenue.toLocaleString("en-IN", { maximumFractionDigits: 0 })} kept after refunds`,
+      // The same figure to the paisa as Earnings prints. No percentage beside
+      // it: a session keeps the rate of its own day, so one rate may not explain it.
+      value: formatInr(hospitalCutPaise),
+      note: "So far, after refunds",
       accent: "bg-emerald-500",
       href: "/hospital/dashboard/revenue",
     },
@@ -331,7 +332,6 @@ export async function loadHospitalDashboard(screen: HospitalScreen = "overview")
     // Renamed from `paidSessions`: these are the sessions actually
     // delivered, which is what a partner's commission is earned on.
     deliveredSessions,
-    totalRevenue,
     hospitalCut,
     companyCut,
     sharePercent,

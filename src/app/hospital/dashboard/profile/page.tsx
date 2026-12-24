@@ -11,6 +11,8 @@ import DashboardShell from "@/components/dashboard/DashboardShell";
 import { HOSPITAL_NAV_ITEMS } from "@/lib/dashboardNavItems";
 import { computeFieldStatus } from "@/lib/computeFieldStatus";
 import { parseAdminSettings, SITE_SETTINGS_SELECT } from "@/lib/adminSettings";
+import ProfileDetails, { ProfileDetailsList } from "@/components/profile/ProfileDetails";
+import { organisationSummary } from "@/lib/profileSummaries";
 import YourDataSection from "@/components/profile/YourDataSection";
 import { isDebugNavVisible } from "@/lib/debugNavVisible";
 
@@ -60,6 +62,7 @@ export default async function HospitalProfilePage() {
         .order("created_at", { ascending: false }),
     ]);
   const adminSettings = parseAdminSettings(settingsRow);
+  const email = profile?.email ?? user.email ?? "";
   const fieldStatus = computeFieldStatus(changeRequests ?? []);
   // A failed read is not a blank organisation. Rendered anyway, the form
   // showed empty fields as the current values and hid any change already
@@ -78,16 +81,19 @@ export default async function HospitalProfilePage() {
       basePath="/hospital/dashboard"
       navItems={HOSPITAL_NAV_ITEMS}
       userName={profile?.organization_name ?? profile?.full_name ?? "Partner"}
-      userEmail={profile?.email ?? user.email ?? ""}
+      userEmail={email}
       userAvatarUrl={profile?.avatar_url ?? null}
       userCode={hospitalCodeRow?.hospital_code ?? null}
       offsetTop={showDebugNav}
       sessionTimeoutMinutes={adminSettings.sessionTimeoutMinutes}
       realtimeTables={["patient_referrals", "profile_change_requests"]}
       headerTitle="Edit Profile"
-      headerSubtitle="Your organisation's details, your contact preferences, and account security."
+      headerSubtitle="Tap a row to see or change it."
     >
-      <div className="max-w-2xl mx-auto">
+      {/* The patient's and physiotherapist's profile page, for a partner: the
+          logo, then closed rows that each say what is on file. The ids are the
+          sidebar's (scrollToSection opens the row). */}
+      <div className="dash-readable mx-auto max-w-2xl space-y-5">
         {profileUnreadable ? (
           <ProfileLoadFailed
             title="We couldn't load your organisation's details"
@@ -95,88 +101,88 @@ export default async function HospitalProfilePage() {
             body="Your organisation's details and any change waiting for approval are safe - they just didn't load this time. Nothing can be edited or sent from here until they do."
           />
         ) : (
-        <>
-        <div id="profile-photo" className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 mb-6">
-          <AvatarUpload
-            userId={user.id}
-            currentUrl={profile?.avatar_url ?? null}
-            name={profile?.organization_name ?? profile?.full_name ?? "H"}
-          />
-          <div className="mt-4 pt-4 border-t border-slate-100">
-            <AccountCreatedNote createdAt={profile?.created_at} />
+          <div id="profile-photo" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <AvatarUpload
+              userId={user.id}
+              currentUrl={profile?.avatar_url ?? null}
+              name={profile?.organization_name ?? profile?.full_name ?? "Your organisation"}
+              showName
+              noun="logo"
+            />
           </div>
-        </div>
-
-        <div
-          id="organisation-details"
-          className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 mb-6"
-        >
-          <h2 className="font-display font-bold text-lg text-slate-800 mb-1">Organisation Details</h2>
-          {/* Gated rather than instant-save, for the same reason a
-              therapist's credentials are: patients are told which hospital
-              referred them, so the organisation's name is a trust claim a
-              partner should not be able to rewrite unilaterally. */}
-          <p className="text-xs text-slate-500 mb-4">
-            Patients see your organisation&apos;s name on their referral, so these require admin
-            approval before they take effect.
-          </p>
-          <GatedProfileFields
-            userId={user.id}
-            fields={[
-              { name: "organization_name", label: "Organisation Name", type: "text" },
-              { name: "full_name", label: "Primary Contact Name", type: "text" },
-              { name: "phone", label: "Contact Phone", type: "phone" },
-              // Also the address this account signs in with: once approved,
-              // the login moves with it.
-              { name: "email", label: "Email (also your sign-in)", type: "email" },
-            ]}
-            currentValues={{
-              organization_name: profile?.organization_name ?? "",
-              full_name: profile?.full_name ?? "",
-              phone: profile?.phone ?? "",
-              email: profile?.email ?? user.email ?? "",
-            }}
-            fieldStatus={fieldStatus}
-          />
-        </div>
-
-        <div
-          id="contact-details"
-          className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 mb-6"
-        >
-          <h2 className="font-display font-bold text-lg text-slate-800 mb-1">Contact Preferences</h2>
-          <p className="text-xs text-slate-500 mb-4">Saved as soon as you change them.</p>
-          <InstantProfileFields
-            userId={user.id}
-            fields={[
-              {
-                name: "preferred_language",
-                label: "Preferred Language",
-                type: "select",
-                options: adminSettings.bookingLanguages,
-              },
-            ]}
-            currentValues={{ preferred_language: profile?.preferred_language ?? "" }}
-          />
-        </div>
-
-        </>
         )}
 
-        {/* Only while phone sign-in is switched on (phoneLogin.ts). */}
+        <ProfileDetailsList title="Your details">
+          {!profileUnreadable && (
+            <>
+              <ProfileDetails
+                id="organisation-details"
+                title="Organisation details"
+                icon="fa-hospital"
+                summary={organisationSummary({ full_name: profile?.full_name ?? null, phone: profile?.phone ?? null }, fieldStatus)}
+              >
+                {/* Gated rather than instant-save, for the same reason a
+                    therapist's credentials are: patients are told which hospital
+                    referred them, so the organisation's name is a trust claim a
+                    partner should not be able to rewrite unilaterally. */}
+                <p className="text-sm text-slate-600">
+                  Patients see your organisation&apos;s name on their referral, so the clinic checks a change before it shows.
+                </p>
+                <GatedProfileFields
+                  readFirst
+                  userId={user.id}
+                  fields={[
+                    { name: "organization_name", label: "Organisation name", type: "text" },
+                    { name: "full_name", label: "Main contact", type: "text" },
+                    { name: "phone", label: "Contact phone", type: "phone" },
+                    // Also the address this account signs in with: once approved,
+                    // the login moves with it.
+                    { name: "email", label: "Email (also your sign-in)", type: "email" },
+                  ]}
+                  currentValues={{
+                    organization_name: profile?.organization_name ?? "",
+                    full_name: profile?.full_name ?? "",
+                    phone: profile?.phone ?? "",
+                    email,
+                  }}
+                  fieldStatus={fieldStatus}
+                />
+              </ProfileDetails>
 
-        <PhoneSignInSetupSection suggestedPhone={profile?.phone ?? null} />
+              <ProfileDetails
+                id="contact-details"
+                title="Preferred language"
+                icon="fa-language"
+                summary={profile?.preferred_language || "Not set"}
+              >
+                <InstantProfileFields
+                  userId={user.id}
+                  fields={[
+                    {
+                      name: "preferred_language",
+                      label: "Preferred language",
+                      type: "select",
+                      options: adminSettings.bookingLanguages,
+                    },
+                  ]}
+                  currentValues={{ preferred_language: profile?.preferred_language ?? "" }}
+                />
+              </ProfileDetails>
+            </>
+          )}
 
+          <ProfileDetails id="account-security" title="Sign-in and password" icon="fa-lock" summary={email}>
+            {/* Only while phone sign-in is switched on (phoneLogin.ts). */}
+            <PhoneSignInSetupSection suggestedPhone={profile?.phone ?? null} bare />
+            <AccountSecuritySection email={email} emailNote="To change it, edit your organisation details above. The clinic checks it first." />
+          </ProfileDetails>
 
-        <YourDataSection userId={user.id} role="hospital" />
+          <ProfileDetails id="your-data" title="Your data" icon="fa-file-shield" summary="Download it, or close your account">
+            <YourDataSection userId={user.id} role="hospital" bare />
+          </ProfileDetails>
+        </ProfileDetailsList>
 
-        <div id="account-security" className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-          <h2 className="font-display font-bold text-lg text-slate-800 mb-1">Account Security</h2>
-          <p className="text-xs text-slate-500 mb-4">
-            Change your password with your current one, or ask for a reset link by email if you have forgotten it.
-          </p>
-          <AccountSecuritySection email={profile?.email ?? user.email ?? ""} />
-        </div>
+        <AccountCreatedNote createdAt={profile?.created_at} className="px-1 text-sm text-slate-600" />
       </div>
     </DashboardShell>
   );

@@ -422,7 +422,12 @@ Consultation first, how a course of treatment is bought, the therapist lock, wha
   one place and an email that recomputed it could disagree with the screen.
   An empty month sends nothing. Both are the `partner` email kind ("Hospital
   partner updates" on Settings -> Emails). `e2e/hospital-referrals.spec.ts`
-  REF-QR.
+  REF-QR. **Sending says so where the person is looking**: the form is
+  replaced by a short card, so *Referral sent* is brought into view once it is
+  on the page, and an error shows beside the button, not at the top. The
+  condition chips sit outside the issue's `<label>`: inside it, tapping the
+  words pressed the first chip. *Print the poster* prints `QrPoster` alone
+  (`.print-poster`, globals.css), one A4 page, never the form. REF-008, REF-009.
 
 - **Care-plan and programme routes check ids and text before they read.**
   Thirteen of them answered a malformed id or a wrong-type field with 500:

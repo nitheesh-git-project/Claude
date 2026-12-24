@@ -116,9 +116,11 @@ export default function ActivityFeed({
                 <p className="break-words text-sm font-semibold leading-snug text-slate-800">{item.title}</p>
                 {item.detail && <p className="mt-0.5 break-words text-sm leading-relaxed text-slate-500">{item.detail}</p>}
               </div>
-              <span suppressHydrationWarning className="shrink-0 text-[13px] text-slate-500">
-                {when(item.at)}
-              </span>
+              {!item.undated && (
+                <span suppressHydrationWarning className="shrink-0 text-[13px] text-slate-500">
+                  {when(item.at)}
+                </span>
+              )}
             </div>
           );
           return (

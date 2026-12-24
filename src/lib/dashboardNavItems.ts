@@ -214,9 +214,9 @@ export const HOSPITAL_NAV_ITEMS: ShellNavItem[] = [
     href: "/hospital/dashboard/profile",
     children: [
       { id: "profile-photo", label: "Logo", icon: "fa-image" },
-      { id: "organisation-details", label: "Organisation Details", icon: "fa-hospital" },
-      { id: "contact-details", label: "Contact Preferences", icon: "fa-address-book" },
-      { id: "account-security", label: "Account Security", icon: "fa-lock" },
+      { id: "organisation-details", label: "Organisation details", icon: "fa-hospital" },
+      { id: "contact-details", label: "Preferred language", icon: "fa-language" },
+      { id: "account-security", label: "Sign-in and password", icon: "fa-lock" },
     ],
   },
 ];

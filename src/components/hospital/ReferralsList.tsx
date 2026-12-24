@@ -35,11 +35,11 @@ export default function ReferralsList({
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search by patient name"
           autoComplete="off"
-          className="min-h-11 w-full rounded-lg border border-slate-300 p-2.5 text-base sm:max-w-sm sm:text-sm"
+          className="min-h-11 w-full rounded-lg border border-slate-300 p-2.5 text-base sm:max-w-sm"
         />
       </label>
       {visible.length === 0 ? (
-        <p className="py-4 text-center text-xs text-slate-500">
+        <p className="py-4 text-center text-sm text-slate-600">
           No referral matches &ldquo;{query.trim()}&rdquo;.
         </p>
       ) : (

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "@/lib/useRouter";
 import PhoneNumberField from "@/components/PhoneNumberField";
@@ -8,11 +8,11 @@ import { isValidStoredPhone } from "@/lib/phoneNumber";
 import { MIN_HOME_VISIT_ADDRESS_LENGTH, REFERRAL_LIMITS } from "@/lib/referralLimits";
 import { forgetDraft } from "@/lib/textDrafts";
 
-/** The typed fields kept as drafts until the referral is sent. */
 /** One-tap reasons for the Medical Issue box: the hospital taps, edits if it
  *  wants, and sends. Words a ward nurse would use, not a catalog's. */
 const ISSUE_CHIPS = ["Back pain", "Neck pain", "Knee pain", "Shoulder pain", "After surgery", "Stroke recovery", "Sports injury", "Balance or falls"] as const;
 
+/** The typed fields kept as drafts until the referral is sent. */
 const REFERRAL_DRAFT_FIELDS = ["patient_name", "patient_email", "address", "pincode", "medical_issue", "treatment_needed"] as const;
 
 export default function SubmitReferralForm({
@@ -43,6 +43,18 @@ export default function SubmitReferralForm({
   const [submittedName, setSubmittedName] = useState("");
   const successRef = useRef<HTMLDivElement>(null);
   const issueRef = useRef<HTMLTextAreaElement>(null);
+  const issueId = useId();
+
+  // The form is long, so a phone is far down the page when it is replaced by
+  // this short card: the person was left looking at the QR code with no word
+  // that anything was sent. Run once the card is on the page (a frame after the
+  // state change it was sometimes not), and without an animation the refresh
+  // that follows could cut short.
+  useEffect(() => {
+    if (!success) return;
+    successRef.current?.focus({ preventScroll: true });
+    successRef.current?.scrollIntoView({ block: "center" });
+  }, [success]);
 
   // Appends a chip to the box through the native setter and an input event,
   // so the draft keeper (and anything else listening) sees it like typing.
@@ -76,7 +88,11 @@ export default function SubmitReferralForm({
     // hospital to ask for one, which is the delay this field removes.
     if (!isValidStoredPhone(patientPhone)) {
       setLoading(false);
-      setError("Enter the patient's phone number so our team can reach them.");
+      setError(
+        patientPhone
+          ? "Check the patient's phone number. It doesn't look complete."
+          : "Enter the patient's phone number so our team can reach them."
+      );
       return;
     }
     const ageText = ((formData.get("patient_age") as string) || "").trim();
@@ -152,13 +168,6 @@ export default function SubmitReferralForm({
     setPhoneFieldKey((k) => k + 1);
     (e.target as HTMLFormElement).reset();
     router.refresh();
-    // The form is long: on a phone the confirmation sits above the fold the
-    // person has just scrolled past. Bring it into view and focus it so a
-    // screen reader reads it too.
-    requestAnimationFrame(() => {
-      successRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-      successRef.current?.focus();
-    });
   }
 
   if (success) {
@@ -190,14 +199,9 @@ export default function SubmitReferralForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-3 text-base sm:text-sm">
-      {error && (
-        <div className="text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
-          {error}
-        </div>
-      )}
-
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_8rem]">
       <label className="block">
-        <span className="block font-semibold mb-1">Patient Full Name</span>
+        <span className="block font-semibold mb-1">Patient&apos;s full name</span>
         <input data-draft="referral:patient_name"
           name="patient_name"
           required
@@ -205,18 +209,8 @@ export default function SubmitReferralForm({
           className="w-full min-h-11 p-2.5 rounded-lg border border-slate-300 text-base sm:text-sm"
         />
       </label>
-      <PhoneNumberField
-        key={phoneFieldKey}
-        value={patientPhone}
-        onChange={setPatientPhone}
-        name="patient_phone"
-        label="Patient Phone Number"
-        required
-        defaultCountry="IN"
-      />
-      <div className="grid gap-3 sm:grid-cols-2">
         <label className="block">
-          <span className="block font-semibold mb-1">Patient Age</span>
+          <span className="block font-semibold mb-1">Age</span>
           <input
             name="patient_age"
             type="number"
@@ -228,31 +222,42 @@ export default function SubmitReferralForm({
           />
         </label>
       </div>
+      <PhoneNumberField
+        key={phoneFieldKey}
+        value={patientPhone}
+        onChange={setPatientPhone}
+        name="patient_phone"
+        label="Patient's phone number"
+        required
+        defaultCountry="IN"
+      />
       {homeVisitEnabled && (
         <div>
-          <label className="block font-semibold mb-1">Session Type</label>
-          <div className="flex gap-2">
+          <p id={`${issueId}-mode`} className="block font-semibold mb-1">How should we see them?</p>
+          <div role="group" aria-labelledby={`${issueId}-mode`} className="flex gap-2">
             <button
               type="button"
               onClick={() => setVisitMode("online")}
+              aria-pressed={visitMode === "online"}
               className={`flex-1 min-h-11 rounded-lg border px-3 py-2 font-semibold transition ${
                 visitMode === "online"
                   ? "border-teal-700 bg-teal-50 text-teal-800"
                   : "border-slate-300 text-slate-600"
               }`}
             >
-              Online Consultation
+              Video call
             </button>
             <button
               type="button"
               onClick={() => setVisitMode("home_visit")}
+              aria-pressed={visitMode === "home_visit"}
               className={`flex-1 min-h-11 rounded-lg border px-3 py-2 font-semibold transition ${
                 visitMode === "home_visit"
                   ? "border-teal-700 bg-teal-50 text-teal-800"
                   : "border-slate-300 text-slate-600"
               }`}
             >
-              Home Visit
+              Home visit
             </button>
           </div>
         </div>
@@ -285,21 +290,24 @@ export default function SubmitReferralForm({
           </label>
         </>
       )}
-      <label className="block">
-        <span className="block font-semibold mb-1">Medical Issue</span>
+      {/* A <div>: inside a <label>, tapping the words "Medical issue" pressed
+          the first chip and wrote "Back pain" on the referral. */}
+      <div>
+        <label htmlFor={issueId} className="block font-semibold mb-1">Medical issue</label>
         <span className="mb-2 flex flex-wrap gap-1.5" role="group" aria-label="Common reasons, tap to add">
           {ISSUE_CHIPS.map((chip) => (
             <button
               key={chip}
               type="button"
               onClick={() => addIssue(chip)}
-              className="min-h-9 rounded-full border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 transition hover:border-teal-500 hover:text-teal-800"
+              className="min-h-11 rounded-full border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 transition hover:border-teal-500 hover:text-teal-800"
             >
               + {chip}
             </button>
           ))}
         </span>
         <textarea
+          id={issueId}
           ref={issueRef}
           data-draft="referral:medical_issue"
           name="medical_issue"
@@ -308,18 +316,18 @@ export default function SubmitReferralForm({
           maxLength={REFERRAL_LIMITS.medicalIssue}
           className="w-full min-h-11 p-2.5 rounded-lg border border-slate-300 text-base sm:text-sm"
         />
-      </label>
+      </div>
       {/* Only what the clinic needs to call the patient is asked up front;
           the rest is one tap away, so a referral takes about 30 seconds. */}
-      <details className="rounded-lg border border-slate-200 p-3">
-        <summary className="cursor-pointer font-semibold text-slate-700">More details (optional)</summary>
-        <div className="mt-3 space-y-3">
+      <details className="rounded-lg border border-slate-200 px-3">
+        <summary className="min-h-11 cursor-pointer py-3 font-semibold text-slate-700">More details (optional)</summary>
+        <div className="space-y-3 pb-3">
           <label className="block">
-            <span className="block font-semibold mb-1">Patient Email</span>
+            <span className="block font-semibold mb-1">Email</span>
             <input data-draft="referral:patient_email" name="patient_email" type="email" autoComplete="off" maxLength={254} className="w-full min-h-11 p-2.5 rounded-lg border border-slate-300 text-base sm:text-sm" />
           </label>
           <label className="block">
-            <span className="block font-semibold mb-1">Preferred Language</span>
+            <span className="block font-semibold mb-1">Preferred language</span>
             <select name="preferred_language" defaultValue="" className="w-full min-h-11 p-2.5 rounded-lg border border-slate-300 text-base sm:text-sm bg-white">
               <option value="">No preference</option>
               {languages.map((language) => (
@@ -336,7 +344,7 @@ export default function SubmitReferralForm({
             </label>
           )}
           <label className="block">
-            <span className="block font-semibold mb-1">Treatment Needed</span>
+            <span className="block font-semibold mb-1">Treatment needed</span>
             <textarea data-draft="referral:treatment_needed" name="treatment_needed" rows={2} maxLength={REFERRAL_LIMITS.treatmentNeeded} className="w-full min-h-11 p-2.5 rounded-lg border border-slate-300 text-base sm:text-sm" />
           </label>
         </div>
@@ -344,18 +352,25 @@ export default function SubmitReferralForm({
       {/* A hospital passing a patient's health details on needs their
           agreement, and the clinic needs to be able to show it had it. */}
       <label className="flex items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
-        <input type="checkbox" name="patient_consent" required className="mt-1 h-4 w-4" />
+        <input type="checkbox" name="patient_consent" required className="mt-0.5 h-5 w-5 shrink-0 accent-teal-700" />
         <span>
           The patient has agreed to be referred to MoveRestore and to these details being shared with the
           clinic for their care.
         </span>
       </label>
+      {/* Beside the button that was just tapped: at the top of the form it was
+          off screen on a phone, and the tap looked like it did nothing. */}
+      {error && (
+        <div role="alert" className="text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
+          {error}
+        </div>
+      )}
       <button
         type="submit"
         disabled={loading}
         className="w-full bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white font-bold min-h-11 py-3 rounded-xl transition"
       >
-        {loading ? "Submitting..." : "Submit Referral"}
+        {loading ? "Sending…" : "Send referral"}
       </button>
     </form>
   );

@@ -22,19 +22,19 @@ export default async function Page() {
 
   return (
     <HospitalDashboardShell data={d} title="Refer a Patient" subtitle="Send a patient across and the clinic takes it from there.">
-        <SurfaceCard
-          id="refer"
-        >
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <SurfaceCard id="refer">
           <SubmitReferralForm
             homeVisitEnabled={d.adminSettings.homeVisitEnabled}
             languages={d.adminSettings.bookingLanguages}
           />
         </SurfaceCard>
         {selfReferralLink && (
-          <SurfaceCard id="qr" title="Or let patients refer themselves" icon="fa-qrcode" className="mt-6">
+          <SurfaceCard id="qr" title="Or let patients refer themselves" icon="fa-qrcode">
             <SelfReferralQr link={selfReferralLink} hospitalName={d.profile?.organization_name ?? d.profile?.full_name ?? "your hospital"} />
           </SurfaceCard>
         )}
+      </div>
     </HospitalDashboardShell>
   );
 }

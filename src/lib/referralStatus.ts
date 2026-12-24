@@ -16,8 +16,34 @@ export const REFERRAL_STATUS_LABELS: Record<string, string> = {
 /** The partner's word for a status: the same as the filter chips on their
  *  Referrals screen. The clinic says "Pending Review"; a partner sees "Waiting
  *  on the clinic", and the badge used to disagree with the chip beside it. */
+const PARTNER_LABELS: Record<string, string> = {
+  pending_review: "Waiting on the clinic",
+  therapist_assigned: "Therapist assigned",
+  invite_sent: "Registration link sent",
+};
+
 export function partnerReferralStatusLabel(status: string): string {
-  return status === "pending_review" ? "Waiting on the clinic" : formatReferralStatus(status);
+  return PARTNER_LABELS[status] ?? formatReferralStatus(status);
+}
+
+/** One colour per status, on the badge and in Home's updates (StatusPill's and
+ *  the feed's tone names): waiting amber, moving blue, registered green,
+ *  declined red, withdrawn grey. Every badge used to be the same green, so a
+ *  declined patient looked like one doing well. */
+export function referralStatusTone(status: string): "warn" | "info" | "good" | "bad" | "neutral" {
+  switch (status) {
+    case "pending_review":
+      return "warn";
+    case "therapist_assigned":
+    case "invite_sent":
+      return "info";
+    case "converted":
+      return "good";
+    case "declined":
+      return "bad";
+    default:
+      return "neutral";
+  }
 }
 
 export function formatReferralStatus(status: string) {

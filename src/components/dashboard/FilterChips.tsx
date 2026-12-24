@@ -39,7 +39,7 @@ export default function FilterChips<T extends string>({
           type="button"
           onClick={() => onChange(choice.key)}
           aria-pressed={value === choice.key}
-          className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+          className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition [.dash-readable_&]:min-h-11 ${
             value === choice.key
               ? "bg-white text-slate-900 shadow-sm"
               : "text-slate-600 hover:text-slate-900"

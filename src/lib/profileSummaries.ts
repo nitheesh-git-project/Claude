@@ -63,3 +63,11 @@ export function credentialsSummary(
   const known = [p.credentials?.trim(), years === null ? null : `${years} ${years === 1 ? "year" : "years"}`, p.phone].filter(Boolean);
   return known.length > 0 ? known.join(" · ") : "Add your qualifications";
 }
+
+/** A partner hospital's own details: who we ring, and on what number. */
+export function organisationSummary(p: { full_name: string | null; phone: string | null }, fieldStatus: Record<string, Status>): string {
+  const waiting = reviewLine(fieldStatus);
+  if (waiting) return waiting;
+  const known = [p.full_name?.trim(), p.phone].filter(Boolean);
+  return known.length > 0 ? known.join(" · ") : "Add a contact name and phone number";
+}

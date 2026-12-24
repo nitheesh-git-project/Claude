@@ -55,7 +55,7 @@ export default function ConfirmDialog({
               type="button"
               onClick={onCancel}
               disabled={confirming}
-              className="bg-slate-200 hover:bg-slate-300 disabled:opacity-60 text-slate-800 text-sm font-semibold px-4 py-2 rounded-xl transition"
+              className="bg-slate-200 hover:bg-slate-300 disabled:opacity-60 text-slate-800 min-h-11 text-sm font-semibold px-4 py-2 rounded-xl transition"
             >
               {cancelLabel}
             </button>
@@ -63,7 +63,7 @@ export default function ConfirmDialog({
               type="button"
               onClick={onConfirm}
               disabled={confirming}
-              className="bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-sm font-semibold px-4 py-2 rounded-xl transition"
+              className="bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white min-h-11 text-sm font-semibold px-4 py-2 rounded-xl transition"
             >
               {confirming ? "Saving..." : confirmLabel}
             </button>

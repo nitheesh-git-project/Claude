@@ -112,7 +112,9 @@ export default function PhoneNumberField({
             setNational(digits);
             onChange(composePhone(country, digits));
           }}
-          onBlur={() => setTouched(true)}
+          // After the tap that left the box has landed: the message pushes the
+          // form down, and shown at once it moved the button out from under it.
+          onBlur={() => setTimeout(() => setTouched(true), 200)}
           maxLength={15}
           className={`w-full p-3 rounded-xl border ${
             invalid ? "border-red-400" : "border-slate-300"

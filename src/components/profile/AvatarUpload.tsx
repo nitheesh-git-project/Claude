@@ -11,12 +11,15 @@ export default function AvatarUpload({
   currentUrl,
   name,
   showName = false,
+  noun = "photo",
 }: {
   userId: string;
   currentUrl: string | null;
   name: string;
   /** The person's name beside their photo, where the page does not say it. */
   showName?: boolean;
+  /** What the buttons call it: a hospital has a logo. */
+  noun?: "photo" | "logo";
 }) {
   const [avatarUrl, setAvatarUrl] = useState(currentUrl);
   const [pendingFile, setPendingFile] = useState<Blob | null>(null);
@@ -116,7 +119,7 @@ export default function AvatarUpload({
               disabled={uploading}
               className={PROFILE_PRIMARY}
             >
-              {uploading ? "Saving…" : "Save photo"}
+              {uploading ? "Saving…" : `Save ${noun}`}
             </button>
           </div>
         ) : (
@@ -125,7 +128,7 @@ export default function AvatarUpload({
             onClick={() => fileInputRef.current?.click()}
             className={PROFILE_SECONDARY}
           >
-            {avatarUrl ? "Change photo" : "Add a photo"}
+            {avatarUrl ? `Change ${noun}` : `Add a ${noun}`}
           </button>
         )}
         <input

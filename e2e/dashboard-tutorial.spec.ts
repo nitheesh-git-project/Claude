@@ -137,7 +137,7 @@ test.describe("Dashboard tutorial", () => {
       // The card's own (i), not the page title's.
       await page.getByRole("button", { name: "How Referral status works" }).last().click();
       await expect(page.getByRole("heading", { name: "Follow each referral" })).toBeVisible();
-      await expect(page.getByTestId("tutorial")).toContainText("Registration Link Sent");
+      await expect(page.getByTestId("tutorial")).toContainText("Registration link sent");
     } finally {
       await page.context().close();
       await setSeen(QA_EMAILS.hospital, true);

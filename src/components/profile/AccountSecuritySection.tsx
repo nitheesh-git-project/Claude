@@ -15,7 +15,14 @@ import { PROFILE_PRIMARY, PROFILE_SECONDARY } from "@/components/profile/profile
  * longer knows it -- the reset link by email, which needs nothing but the
  * inbox. Two doors, said plainly, so neither reads as the other.
  */
-export default function AccountSecuritySection({ email }: { email: string }) {
+export default function AccountSecuritySection({
+  email,
+  emailNote = "To change your email address, contact us. This keeps your sign-in secure.",
+}: {
+  email: string;
+  /** How this account changes its email, where that is not "contact us". */
+  emailNote?: string;
+}) {
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -95,7 +102,7 @@ export default function AccountSecuritySection({ email }: { email: string }) {
           <span className="text-slate-600">Signed in as</span>{" "}
           <span className="font-semibold text-slate-900">{email}</span>
         </p>
-        <p className="mt-0.5 text-slate-600">To change your email address, contact us. This keeps your sign-in secure.</p>
+        <p className="mt-0.5 text-slate-600">{emailNote}</p>
       </div>
 
       <form onSubmit={handleChange} className="space-y-3 border-t border-slate-200 pt-4" noValidate>

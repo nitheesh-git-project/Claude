@@ -102,7 +102,8 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   figures (`StatStrip`; a figure the blocks above already say is left out of
   it: the therapist's shows Upcoming and Owed to you only, Master Admin's
   unassigned count; the patient's Home has no figures at all and leaves the
-  feed out when it is empty, `hideEmptyFeed`), the notification feed (`ActivityFeed`), and a
+  feed out when it is empty, `hideEmptyFeed`; a partner who has sent nobody
+  has no figures either), the notification feed (`ActivityFeed`), and a
   quick-actions list - in that order, because that is the order people ask
   "how am I doing / what needs me / what do I do next". Sections are
   `SurfaceCard`, statuses are `StatusPill`, blank states are `EmptyState`
@@ -839,10 +840,18 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   is offered as a button, never swapped in under the person's thumb.
   `e2e/rate-reminder.spec.ts`.
 
-- **Hospital referral list wording.** One word per state: the badge and the
-  filter chip both say **Registered** (`converted`), never "Booked". Overview
-  quick actions use the nav's words (**Earnings**, **Edit Profile**). The
-  Overview "Accepted" cell opens `/hospital/dashboard/referrals?show=accepted`.
+- **The hospital's dashboard.** Home is one main card (`HospitalHomeCard`:
+  where their referrals stand and *Refer a patient*; *Refer your first
+  patient* for a new partner), the figures, then the updates. There are no
+  quick actions: they were the menu again. An update is dated by when it
+  happened; where the table records no time for it (assigned, registered) it
+  shows none (`FeedItem.undated`), never the day the referral was sent. One
+  word and one colour per state, on the badge, the chips and the updates
+  (`partnerReferralStatusLabel`, `referralStatusTone`): waiting amber, moving
+  blue, registered green, declined red, withdrawn grey. `converted` says
+  **Registered**, never "Booked". Only a status somebody is in gets a chip.
+  Edit Profile is the list of closed rows the other two have. Specs REF-008 to
+  REF-010. The Overview "Accepted" cell opens `/hospital/dashboard/referrals?show=accepted`.
   "Updated" is shown only where the table timestamps a change
   (`declined_at` / `withdrawn_at`); never invent one.
 
@@ -992,8 +1001,8 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   place the figure is said; cash they are holding when there is some, because
   it comes off the payout) and My Patients
   (onboarding, profiles not opened, active programmes). Long tabs add
-  `JumpChips`, plain anchors to each section, except the patient's and
-  the therapist's profile, a list of closed rows (`ProfileDetailsList`): each says what is on
+  `JumpChips`, plain anchors to each section, except the patient's,
+  the therapist's and the hospital's profile, a list of closed rows (`ProfileDetailsList`): each says what is on
   file (`src/lib/profileSummaries.ts`), opens to read, and shows fields only
   after **Edit**; a hash or a sidebar entry opens its row (`scrollToSection`); `.dash-content [id]` keeps a
   jumped-to section below the phone's sticky header. Everything the tab held
@@ -1030,7 +1039,7 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
 - **Patient text floor: 16px body, 14px secondary, nothing under 13px** on
   everything a patient reads (the booking wizard, session cards, the waiting
   screen, the pending-approval page). On the dashboard it is one place,
-  `.dash-readable` (globals.css, set by `PatientDashboardShell`): shared
+  `.dash-readable` (globals.css, set by the patient, therapist and hospital shells): shared
   components keep `text-xs` for clinicians and read as 14px there, small print
   a shade darker, and dialogs opened from it follow (`data-overlay`,
   `OverlayPortal`). Never raise a size in a shared component for the patient's

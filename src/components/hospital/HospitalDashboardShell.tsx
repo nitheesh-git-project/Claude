@@ -40,6 +40,7 @@ export default function HospitalDashboardShell({
         headerTitle={title}
         headerSubtitle={subtitle}
       >
+        <div className="dash-readable">
         {/* A failed read is said out loud rather than rendered as "no
             referrals" or "₹0 earned" -- see AdminDataLoadBanner. */}
         {(data.loadIssues.missing.length > 0 || data.loadIssues.truncated.length > 0) && (
@@ -51,6 +52,7 @@ export default function HospitalDashboardShell({
           </div>
         )}
         {children}
+        </div>
       </DashboardShell>
     </JoinWindowProvider>
   );

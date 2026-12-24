@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import HospitalDashboardShell from "@/components/hospital/HospitalDashboardShell";
+import HospitalHomeCard from "@/components/hospital/HospitalHomeCard";
 import DashboardOverview from "@/components/dashboard/DashboardOverview";
 import { loadHospitalDashboard } from "@/lib/hospitalDashboardData";
 
@@ -19,23 +20,19 @@ export default async function HospitalDashboardPage() {
       subtitle={`Referral code: ${d.profile?.referral_code ?? "-"}`}
     >
         <DashboardOverview
-          greeting="Your partnership at a glance"
-          headline={
-            d.pendingReferrals > 0
-              ? `${d.pendingReferrals} referral${d.pendingReferrals === 1 ? "" : "s"} with the clinic right now.`
-              : d.referrals.length === 0
-                ? "Refer your first patient - it takes about a minute, and you can follow it here."
-                : "Everything you've sent has been actioned - refer another patient whenever you're ready."
+          lead={
+            <HospitalHomeCard
+              total={d.referrals.length}
+              withClinic={d.pendingReferrals}
+              unread={d.loadIssues.missing.includes("your referrals")}
+            />
           }
           cells={d.overviewCells}
           feed={d.hospitalFeed}
-          feedEmptyBody="Referrals you send, and what the clinic does with them, show up here."
-          actions={[
-            { label: "Refer a patient", hint: "Video consultation or home visit", icon: "fa-user-plus", href: "/hospital/dashboard/refer", primary: true },
-            { label: "Your referrals", hint: "Status of everyone you've sent", icon: "fa-list-check", href: "/hospital/dashboard/referrals" },
-            { label: "Earnings", hint: "Sessions delivered and your share", icon: "fa-chart-line", href: "/hospital/dashboard/revenue" },
-            { label: "Edit Profile", hint: "Organisation details, logo and sign-in", icon: "fa-user-pen", href: "/hospital/dashboard/profile" },
-          ]}
+          feedSubtitle="Newest first."
+          feedPageSize={5}
+          hideEmptyFeed
+          // No Quick actions: all four were the menu's own entries.
         />
     </HospitalDashboardShell>
   );

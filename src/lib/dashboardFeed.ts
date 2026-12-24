@@ -1,5 +1,6 @@
 import { describeRefundForPatient } from "@/lib/refundState";
 import { ADMIN_ACTIVITY_LABELS } from "@/lib/adminActivityLog";
+import { referralStatusTone } from "@/lib/referralStatus";
 import { adminScreenHref, type AdminSectionKey } from "@/lib/adminNav";
 import { formatClinicDate, formatClinicDateTime } from "@/lib/formatDateTime";
 import { formatRupees } from "@/lib/formatMoney";
@@ -34,6 +35,9 @@ export type FeedItem = {
   /** True when the viewer still has to do something about it. Drives the
    *  "N need you" count above the feed. */
   needsYou?: boolean;
+  /** `at` only orders the item: nothing records when this happened, so the
+   *  screen shows no time rather than somebody else's. */
+  undated?: boolean;
 };
 
 /**
@@ -144,6 +148,9 @@ export type FeedReferral = {
   status: string;
   created_at: string;
   patient_name?: string | null;
+  /** When it reached this status, where the table records it (a link sent, a
+   *  decline, a withdrawal); null or absent otherwise. */
+  changed_at?: string | null;
 };
 
 const money = (paise: number) => `₹${formatRupees(paise)}`;
@@ -678,14 +685,6 @@ export function buildHospitalFeed({ referrals }: { referrals: FeedReferral[] }):
       // test "accepted" and "rejected", which it can never hold, so a referral
       // whose registration link had gone out, or that was declined, still read
       // "waiting on the clinic".
-      const tone: FeedTone =
-        r.status === "converted" || r.status === "invite_sent" || r.status === "therapist_assigned"
-          ? "good"
-          : r.status === "declined"
-            ? "bad"
-            : r.status === "withdrawn"
-              ? "neutral"
-              : "warn";
       const title =
         r.status === "converted"
           ? "Patient registered"
@@ -700,9 +699,11 @@ export function buildHospitalFeed({ referrals }: { referrals: FeedReferral[] }):
                   : "Referral waiting on the clinic";
       return {
         id: `ref-${r.id}`,
-        at: r.created_at,
+        // "Patient registered, 12 Dec" was the day the referral was sent.
+        at: r.changed_at ?? r.created_at,
+        undated: r.status !== "pending_review" && !r.changed_at,
         icon: "fa-hospital-user",
-        tone,
+        tone: referralStatusTone(r.status),
         title: r.patient_name ? `${title} - ${r.patient_name}` : title,
         href: "/hospital/dashboard/referrals",
       };
