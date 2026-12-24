@@ -79,6 +79,8 @@ const READ = { width: 960, height: 960 / PICTURE_ASPECT };
 /** Losing the patient for less than this keeps their picture up in the patient
  *  view, so it does not flip between two layouts while they are found again. */
 const KEEP_PICTURE_MS = 2500;
+/** "Got it" stays up at least this long, though they relax at once. */
+const SAY_GOT_IT_MS = 4000;
 const SMALL = { width: 320, height: 180 };
 
 type Ticker = { next: () => void; end: () => void };
@@ -112,6 +114,8 @@ export function createCallEngine() {
   let readerAt = 0;
   let took: number[] = [];
   let swapping = false;
+  /** When a reading was last taken. */
+  let tookAt = -Infinity;
   let look = 0;
   let looking: CanvasRenderingContext2D | null = null;
   let findAt = 0;
@@ -485,7 +489,7 @@ export function createCallEngine() {
       people: people.length,
       measuring: now - shownAt < KEEP_PICTURE_MS,
       reading: points !== null,
-      taken: hold.leaving,
+      taken: hold.leaving ?? (now - tookAt < SAY_GOT_IT_MS ? state.taken : null),
       advice: !region
         ? "Can't see the patient yet. In Meet, pin their video so it is large in the tab you picked."
         : ((landmarks && personAt && pictureAdvice({ landmarks, frame: READ, box: personAt, view: cameraViewFor(target.movement) })) ??
@@ -559,6 +563,7 @@ export function createCallEngine() {
     /** The held reading was used: the next hold is a new try. */
     take() {
       hold = takeHeld(hold);
+      tookAt = performance.now();
       set({ held: null, taken: hold.leaving });
     },
     switchPerson() {
