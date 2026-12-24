@@ -228,11 +228,22 @@ test.describe("Home walkthrough pace", () => {
     const section = page.locator("div", { hasText: "Home Page Walkthrough" }).last();
     const input = section.locator('input[type="number"]');
     await input.waitFor();
-    await input.fill("7");
-    await section.getByRole("button", { name: "Save" }).click();
-    await expect(section.getByText("Saved.")).toBeVisible({ timeout: 15000 });
-    const { data } = await db.from("site_settings").select("journey_step_seconds").maybeSingle();
-    expect(data?.journey_step_seconds).toBe(7);
+    // A number typed before the page has hydrated never reaches the form, and
+    // Save then sends the old one (seen on the gate: 7 typed, 4 posted).
+    // Saving 7 twice is harmless, so both are repeated until the row says 7.
+    await expect(async () => {
+      await input.fill("7");
+      await section.getByRole("button", { name: "Save" }).click();
+      await expect
+        .poll(
+          async () =>
+            (await db.from("site_settings").select("journey_step_seconds").maybeSingle()).data
+              ?.journey_step_seconds,
+          { timeout: 5_000 }
+        )
+        .toBe(7);
+    }).toPass({ timeout: 30_000 });
+    await expect(section.getByText("Saved.")).toBeVisible({ timeout: 15_000 });
     await ctx.close();
   });
 
