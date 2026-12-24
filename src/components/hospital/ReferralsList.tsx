@@ -49,6 +49,7 @@ export default function ReferralsList({
           defaultPageSize={10}
           className="space-y-3"
           filters={showChips ? filters : undefined}
+          compactFilters
           items={visible}
         />
       )}

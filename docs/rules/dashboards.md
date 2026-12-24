@@ -849,9 +849,11 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   word and one colour per state, on the badge, the chips and the updates
   (`partnerReferralStatusLabel`, `referralStatusTone`): waiting amber, moving
   blue, registered green, declined red, withdrawn grey. `converted` says
-  **Registered**, never "Booked". Only a status somebody is in gets a chip.
+  **Registered**, never "Booked". Only a status
+  somebody is in gets a chip, and on a phone the chips are one drop-down
+  (`PagedList compactFilters`): seven of them filled four rows.
   Edit Profile is the list of closed rows the other two have. Specs REF-008 to
-  REF-010. The Overview "Accepted" cell opens `/hospital/dashboard/referrals?show=accepted`.
+  REF-011. The Overview "Accepted" cell opens `/hospital/dashboard/referrals?show=accepted`.
   "Updated" is shown only where the table timestamps a change
   (`declined_at` / `withdrawn_at`); never invent one.
 

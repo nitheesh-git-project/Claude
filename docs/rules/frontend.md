@@ -134,7 +134,8 @@ Dates in the clinic's zone, voice, no browser default ever speaking to a person,
   rendered element can) plus an optional `group` per item and a `filters`
   list, and works the counts out itself. Filter chips are `FilterChips`,
   and `PagedList` hides them unless two of them would actually have rows
-  behind them -- a filter nobody can act on is noise. Don't cap a list at
+  behind them -- a filter nobody can act on is noise -- but never while one
+  is applied, or a search could take away the way back to All. Don't cap a list at
   an arbitrary number with a "Show all" escape hatch: that was what All
   Sessions did, and "Show all" then painted every row anyway.
 - **A control is disabled by its own work, never by a background read.** The

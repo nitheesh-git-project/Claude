@@ -424,3 +424,49 @@ test("REF-010: a new partner's Home is one thing to do, and their profile is a l
     await deleteFixtureAccount(partner.id);
   }
 });
+
+test("REF-011: on a phone the status filter is one line, and never leaves without a way back", async ({ browser }) => {
+  const partner = await createFixtureAccount("filter partner", { role: "hospital", organization_name: `${MARKER} Filters` });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  try {
+    const row = (name: string, status: string, n: number) => ({
+      hospital_id: partner.id,
+      patient_name: `${MARKER} ${name}`,
+      patient_phone: `+91 98111 2240${n}`,
+      medical_issue: "Back pain",
+      status,
+    });
+    const { error } = await db
+      .from("patient_referrals")
+      .insert([row("Asha", "pending_review", 1), row("Bala", "declined", 2), row("Charu", "converted", 3)]);
+    expect(error).toBeNull();
+    await context.addCookies(await browserCookiesFor(partner.email));
+    const page = await context.newPage();
+    await page.goto(`${BASE}/hospital/dashboard/referrals`);
+    await waitForSplashToClear(page);
+    const filter = page.getByRole("combobox", { name: "Filter referrals" });
+    await expect(filter.locator("option")).toHaveText(["All (3)", "Waiting on the clinic (1)", "Registered (1)", "Declined (1)"]);
+    await expect(page.getByRole("group", { name: "Filter referrals" })).toBeHidden();
+    const rows = page.getByTestId("partner-referral");
+    await filter.selectOption({ label: "Declined (1)" });
+    await expect(rows).toHaveCount(1);
+    await expect(rows).toContainText("Bala");
+
+    // A search with no declined patient in it: the filter still applies, so it
+    // must still be there to undo.
+    await page.getByRole("searchbox").fill("Asha");
+    await expect(rows).toHaveCount(0);
+    await filter.selectOption("all");
+    await expect(rows).toHaveCount(1);
+    await expect(rows).toContainText("Asha");
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.getByRole("searchbox").fill("");
+    await expect(page.getByRole("group", { name: "Filter referrals" }).getByRole("button")).toHaveCount(4);
+    await expect(filter).toBeHidden();
+  } finally {
+    await context.close();
+    await db.from("patient_referrals").delete().eq("hospital_id", partner.id);
+    await deleteFixtureAccount(partner.id);
+  }
+});

@@ -81,8 +81,8 @@ export default async function Page({
             )}
             <ReferralsList
               showChips={!view}
-              // The badge's own word, and only for a status somebody is in.
-              filters={REFERRAL_STATUSES.filter((s) => referrals.some((r) => r.status === s)).map((s) => ({
+              // The badge's own word.
+              filters={REFERRAL_STATUSES.map((s) => ({
                 key: s,
                 label: partnerReferralStatusLabel(s),
               }))}
