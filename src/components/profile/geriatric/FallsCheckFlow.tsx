@@ -48,7 +48,7 @@ export default function FallsCheckFlow({ setup, walkingAid }: { setup: RecordSet
         type="button"
         onClick={begin}
         data-testid="falls-check-start"
-        className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 print:hidden"
+        className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 px-4 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 print:hidden"
       >
         <i aria-hidden className="fa-solid fa-person-walking text-xs" />
         Start the falls check

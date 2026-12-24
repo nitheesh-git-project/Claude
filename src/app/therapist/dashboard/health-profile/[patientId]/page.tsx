@@ -429,6 +429,13 @@ export default async function TherapistPatientHealthProfilePage({
     </>
   );
 
+  // The first card of a designed chart leads with what they came in with and
+  // the condition type, so the answers card below says neither again.
+  const onNewLayout = !!(orthoView || neuroView || pedsView || geriView || cardioView);
+  const saidInHeader = orthoView
+    ? currentData.chief_complaint?.trim() || null
+    : (neuroView ?? pedsView ?? geriView ?? cardioView)?.conditionLine ?? null;
+
   const conditionCard = (
     <>
       {/* Onboarding brings its own amber card, so before it there is no white
@@ -437,7 +444,7 @@ export default async function TherapistPatientHealthProfilePage({
         <div className={needsOnboarding ? "sr-only" : "mb-1 flex flex-wrap items-center justify-between gap-2"}>
           <h2 className="font-display font-bold text-lg text-slate-800">Health Profile</h2>
           <div className="flex items-center gap-2">
-            {!needsOnboarding && specialtyDef && (
+            {!needsOnboarding && !onNewLayout && specialtyDef && (
               <span
                 className={`rounded-full border px-2.5 py-1 text-[11px] font-bold ${specialtyDef.chipClass}`}
               >
@@ -484,6 +491,7 @@ export default async function TherapistPatientHealthProfilePage({
             specialty={specialty}
             voice="clinician"
             draftIsMine={specialtyRow?.draft_saved_by_role === "therapist"}
+            lineAbove={saidInHeader}
             questions={questions}
             endpoint="/api/therapist/condition-profile/submit"
             draftEndpoint="/api/therapist/condition-profile/save-draft"
@@ -497,7 +505,7 @@ export default async function TherapistPatientHealthProfilePage({
           // Read-only until an access grant is approved -- the same
           // rendering the patient sees of their own answers, so the
           // therapist reads a chart rather than a dump of field values.
-          <SpecialtySummary specialty={specialty} questions={questions} data={currentData} />
+          <SpecialtySummary specialty={specialty} questions={questions} data={currentData} lineAbove={saidInHeader} />
         )}
 
         {/* Re-triage sits with the record it describes. Changing the
@@ -718,7 +726,6 @@ export default async function TherapistPatientHealthProfilePage({
   // from the patient behind a collapsed "hidden for this patient" line, so
   // no clinician is ever blind to a reading. A layout that could not be
   // read is the standard one (nothing hidden).
-  const onNewLayout = !!(orthoView || neuroView || pedsView || geriView || cardioView);
   const layout = onNewLayout ? await loadProfileLayout(admin, patientId, profileKindFor(specialty, currentData)) : null;
   const shownKeys: WidgetPick = layout ? [...layout.shown] : null;
   // Sections the chart has elsewhere (reports, recommendations, the answers

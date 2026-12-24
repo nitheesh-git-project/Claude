@@ -1,5 +1,6 @@
 "use client";
 
+import { PROFILE_PRIMARY, PROFILE_SECONDARY } from "@/components/profile/profileButtons";
 import { useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "@/lib/useRouter";
@@ -127,19 +128,19 @@ export default function RichTextField({
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={cancel}
+              onClick={save}
               disabled={isPending}
-              className="min-h-11 rounded-xl bg-slate-200 px-4 py-2 font-semibold text-slate-800 transition hover:bg-slate-300 disabled:opacity-60"
+              className={PROFILE_PRIMARY}
             >
-              Cancel
+              {isPending ? "Saving…" : "Save"}
             </button>
             <button
               type="button"
-              onClick={save}
+              onClick={cancel}
               disabled={isPending}
-              className="min-h-11 rounded-xl bg-teal-700 px-4 py-2 font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60"
+              className={PROFILE_SECONDARY}
             >
-              {isPending ? "Saving…" : "Save"}
+              Cancel
             </button>
             {dirty && !isPending && <span className="text-slate-500">Unsaved changes</span>}
           </div>
@@ -159,9 +160,8 @@ export default function RichTextField({
             <button
               type="button"
               onClick={startEditing}
-              className="inline-flex items-center gap-1.5 min-h-11 rounded-xl bg-slate-200 px-4 py-2 font-semibold text-slate-800 transition hover:bg-slate-300"
+              className={PROFILE_SECONDARY}
             >
-              <i className="fa-solid fa-pen text-[10px]" aria-hidden="true" />
               {optimisticSaved ? "Edit" : "Add"}
             </button>
             {viewHref && (

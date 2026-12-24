@@ -92,14 +92,18 @@ export default function OrthoBodyMap({
   ) : null;
   const sideWord = (side: string | null) => (side ? `${side[0].toUpperCase()}${side.slice(1)} ` : "");
 
-  // Nobody has examined or marked anything yet: one line and the way to the
+  // Nobody has examined or marked anything yet: the way to the
   // first exam, not two blank figures and a colour key for no colours.
   if (clinician && areas.length === 0 && areaPain.length === 0 && !kneeBend && !legStrength && !straightening && !measuresFailed) {
     return (
       <section aria-label="Body map" className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
-        <h2 className="font-display text-lg font-bold text-slate-900">Pain Map</h2>
-        <p className="mb-3 mt-0.5 text-sm text-slate-700">No area has been scored yet. {record ? "Record an exam to start the body map." : "It fills in at the first exam."}</p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="font-display text-lg font-bold text-slate-900">Pain Map</h2>
+            {!record && <p className="mt-0.5 text-sm text-slate-700">No area has been scored yet. It fills in at the first exam.</p>}
+          </div>
         {record && <PainMapExplorer assessments={assessments} areaPain={areaPain} showStandings={false} figure={false} record={record} sideWords="short" />}
+        </div>
       </section>
     );
   }

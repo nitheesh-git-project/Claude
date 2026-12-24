@@ -119,6 +119,7 @@ export default function PedsProfileTop({
         statusFailed={view.statusFailed}
         stand={view.stand}
         lastReviewAt={view.lastReviewAt}
+        recordEmpty={view.series.length === 0 && !view.measuresFailed && !view.examsFailed && ex.exams.length === 0}
         controls={
           canSetStatus && (
             <ProfileStatusControls

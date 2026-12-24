@@ -36,6 +36,8 @@
 
 **Three more there (25 Dec, owner: "fix all three").** The physiotherapist's *Edit Profile* is the patient's list of closed rows (3.6 phone screens to 1.1); a patient's page says the name once and has one guided-check door (`nameInTitle`); list pagers and the last small buttons are 44px.
 
+**Four design fixes there (25 Dec, owner: "fix all four").** An onboarded patient with nothing measured gets one line, not five "nothing yet"s (`recordEmpty`); the guided check is the page's one solid button; the main problem is said once (`saidAbove.ts`); the Edit buttons match (`RichTextField` uses `profileButtons.ts`). Spec PC-002.
+
 **Needs a person.** A physiotherapist should look through the pictures once for correct form. They should also agree to the shorter first check, the order of the tests and the questions' wording. A native speaker should read the Hindi (`src/lib/sessionHindi.ts`). The home exercises are in Hindi too, as a first draft (`src/lib/exerciseHindi.ts`, 774 lines; button on the patient's Home exercises card and session screen). The 20 questions stay English: Hindi versions of the LEFS have been studied (a 2024 Brazilian journal paper, journals.bahiana.edu.br article 5736; an Indian runners' study at World Physiotherapy), so ask the authors for the wording and leave to use it, never write our own. Compare the angle with a goniometer on a real Meet call.
 
 **Before going live.** Refunds are paid out of the Razorpay balance, so the live account needs money left in it. The owner should replace the keys pasted into chat.

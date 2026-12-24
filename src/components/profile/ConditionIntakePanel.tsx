@@ -35,7 +35,10 @@ export default function ConditionIntakePanel({
   voice = "patient",
   authorship,
   draftIsMine = true,
+  lineAbove = null,
 }: {
+  /** What the page has already said the patient came in with (saidAbove.ts). */
+  lineAbove?: string | null;
   specialty: ConditionSpecialty;
   questions: IntakeQuestion[];
   endpoint: string;
@@ -118,6 +121,7 @@ export default function ConditionIntakePanel({
           // has closed is kept on file but never listed.
           questions={visibleQuestions(questions, answeredNow > 0 ? currentData : formInitialData)}
           data={answeredNow > 0 ? currentData : formInitialData}
+          lineAbove={lineAbove}
         />
       )}
 

@@ -104,6 +104,7 @@ export default function OrthoProfileTop({
         statusFailed={view.statusFailed}
         stand={view.stand}
         lastReviewAt={view.lastReviewAt}
+        recordEmpty={view.series.length === 0 && !view.measuresFailed && view.areas.length === 0}
         controls={
           canSetStatus && (
           <ProfileStatusControls

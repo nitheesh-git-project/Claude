@@ -46,9 +46,9 @@ export default function KeyNumbers({
   const shaped = given ?? pickHeadlineSeries(series, sessions ? 3 : 4).map((s) => keyTile(s, milestones, profileKind, voice, series));
   const tiles = voice === "clinician" ? shaped : shaped.filter((t) => !t.empty);
 
-  if (tiles.length === 0 && !sessions) {
+  if ((tiles.length === 0 || (voice === "clinician" && tiles.every((t) => t.empty))) && !sessions) {
     // The chart's Progress card, just below, is where the first one is
-    // recorded; a box saying numbers will appear here is one more empty box.
+    // recorded; a row of "Not yet" tiles or a box saying numbers will appear here is one more empty box.
     if (voice === "clinician") return null;
     return (
       <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50/60 px-4 py-5 text-sm text-slate-600">

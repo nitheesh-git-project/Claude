@@ -951,6 +951,14 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   name, so the record's first card leads with what they came in with
   (`nameInTitle`), and the guided check has one door, the card at the top.
   Progress has none: a session that started days ago is not "in session".
+  That door is **the page's one solid button**; every way to record something
+  (an exam, a test, a goal, a falls check) is outlined, and stays so. An
+  onboarded patient with nothing measured gets one line in the first card
+  (`recordEmpty`, only when every read worked) instead of an unknown status,
+  an unset phase, an unmarked bar and an unwritten summary; Pain Map and
+  Progress are then a title and their buttons. The answers card leaves out an
+  answer the first card already gives whole (`src/lib/saidAbove.ts`), and says
+  what is unanswered in one line. Spec PC-002.
 - **A new patient's page names what is empty once.** `chart-not-on-file` is
   one line; a section with nothing in it and nothing to do there is not drawn, and
   before onboarding the blank exam is folded (`chart-before-onboarding`). A

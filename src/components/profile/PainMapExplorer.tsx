@@ -69,7 +69,7 @@ export default function PainMapExplorer({
 
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div className={`flex flex-wrap items-center justify-between gap-3 ${figure ? "mb-4" : ""}`}>
       {canCompare ? (
         <div className="inline-flex rounded-xl bg-slate-100 p-1">
           {(
@@ -99,7 +99,7 @@ export default function PainMapExplorer({
         <button
           type="button"
           onClick={() => setRecording({ region: null, side: null })}
-          className="min-h-[44px] rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-teal-800"
+          className="min-h-[44px] rounded-xl border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 px-4 py-2 text-sm font-semibold transition"
         >
           <i className="fa-solid fa-notes-medical mr-1.5" />
           Record an exam

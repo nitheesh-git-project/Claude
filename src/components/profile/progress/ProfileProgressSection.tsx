@@ -133,6 +133,9 @@ export default function ProfileProgressSection({
   const readable = clinician ? lines : patientGraphLines(profileKind, lines, []);
   const drawn = clinician || !hasLineToDraw(readable) ? readable : readable.filter((s) => s.points.length >= 2);
   const showGraph = parts?.graph !== false;
+  // Nothing to draw, for someone who can record: the card is its title and
+  // its two buttons. The header has already said nothing is on file.
+  const onlyButtons = clinician && !!record && drawn.length === 0 && !measuresFailed;
   // A clinician's empty chart is the Progress card with its two buttons
   // (Record a test, Goal and steps). The Steps and Measures cards join it once
   // they hold something; a read that failed still says so in its own card.
@@ -145,7 +148,7 @@ export default function ProfileProgressSection({
       // The patient's page asks "Am I getting better?" once, at the top of the
       // card this sits in, so here the graph has no card or question of its own.
       <section aria-label="Progress" className={clinician ? CARD : undefined}>
-        <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+        <div className={`flex flex-wrap justify-between gap-3 ${onlyButtons ? "items-center" : "mb-3 items-start"}`}>
           <div className="min-w-0">
             {clinician && (
               <h2 className="flex items-center gap-2 font-display text-lg font-bold text-slate-900">
@@ -153,12 +156,12 @@ export default function ProfileProgressSection({
                 <TutorialInfoButton section="card:health-profile" label="your progress" size="sm" />
               </h2>
             )}
-            <p className="mt-0.5 text-sm text-slate-700">One dot per review.{(clinician || targets.length > 0) && " The green band is where we are aiming."}</p>
+            {!onlyButtons && <p className="mt-0.5 text-sm text-slate-700">One dot per review.{(clinician || targets.length > 0) && " The green band is where we are aiming."}</p>}
           </div>
           {(record || planner) && (
             <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row print:hidden">
               {record && (
-                <button type="button" onClick={() => setRecording(true)} className={`${ACTION} bg-teal-700 text-white hover:bg-teal-800`}>
+                <button type="button" onClick={() => setRecording(true)} className={`${ACTION} border border-slate-300 bg-white text-slate-800 hover:bg-slate-50`}>
                   <i aria-hidden className="fa-solid fa-ruler text-xs" />
                   Record a test
                 </button>
@@ -186,7 +189,7 @@ export default function ProfileProgressSection({
             {profileKind === "ortho" ? "We couldn't load the movement, strength and score readings just now." : "We couldn't load the recorded test readings just now."} Only {survivingName ?? "the Pain Map line"} {survivingName ? "are" : "is"} drawn. They are not missing - please try again in a moment.
           </p>
         )}
-        <ProgressGraph
+        {!onlyButtons && <ProgressGraph
           series={drawn}
           milestones={targets}
           profileKind={profileKind}
@@ -195,7 +198,7 @@ export default function ProfileProgressSection({
           loadFailed={measuresFailed && painOnly.length === 0}
           riskOverrides={riskOverrides}
           quotedAbove={quotedAbove}
-        />
+        />}
       </section>
       )}
 

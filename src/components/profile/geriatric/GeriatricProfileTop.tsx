@@ -135,6 +135,7 @@ export default function GeriatricProfileTop({
         statusFailed={view.statusFailed}
         stand={view.stand}
         lastReviewAt={view.lastReviewAt}
+        recordEmpty={view.series.length === 0 && !view.measuresFailed}
         controls={
           canSetStatus && (
             <ProfileStatusControls

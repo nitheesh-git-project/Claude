@@ -57,7 +57,7 @@ export default function PedsPicture({
     <button
       type="button"
       onClick={() => setRecording(true)}
-      className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 print:hidden"
+      className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 px-4 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 print:hidden"
     >
       <i aria-hidden className="fa-solid fa-notes-medical text-xs" />
       {exam.exams.length === 0
@@ -148,16 +148,14 @@ export default function PedsPicture({
             {unplaced}
           </p>
         )}
-        {exam.exams.length === 0 && (
+        {exam.exams.length === 0 && !(clinician && record) && (
           <p
             role="status"
             className="mb-3 rounded-xl border border-dashed border-slate-300 bg-slate-50/60 px-4 py-3 text-sm text-slate-700"
             data-testid="peds-no-exam"
           >
             {clinician
-              ? record
-                ? "No paediatric examination recorded yet. Record the milestones you looked for in a session; each re-examination is compared with the one before."
-                : "No paediatric examination recorded yet. It appears here as the treating physiotherapist records it."
+              ? "No paediatric examination recorded yet. It appears here as the treating physiotherapist records it."
               : "Your child's physiotherapist will check each of these milestones in a session. They appear here, with when each came, as they do."}
           </p>
         )}

@@ -1,3 +1,4 @@
+import { saidAbove } from "@/lib/saidAbove";
 import { isAnswered, parseMultiSelect, type IntakeQuestion } from "@/lib/conditionIntake";
 
 // The PAEDIATRIC summary. Its vocabulary is milestones, not pain: the
@@ -28,9 +29,12 @@ function GenericAnswer({ question, value }: { question: IntakeQuestion; value: s
 export default function PediatricsSummaryCard({
   questions,
   data,
+  lineAbove = null,
 }: {
   questions: IntakeQuestion[];
   data: Record<string, string>;
+  /** What the page has already said the patient came in with (saidAbove.ts). */
+  lineAbove?: string | null;
 }) {
   const byKey = new Map(questions.map((q) => [q.key, q]));
   const value = (key: string) => (data[key] ?? "").trim();
@@ -60,20 +64,27 @@ export default function PediatricsSummaryCard({
   ]);
   const extras = questions.filter((q) => !designedKeys.has(q.key) && isAnswered(q, data));
 
+  const headlineAbove = saidAbove(concern, lineAbove);
+
   return (
     <div className="space-y-4">
+      {(!headlineAbove || birthHistory || diagnosis || equipment || caregiverName) && (
       <div className="rounded-2xl border border-slate-200 bg-gradient-to-br from-amber-50/80 via-white to-white p-4 sm:p-5">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-700">
-          {byKey.get("peds_concern")?.shortLabel ?? "Main concern"}
-        </p>
-        {concern ? (
-          <p className="mt-1.5 font-display text-lg font-bold leading-snug text-slate-800">
-            {concern}
-          </p>
-        ) : (
-          <p className="mt-1.5 text-sm text-slate-500">Not answered yet</p>
+        {!headlineAbove && (
+          <>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-700">
+              {byKey.get("peds_concern")?.shortLabel ?? "Main concern"}
+            </p>
+            {concern ? (
+              <p className="mt-1.5 font-display text-lg font-bold leading-snug text-slate-800">
+                {concern}
+              </p>
+            ) : (
+              <p className="mt-1.5 text-sm text-slate-500">Not answered yet</p>
+            )}
+          </>
         )}
-        <div className="mt-3 flex flex-wrap items-center gap-2">
+        <div className={`flex flex-wrap items-center gap-2 ${headlineAbove ? "" : "mt-3"}`}>
           {birthHistory && (
             <span
               className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-600"
@@ -109,6 +120,7 @@ export default function PediatricsSummaryCard({
           </p>
         )}
       </div>
+      )}
 
       <div>
         <div className="flex flex-wrap items-baseline justify-between gap-2">

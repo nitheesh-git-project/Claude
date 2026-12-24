@@ -40,7 +40,6 @@ export default function RecordTestButton({
   label,
   icon = "fa-ruler",
   locked = true,
-  primary = false,
 }: {
   setup: RecordSetup;
   measureKey: string;
@@ -48,7 +47,6 @@ export default function RecordTestButton({
   icon?: string;
   /** Hide the "Which test?" picker (a single-purpose button). */
   locked?: boolean;
-  primary?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -56,7 +54,7 @@ export default function RecordTestButton({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={`${BUTTON} ${primary ? "bg-teal-700 text-white hover:bg-teal-800" : "border border-slate-300 bg-white text-slate-800 hover:bg-slate-50"}`}
+        className={`${BUTTON} border border-slate-300 bg-white text-slate-800 hover:bg-slate-50`}
       >
         <i aria-hidden className={`fa-solid ${icon} text-xs`} />
         {label}

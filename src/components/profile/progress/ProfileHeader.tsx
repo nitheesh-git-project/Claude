@@ -45,6 +45,7 @@ export default function ProfileHeader({
   stand,
   lastReviewAt,
   controls,
+  recordEmpty = false,
   extra = null,
   clinicPhone = null,
 }: {
@@ -87,6 +88,10 @@ export default function ProfileHeader({
   lastReviewAt: string | null;
   /** The physiotherapist's phase and status controls, when the viewer may use them. */
   controls?: ReactNode;
+  /** No exam and no test on file, and every read behind that worked. A
+   *  clinician then gets one line instead of an unknown status, an unset
+   *  phase, an unmarked bar and an unwritten summary, each saying so. */
+  recordEmpty?: boolean;
   /** Inside the card, under the status (the patient's page: where their
    *  answers stand with the clinic). */
   extra?: ReactNode;
@@ -95,7 +100,11 @@ export default function ProfileHeader({
   clinicPhone?: ClinicPhoneRead | null;
 }) {
   const clinician = voice === "clinician";
-  const heading = name ?? (conditionLine || chipLabel);
+  // With no name to lead with, what they came in with is the heading and the
+  // rest of that line (an age, a date) stays a line.
+  const [cameWith, ...rest] = (conditionLine ?? "").split(" · ");
+  const heading = name ?? (cameWith || chipLabel);
+  const underHeading = name ? conditionLine : rest.join(" · ");
   // The patient reads one card: the status, where things stand and the next
   // step together (B2). A clinician keeps the two cards they work from.
   const oneCard = !clinician;
@@ -107,10 +116,14 @@ export default function ProfileHeader({
   // box saying that something will be in it one day.
   const hasStand = stand.source !== "none" || statusFailed;
   const phaseText = describePhase({ phase, suggested: phaseIsInferred, voice, subject });
+  // Generated wording over an empty record has only the diary to speak of,
+  // and the falls tile and the diary below say that themselves.
+  const nothingYet =
+    clinician && recordEmpty && shownStatus === "unknown" && !override && !phase && stand.source !== "written" && !statusFailed && !lastReviewAt && notes.length === 0;
   return (
     <div className="space-y-4">
       <header className={`min-w-0 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 ${clinician ? "shadow-sm" : ""}`}>
-        <div className="grid gap-5 lg:grid-cols-2 lg:gap-8">
+        <div className={`grid gap-5 ${nothingYet ? "" : "lg:grid-cols-2 lg:gap-8"}`}>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className={`font-display font-extrabold tracking-tight text-slate-900 [overflow-wrap:anywhere] ${name ? "text-2xl" : "text-xl"}`}>{heading}</h2>
@@ -125,12 +138,17 @@ export default function ProfileHeader({
                 </span>
               ))}
             </div>
-            {name && conditionLine && <p className="mt-1.5 text-sm leading-relaxed text-slate-700 [overflow-wrap:anywhere]">{conditionLine}</p>}
+            {underHeading && <p className="mt-1.5 text-sm leading-relaxed text-slate-700 [overflow-wrap:anywhere]">{underHeading}</p>}
             {provenance && <p className="mt-0.5 text-xs text-slate-600">{provenance}</p>}
             {carerLine && <p className="mt-0.5 text-xs text-slate-600 [overflow-wrap:anywhere]">{carerLine}</p>}
             {safetyRow && <div className="mt-3">{safetyRow}</div>}
-            <div className="mt-3">
-              {hasStatus && (
+            {nothingYet && (
+              <p className="mt-3 text-sm text-slate-700" data-testid="record-empty">
+                No exam or test recorded yet. The status, stage and graph start with the first one.
+              </p>
+            )}
+            <div className={nothingYet ? "hidden" : "mt-3"}>
+              {hasStatus && !nothingYet && (
                 <ProfileStatusPill
                   computed={computed}
                   override={override ? { status: override.status, reason: override.reason, setAt: override.setAt } : null}
@@ -159,7 +177,7 @@ export default function ProfileHeader({
             </div>
           </div>
 
-          {(clinician || phaseText.headline || lastReviewAt) && (
+          {!nothingYet && (clinician || phaseText.headline || lastReviewAt) && (
           <div className="min-w-0 space-y-2">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm text-slate-700">
               {phaseText.headline && (
@@ -189,7 +207,7 @@ export default function ProfileHeader({
         {controls && <div className="mt-4 border-t border-slate-100 pt-4">{controls}</div>}
       </header>
 
-      {!oneCard && standCard}
+      {!oneCard && !nothingYet && standCard}
     </div>
   );
 }
