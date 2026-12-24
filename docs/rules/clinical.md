@@ -1944,10 +1944,15 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
      physiotherapist at a desk shows no hip, knee and ankle, and nobody is
      better than their own small tile in the patient view. Presenting
      makes the tiles small, so when nobody can be read the search looks
-     closer at each corner of the tab (`lookAt`). *Wrong person? Switch*
-     shows when there is more than one, and that choice wins. Only the part of the tab round them is read and drawn
-     (`viewRegion`), so names, chat and most of what is not the patient stay
-     out of it, and it stays still while they are inside it (`keepRegion`).
+     closer at each corner of the tab (`lookAt`). There the finder has only a
+     hint of the patient's legs (0.16 to 0.7) and next to none of the
+     physiotherapist's (under 0.07): a hint is enough to try someone
+     (`hinted`), and somebody who gives no reading is given up on for the
+     others (`peopleBut`). *Wrong person? Switch* shows when there is more
+     than one, and that choice wins. Only the part of the tab round them is
+     read and drawn (`viewRegion`, never narrower than a small tile), so
+     names, chat and most of what is not the patient stay out of it, and it
+     stays still while they are inside it (`keepRegion`).
   4. **Two trackers, because the phone's one is not good enough here.** The
      quick "lite" model only finds who is where, a little more than once a
      second; the "heavy" one (31 MB, fetched the first time) reads the
@@ -1960,9 +1965,11 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
      at least six readings, so a slow one cannot offer a lucky three.
      For a moment the tracker can still lay the lines on the body instead of
      the leg, so the panel says to use the number only when they sit on it.
-  5. **The number is the camera's own rule.** `measurePose` and
-     `heldReading`, unchanged: held still for 1.5 s within 3 degrees, the
-     furthest kept. *Use this* fills the first empty reading box, marked
+  5. **The angle is the camera's own rule; the hold is looser.** The angle is
+     `measurePose`, unchanged. A call's picture wobbles more than the
+     patient's own camera, so a hold here is 1.5 s (up to 3 s on a slow
+     computer) within 6 degrees, the highest and lowest reading set aside,
+     and losing sight for a blink does not end it. The furthest is kept. *Use this* fills the first empty reading box, marked
      `estimatedFromImage` over video, and the next hold only counts after the
      patient has moved away (`takeHeld`). Nothing is saved before the step's
      own Save. It says what would help: pin the patient in Meet, turn

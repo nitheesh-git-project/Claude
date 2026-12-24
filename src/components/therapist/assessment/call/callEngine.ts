@@ -12,11 +12,14 @@ import {
   captureProblem,
   findOwnView,
   hiddenAdvice,
+  hinted,
+  isLarge,
   keepRegion,
   lookAt,
   nextPerson,
   personBox,
   onePerPerson,
+  peopleBut,
   pickPatient,
   pictureAdvice,
   readsTooSlowly,
@@ -55,6 +58,9 @@ const FIND_EVERY_MS = 700;
 const SEARCH_EVERY_MS = 200;
 /** No reading for this long, and the search for the patient starts again. */
 const LOST_AFTER_MS = 1500;
+/** Followed this long without one reading, a person is probably the wrong one:
+ *  the finder only hints at who has legs. */
+const GIVE_UP_AFTER_MS = 2500;
 const LOOK_WIDTH = 960;
 const OWN_VIEW_EVERY_MS = 300;
 /** The reader's picture: the patient's part of the tab, at this size. */
@@ -108,6 +114,9 @@ export function createCallEngine() {
   /** The physiotherapist pressed Switch: their choice is kept. */
   let chosen = false;
   let readAt = -Infinity;
+  /** When the person now followed was picked, and the last one given up on. */
+  let pickedAt = -Infinity;
+  let givenUp: { x: number; y: number } | null = null;
   let ownView: Box | null = null;
   let ownViewAt = 0;
   let small: CanvasRenderingContext2D | null = null;
@@ -173,6 +182,8 @@ export function createCallEngine() {
     round = [];
     chosen = false;
     readAt = -Infinity;
+    pickedAt = -Infinity;
+    givenUp = null;
     ownView = null;
   }
 
@@ -304,12 +315,15 @@ export function createCallEngine() {
     return finder!.detectAll(canvas, now).flatMap((landmarks) => {
       const box = personBox(landmarks, part);
       if (!box) return [];
-      const reads = (["left", "right"] as const).some((side) => measurePose({ movement, side, landmarks, frame: part }).ok);
-      return [{ box: { ...box, x: box.x + part.x, y: box.y + part.y }, reads }];
+      const hint = hinted(landmarks);
+      const reads = (["left", "right"] as const).some((side) => measurePose({ movement, side, landmarks: hint, frame: part }).ok);
+      return [{ box: { ...box, x: box.x + part.x, y: box.y + part.y }, reads, large: isLarge(landmarks, part) }];
     });
   }
 
-  function follow(box: Box, frame: { width: number; height: number }) {
+  function follow(box: Box, frame: { width: number; height: number }, now: number) {
+    const same = region !== null && following !== null && peopleBut([{ box, reads: true, large: true }], following, frame).length === 0;
+    if (!same) pickedAt = now;
     personAt = box;
     following = boxCentre(box);
     region = keepRegion(region, box, frame, PICTURE_ASPECT);
@@ -341,15 +355,22 @@ export function createCallEngine() {
         return c.x > here.x && c.x < here.x + here.width && c.y > here.y && c.y < here.y + here.height;
       });
       const box = pickPatient(inHere, frame, following, ownView, chosen);
-      if (box) follow(box, frame);
+      if (box) follow(box, frame, now);
       round = [];
       return;
     }
+    if (region && following && !chosen && now - Math.max(pickedAt, readAt) > GIVE_UP_AFTER_MS) {
+      givenUp = following;
+      following = null;
+      pickedAt = now;
+    }
     round = onePerPerson([...round, ...seen], frame);
     const over = look % LOOKS === LOOKS - 1;
-    const box = pickPatient(round, frame, following, ownView, chosen);
+    const pick = (among: Seen[]) => pickPatient(among, frame, following, ownView, chosen);
+    // The one given up on is taken back only when a full round shows nobody else.
+    const box = pick(chosen ? round : peopleBut(round, givenUp, frame)) ?? (over ? pick(round) : null);
     if (box && (over || chosen || round.some((s) => s.box === box && s.reads))) {
-      follow(box, frame);
+      follow(box, frame, now);
     } else if (over) {
       personAt = null;
       region = null;
@@ -401,7 +422,10 @@ export function createCallEngine() {
       }
     }
     const result = landmarks && measurePose({ ...target, landmarks, frame: READ });
-    if (result?.ok) readAt = now;
+    if (result?.ok) {
+      readAt = now;
+      givenUp = null;
+    }
     hold = addReading(hold, result?.ok ? result.value : null, now);
     const value = steadyValue(hold);
     const points = landmarks && result?.ok ? imageToolPoints({ ...target, landmarks, frame: READ }) : null;

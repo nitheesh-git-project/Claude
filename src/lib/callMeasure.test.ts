@@ -10,10 +10,13 @@ import {
   findOwnView,
   LOOKS,
   hiddenAdvice,
+  hinted,
+  isLarge,
   keepRegion,
   lookAt,
   nextPerson,
   onePerPerson,
+  peopleBut,
   personBox,
   pickPatient,
   pickPerson,
@@ -25,7 +28,7 @@ import {
   type Box,
   type HoldState,
 } from "./callMeasure";
-import { cameraCanMeasure, imageToolPoints, POSE_POINTS, POSE_POINT_COUNT, type PoseLandmark } from "./poseMeasure";
+import { cameraCanMeasure, imageToolPoints, measurePose, POSE_POINTS, POSE_POINT_COUNT, type PoseLandmark } from "./poseMeasure";
 
 const FRAME = { width: 1600, height: 900 };
 const patient: Box = { x: 300, y: 200, width: 700, height: 500 };
@@ -56,6 +59,27 @@ describe("who is being measured", () => {
     at[POSE_POINTS.left_foot_index] = { x: 1.1, y: 0.7, visibility: 0.1 };
     expect(personBox(at, FRAME)).toEqual({ x: 800, y: 400, width: 800, height: 230 });
     expect(personBox(body({ nose: [10, 10], left_ear: [12, 10] }), FRAME)).toBeNull();
+  });
+
+  it("sees a hint of legs on a patient in a small tile, and none on a physio at a desk", () => {
+    // What the finder said of each, in a call where the patient view was presented.
+    const legs = (knee: number, ankle: number) => {
+      const at = body({ right_hip: [1400, 100], right_knee: [1450, 110], right_ankle: [1500, 130] });
+      at[POSE_POINTS.right_knee].visibility = knee;
+      at[POSE_POINTS.right_ankle].visibility = ankle;
+      return hinted(at);
+    };
+    const reads = (landmarks: PoseLandmark[]) => measurePose({ movement: "knee_flexion", side: "right", landmarks, frame: FRAME }).ok;
+    expect(reads(legs(0.29, 0.16))).toBe(true);
+    expect(reads(legs(0.06, 0.02))).toBe(false);
+  });
+
+  it("judges size by what the finder is sure of, not by legs it imagines under a desk", () => {
+    const desk = body({ nose: [1400, 700], left_ear: [1410, 700], right_ear: [1390, 700], left_shoulder: [1440, 760], right_shoulder: [1360, 760], left_hip: [1430, 850], right_hip: [1370, 850] });
+    desk[POSE_POINTS.left_ankle] = { x: 0.9, y: 1.4, visibility: 0.02 };
+    expect(isLarge(desk, FRAME)).toBe(false);
+    const near = body({ nose: [500, 100], left_ear: [540, 100], right_ear: [460, 100], left_shoulder: [650, 300], right_shoulder: [350, 300], left_hip: [600, 850], right_hip: [400, 850] });
+    expect(isLarge(near, FRAME)).toBe(true);
   });
 
   it("looks at the whole tab, then closer at each corner, missing no part of it", () => {
@@ -91,21 +115,27 @@ describe("who is being measured", () => {
 
   it("prefers the person whose leg can be read, unless the physio has chosen", () => {
     const tile: Box = { x: 1200, y: 40, width: 120, height: 80 };
-    const seen = [{ box: physio, reads: false }, { box: tile, reads: true }];
+    const seen = [{ box: physio, reads: false, large: false }, { box: tile, reads: true, large: false }];
     const onPhysio = { x: 1425, y: 775 };
     expect(pickPatient(seen, FRAME, null, null)).toBe(tile);
     expect(pickPatient(seen, FRAME, onPhysio, null)).toBe(tile);
     expect(pickPatient(seen, FRAME, onPhysio, null, true)).toBe(physio);
     // Nobody rather than the physio's own small tile; a large body may be too near.
     expect(pickPatient([seen[0]], FRAME, null, null)).toBeNull();
-    expect(pickPatient([seen[0], { box: patient, reads: false }], FRAME, null, null)).toBe(patient);
+    expect(pickPatient([seen[0], { box: patient, reads: false, large: true }], FRAME, null, null)).toBe(patient);
     expect(pickPatient([], FRAME, null, null)).toBeNull();
+  });
+
+  it("tries the others first when the person followed could not be measured", () => {
+    const seen = [{ box: physio, reads: true, large: false }, { box: patient, reads: true, large: true }];
+    expect(peopleBut(seen, { x: 1420, y: 780 }, FRAME)).toEqual([seen[1]]);
+    expect(peopleBut(seen, null, FRAME)).toEqual(seen);
   });
 
   it("counts a person once when two looks both saw them", () => {
     const again = { ...patient, x: patient.x + 12 };
-    const people = onePerPerson([{ box: patient, reads: false }, { box: physio, reads: false }, { box: again, reads: true }], FRAME);
-    expect(people).toEqual([{ box: again, reads: true }, { box: physio, reads: false }]);
+    const people = onePerPerson([{ box: patient, reads: false, large: true }, { box: physio, reads: false, large: false }, { box: again, reads: true, large: true }], FRAME);
+    expect(people).toEqual([{ box: again, reads: true, large: true }, { box: physio, reads: false, large: false }]);
   });
 
   it("switches to the next person and round again", () => {
@@ -191,11 +221,21 @@ describe("the number that is held", () => {
   it("does not take a few readings that happen to agree for a hold", () => {
     expect(run(NO_HOLD, [90, 91, 90, 91], 0, 480).best).toBeNull();
     expect(run(NO_HOLD, [90, 91, 90, 91, 90, 91, 90], 0, 240).best).toBe(91);
+    // A slow computer gets there too, over a longer hold.
+    expect(run(NO_HOLD, [90, 91, 90, 91, 90, 91], 0, 480).best).toBe(91);
   });
 
-  it("starts again when the patient is lost from view", () => {
+  it("allows for the wobble of a call's picture, and for one stray reading, but not for a moving knee", () => {
+    const wobble = [88, 92, 90, 87, 91, 93, 89, 90, 88, 92, 91, 87, 90, 92, 89, 91];
+    expect(run(NO_HOLD, wobble, 0).best).toBe(90);
+    expect(run(NO_HOLD, wobble.map((v, i) => (i === 8 ? 40 : v)), 0).best).toBe(90);
+    expect(run(NO_HOLD, Array.from({ length: 16 }, (_, i) => 60 + i * 2), 0).best).toBeNull();
+  });
+
+  it("starts again when the patient is lost from view, but not for a blink", () => {
     const half = run(NO_HOLD, still(90).slice(0, 8), 0);
-    expect(run(half, [null, ...still(90).slice(0, 8)], 800).best).toBeNull();
+    expect(run(half, [...Array(7).fill(null), ...still(90).slice(0, 8)], 800).best).toBeNull();
+    expect(run(half, [null, ...still(90).slice(0, 8)], 800).best).toBe(90);
   });
 
   it("does not offer one hold twice: they move away before the next try counts", () => {

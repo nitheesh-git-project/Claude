@@ -180,7 +180,7 @@ test("CM-003: the patient's screen explains the camera once, and tells a phone i
 
   await panel.getByRole("button", { name: "Not now" }).click();
   await expect(panel).toBeHidden();
-  await expect(page.getByTestId("companion-live")).toBeVisible();
+  await expect(page.getByRole("main").getByTestId("companion-live")).toBeVisible();
 
   // The next ask in the same check skips the notice and goes straight to the camera.
   const next = await ask(request, { stepId: "knee_bend", movement: "knee_flexion", side: "left" });

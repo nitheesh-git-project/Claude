@@ -220,7 +220,7 @@ test("AC-005: the patient's screen shows only the step counter, its name and one
   await context.addCookies(await browserCookiesFor(patient!.email));
   const page = await context.newPage();
   await page.goto(`${BASE}/patient/dashboard/session`);
-  const live = page.getByTestId("companion-live");
+  const live = page.getByRole("main").getByTestId("companion-live");
   await expect(live).toBeVisible(SEEN);
   await expect(page.getByTestId("companion-step")).toContainText("Step 1 of 10");
   await expect(page.getByTestId("companion-step")).toContainText("Safety check");
@@ -297,7 +297,7 @@ test("AC-006: neither screen scrolls sideways at 390 px and the three actions st
   await patientCtx.addCookies(await browserCookiesFor(patient!.email));
   const p = await patientCtx.newPage();
   await p.goto(`${BASE}/patient/dashboard/session`);
-  await expect(p.getByTestId("companion-live")).toBeVisible(SEEN);
+  await expect(p.getByRole("main").getByTestId("companion-live")).toBeVisible(SEEN);
   expect(await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
   await patientCtx.close();
 });

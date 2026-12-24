@@ -14,7 +14,6 @@ import {
   MIN_VISIBILITY,
   POSE_POINTS,
   betterHeld,
-  heldReading,
   type FrameSize,
   type PoseLandmark,
   type Sample,
@@ -39,8 +38,8 @@ const inside = (p: Spot, b: Box) => p.x >= b.x && p.x <= b.x + b.width && p.y >=
  *  too little of them to say where they are. It goes round every point, sure
  *  or not: in a small tile the feet are the points it is least sure of, and a
  *  box that left them out would crop away the limb being measured. */
-export function personBox(landmarks: readonly PoseLandmark[], frame: FrameSize): Box | null {
-  const points = landmarks.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y));
+export function personBox(all: readonly PoseLandmark[], frame: FrameSize, sureOnly = false): Box | null {
+  const points = all.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y) && (!sureOnly || (p.visibility ?? 1) >= MIN_VISIBILITY));
   if (points.filter((p) => (p.visibility ?? 1) >= MIN_VISIBILITY).length < 6) return null;
   const within = (v: number) => Math.max(0, Math.min(1, v));
   const xs = points.map((p) => within(p.x) * frame.width);
@@ -95,7 +94,26 @@ export function pickPerson(boxes: readonly (Box | null)[], frame: FrameSize, fol
 const SMALL_PERSON_PX = 240;
 const isSmall = (box: Box) => Math.max(box.width, box.height) < SMALL_PERSON_PX;
 
-export type Seen = { box: Box; reads: boolean };
+/** Someone the finder saw. `reads`: it has at least a hint of their limb.
+ *  `large`: what it is sure of is large in the call. */
+export type Seen = { box: Box; reads: boolean; large: boolean };
+
+/** The finder's hint of a limb. In a small tile it is unsure of a patient's
+ *  knee and ankle (0.15 to 0.7 when tried), but of a physiotherapist's, below
+ *  the desk, it says next to nothing (under 0.07). The accurate tracker then
+ *  decides, at its own MIN_VISIBILITY. */
+const HINT = 0.12;
+
+/** The same body with every hinted point counted as seen. */
+export function hinted(landmarks: readonly PoseLandmark[]): PoseLandmark[] {
+  return landmarks.map((p) => ({ ...p, visibility: (p.visibility ?? 1) >= HINT ? 1 : 0 }));
+}
+
+/** Whether what the finder is sure of is large in the call. */
+export function isLarge(landmarks: readonly PoseLandmark[], frame: FrameSize): boolean {
+  const box = personBox(landmarks, frame, true);
+  return box !== null && !isSmall(box);
+}
 
 /** Everyone seen over several looks, each once: the corners overlap the whole
  *  tab and each other, so one person can turn up two or three times. */
@@ -126,7 +144,14 @@ export function pickPatient(seen: readonly Seen[], frame: FrameSize, following: 
     return at === null ? null : boxes[at];
   };
   if (chosen) return among(seen);
-  return among(seen.filter((s) => s.reads)) ?? among(seen.filter((s) => !isSmall(s.box)));
+  return among(seen.filter((s) => s.reads)) ?? among(seen.filter((s) => s.large));
+}
+
+/** Everyone but the person at `spot`: someone who was followed and could not be
+ *  measured, so the others are tried first. */
+export function peopleBut(seen: readonly Seen[], spot: Spot | null, frame: FrameSize): Seen[] {
+  if (!spot) return [...seen];
+  return seen.filter(({ box }) => Math.hypot(boxCentre(box).x - spot.x, boxCentre(box).y - spot.y) > SAME_PERSON_SHARE * frame.width);
 }
 
 /** "Wrong person?": the next person, left to right, after the one followed. */
@@ -141,7 +166,10 @@ export function nextPerson(boxes: readonly (Box | null)[], following: Spot | nul
   return spots[(at + 1) % spots.length];
 }
 
-
+/** The narrowest part of the tab to read: about a whole small tile. In one
+ *  that small the finder is unsure where the body ends, and a tighter part cut
+ *  the patient's legs off. */
+const LEAST_REGION_SHARE = 0.3;
 
 /**
  * The part of the tab to show: the patient with room around them, in the
@@ -150,7 +178,7 @@ export function nextPerson(boxes: readonly (Box | null)[], following: Spot | nul
  * out of the picture the patient is shown.
  */
 export function viewRegion(person: Box, frame: FrameSize, aspect: number): Box {
-  const wantWidth = Math.max(person.width * 1.5, person.height * 1.4 * aspect, frame.width * 0.15);
+  const wantWidth = Math.max(person.width * 1.5, person.height * 1.4 * aspect, frame.width * LEAST_REGION_SHARE);
   const width = Math.min(wantWidth, frame.width, frame.height * aspect);
   const height = width / aspect;
   const c = boxCentre(person);
@@ -227,21 +255,40 @@ export const NO_HOLD: HoldState = { samples: [], best: null, leaving: null };
 
 /** A hold on the call needs this many readings in it. On a slow computer a
  *  second and a half can hold three, and three that happen to agree are not a
- *  person holding still. */
+ *  person holding still: there the hold is timed over up to twice as long. */
 const HOLD_READINGS = 6;
+const SLOW_HOLD_MS = HOLD_MS * 2;
+/** How far apart a hold's readings may lie. Wider than the patient's own
+ *  camera (HOLD_TOLERANCE): a call's video is softer, and its numbers wobble. */
+const CALL_HOLD_DEGREES = 6;
+/** Losing sight for less than this is a blink, not the end of the hold. */
+const BLINK_MS = 600;
+
+/** The number held just now, or null. The highest and the lowest reading are
+ *  set aside, so one stray picture does not spoil a real hold. */
+function heldOnCall(samples: readonly Sample[], nowMs: number): number | null {
+  const lately = samples.filter((s) => s.atMs >= nowMs - HOLD_MS);
+  const hold = lately.length >= HOLD_READINGS ? lately : samples.filter((s) => s.atMs >= nowMs - SLOW_HOLD_MS).slice(-HOLD_READINGS);
+  if (hold.length < HOLD_READINGS || nowMs - hold[0].atMs < HOLD_MS * 0.8) return null;
+  const values = hold.map((s) => s.value).sort((x, y) => x - y).slice(1, -1);
+  if (values[values.length - 1] - values[0] > CALL_HOLD_DEGREES) return null;
+  return Math.round(values[Math.floor(values.length / 2)]);
+}
 
 /** Moving this far from a used reading starts the next try. */
 export const NEXT_TRY_DEGREES = 10;
 
 export function addReading(state: HoldState, value: number | null, nowMs: number): HoldState {
-  if (value === null) return state.samples.length === 0 ? state : { ...state, samples: [] };
-  const samples = [...state.samples.filter((s) => s.atMs >= nowMs - HOLD_MS * 2), { atMs: nowMs, value }];
+  if (value === null) {
+    const last = state.samples[state.samples.length - 1];
+    return !last || nowMs - last.atMs < BLINK_MS ? state : { ...state, samples: [] };
+  }
+  const samples = [...state.samples.filter((s) => s.atMs >= nowMs - SLOW_HOLD_MS), { atMs: nowMs, value }];
   if (state.leaving !== null) {
     if (Math.abs(value - state.leaving) <= NEXT_TRY_DEGREES) return { ...state, samples };
     return { samples: [{ atMs: nowMs, value }], best: null, leaving: null };
   }
-  const enough = samples.filter((s) => s.atMs >= nowMs - HOLD_MS).length >= HOLD_READINGS;
-  const held = enough ? heldReading(samples, nowMs) : null;
+  const held = heldOnCall(samples, nowMs);
   return { ...state, samples, best: held === null ? state.best : betterHeld(state.best, held) };
 }
 
@@ -250,11 +297,13 @@ export function takeHeld(state: HoldState): HoldState {
   return { samples: [], best: null, leaving: state.best };
 }
 
-/** The number to show: the middle of the last third of a second, so it does
- *  not flicker and does not lag behind the lines either. */
+/** The number to show: the middle of the last third of a second, or of the last
+ *  three readings on a slow computer, so it does not flicker and does not lag
+ *  behind the lines either. */
 export function steadyValue(state: HoldState): number | null {
   const newest = state.samples[state.samples.length - 1]?.atMs ?? 0;
-  const last = state.samples.filter((s) => s.atMs >= newest - 300).map((s) => s.value).sort((a, b) => a - b);
+  const near = state.samples.filter((s) => s.atMs >= newest - 300);
+  const last = (near.length >= 3 ? near : state.samples.filter((s) => s.atMs >= newest - 1000).slice(-3)).map((s) => s.value).sort((a, b) => a - b);
   return last.length === 0 ? null : last[Math.floor(last.length / 2)];
 }
 
