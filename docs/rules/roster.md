@@ -329,7 +329,7 @@ Availability as periods over hour rows, specialisation as a value, what readines
      therapist on it: outside "Sessions with no therapist" (it has one) and
      "Waiting on payment" (it is paid or on terms), so admin Home said every
      queue was clear while the patient waited past the confirm-within
-     promise. Such a row is now **Assigned, not confirmed** (`needsConfirming`)
+     promise. Such a row is now **Sessions to confirm** (`needsConfirming`)
      on Today, urgent past `bookingConfirmationHours()`, and the drawer's
      **Confirm session** posts Assign & Confirm with the therapist already
      on it, so the roster check runs again.

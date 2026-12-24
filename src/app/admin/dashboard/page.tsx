@@ -1,7 +1,7 @@
 import { startEarly } from "@/lib/startEarly";
 import { refundsByPayment } from "@/lib/paymentRefunds";
 import type { Metadata } from "next";
-import { buildRecommendationPulse, PAID_UNBOOKED_AFTER_MS, type RecommendationPulseRow } from "@/lib/recommendationPulse";
+import { buildRecommendationPulse, type RecommendationPulseRow } from "@/lib/recommendationPulse";
 import AdminRecommendationPulse from "@/components/admin/AdminRecommendationPulse";
 import ActivityLogButton from "@/components/admin/ActivityLogButton";
 import { after } from "next/server";
@@ -18,9 +18,10 @@ import AssignReferralForm from "@/components/admin/AssignReferralForm";
 import AdminShell, { type AdminScreens } from "@/components/admin/AdminShell";
 import DashboardOverview from "@/components/dashboard/DashboardOverview";
 import StatStrip from "@/components/dashboard/StatStrip";
-import { buildAdminFeed, queueRollup } from "@/lib/dashboardFeed";
-import AdminMorningBrief from "@/components/admin/AdminMorningBrief";
-import AdminInboxQueues from "@/components/admin/AdminInboxQueues";
+import { readOpenDataCases } from "@/lib/dataRequestsServer";
+import { buildAdminFeed } from "@/lib/dashboardFeed";
+import AdminTodoList from "@/components/admin/AdminTodoList";
+import AdminTodaySessions from "@/components/admin/AdminTodaySessions";
 import {
   readHomeVisitTimeRequest,
   timeRequestAwaitsClinic,
@@ -74,11 +75,11 @@ import DeclinedApplicationsTab from "@/components/admin/DeclinedApplicationsTab"
 import PriorDeclineChip from "@/components/admin/PriorDeclineChip";
 import { declineReasonLabel, findPriorDecline, type DeclinedApplication } from "@/lib/declineReasons";
 import {
-  awaitsPatientPayment,
   awaitsPayLaterApproval,
   confirmationIsOverdue,
   needsConfirming,
   needsTherapist,
+  neverClosed,
   missedNeedsFollowUp,
   programmeTherapistFor,
   type ProgrammeLocks,
@@ -87,9 +88,7 @@ import {
 import { assignabilityFromRoster } from "@/lib/therapistAssignability";
 import { groupDevReachoutNotes, type DevReachoutNoteRow } from "@/lib/devReachout";
 import SettingsJumpNav, { SettingsSection } from "@/components/admin/SettingsJumpNav";
-import AdminHealthBanner from "@/components/admin/AdminHealthBanner";
 import AdminDataLoadBanner from "@/components/admin/AdminDataLoadBanner";
-import MoneyAlertsStrip from "@/components/admin/MoneyAlertsStrip";
 import AdminOwingTab from "@/components/admin/AdminOwingTab";
 import {
   readPayLaterAgeSettings,
@@ -138,9 +137,9 @@ import {
 } from "@/lib/adminNav";
 import {
   buildAdminHome,
-  orderQueueGroups,
-  splitUrgentJobs,
-  visibleQueueTotal,
+  buildTodo,
+  healthTodoItem,
+  todoTotal,
 } from "@/lib/adminHome";
 import AdminAccessCard from "@/components/admin/AdminAccessCard";
 import {
@@ -493,6 +492,10 @@ export default async function AdminDashboardPage({
       .is("reviewed_at", null)
       .or("applied.eq.needs_review,and(status.eq.failed,source.eq.app)")
   );
+
+  // Deletion requests and complaints still open, for Home: each has a legal
+  // deadline and was listed only on its own screen. Soonest due first.
+  const openDataCasesRead = startEarly(readOpenDataCases(admin));
 
   // Which service booking opens on (the "Default on booking" switch), for
   // Catalog. Its own tolerant read: without the column the switch is simply
@@ -5628,9 +5631,6 @@ export default async function AdminDashboardPage({
       !!a.slot_time &&
       Date.parse(a.slot_time) - queueNowMsEarly < unassignedRescueHours * 3_600_000
   ).length;
-  const awaitingPaymentTotal = appointmentsWithSessionCode.filter((a) =>
-    awaitsPatientPayment(a, homeVisitIds.has(a.id), queueNowMsEarly)
-  ).length;
   // Assigned and committed but still `requested` (sessionAssignQueue.ts):
   // the rows that used to fall between "no therapist" and "waiting on
   // payment". Late once past the clinic's confirm-within promise.
@@ -5702,408 +5702,6 @@ export default async function AdminDashboardPage({
   const homeVisitTimeRequestSoon = homeVisitTimeRequestRows.some(
     (v) => !!v.slot_time && Date.parse(v.slot_time as string) - nowTimestamp() < 24 * 3_600_000
   );
-  const inboxGroups: InboxGroup[] = [
-    {
-      title: "Approvals",
-      icon: "fa-user-check",
-      domain: "approvals",
-      items: [
-        {
-          label: "Accounts waiting to be approved",
-          count: pendingAccounts?.length ?? 0,
-          section: "today",
-          tab: "approvals",
-          // Today opens it, People:manage works it (approve-account,
-          // approve-profile-change): a read-only desk is not waiting on it.
-          workSection: "people",
-          hint: "Patients and therapists who signed up themselves.",
-        },
-        {
-          label: "Profile change requests",
-          count: pendingProfileChanges?.length ?? 0,
-          section: "today",
-          tab: "approvals",
-          // Today opens it, People:manage works it (approve-account,
-          // approve-profile-change): a read-only desk is not waiting on it.
-          workSection: "people",
-          hint: "Someone wants a detail on their profile changed.",
-        },
-      ],
-    },
-    {
-      title: "Risk",
-      icon: "fa-triangle-exclamation",
-      domain: "risk",
-      items: [
-        {
-          label: "Signals nobody has looked at",
-          count: openRiskCount,
-          section: "today",
-          tab: "risk",
-          hint: "Patterns worth a person's attention. Nothing acts on them by itself.",
-          urgent:
-            canSeeRisk &&
-            riskSignals.some((r) => r.status === "open" && r.severity === "high"),
-        },
-      ],
-    },
-    {
-      title: "Scheduling",
-      icon: "fa-calendar-day",
-      domain: "scheduling",
-      items: [
-        {
-          label: "Sessions with no therapist",
-          count: unassignedTotal,
-          section: "sessions",
-          tab: "all",
-          // Opens All Sessions already filtered to exactly these rows --
-          // the count and the list it links to have to agree.
-          view: "unassigned",
-          hint:
-            unassignedAtRiskTotal > 0
-              ? `${unassignedAtRiskTotal} start${unassignedAtRiskTotal === 1 ? "s" : ""} within ${unassignedRescueHours} hours - the patient is being offered a refund or a new time. Assign now to keep it.`
-              : "Booked and nobody is assigned to run them yet. Programme sessions have their therapist pre-picked - one tap to assign.",
-          urgent: unassignedToday > 0 || unassignedAtRiskTotal > 0,
-        },
-        {
-          // A home visit is moved by the clinic; the patient asked for one
-          // of their preferred times (homeVisitTimeRequest.ts). Moving the
-          // visit or replying clears it.
-          label: "Home visits asking for a new time",
-          count: homeVisitTimeRequestCount,
-          section: "sessions",
-          tab: "all",
-          view: "time_request",
-          hint: "The patient picked up to three times that suit them. Move the visit, or reply if none can work.",
-          urgent: homeVisitTimeRequestCount > 0 && homeVisitTimeRequestSoon,
-        },
-        {
-          label: "Missed: no therapist was assigned",
-          count: missedUnassignedTotal,
-          section: "sessions",
-          tab: "all",
-          view: "missed_unassigned",
-          hint: "Their time passed with nobody on them. The patient can take a refund or a new time; refund or move it here if they haven't.",
-          urgent: missedUnassignedTotal > 0,
-        },
-        {
-          // Owner's decision: the clinic approves every pay-later booking.
-          // Money scope works it -- agreeing to treat before payment is a
-          // money decision wherever the button sits.
-          label: "Pay-later bookings to approve",
-          count: payLaterApprovalRows.length,
-          section: "sessions",
-          tab: "all",
-          view: "pay_later_approval",
-          workSection: "money",
-          hint:
-            payLaterApprovalOverdue > 0
-              ? `A patient asked to pay after the session. ${payLaterApprovalOverdue} ${
-                  payLaterApprovalOverdue === 1 ? "is" : "are"
-                } past the ${confirmPromiseHours}-hour promise.`
-              : "A patient asked to pay after the session. Open it to approve or decline.",
-          urgent: payLaterApprovalOverdue > 0,
-        },
-        {
-          label: "Assigned, not confirmed",
-          count: needsConfirmingRows.length,
-          section: "sessions",
-          tab: "all",
-          // Opens All Sessions filtered to exactly these rows.
-          view: "needs_confirming",
-          hint:
-            needsConfirmingOverdue > 0
-              ? `A therapist is on it but nobody confirmed it. ${needsConfirmingOverdue} ${
-                  needsConfirmingOverdue === 1 ? "is" : "are"
-                } past the ${confirmPromiseHours}-hour promise.`
-              : "A therapist is on it but nobody confirmed it. Open the session and tap Confirm.",
-          urgent: needsConfirmingOverdue > 0,
-        },
-        {
-          // Never urgent: nothing is owed to these patients yet. Listed so
-          // the clinic can see who is mid-checkout, apart from the queue of
-          // sessions somebody has committed to.
-          label: "Waiting on the patient's payment",
-          count: awaitingPaymentTotal,
-          section: "sessions",
-          tab: "all",
-          view: "awaiting_payment",
-          hint: "Not paid yet. A therapist is assigned automatically once they pay.",
-        },
-        {
-          label: "Referrals waiting on triage",
-          count: referrals?.filter((r) => r.status === "pending_review").length ?? 0,
-          section: "people",
-          tab: "partners",
-          // Opens the referral list on "Needs triage" -- exactly the rows
-          // this figure counted, not the leads and partners above them.
-          view: "triage",
-          hint: "A hospital sent a patient and is waiting on an answer.",
-        },
-        {
-          // A registration link the patient has not used after the
-          // reminder threshold (referralReminder.ts). The app sends no
-          // email, so the follow-up is the Copy link button on these rows.
-          label: "Referral links not used",
-          count: referralLinksUnused,
-          section: "people",
-          tab: "partners",
-          view: "link_unused",
-          hint: `Sent ${referralReminderDaysSetting}+ days ago and the patient hasn't registered. Copy the link and send it again.`,
-        },
-      ],
-    },
-    {
-      title: "Clinical",
-      icon: "fa-notes-medical",
-      domain: "clinical",
-      items: [
-        {
-          // First in the clinical group and marked urgent, because it is the
-          // only queue in the app with a patient on the other side of it who
-          // has been told nothing at all. Everything else here is waiting on
-          // a decision; this is waiting on a decision after a session that
-          // has already ended.
-          label: "Recommendations waiting for approval",
-          count: carePlansPendingCount,
-          section: "programmes",
-          tab: "review",
-          hint:
-            carePlansStaleCount > 0
-              ? `A therapist recommended a programme. ${carePlansStaleCount} ${
-                  carePlansStaleCount === 1 ? "has" : "have"
-                } been waiting over ${CARE_PLAN_QUEUE_STALE_HOURS} hours, and the patient cannot see it yet.`
-              : "A therapist recommended a programme. The patient cannot see it yet.",
-          urgent: carePlansStaleCount > 0,
-        },
-        {
-          // Money taken for treatment that is not happening: the patient
-          // paid for a recommendation and has booked nothing for two days
-          // (recommendationPulse.ts). Always urgent -- it only counts once
-          // it is late.
-          label: "Programmes paid with nothing booked",
-          count: recommendationPulse.counts.paidUnbooked,
-          section: "programmes",
-          tab: "all",
-          // The same two days the pulse counts by, so the list opens on
-          // exactly these rows.
-          view: `late:${PAID_UNBOOKED_AFTER_MS / 3_600_000}`,
-          hint: "The patient paid for a recommendation and hasn't booked a session. Ring them to schedule.",
-          urgent: true,
-        },
-        {
-          label: "Health Profile answers to review",
-          count: conditionRequestsPendingCount ?? 0,
-          // The screen that lists exactly these rows, with Approve and
-          // Decline on each -- the patients directory listed everyone.
-          section: "today",
-          tab: "health-reviews",
-          workSection: "people",
-          hint: "Patient answers waiting to go live on their Health Profile.",
-        },
-        {
-          label: "Therapist access requests",
-          count: conditionAccessPendingCount ?? 0,
-          section: "today",
-          tab: "health-reviews",
-          workSection: "people",
-          hint: "A therapist wants to edit a patient's Health Profile.",
-        },
-      ],
-    },
-    {
-      title: "Money",
-      icon: "fa-sack-dollar",
-      domain: "money",
-      items: [
-        {
-          label: "Payout requests open",
-          count: payoutRequestsBadgeCount,
-          section: "money",
-          tab: "payouts",
-          hint: "A therapist has asked to be paid.",
-        },
-        {
-          label: "Refunds to hand back",
-          count: manualRefundsPending,
-          section: "money",
-          tab: "payouts",
-          hint: "Money a patient is owed with no card payment to reverse - hand it over, then confirm it here.",
-          urgent: true,
-        },
-        {
-          // Its own row rather than folded into the one above, for the same
-          // reason the counts are split: these are handed back from Owed by
-          // Patients, and a row linking somewhere the work is not visible is
-          // a row nobody can clear.
-          label: "Refunds owed to trusted patients",
-          count: payLaterRefundsPending,
-          section: "money",
-          tab: "owing",
-          hint: "A session they had already settled, refunded and not yet sent back. Send it, then confirm it here.",
-          urgent: true,
-        },
-        {
-          label: "Refunds that failed",
-          count: refundsFailed,
-          section: "sessions",
-          // Opens Sessions, worked with Money: every refund route is `money`.
-          workSection: "money",
-          tab: "all",
-          view: "refund_failed",
-          hint: "The gateway refused the refund. The patient is still out of pocket and has been told to contact you.",
-          urgent: true,
-        },
-        {
-          // Catalog works it (the rates screen is catalog scope), but it is
-          // money: a stale or held rate is what a patient abroad is charged.
-          label: "Exchange rates to check",
-          count: exchangeRateAttention.count,
-          section: "catalog",
-          tab: "countries",
-          hint: exchangeRateAttention.stale
-            ? "The stored rates are more than a week old, and switched-on countries are priced from them. Refresh them."
-            : "A new rate would move a price more than 10%, so it is waiting for you. Use it or keep the current one.",
-          urgent: exchangeRateAttention.stale,
-        },
-        {
-          label: "Cash collected, not remitted",
-          count: cashOwedByTherapists,
-          section: "money",
-          tab: "payouts",
-          hint: "Money the business is owed, currently with a therapist.",
-        },
-      ],
-    },
-    {
-      title: "Growth",
-      icon: "fa-seedling",
-      domain: "growth",
-      items: [
-        {
-          label: "New hospital enquiries",
-          count: b2bLeads?.filter((l) => l.status === "new").length ?? 0,
-          section: "people",
-          tab: "partners",
-          view: "new_leads",
-          hint: "An organisation asked about partnering.",
-        },
-        {
-          label: "Out-of-area visit requests",
-          count: homeVisitWaitlist?.filter((w) => w.status === "new").length ?? 0,
-          section: "catalog",
-          tab: "areas",
-          hint: "Demand for a pincode home visits aren't sold in yet.",
-        },
-      ],
-    },
-    {
-      title: "Health",
-      icon: "fa-heart-pulse",
-      domain: "health",
-      items: [
-        {
-          label: "Calendar / Meet sync failures",
-          count: googleMeetSyncIssues.length,
-          section: "settings",
-          tab: "health",
-          hint: "Confirmed sessions with no Meet link - the patient has no way in.",
-          urgent: true,
-        },
-        {
-          label: "Accounting checks needing a look",
-          count: accountingProblemCount(accountingHealth),
-          section: "settings",
-          tab: "health",
-          hint: "Balances that disagree, money nothing is attached to, or a delivered session with nothing behind it.",
-          // Money is either unaccounted for or a session was delivered
-          // without it, so this reads red for the same reason the cash
-          // refund queue does.
-          urgent: true,
-        },
-      ],
-    },
-  ];
-
-  // Read by the global search below, which links into these two sections.
-  const canOpenSessionsSection = allowedSections.includes("sessions");
-
-  // The queues this admin can actually open, their own domain first, and
-  // what they add up to. The strip's "Needs you" figure reads this same
-  // total rather than summing every group: before, a clinical admin was
-  // told 23 things were waiting over a list showing four, which is the
-  // "the list disagrees with the number" failure in the first place
-  // anybody looks.
-  const scopedInboxGroups = orderQueueGroups(inboxGroups, viewerScope);
-  const inboxTotal = visibleQueueTotal(inboxGroups, workableSections);
-
-  const adminFeed = buildAdminFeed({
-    activity: activityRows.slice(0, 10).map((r) => ({
-      id: r.id,
-      action: r.action,
-      created_at: r.createdAt,
-      actor_name: r.actorName,
-      summary: r.targetLabel,
-    })),
-    // Each queue carries the oldest waiting row's own date, not the moment
-    // this page rendered. These three used to stamp themselves `now`, so a
-    // signup that had been waiting three days read as "Just now" after every
-    // realtime refresh -- see queueRollup.
-    pendingApprovals: queueRollup(pendingAccounts),
-    pendingRequests: queueRollup(pendingProfileChanges),
-    failedSyncs: queueRollup(googleMeetSyncIssues, (s) => s.slotTime),
-    // Every recommendation event, the two urgent kinds pinned (see
-    // recommendationPulse.ts).
-    recommendations: recommendationPulse.events,
-    allowedSections,
-  });
-
-  // All-time and net of cash held -- the figure the Payouts screen shows and
-  // the Pay button transfers, never date-scoped (see the balance rule in
-  // AGENTS.md). Computed only for a scope that may open Money: a pass over
-  // every appointment to produce a number nobody on this dashboard may read
-  // is pure cost. Grouped by therapist first so this is one pass rather than
-  // one per therapist over the whole array.
-  let owedToTherapistsPaise: number | null = null;
-  if (canSeeMoney) {
-    const byTherapist = new Map<string, typeof appointmentsForPayouts>();
-    for (const a of appointmentsForPayouts) {
-      if (!a.therapist_id) continue;
-      const list = byTherapist.get(a.therapist_id);
-      if (list) list.push(a);
-      else byTherapist.set(a.therapist_id, [a]);
-    }
-    const payoutNowMs = nowTimestamp();
-    owedToTherapistsPaise = allTherapists.reduce((sum, t) => {
-      // A therapist with no revenue share configured has no computable cut
-      // -- 0, not "nothing owed" -- so they are skipped rather than added
-      // as zero, the same rule the Payouts table and the metrics split use.
-      if (t.revenue_share_percent === null || t.revenue_share_percent === undefined) return sum;
-      const theirs = byTherapist.get(t.id);
-      if (!theirs) return sum;
-      return (
-        sum +
-        computeTherapistPayoutSummary(
-          t.id,
-          t.revenue_share_percent,
-          theirs,
-          payoutNowMs,
-          homeVisitShareById.get(t.id) ?? null
-        ).netOwedPaise
-      );
-    }, 0);
-  }
-
-  // One module decides what each of the four scopes opens on -- the
-  // greeting, the four figures, the actions and the queue order -- so the
-  // dashboards cannot drift into four different answers to "what needs me
-  // today", and so every link on this screen lands somewhere the viewer may
-  // actually go. See src/lib/adminHome.ts.
-  // The one "is anything wrong with the money" answer, at the top of all
-  // five Money screens -- an admin should not have to open each of them and
-  // know what a wrong figure looks like. Built once here for the same reason
-  // the health checks are: five copies would be five answers.
   // Pay later: what trusted patients owe, read off the same appointments array
   // every other money figure on this page uses. A patient owing for a week is
   // ordinary; the same amount owed for months is the thing the ageing count
@@ -6147,7 +5745,6 @@ export default async function AdminDashboardPage({
             nowTimestamp()
           ).length,
           settlementsWaiting: payLaterSettlementRows?.length ?? 0,
-        purchasesUnscheduled,
           oldestSettlementWaitDays: settlementWaitDays(
             // Arrives oldest first from the server, so the first row is the
             // one that has waited longest.
@@ -6175,26 +5772,6 @@ export default async function AdminDashboardPage({
                 payLaterWriteOffReconciliation.badDebtPaise,
         };
 
-  const moneyAlerts = (
-    <MoneyAlertsStrip
-      patientsOweTotalPaise={payLaterBalances.totalPaise}
-      counts={{
-        payoutRequestsOpen: payoutRequestsBadgeCount,
-        cashToRemitVisits: cashOwedByTherapists,
-        manualRefundsPending,
-        payLaterRefundsPending,
-        refundsFailed,
-        unmatchedPayments: accountingHealth.unmatchedPayments.length,
-        patientsOwingAged,
-        settlementsWaiting: payLaterSettlementRows?.length ?? 0,
-      }}
-      // Workable, not merely open: every row on this strip is a job. A failed
-      // refund opens on Sessions but is sent with Money, so it carries
-      // `workSection` and is Finance's to clear, not Operations'.
-      reachableSections={workableSections}
-    />
-  );
-
   // One derivation, three readers: the System Health screen, that tab's
   // sidebar badge, and the red line Today carries. Three copies of this
   // would be three answers to "is the clinic healthy".
@@ -6221,86 +5798,474 @@ export default async function AdminDashboardPage({
     checkoutSpeed,
   });
 
+  const neverClosedTotal = appointmentsWithSessionCode.filter((a) => neverClosed(a, queueNowMsEarly)).length;
+  const dataCases = await openDataCasesRead;
+  const healthItem = healthTodoItem(systemHealthChecks, [
+    // Rows of their own on the list, or on another screen's job.
+    "sync",
+    ...(accountingHealth.unmatchedPayments.length === accountingProblemCount(accountingHealth)
+      ? (["accounting"] as const)
+      : []),
+    ...(payLaterHealth && !payLaterHealth.settlementDifferencePaise && !payLaterHealth.writeOffDifferencePaise
+      ? (["pay_later"] as const)
+      : []),
+  ]);
+  const inboxGroups: InboxGroup[] = [
+    {
+      title: "Approvals",
+      icon: "fa-user-check",
+      domain: "approvals",
+      items: [
+        {
+          label: "New accounts to approve",
+          count: pendingAccounts?.length ?? 0,
+          section: "today",
+          tab: "approvals",
+          // Today opens it, People:manage works it (approve-account,
+          // approve-profile-change): a read-only desk is not waiting on it.
+          workSection: "people",
+          hint: "Patients and therapists who signed up themselves.",
+        },
+        {
+          label: "Profile changes to approve",
+          count: pendingProfileChanges?.length ?? 0,
+          section: "today",
+          tab: "approvals",
+          // Today opens it, People:manage works it (approve-account,
+          // approve-profile-change): a read-only desk is not waiting on it.
+          workSection: "people",
+          hint: "Someone wants a detail on their profile changed.",
+        },
+      ],
+    },
+    {
+      title: "Risk",
+      icon: "fa-triangle-exclamation",
+      domain: "risk",
+      items: [
+        {
+          label: "Unusual activity to look at",
+          count: openRiskCount,
+          section: "today",
+          tab: "risk",
+          hint: "Something looked odd, like repeated cancellations. Have a look and close it.",
+          urgent:
+            canSeeRisk &&
+            riskSignals.some((r) => r.status === "open" && r.severity === "high"),
+        },
+      ],
+    },
+    {
+      title: "Scheduling",
+      icon: "fa-calendar-day",
+      domain: "scheduling",
+      items: [
+        {
+          label: "Sessions with no therapist",
+          count: unassignedTotal,
+          section: "sessions",
+          tab: "all",
+          // Opens All Sessions already filtered to exactly these rows --
+          // the count and the list it links to have to agree.
+          view: "unassigned",
+          hint:
+            unassignedAtRiskTotal > 0
+              ? `${unassignedAtRiskTotal} start${unassignedAtRiskTotal === 1 ? "s" : ""} within ${unassignedRescueHours} hours - the patient is being offered a refund or a new time. Assign now to keep it.`
+              : "Booked and nobody is assigned to run them yet. Programme sessions have their therapist pre-picked - one tap to assign.",
+          urgent: unassignedToday > 0 || unassignedAtRiskTotal > 0,
+        },
+        {
+          // A home visit is moved by the clinic; the patient asked for one
+          // of their preferred times (homeVisitTimeRequest.ts). Moving the
+          // visit or replying clears it.
+          label: "Home visits asking for a new time",
+          count: homeVisitTimeRequestCount,
+          section: "sessions",
+          tab: "all",
+          view: "time_request",
+          hint: "The patient picked up to three times that suit them. Move the visit, or reply if none can work.",
+          urgent: homeVisitTimeRequestCount > 0 && homeVisitTimeRequestSoon,
+        },
+        {
+          label: "Missed, because nobody was assigned",
+          count: missedUnassignedTotal,
+          section: "sessions",
+          tab: "all",
+          view: "missed_unassigned",
+          hint: "Their time passed with nobody on them. The patient can take a refund or a new time; refund or move it here if they haven't.",
+          urgent: missedUnassignedTotal > 0,
+        },
+        {
+          // Owner's decision: the clinic approves every pay-later booking.
+          // Money scope works it -- agreeing to treat before payment is a
+          // money decision wherever the button sits.
+          label: "Pay-later bookings to approve",
+          count: payLaterApprovalRows.length,
+          section: "sessions",
+          tab: "all",
+          view: "pay_later_approval",
+          workSection: "money",
+          hint:
+            payLaterApprovalOverdue > 0
+              ? `A patient asked to pay after the session. ${payLaterApprovalOverdue} ${
+                  payLaterApprovalOverdue === 1 ? "is" : "are"
+                } past the ${confirmPromiseHours}-hour promise.`
+              : "A patient asked to pay after the session. Open it to approve or decline.",
+          urgent: payLaterApprovalOverdue > 0,
+        },
+        {
+          label: "Sessions to confirm",
+          count: needsConfirmingRows.length,
+          section: "sessions",
+          tab: "all",
+          // Opens All Sessions filtered to exactly these rows.
+          view: "needs_confirming",
+          hint:
+            needsConfirmingOverdue > 0
+              ? `A therapist is on it but nobody confirmed it. ${needsConfirmingOverdue} ${
+                  needsConfirmingOverdue === 1 ? "is" : "are"
+                } past the ${confirmPromiseHours}-hour promise.`
+              : "A therapist is on it but nobody confirmed it. Open the session and tap Confirm.",
+          urgent: needsConfirmingOverdue > 0,
+        },
+        {
+          // Its time has passed and nobody said whether it happened, so the
+          // therapist is not paid for it and the patient cannot rate it.
+          label: "Sessions not marked done",
+          count: neverClosedTotal,
+          section: "sessions",
+          tab: "all",
+          view: "never_closed",
+          hint: "Their time has passed. Say whether each one happened, so the therapist can be paid.",
+        },
+        {
+          label: "Hospital referrals to assign",
+          count: referrals?.filter((r) => r.status === "pending_review").length ?? 0,
+          section: "people",
+          tab: "partners",
+          // Opens the referral list on "Needs triage" -- exactly the rows
+          // this figure counted, not the leads and partners above them.
+          view: "triage",
+          hint: "A hospital sent a patient and is waiting on an answer.",
+        },
+        {
+          // A registration link the patient has not used after the
+          // reminder threshold (referralReminder.ts). The app sends no
+          // email, so the follow-up is the Copy link button on these rows.
+          label: "Referral links nobody has used",
+          count: referralLinksUnused,
+          section: "people",
+          tab: "partners",
+          view: "link_unused",
+          hint: `Sent ${referralReminderDaysSetting}+ days ago and the patient hasn't registered. Copy the link and send it again.`,
+        },
+      ],
+    },
+    {
+      title: "Clinical",
+      icon: "fa-notes-medical",
+      domain: "clinical",
+      items: [
+        {
+          // First in the clinical group and marked urgent, because it is the
+          // only queue in the app with a patient on the other side of it who
+          // has been told nothing at all. Everything else here is waiting on
+          // a decision; this is waiting on a decision after a session that
+          // has already ended.
+          label: "Recommendations to approve",
+          count: carePlansPendingCount,
+          section: "programmes",
+          tab: "review",
+          hint:
+            carePlansStaleCount > 0
+              ? `A therapist recommended a programme. ${carePlansStaleCount} ${
+                  carePlansStaleCount === 1 ? "has" : "have"
+                } been waiting over ${CARE_PLAN_QUEUE_STALE_HOURS} hours, and the patient cannot see it yet.`
+              : "A therapist recommended a programme. The patient cannot see it yet.",
+          urgent: carePlansStaleCount > 0,
+        },
+        {
+          // Money taken for treatment that is not happening. Counted by the
+          // rule the list filters by (unscheduledPurchases.ts), a day after
+          // they paid; red once a recommended one has waited two.
+          label: "Paid for a programme, nothing booked",
+          count: purchasesUnscheduled,
+          section: "programmes",
+          tab: "all",
+          view: "unscheduled",
+          hint: "They paid and never picked a date. Ring them and book the first session.",
+          urgent: recommendationPulse.counts.paidUnbooked > 0,
+        },
+        {
+          label: "Health Profile answers to review",
+          count: conditionRequestsPendingCount ?? 0,
+          // The screen that lists exactly these rows, with Approve and
+          // Decline on each -- the patients directory listed everyone.
+          section: "today",
+          tab: "health-reviews",
+          workSection: "people",
+          hint: "Patient answers waiting to go live on their Health Profile.",
+        },
+        {
+          label: "Therapist access requests",
+          count: conditionAccessPendingCount ?? 0,
+          section: "today",
+          tab: "health-reviews",
+          workSection: "people",
+          hint: "A therapist wants to edit a patient's Health Profile.",
+        },
+      ],
+    },
+    {
+      title: "Money",
+      icon: "fa-sack-dollar",
+      domain: "money",
+      items: [
+        {
+          label: "Therapists asking to be paid",
+          count: payoutRequestsBadgeCount,
+          section: "money",
+          tab: "payouts",
+          hint: "Check the amount and pay them.",
+        },
+        {
+          label: "Payments to check in your bank",
+          count: payLaterSettlementRows?.length ?? 0,
+          section: "money",
+          tab: "owing",
+          hint: "A patient says they have paid. Find it in your bank, then confirm it or turn it down.",
+        },
+        {
+          label: "Patients who have owed for a while",
+          count: patientsOwingAged,
+          section: "money",
+          tab: "owing",
+          hint: `Not settled after ${payLaterAgeSetting.days} days. Give them a ring.`,
+        },
+        {
+          // Finance's to clear, and it used to be listed only on a screen
+          // Finance cannot open.
+          label: "Payments that match no booking",
+          count: accountingHealth.unmatchedPayments.length,
+          section: "money",
+          tab: "transactions",
+          view: "unmatched",
+          hint: "Money arrived and we don't know what it was for. Find the booking, or refund it.",
+          urgent: true,
+        },
+        {
+          label: "Refunds to hand back",
+          count: manualRefundsPending,
+          section: "money",
+          tab: "payouts",
+          hint: "Money a patient is owed with no card payment to reverse - hand it over, then confirm it here.",
+          urgent: true,
+        },
+        {
+          // Its own row rather than folded into the one above, for the same
+          // reason the counts are split: these are handed back from Owed by
+          // Patients, and a row linking somewhere the work is not visible is
+          // a row nobody can clear.
+          label: "Refunds to send to pay-later patients",
+          count: payLaterRefundsPending,
+          section: "money",
+          tab: "owing",
+          hint: "A session they had already settled, refunded and not yet sent back. Send it, then confirm it here.",
+          urgent: true,
+        },
+        {
+          label: "Refunds that failed",
+          count: refundsFailed,
+          section: "sessions",
+          // Opens Sessions, worked with Money: every refund route is `money`.
+          workSection: "money",
+          tab: "all",
+          view: "refund_failed",
+          hint: "The bank refused it, so the patient still doesn't have their money. Try it again.",
+          urgent: true,
+        },
+        {
+          // Catalog works it (the rates screen is catalog scope), but it is
+          // money: a stale or held rate is what a patient abroad is charged.
+          label: "Exchange rates to check",
+          count: exchangeRateAttention.count,
+          section: "catalog",
+          tab: "countries",
+          hint: exchangeRateAttention.stale
+            ? "The stored rates are more than a week old, and switched-on countries are priced from them. Refresh them."
+            : "A new rate would move a price more than 10%, so it is waiting for you. Use it or keep the current one.",
+          urgent: exchangeRateAttention.stale,
+        },
+        {
+          label: "Home visits paid in cash, still with the therapist",
+          count: cashOwedByTherapists,
+          section: "money",
+          tab: "payouts",
+          hint: "It comes off their next payout by itself. If they hand it to you, mark it handed in.",
+        },
+      ],
+    },
+    {
+      title: "Growth",
+      icon: "fa-seedling",
+      domain: "growth",
+      items: [
+        {
+          label: "Deletion requests and complaints",
+          count: dataCases.length,
+          section: "people",
+          tab: "requests",
+          hint: dataCases[0]
+            ? `Each has a legal deadline. The next: ${dataCases[0].label.charAt(0).toLowerCase()}${dataCases[0].label.slice(1)}.`
+            : "Each has a legal deadline.",
+          urgent: dataCases.some((d) => d.overdue || d.daysLeft <= 2),
+        },
+        {
+          label: "New hospital enquiries",
+          count: b2bLeads?.filter((l) => l.status === "new").length ?? 0,
+          section: "people",
+          tab: "partners",
+          view: "new_leads",
+          hint: "An organisation asked about partnering.",
+        },
+        {
+          label: "Out-of-area visit requests",
+          count: homeVisitWaitlist?.filter((w) => w.status === "new").length ?? 0,
+          section: "catalog",
+          tab: "areas",
+          hint: "Demand for a pincode home visits aren't sold in yet.",
+        },
+      ],
+    },
+    {
+      title: "Health",
+      icon: "fa-heart-pulse",
+      domain: "health",
+      items: [
+        {
+          label: "Sessions with no video link",
+          count: googleMeetSyncIssues.length,
+          section: "settings",
+          tab: "health",
+          hint: "Confirmed, but the Google Meet link was never made, so the patient has no way in.",
+          urgent: true,
+        },
+        ...(healthItem ? [healthItem] : []),
+      ],
+    },
+  ];
 
+  // Read by the global search below, which links into these two sections.
+  const canOpenSessionsSection = allowedSections.includes("sessions");
+
+  // Home's one list, and the one number every count of it reads.
+  const todo = buildTodo(inboxGroups, workableSections, viewerScope);
+  const inboxTotal = todoTotal(todo);
+
+  const adminFeed = buildAdminFeed({
+    activity: activityRows.slice(0, 10).map((r) => ({
+      id: r.id,
+      action: r.action,
+      created_at: r.createdAt,
+      actor_name: r.actorName,
+      summary: r.targetLabel,
+    })),
+    // What happened, never what is waiting: jobs are on the To-do list.
+    recommendations: recommendationPulse.events,
+  });
+
+  // All-time and net of cash held -- the figure the Payouts screen shows and
+  // the Pay button transfers, never date-scoped (see the balance rule in
+  // AGENTS.md). Computed only for a scope that may open Money: a pass over
+  // every appointment to produce a number nobody on this dashboard may read
+  // is pure cost. Grouped by therapist first so this is one pass rather than
+  // one per therapist over the whole array.
+  let owedToTherapistsPaise: number | null = null;
+  if (canSeeMoney) {
+    const byTherapist = new Map<string, typeof appointmentsForPayouts>();
+    for (const a of appointmentsForPayouts) {
+      if (!a.therapist_id) continue;
+      const list = byTherapist.get(a.therapist_id);
+      if (list) list.push(a);
+      else byTherapist.set(a.therapist_id, [a]);
+    }
+    const payoutNowMs = nowTimestamp();
+    owedToTherapistsPaise = allTherapists.reduce((sum, t) => {
+      // A therapist with no revenue share configured has no computable cut
+      // -- 0, not "nothing owed" -- so they are skipped rather than added
+      // as zero, the same rule the Payouts table and the metrics split use.
+      if (t.revenue_share_percent === null || t.revenue_share_percent === undefined) return sum;
+      const theirs = byTherapist.get(t.id);
+      if (!theirs) return sum;
+      return (
+        sum +
+        computeTherapistPayoutSummary(
+          t.id,
+          t.revenue_share_percent,
+          theirs,
+          payoutNowMs,
+          homeVisitShareById.get(t.id) ?? null
+        ).netOwedPaise
+      );
+    }, 0);
+  }
+
+  // One module decides what each of the four desks opens on (adminHome.ts),
+  // so every link on this screen lands somewhere the viewer may work.
+  const nextWeekLimitMs = nowTimestamp() + 8 * 24 * 3_600_000;
+  const sessionsNextWeek = appointmentsWithSessionCode.filter((a) => {
+    if (!a.slot_time || a.status === "cancelled") return false;
+    const day = istDateKey(a.slot_time);
+    return day > todayKeyIST && day < istDateKey(new Date(nextWeekLimitMs).toISOString());
+  }).length;
   const home = buildAdminHome(viewerScope, {
     sessionsToday: sessionsToday.length,
     unassignedToday,
-    unassignedTotal,
-    pendingAccounts: pendingAccounts?.length ?? 0,
-    pendingProfileChanges: pendingProfileChanges?.length ?? 0,
-    carePlansPending: carePlansPendingCount,
-    carePlansStale: carePlansStaleCount,
-    conditionRequestsPending: conditionRequestsPendingCount ?? 0,
-    conditionAccessPending: conditionAccessPendingCount ?? 0,
-    payoutRequestsOpen: payoutRequestsBadgeCount,
-    cashToRemitVisits: cashOwedByTherapists,
-    manualRefundsPending,
-    needsYouTotal: inboxTotal,
+    sessionsNextWeek,
+    todoTotal: inboxTotal,
     owedToTherapistsPaise,
+    patientsOwePaise: canSeeMoney ? payLaterBalances.totalPaise : null,
   });
 
-  const todayJobs = splitUrgentJobs(scopedInboxGroups, workableSections);
   const adminOverviewTab = (
     <DashboardOverview
-      // Only an admin who can open System Health is shown its warning: the
-      // banner is a link, and an action for a section this scope cannot
-      // reach would land them somewhere else via findTab's fallback.
       banner={
-        <>
-          <AdminDataLoadBanner
-            missing={failedCoreReads}
-            truncated={appointmentsTruncated ? ["sessions"] : []}
-          />
-          {allowedSections.includes("settings") ? (
-            <AdminHealthBanner checks={systemHealthChecks} />
-          ) : null}
-        </>
-      }
-      greeting={home.greeting}
-      headline={home.headline}
-      brief={
-        <AdminMorningBrief
-          jobs={todayJobs.urgent}
-          nowMs={nowTimestamp()}
-          sessions={sessionsToday.map((a) => {
-            const homeVisit = homeVisitIds.has(a.id);
-            const therapist = a.therapist_id ? profileMap.get(a.therapist_id) : null;
-            return {
-              id: a.id,
-              slotTime: a.slot_time as string,
-              patient: profileMap.get(a.patient_id)?.full_name ?? "A patient",
-              therapist: therapist ? therapist.full_name ?? "A therapist" : null,
-              homeVisit,
-              needsTherapist: needsTherapist(a, homeVisit),
-              completed: a.status === "completed",
-            };
-          })}
+        <AdminDataLoadBanner
+          missing={failedCoreReads}
+          truncated={appointmentsTruncated ? ["sessions"] : []}
         />
       }
-      cells={home.cells}
-      spotlight={
-        canSeeCarePlans ? (
-          <AdminRecommendationPulse
-            counts={recommendationPulse.counts}
-            events={recommendationPulse.events}
-            href={recommendationsHref}
-            showMoney={canSeeMoney}
+      greeting={home.greeting}
+      headline={<span data-testid="admin-home-headline">{home.headline}</span>}
+      brief={
+        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+          <AdminTodoList items={todo} />
+          <AdminTodaySessions
+            nowMs={nowTimestamp()}
+            sessions={sessionsToday.map((a) => {
+              const homeVisit = homeVisitIds.has(a.id);
+              const therapist = a.therapist_id ? profileMap.get(a.therapist_id) : null;
+              return {
+                id: a.id,
+                slotTime: a.slot_time as string,
+                patient: profileMap.get(a.patient_id)?.full_name ?? "A patient",
+                therapist: therapist ? therapist.full_name ?? "A therapist" : null,
+                homeVisit,
+                needsTherapist: needsTherapist(a, homeVisit),
+                completed: a.status === "completed",
+                view: a.session_code ? `session:${a.session_code}` : undefined,
+              };
+            })}
           />
-        ) : null
+        </div>
       }
+      cells={home.cells}
       feed={adminFeed}
-      feedTitle="Activity"
-      feedEmptyBody="Admin actions and anything waiting on a person appear here."
-      // Its own block rather than `aside`: on a phone "what needs you" is
-      // read before the activity feed, and from a laptop up it still sits
-      // under the quick actions as before.
-      queues={
-        <>
-          <AdminInboxQueues groups={todayJobs.rest} othersAbove={todayJobs.urgent.length > 0} />
-          {home.accessNote && <AdminAccessCard note={home.accessNote} />}
-        </>
-      }
-      actions={home.actions}
+      feedTitle="Latest activity"
+      feedSubtitle="What happened, newest first."
+      feedEmptyBody="Changes made by you and your team show here."
+      feedPageSize={5}
+      aside={home.accessNote ? <AdminAccessCard note={home.accessNote} /> : undefined}
     />
   );
 
@@ -6435,7 +6400,6 @@ export default async function AdminDashboardPage({
     // Performance is the one who needs it.
     "money:summary/summary": (
       <>
-        {moneyAlerts}
         {moneySummaryTab}
         <div className="mt-8">
           <MoneyGlossary />
@@ -6446,7 +6410,6 @@ export default async function AdminDashboardPage({
     "money:transactions/refunds": <RefundsSettings canManage={scopeCanManage(viewerScope, "money")} />,
     "money:transactions/transactions": (
       <>
-        {moneyAlerts}
         {paymentHistoryTab}
         <div className="mt-8">
           <MoneyGlossary />
@@ -6455,7 +6418,6 @@ export default async function AdminDashboardPage({
     ),
     "money:payouts": (
       <div className="space-y-8">
-        {moneyAlerts}
         {payoutRequestsOpenTab}
         {payoutsTab}
         {payoutRequestsCompletedTab}
@@ -6465,7 +6427,6 @@ export default async function AdminDashboardPage({
     ),
     "money:owing": (
       <div className="space-y-8">
-        {moneyAlerts}
         <AdminOwingTab
           appointments={appointmentsWithSessionCode}
           patientNameById={
@@ -6499,7 +6460,6 @@ export default async function AdminDashboardPage({
     ),
     "money:costs": (
       <>
-        {moneyAlerts}
         {/* Promo codes sit beside the figure they cost, which is the whole
             reason this screen exists -- and is what Settings -> Offers, the
             README and the QA plan have always said. They were rendered on
@@ -6538,7 +6498,6 @@ export default async function AdminDashboardPage({
     ),
     "money:health/health": (
       <>
-        {moneyAlerts}
         {businessHealthTab}
         <div className="mt-8">
           <MoneyGlossary />
@@ -6548,7 +6507,6 @@ export default async function AdminDashboardPage({
     "money:health/inputs": financeInputsTab,
     "money:summary/breakdown": (
       <>
-        {moneyAlerts}
         {moneyBreakdownTab}
         <div className="mt-8">
           <MoneyGlossary />
@@ -6556,7 +6514,20 @@ export default async function AdminDashboardPage({
       </>
     ),
     "sessions:programmes/all": programmesAllTab,
-    "sessions:programmes/review": programmesReviewTab,
+    // The pulse sits with the recommendations it counts, not on Home, where it
+    // said a second time what the To-do list already says.
+    "sessions:programmes/review": (
+      <div className="space-y-6">
+        {canSeeCarePlans ? (
+          <AdminRecommendationPulse
+            counts={recommendationPulse.counts}
+            events={recommendationPulse.events}
+            showMoney={canSeeMoney}
+          />
+        ) : null}
+        {programmesReviewTab}
+      </div>
+    ),
     "sessions:delivery": deliveryTab,
     "catalog:conditions": (
       <>
@@ -6622,7 +6593,7 @@ export default async function AdminDashboardPage({
     // Waiting on the clinic's decision, and paid with nothing booked: the
     // two programme states that are somebody's job right now.
     "sessions:programmes/review": carePlansPendingCount,
-    "sessions:programmes/all": recommendationPulse.counts.paidUnbooked,
+    "sessions:programmes/all": purchasesUnscheduled,
     "today:todo/approvals": (pendingAccounts?.length ?? 0) + (pendingProfileChanges?.length ?? 0),
     "today:risk": openRiskCount,
     "today:todo/health-reviews": (conditionRequestsPendingCount ?? 0) + (conditionAccessPendingCount ?? 0),

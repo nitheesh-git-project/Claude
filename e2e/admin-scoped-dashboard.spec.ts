@@ -47,12 +47,13 @@ function onScreen(page: Page, text: string) {
   return page.getByText(text, { exact: true }).filter({ visible: true });
 }
 
-async function quickActionSections(page: Page): Promise<string[]> {
-  const links = page.locator('section:has(h2:has-text("Quick actions")) a').filter({ visible: true });
-  await expect(links.first()).toBeVisible({ timeout: 60_000 });
-  const hrefs = await links.evaluateAll((els) =>
-    els.map((e) => (e as HTMLAnchorElement).getAttribute("href") ?? "")
-  );
+/** Where every job on Home's To-do list, and every figure under it, leads. */
+async function homeLinkSections(page: Page): Promise<string[]> {
+  await expect(page.getByRole("heading", { name: "To do" })).toBeVisible({ timeout: 60_000 });
+  const hrefs = await page
+    .locator('[data-testid="admin-todo"] a, .ov-strip a')
+    .filter({ visible: true })
+    .evaluateAll((els) => els.map((e) => (e as HTMLAnchorElement).getAttribute("href") ?? ""));
   return hrefs.map(sectionOf).filter((s): s is string => s !== null);
 }
 
@@ -68,12 +69,12 @@ const SECTIONS_BY_SCOPE: Record<string, string[]> = {
   clinical: ["today", "sessions", "programmes", "people"],
 };
 
-// The figure each scope's Today leads with -- its own work, not a full
-// admin's. A finance admin used to open on "Sessions today".
+// A figure only this kind of desk's Home shows. A finance admin used to open
+// on "Sessions today".
 const LEAD_FIGURE: Record<string, string> = {
-  operations: "Unassigned sessions",
-  finance: "Owed to therapists",
-  clinical: "Recommendations",
+  operations: "Next 7 days",
+  finance: "You owe therapists",
+  clinical: "Next 7 days",
 };
 
 // What each dashboard calls itself, in the sidebar brand and the header
@@ -123,27 +124,15 @@ test.describe("Suite S: scoped admin dashboards", () => {
         const page = await context.newPage();
         await page.goto(`${BASE}/admin/dashboard`);
 
-        // The scope reached the render at all: its own lead figure is on
-        // screen. Deliberately not an exact count -- clinical's lead figure
-        // and its primary quick action are both called "Recommendations",
-        // which is correct and would make an exact count a trap. *Which*
-        // figure a scope leads with is asserted without a browser, in
-        // src/lib/adminHome.test.ts.
+        // The scope reached the render at all: its own figure is on screen.
         await expect(onScreen(page, LEAD_FIGURE[scope]).first()).toBeVisible({ timeout: 60_000 });
 
         // ...and the dashboard says which one it is, in both places: the
-        // sidebar brand and the header eyebrow above the section title. A
-        // Queues group can carry the same word (the Clinical queue, when
-        // clinical work is waiting) and is not either of them.
-        await expect(
-          onScreen(page, DASHBOARD_NAME[scope]).and(page.locator(":not([data-queue-group])"))
-        ).toHaveCount(2);
+        // sidebar brand and the header eyebrow above the section title.
+        await expect(onScreen(page, DASHBOARD_NAME[scope])).toHaveCount(2);
 
-        // Every quick action lands somewhere this scope may go. Before, they
-        // were hardcoded at Sessions and Money for everybody.
-        const targets = await quickActionSections(page);
-        expect(targets.length).toBeGreaterThan(0);
-        for (const target of targets) {
+        // Every job and figure lands somewhere this scope may go.
+        for (const target of await homeLinkSections(page)) {
           expect(SECTIONS_BY_SCOPE[scope], `${scope} was offered ${target}`).toContain(target);
         }
 
@@ -184,7 +173,7 @@ test.describe("Suite S: scoped admin dashboards", () => {
       // Nothing is withheld, so there is nothing to account for -- a card
       // saying "you can open everything" is a line nobody needs to read.
       await expect(page.getByRole("heading", { name: "Your access" })).toHaveCount(0);
-      expect(await quickActionSections(page)).toContain("money");
+      expect(await homeLinkSections(page)).toContain("money");
     } finally {
       await context.close();
       await admin.from("profiles").update({ admin_scope: "full" }).eq("id", adminId);
@@ -210,8 +199,7 @@ test.describe("Suite S: scoped admin dashboards", () => {
       await setQaAdminScope(admin, adminId, "operations");
       await context.addCookies(await browserCookiesFor(QA_EMAILS.admin));
       const page = await context.newPage();
-      // A duplicate React key -- two stat cells sharing a label, two quick
-      // actions sharing href+label -- is a console error and nothing else.
+      // A duplicate React key -- two stat cells sharing a label -- is a console error and nothing else.
       // It renders three figures where four were computed and says so only
       // here.
       //
@@ -270,7 +258,7 @@ test.describe("Suite S: scoped admin dashboards", () => {
       page.on("pageerror", (e) => consoleErrors.push(`pageerror: ${e.message}`));
 
       await page.goto(`${BASE}/admin/dashboard`);
-      await expect(onScreen(page, "Unassigned sessions").first()).toBeVisible({ timeout: 60_000 });
+      await expect(onScreen(page, "Next 7 days").first()).toBeVisible({ timeout: 60_000 });
 
       // The nav is in the DOM once per width (phone shortcuts, laptop rail,
       // desktop sidebar), so a bare .first() picks one that is hidden at
@@ -297,7 +285,7 @@ test.describe("Suite S: scoped admin dashboards", () => {
       // twice -- not zero (unmounted), not four (duplicated).
       await sectionButton("Home").click({ timeout: 15_000 });
       await expect(onScreen(page, "Operations")).toHaveCount(2);
-      await expect(onScreen(page, "Unassigned sessions").first()).toBeVisible();
+      await expect(onScreen(page, "Next 7 days").first()).toBeVisible();
 
       // The URL agrees with what is on screen, rather than trailing the
       // clicks -- navigate() writes it with pushState on every change.
@@ -306,7 +294,7 @@ test.describe("Suite S: scoped admin dashboards", () => {
       // ...and a spammed section a scope cannot open is still not reachable
       // by typing it, after all that churn.
       await page.goto(`${BASE}/admin/dashboard?section=money&tab=payouts`);
-      await expect(onScreen(page, "Unassigned sessions").first()).toBeVisible({ timeout: 60_000 });
+      await expect(onScreen(page, "Next 7 days").first()).toBeVisible({ timeout: 60_000 });
 
       if (blockedExternal.length > 0) {
         console.log(
@@ -417,11 +405,10 @@ test.describe("Suite S: scoped admin dashboards", () => {
         ).toHaveCount(0);
       }
 
-      // Today's Approvals are not finance's work, so they are not in the
-      // queues it is told are waiting.
+      // Approvals are not finance's work, so they are not on its To-do list.
       await page.goto(`${BASE}/admin/dashboard?section=today&tab=overview`);
-      await expect(onScreen(page, "Queues").first()).toBeVisible({ timeout: 60_000 });
-      await expect(onScreen(page, "Accounts waiting to be approved")).toHaveCount(0);
+      await expect(page.getByRole("heading", { name: "To do" })).toBeVisible({ timeout: 60_000 });
+      await expect(onScreen(page, "New accounts to approve")).toHaveCount(0);
       await expect(onScreen(page, "Health Profile answers to review")).toHaveCount(0);
 
       // The Health Profile reviews screen opens for reading, with no buttons.
@@ -596,13 +583,12 @@ test.describe("Suite S: scoped admin dashboards", () => {
 
     for (const load of loads) expect(load.status).toBe(200);
 
-    // Every one of them names the same dashboard and reports the same
-    // "Needs you" total. The figure is read out of the HTML rather than
-    // asserted at a value -- what matters is that six overlapping renders
-    // do not disagree.
-    const needsYou = loads.map((l) => /Needs you<\/span>[\s\S]{0,200}?>(\d+)</.exec(l.html)?.[1]);
-    expect(needsYou.every((n) => n !== undefined)).toBe(true);
-    expect(new Set(needsYou).size, `disagreeing totals: ${needsYou.join(", ")}`).toBe(1);
+    // Every one names the same dashboard and the same number of things to do.
+    // Read out of the HTML rather than asserted at a value: what matters is
+    // that six overlapping renders do not disagree.
+    const headlines = loads.map((l) => /data-testid="admin-home-headline"[^>]*>([^<]+)</.exec(l.html)?.[1]);
+    expect(headlines.every((h) => h !== undefined)).toBe(true);
+    expect(new Set(headlines).size, `disagreeing headlines: ${headlines.join(" | ")}`).toBe(1);
     for (const load of loads) expect(load.html).toContain("Master Admin");
   });
 });

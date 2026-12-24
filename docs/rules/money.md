@@ -80,50 +80,24 @@ The revenue split and its two invariants, payouts, settlements, Business Health,
   it: a zero baseline yields **no** percentage (`+100%` and `∞` are both
   lies), and a move under half a percent reads "level" rather than drawing an
   arrow over noise an owner will learn to ignore.
-  **Money answers "is anything wrong?" too.** `src/lib/moneyAlerts.ts` +
-  `MoneyAlertsStrip` sit at the top of all five Money screens: payout
-  requests waiting, cash a therapist is holding, refunds to hand back by
-  hand, payments attached to nothing. Cash collected a month ago and never
-  handed over is not a wrong number on any screen -- it is money that is
-  simply not there -- so no figure could have surfaced it. Same rules as the
-  admin home's actions: a zero row is dropped, an item whose section this
-  scope cannot open is dropped rather than linked into `findTab`'s fallback,
-  and every item links to the rows it counted.
-  **The strip is work waiting on somebody; System Health is records
-  disagreeing.** Two different questions, so they stay two places rather than
-  being gathered into a third screen -- a new page listing what both already
-  list is a third answer to "is anything wrong", and the first time the three
-  disagree the new one is the one nobody trusts. A new finding goes on
-  whichever of the two it actually is.
-  **A purchase with nothing booked against it is on the strip**, because it
-  is a phone call rather than a disagreement. `src/lib/unscheduledPurchases.ts`
-  is that judgement, dependency-free and unit-tested since it decides who gets
-  rung: still `active`, money **committed** (paid, or a home visit agreed at
-  the door -- a cash purchase is `unpaid` for its whole life by design, so
-  judging on payment status alone drops every one of them silently), nothing
-  booked **ever** rather than "has sessions left" (almost every active
-  purchase has sessions left, so that row would count nearly all of them),
-  and past a 24-hour grace window so a purchase on its way to the scheduler
-  is not a fault seconds after it is made. An unreadable `created_at` is not
-  treated as old: inventing an age would put somebody on a call list because
-  of a timestamp nobody could read. It is **not urgent** -- nothing has gone
-  wrong and nobody is out of pocket, which is the opposite of every other row
-  there. It links into **Sessions -> Programmes -> All programmes** with `view=unscheduled`,
-  since the section is chosen by where the work is done and not by which
-  strip the row sits on; the preset is the *Paid - nothing booked* stage
-  narrowed by a removable "Paid over 24 hours ago" filter, so the list holds
-  exactly the rows the alert counted -- deliberately not every programme
-  with sessions left. The patient was never stranded -- the balance is on their Programmes
-  screen and unbooked sessions are pinned on their dashboard -- and that is
-  the failure: every mechanism pointed at the patient, so a purchase made by
-  somebody who paid and was then distracted waited on exactly the person who
-  had already stopped.
+  **What is wrong with the money is a job on Home, not a strip on Money.**
+  Payout requests, payments to check in the bank, long-owed balances, refunds
+  to send or that failed, cash a therapist is holding and payments that match
+  no booking are rows of the one To-do list (`docs/rules/dashboards.md`), each
+  opening the rows it counted. The Money screens once repeated them in a strip
+  at the top of all five; that was a second count of the same work.
+  **A job is somebody's to do; System Health is records disagreeing.** Its
+  checks reach Home as one row.
+  **A purchase with nothing booked against it is one of those jobs.**
+  `src/lib/unscheduledPurchases.ts` decides it (tested): still `active`, money
+  committed (paid, or a home visit agreed at the door, which is `unpaid` for
+  its whole life by design), nothing booked **ever**, and past a 24-hour
+  grace. An unreadable `created_at` is never treated as old. The row opens
+  Sessions -> Programmes -> All programmes with `view=unscheduled`, which
+  lists exactly the rows it counted.
   **A figure appears once per screen.** Summary printed Net revenue twice,
   Clinic share three times and Operating profit twice, because its strip
-  repeated the chain below it. The strip is the answers now (net revenue,
-  operating profit, what is owed, cash collected up front); the two blocks
-  under it are the subtraction, where carrying a figure down from the block
-  above is the point rather than a repeat.
+  repeated the chain below it.
 - **A session's price on an admin screen has one reading.**
   `sessionListPricePaise` (`src/lib/sessionListPrice.ts`) is what All
   Sessions, a patient's or therapist's session history and the Session

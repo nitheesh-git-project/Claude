@@ -8,7 +8,7 @@ const full: NavSection[] = [
     icon: "fa-inbox",
     tabs: [
       { key: "overview", label: "Today" },
-      { key: "todo", label: "To-do" },
+      { key: "todo", label: "Approvals" },
       { key: "risk", label: "Risk" },
     ],
   },
@@ -39,8 +39,8 @@ const full: NavSection[] = [
 ];
 
 describe("adminShortcuts", () => {
-  it("offers Today and the To-do list to a Master Admin", () => {
-    expect(adminShortcuts(full).map((s) => s.label)).toEqual(["Today", "To-do"]);
+  it("offers Today and Approvals to a Master Admin", () => {
+    expect(adminShortcuts(full).map((s) => s.label)).toEqual(["Today", "Approvals"]);
   });
 
   it("skips a screen the scope cannot open", () => {

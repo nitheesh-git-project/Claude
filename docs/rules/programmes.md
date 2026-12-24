@@ -377,7 +377,7 @@ Consultation first, how a course of treatment is bought, the therapist lock, wha
   ("Registration link sent 4 days ago. The patient hasn't registered yet, so
   the clinic will follow up with them.") - no "send again" button, because
   the app sends no email: the clinic copies the link and sends it by hand.
-  The clinic gets **Referral links not used** in Needs you, opening People ->
+  The clinic gets **Referral links nobody has used** on its To-do list, opening People ->
   Partners on `view=link_unused`, a chip of its own (`invite_unused`) so the
   count opens exactly the rows it counted, each card saying how old its link
   is beside the existing Copy link button. Every read of the column is

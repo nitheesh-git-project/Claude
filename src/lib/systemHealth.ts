@@ -1530,38 +1530,6 @@ export function summarizeHealth(checks: HealthCheck[]): HealthSummary {
   };
 }
 
-/** The checks that are actually red. Amber is "look at this today"; red is
- *  "something is being lost while you read this", and only red earns a place
- *  on a screen the admin did not open to see it. */
-export function criticalChecks(checks: HealthCheck[]): HealthCheck[] {
-  return checks.filter((c) => c.status === "broken");
-}
-
-/** The line Today carries when something is red, or null when it is not.
- *
- *  System Health only helps somebody who opens it, and nobody opens it until
- *  they already suspect trouble -- which is the wrong order for a payment
- *  safety net that is silently switched off. Today is opened daily, so the
- *  red ones come to the reader instead. */
-export function healthBannerText(
-  checks: HealthCheck[]
-): { title: string; detail: string } | null {
-  const red = criticalChecks(checks);
-  if (red.length === 0) return null;
-  const names = red.map((c) => c.label);
-  const list =
-    names.length === 1
-      ? names[0]
-      : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-  return {
-    title: names.length === 1 ? `${list} needs you` : `${list} need you`,
-    // The first red check's own headline, because "something is wrong" sends
-    // the reader looking and a sentence saying what is wrong sends them to
-    // the fix.
-    detail: red[0].headline,
-  };
-}
-
 /** How long ago an answer was worked out, in words.
  *
  *  Two of these checks are cached (the Google probe is one outbound call, held

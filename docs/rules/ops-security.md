@@ -131,35 +131,20 @@ that reason -- Partners sits on People, which every scope opens, while
 `update-hospital-revenue-share` is a money route.
 
 **Every scope opens on its own dashboard, and one module decides all four.**
-`src/lib/adminHome.ts` returns the greeting, the four figures, the quick
-actions, the queue order and the access note for a given scope, and the
-dashboard page renders what it returns. Four scopes on one Today screen went
-wrong in three ways, and all three are the kind that look like a working
-screen:
-1. **A figure that disagrees with the list under it.** "Needs a person"
-   summed every queue while the queue list beside it was already filtered to
-   what the viewer could open, so a clinical admin read 23 over a list of
-   four. `visibleQueueTotal()` counts the same rows the list renders, and
-   the strip reads that. Same rule as the `?view=` presets: a count links to
-   -- and agrees with -- the rows it counted.
-2. **A link the viewer cannot follow.** The quick actions were hardcoded at
-   Sessions and Money for everybody, and `findTab` falls back to the first
-   section a scope *can* open -- so a finance admin's "All sessions" landed
-   back on Today, silently. Every href this module produces is built through
-   `scopeCanOpen`, and an action for an unreachable section is **dropped**
-   rather than written carefully, so a future change to the scope table
-   breaks the list rather than the admin. The dashboard's global search is
-   filtered the same way: a purchase code that opens Today is a code the
-   admin is told does not exist.
-3. **A role reading a different role's questions first.** Emphasis is
-   scope-shaped: operations leads with unassigned sessions, finance with
-   what is owed, clinical with the recommendation queue. A money figure is
-   not merely unlinked for a scope that cannot open Money -- the page does
-   not compute it.
-Ordering the queues is emphasis, never permission: `orderQueueGroups()`
-moves a scope's own domains to the top and **removes nothing**, because what
-a scope may work is the routes' decision and a UI that hid a reachable queue
-would be a second permission model to disagree with the first.
+`src/lib/adminHome.ts` returns the headline, the figures and the access note
+for a given scope, and the To-do list, and the dashboard page renders what it
+returns. Two rules hold it together:
+1. **The number is the list.** `todoTotal(buildTodo(...))` is the only count
+   of waiting work, over the rows this desk is shown. A total of every queue
+   once read 23 to a clinical admin over a list of four.
+2. **A desk is told only what it can clear, and linked only where it can go.**
+   A row counts by its `workSection`, every link is built through the scope
+   table, and a money figure is not merely unlinked for a scope that cannot
+   open Money: the page does not compute it. The dashboard's global search is
+   filtered the same way.
+Ordering is emphasis, never permission: a desk's own kind of work comes first
+among equally urgent rows and **nothing is removed**, because what a scope may
+work is the routes' decision.
 **Activity is the one exception, and it is deliberate.** A queue is work
 waiting on somebody, so hiding one would hide their job; a log is a record of
 what other people did, and the clinic's decision is that a desk reads its own.
@@ -177,8 +162,7 @@ screen that reads as "nothing happened". What a queue
 work, and finance reads Sessions without being able to assign one, so an
 unassigned session is not waiting on them - counting it there would put a
 figure on their Today screen that nothing they could do would ever bring
-down. `visibleQueueTotal`, the queue list and `reachableActions` all take the
-workable sections, so the three agree. **Every dashboard names itself**, in the sidebar brand (above "Admin Panel")
+down. **Every dashboard names itself**, in the sidebar brand (above "Admin Panel")
 and again as the eyebrow over the section heading -- `Master Admin`,
 `Operations`, `Finance`, `Clinical`, from `ADMIN_SCOPE_LABELS`. Twice
 because the sidebar collapses to icons and is a closed drawer on a phone,

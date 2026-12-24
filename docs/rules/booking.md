@@ -143,7 +143,7 @@ Lead time, the whole-hour rule, the one month grid, the service picker, and aski
   travel buffer). Once the time passes with nobody assigned the same two
   options stay with the patient, and the session leaves "Sessions with no
   therapist" (`needsTherapist` now asks whether the slot is still ahead) for
-  **Missed: no therapist was assigned** (`missedNeedsFollowUp`, admin Home and
+  **Missed, because nobody was assigned** (`missedNeedsFollowUp`, admin Home and
   the All Sessions filter); the drawer no longer offers Assign & Confirm on a
   past session. An abandoned unpaid checkout whose time passed is in neither
   queue. **Every change tells people** (`sessionChangeNoticesServer.ts`,

@@ -252,15 +252,14 @@ test.describe("Suites A/B/C/K: the admin dashboard in a browser", () => {
     expect(painted).toBeLessThanOrEqual(201 + 1);
   });
 
-  // Today absorbed the old Action Inbox, so its queues live on the overview
-  // screen now. The behaviour worth protecting is unchanged: every link out
-  // of Today has to land somewhere that can actually action the work.
-  test("Today's queue links land on a screen that can act on them", async ({ page }) => {
+  // Home is one To-do list. Every link out of it has to land somewhere that
+  // can actually action the work.
+  test("Home's To-do links land on a screen that can act on them", async ({ page }) => {
     // One full admin dashboard load per screen Today links to, each 5-10s
     // against a hosted project.
     test.setTimeout(300_000);
     await page.goto(`${BASE}/admin/dashboard?section=today&tab=overview`);
-    await expect(page.getByText("Queues", { exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "To do" })).toBeVisible();
 
     // Every in-page link, not just the first: a dead tab key silently falls
     // back to the section's first screen, so a broken link looks like a

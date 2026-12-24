@@ -344,11 +344,11 @@ test("RC-007: a paid recommendation keeps its condition's photo and name on My p
   }
 });
 
-// Today's Recommendations card (src/lib/recommendationPulse.ts): a new
-// recommendation is pinned there as waiting for approval, and once approved
-// it reads as with the patient - both dated from the row, the first linking
-// to Programmes -> Recommendations (the approval queue).
-test("RC-008: admin Today shows a recommendation waiting for approval, then with the patient", async ({ page }) => {
+// The Recommendations screen opens on its own summary
+// (src/lib/recommendationPulse.ts): a new recommendation is pinned there as
+// waiting for approval, and once approved it reads as with the patient - both
+// dated from the row. Home lists the same thing once, as a job.
+test("RC-008: admin Recommendations shows a recommendation waiting for approval, then with the patient", async ({ page }) => {
   // The admin dashboard is the heaviest page in the app, loaded twice.
   test.setTimeout(150_000);
   await clearOpenPlans();
@@ -362,7 +362,8 @@ test("RC-008: admin Today shows a recommendation waiting for approval, then with
   const { data: plan } = await db.from("care_plans").select("status").eq("id", created.carePlanId).single();
 
   await page.context().addCookies(await browserCookiesFor(QA_EMAILS.admin));
-  await page.goto(`${BASE}/admin/dashboard`);
+  const reviewScreen = `${BASE}/admin/dashboard?section=sessions&tab=programmes&sub=review`;
+  await page.goto(reviewScreen);
   await waitForSplashToClear(page);
   const card = page.locator("#today-recommendations");
   await expect(card).toBeVisible();
@@ -383,11 +384,11 @@ test("RC-008: admin Today shows a recommendation waiting for approval, then with
     });
     expect(review.status(), await review.text()).toBe(200);
   }
-  // The approval reaches Today through the realtime refresh; a reload racing
+  // The approval reaches the screen through the realtime refresh; a reload racing
   // that refresh can abort, so look again until it shows.
   const sent = page.locator("#today-recommendations").getByText(`Recommendation with ${name} - waiting on their answer`).first();
   await expect(async () => {
-    if (!(await sent.isVisible())) await page.goto(`${BASE}/admin/dashboard`).catch(() => {});
+    if (!(await sent.isVisible())) await page.goto(reviewScreen).catch(() => {});
     await expect(sent).toBeVisible({ timeout: 5_000 });
   }).toPass({ timeout: 45_000 });
   await page.locator("#today-recommendations").screenshot({ path: "test-results/recommendation-pulse-sent.png" });

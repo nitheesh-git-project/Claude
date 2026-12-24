@@ -708,9 +708,9 @@ export default function AdminAllSessionsTab({
             <option value="missed_unassigned">Missed: no therapist</option>
             <option value="time_request">Home visit: new time asked</option>
             <option value="awaiting_payment">Waiting on payment</option>
-            <option value="needs_confirming">Assigned, not confirmed</option>
+            <option value="needs_confirming">To confirm</option>
             <option value="pay_later_approval">Pay later to approve</option>
-            <option value="never_closed">Over, not marked done</option>
+            <option value="never_closed">Not marked done</option>
             <option value="requested">Requested</option>
             <option value="confirmed">Confirmed</option>
             <option value="completed">Completed</option>

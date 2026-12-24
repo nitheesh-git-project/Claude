@@ -680,7 +680,7 @@ scope wherever it sits in the menu.
 
 | Section | Tabs (chips) | Answers |
 | --- | --- | --- |
-| **Home** | Today · To-do (Approvals, Health Profile reviews) · Risk & safety · Your desk's activity | What is waiting on me right now. **Today** opens on a sentence, the most urgent jobs (each with an Open button) and today's sessions, then the figures, queues, recommendations, activity and quick actions. **Your desk's activity** is shown to the three limited desks only; a Master Admin reads the whole log under Settings → History. |
+| **Home** | Today · Approvals (Sign-ups & changes, Health Profile reviews) · Risk & safety · Your desk's activity | What is waiting on me right now. **Today** opens on one sentence with one number, the To-do list that number adds up (urgent first, each opening the exact rows), today's sessions, then a few figures and the latest activity. **Your desk's activity** is shown to the three limited desks only; a Master Admin reads the whole log under Settings → History. |
 | **Sessions** | Calendar · All sessions · Programmes (All programmes, Recommendations) · Therapist rota · How it's going · Book a session | What is being delivered, by whom, and how it is going. Programmes keeps its own `programmes` scope: All programmes is the pipeline with IDs such as `PED_PKG001-2/6`; Recommendations is the review queue (manage desks only). |
 | **People** | Patients · Therapists · Hospitals · Requests (Data requests, Abandoned checkouts, Declined) | Who is this person, their whole history, and who asked for something or left half-way. |
 | **Money** | Overview (Where it went, By treatment & therapist) · Pay therapists · Patients owe · Payments & refunds (Payments, Refunds) · Costs & offers · For your accountant (Business health, Your numbers) | Overview opens on one sentence and a bar of where every rupee of net revenue went (therapists, partners, payment fees, running costs, kept), each part tappable for what it means, above the same figures as before. |
@@ -968,7 +968,7 @@ block that asks for something is marked **Your next step**. After a pay-later "I
 *Checking the ₹X you told us about - usually within 1 working day* until the
 clinic confirms. On a hospital referral whose registration link is out, the
 partner's card says how long ago it was sent; after 3 days unused it joins
-the admin's Needs you as **Referral links not used**, beside the Copy link
+the admin's To-do list as **Referral links nobody has used**, beside the Copy link
 button that sends it again.
 
 **Changing a booking.** A patient moves a video session themselves, once,

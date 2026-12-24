@@ -36,7 +36,7 @@ requested ──assign + paid/terms──> confirmed ──complete──> compl
   through Assign & Confirm *and* the booking editor's "Change time &
   assign" (`confirmsOnAssign`, `src/lib/sessionAssignQueue.ts`). A
   committed session still `requested` with a therapist on it is the admin's
-  **Assigned, not confirmed** queue (`needsConfirming`), never silence.
+  **Sessions to confirm** queue (`needsConfirming`), never silence.
   A pay-later booking waiting for approval (`pay_later_approval =
   'pending'`) does not confirm on assignment; it is the **Pay-later
   bookings to approve** queue until an admin approves or declines it.

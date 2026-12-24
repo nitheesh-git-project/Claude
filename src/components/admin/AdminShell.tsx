@@ -451,14 +451,16 @@ export default function AdminShell({
     return t.visibleSubs.reduce((sum, x) => sum + (badges[`${sectionKeyArg}:${t.key}/${x.key}`] ?? 0), 0);
   }
 
-  function sectionBadge(key: string) {
+  // One number in the whole menu: what Home's To-do list adds up to. Every
+  // job is on that list already, so another section with something waiting
+  // shows a dot, never a second count to add up in your head.
+  function sectionWaiting(key: string) {
     const section = sections.find((s) => s.key === key);
-    if (!section) return 0;
-    return section.tabs.reduce((sum, t) => sum + tabBadge(key, t), 0);
+    return !!section && section.tabs.some((t) => tabBadge(key, t) > 0);
   }
 
   const shortcuts = adminShortcuts(sections);
-  const totalBadge = sections.reduce((n, s) => n + sectionBadge(s.key), 0);
+  const totalBadge = badges["today:overview"] ?? 0;
   const screenMatches = filterAdminScreens(sections, screenQuery);
   // Every screen this viewer can open, for the top search to find by name,
   // section, description or the words people use for it.
@@ -517,6 +519,16 @@ export default function AdminShell({
     );
   }
 
+  function sectionMark(key: string, className = "") {
+    if (key === "today") return count(totalBadge, className);
+    if (!sectionWaiting(key)) return null;
+    return (
+      <span className={`inline-flex h-2.5 w-2.5 rounded-full bg-amber-400 ${className}`}>
+        <span className="sr-only">something is waiting</span>
+      </span>
+    );
+  }
+
   // One section entry. "rail" is the laptop's icon-over-label button; the
   // other two are the full-width row used by the 2xl sidebar and the phone
   // menu. A plain render function, not a nested component, so React never
@@ -527,7 +539,6 @@ export default function AdminShell({
     onNavigate?: () => void
   ) {
     const active = section.key === activeSection.key;
-    const badge = sectionBadge(section.key);
     if (variant === "rail") {
       return (
         <button
@@ -542,7 +553,7 @@ export default function AdminShell({
         >
           <i aria-hidden="true" className={`fa-solid ${section.icon} text-base`}></i>
           <span>{section.label}</span>
-          {count(badge, "absolute left-1/2 top-1 ml-2 ring-2 ring-white")}
+          {sectionMark(section.key, "absolute left-1/2 top-1 ml-2 ring-2 ring-white")}
         </button>
       );
     }
@@ -562,7 +573,7 @@ export default function AdminShell({
         >
           <i aria-hidden="true" className={`fa-solid ${section.icon} w-4 text-center text-sm`}></i>
           <span className="flex-1 text-left text-sm font-semibold">{section.label}</span>
-          {count(badge)}
+          {sectionMark(section.key)}
         </button>
         {/* Sub-tabs under their own section: an admin scanning for "where
             do I do X" reads one list, not a list plus a hidden strip. */}

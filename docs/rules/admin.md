@@ -110,7 +110,7 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   `purge_abandoned_booking_accounts` (the maintenance sweep) removes the
   account if it stays unpaid -- `abandoned_booking_account_days` after
   signup, both set under Settings -> How the clinic runs -> Booking rules. **The same ids are
-  filtered out of Home -> To-do -> Approvals**: nobody reviews these accounts, and
+  filtered out of Home -> Approvals**: nobody reviews these accounts, and
   approving one would hand a dashboard to somebody who has not paid. A
   failed read is said ("couldn't be loaded") and leaves the approvals queue
   unfiltered rather than empty. Read-only on purpose. The purge deletes only
@@ -430,14 +430,13 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
      strip's own count and its chips. Counting rows badged **0** for the two
      failures with no rows behind them -- a missing `RAZORPAY_WEBHOOK_SECRET`
      (money arriving against unpaid bookings) and a dead Google credential.
-  5. **A red check leaves the screen; an amber one does not.** `healthBannerText()`
-     puts one red line on the admin's Today screen (`AdminHealthBanner`, via
-     `DashboardOverview`'s `banner` slot, and only for a scope that can open
-     Settings -- the banner is a link, and `findTab` would land a scope that
-     cannot on some other screen entirely). Red only, because the two worst
-     failures are invisible from every other screen and nobody opens System
-     Health until they already suspect trouble -- while a banner that is
-     usually there is a banner nobody reads.
+  5. **What needs a person leaves the screen, as one row on Home.**
+     `healthTodoItem` (`adminHome.ts`) turns the checks asking for somebody
+     into one line of the To-do list, naming them, red when one is broken: the
+     two worst failures are invisible from every other screen, and nobody
+     opens System Health until they already suspect trouble. A check whose own
+     rows are on the list already (sessions with no link, unmatched payments,
+     what trusted patients owe) is left out, so nothing is counted twice.
   6. **A cached answer prints its own age.** Every check but Google is
      computed at render; the Google probe is held ten minutes on success and
      one on failure, so it passes `googleConnectionCheckedAt()` and the card
@@ -793,7 +792,7 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   Finance holds People (and Sessions, Programmes) at `view`
   (`adminScope.ts`), and every control that changes a person, an
   application or a partner is `requireAdminScope("people")`. So the patient
-  and therapist pages, Home -> To-do -> Approvals, People -> Hospitals and the
+  and therapist pages, Home -> Approvals, People -> Hospitals and the
   Health Profile screen key every such control off
   `scopeCanManage(scope, "people")` (sessions controls off
   `scopeCanManage(scope, "sessions")` -- the person pages used
@@ -802,13 +801,12 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   this page. Operations or Clinical make changes." Presentation only; the
   routes are the rule. An inbox row carries `workSection` when the section
   that works it differs from the one it opens (Approvals open on Today and
-  are worked with `people:manage`), and `visibleQueueTotal`, the queue list
-  and the Today figures all count by it -- Finance is not told two accounts
+  are worked with `people:manage`), and `buildTodo`, the one list on Home,
+  counts by it -- Finance is not told two accounts
   are waiting on it. *Refunds that failed* is the same case the other way
   round: it opens on Sessions and is worked with `money:manage`, because
-  every refund route is, so Finance is told and Operations is not
-  (`moneyAlerts.ts` carries the same `workSection`).
-- **Home -> To-do -> Health Profile reviews lists the rows the Today counts
+  every refund route is, so Finance is told and Operations is not.
+- **Home -> Approvals -> Health Profile reviews lists the rows the Today counts
   counted.** Pending intake answers (`condition_change_requests`) and
   therapist access requests (`condition_access_grants`) are rows -- patient,
   who filled it in or asked, how long it has waited, overdue after
@@ -849,7 +847,7 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   (Needs triage, Therapist assigned, Invite sent, Booked, Declined,
   Withdrawn) show. `PagedList` takes `viewPresets` (a `?view=` value ->
   chip) and `focusPrefix` (`?view=partner:<id>` shows that one item with a
-  way back to the list); Today's "Referrals waiting on triage" links with
+  way back to the list); Home's "Hospital referrals to assign" links with
   `view=triage` and "New hospital enquiries" with `view=new_leads`. The
   screen opens on a three-figure strip (referrals to triage, new leads,
   partners).
@@ -862,10 +860,8 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   refund -- so "₹1,200 goes back to the patient's card" or "No refund -
   within 48 h of the slot" is said before the admin confirms. It explains the
   rule; the route stays the rule.
-- **Phone order, and the screens that put work first.** On a phone Today
-  reads: banner, headline, figures, **queues**, then the activity feed
-  (`DashboardOverview`'s `queues` block; from a laptop up the queues sit
-  under the quick actions as before). Money -> Pay therapists opens on the open
+- **The screens put work first.** Home reads: headline, To do, today's
+  sessions, figures, latest activity, at every width. Money -> Pay therapists opens on the open
   payout requests with **Pay** on the row
   (`TherapistPayoutButton`, `money`), then the balances table, then the
   completed requests; the long how-it-is-worked-out paragraph is behind an
@@ -895,7 +891,7 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
 - **A decline says why, and the person stays listed.** Decline used to be
   a bare confirm: a signup's account was deleted and a hospital inquiry's
   status flipped, and nothing said why or kept the person anywhere but one
-  log line. Decline on a pending patient or therapist (Home -> To-do -> Approvals)
+  log line. Decline on a pending patient or therapist (Home -> Approvals)
   and on a B2B lead (People -> Hospitals) now opens
   `DeclineApplicationDialog`: a required reason from chips offered per kind
   of applicant, and a note -- required (ten characters) only for "Other".

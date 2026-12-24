@@ -40,12 +40,12 @@ rg -i "<the thing you are seeing>" docs/rules/
 - A profile change is checked by value, and approving it is claimed before it is applied
 - Approvals are a queue, not a person
 - A desk that can only read a page is told so, and shown no button
-- Home -> To-do -> Health Profile reviews lists the rows the Today counts counted
+- Home -> Approvals -> Health Profile reviews lists the rows the Today counts counted
 - The admin's Health Profile record reads in a fixed order
 - People -> Patients lists each patient once
 - Partner referrals filter by status, and a count opens what it counted
 - The cancel dialog names the outcome and the amount
-- Phone order, and the screens that put work first
+- The screens put work first
 - All Sessions has one search box
 - No internal terms on a back-office screen
 - Approving and declining a signup cannot both land
@@ -189,7 +189,7 @@ rg -i "<the thing you are seeing>" docs/rules/
 - A partner sees what was delivered and what it earned them - never the session
 - The therapist's headline is a "Next up" card
 - Every dashboard opens on the same Overview
-- Recommendations are on the admin's Today, every state of them
+- Every state of a recommendation reaches the clinic
 - A programme is named by its ID everywhere it appears
 - Assigning is not reassigning, and the word has to say which
 - A session is listed once - on every dashboard, not only the admin's
@@ -246,7 +246,7 @@ rg -i "<the thing you are seeing>" docs/rules/
 - Therapist Home's empty headline says what is true
 - Patient Home says each thing once, most urgent first
 - A session status has one colour, everywhere
-- Today names a waiting job once
+- Home is one list, and there is one count of it
 - An announcement's picture is typed by its bytes, not by its label
 - What edge-case testing found holding on the bell
 

@@ -149,20 +149,20 @@ export const ADMIN_SECTIONS: AdminSectionDef[] = [
       {
         key: "overview",
         label: "Today",
-        blurb: "The day at a glance: what needs you, today's sessions, and the numbers that matter.",
-        example: "See that two sessions today have no therapist, and assign them.",
+        blurb: "Everything that needs you, in one list, and today's sessions.",
+        example: "See that two sessions have no therapist, and assign them.",
       },
       // Approvals and Health Profile reviews are the same kind of work -- a
-      // person waiting on a yes or a no -- so they share one To-do tab.
+      // person waiting on a yes or a no -- so they share one Approvals tab.
       {
         key: "todo",
-        label: "To-do",
+        label: "Approvals",
         blurb: "Accounts, profile changes and Health Profile answers waiting for your decision.",
         example: "Approve a new therapist and set their share.",
         subs: [
           {
             key: "approvals",
-            label: "Approvals",
+            label: "Sign-ups & changes",
             blurb: "Patients, therapists and hospitals waiting to be let in, and profile changes waiting for a yes or no.",
             example: "Approve Dr Rohan's account and set his share at 60%.",
           },

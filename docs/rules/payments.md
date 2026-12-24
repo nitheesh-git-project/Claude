@@ -239,18 +239,15 @@ Razorpay verification, the one capture path, booking idempotency, every refund s
   stage rather than folded into it, or a delivered session would read
   "Refunded".
   **A refund that is owed is a queue, and both tables are in it.** Money ->
-  the alerts strip and Today's inbox count `manual_pending` across **cash
+  Home's To-do list count `manual_pending` across **cash
   visits and sessions alike** -- the count was home-visit rows only, so a
   session refunded by hand was work no screen could see -- and they count
   `failed` as its own row, which nothing in the app was watching at all. The
   two are separate because the work is: one is "go and hand over cash", the
   other is "find out why the gateway said no". A failed refund's row belongs
-  to **Sessions**, not Money, because that is where it is fixed, which is
-  also why `MoneyAlertsStrip` takes `workableSections` rather than
-  `allowedSections`: Finance reads Sessions without being able to change one,
-  so counting a failed session refund on their strip would put a figure on
-  their screen that nothing they could do would bring down -- the same rule
-  `visibleQueueTotal` already follows. Both counts run over the **appointments
+  to **Sessions**, not Money, because that is where it is fixed, and carries
+  `workSection: "money"` because that is who may send it: a row goes on a
+  desk's list only if that desk can bring its count down. Both counts run over the **appointments
   read alone**: `homeVisitRows` is that same table with a `visit_mode` filter,
   not a second table, so summing the two counted every cash home visit twice
   and put a figure on the Money strip that the Cash Ledger beneath it

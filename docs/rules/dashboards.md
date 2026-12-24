@@ -141,18 +141,17 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   arose sinks further the longer it goes unanswered, which is backwards for
   the one class of item that is still owed something - a programme paid for
   a month ago with sessions unbooked is the case that made it obvious.
-- **Recommendations are on the admin's Today, every state of them.** A
+- **Every state of a recommendation reaches the clinic.** A
   recommendation is where a programme - most of the clinic's revenue -
-  starts, and Today used to say only "N waiting for approval": a patient
+  starts, and Home used to say only "N waiting for approval": a patient
   paying, declining or letting one lapse reached nobody.
   `buildRecommendationPulse` (`src/lib/recommendationPulse.ts`) turns each
   plan into the one event its state is, dated from the row: waiting for
   approval and paid-with-nothing-booked-for-two-days are `needsYou` and
   pinned; with the patient, lapsing soon, paid, declined (with the reason)
-  and lapsed are news. They render as the Recommendations card above the
-  Activity feed (`AdminRecommendationPulse`, DashboardOverview's
-  `spotlight`), go into the feed itself, and paid-unbooked is an urgent
-  inbox row. Built over the rows Programmes lists, so the card and the
+  and lapsed are news. They render at the top of Sessions -> Programmes ->
+  Recommendations (`AdminRecommendationPulse`) and go into Home's Latest
+  activity; the two kinds that need somebody are rows of Home's To-do list. Built over the rows Programmes lists, so the card and the
   screen agree; amounts only for a scope that can open Money; no link for
   one that cannot open Programmes. Each event leads with the programme's ID
   and progress (`PED_PKG001-0/6`) and links to that programme on
@@ -763,13 +762,10 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   `e2e/therapist-onboarding.spec.ts`.
 - **From `2xl` the dashboards use the width by moving blocks, never by adding
   them.** The Overview's blocks are placed by `.overview-grid` (globals.css):
-  stacked on a phone; feed and Quick actions side by side from `lg`; from
-  `2xl` the headline and Quick actions form a right-hand panel beside the
-  figures and the feed. A dashboard can pass `queues` to `DashboardOverview`
-  (the admin's "what needs you"): its own grid area, placed **before the feed
-  on a phone** -- what is waiting on you is read before the log of what
-  happened -- and under Quick actions from `lg`, spanned by the feed. Absent
-  on the other three dashboards, where the empty area costs nothing. The
+  stacked on a phone; from `lg` the feed sits beside whatever the dashboard
+  puts in its side column (quick actions, `aside`), and with neither it takes
+  the row. The admin's To-do list and today's sessions are the `brief` block,
+  above the figures at every width. The
   patient passes no `actions`: sessions, payments and My progress are each
   one tap away in the phone bar or the sidebar, so their Home has no Quick
   actions and the feed takes the full width (`.overview-grid-single`). In
@@ -1306,11 +1302,17 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   Completed's colour on the calendar, and Confirmed was purple on one screen
   and teal on the next.
 
-- **Today names a waiting job once.** `splitUrgentJobs` (`adminHome.ts`,
-  tested) gives the three most urgent to the Morning Brief, each with its
-  button, and the rest to Queues; together they are exactly what "Needs you"
-  counts. With nothing left over Queues says "Nothing else is waiting", never
-  "clear".
+- **Home is one list, and there is one count of it.** `buildTodo`
+  (`adminHome.ts`, tested) puts every job this desk can clear in a single
+  list, urgent first; `todoTotal` is what it adds up to, and the headline, the
+  number beside Home in the menu and the phone's menu button all read that
+  figure. The same work used to be counted seven ways (a headline, a "Needs
+  you" figure, Most urgent, Queues, a feed pin, a red health line, a strip on
+  every Money screen). So: another section with something waiting shows a dot,
+  never a second number; the figures under the list are sessions and balances,
+  never jobs; Latest activity is history and pins nothing; and a new kind of
+  waiting work is a new row in `inboxGroups`, never a card, strip or banner of
+  its own. A patient mid-checkout is not a job and is not listed.
 
 - **An announcement's picture is typed by its bytes, not by its label.**
   `/api/admin/announcements/upload-image` believed the type the browser
