@@ -467,7 +467,7 @@ client is the only writer and the log is append-only from any session.
     widget's "couldn't read"), drawn by one renderer
     (`src/app/stats/BentoBlocks.tsx`). Profit & loss reuses
     `buildStatsSnapshot` (`src/lib/statsOverview.ts`) over
-    `src/lib/statsDataServer.ts`, so it matches Admin -> Money -> Summary
+    `src/lib/statsDataServer.ts`, so it matches Admin -> Money -> This month
     for the same days to the paisa.
   - **Names are initials, built on the server, unless an admin shows them --
     and every reveal is logged first.** A person reaches the page only

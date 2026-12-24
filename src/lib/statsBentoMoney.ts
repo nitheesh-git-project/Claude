@@ -3,7 +3,7 @@
 //
 // "Money in" is money the gateway captured (and cash taken at the door), by
 // when it arrived -- the figure that matches the bank. Profit & loss reads
-// Admin -> Money -> Summary's own sums (buildStatsSnapshot), so the two
+// Admin -> Money -> This month's own sums (buildStatsSnapshot), so the two
 // screens agree to the rupee.
 
 import { modeMatches } from "./statsBento";
@@ -701,7 +701,7 @@ export function pl(c: BentoCtx): BentoWidgetData {
   return {
     id: "pl",
     title: "Profit & loss",
-    subtitle: "Same sums as Money → Summary",
+    subtitle: "Same sums as Money → This month",
     panes: [
       { label: "Month", subtitle: "Last 30 days", blocks: plPane(c.inputs.moneyMonth) },
       { label: "Quarter", subtitle: "Last 90 days", blocks: plPane(c.inputs.moneyQuarter) },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ADMIN_SECTIONS, LEGACY_SCREENS, adminScreenKey, findTab, pickScreens, visibleScreenKeys } from "@/lib/adminNav";
+import { ADMIN_SECTIONS, LEGACY_SCREENS, adminScreenKey, findTab, pickScreens, screenScope, visibleScreenKeys } from "@/lib/adminNav";
 import { sectionsForScope, scopeCanManage } from "@/lib/adminScope";
 
 function keysFor(scope: "full" | "finance" | "operations" | "clinical") {
@@ -9,13 +9,20 @@ function keysFor(scope: "full" | "finance" | "operations" | "clinical") {
 }
 
 describe("visibleScreenKeys", () => {
-  it("never hands a limited desk a screen outside its sections", () => {
+  // By what the screen needs, not where it stands: Offers & codes is money
+  // work under Prices & areas, so Finance is handed it and nothing else there.
+  it("never hands a limited desk a screen outside its scope", () => {
     for (const scope of ["finance", "operations", "clinical"] as const) {
       const allowed = new Set(sectionsForScope(scope));
       for (const key of keysFor(scope)) {
-        expect(allowed.has(key.split(":")[0] as never)).toBe(true);
+        const [sectionKey, tabKey] = key.split("/")[0].split(":");
+        const section = ADMIN_SECTIONS.find((s) => s.key === sectionKey)!;
+        const tab = section.tabs.find((t) => t.key === tabKey)!;
+        expect(allowed.has(screenScope(section.key, tab)), key).toBe(true);
       }
     }
+    expect([...keysFor("finance")].filter((k) => k.startsWith("catalog:"))).toEqual(["catalog:offers"]);
+    for (const scope of ["operations", "clinical"] as const) expect(keysFor(scope).has("catalog:offers"), scope).toBe(false);
   });
 
   it("keeps Settings and Logs away from every limited desk", () => {

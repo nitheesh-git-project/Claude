@@ -8,6 +8,7 @@
 // so the second half is browser-driven like section-nav.spec.ts.
 import { test, expect, request, type Page, type APIRequestContext } from "@playwright/test";
 import { BASE, QA_EMAILS, adminClient, browserCookiesFor, cookieHeaderFor } from "./helpers";
+import { openFold } from "./foldHelpers";
 
 const db = adminClient();
 
@@ -225,7 +226,7 @@ test.describe("Home walkthrough pace", () => {
     await page.goto(`${BASE}/admin/dashboard?section=settings&tab=public`, {
       waitUntil: "domcontentloaded",
     });
-    const section = page.locator("div", { hasText: "Home Page Walkthrough" }).last();
+    const section = await openFold(page, "public-walkthrough");
     const input = section.locator('input[type="number"]');
     await input.waitFor();
     // A number typed before the page has hydrated never reaches the form, and

@@ -23,6 +23,9 @@ import {
 // first time they open this screen and never again, and printing it inline
 // is what made the old screen a wall of text.
 
+// Fixed on the server or at a supplier, not from any screen here.
+const DEVELOPER_CHECKS = new Set<HealthCheck["id"]>(["payments", "google", "rate_limits", "checkout_speed"]);
+
 const TONE: Record<HealthStatus, { pill: string; card: string; icon: string; dot: string }> = {
   healthy: {
     pill: "good",
@@ -75,6 +78,8 @@ export default function SystemHealthCard({
   const [ago, setAgo] = useState<string | null>(null);
   const infoId = useId();
   const tone = TONE[check.status];
+  // "0 refunds agreed" is not evidence of anything.
+  const evidence = check.evidence.filter((line) => !line.startsWith("0 "));
 
   useEffect(() => {
     const tick = () => setAgo(formatCheckedAgo(Date.now() - checkedAt));
@@ -115,9 +120,9 @@ export default function SystemHealthCard({
           {/* Facts the failure itself withholds, above the steps rather than
               below them: where these exist at all, they are what decides
               whether those steps are the right ones. */}
-          {check.evidence.length > 0 && (
+          {evidence.length > 0 && (
             <ul className="mt-2 max-w-xl space-y-1">
-              {check.evidence.map((line, i) => (
+              {evidence.map((line, i) => (
                 <li key={i} className="flex gap-2 text-[11px] leading-relaxed text-slate-600">
                   <i aria-hidden className="fa-solid fa-magnifying-glass mt-0.5 text-[9px] text-slate-500" />
                   {/* Evidence quotes IDs and URLs with no spaces in them;
@@ -144,11 +149,12 @@ export default function SystemHealthCard({
 
       {check.fix.length > 0 && (
         <div className="px-5 pb-5 sm:px-6 sm:pb-6">
-          <div className="rounded-xl border border-slate-200 bg-white/80 p-4">
-            <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
-              How to fix it yourself
-            </p>
-            <ol className="mt-2 space-y-1.5">
+          <details className="group/fix rounded-xl border border-slate-200 bg-white/80">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 text-sm font-semibold text-slate-800 [&::-webkit-details-marker]:hidden">
+              {DEVELOPER_CHECKS.has(check.id) ? "Steps for your developer" : "How to fix it"}
+              <i aria-hidden className="fa-solid fa-chevron-down text-xs text-slate-500 transition group-open/fix:rotate-180" />
+            </summary>
+            <ol className="space-y-1.5 px-4 pb-4">
               {check.fix.map((step, i) => (
                 <li key={i} className="flex gap-2 text-xs leading-relaxed text-slate-700">
                   <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-slate-200 text-[10px] font-bold text-slate-600">
@@ -158,7 +164,7 @@ export default function SystemHealthCard({
                 </li>
               ))}
             </ol>
-          </div>
+          </details>
         </div>
       )}
 

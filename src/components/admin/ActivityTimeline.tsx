@@ -218,7 +218,7 @@ export default function ActivityTimeline({
             <ol className="mt-5 space-y-5">
               {groups.map((group) => (
                 <li key={group.day}>
-                  <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.15em] text-slate-400">
+                  <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.15em] text-slate-500">
                     {formatClinicDate(group.items[0].at)}
                   </p>
                   <ol className="relative space-y-3 border-l border-slate-200 pl-5">
@@ -241,7 +241,7 @@ export default function ActivityTimeline({
                           )}
                         </div>
                         {e.detail && <p className="mt-0.5 text-xs text-slate-600">{e.detail}</p>}
-                        <p className="mt-0.5 text-[11px] text-slate-400">
+                        <p className="mt-0.5 text-[11px] text-slate-500">
                           by {e.actorName ? `${e.actorName} (${ACTOR_LABEL[e.actorRole].toLowerCase()})` : ACTOR_LABEL[e.actorRole].toLowerCase()}
                         </p>
                       </li>

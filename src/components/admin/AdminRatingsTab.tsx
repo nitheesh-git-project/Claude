@@ -313,7 +313,7 @@ function RatingCard({
 
       <div className="mt-3">
         <FeedbackBody feedback={r.feedback} tone={r.excluded ? "amber" : "teal"} />
-        {!r.feedback?.trim() && <p className="text-xs text-slate-400">No written feedback.</p>}
+        {!r.feedback?.trim() && <p className="text-xs text-slate-500">No written feedback.</p>}
       </div>
 
       <div className="mt-3 grid gap-2 sm:grid-cols-2">

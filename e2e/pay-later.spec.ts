@@ -141,7 +141,7 @@ test("PL-UI-001 the master switch, and the screen it lives on", async ({ page })
   await setting("pay_later_enabled", false);
   await signIn(page, QA_EMAILS.admin);
   await page.goto("/admin/dashboard?section=money&tab=owing");
-  await expect(page.getByRole("heading", { name: "Owed by patients", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /owes? you/ }).first()).toBeVisible();
   await shot(page, "01-owing-switch-off");
 });
 
@@ -228,7 +228,9 @@ test("PL-UI-003 booking on terms, with no payment step", async ({ page }) => {
 
   // Step 2 is the patient's own details. Signed in, the account fields are
   // already theirs; all that is left is the consent.
-  await page.getByRole("checkbox").first().check();
+  // Consent given on an earlier run is remembered, and no box is drawn.
+  const consent = page.getByRole("checkbox").first();
+  if ((await consent.count()) > 0) await consent.check();
   await page.waitForTimeout(300);
   await shot(page, "07-book-step2-filled");
 
@@ -495,7 +497,13 @@ test("PL-UI-006 confirming the payment settles the session", async ({ page }) =>
   // Every money figure must be identical either side of this.
   const before = await moneyFigures();
 
-  await page.getByRole("button", { name: /Confirm it arrived/i }).first().click();
+  // Patient E's own row: a seeded clinic can have another patient waiting.
+  await page
+    .getByTestId("settlement-waiting")
+    .filter({ hasText: "QA Patient E" })
+    .getByRole("button", { name: /Confirm it arrived/i })
+    .first()
+    .click();
   await expect
     .poll(async () => {
       const { data } = await db
@@ -630,9 +638,11 @@ test("PL-UI-007 writing a session off is a cost, and it can be undone", async ({
   // that had silently refused.
   await page.getByRole("button", { name: /^Write it off$/i }).first().click();
   await page.waitForTimeout(500);
-  await page.getByLabel(/^Why$/i).fill("Moved away last year and has not been reachable since");
+  const why = page.getByLabel(/^Why$/i);
+  await why.fill("Moved away last year and has not been reachable since");
   await shot(page, "17-write-off-form");
-  await page.getByRole("button", { name: /^Write it off$/i }).last().click();
+  // The form's own button: another session on the list has one of its own.
+  await why.locator("xpath=following::button[normalize-space()='Write it off'][1]").click();
   // The dialog's own button, not its message: "Stop chasing ₹2,499" is also
   // the form's own heading, so asserting the text matched before the dialog
   // had even opened.

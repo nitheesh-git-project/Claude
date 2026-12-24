@@ -16,6 +16,7 @@ import {
   pageUntilVisible,
   profileIdFor,
 } from "./helpers";
+import { openFold } from "./foldHelpers";
 
 const db = adminClient();
 const MARKER = "E2E completed-cutoff";
@@ -300,8 +301,8 @@ test.describe("Session Completed cutoff", () => {
     await page.goto(`${BASE}/admin/dashboard?section=settings&tab=booking`, {
       waitUntil: "domcontentloaded",
     });
-    const card = page.locator("div", { hasText: "Session Completed Cutoff" }).last();
-    const input = card.locator('input[type="number"]');
+    const card = await openFold(page, "booking-joining");
+    const input = card.getByLabel("Session Completed cutoff, in minutes after slot time");
     await input.waitFor({ timeout: 30_000 });
     // A number typed before the page has hydrated never reaches the form, and
     // Save then sends the old one. Saving 45 twice is harmless, so both are

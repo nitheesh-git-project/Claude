@@ -42,7 +42,7 @@ export type MoneyTerm = {
    *
    * This is the half that makes a figure actionable rather than merely
    * defined. "Return on ad spend" is self-explanatory; "and the spend comes
-   * from the campaigns you record on Your Numbers, taken off your Google Ads
+   * from the campaigns you record on Your numbers, taken off your Google Ads
    * billing page" is what lets somebody fix it when it looks wrong.
    */
   source?: string;
@@ -161,7 +161,7 @@ export const MONEY_TERMS = {
   manual_refund_pending: {
     term: "Manual refund pending",
     meaning:
-      "A cancelled cash visit where money was collected and there is no Razorpay payment to reverse - a human has to hand it back. It stays on the Cash Ledger until someone confirms they did.",
+      "A cancelled cash visit where money was collected and there is no Razorpay payment to reverse - a human has to hand it back. It stays on Money → Payments & refunds → Refunds until someone confirms they did.",
     scope: "now",
   },
   unpaid_home_visit: {
@@ -198,7 +198,7 @@ export const MONEY_TERMS = {
       "What it cost to deliver the sessions this revenue came from - the money that would not have been spent if the sessions had not happened. Accountants call it cost of goods sold.",
     formula: "Therapists' share + partners' share + payment fees + costs you filed as delivery costs",
     source:
-      "The first three are worked out from your own sessions, exactly as the Summary screen works them out. The fourth is any cost you recorded on Money → Costs and filed as a delivery cost. Which of the first three count is yours to decide, on Your Numbers.",
+      "The first three are worked out from your own sessions, exactly as This month works them out. The fourth is any cost you recorded on Money → Your costs and filed as a delivery cost. Which of the first three count is yours to decide, on Your numbers.",
     scope: "range",
   },
   gross_profit: {
@@ -222,7 +222,7 @@ export const MONEY_TERMS = {
     meaning:
       "Costs you carry whether you treat one patient or a hundred - rent, salaries, software, marketing. Recorded by hand, and dated to the day the cost was incurred.",
     formula: "Every cost you filed as “Running the clinic”, in these dates",
-    source: "Money → Costs. Each cost carries a kind, and this is the total of that one.",
+    source: "Money → Your costs. Each cost carries a kind, and this is the total of that one.",
     scope: "range",
   },
   ebitda: {
@@ -231,7 +231,7 @@ export const MONEY_TERMS = {
       "What the clinic earns from trading, before interest, tax and the wearing-out of what you bought. The figure a buyer or a lender asks for, because it strips out how you financed the business and shows only how it trades.",
     formula: "Operating income + depreciation + amortization",
     source:
-      "Operating income comes from the chain above it. The two write-offs come from the investments you record on Your Numbers - each spread evenly over the life you gave it - plus any cost you filed as a write-off yourself.",
+      "Operating income comes from the chain above it. The two write-offs come from the investments you record on Your numbers - each spread evenly over the life you gave it - plus any cost you filed as a write-off yourself.",
     scope: "range",
   },
   operating_income: {
@@ -248,7 +248,7 @@ export const MONEY_TERMS = {
       "A share of something physical you bought earlier, charged to these dates - a couch bought for ₹60,000 and expected to last five years costs the business ₹1,000 a month whether or not you paid anything this month.",
     formula: "For each investment: amount ÷ its life, for the days in view",
     source:
-      "The investments you record on Your Numbers. One with no life set writes off nothing - a life is you saying how long it lasts, and this will never invent one for you.",
+      "The investments you record on Your numbers. One with no life set writes off nothing - a life is you saying how long it lasts, and this will never invent one for you.",
     scope: "range",
   },
   amortization: {
@@ -256,7 +256,7 @@ export const MONEY_TERMS = {
     meaning:
       "The same idea as depreciation, for something you cannot touch - a website build, a logo, a software licence bought outright. Kept separate because the two are the D and the A of EBITDA.",
     formula: "For each investment: amount ÷ its life, for the days in view",
-    source: "The investments you record on Your Numbers and mark as amortized rather than depreciated.",
+    source: "The investments you record on Your numbers and mark as amortized rather than depreciated.",
     scope: "range",
   },
   interest_cost: {
@@ -264,7 +264,7 @@ export const MONEY_TERMS = {
     meaning:
       "What borrowing costs you over these dates. Held out of operating profit and out of EBITDA, and taken off only at the very bottom - which is the whole reason those two figures exist.",
     formula: "Every cost you filed as “Interest on borrowing”, in these dates",
-    source: "Money → Costs, filed under that kind. Take the figure off your loan statement.",
+    source: "Money → Your costs, filed under that kind. Take the figure off your loan statement.",
     scope: "range",
   },
   tax_cost: {
@@ -272,7 +272,7 @@ export const MONEY_TERMS = {
     meaning:
       "Tax charged against these dates. Recorded by you, because only your accountant knows what is due - nothing in this app calculates or files it.",
     formula: "Every cost you filed as “Tax”, in these dates",
-    source: "Money → Costs, filed under that kind.",
+    source: "Money → Your costs, filed under that kind.",
     scope: "range",
   },
   net_profit: {
@@ -281,7 +281,7 @@ export const MONEY_TERMS = {
       "The bottom line: what the business actually kept once everything is paid, including interest and tax. This is the figure the return on investment is measured on.",
     formula: "Operating income − interest − tax",
     source:
-      "Derived from everything above it. Record your interest and tax on Money → Costs, or this reads the same as operating income and flatters itself.",
+      "Derived from everything above it. Record your interest and tax on Money → Your costs, or this reads the same as operating income and flatters itself.",
     scope: "range",
   },
   net_margin: {
@@ -298,7 +298,7 @@ export const MONEY_TERMS = {
       "Everything put into the business that was not a running cost - the couch, the laptops, the fit-out, the website build. All of it, not only what falls in the dates in view: you are measuring a return on the whole of what you put in.",
     formula: "The sum of every investment you have recorded",
     source:
-      "Your Numbers → What you invested. Take the figures off the invoices, or your accountant's fixed-asset register.",
+      "Your numbers → What you invested. Take the figures off the invoices, or your accountant's fixed-asset register.",
     scope: "now",
   },
   present_value: {
@@ -307,7 +307,7 @@ export const MONEY_TERMS = {
       "Your own valuation of what those things would fetch or are worth today. An opinion with a date on it, which is why the date is recorded beside it and shown wherever the figure is.",
     formula: "The sum of the valuations you have entered",
     source:
-      "Your Numbers → What you invested. Only investments you have valued count towards the second return below - the rest are listed and left out, rather than being counted at their purchase price.",
+      "Your numbers → What you invested. Only investments you have valued count towards the second return below - the rest are listed and left out, rather than being counted at their purchase price.",
     scope: "now",
   },
   roi: {
@@ -316,7 +316,7 @@ export const MONEY_TERMS = {
       "What this period's profit is worth against everything put into the business. 25% means the period earned a quarter of what was invested - not that a quarter has been paid back.",
     formula: "Net profit ÷ cost of investment × 100",
     source:
-      "Net profit is derived from the sessions and costs in these dates. Cost of investment is what you recorded on Your Numbers. With nothing recorded there is no return to show, and the screen says so rather than showing 0%.",
+      "Net profit is derived from the sessions and costs in these dates. Cost of investment is what you recorded on Your numbers. With nothing recorded there is no return to show, and the screen says so rather than showing 0%.",
     scope: "range",
   },
   roi_on_value: {
@@ -325,7 +325,7 @@ export const MONEY_TERMS = {
       "The second reading of the same question: what the things you bought are worth now against what they cost. Nothing to do with this period's trading - it is about the assets, not the takings.",
     formula: "(What it is worth now − what it cost) ÷ what it cost × 100",
     source:
-      "Your Numbers → What you invested, over the valued investments only. An unvalued one is left out of both halves rather than counted at its purchase price, which would report a 0% return on it.",
+      "Your numbers → What you invested, over the valued investments only. An unvalued one is left out of both halves rather than counted at its purchase price, which would report a 0% return on it.",
     scope: "now",
   },
   ad_spend: {
@@ -334,7 +334,7 @@ export const MONEY_TERMS = {
       "What was spent on advertising over these dates. A campaign is recorded once with its own start and end, and the part of it falling inside the dates in view is what counts here.",
     formula: "For each campaign: spend ÷ its own length × the days in view",
     source:
-      "Your Numbers → Advertising. Google Ads → Billing → Summary, Meta Ads Manager → Billing → Transactions, or the invoice for anything offline.",
+      "Your numbers → Advertising. Google Ads → Billing → Summary, Meta Ads Manager → Billing → Transactions, or the invoice for anything offline.",
     scope: "range",
   },
   ad_revenue: {
@@ -352,7 +352,7 @@ export const MONEY_TERMS = {
       "Revenue per rupee of advertising. 4 means every ₹1 of ads brought back ₹4 of revenue - revenue, not profit, so compare it against your gross margin before calling it a win.",
     formula: "Revenue from ads ÷ advertising spend",
     source:
-      "Both from Your Numbers → Advertising. Spend that cannot be traced to any revenue is kept out of the division and shown separately, because leaving it in reports a campaign as a failure for the sole reason that nobody tagged it.",
+      "Both from Your numbers → Advertising. Spend that cannot be traced to any revenue is kept out of the division and shown separately, because leaving it in reports a campaign as a failure for the sole reason that nobody tagged it.",
     scope: "range",
   },
   current_assets: {
@@ -361,7 +361,7 @@ export const MONEY_TERMS = {
       "What the clinic owns that is cash, or turns into cash within the year - the bank balance, money owed to you, cash a therapist is holding on your behalf.",
     formula: "Your latest snapshot + the balances this app already knows",
     source:
-      "Your Numbers → What you own and owe, for the bank balance and anything else. The cash therapists are holding comes from your own Cash Ledger.",
+      "Your numbers → What you own and owe, for the bank balance and anything else. The cash therapists are holding comes from Money → Pay therapists.",
     scope: "now",
   },
   current_liabilities: {
@@ -370,7 +370,7 @@ export const MONEY_TERMS = {
       "What the clinic owes within the year - bills, tax due, a loan repayment falling this year, what therapists are owed, and sessions patients have paid for and not yet had.",
     formula: "Your latest snapshot + the balances this app already knows",
     source:
-      "Your Numbers → What you own and owe, for bills and tax. What is owed to therapists, refunds still to hand back and unused paid sessions come from this app's own records.",
+      "Your numbers → What you own and owe, for bills and tax. What is owed to therapists, refunds still to hand back and unused paid sessions come from this app's own records.",
     scope: "now",
   },
   working_capital: {
@@ -395,7 +395,7 @@ export const MONEY_TERMS = {
     meaning:
       "Everything owed over these dates whether you treat one patient or none - running the clinic, the write-offs, interest and tax. What break-even has to cover.",
     formula: "Running the clinic + depreciation + amortization + interest + tax",
-    source: "Money → Costs, plus the investments you recorded on Your Numbers.",
+    source: "Money → Your costs, plus the investments you recorded on Your numbers.",
     scope: "range",
   },
   contribution_per_session: {
@@ -404,7 +404,7 @@ export const MONEY_TERMS = {
       "What one session leaves towards the costs that do not move, once its own delivery cost is paid. If this is zero or less, no number of sessions can cover the overheads.",
     formula: "Price of a session − what it costs to deliver one",
     source:
-      "Both averaged over the sessions in view, because this clinic sells at several prices. Override either on Your Numbers when you are modelling a change rather than reading what happened.",
+      "Both averaged over the sessions in view, because this clinic sells at several prices. Override either on Your numbers when you are modelling a change rather than reading what happened.",
     scope: "range",
   },
   break_even_sessions: {
@@ -422,7 +422,7 @@ export const MONEY_TERMS = {
       "This period's revenue as if the whole year carried on the same way. A projection, not a fact - and a poor one off a short or unusual stretch, which is why the screen says when the window is too short to trust.",
     formula: "Revenue for the period × the number of those periods in a year",
     source:
-      "Revenue comes from the sessions in view. How the period is stretched to a year is yours to set on Your Numbers - by default it is read off the length of the dates you picked.",
+      "Revenue comes from the sessions in view. How the period is stretched to a year is yours to set on Your numbers - by default it is read off the length of the dates you picked.",
     scope: "range",
   },
 } as const satisfies Record<string, MoneyTerm>;

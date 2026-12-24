@@ -92,11 +92,8 @@ export default function HomeVariantForm({
   }
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6" data-testid="home-variant">
-      <h2 className="font-bold text-lg text-slate-800 mb-1">Home page</h2>
-      <p className="max-w-2xl text-xs text-slate-500">
-        Which home page visitors see. Only the home page changes - every other page stays the same.
-      </p>
+    <div data-testid="home-variant">
+      <p className="text-sm text-slate-600">Only the home page changes. Every other page stays the same.</p>
 
       <div className="mt-5 grid gap-3 sm:grid-cols-2">
         {OPTIONS.map((o) => {

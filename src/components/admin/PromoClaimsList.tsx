@@ -22,7 +22,7 @@ const STATE_TONE: Record<PromoClaimState, string> = {
 };
 
 /**
- * Who claimed which code, under the codes on Money -> Costs. Opens on the
+ * Who claimed which code, under the codes on Money -> Your costs. Opens on the
  * successful claims (paid); the filters widen it. Each row's patient ID and
  * Open profile go to the same patient pop-up People -> Patients opens.
  * Null claims means the read failed -- said so, never shown as "nobody".

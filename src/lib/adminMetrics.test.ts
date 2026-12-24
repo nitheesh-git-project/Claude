@@ -564,35 +564,35 @@ describe("comparePeriod", () => {
   });
 
   it("says which way and by how much, in words", () => {
-    expect(comparePeriod(120000, 100000, "30 days").label).toBe("20% more than the 30 days before");
-    expect(comparePeriod(80000, 100000, "30 days").label).toBe("20% less than the 30 days before");
-    expect(comparePeriod(2205000, 100000, "30 days").label).toBe("22 times the 30 days before");
-    expect(comparePeriod(120000, 100000, "30 days").direction).toBe("up");
-    expect(comparePeriod(80000, 100000, "30 days").direction).toBe("down");
+    expect(comparePeriod(120000, 100000, "the 30 days before").label).toBe("20% more than the 30 days before");
+    expect(comparePeriod(80000, 100000, "the 30 days before").label).toBe("20% less than the 30 days before");
+    expect(comparePeriod(2205000, 100000, "the 30 days before").label).toBe("22 times the 30 days before");
+    expect(comparePeriod(120000, 100000, "the 30 days before").direction).toBe("up");
+    expect(comparePeriod(80000, 100000, "the 30 days before").direction).toBe("down");
   });
 
   // A percentage against nothing is not a percentage, and "+100%" or "∞" is
   // worse than saying there is no comparison to make.
   it("refuses to invent a percentage from a zero baseline", () => {
-    const change = comparePeriod(50000, 0, "week");
+    const change = comparePeriod(50000, 0, "the week before");
     expect(change.percent).toBeNull();
-    expect(change.label).toBe("Nothing in the week before");
-    expect(comparePeriod(0, 0, "week").direction).toBe("flat");
+    expect(change.label).toBe("Nothing came in over the week before");
+    expect(comparePeriod(0, 0, "the week before").direction).toBe("flat");
   });
 
   // An arrow over noise is an arrow an owner stops reading.
   it("calls a fraction of a percent level rather than a move", () => {
-    expect(comparePeriod(100200, 100000, "month").direction).toBe("flat");
-    expect(comparePeriod(100200, 100000, "month").label).toBe("Level with the month before");
+    expect(comparePeriod(100200, 100000, "the month before").direction).toBe("flat");
+    expect(comparePeriod(100200, 100000, "the month before").label).toBe("Level with the month before");
   });
 
   it("keeps one decimal for a small move and drops it for a big one", () => {
-    expect(comparePeriod(101500, 100000, "month").label).toBe("1.5% more than the month before");
-    expect(comparePeriod(212000, 100000, "month").label).toBe("112% more than the month before");
+    expect(comparePeriod(101500, 100000, "the month before").label).toBe("1.5% more than the month before");
+    expect(comparePeriod(212000, 100000, "the month before").label).toBe("112% more than the month before");
   });
 
   it("handles a fall to nothing without dividing by zero", () => {
-    const change = comparePeriod(0, 100000, "month");
+    const change = comparePeriod(0, 100000, "the month before");
     expect(change.percent).toBe(-100);
     expect(change.label).toBe("100% less than the month before");
   });
@@ -685,7 +685,7 @@ describe("a write-off changes no figure either", () => {
   // move one because the money NOT arriving is not what earned it either.
   // The clinic delivered the session, counted the revenue and paid the
   // therapist their share -- so forgiving the debt is a cost, recorded on
-  // Money -> Costs, and nothing here is allowed to notice.
+  // Money -> Your costs, and nothing here is allowed to notice.
   const OWED = appointment({
     id: "owed",
     status: "completed",
@@ -846,7 +846,7 @@ describe("revenue split: rates frozen at completion", () => {
 
 describe("unsplitGroups", () => {
   const line = (over: Partial<import("./adminMetrics").MoneyLine>) => ({
-    appointmentId: "a", patientId: "p1", therapistId: "t1", slotMs: 0, slotTime: "", visitMode: null, status: "completed",
+    appointmentId: "a", patientId: "p1", therapistId: "t1", slotMs: 0, slotTime: "", categoryId: null, visitMode: null, status: "completed",
     paidPaise: 1000, refundPaise: 0, netPaise: 1000, therapistCutPaise: 0, hospitalCutPaise: 0, clinicSharePaise: 0,
     excluded: true, excludedReason: "therapist_share" as const, ...over,
   });

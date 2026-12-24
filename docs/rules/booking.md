@@ -763,7 +763,7 @@ Lead time, the whole-hour rule, the one month grid, the service picker, and aski
 - **Hindi is offered only in India, and only while the admin switch is on
   (owner's decision, Dec 2026).** Settings -> Booking rules -> "Hindi in the
   booking steps" (`site_settings.booking_hindi_enabled`, on by default,
-  `BookingHindiToggle`) is the master switch. Even when it is on, the switch
+  a `SettingSwitch`) is the master switch. Even when it is on, the switch
   in the wizard's header shows only to a visitor whose country is India -
   the same country the site prices for (`usePricing().country`), so the debug
   bar's country picker tests it - and not before that country is known, so it

@@ -11,7 +11,7 @@ export default function CompletePayoutRequestButton({
 }: {
   requestId: string;
   // Passed from data the admin dashboard page already has -- lets this
-  // button warn if the therapist's Payouts-tab balance hasn't actually
+  // button warn if the therapist's balance hasn't actually
   // been settled yet, so tapping Completed here doesn't silently paper
   // over a request nobody's paid.
   currentlyOwedPaise: number;
@@ -29,8 +29,8 @@ export default function CompletePayoutRequestButton({
   async function handleComplete() {
     const confirmMessage =
       currentlyOwedPaise > 0
-        ? `This therapist still shows ₹${formatRupees(currentlyOwedPaise)} owed and unsettled in the Payouts tab - mark this request completed anyway?`
-        : "Mark this payout request as completed? The therapist will be notified.";
+        ? `You still owe this therapist ₹${formatRupees(currentlyOwedPaise)} here. Close their request anyway?`
+        : "Close this request? The therapist is told they have been paid.";
     if (!(await confirm(confirmMessage))) return;
 
     setError(null);
@@ -51,7 +51,7 @@ export default function CompletePayoutRequestButton({
   }
 
   if (optimisticCompleted && !error) {
-    return <span className="text-xs font-semibold text-teal-700">Marked Completed</span>;
+    return <span className="text-xs font-semibold text-teal-700">Request closed</span>;
   }
 
   return (
@@ -59,9 +59,9 @@ export default function CompletePayoutRequestButton({
       <button
         onClick={handleComplete}
         disabled={isPending}
-        className="bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-xs font-semibold px-4 py-2 rounded-xl transition"
+        className="bg-teal-700 hover:bg-teal-800 disabled:opacity-60 min-h-11 text-white text-sm font-semibold px-4 rounded-xl transition"
       >
-        Mark Completed
+        Close the request
       </button>
       {error && <span className="text-[11px] text-red-600">{error}</span>}
       {dialog}

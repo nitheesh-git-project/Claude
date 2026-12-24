@@ -22,7 +22,7 @@ import { issueSetPasswordLink, unknowablePassword } from "@/lib/accessLink";
 // can reset a patient. And it carries suspension's own guard: never yourself,
 // because an admin who resets their own password is one whose next sign-in uses
 // a string on a screen they are about to leave, and the honest lane for that is
-// the emailed reset on Sign-in & Security.
+// the emailed reset on Sign-in & security.
 export async function POST(request: NextRequest) {
   const guard = await getAdminContextResult();
   if (!guard.ok) {
@@ -55,7 +55,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         error:
-          "You can't reset your own password here. Use Settings -> Sign-in & Security to email yourself a reset.",
+          "You can't reset your own password here. Use Settings -> Sign-in & security to email yourself a reset.",
       },
       { status: 409 }
     );

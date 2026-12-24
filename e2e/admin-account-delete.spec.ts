@@ -122,6 +122,7 @@ test.describe("deleting an account", () => {
       const row = page.locator("li:visible").filter({ hasText: `${MARKER} admin` }).first();
       await expect(row).toBeVisible({ timeout: 60_000 });
       await row.scrollIntoViewIfNeeded();
+      await row.getByRole("button", { name: /^Manage / }).click();
       await row.locator("button", { hasText: "Delete account" }).first().click();
       const dialog = await chooseReason(page);
       // Without a reason nothing is sent; with one, it goes.
@@ -200,6 +201,7 @@ test.describe("deleting an account", () => {
       const row = page.locator("li:visible").filter({ hasText: `${MARKER} held` }).first();
       await expect(row).toBeVisible({ timeout: 60_000 });
       await row.scrollIntoViewIfNeeded();
+      await row.getByRole("button", { name: /^Manage / }).click();
       await row.locator("button", { hasText: "Delete account" }).first().click();
 
       // It names what is behind the account before anything happens...

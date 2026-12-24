@@ -55,9 +55,13 @@ import {
 } from "@/lib/financeMetrics";
 import { adminScreenHref } from "@/lib/adminNav";
 import { MONEY_TERMS } from "@/lib/moneyTerms";
-import { istDateKey } from "@/lib/formatSlotRange";
 import type { CsvColumn } from "@/lib/csvExport";
-import DateField from "@/components/system/DateField";
+import PeriodBar, { PeriodSelect } from "@/components/admin/PeriodBar";
+import { formatInr as exactInr } from "@/lib/formatMoney";
+import Fold from "@/components/admin/Fold";
+import { usePeriod } from "@/lib/usePeriod";
+import { ACCOUNTANT_PERIOD_CHOICES } from "@/lib/moneyPeriod";
+import { formatClinicDate } from "@/lib/formatDateTime";
 
 // Business Health: the seven figures a bank, an investor or an accountant
 // asks for, over this clinic's own money.
@@ -102,18 +106,6 @@ function formatPercent(value: number | null, digits = 1) {
 function formatRatio(value: number | null) {
   if (value === null || !Number.isFinite(value)) return "-";
   return `${value.toFixed(2)}×`;
-}
-
-function toDateInputValue(d: Date) {
-  return istDateKey(d.toISOString());
-}
-
-function daysAgo(n: number, fromMs: number) {
-  return new Date(fromMs - n * 86_400_000);
-}
-
-function nowTimestamp() {
-  return Date.now();
 }
 
 /** A row of the profit chain. `emphasis` is what a reader follows down the
@@ -175,14 +167,15 @@ export default function AdminBusinessHealthTab({
    *  loads. */
   unusedPaidSessionsPaise: number;
   settings: FinanceSettings;
-  /** Whether this admin may change the readings on Your Numbers. Finance and
+  /** Whether this admin may change the readings in Your numbers. Finance and
    *  Master Admin can; a scope holding Money at `view` reads the figures and
    *  is not offered links to forms it would be refused at. */
   canManageMoney: boolean;
   nowMs: number;
 }) {
-  const [fromDate, setFromDate] = useState(() => toDateInputValue(daysAgo(90, nowMs)));
-  const [toDate, setToDate] = useState(() => toDateInputValue(new Date(nowMs)));
+  const slotTimes = useMemo(() => appointments.map((a) => a.slot_time), [appointments]);
+  const controls = usePeriod(nowMs, slotTimes);
+  const { fromMs, toMs, period } = controls;
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [therapistFilter, setTherapistFilter] = useState("all");
   const [patientFilter, setPatientFilter] = useState("all");
@@ -190,27 +183,6 @@ export default function AdminBusinessHealthTab({
   const [paymentModeFilter, setPaymentModeFilter] = useState<"all" | "gateway" | "cash">("all");
   const [channelFilter, setChannelFilter] = useState("all");
   const [granularity, setGranularity] = useState<BucketGranularity>("auto");
-
-  const earliestSlotDate = useMemo(() => {
-    let earliest: number | null = null;
-    for (const a of appointments) {
-      if (!a.slot_time) continue;
-      const ms = new Date(a.slot_time).getTime();
-      if (Number.isNaN(ms)) continue;
-      if (earliest === null || ms < earliest) earliest = ms;
-    }
-    return earliest === null ? null : toDateInputValue(new Date(earliest));
-  }, [appointments]);
-
-  function setQuickRange(days: number | null) {
-    const now = nowTimestamp();
-    setToDate(toDateInputValue(new Date(now)));
-    setFromDate(
-      days === null
-        ? earliestSlotDate ?? toDateInputValue(daysAgo(365, now))
-        : toDateInputValue(daysAgo(days, now))
-    );
-  }
 
   function clearFilters() {
     setCategoryFilter("all");
@@ -220,15 +192,6 @@ export default function AdminBusinessHealthTab({
     setPaymentModeFilter("all");
     setChannelFilter("all");
   }
-
-  // Parsed at midnight IST, never the runtime's local midnight: the server
-  // renders this component first and the browser hydrates it, and an unpinned
-  // zone gives the two different bucket boundaries.
-  const fromMs = useMemo(() => new Date(`${fromDate}T00:00:00+05:30`).getTime(), [fromDate]);
-  const toMs = useMemo(
-    () => new Date(`${toDate}T00:00:00+05:30`).getTime() + 86_400_000,
-    [toDate]
-  );
 
   const narrowed = useMemo(() => {
     const byDimension = filterByDimension(
@@ -316,7 +279,8 @@ export default function AdminBusinessHealthTab({
   const netRevenuePaise = sum(money.netRevenuePaise);
   const therapistCutPaise = sum(money.therapistCutPaise);
   const partnerCutPaise = sum(money.hospitalCutPaise);
-  const unsplitPaise = money.excludedRevenuePaise;
+  // After refunds, the way This month counts it, so both screens keep the same.
+  const unsplitPaise = moneyLines.reduce((total, l) => (l.excluded ? total + l.netPaise : total), 0);
 
   const rangeExpenses = useMemo(
     () => expensesInRange(expenses, fromMs, toMs) as FinanceExpenseRow[],
@@ -609,7 +573,7 @@ export default function AdminBusinessHealthTab({
     [buckets, moneyLines]
   );
 
-  const rangeSubtitle = `Sessions dated ${fromDate} to ${toDate}${
+  const rangeSubtitle = `Sessions dated ${formatClinicDate(period.from)} to ${formatClinicDate(period.to)}${
     revenueFiltered ? " (filtered - costs are clinic-wide)" : ""
   }.`;
 
@@ -674,161 +638,97 @@ export default function AdminBusinessHealthTab({
 
   return (
     <div className="space-y-6">
-      <SurfaceCard
-        title="Filters"
-        icon="fa-filter"
-        subtitle="Every figure and chart on this screen reads these dates. Narrowing by therapist, condition or patient narrows the revenue side only - see the note on the profit card."
-      >
-        <div className="flex flex-wrap items-end gap-4 text-xs">
-          <div className="flex flex-col gap-1">
-            <span className="font-semibold text-slate-500">From</span>
-            <DateField
-              value={fromDate}
-              onChange={setFromDate}
-              ariaLabel="From date"
-              className="w-40"
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <span className="font-semibold text-slate-500">To</span>
-            <DateField
-              value={toDate}
-              onChange={setToDate}
-              ariaLabel="To date"
-              className="w-40"
-            />
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {[
-              { label: "30d", days: 30 },
-              { label: "90d", days: 90 },
-              { label: "6mo", days: 182 },
-              { label: "12mo", days: 365 },
-              { label: "All Time", days: null },
-            ].map((q) => (
-              <button
-                key={q.label}
-                type="button"
-                onClick={() => setQuickRange(q.days)}
-                className="rounded-lg border border-slate-200 px-2.5 py-1.5 font-semibold text-slate-600 hover:bg-slate-50"
-              >
-                {q.label}
-              </button>
-            ))}
-          </div>
-          <label className="flex flex-col gap-1">
-            <span className="font-semibold text-slate-500">Chart steps</span>
-            <select
-              value={granularity}
-              onChange={(e) => setGranularity(e.target.value as BucketGranularity)}
-              className="rounded-lg border border-slate-300 px-2.5 py-1.5"
-            >
-              <option value="auto">Fit to the range</option>
-              <option value="weekly">Weekly</option>
-              <option value="monthly">Monthly</option>
-            </select>
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="font-semibold text-slate-500">Condition</span>
-            <select
-              value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
-              className="rounded-lg border border-slate-300 px-2.5 py-1.5"
-            >
-              <option value="all">Every condition</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.title}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="font-semibold text-slate-500">Therapist</span>
-            <select
+      <PeriodBar
+        controls={controls}
+        choices={ACCOUNTANT_PERIOD_CHOICES}
+        moreActive={revenueFiltered || channelFilter !== "all"}
+        more={
+          <>
+            <PeriodSelect
+              label="Therapist"
               value={therapistFilter}
-              onChange={(e) => setTherapistFilter(e.target.value)}
-              className="rounded-lg border border-slate-300 px-2.5 py-1.5"
-            >
-              <option value="all">Every therapist</option>
-              {therapists.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.full_name ?? "Unknown"}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="font-semibold text-slate-500">Patient</span>
-            <select
+              onChange={setTherapistFilter}
+              options={[{ value: "all", label: "Every therapist" }, ...therapists.map((t) => ({ value: t.id, label: t.full_name ?? "Unnamed" }))]}
+            />
+            <PeriodSelect
+              label="Treatment"
+              value={categoryFilter}
+              onChange={setCategoryFilter}
+              options={[{ value: "all", label: "Every treatment" }, ...categories.map((c) => ({ value: c.id, label: c.title }))]}
+            />
+            <PeriodSelect
+              label="Patient"
               value={patientFilter}
-              onChange={(e) => setPatientFilter(e.target.value)}
-              className="rounded-lg border border-slate-300 px-2.5 py-1.5"
-            >
-              <option value="all">Every patient</option>
-              {patients.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.full_name ?? "Unknown"}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="font-semibold text-slate-500">Delivered</span>
-            <select
+              onChange={setPatientFilter}
+              options={[{ value: "all", label: "Every patient" }, ...patients.map((p) => ({ value: p.id, label: p.full_name ?? "Unnamed" }))]}
+            />
+            <PeriodSelect
+              label="Video or home"
               value={visitModeFilter}
-              onChange={(e) =>
-                setVisitModeFilter(e.target.value as "all" | "online" | "home_visit")
-              }
-              className="rounded-lg border border-slate-300 px-2.5 py-1.5"
-            >
-              <option value="all">Both ways</option>
-              <option value="online">Video only</option>
-              <option value="home_visit">Home visits only</option>
-            </select>
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="font-semibold text-slate-500">Paid</span>
-            <select
+              onChange={(v) => setVisitModeFilter(v as "all" | "online" | "home_visit")}
+              options={[
+                { value: "all", label: "Both" },
+                { value: "online", label: "Video only" },
+                { value: "home_visit", label: "Home visits only" },
+              ]}
+            />
+            <PeriodSelect
+              label="Paid by"
               value={paymentModeFilter}
-              onChange={(e) => setPaymentModeFilter(e.target.value as "all" | "gateway" | "cash")}
-              className="rounded-lg border border-slate-300 px-2.5 py-1.5"
-            >
-              <option value="all">Any way</option>
-              <option value="gateway">Online only</option>
-              <option value="cash">Cash at the door only</option>
-            </select>
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="font-semibold text-slate-500">Ads from</span>
-            <select
+              onChange={(v) => setPaymentModeFilter(v as "all" | "gateway" | "cash")}
+              options={[
+                { value: "all", label: "Any way" },
+                { value: "gateway", label: "Online only" },
+                { value: "cash", label: "Cash only" },
+              ]}
+            />
+            <PeriodSelect
+              label="Ads from"
               value={channelFilter}
-              onChange={(e) => setChannelFilter(e.target.value)}
-              className="rounded-lg border border-slate-300 px-2.5 py-1.5"
-            >
-              <option value="all">Every channel</option>
-              {Object.entries(MARKETING_CHANNEL_LABELS).map(([key, label]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          {(revenueFiltered || channelFilter !== "all") && (
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="rounded-lg border border-slate-300 px-2.5 py-1.5 font-semibold text-slate-600 hover:bg-slate-50"
-            >
-              Clear filters
-            </button>
-          )}
-        </div>
-      </SurfaceCard>
+              onChange={setChannelFilter}
+              options={[
+                { value: "all", label: "Everywhere" },
+                ...Object.entries(MARKETING_CHANNEL_LABELS).map(([value, label]) => ({ value, label })),
+              ]}
+            />
+            <PeriodSelect
+              label="Chart steps"
+              value={granularity}
+              onChange={(v) => setGranularity(v as BucketGranularity)}
+              options={[
+                { value: "auto", label: "Fit the dates" },
+                { value: "weekly", label: "By week" },
+                { value: "monthly", label: "By month" },
+              ]}
+            />
+            {(revenueFiltered || channelFilter !== "all") && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="min-h-11 rounded-xl border border-slate-300 px-4 font-semibold text-slate-600 hover:bg-slate-50"
+              >
+                Clear filters
+              </button>
+            )}
+          </>
+        }
+      />
+
+      {!revenueFiltered && (
+        <p className="rounded-2xl border border-slate-200 bg-white px-5 py-4 text-sm text-slate-700 shadow-sm" data-testid="accountant-kept">
+          You kept <strong className="text-slate-900">{exactInr(pl.netProfitPaise + pl.writeOffPaise)}</strong> in these dates, the same figure as{" "}
+          <AdminScreenLink href={adminScreenHref("money", "summary")} className="font-semibold text-teal-700 hover:underline">
+            This month
+          </AdminScreenLink>{" "}
+          shows for them.
+          {pl.writeOffPaise > 0 &&
+            ` An accountant also takes off ${exactInr(pl.writeOffPaise)} for equipment getting older, which leaves ${exactInr(pl.netProfitPaise)}.`}
+        </p>
+      )}
 
       {/* Money already in for sessions dated after this range (see
           PaidAheadNote): every figure below counts on the session's date. */}
-      <PaidAheadNote appointments={narrowed} rangeEndMs={toMs} onInclude={setToDate} />
+      <PaidAheadNote appointments={narrowed} rangeEndMs={toMs} onInclude={controls.setTo} />
 
       {/* The four an owner scans first: two ratios and two plans. Every one of
           them carries its own (i) on the card below; the strip is the glance. */}
@@ -996,11 +896,7 @@ export default function AdminBusinessHealthTab({
       </SurfaceCard>
 
       {/* 1. RETURN ON INVESTMENT */}
-      <SurfaceCard
-        title="Return on investment"
-        icon="fa-arrow-trend-up"
-        subtitle="What this period earned against everything you have put into the clinic, and what those things are worth now."
-      >
+      <Fold id="acc-roi" title="Return on investment" icon="fa-arrow-trend-up" now={roi.returnPercent === null ? "What you put in against what you kept. Nothing entered yet" : `${formatPercent(roi.returnPercent)} back on what you put in`}>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <MoneyFigure
             term="roi"
@@ -1074,25 +970,21 @@ export default function AdminBusinessHealthTab({
             )}
           </div>
         )}
-      </SurfaceCard>
+      </Fold>
 
       {/* 2. RETURN ON ADVERTISING SPEND */}
-      <SurfaceCard
-        title="Return on ad spend"
-        icon="fa-bullhorn"
-        subtitle="What advertising cost over these dates, and what can honestly be traced back to it."
-        actions={
-          roas.byCampaign.length > 0 ? (
-            <DataExportButtons
+      <Fold id="acc-ads" title="Return on ad spend" icon="fa-bullhorn" now={roas.ratio === null ? "What your ads brought back. Nothing to show yet" : `₹${roas.ratio.toFixed(2)} back for every ₹1 spent`}>
+        {roas.byCampaign.length > 0 && (
+          <div className="mb-4 flex justify-end">
+<DataExportButtons
               filename="business-health-campaigns"
               title="Advertising campaigns"
               subtitle={rangeSubtitle}
               rows={roas.byCampaign}
               columns={campaignColumns}
             />
-          ) : undefined
-        }
-      >
+          </div>
+        )}
         <div className="grid gap-4 sm:grid-cols-3">
           <MoneyFigure
             term="roas"
@@ -1207,18 +1099,10 @@ export default function AdminBusinessHealthTab({
             </div>
           </>
         )}
-      </SurfaceCard>
+      </Fold>
 
       {/* 3. WORKING CAPITAL */}
-      <SurfaceCard
-        title="Working capital"
-        icon="fa-scale-unbalanced"
-        subtitle={
-          workingCapital.snapshotDate
-            ? `What you own against what you owe, as of ${workingCapital.snapshotDate}.`
-            : "What you own against what you owe."
-        }
-      >
+      <Fold id="acc-capital" title="Working capital" icon="fa-scale-unbalanced" now={workingCapital.reason ? "What you own against what you owe. Nothing entered yet" : `${formatInr(workingCapital.netWorkingCapitalPaise)}: what you own, less what you owe`}>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <MoneyFigure
             term="working_capital"
@@ -1316,16 +1200,12 @@ export default function AdminBusinessHealthTab({
           picked above.{" "}
           {settings.includeAppBalances
             ? "Balances this app already knows - what therapists are owed, cash they are holding, refunds to hand back, and sessions paid for but not used - are included."
-            : "Only the figures you entered yourself are included; the balances this app knows are switched off on Your Numbers."}
+            : "Only the figures you entered yourself are included; the balances this app knows are switched off in Your numbers."}
         </p>
-      </SurfaceCard>
+      </Fold>
 
       {/* 6. BREAK-EVEN POINT */}
-      <SurfaceCard
-        title="Break-even point"
-        icon="fa-equals"
-        subtitle="How many sessions these dates needed before the clinic had covered everything that does not move."
-      >
+      <Fold id="acc-break-even" title="Break-even point" icon="fa-equals" now={breakEven.sessions === null ? "Not workable yet" : `${breakEven.sessions} sessions needed, ${breakEven.actualSessions} done`}>
         <div className="grid gap-4 sm:grid-cols-3">
           <MoneyFigure
             term="break_even_sessions"
@@ -1382,7 +1262,7 @@ export default function AdminBusinessHealthTab({
                   } short of covering the costs that do not move.`}
               {economics.priceSource === "entered_by_hand" ||
               economics.costSource === "entered_by_hand"
-                ? " Using the price or cost you entered on Your Numbers rather than what your sessions actually did."
+                ? " Using the price or cost you entered in Your numbers rather than what your sessions actually did."
                 : " Using what your own sessions actually charged and cost."}
             </p>
           </div>
@@ -1399,14 +1279,10 @@ export default function AdminBusinessHealthTab({
             ariaLabel="Paid sessions per period"
           />
         </div>
-      </SurfaceCard>
+      </Fold>
 
       {/* 7. REVENUE RUN RATE */}
-      <SurfaceCard
-        title="Revenue run rate"
-        icon="fa-gauge-high"
-        subtitle="This period's revenue, as if the whole year carried on the same way."
-      >
+      <Fold id="acc-run-rate" title="Revenue run rate" icon="fa-gauge-high" now={`${formatInr(runRate.annualisedPaise)} a year, if every day went like these`}>
         <div className="grid gap-4 sm:grid-cols-2">
           <MoneyFigure
             term="revenue_run_rate"
@@ -1446,24 +1322,24 @@ export default function AdminBusinessHealthTab({
             ariaLabel="Net revenue per period"
           />
         </div>
-      </SurfaceCard>
+      </Fold>
 
       {canManageMoney && (
-        <SurfaceCard title="Where these numbers come from" icon="fa-circle-question">
+        <SurfaceCard title="Where these numbers come from">
           <p className="text-xs leading-relaxed text-slate-600">
             Everything about sessions, therapists, partners and payment fees is worked out from this
             app&apos;s own bookings. Four things are not, and cannot be: what you have invested, what
             you spend on advertising, what you own and owe outside this app, and your interest and
             tax. The first three live on{" "}
             <a href={yourNumbersHref} className="font-semibold text-teal-700 hover:underline">
-              Your Numbers
+              Your numbers
             </a>
             ; interest and tax are ordinary costs on{" "}
             <AdminScreenLink
               href={adminScreenHref("money", "costs")}
               className="font-semibold text-teal-700 hover:underline"
             >
-              Costs
+              Your costs
             </AdminScreenLink>
             , filed under their own kind.
           </p>

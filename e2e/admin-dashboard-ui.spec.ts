@@ -8,6 +8,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { BASE, QA_EMAILS, adminClient, browserCookiesFor, profileIdFor } from "./helpers";
 import { ADMIN_SECTIONS } from "../src/lib/adminNav";
+import { openFold } from "./foldHelpers";
 
 async function signInAsAdmin(page: Page) {
   // The session is minted in Node and injected, rather than typed into the
@@ -78,13 +79,13 @@ test.describe("Suites A/B/C/K: the admin dashboard in a browser", () => {
   test("B-002/B-004: a deep link lands on that screen, and a reload keeps it", async ({ page }) => {
     await page.goto(`${BASE}/admin/dashboard?section=money&tab=payouts`);
     await expect(page.getByRole("heading", { level: 1, name: /Money/ })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Therapist Payouts" })).toBeVisible();
+    await expect(page.getByTestId("pay-therapists")).toBeVisible();
 
     await page.reload();
     // This is the fix for the old behaviour, where every action bounced the
     // admin back to the first tab.
     await expect(page).toHaveURL(/section=money&tab=payouts/);
-    await expect(page.getByRole("heading", { name: "Therapist Payouts" })).toBeVisible();
+    await expect(page.getByTestId("pay-therapists")).toBeVisible();
   });
 
   test("B-003: Back walks the tab history", async ({ page }) => {
@@ -155,10 +156,7 @@ test.describe("Suites A/B/C/K: the admin dashboard in a browser", () => {
 
   test("C-001/C-002: spamming a save button produces exactly one request", async ({ page }) => {
     await page.goto(`${BASE}/admin/dashboard?section=settings&tab=booking`);
-    // The card's heading, not the column name: this screen was reworded away
-    // from "Online Booking Lead Time" when Settings stopped naming its
-    // controls after the thing they write.
-    await expect(page.getByText("How far ahead a session must be booked")).toBeVisible();
+    const card = await openFold(page, "booking-when");
 
     const requests: string[] = [];
     page.on("request", (r) => {
@@ -167,8 +165,12 @@ test.describe("Suites A/B/C/K: the admin dashboard in a browser", () => {
       }
     });
 
-    const card = page.locator("div", { hasText: "How far ahead a session must be booked" }).last();
-    const save = card.getByRole("button", { name: "Save" }).first();
+    // Save has nothing to do until a box changes. Put back what was there.
+    const box = card.getByLabel("Online booking lead time, in hours");
+    const before = await box.inputValue();
+    await box.fill(String(Number(before) + 1));
+    const save = card.getByRole("button", { name: /^Sav/ });
+    await expect(save).toBeEnabled();
     // Ten clicks as fast as Playwright will issue them.
     await Promise.all(
       Array.from({ length: 10 }, () => save.click({ force: true, noWaitAfter: true }))
@@ -178,7 +180,10 @@ test.describe("Suites A/B/C/K: the admin dashboard in a browser", () => {
     expect(
       requests.length,
       `${requests.length} save requests were sent by a burst of clicks`
-    ).toBeLessThanOrEqual(1);
+    ).toBe(1);
+    await box.fill(before);
+    await save.click();
+    await expect(card.getByText("Saved.")).toBeVisible({ timeout: 30_000 });
   });
 
   test("K-004: the page does not scroll sideways on a phone", async ({ page }) => {
@@ -306,6 +311,7 @@ test.describe("Suites A/B/C/K: the admin dashboard in a browser", () => {
     const open = page.getByRole("button", { name: "What is this? See a preview" });
     await expect(open.first()).toBeVisible({ timeout: 60_000 });
     // One per option on the kind shown, locked ones included.
+    await page.getByTestId("graph-lines").locator("> summary").click();
     const rows = await page.locator("li[data-widget]").count();
     expect(await open.count()).toBe(rows);
     await open.first().click();

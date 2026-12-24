@@ -140,7 +140,7 @@ export default function DateField({
         disabled={disabled}
         onClick={openPicker}
         aria-label={ariaLabel}
-        className={`flex w-full items-center justify-between gap-2 rounded-lg border border-slate-300 bg-white px-2 py-2 text-left text-xs text-slate-800 transition hover:border-teal-400 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${className}`}
+        className={`flex ${/(^| )w-/.test(className) ? "" : "w-full"} items-center justify-between gap-2 rounded-lg border border-slate-300 bg-white px-2 py-2 text-left text-xs text-slate-800 transition hover:border-teal-400 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${className}`}
       >
         <span className={shown ? "" : "text-slate-500"}>{shown ?? placeholder}</span>
         <CalendarOutlineGlyph className="text-slate-500" />

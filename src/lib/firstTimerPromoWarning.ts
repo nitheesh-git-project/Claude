@@ -65,5 +65,5 @@ export function firstTimerPromoWarning(args: {
       }.`;
     }
   }
-  return `${head} ${rule}${example} You can change this under Money → Costs. Continue?`;
+  return `${head} ${rule}${example} You can change this on Prices & areas → Offers & codes. Continue?`;
 }

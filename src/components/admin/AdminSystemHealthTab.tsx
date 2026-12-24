@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   calendarSyncNeedsPerson,
   describeCalendarSyncLabel,
@@ -8,16 +8,14 @@ import {
 } from "@/lib/meetSyncState";
 import { formatClinicDateTime } from "@/lib/formatDateTime";
 import { useRouter } from "@/lib/useRouter";
+import Fold from "@/components/admin/Fold";
 import SystemHealthCard from "@/components/admin/SystemHealthCard";
 import { EmptyState } from "@/components/dashboard/SurfaceCard";
 import type { AccountingHealth } from "@/lib/accountingHealth";
-import type { GoogleConnectionStatus } from "@/lib/googleConnectionHealth";
 import {
-  buildSystemHealth,
   summarizeHealth,
   type HealthCheck,
   type HealthStatus,
-  type CheckoutSpeedHealth,
 } from "@/lib/systemHealth";
 import { formatRupees } from "@/lib/formatMoney";
 import ProgressLink from "@/components/system/ProgressLink";
@@ -26,10 +24,10 @@ import { googleErrorWords } from "@/lib/googleErrorWords";
 
 // Settings -> System Health.
 //
-// Five checks, one shape each, and a verdict at the top so "is anything
+// Every check, one shape each, and a verdict at the top so "is anything
 // wrong?" is answered before any of them is read. What each check means and
 // how to fix it is worked out in src/lib/systemHealth.ts, which is where to
-// change the wording or add a sixth check -- this file only draws it.
+// change the wording or add a check -- this file only draws it.
 //
 // It owns the two fix buttons (Retry a session's calendar event, Open a
 // meeting's door) because both are the same shape: one appointment id, one
@@ -75,43 +73,28 @@ const STRIP_ICON: Record<HealthStatus, { icon: string; tone: string }> = {
 };
 
 export default function AdminSystemHealthTab({
+  checks,
   syncIssues,
   waitingRoomIssues,
-  webhookSecretConfigured,
-  googleConnection,
   googleCheckedAt,
   accounting,
-  openAccessEnabled,
-  rateLimitIdentity,
-  checkoutSpeed,
   canFix,
   renderedAt,
   riskCaseSubjectIds = [],
 }: {
+  /** Every check, built once on the page: the same list Home counts from, so
+   *  a warning there always has its card here. */
+  checks: HealthCheck[];
   /** Sessions with an open Risk case, so a finding links to its case only
    *  where one exists. Empty for a reader who cannot see the Risk screen. */
   riskCaseSubjectIds?: string[];
   syncIssues: GoogleMeetSyncIssue[];
   waitingRoomIssues: GoogleMeetSyncIssue[];
-  webhookSecretConfigured: boolean;
-  googleConnection?: GoogleConnectionStatus;
   /** When the Google probe last ran, epoch ms. Null when it never has --
    *  that check is the one whose answer is cached for minutes at a time, so
    *  it prints its own age rather than the page's. */
   googleCheckedAt: number | null;
   accounting: AccountingHealth;
-  openAccessEnabled: boolean;
-  /** What the rendering server has seen about whether it can tell callers
-   *  apart. Read on the server and passed down, because the counter lives in
-   *  the route-handler module and this component is a client one. */
-  rateLimitIdentity?: {
-    observed: number;
-    identified: number;
-    anonymous: number;
-    allOneCaller: boolean;
-  };
-  /** Pay-tap timings for the last seven days; null when unreadable. */
-  checkoutSpeed?: CheckoutSpeedHealth | null;
   /** Whether this admin's scope may call the fix routes. Both are
    *  requireAdminScope("settings"), so a scope that only reads gets the
    *  findings without a button that would 403 with nothing to explain it. */
@@ -126,18 +109,7 @@ export default function AdminSystemHealthTab({
   const [fixingId, setFixingId] = useState<string | null>(null);
   const [fixErrors, setFixErrors] = useState<Record<string, string>>({});
 
-  const checks = buildSystemHealth({
-    webhookSecretConfigured,
-    google: googleConnection,
-    syncIssues,
-    waitingRoomIssues,
-    accounting,
-    openAccessEnabled,
-    rateLimitIdentity,
-    checkoutSpeed,
-  });
   const summary = summarizeHealth(checks);
-  const byId = (id: HealthCheck["id"]) => checks.find((c) => c.id === id)!;
 
   async function post(
     url: string,
@@ -170,6 +142,69 @@ export default function AdminSystemHealthTab({
       setBusy(null);
     }
   }
+
+  const needsYou = (c: HealthCheck) => c.status === "broken" || c.status === "attention";
+  const quiet = checks.filter((c) => !needsYou(c));
+  // The rows behind a count, for the checks that have a list here. The rest
+  // say what to do in their own card.
+  const rowsFor: Partial<Record<HealthCheck["id"], ReactNode>> = {
+    sync: syncIssues.length > 0 && (
+          <div className="space-y-2">
+            {syncIssues.map((issue) => (
+              <IssueRow
+                key={issue.id}
+                issue={issue}
+                error={retryErrors[issue.id]}
+                busy={retryingId === issue.id}
+                canFix={canFix}
+                actionLabel="Retry"
+                busyLabel="Retrying…"
+                onAction={() =>
+                  post(
+                    "/api/admin/retry-meet-sync",
+                    issue.id,
+                    "Retry failed. Please try again.",
+                    setRetryingId,
+                    setRetryErrors
+                  )
+                }
+              />
+            ))}
+          </div>
+    ),
+    waiting_room: waitingRoomIssues.length > 0 && (
+          <div className="space-y-2">
+            {waitingRoomIssues.map((issue) => (
+              <IssueRow
+                key={issue.id}
+                issue={issue}
+                error={fixErrors[issue.id]}
+                busy={fixingId === issue.id}
+                canFix={canFix}
+                actionLabel="Open the door"
+                busyLabel="Opening…"
+                onAction={() =>
+                  post(
+                    "/api/admin/open-meet-access",
+                    issue.id,
+                    "Could not open the meeting.",
+                    setFixingId,
+                    setFixErrors
+                  )
+                }
+              />
+            ))}
+          </div>
+    ),
+    accounting: (
+        <AccountingFindings health={accounting} riskCaseSubjectIds={riskCaseSubjectIds} />
+    ),
+  };
+  const card = (c: HealthCheck) => (
+    <SystemHealthCard key={c.id} check={c} checkedAt={c.id === "google" ? (googleCheckedAt ?? renderedAt) : renderedAt}>
+      {rowsFor[c.id]}
+    </SystemHealthCard>
+  );
 
   const stripIcon = STRIP_ICON[summary.worst];
 
@@ -207,93 +242,23 @@ export default function AdminSystemHealthTab({
             )}
           </div>
         </div>
-        <p className="mt-4 border-t border-slate-200/70 pt-3 text-[11px] text-slate-500">
-          Nothing on this screen is a setting - it is the app reporting on itself. Tap{" "}
-          <i aria-hidden className="fa-solid fa-info text-[9px]" /> on any check to see what it
-          watches and what would go wrong without it.
-        </p>
       </div>
 
-      <SystemHealthCard check={byId("payments")} checkedAt={renderedAt} />
-
-      <SystemHealthCard check={byId("google")} checkedAt={googleCheckedAt ?? renderedAt} />
-
-      <SystemHealthCard check={byId("sync")} checkedAt={renderedAt}>
-        {syncIssues.length === 0 ? (
-          <EmptyState
-            icon="fa-circle-check"
-            title="Nothing waiting"
-            body="Every confirmed session has its calendar event and its video link."
-          />
-        ) : (
-          <div className="space-y-2">
-            {syncIssues.map((issue) => (
-              <IssueRow
-                key={issue.id}
-                issue={issue}
-                error={retryErrors[issue.id]}
-                busy={retryingId === issue.id}
-                canFix={canFix}
-                actionLabel="Retry"
-                busyLabel="Retrying…"
-                onAction={() =>
-                  post(
-                    "/api/admin/retry-meet-sync",
-                    issue.id,
-                    "Retry failed. Please try again.",
-                    setRetryingId,
-                    setRetryErrors
-                  )
-                }
-              />
-            ))}
+      {/* What needs somebody first; the rest are one line until asked for. */}
+      {checks.filter(needsYou).map(card)}
+      {quiet.length > 0 && (
+        <Fold
+          id="health-quiet"
+          icon="fa-circle-check"
+          title={quiet.length === checks.length ? "Every check" : "The other checks"}
+          now={quiet.map((c) => c.label).join(", ")}
+          bare
+        >
+          <div className="space-y-4 p-4 sm:p-5">
+            {quiet.map(card)}
           </div>
-        )}
-      </SystemHealthCard>
-
-      <SystemHealthCard check={byId("waiting_room")} checkedAt={renderedAt}>
-        {waitingRoomIssues.length === 0 ? (
-          <EmptyState
-            icon="fa-circle-check"
-            title="Nobody is knocking"
-            body="Patients and therapists walk straight into their sessions."
-          />
-        ) : (
-          <div className="space-y-2">
-            {waitingRoomIssues.map((issue) => (
-              <IssueRow
-                key={issue.id}
-                issue={issue}
-                error={fixErrors[issue.id]}
-                busy={fixingId === issue.id}
-                canFix={canFix}
-                actionLabel="Open the door"
-                busyLabel="Opening…"
-                onAction={() =>
-                  post(
-                    "/api/admin/open-meet-access",
-                    issue.id,
-                    "Could not open the meeting.",
-                    setFixingId,
-                    setFixErrors
-                  )
-                }
-              />
-            ))}
-          </div>
-        )}
-      </SystemHealthCard>
-
-      <SystemHealthCard check={byId("accounting")} checkedAt={renderedAt}>
-        <AccountingFindings health={accounting} riskCaseSubjectIds={riskCaseSubjectIds} />
-      </SystemHealthCard>
-
-      {/* No card body: this check has no rows behind it, only a count of
-          requests this server has already answered. Same shape as the
-          payments card above, which is the other check that reports a
-          configuration rather than a backlog. */}
-      <SystemHealthCard check={byId("rate_limits")} checkedAt={renderedAt} />
-      <SystemHealthCard check={byId("checkout_speed")} checkedAt={renderedAt} />
+        </Fold>
+      )}
     </div>
   );
 }

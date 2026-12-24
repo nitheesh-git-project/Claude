@@ -4,7 +4,8 @@ import AdminScreenLink from "@/components/admin/AdminScreenLink";
 
 import { useMemo, useState } from "react";
 import { useRouter } from "@/lib/useRouter";
-import SurfaceCard, { EmptyState } from "@/components/dashboard/SurfaceCard";
+import Fold from "@/components/admin/Fold";
+import { EmptyState } from "@/components/dashboard/SurfaceCard";
 import ListPager from "@/components/dashboard/ListPager";
 import { usePagedList } from "@/lib/usePagedList";
 import { useSaveSetting } from "@/lib/useSaveSetting";
@@ -24,7 +25,7 @@ import {
 import DateField from "@/components/system/DateField";
 import { formatRupees } from "@/lib/formatMoney";
 
-// Your Numbers: the four things Business Health cannot work out on its own.
+// Your numbers: the four things Business Health cannot work out on its own.
 //
 // Everything about sessions, therapists, partners and payment fees comes from
 // this app's own bookings. What was **put into** the business, what was spent
@@ -94,32 +95,18 @@ export default function AdminFinanceInputsTab({
   todayIso: string;
 }) {
   return (
-    <div className="space-y-6">
-      <SurfaceCard title="What this screen is for" icon="fa-circle-info">
-        <p className="text-xs leading-relaxed text-slate-600">
-          Four things decide half the figures on{" "}
-          <AdminScreenLink
-            href={adminScreenHref("money", "health")}
-            className="font-semibold text-teal-700 hover:underline"
-          >
-            Business Health
-          </AdminScreenLink>{" "}
-          and none of them is anything this app can see: what you have put into the clinic, what you
-          spend on advertising, what you own and owe outside this app, and how you want a few of
-          those figures read. Enter them here and every figure on that screen fills in. Leave one
-          out and that screen says which figure it cannot work out, rather than showing a zero.
-        </p>
-        <p className="mt-2 text-xs leading-relaxed text-slate-600">
-          Interest and tax are the fifth, and they are not here: they are ordinary costs, recorded on{" "}
-          <AdminScreenLink
-            href={adminScreenHref("money", "costs")}
-            className="font-semibold text-teal-700 hover:underline"
-          >
-            Costs
-          </AdminScreenLink>{" "}
-          and filed under their own kind.
-        </p>
-      </SurfaceCard>
+    <div className="space-y-3">
+      <p className="pb-1 text-sm leading-relaxed text-slate-600">
+        Four things this app cannot see for itself. Fill in the ones you want to see on{" "}
+        <AdminScreenLink href={adminScreenHref("money", "health")} className="font-semibold text-teal-700 hover:underline">
+          The full figures
+        </AdminScreenLink>
+        ; skip the rest. Interest and tax go in{" "}
+        <AdminScreenLink href={adminScreenHref("money", "costs")} className="font-semibold text-teal-700 hover:underline">
+          Your costs
+        </AdminScreenLink>
+        .
+      </p>
 
       <InvestmentsPanel investments={investments} todayIso={todayIso} />
       <CampaignsPanel campaigns={campaigns} promoCodes={promoCodes} todayIso={todayIso} />
@@ -260,11 +247,8 @@ function InvestmentsPanel({
   }
 
   return (
-    <SurfaceCard
-      title="What you have put into the clinic"
-      icon="fa-sack-dollar"
-      subtitle="Equipment, the fit-out, laptops, the website build - anything you bought once rather than pay for monthly. This is the figure your return on investment is measured against."
-    >
+    <Fold id="in-invested" title="What you put into the clinic" icon="fa-sack-dollar" now={investments.length === 0 ? "Nothing added yet" : `${investments.length} added`}>
+      <p className="mb-4 text-sm text-slate-600">Things you bought once: equipment, the fit-out, laptops, the website.</p>
       <div className="mb-4 rounded-xl bg-slate-50 px-3 py-2.5 text-[11px] leading-relaxed text-slate-600">
         <p className="font-semibold text-slate-700">Where to find these</p>
         <p className="mt-1">
@@ -392,7 +376,7 @@ function InvestmentsPanel({
           <EmptyState
             icon="fa-sack-dollar"
             title="Nothing recorded yet"
-            body="Until something is here, Business Health cannot show a return on investment - there is nothing to measure a return against."
+            body="Until something is here, The full figures cannot show a return on investment - there is nothing to measure a return against."
           />
         ) : (
           <div className="overflow-x-auto">
@@ -464,7 +448,7 @@ function InvestmentsPanel({
           </div>
         )}
       </div>
-    </SurfaceCard>
+    </Fold>
   );
 }
 
@@ -597,11 +581,8 @@ function CampaignsPanel({
   }
 
   return (
-    <SurfaceCard
-      title="What you spend on advertising"
-      icon="fa-bullhorn"
-      subtitle="One row per campaign per stretch of dates. Business Health spreads each row evenly across its own days, so any date range you pick gets the right share of it."
-    >
+    <Fold id="in-ads" title="What you spend on ads" icon="fa-bullhorn" now={campaigns.length === 0 ? "Nothing added yet" : `${campaigns.length} added`}>
+      <p className="mb-4 text-sm text-slate-600">One row for each campaign and its dates. The spend is shared evenly over those days.</p>
       <div className="mb-4 rounded-xl bg-slate-50 px-3 py-2.5 text-[11px] leading-relaxed text-slate-600">
         <p className="font-semibold text-slate-700">Where to find the spend</p>
         <p className="mt-1">{MARKETING_CHANNEL_SOURCES[channel]}</p>
@@ -617,7 +598,7 @@ function CampaignsPanel({
             Costs
           </AdminScreenLink>
           . For an ad that makes the phone ring instead, put what you believe it brought in in the
-          last box - Business Health will show it as your own figure, never as a traced one.
+          last box - The full figures show it as your own figure, never as a traced one.
         </p>
       </div>
 
@@ -739,7 +720,7 @@ function CampaignsPanel({
           <EmptyState
             icon="fa-bullhorn"
             title="No advertising recorded"
-            body="Business Health cannot show a return on ad spend until there is spend to measure. If you do not advertise, that card will simply say so."
+            body="The full figures cannot show a return on ad spend until there is spend to measure. If you do not advertise, that card will simply say so."
           />
         ) : (
           <div className="overflow-x-auto">
@@ -808,7 +789,7 @@ function CampaignsPanel({
           </div>
         )}
       </div>
-    </SurfaceCard>
+    </Fold>
   );
 }
 
@@ -914,11 +895,8 @@ function BalancePanel({
   }
 
   return (
-    <SurfaceCard
-      title="What you own and owe"
-      icon="fa-scale-unbalanced"
-      subtitle="A dated snapshot, not a running balance. Every entry sharing one date is one snapshot, and Business Health reads the most recent one - so entering this month's figures does not erase last month's."
-    >
+    <Fold id="in-balance" title="What you own and owe" icon="fa-scale-unbalanced" now={entries.length === 0 ? "Nothing entered yet" : `${entries.length} entered`}>
+      <p className="mb-4 text-sm text-slate-600">Enter it all with one date. Next month, enter it again with a new date: the newest date is the one used, and the old ones stay.</p>
       <div className="mb-4 rounded-xl bg-slate-50 px-3 py-2.5 text-[11px] leading-relaxed text-slate-600">
         <p className="font-semibold text-slate-700">Where to find these</p>
         <p className="mt-1">
@@ -1091,7 +1069,7 @@ function BalancePanel({
           </div>
         )}
       </div>
-    </SurfaceCard>
+    </Fold>
   );
 }
 
@@ -1175,11 +1153,8 @@ function ReadingsPanel({ settings }: { settings: FinanceSettings }) {
   ];
 
   return (
-    <SurfaceCard
-      title="How these figures are read"
-      icon="fa-sliders"
-      subtitle="Judgements rather than facts. None of these changes a rupee that moved - they change how the same money is grouped, which is what makes one clinic's margin comparable with another's."
-    >
+    <Fold id="in-readings" title="How to read the figures" icon="fa-sliders" now={"For your accountant to decide"}>
+      <p className="mb-4 text-sm text-slate-600">No money moves here. These only change which group a cost is counted in.</p>
       <ul className="space-y-3">
         {switches.map((row) => (
           <li key={row.column} className="rounded-xl border border-slate-200 p-3">
@@ -1302,6 +1277,6 @@ function ReadingsPanel({ settings }: { settings: FinanceSettings }) {
           ))}
         </select>
       </div>
-    </SurfaceCard>
+    </Fold>
   );
 }

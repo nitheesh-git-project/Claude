@@ -52,7 +52,7 @@ is taken, the figure gets renamed, not the word.
 **Discounting is reported, never deducted.** A discount means less was
 collected, so it is *already inside* gross revenue as a smaller number.
 Subtracting it from profit would count it twice and understate profit by
-exactly the amount given away. It sits on Money → Costs as a stated figure
+exactly the amount given away. It sits on Prices & areas → Offers & codes as a stated figure
 answering the one question no revenue line can: what buying those patients
 cost.
 

@@ -345,6 +345,9 @@ export type ProfitAndLoss = {
   operatingExpenseLines: MoneyLineItem[];
   depreciationPaise: number;
   amortizationPaise: number;
+  /** Wear on what you own, worked out from Your numbers. A cost typed in as
+   *  depreciation is not in here: it is an ordinary recorded cost. */
+  writeOffPaise: number;
   /** Gross profit less running costs and less the write-offs. The EBIT in
    *  EBITDA's name. */
   operatingIncomePaise: number;
@@ -508,6 +511,7 @@ export function profitAndLoss({
     operatingExpenseLines,
     depreciationPaise,
     amortizationPaise,
+    writeOffPaise: writeOffs.depreciationPaise + writeOffs.amortizationPaise,
     operatingIncomePaise,
     ebitdaPaise,
     interestPaise: byClass.interest,
@@ -523,8 +527,8 @@ export function profitAndLoss({
  * left the clinic. The accountant's screen starts from it, so the two can be
  * read against each other.
  */
-export function keptPaise(pl: Pick<ProfitAndLoss, "netProfitPaise" | "depreciationPaise" | "amortizationPaise">): number {
-  return pl.netProfitPaise + pl.depreciationPaise + pl.amortizationPaise;
+export function keptPaise(pl: Pick<ProfitAndLoss, "netProfitPaise" | "writeOffPaise">): number {
+  return pl.netProfitPaise + pl.writeOffPaise;
 }
 
 /** A share of something, or null when there is nothing to take a share of.

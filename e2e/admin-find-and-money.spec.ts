@@ -25,10 +25,10 @@ test.describe("finding things in the admin dashboard", () => {
     await search.fill("promo");
     const screens = page.getByTestId("search-screens");
     await expect(screens.getByText("Promo codes")).toBeVisible();
-    await expect(screens.getByText("Money › Costs")).toBeVisible();
+    await expect(screens.getByText("Prices & areas › Offers & codes").first()).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/search-promo.png` });
-    await screens.getByRole("link", { name: /Promo codes/ }).click();
-    await expect(page).toHaveURL(/section=money&tab=costs/);
+    await screens.getByRole("link", { name: /Promo codes/ }).first().click();
+    await expect(page).toHaveURL(/section=catalog&tab=offers/);
   });
 
   test("FIND-002 a Razorpay payment ID finds the payment and opens Transactions filtered to it", async ({ page }) => {
@@ -60,7 +60,7 @@ test.describe("finding things in the admin dashboard", () => {
     await expect(page.getByRole("searchbox", { name: "Filter by session, programme or payment ID" })).toHaveValue(payId);
   });
 
-  test("FIND-003 Logs → Signed in as and Money → Refunds open, with their filters", async ({ page }) => {
+  test("FIND-003 Logs → Signed in as and Money → Payments & refunds → Refunds open, with their filters", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`${BASE}/admin/dashboard?section=logs&tab=signed-in-as`);
     // Scoped to main: while the page streams, Next parks the screen in a
@@ -75,16 +75,20 @@ test.describe("finding things in the admin dashboard", () => {
     await page.goto(`${BASE}/admin/dashboard?section=money&tab=refunds`);
     const refunds = page.getByTestId("refunds-tab");
     await expect(refunds).toBeVisible({ timeout: 90_000 });
-    await expect(refunds.getByRole("searchbox", { name: "Search refunds" })).toBeVisible();
+    // Its filters come with the first refund; a clinic with none says so.
+    await expect(refunds.getByRole("searchbox", { name: "Search refunds" }).or(refunds.getByText("No refunds yet")).first()).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/refunds-phone.png`, fullPage: false });
   });
 
-  test("FIND-004 Money → Payouts shows what each therapist asked for and when they were last paid", async ({ page }) => {
+  test("FIND-004 Money → Pay therapists has one row a therapist: what to pay, what they asked for, when they were last paid", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`${BASE}/admin/dashboard?section=money&tab=payouts`);
-    await expect(page.getByRole("columnheader", { name: "Requested" })).toBeVisible({ timeout: 90_000 });
-    await expect(page.getByRole("columnheader", { name: "Last paid" })).toBeVisible();
-    await expect(page.getByRole("radio", { name: /Asked to be paid/ }).or(page.getByRole("button", { name: /Asked to be paid/ })).first()).toBeVisible();
+    const pay = page.getByTestId("pay-therapists");
+    await expect(pay).toBeVisible({ timeout: 90_000 });
+    await expect(pay.getByRole("button", { name: /Asked to be paid/ })).toBeVisible();
+    await pay.getByRole("button", { name: /^Everyone/ }).click();
+    await expect(pay.getByTestId("pay-row").first()).toBeVisible();
+    await expect(pay.getByTestId("payout-last-paid").first()).toContainText(/Last paid|Never paid yet/);
     await page.screenshot({ path: `${SHOTS}/payouts.png` });
   });
 
@@ -152,7 +156,7 @@ test.describe("finding things in the admin dashboard", () => {
       // Counted on the session's date, so the default range (to today) leaves
       // it out of the figures -- and the line says where it went.
       await page.goto(`${BASE}/admin/dashboard?section=money&tab=summary`);
-      // Business Health, which stays drawn once opened, carries the same line.
+      // For your accountant, which stays drawn once opened, carries the same line.
       const note = page.getByTestId("paid-ahead-note").filter({ visible: true });
       await expect(note).toBeVisible({ timeout: 90_000 });
       await expect(note).toContainText("Paid for upcoming sessions");

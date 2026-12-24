@@ -514,11 +514,11 @@ function ProgrammeListRow({ row, canSeeMoney, onOpen }: { row: ProgrammeRow; can
         </p>
       </div>
       <div className="min-w-0">
-        <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 xl:hidden">Patient</p>
+        <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 xl:hidden">Patient</p>
         <p className="font-bold text-slate-900 [overflow-wrap:anywhere]">{row.patientName}</p>
       </div>
       <div className="min-w-0">
-        <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 xl:hidden">Therapist</p>
+        <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 xl:hidden">Therapist</p>
         <p className="text-slate-700 [overflow-wrap:anywhere]">{row.therapistName ?? "Not chosen yet"}</p>
         {row.nextSession && (
           <p className="mt-0.5 text-[11px] text-slate-500">

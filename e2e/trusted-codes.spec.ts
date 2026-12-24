@@ -35,11 +35,12 @@ test.describe("trusted-patient codes", () => {
     await adminClient().from("site_settings").update({ pay_later_enabled: payLaterWasOn }).not("id", "is", null);
   });
 
-  test("TC-001: an admin creates one from Money -> Costs and it is listed as waiting", async ({ browser }) => {
+  test("TC-001: an admin creates one from Prices & areas -> Offers & codes and it is listed as waiting", async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     await ctx.addCookies(await browserCookiesFor(QA_EMAILS.admin));
     const page = await ctx.newPage();
-    await page.goto(`${BASE}/admin/dashboard?section=money&tab=costs`);
+    await page.goto(`${BASE}/admin/dashboard?section=catalog&tab=offers`);
+    await page.locator("#offer-trusted > summary").click({ timeout: 60_000 });
     const card = page.getByTestId("trusted-codes");
     await card.getByRole("button", { name: "Tap here to create a trusted-patient code" }).click({ timeout: 60_000 });
     const form = page.getByTestId("trusted-code-form");

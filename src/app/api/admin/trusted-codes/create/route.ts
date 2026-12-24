@@ -9,7 +9,7 @@ import { readPayLaterEnabled } from "@/lib/payLaterSettingsServer";
 import { makeTrustedCode, validateTrustedCodeInput } from "@/lib/trustedPatientCode";
 
 /**
- * Create a one-time trusted-patient code (Money -> Costs). Money scope, like
+ * Create a one-time trusted-patient code (Money -> Your costs). Money scope, like
  * granting pay later by hand -- it is the same extension of credit, made
  * ahead of time. Refused while pay later is off for the clinic.
  */
@@ -25,7 +25,7 @@ export async function POST(request: NextRequest) {
   const admin = createAdminClient();
   if (!(await readPayLaterEnabled(admin))) {
     return NextResponse.json(
-      { error: "Pay later is switched off for the whole clinic. Turn it on under Money - Owed by Patients first." },
+      { error: "Pay later is switched off for the whole clinic. Turn it on under Money - Patients owe first." },
       { status: 409 }
     );
   }

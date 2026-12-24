@@ -208,15 +208,6 @@ export const ADMIN_SECTIONS: AdminSectionDef[] = [
         blurb: "Every session ever booked, with search, filters and a download.",
         example: "Find every home visit Dr Arjun gave last month.",
       },
-      // What patients and therapists said about each session: the stars, the
-      // quick picks and the note, with every ID. Reads the same ratings as the
-      // two rating columns on All sessions, in full.
-      {
-        key: "ratings",
-        label: "Ratings & feedback",
-        blurb: "Every rating and note a patient or therapist left on a session, with who, about whom, and every ID.",
-        example: "Find every 1-2 star rating this month and see which therapist and session it was.",
-      },
       // A programme from the therapist's recommendation to its last session,
       // under Sessions because a programme is a run of sessions. Its own
       // scope still decides who sees it, and who may decide on one.
@@ -256,8 +247,22 @@ export const ADMIN_SECTIONS: AdminSectionDef[] = [
       {
         key: "delivery",
         label: "How it's going",
-        blurb: "No-shows, cancellations, repeat visits and sessions per therapist.",
+        blurb: "No-shows, cancellations and patients who came back, and what people said about their sessions.",
         example: "See whether no-shows went down this month.",
+        subs: [
+          {
+            key: "numbers",
+            label: "Numbers",
+            blurb: "No-shows, cancellations, patients who came back, and sessions per therapist.",
+            example: "See whether no-shows went down this month.",
+          },
+          {
+            key: "ratings",
+            label: "Ratings & feedback",
+            blurb: "Every rating and note a patient or therapist left on a session.",
+            example: "Find every 1-2 star rating this month and see which therapist and session it was.",
+          },
+        ],
       },
       {
         key: "new",
@@ -326,24 +331,30 @@ export const ADMIN_SECTIONS: AdminSectionDef[] = [
     key: "money",
     label: "Money",
     icon: "fa-sack-dollar",
-    blurb: "What came in, what goes out, what it costs, what is still owed.",
+    blurb: "What came in, who to pay, and who still owes you.",
     tabs: [
       {
         key: "summary",
-        label: "Overview",
-        blurb: "Whether the clinic made money over a stretch of dates, and where each rupee went.",
+        label: "This month",
+        blurb: "What came in, who it went to, and what you kept.",
         example: "See what last month left you after paying therapists and your own costs.",
         subs: [
           {
             key: "summary",
-            label: "Where it went",
-            blurb: "Whether the clinic made money over a stretch of dates, and where each rupee went.",
+            label: "Summary",
+            blurb: "What came in, who it went to, and what you kept.",
             example: "See what last month left you after paying therapists and your own costs.",
+          },
+          {
+            key: "costs",
+            label: "Your costs",
+            blurb: "Rent, salaries, ads and everything else the clinic spends.",
+            example: "Record this month's rent, so what you kept is the real figure.",
           },
           {
             key: "breakdown",
             label: "By treatment & therapist",
-            blurb: "Which treatments and therapists the money came from.",
+            blurb: "Which treatments, therapists and patients the money came from.",
             example: "See which condition earned the most over the last three months.",
           },
         ],
@@ -351,8 +362,8 @@ export const ADMIN_SECTIONS: AdminSectionDef[] = [
       {
         key: "payouts",
         label: "Pay therapists",
-        blurb: "What you owe each therapist right now, and paying it.",
-        example: "Pay a therapist what they have earned, less any cash they are still holding.",
+        blurb: "What each therapist has earned and not been paid, less the cash they hold.",
+        example: "Pay Dr Arjun for this month's sessions.",
       },
       {
         key: "owing",
@@ -375,16 +386,10 @@ export const ADMIN_SECTIONS: AdminSectionDef[] = [
           {
             key: "refunds",
             label: "Refunds",
-            blurb: "Every refund, including ones made on the Razorpay website: where it is, who it was for, and what still needs you.",
-            example: "Check a refund you made on Razorpay reached the patient's session, or see one the bank failed.",
+            blurb: "Every refund, and the ones that still need you on top.",
+            example: "Give a patient their cash back, or send a refund the bank refused again.",
           },
         ],
-      },
-      {
-        key: "costs",
-        label: "Costs & offers",
-        blurb: "What the clinic spends, and what your discounts give away.",
-        example: "Record this month's rent, or set up a promo code for a campaign.",
       },
       {
         key: "health",
@@ -395,9 +400,8 @@ export const ADMIN_SECTIONS: AdminSectionDef[] = [
         subs: [
           {
             key: "health",
-            label: "Business health",
-            blurb:
-              "The standard figures a bank, an investor or your accountant asks for - what you get back, what you keep, and how many sessions cover the costs.",
+            label: "The full figures",
+            blurb: "The standard figures a bank, an investor or your accountant asks for.",
             example: "Work out how many sessions a month you need before the clinic is paying for itself.",
           },
           {
@@ -416,7 +420,7 @@ export const ADMIN_SECTIONS: AdminSectionDef[] = [
     key: "catalog",
     label: "Prices & areas",
     icon: "fa-tags",
-    blurb: "What we sell, at what price, and where.",
+    blurb: "What we sell, at what price, where, and any money off.",
     tabs: [
       {
         key: "conditions",
@@ -436,13 +440,22 @@ export const ADMIN_SECTIONS: AdminSectionDef[] = [
         blurb: "What visitors outside India see and pay, in their own currency.",
         example: "Charge visitors in the US 100% more, shown in dollars and rounded up to .99.",
       },
+      {
+        // Money off is a money decision (its routes take the money scope), so
+        // Finance finds it here though it cannot change a price.
+        key: "offers",
+        label: "Offers & codes",
+        scope: "money",
+        blurb: "Money off: for new patients, for inviting a friend, promo codes, and codes for patients you trust.",
+        example: "Give every new patient ₹200 off, or set up a code for a campaign.",
+      },
     ],
   },
   {
     key: "settings",
     label: "Settings",
     icon: "fa-sliders",
-    blurb: "How the product behaves.",
+    blurb: "How your clinic, website and dashboard work.",
     // The four captions the old Settings list was grouped under became its
     // tabs, and each old screen is a chip inside one. History (the log) joins
     // as a fifth, with its own `logs` scope, so it stays Master Admin only.
@@ -476,7 +489,7 @@ export const ADMIN_SECTIONS: AdminSectionDef[] = [
       {
         key: "clinic",
         label: "How the clinic runs",
-        blurb: "Rules for booking, money off, programmes, home visits, clinical questions and notifications.",
+        blurb: "Rules for booking, programmes, home visits, clinical questions and notifications.",
         example: "Stop patients booking a slot that is less than 12 hours away.",
         subs: [
           {
@@ -486,35 +499,29 @@ export const ADMIN_SECTIONS: AdminSectionDef[] = [
             example: "Stop patients booking a slot that is less than 12 hours away.",
           },
           {
-            key: "offers",
-            label: "Offers & discounts",
-            blurb: "Money off, to bring new patients in.",
-            example: "Give every new patient ₹200 off their first session.",
-          },
-          {
             key: "programmes",
             label: "Programmes & home visits",
             blurb:
-              "Rules for a course of sessions a therapist recommends, and for visits to a patient's home.",
+              "Rules for courses of sessions and for visits to a patient's home.",
             example: "Make a therapist's recommendation wait for your approval before the patient sees it.",
           },
           {
             key: "clinical",
             label: "Clinical questions",
             blurb:
-              "The questions a patient answers about their condition, the ones a therapist fills in after an exam, which paid-for assessment scales your therapists may use, and the six-minute walk's predicted-distance formula.",
+              "What patients and therapists are asked, and which tests your clinic uses.",
             example: "Reword the question that asks how long the pain has lasted, or switch on a scale once the clinic holds its licence.",
           },
           {
             key: "profile-layout",
             label: "Health Profile layout",
-            blurb: "Which sections a patient sees on their own Health Profile, for each condition type, and for one patient when theirs needs to differ.",
+            blurb: "What a patient sees on their own Health Profile.",
             example: "Hide the measures table from every orthopaedic patient's page, while their physiotherapist still sees it.",
           },
           {
             key: "announcements",
             label: "Notifications",
-            blurb: "Messages under the bell on the patient, therapist and hospital dashboards: to a whole group or to named people, as a pop-up first or straight under the bell.",
+            blurb: "Send a message to the bell on everybody's dashboard, or to one person.",
             example: "Tell everybody the clinic is closed on the 25th, or ask one patient to finish their health profile.",
           },
         ],
@@ -528,13 +535,13 @@ export const ADMIN_SECTIONS: AdminSectionDef[] = [
           {
             key: "access",
             label: "User access",
-            blurb: "Who can sign in to this dashboard, what each of them reaches, and how much of a patient's phone number a therapist is shown.",
+            blurb: "Who can use this dashboard, and what a therapist sees of a patient's contact details.",
             example: "Hire somebody into Operations, or take away the access of somebody who left.",
           },
           {
             key: "security",
             label: "Sign-in & security",
-            blurb: "Your own password, and how long a patient, therapist or partner stays signed in.",
+            blurb: "Your password, signing people out, and the stats page.",
             example: "Sign people out automatically after 30 minutes of doing nothing.",
           },
         ],
@@ -548,13 +555,13 @@ export const ADMIN_SECTIONS: AdminSectionDef[] = [
           {
             key: "health",
             label: "System health",
-            blurb: "Warnings when something behind the scenes has failed. Nothing here is set by you — it is the app reporting on itself.",
+            blurb: "Warnings when something behind the scenes has failed. Nothing here is a setting.",
             example: "Find a booked session whose Google Meet link was never created, and try again.",
           },
           {
             key: "emails",
             label: "Emails",
-            blurb: "What the clinic emails: switch emails off or send them all to one inbox while testing, and see what was sent.",
+            blurb: "Which emails the clinic sends, and what was sent.",
             example: "Send every email to your own inbox on staging, then press Send me a test email.",
           },
           {
@@ -568,7 +575,7 @@ export const ADMIN_SECTIONS: AdminSectionDef[] = [
             label: "Advanced",
             requiresManage: true,
             blurb:
-              "Technical switches that change how the app works inside, not what the clinic sells. Leave these alone unless you are following instructions.",
+              "For your developer. Leave these alone unless you are following instructions.",
             example: "Switch which of two records the app trusts for a patient's remaining sessions.",
           },
           {
@@ -592,7 +599,7 @@ export const ADMIN_SECTIONS: AdminSectionDef[] = [
             key: "all",
             label: "All activity",
             scope: "logs",
-            blurb: "Every change an admin has made, newest first — who, when, and what it changed from.",
+            blurb: "Every change an admin has made, newest first: who, when, and what it changed from.",
             example: "Find who refunded a session last Tuesday, and what reason they gave.",
           },
           {
@@ -641,13 +648,15 @@ export const LEGACY_SCREENS: Record<string, ScreenAddress> = {
   "people:abandoned": { section: "people", tab: "requests", sub: "abandoned" },
   "people:declined": { section: "people", tab: "requests", sub: "declined" },
   "money:breakdown": { section: "money", tab: "summary", sub: "breakdown" },
+  "money:costs": { section: "money", tab: "summary", sub: "costs" },
+  "sessions:ratings": { section: "sessions", tab: "delivery", sub: "ratings" },
   "money:refunds": { section: "money", tab: "transactions", sub: "refunds" },
   "money:inputs": { section: "money", tab: "health", sub: "inputs" },
   "settings:brand": { section: "settings", tab: "website", sub: "brand" },
   "settings:public": { section: "settings", tab: "website", sub: "public" },
   "settings:cookies": { section: "settings", tab: "website", sub: "cookies" },
   "settings:booking": { section: "settings", tab: "clinic", sub: "booking" },
-  "settings:offers": { section: "settings", tab: "clinic", sub: "offers" },
+  "settings:offers": { section: "catalog", tab: "offers" },
   "settings:programmes": { section: "settings", tab: "clinic", sub: "programmes" },
   "settings:clinical": { section: "settings", tab: "clinic", sub: "clinical" },
   "settings:profile-layout": { section: "settings", tab: "clinic", sub: "profile-layout" },
@@ -731,8 +740,15 @@ export function visibleSections(
   );
 }
 
+/** Chips that left a tab which is still there, keyed "section:tab/sub". */
+const LEGACY_SUBS: Record<string, ScreenAddress> = {
+  "settings:clinic/offers": { section: "catalog", tab: "offers" },
+};
+
 /** Where an old `section:tab` lives now, or the address unchanged. */
-export function currentAddress(section: string, tab: string): ScreenAddress | null {
+export function currentAddress(section: string, tab: string, sub?: string | null): ScreenAddress | null {
+  const movedSub = sub ? LEGACY_SUBS[`${section}:${tab}/${sub}`] : undefined;
+  if (movedSub) return movedSub;
   const exact = LEGACY_SCREENS[`${section}:${tab}`];
   if (exact) return exact;
   // A section that no longer has a menu entry, named with no tab or a tab it
@@ -752,7 +768,7 @@ export function currentAddress(section: string, tab: string): ScreenAddress | nu
 export function adminScreenKey(params: { get(name: string): string | null }): string {
   const section = params.get("section") ?? "";
   const tab = params.get("tab") ?? "";
-  const moved = currentAddress(section, tab);
+  const moved = currentAddress(section, tab, params.get("sub"));
   if (moved) return `${moved.section}|${moved.tab}|${moved.sub ?? ""}`;
   return `${section}|${tab}|${params.get("sub") ?? ""}`;
 }
@@ -786,7 +802,7 @@ export function findTab(
 ): { section: string; tab: string; sub?: string } {
   const usable = visibleSections(allowed, manageable, limitedScope);
   const fallback = usable[0] ?? ADMIN_SECTIONS[0];
-  const moved = currentAddress(sectionParam ?? "", tabParam ?? "");
+  const moved = currentAddress(sectionParam ?? "", tabParam ?? "", subParam);
   const want = moved ?? { section: sectionParam, tab: tabParam, sub: subParam ?? undefined };
   const section = usable.find((s) => s.key === want.section) ?? fallback;
   const sectionHit = usable.some((s) => s.key === want.section);
@@ -863,7 +879,7 @@ export function adminScreenHref(
   // An old address (a call site written before a screen moved) is sent to
   // where the screen lives now, so no link in the app goes through a
   // redirect or, worse, a fallback.
-  const moved = currentAddress(section, tab);
+  const moved = currentAddress(section, tab, sub);
   const base = moved
     ? `/admin/dashboard?section=${moved.section}&tab=${moved.tab}${moved.sub ? `&sub=${moved.sub}` : ""}`
     : `/admin/dashboard?section=${section}&tab=${tab}${sub ? `&sub=${sub}` : ""}`;

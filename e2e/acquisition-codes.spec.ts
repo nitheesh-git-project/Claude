@@ -304,7 +304,7 @@ test.describe("Promo codes and invites", () => {
     await admin.from("promo_codes").delete().eq("id", id);
   });
 
-  test("PRC-008: Money -> Costs lists who claimed a code, paid ones first, each opening the patient", async ({ browser }) => {
+  test("PRC-008: Prices & areas -> Offers & codes lists who claimed a code, paid ones first, each opening the patient", async ({ browser }) => {
     test.setTimeout(180_000);
     const { id: codeId, code } = await seedCode("CLAIMS", { description: "QA claims campaign" });
     const paid = await freshBooking(patientId);
@@ -324,7 +324,8 @@ test.describe("Promo codes and invites", () => {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     await ctx.addCookies(await browserCookiesFor(QA_EMAILS.admin));
     const page = await ctx.newPage();
-    await page.goto(`${BASE}/admin/dashboard?section=money&tab=costs`);
+    await page.goto(`${BASE}/admin/dashboard?section=catalog&tab=offers`);
+    await page.locator("#offer-claims > summary").click({ timeout: 60_000 });
     const list = page.getByTestId("promo-claims");
     await expect(list).toBeVisible({ timeout: 60_000 });
     await list.getByLabel("Filter by code").selectOption(codeId);

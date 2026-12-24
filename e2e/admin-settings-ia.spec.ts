@@ -29,6 +29,7 @@
 // Settings changes which dates a patient is offered.
 import { test, expect, type Page } from "@playwright/test";
 import { BASE, QA_EMAILS, adminClient, browserCookiesFor } from "./helpers";
+import { openFold } from "./foldHelpers";
 
 const SETTINGS = `${BASE}/admin/dashboard?section=settings`;
 
@@ -112,7 +113,7 @@ test.describe("CFG -- Settings information architecture", () => {
     // tabs (plus History, the log); each old screen is a chip of its tab.
     const tabs: Record<string, string[]> = {
       website: ["Brand & contact", "Public site", "Cookie consent"],
-      clinic: ["Booking rules", "Offers & discounts", "Programmes & home visits", "Clinical questions", "Health Profile layout", "Notifications"],
+      clinic: ["Booking rules", "Programmes & home visits", "Clinical questions", "Health Profile layout", "Notifications"],
       access: ["User access", "Sign-in & security"],
       technical: ["System health", "Emails", "WhatsApp", "Advanced", "Developer messages"],
       history: ["All activity", "Signed in as", "Archive & clear"],
@@ -134,16 +135,17 @@ test.describe("CFG -- Settings information architecture", () => {
     page,
   }) => {
     await openSettings(page, "security");
+    await openFold(page, "access-sign-out");
     const timeout = page.getByLabel("Session timeout of inactivity, in minutes");
     await expect(timeout).toBeVisible();
-    await expect(onScreen(page, "Sign-out message")).toBeVisible();
+    await expect(onScreen(page, "Show “You are signed out” for")).toBeVisible();
 
     await openSettings(page, "booking");
     // Scoped to the visible screen: the control still exists in the DOM on
     // the hidden Sign-in & Security screen, which is the point of `onScreen`.
-    await expect(onScreen(page, "Sign out after inactivity")).toHaveCount(0);
-    await expect(onScreen(page, "Sign-out message")).toHaveCount(0);
+    await expect(onScreen(page, "Signing people out")).toHaveCount(0);
     // Hindi in the booking steps is a booking rule (booking.md, BWC-007).
+    await openFold(page, "booking-languages");
     await expect(onScreen(page, "Hindi in the booking steps")).toBeVisible();
     await expect(page.getByTestId("booking-hindi-toggle")).toBeVisible();
   });
@@ -176,6 +178,8 @@ test.describe("CFG -- Settings information architecture", () => {
     page,
   }) => {
     await openSettings(page, "clinical");
+    await openFold(page, "clinical-profile");
+    await openFold(page, "clinical-pain-map");
     await expect(onScreen(page, "Main issue").first()).toBeVisible();
     const body = await page.locator("main").innerText();
     for (const key of [
@@ -202,11 +206,12 @@ test.describe("CFG -- Settings information architecture", () => {
     const original = await readSetting<number>("online_booking_lead_time_hours");
     try {
       await openSettings(page, "booking");
+      const when = await openFold(page, "booking-when");
       // Saving 72 twice is harmless; a Save clicked before hydration sent
       // nothing at all, and the value stayed 12.
       await untilItTakes(async () => {
-        await page.getByLabel("Online booking lead time, in hours").fill("72");
-        await page.getByRole("button", { name: "Save" }).first().click();
+        await when.getByLabel("Online booking lead time, in hours").fill("72");
+        await when.getByRole("button", { name: "Save" }).click();
         await expect
           .poll(() => readSetting<number>("online_booking_lead_time_hours"), { timeout: 5_000 })
           .toBe(72);
@@ -246,6 +251,7 @@ test.describe("CFG -- Settings information architecture", () => {
 
   test("CFG-006 a cutoff that swallows the grace period says so", async ({ page }) => {
     await openSettings(page, "booking");
+    await openFold(page, "booking-joining");
     const warning = onScreen(page, /none of it can be used/);
     await expect(warning).toHaveCount(0);
     // Typed, not saved: the warning is about the combination being chosen,

@@ -125,7 +125,7 @@ wrong are exactly the things a restore drill finds:
 6. Check one patient's health profile renders, and one uploaded report opens
    — that is the Storage half.
 7. Reconcile: Settings → System Health should report the same checks as the
-   original, and Money → Summary the same figures for a closed month.
+   original, and Money → This month the same figures for a closed month.
 8. Write down how long it took. That number is the recovery time objective,
    and it is not known until somebody measures it.
 

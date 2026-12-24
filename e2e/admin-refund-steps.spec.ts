@@ -1,4 +1,4 @@
-// A refund that Money -> Refunds says "needs a look" says what to do.
+// A refund that Money -> Payments & refunds -> Refunds says "needs a look" says what to do.
 //
 // The row used to carry the app's note on why it stopped and a "Mark as dealt
 // with" button, which read as the fix. It now lists the steps and links to the
@@ -41,7 +41,7 @@ test("REF-STEPS-001: a refund that needs a look lists what to do and where", asy
   const tab = page.getByTestId("refunds-tab");
   await expect(tab).toBeVisible({ timeout: 90_000 });
   await tab.getByRole("searchbox", { name: "Search refunds" }).fill(refundId);
-  const row = tab.getByTestId("refund-row").filter({ hasText: "What to do" });
+  const row = tab.getByTestId("refund-job").filter({ hasText: refundId });
   await expect(row).toHaveCount(1);
   await expect(row.getByText(/look it up in the Razorpay dashboard/)).toBeVisible();
   await expect(row.getByRole("link", { name: /Open the patient/ })).toHaveAttribute(

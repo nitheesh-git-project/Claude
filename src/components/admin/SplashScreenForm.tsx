@@ -140,14 +140,9 @@ export default function SplashScreenForm({
   }
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-      <h2 className="font-bold text-lg text-slate-800 mb-1">Opening Splash</h2>
-      <p className="text-xs text-slate-500 mb-4">
-        A full-screen greeting shown over the site for a moment when someone opens it in a new
-        tab, and again when a tab left in the background is returned to. It never shows on an
-        internal link, a reload of the same tab, or a quick flick away and back - someone
-        approving a payment in their banking app comes straight back to where they were. Visitors
-        who ask their device to reduce motion never see it.
+    <div>
+      <p className="text-sm text-slate-600 mb-4">
+        A full-screen greeting for a moment when somebody opens the site, or comes back after being away. Never between pages.
       </p>
 
       <label className="flex items-center gap-3 mb-5">
@@ -156,7 +151,7 @@ export default function SplashScreenForm({
           checked={on}
           disabled={isPending}
           onChange={(e) => handleToggle(e.target.checked)}
-          className="h-4 w-4 rounded border-slate-300 text-teal-700 focus:ring-teal-600"
+          className="size-5 rounded border-slate-300 text-teal-700 focus:ring-teal-600"
         />
         <span className="text-xs font-semibold text-slate-700">
           {on ? "Showing on cold opens" : "Switched off - the site opens straight to the page"}

@@ -238,7 +238,7 @@ describe("the therapist's own Earnings screen", () => {
   });
 
   // It used to fall back to a caller-passed figure (the standard session fee)
-  // for a paid session carrying no amount, where Money -> Payouts and the Pay
+  // for a paid session carrying no amount, where Money -> Pay therapists and the Pay
   // button read nothing -- the QA F-21 disagreement. It reads what the payout
   // maths reads now; see therapistEarnings.test.ts for the full reproduction.
   it("earns nothing on a paid session that carries no amount, exactly as Payouts says", () => {

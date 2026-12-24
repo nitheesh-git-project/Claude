@@ -13,9 +13,9 @@ import {
 // How long a trusted patient's balance may sit before the clinic calls it
 // worth chasing -- and whether it wants to be warned at all.
 //
-// It renders here, on Money -> Owed by Patients, rather than in Settings --
+// It renders here, on Money -> Patients owe, rather than in Settings --
 // beside the figure it colours, for the same reason promo_codes_enabled sits
-// on Money -> Costs beside the campaigns it governs. Somebody who has just
+// on Money -> Your costs beside the campaigns it governs. Somebody who has just
 // changed this number wants to watch the amber move on the list below it, not
 // navigate to a different section and take the result on trust.
 //

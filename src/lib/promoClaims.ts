@@ -1,4 +1,4 @@
-// Who has claimed which promo code -- Money -> Costs, under the codes.
+// Who has claimed which promo code -- Money -> Your costs, under the codes.
 //
 // A claim is a row that carries a promo_code_id: an appointment (a single
 // session), a programme purchase, or a home-visit programme purchase. It is

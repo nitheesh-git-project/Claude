@@ -147,7 +147,9 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   never written to the activity log. Its lifetime is Supabase's email OTP
   expiry (Authentication settings); raise it there if a day is needed.
   A password a person chose is a bcrypt hash and can never be shown.
-- **User Access is where the access model is read, and it is derived.**
+- **User Access is where the access model is read, and it is derived.** Each
+  colleague is a name and a level; suspend, a new sign-in link and delete wait
+  behind *Manage* on the row, and your own row has none.
   Settings → Who gets in → User access is one screen doing what two half-screens did: the
   back-office directory (who can sign in, at what level, and whether they
   still can) and the **matrix** - rows are the jobs people describe, columns
@@ -348,19 +350,24 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   about a person. `dev_reachouts` is in `ADMIN_REALTIME_TABLES`, so a new
   message arrives without a reload. Both tables and both `dev_contact_*`
   settings survive the debug data reset (see `ops-security.md`).
-  **A settings screen taller than a couple of screens carries a map of
-  itself.** `SettingsJumpNav` + `SettingsSection`
-  (`src/components/admin/SettingsJumpNav.tsx`) put a sticky strip of anchors
-  above Public Site (4,300px) and Programmes & Home Visits (3,100px). Plain
-  `<a href="#id">`, and the ids are prefixed per screen because the shell keeps every opened screen mounted behind `hidden` -- two screens naming a section
-  "Testimonials" would collide on one id. Its `offsetTop` matches
-  `AdminShell`'s: the pre-launch debug bar is fixed and 41px tall, and a strip
-  stuck to `top-0` parks underneath it.
+  **A settings screen is a list of closed rows, one per question an owner
+  has, each saying today's answer.** `Fold` (`src/components/admin/Fold.tsx`,
+  a native `<details>`) takes a plain title ("When a patient can book") and a
+  `now` line ("From 12 hours to 15 days ahead"), so most visits end without
+  opening anything. Inside, `SettingRows` (`SettingRows.tsx`) draws the boxes
+  as one list with **one Save**, off until something changed, and
+  `SettingSwitch` is a switch that saves itself. Do not add a card with its
+  own heading, paragraph and Save: add a row. A row carries one line of help;
+  how it works inside belongs here. The box keeps its `label` (its spoken
+  name) when the title is reworded, because the specs find it by that. Fold
+  ids are prefixed per screen (`booking-`, `prog-`, `public-`, `clinical-`,
+  `access-`) because the shell keeps every opened screen mounted; a spec
+  opens one with `openFold` (`e2e/foldHelpers.ts`).
   **Two settings can be set into a combination where one does nothing, and
   the screen says so.** The join control reads the Session Completed cutoff
   before the join window (`JoinSessionButton`: `completed` wins over
   `isJoinable`), so a cutoff at or below the after-window makes the grace
-  period unreachable. Booking Rules shows an amber line, computed off the
+  period unreachable. Booking rules -> *Joining the video call* shows an amber line, computed off the
   typed values rather than the saved ones so it appears while the owner is
   still deciding. Stated, never refused: both numbers are legitimate alone,
   and which one they meant to move is theirs.
@@ -382,7 +389,7 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   "Costs") make an owner open three of them to find the one answering the
   question they arrived with. The worst case of that was a dead end rather
   than a detour -- promo codes rendered on Money -> Overview while Settings ->
-  Offers, the README and the QA plan all said Money -> Costs, so following
+  Offers, the README and the QA plan all said Prices & areas -> Offers & codes, so following
   that note landed on a screen with no promo codes anywhere on it. A campaign
   belongs beside the figure it costs (*Discounts given*), which is where it
   is now.
@@ -407,7 +414,12 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   the list. Do **not** number them by ordinal in prose: four passages here
   and in `CLAUDE.md` said "the sixth check", "the seventh", "the ninth",
   "the tenth", and every one of them was wrong within two additions, because
-  a check added in the middle renumbers the rest silently. Name the check. The screen reports rather than sets, so it is not an
+  a check added in the middle renumbers the rest silently. Name the check. **The page builds
+  the list once (`systemHealthChecks`) and hands it to the screen**: the screen
+  used to build its own from seven of the thirteen inputs, so Home counted a
+  refunds or pay-later warning that had no card to land on. What needs
+  somebody is drawn first; the rest sit in one closed row, *The other checks*.
+  The screen reports rather than sets, so it is not an
   `AdminFeatureControlTab` view -- `src/lib/systemHealth.ts` decides each
   check's status, its one-line headline, the numbered steps that fix it, and
   the *what this watches* / *for example* pair behind its (i) button, and
@@ -516,7 +528,7 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   `adminScreenHref(section, tab, view)` adds a third, optional `?view=`
   preset, and the target screen applies it to its own filters on arrival:
   `AdminAllSessionsTab` knows `unassigned`, `awaiting_payment`, `today`,
-  `cancelled`, `no_show`, `completed`, `home_visit` and `unpaid`; `AdminPayoutsTab` knows `owed` and
+  `cancelled`, `no_show`, `completed`, `home_visit` and `unpaid`; `PayTherapistsTab` knows `owed` and
   `settled`. Three rules keep it honest. It is **one-shot**:
   `AdminShell.navigate()` deletes `view` on the next tab change, so a preset
   never becomes a filter an admin cannot find the source of, and a repeat
@@ -982,7 +994,7 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   yet") - and the four invite settings on Settings →
   Offers & Discounts (on/off, what the friend gets, what the inviter gets, and the
   ceiling on rewards one patient may earn) plus `promo_codes_enabled`, whose
-  switch sits on Money → Costs beside the campaigns it governs rather than in
+  switch sits on Prices & areas → Offers & codes beside the campaigns it governs rather than in
   Settings, because an admin who has just written a code and cannot see why
   it does nothing is the failure that placement avoids) is read
   through `src/lib/adminSettings.ts` with defaults - don't hardcode these.
@@ -1294,7 +1306,7 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   viewer's scope can open is found by its label, section and description,
   and `ADMIN_SEARCH_TOPICS` (`src/lib/adminSearchTopics.ts`) lists the
   things people come looking for under the words they use -- "promo",
-  "coupon" and "discount code" all find Money -> Costs, where promo codes
+  "coupon" and "discount code" all find Prices & areas -> Offers & codes, where promo codes
   live. A new screen or a moved control updates that list;
   `adminSearchTopics.test.ts` fails on a topic pointing at a screen that
   does not exist. Guard: `e2e/admin-find-and-money.spec.ts` FIND-001.

@@ -368,8 +368,8 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
   has sessions or visits unused (the commonest refusal, read through the same
   ledger helpers as the queue's "already has N unused" line). With
   `care_plan_requires_approval` on and **`care_plan_fast_track_enabled` on
-  (default off - the owner opts in, Settings -> Programmes & Home Visits ->
-  Recommendations)**, `/api/therapist/care-plan/submit` calls
+  (default off - the owner opts in, Settings -> Programmes & home visits ->
+  When a therapist recommends a course)**, `/api/therapist/care-plan/submit` calls
   `tryFastTrackCarePlan` (`carePlanFastTrackServer.ts`) after the version is
   written; `fastTrackVerdict` (`carePlanFastTrack.ts`, tested) publishes only
   when the switch reads on, the version is readable, there is no drift and

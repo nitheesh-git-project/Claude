@@ -173,7 +173,12 @@ test.describe("partner surfaces and back-office credentials", () => {
     // credential somebody else reads off the screen.
     const own = rows.filter({ hasText: QA_EMAILS.admin }).first();
     await expect(own).toBeVisible();
+    await expect(own.getByRole("button", { name: /^Manage / })).toHaveCount(0);
     await expect(own.getByRole("button", { name: "Reset password" })).toHaveCount(0);
+    // Everybody else's waits behind Manage.
+    const other = rows.filter({ hasNotText: QA_EMAILS.admin }).first();
+    await other.getByRole("button", { name: /^Manage / }).click();
+    await expect(other.getByRole("button", { name: /Reset password/ })).toBeVisible();
     await page.screenshot({ path: "/tmp/useraccess-01-rows.png", fullPage: true });
   });
 

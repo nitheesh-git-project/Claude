@@ -5,7 +5,7 @@ import { EmptyState } from "@/components/dashboard/SurfaceCard";
 
 // The admin dashboard's charts, in one place.
 //
-// They were written inside AdminMetricsTab and were private to it, so the
+// They were written inside MoneyMonthTab and were private to it, so the
 // Business Health screen had the choice of importing a 1,700-line screen or
 // drawing its own -- and a second set of charts is a second set of colours, a
 // second empty state and a second answer to "what does a gap in this line
@@ -54,7 +54,7 @@ export type ChartBucket = { label: string; startMs: number; endMs: number };
  * server-rendered HTML shows *before* the observer has run, and it is a fixed
  * 640 -- so on a phone the chart was 640px wide inside a 360px page with
  * nothing clipping it, and the whole document scrolled sideways until
- * hydration measured the container. Money -> Summary overflowed by 321px,
+ * hydration measured the container. Money -> This month overflowed by 321px,
  * which is exactly 640 plus the card and page padding less the viewport.
  * Clipping cannot cost anything after hydration, because the observer reads
  * `contentRect.width`, which an overflow rule does not change; and shrinking

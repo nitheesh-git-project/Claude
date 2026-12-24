@@ -1,7 +1,7 @@
 // The admin's top search finds screens as well as people and sessions.
 //
 // A screen's own label is often not the word somebody types: promo codes
-// live on Money -> Costs, the refund window on Settings -> Booking Rules,
+// live on Money -> Your costs, the refund window on Settings -> Booking Rules,
 // and nobody looks for "Offers & Discounts" when what they want is a
 // coupon. So every screen is found by its label, its section and its
 // description, and the things people actually come looking for are listed
@@ -23,9 +23,9 @@ export type AdminSearchTopic = {
 };
 
 export const ADMIN_SEARCH_TOPICS: AdminSearchTopic[] = [
-  { label: "Promo codes", section: "money", tab: "costs", keywords: ["promo", "promo code", "coupon", "discount code", "voucher", "campaign code", "offer code"] },
-  { label: "First-session offer", section: "settings", tab: "offers", keywords: ["first session", "new patient discount", "welcome offer", "intro offer"] },
-  { label: "Invite rewards", section: "settings", tab: "offers", keywords: ["invite", "referral reward", "refer a friend", "reward"] },
+  { label: "Promo codes", section: "catalog", tab: "offers", keywords: ["promo", "promo code", "coupon", "discount code", "voucher", "campaign code", "offer code"] },
+  { label: "First-session offer", section: "catalog", tab: "offers", keywords: ["first session", "new patient discount", "welcome offer", "intro offer"] },
+  { label: "Invite rewards", section: "catalog", tab: "offers", keywords: ["invite", "referral reward", "refer a friend", "reward"] },
   { label: "Goodwill discount on one session", section: "sessions", tab: "all", keywords: ["goodwill", "money off a session", "reduce price"] },
   { label: "Refunds", section: "money", tab: "refunds", keywords: ["refund", "rfnd_", "money back", "refunded on razorpay"] },
   { label: "Payments", section: "money", tab: "transactions", keywords: ["payment", "razorpay", "pay_", "order_", "transaction", "receipt", "captured"] },

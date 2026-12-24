@@ -8,7 +8,6 @@ import {
   countNeedsYou,
   type FeedItem,
 } from "@/lib/dashboardFeed";
-import { sectionsForScope } from "@/lib/adminScope";
 import { ADMIN_ACTIVITY_LABELS } from "@/lib/adminActivityLog";
 
 function item(id: string, at: string, needsYou = false): FeedItem {

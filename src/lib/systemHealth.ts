@@ -499,7 +499,7 @@ function waitingRoomCheck(
       headline:
         "Turned off. Somebody signed in to your clinic's Google account has to admit each patient and therapist by hand.",
       fix: [
-        "Turn Join Without Approval back on under Settings → Booking Rules to stop the knocking.",
+        "Turn “Let them walk straight into the call” back on under Settings → Booking rules → Joining the video call to stop the knocking.",
       ],
       count: 0,
       evidence: [],
@@ -933,7 +933,7 @@ function settlementsCheck(
     headline: `${plural(disagreements, "session", "sessions")} where the recorded settlement and the Money screens do not agree.`,
     fix: [
       "Nothing here is paid from the recorded settlement yet, so no money has moved on the wrong figure.",
-      "Open Money -> Summary and compare the sessions named below against what they were recorded as worth.",
+      "Open Money -> This month and compare the sessions named below against what they were recorded as worth.",
       "Send this to your developer before anything is settled on these sessions.",
     ],
     count: disagreements,
@@ -1321,7 +1321,7 @@ function payLaterCheck(health: PayLaterHealth | null): HealthCheck {
       headline: `Money received from patients on pay later and money accounted for differ by ${gap}.`,
       fix: [
         "Do not change anything by hand - the figures are the evidence, and editing them loses it.",
-        "Open Money -> Owed by Patients and use Copy for my developer at the foot of this card.",
+        "Open Money -> Patients owe and use Copy for my developer at the foot of this card.",
         "Send that text on. It names every payment and every session involved.",
       ],
       count: 1,
@@ -1362,8 +1362,8 @@ function payLaterCheck(health: PayLaterHealth | null): HealthCheck {
       headline: `Sessions written off and the cost recorded for them differ by ${gap}.`,
       fix: [
         "Do not change anything by hand - the figures are the evidence, and editing them loses it.",
-        "Open Money -> Owed by Patients and use Copy for my developer at the foot of this card.",
-        "Send that text on. Every write-off should have one Bad debt cost against it on Money -> Costs.",
+        "Open Money -> Patients owe and use Copy for my developer at the foot of this card.",
+        "Send that text on. Every write-off should have one Bad debt cost against it on Money -> Your costs.",
       ],
       count: 1,
       evidence,
@@ -1383,7 +1383,7 @@ function payLaterCheck(health: PayLaterHealth | null): HealthCheck {
       status: "attention",
       headline: `${plural(health.refundsToHandBack ?? 0, "refund is", "refunds are")} owed back to a patient and not yet sent${owed}.`,
       fix: [
-        "Open Money -> Owed by Patients. They are listed under 'Refunds to hand back'.",
+        "Open Money -> Payments & refunds -> Refunds. They are listed under 'Needs you'.",
         "Send the money the way they paid it - there is no card payment to reverse, so nothing happens on its own.",
         "Tap Confirm handed back, which is what takes it off this list.",
       ],
@@ -1400,7 +1400,7 @@ function payLaterCheck(health: PayLaterHealth | null): HealthCheck {
       status: "attention",
       headline: `${plural(health.unclosedSessions, "session", "sessions")} happened and were never marked done, so nothing has been recorded for them.`,
       fix: [
-        "Open Money -> Owed by Patients. The sessions are listed under 'Sessions that were never closed'.",
+        "Open Money -> Patients owe. The sessions are listed under 'Sessions that were never closed'.",
         "Open each one on All Sessions and mark it done, once you are sure it went ahead.",
         "The money appears everywhere at once - what the patient owes, your revenue, and the therapist's share.",
       ],
@@ -1423,7 +1423,7 @@ function payLaterCheck(health: PayLaterHealth | null): HealthCheck {
           ? `${plural(health.settlementsWaiting ?? 0, "payment is", "payments are")} waiting to be checked.`
           : `${plural(health.settlementsWaiting ?? 0, "payment is", "payments are")} waiting to be checked, the oldest for ${plural(waited, "day", "days")}.`,
       fix: [
-        "Open Money -> Owed by Patients. They are listed under 'Payments waiting'.",
+        "Open Money -> Patients owe. They are listed under 'Payments waiting'.",
         "Find each one and its reference in your bank statement.",
         "Tap Confirm, or Reject with a reason the patient will read.",
       ],
@@ -1438,7 +1438,7 @@ function payLaterCheck(health: PayLaterHealth | null): HealthCheck {
       status: "attention",
       headline: `${plural(health.patientsOwingAged, "patient has", "patients have")} owed for longer than ${plural(health.agedAfterDays, "day", "days")}.`,
       fix: [
-        "Open Money -> Owed by Patients. The patients are at the top of the list, in amber.",
+        "Open Money -> Patients owe. The patients are at the top of the list, in amber.",
         "Give them a call. These are people you chose to trust, so this is a reminder rather than a concern.",
         "If somebody has stopped paying altogether, turn pay later off on their profile. What they already owe stays owed.",
       ],

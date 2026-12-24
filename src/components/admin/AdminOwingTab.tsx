@@ -2,7 +2,7 @@ import Link from "next/link";
 import AdminScreenLink from "@/components/admin/AdminScreenLink";
 import PagedList from "@/components/dashboard/PagedList";
 import SurfaceCard, { EmptyState } from "@/components/dashboard/SurfaceCard";
-import MoneyGlossary from "@/components/admin/MoneyGlossary";
+import Fold from "@/components/admin/Fold";
 import PayLaterAgeSetting, {
   PayLaterAgeNote,
   PayLaterMasterSwitch,
@@ -18,10 +18,8 @@ import { describeDiscount, type DiscountSource } from "@/lib/discounts";
 import PayLaterSettlementQueue, {
   type QueuedSettlement,
 } from "@/components/admin/PayLaterSettlementQueue";
-import PayLaterRefundQueue from "@/components/admin/PayLaterRefundQueue";
 import PayLaterWriteOffForm from "@/components/admin/PayLaterWriteOffForm";
 import type {
-  PayLaterRefundRow,
   PayLaterWrittenOffRow,
 } from "@/lib/payLaterSettlementServer";
 import { ADMIN_SCOPE_LABELS } from "@/lib/adminScope";
@@ -37,7 +35,7 @@ import {
 import type { PayLaterAgeSettings } from "@/lib/payLaterSettingsServer";
 import { formatRupees } from "@/lib/formatMoney";
 
-// Money → Owed by Patients.
+// Money → Patients owe.
 //
 // The mirror of Payouts: that screen is money out, per person, with the
 // control that settles it; this one is money in, per patient, with the
@@ -84,7 +82,6 @@ export default function AdminOwingTab({
   ceilingPaise = null,
   approvalRequired = true,
   settlements = [],
-  manualRefunds = [],
   writtenOff = [],
   canManageMoney = false,
   trustedCodeByPatient = new Map(),
@@ -107,9 +104,6 @@ export default function AdminOwingTab({
   /** Payments a patient says they have made, waiting to be checked. Oldest
    *  first, and empty on a database without the table. */
   settlements?: QueuedSettlement[];
-  /** Money the clinic has agreed to hand back and has not handed back yet.
-   *  These carry no gateway payment to reverse, so a person has to move it. */
-  manualRefunds?: PayLaterRefundRow[];
   /** Sessions the clinic has decided to stop chasing. Listed because the
    *  decision is reversible and a reversal has to be reachable -- these rows
    *  are dropped from every balance above. */
@@ -253,10 +247,29 @@ export default function AdminOwingTab({
   });
 
   return (
-    <div className="space-y-8">
-      {/* Above the totals, because until these are answered the totals
-          include money that may already be in the bank -- and because a
-          patient is waiting on each one. */}
+    <div className="space-y-5">
+      {/* The answer first. Counted once a session has been given: a booked one
+          owes nothing yet. */}
+      <section className="rounded-2xl border border-slate-200 border-l-4 border-l-teal-600 bg-white p-5 shadow-sm sm:p-6">
+        <h2 className="flex flex-wrap items-center gap-x-2 font-display text-xl font-bold leading-snug text-slate-900 sm:text-2xl">
+          <span>
+            {balances.length === 0
+              ? "No patient owes you anything."
+              : `${balances.length} patient${balances.length === 1 ? " owes" : "s owe"} you ${formatInr(totalPaise)}.`}
+          </span>
+          <MoneyTermInfo term="owed_by_patients" />
+        </h2>
+        <p className={`mt-1.5 text-sm ${isAgedBalance(oldestDays, ageRule) ? "font-semibold text-amber-800" : "text-slate-600"}`}>
+          {oldestDays === null
+            ? "Patients you let pay after their session show here once it is done."
+            : `For sessions already done. The oldest was ${oldestDays} day${oldestDays === 1 ? "" : "s"} ago${
+                isAgedBalance(oldestDays, ageRule) ? ", so it is worth a call" : ""
+              }.`}
+        </p>
+      </section>
+
+      {/* Straight after the total, which still counts them until they are
+          answered -- and a patient is waiting on each one. */}
       {canManageMoney && (
         <PayLaterSettlementQueue
           settlements={settlements}
@@ -265,80 +278,29 @@ export default function AdminOwingTab({
         />
       )}
 
-      {/* The other direction, and above the totals for the same reason: a
-          patient is out of pocket until somebody sends this back, and no
-          gateway is going to do it. */}
-      {canManageMoney && (
-        <PayLaterRefundQueue refunds={manualRefunds} patientNameById={patientNameById} />
-      )}
-
-      <SurfaceCard
-        title="Owed by patients"
-        subtitle="Patients you have allowed to pay after their treatment. Counted once a session has been delivered - a booked session owes nothing."
-      >
-        <div className="flex flex-wrap items-center gap-6">
-          <div>
-            <div className="flex items-center gap-1.5">
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                Total owed
-              </p>
-              <MoneyTermInfo term="owed_by_patients" />
-            </div>
-            <p className="mt-1 text-2xl font-bold text-slate-900">{formatInr(totalPaise)}</p>
-            <p className="text-xs text-slate-500">
-              {balances.length} patient{balances.length === 1 ? "" : "s"} · right now, all time
-            </p>
-          </div>
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Owed longest
-            </p>
-            <p
-              className={`mt-1 text-2xl font-bold ${
-                isAgedBalance(oldestDays, ageRule) ? "text-amber-700" : "text-slate-900"
-              }`}
-            >
-              {oldestDays === null ? "-" : `${oldestDays} day${oldestDays === 1 ? "" : "s"}`}
-            </p>
-            <p className="text-xs text-slate-500">
-              {oldestDays === null
-                ? "Nothing outstanding"
-                : ageSetting.enabled
-                  ? `Anything past ${ageSetting.days} days is worth a call`
-                  : "Ageing warnings are off"}
-            </p>
-          </div>
-        </div>
-        {canManageSettings && (
-          <div className="mt-4">
-            <PayLaterMasterSwitch enabled={featureEnabled} />
-            <div className="mt-4">
-              <PayLaterApprovalSwitch required={approvalRequired} />
-            </div>
-          </div>
-        )}
-        {canManageSettings ? (
-          <PayLaterAgeSetting
-            setting={ageSetting}
-            enabled={ageSetting.enabled}
-            ageDays={balanceAgeDays}
+      <SurfaceCard title="Who owes what">
+        {items.length === 0 ? (
+          <EmptyState
+            icon="fa-hand-holding-heart"
+            title="Nobody owes anything"
+            body="Patients who pay after their treatment will show here once a session has been delivered."
           />
         ) : (
-          <PayLaterAgeNote
-            days={ageSetting.days}
-            enabled={ageSetting.enabled}
-            managerLabel={ADMIN_SCOPE_LABELS.full}
-          />
-        )}
-        {canManageSettings ? (
-          <PayLaterCeilingSetting
-            ceilingPaise={ceilingPaise}
-            owedPaiseByPatient={balances.map((b) => b.owedPaise)}
-          />
-        ) : (
-          <PayLaterCeilingNote
-            ceilingPaise={ceilingPaise}
-            managerLabel={ADMIN_SCOPE_LABELS.full}
+          <PagedList
+            items={items}
+            noun="patient"
+            nounPlural="patients"
+            storageKey="admin-owing"
+            className="space-y-3"
+            filters={
+              ageSetting.enabled
+                ? [
+                    { key: "aged", label: "Owed a while" },
+                    { key: "recent", label: "Recent" },
+                  ]
+                : undefined
+            }
+            filterLabel="Show"
           />
         )}
       </SurfaceCard>
@@ -351,7 +313,7 @@ export default function AdminOwingTab({
       {unclosed.length > 0 && (
         <SurfaceCard
           title="Sessions that were never closed"
-          subtitle="These have been and gone and nobody marked them done - so nothing has been recorded for them at all: nothing owed, nothing earned, and no pay for the therapist."
+          subtitle="Their time has passed and nobody marked them done, so no money is counted for them yet."
         >
           <ul className="space-y-1.5">
             {unclosed.map((a) => (
@@ -376,7 +338,7 @@ export default function AdminOwingTab({
             >
               All Sessions
             </AdminScreenLink>
-            , and the money appears everywhere at once.
+            , and the money shows everywhere.
           </p>
         </SurfaceCard>
       )}
@@ -390,7 +352,7 @@ export default function AdminOwingTab({
       {canManageMoney && writtenOff.length > 0 && (
         <SurfaceCard
           title="Written off"
-          subtitle="Sessions the clinic has decided to stop chasing. The money the clinic earned on them still counts as revenue and the therapist has still been paid - the loss is recorded as a cost on Money → Costs."
+          subtitle="Money you stopped asking for. It counts as one of your costs, and the therapist is still paid."
         >
           <ul className="space-y-2">
             {writtenOff.map((a) => (
@@ -427,34 +389,51 @@ export default function AdminOwingTab({
         </SurfaceCard>
       )}
 
-      <SurfaceCard title="Who owes what">
-        {items.length === 0 ? (
-          <EmptyState
-            icon="fa-hand-holding-heart"
-            title="Nobody owes anything"
-            body="Patients who pay after their treatment will show here once a session has been delivered."
+      <Fold
+        id="pay-later-rules"
+        icon="fa-sliders"
+        title="Pay-later rules"
+        now={
+          !featureEnabled
+            ? "Off: everyone pays before their session"
+            : `On. ${approvalRequired ? "You approve each booking" : "Bookings need no approval"}, ${
+                ceilingPaise === null ? "no limit on what one patient may owe" : `up to ${formatInr(ceilingPaise)} for one patient`
+              }`
+        }
+      >
+        {canManageSettings && (
+          <div className="mt-4">
+            <PayLaterMasterSwitch enabled={featureEnabled} />
+            <div className="mt-4">
+              <PayLaterApprovalSwitch required={approvalRequired} />
+            </div>
+          </div>
+        )}
+        {canManageSettings ? (
+          <PayLaterAgeSetting
+            setting={ageSetting}
+            enabled={ageSetting.enabled}
+            ageDays={balanceAgeDays}
           />
         ) : (
-          <PagedList
-            items={items}
-            noun="patient"
-            nounPlural="patients"
-            storageKey="admin-owing"
-            className="space-y-3"
-            filters={
-              ageSetting.enabled
-                ? [
-                    { key: "aged", label: "Owed a while" },
-                    { key: "recent", label: "Recent" },
-                  ]
-                : undefined
-            }
-            filterLabel="Show"
+          <PayLaterAgeNote
+            days={ageSetting.days}
+            enabled={ageSetting.enabled}
+            managerLabel={ADMIN_SCOPE_LABELS.full}
           />
         )}
-      </SurfaceCard>
-
-      <MoneyGlossary />
+        {canManageSettings ? (
+          <PayLaterCeilingSetting
+            ceilingPaise={ceilingPaise}
+            owedPaiseByPatient={balances.map((b) => b.owedPaise)}
+          />
+        ) : (
+          <PayLaterCeilingNote
+            ceilingPaise={ceilingPaise}
+            managerLabel={ADMIN_SCOPE_LABELS.full}
+          />
+        )}
+      </Fold>
     </div>
   );
 }

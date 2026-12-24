@@ -3,20 +3,22 @@
 import { useOptimistic, useState, useTransition } from "react";
 import { useSaveSetting } from "@/lib/useSaveSetting";
 import { useRouter } from "@/lib/useRouter";
+import Fold from "@/components/admin/Fold";
+import { SettingSwitch } from "@/components/admin/SettingRows";
 import type { AdminSettings, ContactScanMode } from "@/lib/adminSettings";
 
 const SCAN_MODE_COPY: Record<ContactScanMode, { label: string; help: string }> = {
   flag_and_block: {
-    label: "Record everything, refuse payment details",
-    help: "A UPI handle or a payment link in a message to a patient is refused, with a message explaining why. Phone numbers, emails and links are delivered and recorded for you to look at.",
+    label: "Stop payment details, note the rest",
+    help: "A UPI id or payment link is not sent, and they are told why. Phone numbers, emails and links are sent and noted for you.",
   },
   flag_only: {
-    label: "Record everything, refuse nothing",
-    help: "Nothing is ever blocked. Use this if you want to see what the check would catch before it starts refusing anything.",
+    label: "Only note it",
+    help: "Everything is sent. You see what the check found.",
   },
   off: {
     label: "Off",
-    help: "No messages are checked and nothing is recorded.",
+    help: "Nothing is checked or noted.",
   },
 };
 
@@ -36,16 +38,15 @@ export default function ContactControlsForm({ settings }: { settings: AdminSetti
   const router = useRouter();
 
   const [optimisticMode, setOptimisticMode] = useOptimistic(settings.contactScanMode);
-  const [optimisticMasking, setOptimisticMasking] = useOptimistic(settings.contactMaskingEnabled);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
-  function save(key: string, value: string | boolean, apply: () => void) {
+  function save(mode: ContactScanMode) {
     setError(null);
     startTransition(async () => {
-      apply();
+      setOptimisticMode(mode);
       try {
-        await saveSetting(key, value);
+        await saveSetting("contact_scan_mode", mode);
         router.refresh();
       } catch (e) {
         setError(e instanceof Error ? e.message : "Could not save. Please try again.");
@@ -54,86 +55,52 @@ export default function ContactControlsForm({ settings }: { settings: AdminSetti
   }
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-      <h2 className="font-display text-lg font-bold text-slate-800">
-        Patient contact and messages
-      </h2>
-      <p className="mt-1 text-xs text-slate-500">
-        Treatment is paid for through this platform, so a patient should never be asked to
-        pay another way. These two controls make that hard to do by accident and visible
-        when it is not.
-      </p>
-
-      <div className="mt-6 space-y-6">
-        <div>
-          <p className="text-sm font-bold text-slate-800">Checking what therapists write</p>
-          <p className="mt-1 text-xs text-slate-500">
-            Applies to recommendations, proposed times and exam notes - everything a
-            patient reads. Clinical text with numbers in it (doses, repetitions, dates) is
-            never affected.
-          </p>
-          <div className="mt-3 space-y-2">
-            {(Object.keys(SCAN_MODE_COPY) as ContactScanMode[]).map((mode) => (
-              <label
-                key={mode}
-                className={`flex cursor-pointer gap-3 rounded-xl border p-3 transition ${
-                  optimisticMode === mode
-                    ? "border-teal-300 bg-teal-50/60"
-                    : "border-slate-200 hover:bg-slate-50"
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="contact_scan_mode"
-                  className="mt-0.5"
-                  checked={optimisticMode === mode}
-                  disabled={isPending}
-                  onChange={() =>
-                    save("contact_scan_mode", mode, () => setOptimisticMode(mode))
-                  }
-                />
-                <span>
-                  <span className="block text-xs font-bold text-slate-800">
-                    {SCAN_MODE_COPY[mode].label}
-                  </span>
-                  <span className="mt-0.5 block text-[11px] text-slate-500">
-                    {SCAN_MODE_COPY[mode].help}
-                  </span>
-                </span>
-              </label>
-            ))}
-          </div>
-        </div>
-
-        <div className="border-t border-slate-100 pt-5">
-          <label className="flex cursor-pointer items-start gap-3">
-            <input
-              type="checkbox"
-              className="mt-0.5"
-              checked={optimisticMasking}
-              disabled={isPending}
-              onChange={() =>
-                save("contact_masking_enabled", !optimisticMasking, () =>
-                  setOptimisticMasking(!optimisticMasking)
-                )
-              }
-            />
-            <span>
-              <span className="block text-sm font-bold text-slate-800">
-                Hide patient numbers until a therapist asks
+    <Fold
+      id="access-contact"
+      icon="fa-user-shield"
+      title="Phone numbers and payment details"
+      now={`Numbers ${settings.contactMaskingEnabled ? "hidden until a therapist asks" : "shown to therapists"}. Messages ${settings.contactScanMode === "off" ? "not checked" : "checked"}`}
+    >
+      <SettingSwitch
+        settingKey="contact_masking_enabled"
+        title="Hide patient numbers until a therapist asks"
+        help="They see the last three digits. They can show the full number around the time of a session, and each time is recorded."
+        value={settings.contactMaskingEnabled}
+      />
+      <fieldset className="mt-5 border-t border-slate-100 pt-5">
+        <legend className="float-left mb-1 w-full text-sm font-semibold text-slate-900">Check what therapists write to patients</legend>
+        <p className="clear-both text-sm text-slate-600">
+          So nobody is asked to pay outside the clinic. Doses, repetitions and dates are never affected.
+        </p>
+        <div className="mt-3 space-y-2">
+          {(Object.keys(SCAN_MODE_COPY) as ContactScanMode[]).map((mode) => (
+            <label
+              key={mode}
+              className={`flex cursor-pointer gap-3 rounded-xl border p-3 transition ${
+                optimisticMode === mode ? "border-teal-600 bg-teal-50/60" : "border-slate-200 hover:bg-slate-50"
+              }`}
+            >
+              <input
+                type="radio"
+                name="contact_scan_mode"
+                className="mt-1"
+                checked={optimisticMode === mode}
+                disabled={isPending}
+                onChange={() => save(mode)}
+              />
+              <span>
+                <span className="block text-sm font-semibold text-slate-900">{SCAN_MODE_COPY[mode].label}</span>
+                <span className="mt-0.5 block text-sm text-slate-600">{SCAN_MODE_COPY[mode].help}</span>
               </span>
-              <span className="mt-1 block text-xs text-slate-500">
-                Session cards show the last three digits. A therapist can reveal the full
-                number for a session they are running - around the time of a video call, or
-                any time on the day of a home visit - and each reveal is recorded. Switch
-                this off and every number is shown on every card, as it was before.
-              </span>
-            </span>
-          </label>
+            </label>
+          ))}
         </div>
-      </div>
-
-      {error && <p className="mt-4 text-xs font-semibold text-red-600">{error}</p>}
-    </div>
+      </fieldset>
+      {error && (
+        <p role="alert" className="mt-4 text-sm font-semibold text-red-700">
+          {error}
+        </p>
+      )}
+    </Fold>
   );
 }

@@ -241,7 +241,7 @@ The revenue split and its two invariants, payouts, settlements, Business Health,
   automatically from what was collected online (charged on gross, since a
   processor keeps its fee through a refund, and skipped for cash-on-visit,
   which never touches a gateway), and `business_expenses`, hand-entered on
-  Money → Costs and dated by `incurred_on` rather than when someone typed
+  Money → Your costs and dated by `incurred_on` rather than when someone typed
   it in. Before that table existed no screen could honestly say "profit",
   which is why none of them did. With no costs recorded for a range,
   Operating profit is a ceiling and the screen says so rather than
@@ -249,11 +249,21 @@ The revenue split and its two invariants, payouts, settlements, Business Health,
   it "net profit".
 - **Money answers financial questions; Sessions answers operational ones.**
   No-show, cancellation and repeat-booking rates and sessions-per-therapist
-  live under **Sessions → How it's going**, not Money - a no-show rate is about
-  how the clinic runs, not about its books. `AdminMetricsTab` renders all
-  three slices (`summary`, `breakdown`, `delivery`) off one pass of the
-  same maths, so adding a figure means choosing which question it answers,
-  not duplicating a calculation.
+  live under **Sessions → How it's going → Numbers**, not Money - a no-show rate is about
+  how the clinic runs, not about its books. `MoneyMonthTab` (the summary),
+  `MoneyBreakdownTab` (by treatment, therapist, patient) and
+  `SessionNumbersTab` all read `moneyMonth.ts`, so adding a figure means
+  choosing which question it answers, not duplicating a calculation.
+- **One job, one Money screen.** This month (summary, Your costs, By
+  treatment & therapist), Pay therapists (one row a therapist: They earned,
+  Cash they hold, You pay, with the cash visits and the payout request in the
+  same row), Patients owe, Payments & refunds, For your accountant. Every
+  refund that needs a person is one list, `refundJobs` in `refundQueue.ts`,
+  on the Refunds screen and nowhere else. A rule changed once a year sits in
+  a `Fold` (title, where it stands now, the control inside).
+- **The month a person sees and the accountant's page agree.** Both read
+  `moneyLines`; `keptPaise(pl)` is "You kept" on both. Money that came in
+  with no share set is named (`unsplitPaise`), never spread quietly.
 - **A balance is never date-filtered.** "Owed to therapists" is all-time and
   net of cash held, matching the Payouts screen and what the Pay button
   actually transfers - scoping it to the range in view let an admin read
@@ -368,7 +378,7 @@ The revenue split and its two invariants, payouts, settlements, Business Health,
   the remittance, so recording the deduction and then failing to close the
   collections let the next run net the same rupees off again -- and still only
   fires when the payout fully absorbs the cash, since a therapist holding more
-  than they are owed keeps that difference on the Cash Ledger as a real debt
+  than they are owed keeps that difference on the Pay therapists screen as a real debt
   the other way. The compare-and-swap is unchanged: only rows still
   `therapist_payout_paid_at is null` are claimed and the claimed ids come back,
   so the response is what this request won rather than a phantom total.
@@ -399,11 +409,11 @@ The revenue split and its two invariants, payouts, settlements, Business Health,
 - **Netting cash off a payout is a remittance.** `settle-therapist-payout`
   reduces the transfer by the cash a therapist is holding, so it marks
   exactly those visits `cash_remitted_at` in the same run. Without that the
-  same rupees were deducted again on the next payout and the Cash Ledger
+  same rupees were deducted again on the next payout and the Pay therapists screen
   went on asking someone to chase money already recovered. The one
   exception is a therapist holding **more** than they are owed: the transfer
   floors at zero, the difference stays as `stillOwedToBusinessPaise`, and
-  those collections deliberately stay open on the Cash Ledger for a person
+  those collections deliberately stay open on the Pay therapists screen for a person
   to chase.
 - **A figure a screen reads must have a screen that writes it, and a therapist's
   home-visit share had none.** `profiles.home_visit_revenue_share_percent` is

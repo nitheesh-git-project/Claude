@@ -32,6 +32,7 @@ import {
   insertPastFixtureAppointment,
   profileIdFor,
 } from "./helpers";
+import { openFold } from "./foldHelpers";
 
 test.setTimeout(240_000);
 
@@ -175,6 +176,7 @@ test.describe("the clinic's switches", () => {
   test("CFT-004: Settings -> Clinical Questions shows the sternal rule and the switch lists", async ({ page }) => {
     await page.context().addCookies(await browserCookiesFor(QA_EMAILS.admin));
     await page.goto(settings, { waitUntil: "domcontentloaded" });
+    await openFold(page, "clinical-library");
     const control = page.getByTestId("check-library-settings");
     await expect(control).toBeVisible(SEEN);
     await expect(control).toContainText("After open-heart surgery");

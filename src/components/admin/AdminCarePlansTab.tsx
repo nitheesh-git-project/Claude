@@ -801,8 +801,8 @@ function AuthorOnBehalf({
         title="No programme to recommend"
         body={
           options.length === 0
-            ? "No condition has a price to recommend at. Turn one on, or set its price, under Catalog → Conditions."
-            : "This session's condition has no price to recommend at. Check it under Catalog → Conditions, or pick another session."
+            ? "No condition has a price to recommend at. Turn one on, or set its price, under Prices & areas → Conditions & prices."
+            : "This session's condition has no price to recommend at. Check it under Prices & areas → Conditions & prices, or pick another session."
         }
       />
     ) : null;

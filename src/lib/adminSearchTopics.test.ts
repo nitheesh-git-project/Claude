@@ -23,7 +23,7 @@ describe("admin search: screens and topics", () => {
   it("finds promo codes by the words people use, on the screen they live on", () => {
     for (const q of ["promo", "Promo code", "coupon", "discount code"]) {
       const [first] = searchAdminScreens(all, q);
-      expect(first, q).toMatchObject({ label: "Promo codes", section: "money", tab: "costs", where: "Money › Costs & offers" });
+      expect(first, q).toMatchObject({ label: "Promo codes", section: "catalog", tab: "offers", where: "Prices & areas › Offers & codes" });
     }
   });
 
@@ -38,7 +38,7 @@ describe("admin search: screens and topics", () => {
   });
 
   it("offers only screens this viewer can open, and needs two letters", () => {
-    const clinical = all.filter((s) => s.section !== "money");
+    const clinical = all.filter((s) => s.section !== "money" && s.tab !== "offers");
     expect(searchAdminScreens(clinical, "promo")).toEqual([]);
     expect(searchAdminScreens(all, "p")).toEqual([]);
   });

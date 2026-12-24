@@ -82,7 +82,7 @@ A trusted patient treated first and settling afterwards: the grant, the booking 
   "used", "cancelled" and "not yours", so probing learns nothing. Redeeming
   writes exactly what `set-patient-pay-later` writes -- reason ("Trusted-patient
   code X: ..."), the admin who made the code as grantor -- plus
-  `profiles.pay_later_code_id`, which Owed by Patients shows beside the
+  `profiles.pay_later_code_id`, which Patients owe shows beside the
   balance. Profile first, code second; a code spent by someone else in
   between puts the profile back, so a code is never spent on a grant that
   did not happen. **It is never a discount** and moves no money.
@@ -191,8 +191,7 @@ A trusted patient treated first and settling afterwards: the grant, the booking 
      invite half another checkout holds), the ceiling is checked **again**
      against the amount actually written; a refusal there leaves the claims
      on the appointment, where the pay-now path picks them up.
-     With no ceiling set, the two figures on Money -> Owed by
-     Patients are the whole of the early warning: the total, and
+     With no ceiling set, the two figures on Money -> Patients owe are the whole of the early warning: the total, and
      `oldestOwedAgeDays` against `site_settings.pay_later_aged_after_days`.
      That threshold is configurable where one in this codebase normally is not,
      precisely because it is the only automatic warning the feature has -- a
@@ -535,7 +534,7 @@ A trusted patient treated first and settling afterwards: the grant, the booking 
        is deliberately left alone -- it has no figure of its own that an
        unrecorded hand-back would falsify.
      - **`manual_refunds` splits in two.** It counted every `manual_pending`
-       row and linked to Money -> Pay therapists, whose Cash Ledger lists home
+       row and linked to Money -> Pay therapists, whose cash list lists home
        visits -- so a pay-later refund would be counted there and actionable
        nowhere. `pay_later_refunds` is its own key linking to Owed by
        Patients; the two sum to the old total, so no count moved.

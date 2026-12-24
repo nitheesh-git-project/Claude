@@ -1,5 +1,5 @@
 // Pure aggregation functions for the admin Metrics tab - kept separate from
-// AdminMetricsTab.tsx so the actual math can be unit-tested without needing
+// MoneyMonthTab.tsx so the actual math can be unit-tested without needing
 // to render the component.
 
 import { SESSION_FEE_PAISE } from "@/lib/pricing";
@@ -44,8 +44,8 @@ export type MetricsAppointment = ShareBaseFacts & {
   // Added for the Financial Summary / Therapist & Patient Ledger section --
   // widened rather than given its own narrower type, since this is always
   // the exact same `appointments` array page.tsx already passes to
-  // AdminPayoutsTab/AdminPaymentHistoryTab in full; this just lets
-  // AdminMetricsTab reuse computeTherapistPayoutSummary directly instead of
+  // PayTherapistsTab/AdminPaymentHistoryTab in full; this just lets
+  // MoneyMonthTab reuse computeTherapistPayoutSummary directly instead of
   // re-deriving the same math.
   concern: string | null;
   razorpay_payment_id: string | null;
@@ -117,6 +117,9 @@ export function filterBySlotRange(
 // Weekly buckets for a short range, monthly for a longer one - matches how
 // someone actually reads a trend at each zoom level (a year of weekly bars
 // is unreadable, a month of monthly bars is meaningless).
+/** India has no daylight saving, so the clinic's offset is a constant. */
+const CLINIC_OFFSET_MS = 5.5 * 3_600_000;
+
 export type BucketGranularity = "auto" | "weekly" | "monthly";
 
 export function buildBuckets(
@@ -140,26 +143,23 @@ export function buildBuckets(
   // can shift a bucket's calendar date depending on which one rendered.
   const monthly = granularity === "monthly" || (granularity === "auto" && spanDays > 45);
   if (monthly) {
-    const cursor = new Date(fromMs);
+    // Months of the clinic's calendar. Cut at UTC midnight, a range starting on
+    // the 1st opened with an empty bar for the month before.
+    const cursor = new Date(fromMs + CLINIC_OFFSET_MS);
     cursor.setUTCDate(1);
     cursor.setUTCHours(0, 0, 0, 0);
-    while (cursor.getTime() <= toMs) {
-      const start = cursor.getTime();
-      const next = new Date(cursor);
-      next.setUTCMonth(next.getUTCMonth() + 1);
-      buckets.push({
-        label: cursor.toLocaleDateString("en-IN", { month: "short", year: "2-digit", timeZone: "UTC" }),
-        startMs: start,
-        endMs: next.getTime(),
-      });
+    while (cursor.getTime() - CLINIC_OFFSET_MS < toMs || buckets.length === 0) {
+      const label = cursor.toLocaleDateString("en-IN", { month: "short", year: "2-digit", timeZone: "UTC" });
+      const startMs = cursor.getTime() - CLINIC_OFFSET_MS;
       cursor.setUTCMonth(cursor.getUTCMonth() + 1);
+      buckets.push({ label, startMs, endMs: cursor.getTime() - CLINIC_OFFSET_MS });
     }
   } else {
     let start = fromMs;
-    while (start <= toMs) {
+    while (start < toMs || buckets.length === 0) {
       const end = start + 7 * 86_400_000;
       buckets.push({
-        label: new Date(start).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" }),
+        label: new Date(start).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }),
         startMs: start,
         endMs: end,
       });
@@ -377,6 +377,7 @@ export type MoneyLine = {
   therapistId: string | null;
   slotMs: number;
   slotTime: string;
+  categoryId: string | null;
   visitMode: string | null;
   status: string | null;
   paidPaise: number;
@@ -513,6 +514,7 @@ export function moneyLineFor(
     therapistId: a.therapist_id ?? null,
     slotMs: new Date(a.slot_time).getTime(),
     slotTime: a.slot_time,
+    categoryId: a.category_id ?? null,
     visitMode: a.visit_mode ?? null,
     status: a.status ?? null,
     paidPaise,
@@ -707,13 +709,14 @@ export type PeriodChange = {
 export function comparePeriod(
   currentPaise: number,
   previousPaise: number,
-  periodNoun: string
+  /** The earlier stretch by name: "the 30 days before", "the same days last month". */
+  previousName: string
 ): PeriodChange {
   if (previousPaise === 0) {
     return {
       percent: null,
       direction: currentPaise > 0 ? "up" : "flat",
-      label: currentPaise > 0 ? `Nothing in the ${periodNoun} before` : `Same as the ${periodNoun} before`,
+      label: currentPaise > 0 ? `Nothing came in over ${previousName}` : `Same as ${previousName}`,
     };
   }
 
@@ -721,20 +724,20 @@ export function comparePeriod(
   // Under half a percent either way is noise, and an arrow over noise is a
   // signal an owner learns to ignore.
   if (Math.abs(percent) < 0.5) {
-    return { percent, direction: "flat", label: `Level with the ${periodNoun} before` };
+    return { percent, direction: "flat", label: `Level with ${previousName}` };
   }
   // "2105% more" is a sum the reader has to undo; "22 times" is the point.
   if (percent >= 200) {
     return {
       percent,
       direction: "up",
-      label: `${Math.round(currentPaise / previousPaise)} times the ${periodNoun} before`,
+      label: `${Math.round(currentPaise / previousPaise)} times ${previousName}`,
     };
   }
   const rounded = Math.abs(percent) >= 10 ? Math.round(Math.abs(percent)) : Number(Math.abs(percent).toFixed(1));
   return {
     percent,
     direction: percent > 0 ? "up" : "down",
-    label: `${rounded}% ${percent > 0 ? "more" : "less"} than the ${periodNoun} before`,
+    label: `${rounded}% ${percent > 0 ? "more" : "less"} than ${previousName}`,
   };
 }

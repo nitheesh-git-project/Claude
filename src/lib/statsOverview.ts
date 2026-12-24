@@ -1,7 +1,7 @@
 // The stats page's figures (/stats, behind its door): Overview and Money.
 //
 // Everything here is a reading of the same rows, through the same functions,
-// as Admin -> Money -> Summary: moneyByBucketFor for every money figure,
+// as Admin -> Money -> This month: moneyByBucketFor for every money figure,
 // packageRevenueInRange for packages, gatewayFeePaise / operatingResult for
 // what is left after costs, computeNoShowRate / computeCancellationRate for
 // how sessions went. Same dates in, same rupees out -- the stats page is a
@@ -55,7 +55,7 @@ export function istMidnight(ms: number): number {
 }
 
 /**
- * The dates a range covers, the way Admin -> Money -> Summary reads its From
+ * The dates a range covers, the way Admin -> Money -> This month reads its From
  * and To boxes: from midnight (IST) `days` days ago, up to the end of today.
  * So "90 days" here is the Summary screen's own default range, to the rupee.
  */
@@ -142,7 +142,7 @@ export type StatsSnapshot = {
   /** One entry per bar: when it starts and ends. */
   buckets: { startMs: number; endMs: number }[];
   money: {
-    /** Paid minus refunded: Admin -> Money -> Summary's net revenue. */
+    /** Paid minus refunded: Admin -> Money -> This month's net revenue. */
     netPaise: number;
     /** Sessions in the range that count towards it: paid, or delivered on agreed terms. */
     paidSessions: number;

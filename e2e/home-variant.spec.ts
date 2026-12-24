@@ -12,6 +12,7 @@
 // cookie and writes nothing to the database.
 import { test, expect } from "@playwright/test";
 import { BASE, QA_EMAILS, answerCookieConsent, browserCookiesFor, cookieHeaderFor, waitForSplashToClear } from "./helpers";
+import { openFold } from "./foldHelpers";
 
 const SETTINGS = `${BASE}/admin/dashboard?section=settings&tab=website&sub=public`;
 
@@ -54,6 +55,7 @@ test("HOME-003 the new home page can go live now its videos are in", async ({ pa
   await context.addCookies(await browserCookiesFor(QA_EMAILS.admin));
   await answerCookieConsent(page);
   await page.goto(SETTINGS);
+  await openFold(page, "public-home-page");
   const mix = page.getByTestId("home-variant-mix");
   await expect(mix).toBeVisible({ timeout: 60_000 });
   await expect(mix.getByRole("button", { name: "Make it live" })).toBeVisible();
@@ -72,6 +74,7 @@ test("HOME-004 an admin previews the new home page on their own browser, then tu
   await answerCookieConsent(page);
 
   await page.goto(SETTINGS);
+  await openFold(page, "public-home-page");
   const card = page.getByTestId("home-variant");
   await expect(card).toBeVisible({ timeout: 60_000 });
 
@@ -210,6 +213,7 @@ test("HOME-004 an admin previews the new home page on their own browser, then tu
   }
 
   await page.goto(SETTINGS);
+  await openFold(page, "public-home-page");
   const again = page.getByTestId("home-variant").getByRole("switch", { name: "Preview the new home page on this browser" });
   await expect(again).toHaveAttribute("aria-checked", "true", { timeout: 60_000 });
   await again.click();

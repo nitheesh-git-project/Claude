@@ -1037,12 +1037,16 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
 - **Patient text floor: 16px body, 14px secondary, nothing under 13px** on
   everything a patient reads (the booking wizard, session cards, the waiting
   screen, the pending-approval page). On the dashboard it is one place,
-  `.dash-readable` (globals.css, set by the patient, therapist and hospital shells): shared
+  `.dash-readable` (globals.css, set by the patient, therapist and hospital shells and the back office's layout): shared
   components keep `text-xs` for clinicians and read as 14px there, small print
   a shade darker, and dialogs opened from it follow (`data-overlay`,
   `OverlayPortal`). Never raise a size in a shared component for the patient's
   sake; HPL-008 measures the page. The phone tab bar and rail
   labels are 12px with wrapping allowed because six columns share 360px.
+- **Back-office controls are easy to hit in one place too:** `.dash-tap`
+  (globals.css, set by the back office's layout) gives a bare input 44px and a
+  bare button 40px (44px on a touch screen). It sits in the base layer, so a
+  height written on a control still wins; a square icon button writes its own.
 - **A patient waiting on approval is not made to wait.** `/pending-approval`
   for a patient leads with **Book your first session** (`/book`; checkout opens
   the account, so booking is the quickest way in), says the wait in words

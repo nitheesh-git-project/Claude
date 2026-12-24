@@ -35,14 +35,14 @@ export default function PainMapQuestionEditor({
 
   return (
     <div>
-      <label htmlFor={selectId} className="block text-xs font-semibold text-slate-600 mb-1">
+      <label htmlFor={selectId} className="block text-sm font-semibold text-slate-800 mb-1">
         Region
       </label>
       <select
         id={selectId}
         value={region}
         onChange={(e) => setRegion(e.target.value as PainMapRegionKey)}
-        className="mb-4 p-2 rounded-lg border border-slate-300 text-sm"
+        className="mb-5 px-3 py-2.5 rounded-lg border border-slate-300 text-sm"
       >
         {PAIN_MAP_REGIONS.map((r) => (
           <option key={r.key} value={r.key}>
@@ -56,7 +56,7 @@ export default function PainMapQuestionEditor({
         {grouped.map(({ group, questions: rows }, i) => (
           <section key={i}>
             <h4 className="text-xs font-bold text-slate-700">{group.title}</h4>
-            <p className="mt-0.5 mb-2 text-[11px] text-slate-500">{group.blurb}</p>
+            <p className="mt-0.5 mb-2 text-sm text-slate-500">{group.blurb}</p>
             <div className="space-y-3">
               {rows.map((q) => (
                 <QuestionRow key={q.key} region={region} questionKey={q.key} text={q.text} />
@@ -104,7 +104,7 @@ function QuestionRow({
   return (
     <div className="flex items-start gap-2">
       <label className="flex-1 block">
-        <span className="block text-[11px] font-semibold text-slate-500 mb-1">
+        <span className="block text-sm font-semibold text-slate-800 mb-1">
           {questionShortLabel(questionKey)}
         </span>
         <textarea data-draft={`admin-painmap-q:${questionKey}`}
@@ -114,17 +114,24 @@ function QuestionRow({
             setSaved(false);
           }}
           rows={1}
-          className="w-full p-2 rounded-lg border border-slate-300 text-sm"
+          className="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-sm"
         />
-        {error && <p className="text-[11px] text-red-600 mt-1">{error}</p>}
+        {error && <p className="text-sm text-red-600 mt-1">{error}</p>}
       </label>
-      <button
-        onClick={handleSave}
-        disabled={saving || value === text}
-        className="mt-6 shrink-0 bg-slate-800 hover:bg-slate-900 disabled:opacity-40 text-white text-xs font-semibold px-3 py-2 rounded-lg transition"
-      >
-        {saving ? "Saving..." : saved ? "Saved" : "Save"}
-      </button>
+      {/* Drawn only when there is something to save, so a list of twenty
+          questions is not a list of twenty buttons. */}
+      {saved && !error ? (
+        <span role="status" className="mt-9 w-16 shrink-0 text-sm font-semibold text-teal-700">Saved.</span>
+      ) : value !== text ? (
+        <button
+          type="button"
+          onClick={handleSave}
+          disabled={saving}
+          className="mt-7 min-h-11 shrink-0 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60"
+        >
+          {saving ? "Saving…" : "Save"}
+        </button>
+      ) : null}
     </div>
   );
 }

@@ -385,7 +385,7 @@ const detectCompletionWithoutPayment: Detector = async (admin, rule, ctx) => {
     .eq("status", "completed")
     .neq("payment_status", "paid")
     // A session on pay-later terms IS backed: the sale is recorded, the
-    // revenue is counted and the debt is on Money -> Owed by Patients. This
+    // revenue is counted and the debt is on Money -> Patients owe. This
     // rule's whole meaning is "the clinic was never paid and has no record of
     // selling it", which is false here -- so without this line every session
     // one of these patients ever has raises a high-severity signal, and the
@@ -739,7 +739,7 @@ const detectPostConsultationDropout: Detector = async (admin, rule, ctx) => {
  * everyone, and the alternative is that nothing watches at all.
  *
  * It reads the admin's own number rather than carrying a threshold in its
- * config, so the amber on Money -> Owed by Patients and the signal here can
+ * config, so the amber on Money -> Patients owe and the signal here can
  * never disagree about what "a while" means.
  *
  * A flag is not an accusation and carries no penalty. Nothing is suspended,

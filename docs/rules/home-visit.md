@@ -304,7 +304,7 @@ A delivery mode rather than a parallel booking system: service areas, the travel
   what a therapist's payout actually transfers
   (`src/lib/therapistCashLedger.ts`), and a cash refund with no Razorpay
   payment behind it becomes `refund_status: 'manual_pending'`, surfaced on
-  the admin Cash Ledger until an admin confirms the cash was handed back.
+  the admin Pay therapists screen until an admin confirms the cash was handed back.
   `visits_used` counts visits **claimed** (scheduled or completed), never
   completed - identical rule to `sessions_used`, see the counter-semantics
   comment beside `home_visit_package_purchases` in `schema.sql`. See the

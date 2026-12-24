@@ -81,7 +81,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         error:
-          "Pay later is switched off for the whole clinic. Turn it on under Money - Owed by Patients first.",
+          "Pay later is switched off for the whole clinic. Turn it on under Money - Patients owe first.",
       },
       { status: 409 }
     );

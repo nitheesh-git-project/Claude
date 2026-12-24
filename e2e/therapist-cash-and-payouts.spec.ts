@@ -149,18 +149,20 @@ function owedToYou(page: Page) {
   return page.getByTestId("earnings-summary").getByRole("heading");
 }
 
-/** The therapist's row on Money -> Payouts, found across the list's pages. */
+/** The therapist's row on Money -> Pay therapists, found across the list's pages. */
 async function payoutsRow(page: Page) {
   await page.context().addCookies(await browserCookiesFor(QA_EMAILS.admin));
   await page.goto(`${BASE}/admin/dashboard?section=money&tab=payouts`);
   await waitForSplashToClear(page);
-  await expect(page.getByRole("heading", { name: /Therapist Payouts/ }).filter({ visible: true })).toBeVisible();
-  const row = page.getByRole("row").filter({ hasText: therapist.name }).filter({ visible: true });
-  expect(await pageUntilVisible(page, "therapists", row), `${therapist.name} on Payouts`).toBe(true);
+  const pay = page.getByTestId("pay-therapists");
+  await expect(pay).toBeVisible();
+  await pay.getByRole("button", { name: /^Everyone/ }).click();
+  const row = pay.getByTestId("pay-row").filter({ hasText: therapist.name });
+  expect(await pageUntilVisible(page, "therapists", row), `${therapist.name} on Pay therapists`).toBe(true);
   return row;
 }
 
-test("TCP-001: the therapist's earnings screen and the admin's Payouts row owe the same amount", async ({ browser }) => {
+test("TCP-001: the therapist's earnings screen and the admin's Pay therapists row owe the same amount", async ({ browser }) => {
   test.setTimeout(120_000);
   const therapistPage = await browser.newPage();
   const adminPage = await browser.newPage();
@@ -174,12 +176,12 @@ test("TCP-001: the therapist's earnings screen and the admin's Payouts row owe t
     await expect(card.getByText(formatInr(settledCut), { exact: true }).first()).toBeVisible();
 
     const row = await payoutsRow(adminPage);
-    const cells = row.getByRole("cell");
-    await expect(cells.nth(1)).toHaveText("2"); // completed
-    await expect(cells.nth(2)).toHaveText("1"); // upcoming
-    await expect(cells.nth(3)).toHaveText(formatInr(DELIVERED_PAISE + SETTLED_PAISE + UPCOMING_PAISE)); // revenue billed
-    await expect(cells.nth(4)).toHaveText(formatInr(owed + settledCut)); // therapist's share
-    await expect(cells.nth(6)).toHaveText(`${formatInr(owed)} owed`);
+    // Two done, one of them paid out already; the upcoming one earns nothing yet.
+    await expect(row.getByTestId("payout-last-paid")).toContainText("2 sessions done");
+    const figures = row.getByTestId("pay-figures");
+    await expect(figures.getByText("They earned").locator("..")).toContainText(formatInr(owed));
+    await expect(figures.getByText("You pay").locator("..")).toContainText(formatInr(owed));
+    await expect(row.getByRole("button", { name: `Pay ${formatInr(owed)}` })).toBeVisible();
   } finally {
     await therapistPage.close();
     await adminPage.close();
@@ -229,9 +231,10 @@ test("TCP-002: cash at the door is recorded once, by the visit's own therapist, 
   const adminPage = await browser.newPage();
   try {
     const row = await payoutsRow(adminPage);
-    await expect(row.getByRole("cell").nth(6)).toHaveText(
-      `${formatInr(net)} net (${formatInr(owed)} owed − ${formatInr(cashAtDoor)} held)`
-    );
+    const figures = row.getByTestId("pay-figures");
+    await expect(figures.getByText("They earned").locator("..")).toContainText(formatInr(owed));
+    await expect(figures.getByText("Cash they hold").locator("..")).toContainText(formatInr(cashAtDoor));
+    await expect(figures.getByText("You pay").locator("..")).toContainText(formatInr(net));
   } finally {
     await adminPage.close();
   }
@@ -301,7 +304,7 @@ test("TCP-003: a payout request asks for the net figure once, and settling it cl
     await expect(owedToYou(afterTherapist)).toHaveText(formatInr(0));
     await expect(afterTherapist.locator("#receipts").getByText(formatInr(net), { exact: true }).first()).toBeVisible();
     const row = await payoutsRow(afterAdmin);
-    await expect(row.getByRole("cell").nth(6)).toHaveText("Paid");
+    await expect(row.getByTestId("pay-figures")).toHaveText("Paid up");
   } finally {
     await afterTherapist.close();
     await afterAdmin.close();

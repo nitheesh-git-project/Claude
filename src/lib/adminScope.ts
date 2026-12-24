@@ -208,7 +208,7 @@ export type AdminCapability = {
 export const ADMIN_CAPABILITY_GROUPS: { section: AdminSectionKey; title: string; capabilities: AdminCapability[] }[] = [
   {
     section: "today",
-    title: "Today",
+    title: "Home",
     capabilities: [
       { label: "See what is waiting on the clinic", section: "today", writes: false },
       { label: "Approve or turn down a new signup", section: "today", writes: true },
@@ -259,7 +259,7 @@ export const ADMIN_CAPABILITY_GROUPS: { section: AdminSectionKey; title: string;
   },
   {
     section: "catalog",
-    title: "Catalog",
+    title: "Prices & areas",
     capabilities: [
       { label: "See what the clinic sells and at what price", section: "catalog", writes: false },
       { label: "Change a price, a programme or a service area", section: "catalog", writes: true },
@@ -267,7 +267,7 @@ export const ADMIN_CAPABILITY_GROUPS: { section: AdminSectionKey; title: string;
   },
   {
     section: "logs",
-    title: "Logs",
+    title: "Settings → History",
     capabilities: [
       { label: "Read everything every admin has done", section: "logs", writes: false },
       { label: "Download and clear entries older than a cutoff", section: "logs", writes: true },

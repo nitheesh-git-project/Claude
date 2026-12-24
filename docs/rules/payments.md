@@ -250,7 +250,7 @@ Razorpay verification, the one capture path, booking idempotency, every refund s
   desk's list only if that desk can bring its count down. Both counts run over the **appointments
   read alone**: `homeVisitRows` is that same table with a `visit_mode` filter,
   not a second table, so summing the two counted every cash home visit twice
-  and put a figure on the Money strip that the Cash Ledger beneath it
+  and put a figure on the Money strip that the cash list beneath it
   disagreed with -- the "a count agrees with the rows it counted" rule broken
   by arithmetic rather than by filtering. `refund_status` lives on the
   appointment for both delivery modes; nothing writes it on a purchase row.

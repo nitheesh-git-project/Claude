@@ -70,7 +70,7 @@ export default function AdminCountryPricingTab({ rows, roundingAvailable, settin
   const [switches, setSwitches] = useState(settings);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<Filter>("all");
+  const [filter, setFilter] = useState<Filter>("on");
   const [sampleId, setSampleId] = useState(samples[0]?.id ?? "");
   const [refreshing, setRefreshing] = useState(false);
   const [saving, startSaving] = useTransition();
@@ -109,7 +109,10 @@ export default function AdminCountryPricingTab({ rows, roundingAvailable, settin
   const q = query.trim().toLowerCase();
   const visible = COUNTRIES.filter((c) => {
     if (q && !`${c.name} ${c.code} ${c.currency}`.toLowerCase().includes(q)) return false;
-    const on = current(c.code).enabled;
+    // A search looks through every country, whichever list is open.
+    if (q) return true;
+    // By what is saved: switching one off must not make it vanish unsaved.
+    const on = (byCode.get(c.code)?.enabled ?? false) || current(c.code).enabled;
     return filter === "all" || (filter === "on" ? on : !on);
   });
   const onCount = COUNTRIES.filter((c) => current(c.code).enabled).length;
@@ -207,14 +210,17 @@ export default function AdminCountryPricingTab({ rows, roundingAvailable, settin
     <div className="space-y-5">
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <h2 className="font-display text-lg font-bold text-slate-800">Countries &amp; currency</h2>
-        <p className="mt-1 max-w-3xl text-xs leading-relaxed text-slate-500">
-          Visitors outside India can see prices in their own currency, raised by the percentage you
-          set and rounded up - to .99, or for a high-value currency such as the Omani rial to the next
-          0.10 or 0.50 if you choose. Rates refresh by themselves once a day; a new rate that would move
-          a switched-on country&apos;s price more than 10% waits for you. Razorpay still charges in rupees - the exact rupee amount of the
-          price they saw - so refunds, payouts and every report stay in INR. India always sees the
-          prices you set in Catalog.
+        <p className="mt-1 max-w-3xl text-sm text-slate-600">
+          Visitors outside India can see prices in their own money, raised by a percentage you choose. You are always paid in rupees.
         </p>
+        <details className="mt-1 max-w-3xl">
+          <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-teal-700 hover:underline">How the price is worked out</summary>
+          <p className="text-sm text-slate-600">
+            Your Indian price, plus the percentage, turned into their currency and rounded up to .99 (or 0.10 or 0.50 for a high-value
+            currency). Rates refresh once a day. If a new rate would move a price more than 10%, it waits for you. Razorpay charges the
+            exact rupee amount of the price they saw, so refunds and reports stay in rupees.
+          </p>
+        </details>
 
         <div className="mt-5 grid gap-3 lg:grid-cols-3">
           {(
@@ -406,7 +412,7 @@ export default function AdminCountryPricingTab({ rows, roundingAvailable, settin
           <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-bold text-slate-600">IN</span>
           <span className="font-semibold text-slate-800">India</span>
           <span className="text-xs text-slate-500">
-            Always the Catalog price{sample ? `: ${formatInr(sample.pricePaise)}` : ""}, in rupees.
+            Always your own price{sample ? `: ${formatInr(sample.pricePaise)}` : ""}, in rupees.
           </span>
         </div>
 
@@ -537,7 +543,20 @@ export default function AdminCountryPricingTab({ rows, roundingAvailable, settin
             );
           })}
           {visible.length === 0 && (
-            <li className="px-6 py-10 text-center text-sm text-slate-500">No country matches “{query}”.</li>
+            <li className="px-6 py-10 text-center text-sm text-slate-600">
+              {q ? (
+                `No country matches “${query}”.`
+              ) : (
+                <>
+                  <span className="block">{filter === "on" ? "No country is switched on yet. Search for one above, or" : "Every country is switched on."}</span>
+                  {filter === "on" && (
+                    <button type="button" onClick={() => setFilter("all")} className="mt-1 min-h-11 px-2 font-semibold text-teal-700 hover:underline">
+                      Show all {COUNTRIES.length}
+                    </button>
+                  )}
+                </>
+              )}
+            </li>
           )}
         </ul>
       </section>

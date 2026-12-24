@@ -14,7 +14,7 @@ function formatInr(paise: number) {
 
 // Deciding not to chase one session's money, and taking that back.
 //
-// It sits on the owed session's own row on Money → Owed by Patients rather
+// It sits on the owed session's own row on Money → Patients owe rather
 // than in the session drawer, because this is the screen an admin is looking
 // at when they make the decision -- the same reasoning that puts the ageing
 // setting beside the figure it colours. A refund lives in the drawer; a debt
@@ -74,7 +74,7 @@ export default function PayLaterWriteOffForm({
     const ok = await confirm(
       writtenOff
         ? `Ask this patient for ${formatInr(amountPaise)} again? The cost recorded for it is removed at the same time.`
-        : `Stop chasing ${formatInr(amountPaise)}? It is recorded as a cost on Money → Costs. Revenue and the therapist's pay do not change, and this can be undone.`
+        : `Stop chasing ${formatInr(amountPaise)}? It is recorded as a cost on Money → Your costs. Revenue and the therapist's pay do not change, and this can be undone.`
     );
     if (!ok) return;
 
@@ -133,7 +133,7 @@ export default function PayLaterWriteOffForm({
       <p className="mt-0.5 text-[11px] text-slate-500">
         {writtenOff
           ? "The patient owes this again and it returns to the totals above. The cost recorded for it is removed."
-          : "Recorded as a cost on Money → Costs. The clinic earned this session and did not collect it, so revenue and the therapist's pay stay exactly as they are."}
+          : "Recorded as a cost on Money → Your costs. The clinic earned this session and did not collect it, so revenue and the therapist's pay stay exactly as they are."}
       </p>
       <label htmlFor={reasonId} className="mt-2 block text-[11px] font-semibold text-slate-800">
         Why

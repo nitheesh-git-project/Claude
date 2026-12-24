@@ -23,7 +23,7 @@
 //   whether the session still happens is the clinic's decision, not the
 //   refund's.
 // - **Against a programme or home-visit purchase, or a payment nothing
-//   matches**: listed as "needs review" on Money -> Refunds. A programme
+//   matches**: listed as "needs review" on Money -> Payments & refunds -> Refunds. A programme
 //   refund decides sessions, credits and a therapist's pay, which is not a
 //   thing to infer from an amount.
 //
@@ -145,7 +145,7 @@ export function decideRefund(input: {
   return { action: "record_on_session", refundAmountPaise: total, reason: `Refunded on Razorpay (${input.refundId})` };
 }
 
-/** The words for a refund's status on Money -> Refunds. */
+/** The words for a refund's status on Money -> Payments & refunds -> Refunds. */
 export const REFUND_STATUS_LABEL: Record<RefundStatus, string> = {
   created: "Started",
   pending: "On its way",

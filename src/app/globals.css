@@ -606,10 +606,10 @@ input::-ms-clear {
   .dash-content [id] { scroll-margin-top: 1.5rem; }
 }
 
-/* Everything a patient, a physiotherapist or a hospital reads on their dashboard keeps
+/* Everything a person reads on any dashboard keeps
    the text floor (docs/rules/dashboards.md): smallest words 14px, secondary
    15px, and no size written by hand under 13px. Set once here, on the three
-   shells, because the cards are shared with the back office's denser screens.
+   shells. The back office has it too, from its layout.
    Tailwind's sizes read these variables, so a new card keeps the floor
    without being told. Icons are left alone. A dialog is drawn on the body
    (OverlayPortal), so it is named here too. The grey for notes is one step
@@ -625,6 +625,33 @@ body:has(.dash-readable) > [data-overlay] {
 :is(.dash-readable, body:has(.dash-readable) > [data-overlay])
   :is([class*="text-[9px]"], [class*="text-[10px]"], [class*="text-[11px]"], [class*="text-[12px]"]):not(i) {
   font-size: 0.8125rem;
+}
+
+/* The back office's controls are easy to hit: boxes 44px tall, buttons 40px
+   (44px under a finger). Set once, because its forms were written small and
+   there are hundreds of them. A button with a height of its own (a switch, a
+   dot, an (i)) keeps it; a switch gets a taller invisible edge instead. In the base
+   layer, so a height written on one control still wins. */
+@layer base {
+:where(.dash-tap, body:has(.dash-tap) > [data-overlay])
+  :is(select, textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"])) {
+  min-height: 2.75rem;
+}
+:where(.dash-tap, body:has(.dash-tap) > [data-overlay])
+  button:not([role="switch"], [class^="h-"], [class*=" h-"], [class*="size-"], [class*="min-h-"], [class*="inset-0"]) {
+  min-height: 2.5rem;
+}
+@media (pointer: coarse) {
+  :where(.dash-tap, body:has(.dash-tap) > [data-overlay])
+    button:not([role="switch"], [class^="h-"], [class*=" h-"], [class*="size-"], [class*="min-h-"], [class*="inset-0"]) {
+    min-height: 2.75rem;
+  }
+}
+:where(.dash-tap, body:has(.dash-tap) > [data-overlay]) button:is([role="switch"], .w-11).relative:not([class*="min-h-"])::after {
+  content: "";
+  position: absolute;
+  inset: -0.625rem 0;
+}
 }
 
 /* An opened row of the patient's record (ProfileDetails) is one surface: the

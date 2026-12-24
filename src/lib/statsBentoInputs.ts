@@ -136,7 +136,7 @@ export type BentoInputs = {
   payments: BPayment[] | null;
   packages: BPackage[] | null;
   homePacks: BHomePack[] | null;
-  /** Admin -> Money -> Summary's own figures, for the profit & loss tiles. */
+  /** Admin -> Money -> This month's own figures, for the profit & loss tiles. */
   moneyMonth: StatsSnapshot | null;
   moneyQuarter: StatsSnapshot | null;
   tries: { patient_id: string | null; flow: string; outcome: string; created_at: string }[] | null;

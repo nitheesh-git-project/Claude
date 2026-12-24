@@ -43,7 +43,7 @@ const ADMIN_REALTIME_TABLES = [
   // A refund made on the Razorpay website arrives by webhook; Money ->
   // Refunds and its badge should show it without a manual refresh.
   "razorpay_refunds",
-  // Trusted-patient codes on Money -> Costs: a patient redeeming one turns
+  // Trusted-patient codes on Money -> Your costs: a patient redeeming one turns
   // it to Redeemed while an admin may be looking at the list.
   "trusted_patient_codes",
   "session_suggestions",
@@ -104,7 +104,7 @@ const ADMIN_CATALOG_REALTIME_TABLES = [
   // right and the short operational one would be wasted rebuilds.
   "business_expenses",
   // Business Health's three input tables, on the same reasoning as costs
-  // above: an owner types into them on Your Numbers a few times a month and
+  // above: an owner types into them on Your numbers a few times a month and
   // sees their own change immediately, so what the long cooldown buys is a
   // second admin's screen catching up -- not a live feed worth a full
   // dashboard rebuild each keystroke's worth of work.
@@ -355,7 +355,7 @@ export default function AdminShell({
       // A screen that moved (Sessions -> Recommendations, Catalog ->
       // Purchases) answers with where it lives now, in the address bar too,
       // so the link an admin copies next is the current one.
-      if (currentAddress(params.get("section") ?? "", params.get("tab") ?? "")) {
+      if (currentAddress(params.get("section") ?? "", params.get("tab") ?? "", params.get("sub"))) {
         params.set("section", found.section);
         params.set("tab", found.tab);
         if (found.sub) params.set("sub", found.sub);
@@ -370,10 +370,10 @@ export default function AdminShell({
 
   function navigate(nextSectionArg: string, nextTabArg: string, view?: string | null, nextSubArg?: string | null) {
     // A link written against an old address lands where that screen lives now.
-    const moved = currentAddress(nextSectionArg, nextTabArg);
+    const moved = currentAddress(nextSectionArg, nextTabArg, nextSubArg);
     const nextSection = moved?.section ?? nextSectionArg;
     const nextTab = moved?.tab ?? nextTabArg;
-    const nextSub = nextSubArg ?? moved?.sub ?? null;
+    const nextSub = (moved ? moved.sub : nextSubArg) ?? null;
     setSectionKey(nextSection);
     setTabKey(nextTab);
     const tabDef = sections.find((s) => s.key === nextSection)?.tabs.find((t) => t.key === nextTab);
@@ -773,6 +773,9 @@ export default function AdminShell({
 
   const top = offsetTop ? "top-[41px] h-[calc(100vh-41px)]" : "top-0 h-screen";
   const activeTabLabel = activeSection.tabs.find((t) => t.key === tabKey)?.label ?? "";
+  // The heading names the screen that is open: the chip's own name, where the
+  // tab has chips.
+  const activeScreenLabel = activeTabDef?.visibleSubs.find((x) => x.key === (subByTab[`${activeSection.key}:${tabKey}`] ?? activeTabDef.visibleSubs[0].key))?.label ?? activeTabLabel;
 
   return (
     // Its own full-height app shell, in the same light chrome as the other
@@ -964,8 +967,8 @@ export default function AdminShell({
                 {activeSection.label}
                 {/* Suppressed when the screen's own name repeats the
                     section's -- "Today Today" reads as a rendering bug. */}
-                {activeSection.tabs.length > 1 && activeTabLabel && activeTabLabel !== activeSection.label && (
-                  <span className="ml-2 text-base font-semibold text-slate-500">{activeTabLabel}</span>
+                {activeSection.tabs.length > 1 && activeScreenLabel && activeScreenLabel !== activeSection.label && (
+                  <span className="ml-2 text-base font-semibold text-slate-500">{activeScreenLabel}</span>
                 )}
               </h1>
               {/* The screen's own sentence when it has one, the section's
@@ -977,17 +980,7 @@ export default function AdminShell({
                 if (!activeTab?.blurb) {
                   return <p className="text-xs text-slate-500 mt-1">{activeSection.blurb}</p>;
                 }
-                return (
-                  <div className="mt-1 max-w-2xl">
-                    <p className="text-xs text-slate-600">{activeTab.blurb}</p>
-                    {activeTab.example && (
-                      <p className="mt-0.5 hidden text-xs text-slate-500 sm:block">
-                        <span className="font-semibold text-slate-600">For example:</span>{" "}
-                        {activeTab.example}
-                      </p>
-                    )}
-                  </div>
-                );
+                return <p className="mt-1 max-w-2xl text-xs text-slate-600">{activeTab.blurb}</p>;
               })()}
             </div>
             <div className="flex w-full items-center gap-2 sm:w-auto sm:gap-3">

@@ -10,7 +10,7 @@ import { MONEY_TERMS, SCOPE_LABEL, moneyTerm, type MoneyTermKey } from "@/lib/mo
 // One money figure: its name, an (i) that says what it means, whether it
 // moves with the dates, the amount, and one line of context.
 //
-// Before this, ten of these were hand-rolled divs inside AdminMetricsTab
+// Before this, ten of these were hand-rolled divs inside MoneyMonthTab
 // with their meanings collected in a collapsed glossary at the foot of the
 // screen -- the definition as far from the figure as the page allowed. An
 // admin reading "Clinic share ₹43,200" and wondering whether that was profit

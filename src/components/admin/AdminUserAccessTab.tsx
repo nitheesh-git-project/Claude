@@ -2,7 +2,7 @@
 
 import ListPager from "@/components/dashboard/ListPager";
 import { usePagedList } from "@/lib/usePagedList";
-import { Fragment, useRef, useState } from "react";
+import { Fragment, useId, useRef, useState } from "react";
 import { useRouter } from "@/lib/useRouter";
 import { THERAPIST_SPECIALTIES } from "@/lib/therapistSpecialties";
 import { MAX_YEARS_EXPERIENCE } from "@/lib/therapistExperience";
@@ -21,6 +21,7 @@ import {
   type AccessLevel,
   type AdminScope,
 } from "@/lib/adminScope";
+import Fold from "@/components/admin/Fold";
 import ResetAdminPasswordButton from "@/components/admin/ResetAdminPasswordButton";
 import SignInLinkResult from "@/components/admin/SignInLinkResult";
 
@@ -146,11 +147,11 @@ function ScopePicker({ row, canManage }: { row: AdminRow; canManage: boolean }) 
   }
 
   if (row.isSelf) {
-    return <span className="text-[11px] text-slate-500">{ADMIN_SCOPE_LABELS[row.scope]} · you</span>;
+    return <span className="text-sm font-semibold text-slate-700">{ADMIN_SCOPE_LABELS[row.scope]} · you</span>;
   }
 
   if (!canManage) {
-    return <span className="text-[11px] text-slate-500">{ADMIN_SCOPE_LABELS[row.scope]}</span>;
+    return <span className="text-sm text-slate-700">{ADMIN_SCOPE_LABELS[row.scope]}</span>;
   }
 
   return (
@@ -160,7 +161,7 @@ function ScopePicker({ row, canManage }: { row: AdminRow; canManage: boolean }) 
         value={scope}
         onChange={(e) => handleChange(e.target.value as AdminScope)}
         disabled={saving}
-        className="rounded-lg border border-slate-300 p-1.5 text-xs disabled:opacity-60"
+        className="rounded-xl border border-slate-300 bg-white px-3 text-sm disabled:opacity-60"
       >
         {ADMIN_SCOPES.map((s) => (
           <option key={s} value={s}>
@@ -238,12 +239,12 @@ function StatusToggle({ row, canManage }: { row: AdminRow; canManage: boolean })
   if (!canManage || row.isSelf) return null;
 
   return (
-    <div className="flex flex-col items-end gap-1">
+    <div className="flex flex-col items-start gap-1">
       <button
         type="button"
         onClick={toggle}
         disabled={saving}
-        className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition disabled:opacity-60 ${
+        className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl border bg-white px-4 text-sm font-semibold transition disabled:opacity-60 ${
           row.active
             ? "border-slate-300 text-slate-700 hover:bg-slate-50"
             : "border-teal-300 bg-teal-50 text-teal-800 hover:bg-teal-100"
@@ -252,7 +253,7 @@ function StatusToggle({ row, canManage }: { row: AdminRow; canManage: boolean })
         {saving && <Spinner size={11} />}
         {row.active ? "Suspend access" : "Restore access"}
       </button>
-      {error && <span className="max-w-[16rem] text-right text-[11px] text-red-600">{error}</span>}
+      {error && <span className="max-w-[16rem] text-sm text-red-600">{error}</span>}
     </div>
   );
 }
@@ -292,12 +293,6 @@ function AccessMatrix() {
                   className="px-2 py-1.5 text-[11px] font-bold text-slate-700"
                 >
                   {group.title}
-                  {/* The level for the section itself, so the row group says
-                      why the ticks under it fall where they do rather than
-                      leaving a reader to infer the rule from the pattern. */}
-                  <span className="ml-2 font-normal text-slate-500">
-                    {ADMIN_SCOPES.map((s) => `${ADMIN_SCOPE_LABELS[s]}: ${ACCESS_LEVEL_LABELS[sectionAccess(s, group.section)].toLowerCase()}`).join(" · ")}
-                  </span>
                 </td>
               </tr>
               {group.capabilities.map((cap) => (
@@ -353,7 +348,7 @@ function CreatedAccountPanel({
 }) {
   const whereToReissue =
     created.role === "admin"
-      ? "If it's lost, issue a new one from their row in Back office above."
+      ? "If it's lost, issue a new one from Manage on their row above."
       : "If it's lost, issue a new one from their profile under People.";
 
   return (
@@ -465,7 +460,7 @@ function CreateAccountForm({ canCreateAdmin }: { canCreateAdmin: boolean }) {
   }
 
   const fieldCls = "w-full p-2 rounded-lg border border-slate-300 text-xs";
-  const labelCls = "block text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1";
+  const labelCls = "block text-[11px] font-semibold text-slate-800 mb-1";
 
   return (
     <form onSubmit={handleSubmit} className="space-y-3">
@@ -668,144 +663,103 @@ export default function AdminUserAccessTab({
 }) {
   const canManage = viewerScope === "full";
   const { rows: pageAdmins, pager } = usePagedList(admins, { storageKey: "admin-team" });
-  // Two views over one subject rather than two screens: who is in the back
-  // office, and what each desk means. Reading the second is how an owner
-  // decides the first, so putting them a navigation apart would mean holding
-  // one in your head while you looked at the other.
-  const [view, setView] = useState<"people" | "levels">("people");
   const suspended = admins.filter((a) => !a.active).length;
 
   return (
-    <div className="space-y-6">
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="font-display font-bold text-lg text-slate-800">Back office</h2>
-            <p className="text-xs text-slate-500">
-              {canManage
-                ? "Everyone who can sign in to this dashboard. You can't change your own access, and the last Master Admin can't be narrowed or suspended - otherwise nobody could ever widen it again."
-                : "Only a Master Admin can change these."}
-            </p>
-          </div>
-          <div className="flex rounded-xl border border-slate-200 p-0.5 text-xs">
+    <div className="space-y-3">
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <h2 className="text-lg font-bold text-slate-900">Who works in this dashboard</h2>
+        <p className="mt-0.5 mb-4 text-sm text-slate-600">
+          {!canManage
+            ? "Only a Master Admin can change these."
+            : suspended > 0
+              ? `${suspended} suspended. They can't sign in, and their name stays on what they did.`
+              : "Pick what each person can reach. You can't change your own."}
+        </p>
+        <ul aria-label="Back office accounts" className="divide-y divide-slate-100 border-t border-slate-100">
+          {pageAdmins.map((a) => (
+            <AdminPersonRow key={a.id} row={a} canManage={canManage} />
+          ))}
+        </ul>
+        <ListPager pager={pager} noun="admin" />
+      </div>
+
+      <Fold id="access-create" icon="fa-user-plus" title="Add somebody" now="A colleague, a therapist, or a patient who walked in">
+        <CreateAccountForm canCreateAdmin={canManage} />
+      </Fold>
+      <Fold id="access-levels" icon="fa-table-list" title="What each level can do" now={ADMIN_SCOPES.map((s) => ADMIN_SCOPE_LABELS[s]).join(", ")}>
+        <p className="mb-3 text-sm text-slate-600">
+          To read, not to change: this is what the app itself allows. Your developer changes what a level reaches.
+        </p>
+        <p className="mb-4 flex flex-wrap gap-3 text-sm">
+          {(["manage", "view", "none"] as const).map((l) => (
+            <span
+              key={l}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-1 font-semibold ${LEVEL_STYLE[l].chip}`}
+            >
+              <i aria-hidden className={`fa-solid ${LEVEL_STYLE[l].icon}`} />
+              {ACCESS_LEVEL_LABELS[l]}
+            </span>
+          ))}
+        </p>
+        <AccessMatrix />
+      </Fold>
+    </div>
+  );
+}
+
+/**
+ * One colleague: who, and what they can reach. The three things done rarely
+ * (suspend, a new sign-in link, delete) wait behind Manage, so ten rows are
+ * ten names rather than thirty buttons. Your own row has none of them: the
+ * route refuses each, and your own password is on Sign-in & security.
+ */
+function AdminPersonRow({ row, canManage }: { row: AdminRow; canManage: boolean }) {
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+  const manageable = canManage && !row.isSelf;
+  return (
+    <li className="py-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 flex-1 basis-60">
+          <p className="flex flex-wrap items-center gap-2 font-semibold text-slate-900">
+            {row.fullName ?? "Unnamed admin"}
+            {!row.active && (
+              <span className="rounded-full border border-slate-300 bg-slate-100 px-2 py-0.5 text-[13px] font-semibold text-slate-600">Suspended</span>
+            )}
+          </p>
+          <p className="text-sm text-slate-600 [overflow-wrap:anywhere]">{row.email}</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <ScopePicker row={row} canManage={canManage} />
+          {manageable && (
             <button
               type="button"
-              onClick={() => setView("people")}
-              className={`rounded-lg px-3 py-1.5 font-semibold transition ${
-                view === "people" ? "bg-teal-700 text-white" : "text-slate-600 hover:bg-slate-50"
-              }`}
+              onClick={() => setOpen((v) => !v)}
+              aria-expanded={open}
+              aria-controls={panelId}
+              aria-label={`Manage ${row.fullName ?? row.email ?? "this admin"}`}
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 transition hover:bg-slate-50"
             >
-              People <span className="opacity-70">{admins.length}</span>
+              Manage
+              <i aria-hidden className={`fa-solid fa-chevron-down text-xs text-slate-500 transition ${open ? "rotate-180" : ""}`} />
             </button>
-            <button
-              type="button"
-              onClick={() => setView("levels")}
-              className={`rounded-lg px-3 py-1.5 font-semibold transition ${
-                view === "levels" ? "bg-teal-700 text-white" : "text-slate-600 hover:bg-slate-50"
-              }`}
-            >
-              What each level can do
-            </button>
+          )}
+        </div>
+      </div>
+      {manageable && open && (
+        <div id={panelId} className="mt-3 rounded-xl bg-slate-50 p-4">
+          <p className="mb-3 text-sm text-slate-600">{ADMIN_SCOPE_BLURBS[row.scope]}</p>
+          <div className="flex flex-wrap items-start gap-3">
+            <StatusToggle row={row} canManage={canManage} />
+            {/* A one-time sign-in link for a colleague who is locked out. */}
+            <ResetAdminPasswordButton adminId={row.id} disabled={false} disabledReason="" />
+            {/* Somebody who has done anything keeps their records: the route
+                deletes the login and says so. */}
+            <DeleteAccountButton userId={row.id} name={row.fullName ?? row.email ?? "this admin"} compact />
           </div>
         </div>
-
-        {view === "people" ? (
-          <>
-            {suspended > 0 && (
-              <p className="mb-3 rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-[11px] text-slate-600">
-                {suspended} suspended {suspended === 1 ? "account is" : "accounts are"} still
-                listed. A suspended admin cannot sign in, and their name stays on everything they
-                did - which is why access is taken away rather than the account deleted.
-              </p>
-            )}
-            <ul aria-label="Back office accounts" className="space-y-2">
-              {pageAdmins.map((a) => (
-                <li
-                  key={a.id}
-                  className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4 text-xs ${
-                    a.active ? "border-slate-200" : "border-slate-200 bg-slate-50"
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <p className="flex flex-wrap items-center gap-2 font-bold text-slate-900">
-                      {a.fullName ?? "Unnamed admin"}
-                      <span
-                        className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
-                          a.active
-                            ? "border-teal-200 bg-teal-50 text-teal-700"
-                            : "border-slate-300 bg-white text-slate-500"
-                        }`}
-                      >
-                        {a.active ? "Active" : "Suspended"}
-                      </span>
-                    </p>
-                    <p className="text-slate-500">{a.email}</p>
-                    <p className="mt-1 text-[11px] text-slate-500">{ADMIN_SCOPE_BLURBS[a.scope]}</p>
-                  </div>
-                  <div className="flex flex-wrap items-center justify-end gap-3">
-                    <StatusToggle row={a} canManage={canManage} />
-                    {/* A one-time sign-in link for a colleague who is locked
-                        out. Full scope only, and never your own row -- the
-                        honest answer for that is the emailed reset on
-                        Sign-in & Security, which the route says too. */}
-                    {canManage && (
-                      <ResetAdminPasswordButton
-                        adminId={a.id}
-                        disabled={a.isSelf}
-                        disabledReason="Reset your own on Sign-in & Security"
-                      />
-                    )}
-                    {/* Never on your own row, and the route refuses it again
-                        along with the last Master Admin who can still sign
-                        in. An admin who has done anything at all is refused
-                        and pointed at Suspend beside it -- which is the
-                        everyday answer, since their id is on every audit row
-                        they wrote. */}
-                    {canManage && !a.isSelf && (
-                      <DeleteAccountButton
-                        userId={a.id}
-                        name={a.fullName ?? a.email ?? "this admin"}
-                        compact
-                      />
-                    )}
-                    <ScopePicker row={a} canManage={canManage} />
-                  </div>
-                </li>
-              ))}
-            </ul>
-            <ListPager pager={pager} noun="admin" />
-          </>
-        ) : (
-          <>
-            <p className="mb-3 text-xs text-slate-500">
-              Read from the same rules the app itself enforces, so this can never claim access
-              somebody does not have. It is a picture, not a set of switches: changing what a desk
-              reaches is a code change, reviewed, because a tick here that did not also change what
-              the server allows would be worse than no tick at all.
-            </p>
-            <p className="mb-4 flex flex-wrap gap-3 text-[11px]">
-              {(["manage", "view", "none"] as const).map((l) => (
-                <span
-                  key={l}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-1 font-semibold ${LEVEL_STYLE[l].chip}`}
-                >
-                  <i aria-hidden className={`fa-solid ${LEVEL_STYLE[l].icon}`} />
-                  {ACCESS_LEVEL_LABELS[l]}
-                </span>
-              ))}
-            </p>
-            <AccessMatrix />
-          </>
-        )}
-      </div>
-
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-        <h2 className="font-display font-bold text-lg text-slate-800 mb-1">Create an account</h2>
-        <p className="text-xs text-slate-500 mb-4">
-          For a patient who walked in, a therapist hired offline, or another admin.
-        </p>
-        <CreateAccountForm canCreateAdmin={canManage} />
-      </div>
-    </div>
+      )}
+    </li>
   );
 }

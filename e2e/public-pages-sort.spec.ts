@@ -14,6 +14,7 @@
 // PPS-002 adds one FAQ row, moves it between topics and deletes it.
 import { test, expect, type Page } from "@playwright/test";
 import { BASE, QA_EMAILS, adminClient, browserCookiesFor, cookieHeaderFor, waitForSplashToClear } from "./helpers";
+import { openFold } from "./foldHelpers";
 
 async function postFaq(path: "update-faq", body: Record<string, unknown>) {
   return fetch(`${BASE}/api/admin/${path}`, {
@@ -97,6 +98,7 @@ test.describe("public pages sorted by what each is for", () => {
       await ctx.addCookies(await browserCookiesFor(QA_EMAILS.admin));
       const adminPage = await ctx.newPage();
       await adminPage.goto(`${BASE}/admin/dashboard?section=settings&tab=public`);
+      await openFold(adminPage, "public-faq");
       const item = adminPage.locator("#public-faq li").filter({ hasText: row!.question }).first();
       await expect(item).toBeVisible({ timeout: 60_000 });
       await expect(item).toContainText("Your data");

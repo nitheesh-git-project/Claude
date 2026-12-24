@@ -120,7 +120,7 @@ export default function PatientProfitChart({ profit }: { profit: PatientProfit }
                     with multiple children, suppressHydrationWarning only
                     silences the console warning but React still discards
                     and re-renders the subtree client-side. Same pattern
-                    already used by AdminMetricsTab's chart tooltips. */}
+                    already used by MoneyMonthTab's chart tooltips. */}
                 <title suppressHydrationWarning>
                   {`${s.label}: paid ${formatInr(s.paidPaise)}, therapist ${formatInr(
                     s.payoutPaise

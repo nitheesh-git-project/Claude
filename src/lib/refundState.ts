@@ -14,7 +14,7 @@
 //  - `processed`     -- the money has gone back. Nothing is owed.
 //  - `manual_pending`-- cash taken at the door has no gateway payment behind
 //                       it, so somebody has to hand it over. This is the one
-//                       that is **work**, and the Cash Ledger counts it.
+//                       that is **work**, and the Pay therapists screen counts it.
 //  - `failed`        -- the gateway refused. Also work, and more urgent,
 //                       because nobody is watching a failure that is not
 //                       displayed.

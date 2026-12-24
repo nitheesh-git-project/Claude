@@ -177,7 +177,7 @@ describe("profitAndLoss", () => {
   it("holds back revenue nobody has shared out yet, whatever counts as delivery", () => {
     const pl = profitAndLoss({ ...base, unsplitPaise: 100_000, expenses: [], settings: DEFAULT_FINANCE_SETTINGS });
     expect(pl.netProfitPaise).toBe(1_000_000 - 400_000 - 50_000 - 20_000 - 100_000);
-    expect(keptPaise(pl)).toBe(pl.netProfitPaise + pl.depreciationPaise + pl.amortizationPaise);
+    expect(keptPaise(pl)).toBe(pl.netProfitPaise + pl.writeOffPaise);
   });
 
   it("subtracts in the order an accountant does, and the chain adds up", () => {

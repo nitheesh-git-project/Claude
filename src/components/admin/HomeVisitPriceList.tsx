@@ -69,7 +69,7 @@ export default function HomeVisitPriceList({
             href={adminScreenHref("settings", "programmes")}
             className="font-semibold text-amber-900 underline"
           >
-            Settings → Programmes &amp; Home Visits
+            Settings → Programmes &amp; home visits
           </AdminScreenLink>
           .
         </p>
