@@ -319,6 +319,31 @@ test("AC-006: neither screen scrolls sideways at 390 px and the three actions st
   await patientCtx.close();
 });
 
+test("AC-008: on a phone, what was saved is said in the action bar, with nothing over Stop test or Save", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await context.addCookies(await browserCookiesFor(QA_EMAILS.therapistA));
+  const page = await context.newPage();
+  await page.goto(`${BASE}/therapist/dashboard/assessment/${patient!.id}`);
+  await expect(page.getByTestId("session-cockpit")).toBeVisible(SEEN);
+  await waitForSplashToClear(page);
+  const unticked = page.getByTestId("step-card").getByRole("checkbox", { checked: false });
+  while ((await unticked.count()) > 0) await unticked.first().click();
+  const questions = page.locator("[data-testid^=flag-]").filter({ has: page.getByRole("button", { name: "No" }) });
+  for (let i = 0; i < (await questions.count()); i++) await questions.nth(i).getByRole("button", { name: "No" }).click();
+  await page.getByTestId("action-save").click();
+  await expect(page.getByTestId("action-saved")).toContainText("Safety check saved", SEEN);
+  await expect(page.getByTestId("step-title")).toHaveText("Pain score");
+  // The buttons themselves are what a tap reaches, not something laid over them.
+  for (const id of ["action-stop", "action-save"]) {
+    const onTop = await page.getByTestId(id).evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+    });
+    expect(onTop, id).toBe(true);
+  }
+  await context.close();
+});
+
 test("AC-007: a therapist with no relationship to the patient gets a 404, never the screen", async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   await context.addCookies(await browserCookiesFor(QA_EMAILS.therapistB));

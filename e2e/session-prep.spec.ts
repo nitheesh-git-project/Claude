@@ -237,6 +237,10 @@ test("GR-008: the physiotherapist's step opens filled in, names the hardest task
   // The twenty items stay folded; one tap opens them to change an answer.
   await expect(filled.locator("details")).not.toHaveAttribute("open", /.*/);
   await expect(page.getByTestId("step-script")).toContainText("Has anything changed since?");
+  // Their own screen thanks them too, instead of asking the twenty again.
+  await expect
+    .poll(async () => (await db.from("assessment_live_display").select("display").eq("patient_id", patient!.id).maybeSingle()).data?.display?.line, SEEN)
+    .toBe("Thank you for your answers. Has anything changed since?");
   await page.getByTestId("action-save").click();
   await expect
     .poll(async () => (await db.from("outcome_measurements").select("measure_key").eq("patient_id", patient!.id)).data?.map((r) => r.measure_key), SEEN)

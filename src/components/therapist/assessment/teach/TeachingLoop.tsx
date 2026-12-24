@@ -46,6 +46,7 @@ export default function TeachingLoop({
   ensureSetup,
   onMark,
   onPreview,
+  saveLabel,
   onChangePlan,
 }: {
   runId: string;
@@ -60,6 +61,8 @@ export default function TeachingLoop({
   ensureSetup: () => Promise<CockpitFailure | null>;
   onMark: (event: TeachingEvent) => void;
   onPreview: (text: LiveDisplayText | null) => void;
+  /** What the cockpit's Save button says on this step. */
+  saveLabel: string;
   onChangePlan: () => void;
 }) {
   const keys = plan.items.map((i) => i.exerciseKey);
@@ -374,7 +377,7 @@ export default function TeachingLoop({
 
       {allDone && (
         <p className="rounded-xl border border-teal-300 bg-teal-50 px-4 py-3 text-base font-semibold text-teal-950" data-testid="teach-all-marked">
-          All {keys.length} exercises are marked. Tap Save and next.
+          All {keys.length} exercises are marked. Tap {saveLabel}.
         </p>
       )}
 

@@ -25,6 +25,7 @@ const HOUR = 3_600_000;
 
 let fresh: { id: string; email: string; name: string };
 let returning: { id: string; email: string; name: string };
+let booked: { id: string; email: string; name: string };
 let category: { id: string; title: string };
 /** How Chat to book's link names the category: its readable slug, or its id
  *  on a database without the slug column yet (serviceOptions.ts). */
@@ -34,6 +35,7 @@ let pastSessionId: string;
 test.beforeAll(async () => {
   fresh = await createFixtureAccount("home shortcuts fresh");
   returning = await createFixtureAccount("home shortcuts returning");
+  booked = await createFixtureAccount("home shortcuts booked");
   const { data: cats, error: catError } = await db
     .from("treatment_categories")
     .select("id, title")
@@ -63,11 +65,27 @@ test.beforeAll(async () => {
   }).select("id").single();
   if (error || !past) throw new Error(`could not seed the past session: ${error?.message ?? "no row"}`);
   pastSessionId = past.id as string;
+  const { error: aheadError } = await db.from("appointments").insert({
+    patient_id: booked.id,
+    therapist_id: therapistId,
+    // No category: a session Home cannot offer again (no "Need another
+    // session?" card), the one case that used to say "your first".
+    slot_time: new Date(slot.getTime() + 98 * HOUR).toISOString(),
+    status: "confirmed",
+    payment_status: "paid",
+    paid_at: new Date().toISOString(),
+    amount_paid_paise: 120000,
+    visit_mode: "online",
+    duration_minutes: 30,
+    concern: "E2E home shortcuts ahead",
+  });
+  if (aheadError) throw new Error(`could not seed the booked session: ${aheadError.message}`);
 });
 
 test.afterAll(async () => {
   await deleteFixtureAccount(fresh?.id);
   await deleteFixtureAccount(returning?.id);
+  await deleteFixtureAccount(booked?.id);
 });
 
 test("HS-001: nothing booked yet -- Home offers the first session and Chat to book", async ({ page }) => {
@@ -78,6 +96,15 @@ test("HS-001: nothing booked yet -- Home offers the first session and Chat to bo
   await expect(page.getByRole("heading", { name: "Book your first session" })).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole("link", { name: /Chat to book/ }).first()).toBeVisible();
   await expect(page.getByText("Same again?")).toHaveCount(0);
+});
+
+test("HS-009: a first session already booked -- Home shows it, not Book your first session", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.context().addCookies(await browserCookiesFor(booked.email));
+  await page.goto(`${BASE}/patient/dashboard`, { waitUntil: "domcontentloaded" });
+  await waitForSplashToClear(page);
+  await expect(page.getByRole("link", { name: /Book another/ })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("Book your first session")).toHaveCount(0);
 });
 
 test("HS-002: a past session -- Home offers the same care with the same physiotherapist", async ({ page }) => {

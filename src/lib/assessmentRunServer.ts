@@ -226,6 +226,20 @@ export async function loadRunMeasurements(
   }
 }
 
+/** The pain score the run saved, 0 to 10, for the patient's draft. Null when
+ *  the step was not saved or the read failed: the draft then only says it was
+ *  noted, never a number it could not read. */
+export async function loadRunPainScore(client: AnyClient, events: readonly RunEvent[]): Promise<number | null> {
+  const saved = [...events].reverse().find((e) => e.kind === "saved" && e.details.layer === "pain_map" && typeof e.details.recordId === "string");
+  if (!saved) return null;
+  try {
+    const { data, error } = await client.from("pain_assessments").select("pain_percent").eq("id", saved.details.recordId as string).maybeSingle();
+    return !error && typeof data?.pain_percent === "number" ? data.pain_percent / 10 : null;
+  } catch {
+    return null;
+  }
+}
+
 // --- The pre-exercise check, re-derived ---------------------------------------------
 
 /**

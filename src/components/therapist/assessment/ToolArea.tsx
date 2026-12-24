@@ -94,6 +94,7 @@ export default function ToolArea({
     onSide: (side: "left" | "right") => void;
     intakeAreas: AreaPainEntry[];
     fallbackRegion: string | null;
+    knownSide: "left" | "right" | null;
   };
   /** The Home exercises step's tool: everything the cockpit holds for it. */
   teach: ComponentProps<typeof TeachTool>;
@@ -138,6 +139,7 @@ export default function ToolArea({
         onSide={layer.onSide}
         intakeAreas={layer.intakeAreas}
         fallbackRegion={layer.fallbackRegion}
+        knownSide={layer.knownSide}
       />
     );
   }

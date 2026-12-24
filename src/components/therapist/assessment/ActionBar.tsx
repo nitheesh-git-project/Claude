@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Spinner from "@/components/system/Spinner";
 import { screenStatusLine, type PatientControl } from "@/lib/cockpit";
 import type { PreviewStatus } from "@/components/therapist/assessment/PatientPreview";
@@ -25,6 +25,10 @@ const SKIP_REASON = "This step cannot be skipped";
  * Done, a redo Get ready again, Stop test Rest - so the manual controls sit
  * folded behind "Patient screen: Auto", for the rare override. "Show it on
  * the call" opens the same screen as a window to share in Meet.
+ *
+ * What was just saved is said here, in the note's own row, not in a toast: on
+ * a phone a toast lay over Stop test and Save for five seconds a step. Any
+ * other toast is kept above the bar (--app-bottom-inset, globals.css).
  */
 export default function ActionBar({
   skippable,
@@ -33,6 +37,7 @@ export default function ActionBar({
   busy,
   primaryLabel,
   note,
+  justSaved = null,
   onStop,
   onSkip,
   onSave,
@@ -48,6 +53,8 @@ export default function ActionBar({
   primaryLabel: string;
   /** What is missing, or the reminder that Stop test keeps nothing. */
   note: string;
+  /** The step just saved or skipped ("Pain score saved"), until the next one. */
+  justSaved?: { step: string; how: "saved" | "skipped" } | null;
   onStop: () => void;
   onSkip: () => void;
   onSave: () => void;
@@ -69,8 +76,19 @@ export default function ActionBar({
   /** The one-line keyboard hint; shown from `md` up (a keyboard is likely). */
   keyHint?: string;
 }) {
+  const barRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const bar = barRef.current;
+    if (!bar) return;
+    const observer = new ResizeObserver(() => document.body.style.setProperty("--app-bottom-inset", `${bar.offsetHeight}px`));
+    observer.observe(bar);
+    return () => {
+      observer.disconnect();
+      document.body.style.removeProperty("--app-bottom-inset");
+    };
+  }, []);
   return (
-    <div data-notebook-avoid="" className="sticky bottom-0 z-20 -mx-3 space-y-1.5 bg-slate-50 px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 sm:-mx-1 sm:px-1">
+    <div ref={barRef} data-notebook-avoid="" className="sticky bottom-0 z-20 -mx-3 space-y-1.5 bg-slate-50 px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 sm:-mx-1 sm:px-1">
       {screen && <ScreenRow screen={screen} />}
       <div role="group" aria-label="Step actions" className="flex gap-2 rounded-2xl border border-slate-200 bg-white p-2 sm:gap-2.5">
         <button
@@ -110,8 +128,14 @@ export default function ActionBar({
           {SKIP_REASON}.
         </p>
       )}
-      <div className="flex flex-wrap items-baseline justify-center gap-x-4 px-1 text-center">
-        <p id="action-note" data-testid="action-note" aria-live="polite" className="text-[13px] text-slate-700">
+      <div aria-live="polite" className="flex flex-wrap items-baseline justify-center gap-x-4 px-1 text-center">
+        {justSaved && (
+          <p data-testid="action-saved" className={`text-[13px] font-bold ${justSaved.how === "saved" ? "text-teal-800" : "text-slate-700"}`}>
+            {justSaved.how === "saved" && <i aria-hidden="true" className="fa-solid fa-check mr-1" />}
+            {justSaved.step} {justSaved.how}
+          </p>
+        )}
+        <p id="action-note" data-testid="action-note" className="text-[13px] text-slate-700">
           {note}
         </p>
         {keyHint && (

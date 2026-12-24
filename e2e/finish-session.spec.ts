@@ -144,6 +144,11 @@ test("FS-003: Done on a started session opens the note with the Pain Map step", 
   await expect(shared.getByLabel("What to do before next time")).toBeEditable();
   await expect(dialog.getByLabel("What did you treat today?")).toBeVisible();
   await expect(shared.getByLabel("What did you treat today?")).toHaveCount(0);
+  // Only what must be filled in is open; the optional fields are one tap away.
+  await expect(dialog.getByLabel("Plan for the next session")).toBeVisible();
+  await expect(dialog.getByLabel("Techniques and dosage")).toBeHidden();
+  await dialog.getByText("More for the note").click();
+  await expect(dialog.getByLabel("Techniques and dosage")).toBeVisible();
   await dialog.screenshot({ path: "test-results/finish-session-dialog.png" });
 });
 

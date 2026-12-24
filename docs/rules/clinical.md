@@ -1667,7 +1667,8 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
      again; nothing is marked by itself, and a milestone read that failed is
      said. **The pain step is a quick score:** the area starts on the
      latest exam's, else the worst intake area, else the protocol's joint
-     (`painStepStartArea`), the side where it has two, then the eleven 0-10
+     (`painStepStartArea`), on the side the check already knows where nobody
+     recorded one (`knownSide`), the side where it has two, then the eleven 0-10
      buttons; Save and next records it as a Pain Map reading and names it in
      the `saved` event. *Add detail on the Pain Map* (the full exam dialog,
      opened on that area) is optional. **Non-safety facts are asked once and carried:** ON or
@@ -1702,7 +1703,18 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
      added, *What we did today* from the draft - and never over their own text
      (`fillEmptyOnly`), saved by one **Save and close session** (the note, then
      the summary, then the session closed, in that order; a refusal part-way
-     says what was kept). **The wrap-up offers the recommendation** (the
+     says what was kept). **Only what must be filled in is open** (24 Dec
+     2026): the three required fields and the patient's summary; the rest sits
+     in *More for the note (optional)* (`note-more`), whose line names what is
+     already filled in, so nothing prefilled is saved unseen. *Anything to
+     watch* is drawn outside the fold whenever something is in it as the form
+     opens: a caution is never folded away. An existing note with text in those
+     fields, and *Start from last session's note*, open the fold. The same on
+     the session card's dialog. **What a step saved is said in the action bar**
+     (`action-saved`: *Pain score saved*), never in a toast: on a phone the
+     toasts lay over Stop test and Save. The bar also sets
+     `--app-bottom-inset` to its own height, so any other toast sits above it.
+     **The wrap-up offers the recommendation** (the
      programmes the clinic allows, from `loadFinishContext().recommend`), as
      Done on a card does - it was passed an empty list and the section never
      showed. **A note is never lost to the network**: every keystroke is kept
@@ -1784,7 +1796,12 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
      every twenty seconds even while realtime is up, and the cockpit asks
      `/api/therapist/assessment-runs/companion-seen` (the therapist's own
      client; rate limited `assessmentCompanionSeen`) every fifteen seconds
-     (`companionSeenState`). **The cockpit says it as one line, one dot**
+     (`companionSeenState`), and every four for the first minute until it is
+     open. A screen already open when a run starts reads once at once (the new
+     run reaches it by realtime, which leaves no heartbeat), and the cockpit
+     says *Checking…* for the first twelve seconds rather than *isn't open*:
+     it used to say that for half a minute to a physiotherapist whose patient
+     was looking at it. **The cockpit says it as one line, one dot**
      (`screenStatusLine`, T4): *Priya is following on their screen* within 45
      seconds of a heartbeat, *Priya's screen isn't open · talk them through on
      the call* otherwise - a normal way to work, not an error - *Couldn't
@@ -2138,7 +2155,14 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
      more practice. We will try heel-to-toe stand next time.* - and says so
      when the step was skipped; the step is never counted as one of the
      checks. A failed read of the marks gives no draft rather than one
-     missing them.
+     missing them. **The patient's draft is in the patient's words**
+     (`patientReading.ts`, 24 Dec 2026): a sign is what was seen (*your right
+     knee drifts inwards when you step down*) or, when clear, what was looked
+     at; a rating is its word; a side is *right knee bend 118°*; the pain score
+     is its number, or *We noted your pain score* when it could not be read. It
+     once read "knee drifts inwards stepping down 1 yes or no".
+     `patientReading.test.ts` fails on a new sign with no words, and on a raw
+     unit. The clinician's line keeps the clinic's labels.
   9. **Session notes keep their free-text "Home exercise prescribed".** The
      structured plan does not supersede the field: old text is never
      touched, and for a **new** note the dialog may prefill an **empty** field
@@ -2240,7 +2264,11 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
      script asks whether anything has changed. With more than two blanks it
      opens on the items to ask the rest. The Start panel says how many are in,
      and the step counts as one minute. A read that failed leaves the step as it
-     was: asked on the call.
+     was: asked on the call. **Their screen thanks them instead of asking
+     again** (`ANSWERED_TEXT`): the display route reads whether they answered,
+     the cockpit never sends it, and the line is allowed on that step only.
+     "Get ready. We will start together." is shown only on steps with a
+     movement (`stepIsTalk`).
   4. **`POST /api/patient/session-ready/answers`** takes the whole list each
      time (so an answer can be changed), with the checks of *I'm ready*
      (`prepRefusal`): 404 for another's session, 409 `not_open`. It gates

@@ -68,6 +68,7 @@ describe("assessmentSummaryDraft", () => {
     const text = assessmentSummaryDraft({ run: RUN, protocol: knee, events, measurements: ROWS, profileKind: "ortho", voice: "patient" })!;
     expect(text).toMatch(/^In today's video session we did 2 of the 6 checks together\./);
     expect(text).toContain("We left out walking speed (no one could stand beside you)");
+    expect(text).toContain("Your results: everyday tasks 58 out of 80 and right knee bend 118°.");
     expect(text).not.toMatch(/patient/i);
   });
 
@@ -80,6 +81,15 @@ describe("assessmentSummaryDraft", () => {
     expect(assessmentSummaryDraft({ run: RUN, protocol: knee, events: pain, measurements: [], profileKind: "ortho", voice: "clinician" })).toContain(
       "Results: pain score recorded."
     );
+  });
+
+  it("tells the patient their pain score, or only that it was noted when it could not be read", () => {
+    const pain = [clear, ev("pain", "saved", { layer: "pain_map", recordId: "x" })];
+    const base = { run: RUN, protocol: knee, events: pain, measurements: [], profileKind: "ortho" as const, voice: "patient" as const };
+    expect(assessmentSummaryDraft({ ...base, painScore: 4 })).toContain("Your results: pain 4 out of 10.");
+    expect(assessmentSummaryDraft({ ...base, painScore: null })).toContain("We noted your pain score.");
+    // A score is only said for a step this run saved.
+    expect(assessmentSummaryDraft({ ...base, events: [clear, ev("function", "saved", {}, "m-lefs")], measurements: ROWS, painScore: 4 })).not.toMatch(/pain/);
   });
 
   it("names an early end, and is null when nothing happened", () => {

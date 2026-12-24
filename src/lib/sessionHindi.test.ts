@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ENDED_TEXT, PHASE_TEXT, TEACH_GO_TEXT, CLOCK_LABELS } from "@/lib/assessmentRun";
+import { ANSWERED_TEXT, ENDED_TEXT, PHASE_TEXT, TEACH_GO_TEXT, CLOCK_LABELS } from "@/lib/assessmentRun";
 import { CHECK_TESTS } from "@/lib/checkLibrary";
 import { WAITING_TEXT } from "@/lib/companionScreen";
 import { SESSION_HINDI, counterInHindi, inHindi, spoken } from "@/lib/sessionHindi";
@@ -12,6 +12,7 @@ const shown = [
   TEACH_GO_TEXT.line,
   TEACH_GO_TEXT.sub,
   ENDED_TEXT.line,
+  ANSWERED_TEXT.line,
   ...CLOCK_LABELS,
   WAITING_TEXT.title,
   WAITING_TEXT.keepCallOpen,

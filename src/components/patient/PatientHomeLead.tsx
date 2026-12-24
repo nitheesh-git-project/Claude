@@ -29,23 +29,27 @@ export default function PatientHomeLead({
   programme,
   sameAgain,
   seenBefore = false,
+  hasUpcoming = false,
 }: {
   programme: HomeProgramme | null;
   sameAgain: SameAgain | null;
   /** They have had at least one session: never "your first". */
   seenBefore?: boolean;
+  /** A session is booked, or waiting for payment, and shown above: booking
+   *  another is a small tile, never "Book your first session". */
+  hasUpcoming?: boolean;
 }) {
   const both = !!programme && !!sameAgain;
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       {programme && <ProgrammeCard programme={programme} wide={!both} />}
       {sameAgain && <SameAgainCard sameAgain={sameAgain} wide={!both} delay={both ? 80 : 0} />}
-      {!programme && !sameAgain && <FirstBookingCard seenBefore={seenBefore} />}
+      {!programme && !sameAgain && !hasUpcoming && <FirstBookingCard seenBefore={seenBefore} />}
       <div className="grid grid-cols-2 gap-3 lg:col-span-2">
         <Tile
           href={BOOKING_FROM_DASHBOARD}
           icon="fa-plus"
-          title={programme || sameAgain || seenBefore ? "Something new" : "Step by step"}
+          title={programme || sameAgain || seenBefore ? "Something new" : hasUpcoming ? "Book another" : "Step by step"}
           hint="Video or home visit"
           delay={140}
         />

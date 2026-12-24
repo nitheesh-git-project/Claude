@@ -507,7 +507,8 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   strip above its content instead of nested in the sidebar. Anything else
   pinned to the bottom of the screen (toasts, the live-update banner, the
   scroll hint) adds `--app-bottom-inset`, which a `data-tabbar` element sets
-  in `globals.css`, so nothing sits under the bar.
+  in `globals.css` (the guided check's action bar sets it to its own height),
+  so nothing sits under the bar.
 - **The dashboard tutorial is told with dummy data, and its (i) explains
   the thing it sits beside.** A patient's, therapist's or hospital's first
   visit opens it over the dashboard (`TutorialGate` in each role's layout,
@@ -837,7 +838,8 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   A patient with neither a programme nor a "Same again?" sees one booking
   card: **Book your first session** if they have never been seen, **Book your
   next session** if they have (`hasBeenSeen`: a completed session that was not
-  a no-show) -- a long history whose service was retired must never be greeted
+  a no-show), and none while a session is booked or waiting for payment
+  (`hasUpcoming`: the first tile is then **Book another**) -- a long history whose service was retired must never be greeted
   as new. The Health Profile shortcut's hint follows the same flag. The choices are `pickHomeProgramme` and
   `pickSameAgain` (`src/lib/patientHomeCards.ts`): only single sessions are
   rebooked (programme sessions are already paid for and scheduled from My

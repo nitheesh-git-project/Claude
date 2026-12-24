@@ -34,6 +34,8 @@ export type QuickPainSave = () => Promise<{ ok: true; id: string } | { ok: false
 
 const KNOWN_REGIONS: ReadonlySet<string> = new Set(PAIN_MAP_REGIONS.map((r) => r.key as string));
 
+const PAIRED_REGIONS: ReadonlySet<string> = new Set(PAIN_MAP_REGIONS.filter((r) => r.paired).map((r) => r.key as string));
+
 const COPY: Record<RecordLayer, { icon: string; open: string; again: string; saved: string; missing: string; what: string }> = {
   pain_map: {
     icon: "fa-person-rays",
@@ -87,6 +89,7 @@ export default function LayerTool({
   onSide,
   intakeAreas = [],
   fallbackRegion = null,
+  knownSide = null,
 }: {
   layer: RecordLayer;
   patientId: string;
@@ -103,6 +106,8 @@ export default function LayerTool({
   intakeAreas?: AreaPainEntry[];
   /** The protocol's own joint, when nothing on record names an area. */
   fallbackRegion?: string | null;
+  /** The side the check already knows, for an area with no side on record. */
+  knownSide?: "left" | "right" | null;
 }) {
   const [rows, setRows] = useState<(Mine & Record<string, unknown>)[] | null>(null);
   const [overrides, setOverrides] = useState<Record<string, QuestionOverrideRow[]>>({});
@@ -182,9 +187,11 @@ export default function LayerTool({
             intakeAreas,
             fallbackRegion,
             knownRegions: KNOWN_REGIONS,
+            knownSide,
+            pairedRegions: PAIRED_REGIONS,
           })
         : null,
-    [layer, rows, failed, intakeAreas, fallbackRegion]
+    [layer, rows, failed, intakeAreas, fallbackRegion, knownSide]
   );
   const shownArea = area ?? startArea;
   const areaDef = shownArea ? PAIN_MAP_REGIONS.find((r) => r.key === shownArea.region) ?? null : null;

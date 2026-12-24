@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { LiveDisplayText, LiveDisplayView } from "@/lib/assessmentRun";
 import { clockShown, type CompanionSeen } from "@/lib/companionScreen";
 import { screenStatusLine } from "@/lib/cockpit";
+import { shownPicture } from "@/lib/stepPictures";
 import StepPicture from "@/components/patient/session/StepPicture";
 import ExercisePicture from "@/components/exercises/ExercisePicture";
 import SendScreenLink from "@/components/therapist/assessment/SendScreenLink";
@@ -87,7 +88,7 @@ export default function PatientPreview({
           </div>
         )}
         {!text.exercise && view && (
-          <div className="mx-auto mt-2 max-w-[15rem]" data-testid="preview-picture">
+          <div className={`mx-auto mt-2 ${shownPicture(text, view.phase).scale ? "w-full" : "max-w-[15rem]"}`} data-testid="preview-picture">
             <StepPicture text={text} phase={view.phase} playing={false} />
           </div>
         )}

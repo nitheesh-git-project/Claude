@@ -256,7 +256,14 @@ export default async function PatientDashboardPage() {
           every other -- this page used to carry a second, plainer copy. */}
 
       <DashboardOverview
-        lead={<PatientHomeLead programme={d.homeProgramme} sameAgain={d.homeSameAgain} seenBefore={d.homeSeenBefore} />}
+        lead={
+          <PatientHomeLead
+            programme={d.homeProgramme}
+            sameAgain={d.homeSameAgain}
+            seenBefore={d.homeSeenBefore}
+            hasUpcoming={!!session || awaitingPayment.length > 0}
+          />
+        }
         cells={d.overviewCells}
         feed={feed}
         feedEmptyBody="Past sessions are under Sessions, and every receipt is under Payments."

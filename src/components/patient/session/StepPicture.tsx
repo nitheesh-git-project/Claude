@@ -10,7 +10,8 @@ import { personPictureLabel, shownPicture, WIDE_PICTURES } from "@/lib/stepPictu
 
 // The two answer scales (P5): numbers the patient says out loud, drawn large.
 // Fixed text only; nothing is ever marked on them, so no answer reaches this
-// screen. Green to red runs from the best answer to the worst.
+// screen. Green to red runs from the best answer to the worst. Sized by its own
+// box (cqi), so the numbers stay apart in the cockpit's small preview too.
 const SCALES = {
   scale_0_10: {
     stops: ["#86efac", "#a7f3a0", "#bef264", "#d9f99d", "#fef08a", "#fde047", "#fdba74", "#fb923c", "#f87171", "#ef4444", "#dc2626"],
@@ -27,21 +28,21 @@ const SCALES = {
 function ScalePicture({ picture }: { picture: "scale_0_10" | "scale_0_4" }) {
   const scale = SCALES[picture];
   return (
-    <div role="img" aria-label={PICTURE_DESCRIPTIONS[picture]} data-picture={picture} className="w-full max-w-[960px] shrink-0">
-      <div className="grid gap-[clamp(3px,0.8vw,8px)]" style={{ gridTemplateColumns: `repeat(${scale.stops.length}, minmax(0, 1fr))` }}>
+    <div role="img" aria-label={PICTURE_DESCRIPTIONS[picture]} data-picture={picture} className="w-full max-w-[960px] shrink-0 [container-type:inline-size]">
+      <div className="grid gap-[clamp(2px,0.9cqi,8px)]" style={{ gridTemplateColumns: `repeat(${scale.stops.length}, minmax(0, 1fr))` }}>
         {scale.stops.map((bg, n) => (
           <div
             key={n}
-            className="flex flex-col items-center justify-center rounded-[clamp(6px,1vw,12px)] py-[clamp(14px,3.4vmin,30px)] text-[#0f172a]"
+            className="flex flex-col items-center justify-center rounded-[clamp(4px,1.7cqi,12px)] py-[clamp(8px,min(4cqi,max(14px,3.4vmin)),30px)] text-[#0f172a]"
             style={{ backgroundColor: bg }}
           >
-            <span className="font-display text-[clamp(19px,5vmin,44px)] font-extrabold leading-none">{n}</span>
-            {scale.labels && <span className="mt-1 text-[clamp(11px,2vmin,18px)] font-semibold leading-tight">{scale.labels[n]}</span>}
+            <span className="font-display text-[clamp(11px,min(5.4cqi,max(19px,5vmin)),44px)] font-extrabold leading-none">{n}</span>
+            {scale.labels && <span className="mt-1 text-[clamp(10px,min(3.1cqi,max(11px,2vmin)),18px)] font-semibold leading-tight">{scale.labels[n]}</span>}
           </div>
         ))}
       </div>
       {scale.ends && (
-        <div className="mt-2 flex justify-between text-[clamp(15px,2.6vmin,24px)] font-semibold text-[#cbd5e1]">
+        <div className="mt-2 flex justify-between text-[clamp(12px,min(4.2cqi,max(15px,2.6vmin)),24px)] font-semibold text-[#cbd5e1]">
           <span>{scale.ends[0]}</span>
           <span>{scale.ends[1]}</span>
         </div>

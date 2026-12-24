@@ -1,5 +1,6 @@
 import { outcomeMeasure, type ProfileKind } from "@/lib/outcomeMeasures";
 import { formatReading } from "@/lib/progressChart";
+import { patientReadings, ratingWord } from "@/lib/patientReading";
 import { CARE_STATUS_SUMMARY_MAX } from "@/lib/careStatus";
 import { SKIP_REASONS, STOP_REASONS, type ProtocolStep, type SessionProtocol } from "@/lib/sessionProtocols";
 import { END_REASONS, runStateFromEvents, type AssessmentRun, type EndReason, type RunEvent } from "@/lib/assessmentRun";
@@ -60,21 +61,23 @@ function listWords(items: readonly string[]): string {
   return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 }
 
-function readingText(step: ProtocolStep, m: SummaryMeasurement, voice: SummaryVoice): string {
+/** The clinician's line for one reading; the patient's own words are
+ *  patientReading.ts. */
+function readingText(step: ProtocolStep, m: SummaryMeasurement): string {
   const measure = outcomeMeasure(m.measureKey);
   if (!measure) return `${lowerFirst(step.title)} ${m.value}`;
   const variant = measure.variants?.find((v) => v.key === m.variant)?.label ?? null;
   let name: string;
   if (measure.key === "joint_range" && variant) name = variant;
   else {
-    name = step.measures.length === 1 ? step.title : voice === "patient" ? measure.plainName : measure.label;
+    name = step.measures.length === 1 ? step.title : measure.label;
     if (variant) name = `${name} (${lowerFirst(variant)})`;
   }
   const bp = m.items && typeof m.items === "object" && !Array.isArray(m.items) ? (m.items as Record<string, unknown>) : null;
   const value =
     measure.key === "blood_pressure" && bp && typeof bp.systolic === "number" && typeof bp.diastolic === "number"
       ? `${bp.systolic}/${bp.diastolic} mmHg`
-      : formatReading(m.value, measure.decimals, measure.unit);
+      : ratingWord(measure, m.value)?.toLowerCase() ?? formatReading(m.value, measure.decimals, measure.unit);
   const outOf = /^0-(\d+)$/.test(measure.unit) ? ` out of ${measure.unit.slice(2)}` : "";
   const side = m.side ? `, ${m.side}` : "";
   return `${lowerFirst(name)} ${value}${outOf}${side}`;
@@ -95,6 +98,9 @@ export function assessmentSummaryDraft(input: {
   /** What the physiotherapist marked while teaching the home exercises in
    *  this run (exercise_teaching_events); rows of another run are ignored. */
   teaching?: readonly TeachingEvent[];
+  /** The pain score saved in this run, 0 to 10; null when it was not taken
+   *  or could not be read (the patient's draft then only says it was noted). */
+  painScore?: number | null;
 }): string | null {
   const { run, protocol, voice } = input;
   const state = runStateFromEvents(input.events.filter((e) => e.runId === run.id));
@@ -106,6 +112,7 @@ export function assessmentSummaryDraft(input: {
   const teaching = (input.teaching ?? []).filter((e) => e.runId === run.id);
 
   const readings: string[] = [];
+  const own: Parameters<typeof patientReadings>[0][number][] = [];
   const recordedElsewhere: string[] = [];
   const skipped: string[] = [];
   const stopped: string[] = [];
@@ -116,8 +123,11 @@ export function assessmentSummaryDraft(input: {
       done++;
       const ids = state.savedMeasurements.get(step.id) ?? [];
       const rows = ids.map((id) => byId.get(id)).filter((m): m is SummaryMeasurement => !!m);
-      if (rows.length > 0) for (const m of rows) readings.push(readingText(step, m, voice));
-      else recordedElsewhere.push(lowerFirst(step.title));
+      for (const m of rows) {
+        readings.push(readingText(step, m));
+        own.push({ ...m, title: step.measures.length === 1 ? step.title : outcomeMeasure(m.measureKey)?.plainName ?? step.title });
+      }
+      if (rows.length === 0) recordedElsewhere.push(lowerFirst(step.title));
     } else if (outcome === "skipped") {
       const reason = state.reasons.get(step.id) as keyof typeof SKIP_REASONS | undefined;
       const why = reason && reason in SKIP_REASONS ? (voice === "patient" ? SKIP_REASON_PATIENT[reason] : lowerFirst(SKIP_REASONS[reason])) : null;
@@ -142,12 +152,23 @@ export function assessmentSummaryDraft(input: {
     sentences.push(done > 0 ? `Guided check: ${done} of ${total} tests recorded.` : "Guided check: no tests recorded.");
   }
 
-  const shown = readings.slice(0, MAX_READINGS);
-  const more = readings.length - shown.length;
-  const results = [...shown, ...recordedElsewhere.map((t) => (voice === "patient" ? `${t} noted` : `${t} recorded`))];
-  if (results.length > 0) {
-    const list = listWords(more > 0 ? [...results, `${more} more`] : results);
-    sentences.push(voice === "patient" ? `Your results: ${list}.` : `Results: ${list}.`);
+  if (voice === "patient") {
+    const said = patientReadings(own);
+    const painSaved = testSteps.some((s) => s.layer === "pain_map" && state.outcomes.get(s.id) === "saved");
+    const hasPain = painSaved && typeof input.painScore === "number";
+    const results = [...(hasPain ? [`pain ${input.painScore} out of 10`] : []), ...said.results].slice(0, MAX_READINGS);
+    const found = [
+      results.length > 0 ? `Your results: ${listWords(results)}.` : null,
+      said.seen.length > 0 ? `We saw that ${listWords(said.seen)}.` : null,
+      said.clear.length > 0 ? `We also checked ${listWords(said.clear)}, and saw no problem.` : null,
+      painSaved && !hasPain ? "We noted your pain score." : null,
+    ].filter((s): s is string => !!s);
+    if (found.length > 0) sentences.push(found.join(" "));
+  } else {
+    const shown = readings.slice(0, MAX_READINGS);
+    const more = readings.length - shown.length;
+    const results = [...shown, ...recordedElsewhere.map((t) => `${t} recorded`)];
+    if (results.length > 0) sentences.push(`Results: ${listWords(more > 0 ? [...results, `${more} more`] : results)}.`);
   }
 
   const exercises = teachingSummarySentence(teaching, voice);

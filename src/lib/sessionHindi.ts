@@ -16,6 +16,7 @@ const score = (part: string) => `अभी आपके ${part} में कि
 export const SESSION_HINDI: Readonly<Record<string, string>> = {
   // --- Said on every check -------------------------------------------------------
   "Get ready. We will start together.": "तैयार हो जाइए। हम साथ में शुरू करेंगे।",
+  "Thank you for your answers. Has anything changed since?": "आपके जवाबों के लिए धन्यवाद। तब से कुछ बदला है?",
   "Well done. You can rest now.": "बहुत अच्छा। अब आराम कीजिए।",
   "Take a slow breath. We will talk about it together.": "धीरे से साँस लीजिए। हम इसके बारे में बात करेंगे।",
   "Have a rest.": "थोड़ा आराम कीजिए।",

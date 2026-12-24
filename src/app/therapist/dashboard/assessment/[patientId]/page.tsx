@@ -13,7 +13,7 @@ import { protocolChoicesFor, type SessionProtocol } from "@/lib/sessionProtocols
 import { checkChoices, runProtocol, type CheckChoices } from "@/lib/checkPlan";
 import { readBookingHindiEnabled } from "@/lib/bookingHindiServer";
 import { loadCheckSettings } from "@/lib/checkSettingsServer";
-import { loadActiveRun, loadBriefingReads, loadFinishContext, loadLastChosenTests, loadPatientAreaHints, loadRun, loadRunMeasurements } from "@/lib/assessmentRunServer";
+import { loadActiveRun, loadBriefingReads, loadFinishContext, loadLastChosenTests, loadPatientAreaHints, loadRun, loadRunMeasurements, loadRunPainScore } from "@/lib/assessmentRunServer";
 import FinishedPanel from "@/components/therapist/assessment/FinishedPanel";
 import { assessmentSummaryDraft } from "@/lib/assessmentSummaryDraft";
 import { runStateFromEvents, type AssessmentRun, type RunEvent } from "@/lib/assessmentRun";
@@ -77,11 +77,12 @@ async function wrapUpBody(input: {
   const { admin } = input;
   const run = input.read.run;
   const protocol = runProtocol(run);
-  const [measured, teaching, planRead, finish] = await Promise.all([
+  const [measured, teaching, planRead, finish, painScore] = await Promise.all([
     loadRunMeasurements(admin, input.read.events),
     loadTeachingEvents(admin, run.id),
     loadActiveExercisePlan(admin, input.patientId),
     loadFinishContext(admin, { therapistId: input.therapistId, patientId: input.patientId, appointmentId: run.appointmentId, nowMs: nowTimestamp() }),
+    loadRunPainScore(admin, input.read.events),
   ]);
   const readable = measured.status === "ok" && teaching.status !== "unreadable";
   const measurements = measured.status === "ok" ? measured.measurements : [];
@@ -95,6 +96,7 @@ async function wrapUpBody(input: {
           profileKind: run.profileKind,
           voice: "patient",
           teaching: teaching.status === "ok" ? teaching.events : [],
+          painScore,
         })
       : null;
   const rows = protocol ? resultRows(protocol, runStateFromEvents(input.read.events), measurements) : [];
@@ -168,11 +170,11 @@ export default async function AssessmentCockpitPage({
   // that finds nobody is a 404.
   if (assigned === null || patientError) {
     return (
-      <main className="min-h-screen bg-slate-50 p-3 sm:p-6">
+      <div className="min-h-screen bg-slate-50 p-3 sm:p-6">
         <Notice title="We couldn't check" back="/therapist/dashboard">
           <p>We could not check whether this patient is yours just now, so nothing is shown. Please try again in a moment.</p>
         </Notice>
-      </main>
+      </div>
     );
   }
   if (!patient || !assigned) notFound();
@@ -375,8 +377,9 @@ export default async function AssessmentCockpitPage({
   }
 
   return (
-    <main className="min-h-screen bg-slate-50 p-3 pb-6 sm:p-6">
+    // The site layout already draws the page's one <main>.
+    <div className="min-h-screen bg-slate-50 p-3 pb-6 sm:p-6">
       <div className="mx-auto w-full max-w-[1400px]">{body}</div>
-    </main>
+    </div>
   );
 }

@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { parseJsonBody } from "@/lib/parseJsonBody";
 import { enforceRateLimit } from "@/lib/rateLimitServer";
-import { buildLiveDisplay, checkStepAction, parseLiveDisplayRow, validateDisplayRequest } from "@/lib/assessmentRun";
+import { buildLiveDisplay, checkStepAction, parseLiveDisplayRow, stepAskedBefore, validateDisplayRequest } from "@/lib/assessmentRun";
 import { preExerciseFor, refusalResponse, requireOpenRun, writeLiveDisplay } from "@/lib/assessmentRunServer";
 import { serverError } from "@/lib/apiError";
+import { serverNowMs } from "@/lib/debugClock";
+import { loadAnsweredBefore } from "@/lib/sessionPrepServer";
 
 // What the patient's companion screen shows during a guided video
 // assessment (phase 7a). The cockpit sends a step, a phase (ready, go, done,
@@ -46,7 +48,13 @@ export async function POST(request: NextRequest) {
     if (refused) return refusalResponse(refused);
   }
 
-  const built = buildLiveDisplay({ protocol: gate.protocol, step: req.step, phase: req.phase, startClock: req.startClock });
+  // Questions they already answered on their phone are not asked again on
+  // their screen. A read that failed asks them, as before.
+  const before = stepAskedBefore(req.step)
+    ? await loadAnsweredBefore(gate.admin, { patientId: gate.run.patientId, appointmentId: gate.run.appointmentId, nowMs: serverNowMs(request) })
+    : {};
+  const answered = (req.step.measures ?? []).some((m) => !!before[m.measureKey]);
+  const built = buildLiveDisplay({ protocol: gate.protocol, step: req.step, phase: req.phase, startClock: req.startClock, answered });
   if (!built.ok) return refusalResponse(built.refusal);
 
   const written = await writeLiveDisplay(gate.admin, gate.run, built.write);

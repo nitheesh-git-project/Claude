@@ -304,6 +304,8 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
   const [stopFollowUp, setStopFollowUp] = useState<{ stepId: string; line: string } | null>(null);
   const [ended, setEnded] = useState<{ outcome: "completed" | "abandoned"; reason: EndReason | null; draft: string | null; readable: boolean } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // The step just saved or skipped, said in the action bar.
+  const [justSaved, setJustSaved] = useState<ComponentProps<typeof ActionBar>["justSaved"]>(null);
   // Lines for the session note's "Anything to watch", added from the run
   // (a safety yes, a stop for symptoms or a near-fall) by the physiotherapist.
   const [watchLines, setWatchLines] = useState<string[]>([]);
@@ -316,7 +318,7 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
     const built = buildLiveDisplay({ protocol, step: currentStep(protocol, firstOpenStepId(protocol, state)), phase: "ready", startClock: false });
     return built.ok ? built.write.display : { progress: "", title: "", line: "", picture: "sitting" };
   });
-  const patientScreen = useDisplaySender({ runId: run.id, protocol, startingText, onFailure: setFailure });
+  const patientScreen = useDisplaySender({ runId: run.id, protocol, startingText, answeredBefore: props.answeredBefore, onFailure: setFailure });
   const pushDisplay = patientScreen.push;
   const seenState = useCompanionSeen(run.id, !ended);
   // The same words in a window to share in Meet, for a patient on one phone.
@@ -340,6 +342,7 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
     setCurrentId(id);
     setFailure(null);
     setNotice(null);
+    setJustSaved(null);
     setTeachPreview(null);
     pushDisplay(id, patientControls(target)[0], true);
     if (!state.outcomes.has(id)) {
@@ -512,7 +515,7 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
         await finishRun();
         return;
       }
-      show(`${step.title} saved`);
+      setJustSaved({ step: step.title, how: "saved" });
       // No router.refresh() per step: the step's own result is already on
       // screen (addEvent / the measurement state), and a refresh re-renders
       // the whole patient page on the server -- what made each step of a
@@ -558,6 +561,7 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
     pushDisplay(id, patientControls(step).find((c) => c.key === "rest")!, true);
     setFailure(null);
     setNotice("Stopped. Nothing from that attempt was kept.");
+    setJustSaved(null);
     setStoppedStepId(id);
     setDialog("stop");
   }
@@ -613,10 +617,13 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
     setDialog(null);
     if (!r.ok) return setFailure(r.failure);
     addEvent(r.data.event);
-    show(`${step.title} skipped`);
+    setJustSaved(null);
     // Local state carries the skip; the page refreshes when the run ends.
     const target = nextStepId(protocol, state, step.id);
-    if (target) openStep(target);
+    if (target) {
+      openStep(target);
+      setJustSaved({ step: step.title, how: "skipped" });
+    }
     // Skipping the last step (Home exercises: "Later") ends the check.
     else {
       setBusy("save");
@@ -874,6 +881,7 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
                     onSide: onPainSide,
                     intakeAreas: props.intakeAreas ?? [],
                     fallbackRegion: protocolFallbackRegion(protocol),
+                    knownSide: carried.side || null,
                   }}
                   teach={{
                     runId: run.id,
@@ -894,6 +902,7 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
                     onPlan: setTeachPlan,
                     onMark: (e) => setTeachMarks((prev) => addTeachMark(prev, e)),
                     onPreview: setTeachPreview,
+                    saveLabel: primaryLabel,
                     painRegion: [...(props.intakeAreas ?? [])].sort((x, y) => y.pain - x.pain)[0]?.region ?? null,
                   }}
                   summaryLine={summaryLine}
@@ -984,6 +993,7 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
                 busy={!!busy}
                 primaryLabel={primaryLabel}
                 note={note}
+                justSaved={justSaved}
                 onStop={stopNow}
                 onSkip={() => setDialog("skip")}
                 onSave={() => void save()}
