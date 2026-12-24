@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { refundsByPayment, refundsFor, type MirrorRefundRow, type SessionRefundRow } from "./paymentRefunds";
+import { refundsByPayment, refundsFor, withRefunds, type MirrorRefundRow, type SessionRefundRow } from "./paymentRefunds";
 
 const mirrorRow = (over: Partial<MirrorRefundRow> = {}): MirrorRefundRow => ({
   razorpay_refund_id: "rfnd_A",
@@ -72,5 +72,28 @@ describe("refundsByPayment", () => {
       lines: [],
     });
     expect(refundsFor(new Map(), null).refundedPaise).toBe(0);
+  });
+});
+
+describe("withRefunds", () => {
+  const payment = { status: "captured", amount_paise: 10000, captured_amount_paise: 10000, refunded_paise: 0, razorpay_payment_id: "pay_1" };
+  const map = (paise: number, status = "processed") => refundsByPayment([mirrorRow({ amount_paise: paise, status })], []);
+
+  it("reads a payment whose money all went back as refunded", () => {
+    expect(withRefunds(payment, map(10000))).toMatchObject({ status: "refunded", refunded_paise: 10000 });
+  });
+
+  it("reads some of it back as part refunded", () => {
+    expect(withRefunds(payment, map(3000))).toMatchObject({ status: "partially_refunded", refunded_paise: 3000 });
+  });
+
+  it("leaves a payment alone when nothing has gone back yet", () => {
+    expect(withRefunds(payment, map(10000, "pending"))).toBe(payment);
+    expect(withRefunds(payment, map(10000, "failed"))).toBe(payment);
+    expect(withRefunds({ ...payment, razorpay_payment_id: "pay_2" }, map(10000)).status).toBe("captured");
+  });
+
+  it("never turns a payment that was not captured into a refund", () => {
+    expect(withRefunds({ ...payment, status: "failed" }, map(10000)).status).toBe("failed");
   });
 });

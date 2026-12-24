@@ -351,11 +351,14 @@ function statusPane(c: BentoCtx, range: "30d" | "today"): BentoBlock[] {
   const failed = pays.filter((p) => p.status === "failed");
   const refunded = pays.filter((p) => p.status === "refunded");
   const part = pays.filter((p) => p.status === "partially_refunded");
+  // A part-refunded payment is split between the two: what the clinic kept is
+  // still captured, or the ring would lose money the clinic has.
+  const kept = part.reduce((s, p) => s + Math.max(0, capturedPaise(p) - p.refunded_paise), 0);
   const owing = appts.filter((a) => a.payment_terms === "pay_later" && a.payment_status !== "paid" && !a.pay_later_outcome && a.status !== "cancelled" && within(a.slot_time, b));
   const cash = appts.filter((a) => (a.cash_collected_amount_paise ?? 0) > 0 && within(a.cash_collected_at, b));
   const written = appts.filter((a) => a.pay_later_outcome === "written_off" && within(a.slot_time, b));
   const items = [
-    { label: "Captured", value: sumOf(captured, capturedPaise), n: captured.length, tone: "brand" as const },
+    { label: "Captured", value: sumOf(captured, capturedPaise) + kept, n: captured.length + part.length, tone: "brand" as const },
     { label: "Pending", value: sumOf(pending, (p) => p.amount_paise), n: pending.length, tone: "indigo" as const },
     { label: "Pay later due", value: owing.reduce((s, a) => s + (a.amount_due_paise ?? 0), 0), n: owing.length, tone: "amber" as const },
     { label: "Failed", value: sumOf(failed, (p) => p.amount_paise), n: failed.length, tone: "rose" as const },
@@ -365,7 +368,8 @@ function statusPane(c: BentoCtx, range: "30d" | "today"): BentoBlock[] {
     { label: "Written off", value: written.reduce((s, a) => s + (a.pay_later_forgiven_paise ?? a.amount_due_paise ?? 0), 0), n: written.length, tone: "slate" as const },
   ];
   const total = items.reduce((s, i) => s + i.value, 0);
-  const count = items.reduce((s, i) => s + i.n, 0);
+  // Those are in both rows, and are one payment each.
+  const count = items.reduce((s, i) => s + i.n, 0) - part.length;
   return [
     {
       k: "donut",
@@ -379,7 +383,7 @@ function statusPane(c: BentoCtx, range: "30d" | "today"): BentoBlock[] {
 }
 
 export function moneyStatus(c: BentoCtx): BentoWidgetData {
-  if (!c.inputs.payments || !c.inputs.appointments) return unreadableWidget("moneyStatus", "Every money status");
+  if (!c.inputs.payments || !c.inputs.appointments || !c.inputs.razorpayRefunds) return unreadableWidget("moneyStatus", "Every money status");
   return {
     id: "moneyStatus",
     title: "Every money status",

@@ -149,6 +149,11 @@ The revenue split and its two invariants, payouts, settlements, Business Health,
   with the session's own refund columns (refunds made before the mirror).
   Both hold the same running total, so it takes the larger, never the sum.
   If the mirror cannot be read the screen says so rather than showing dashes.
+  Nothing writes `payments.refunded_paise` or a refunded status after the
+  capture, so never read them raw: the stats page and a patient's data
+  download read each payment through `withRefunds` in the same file. Guards:
+  `paymentRefunds.test.ts`, `statsBentoMoneyStatus.test.ts`,
+  `personalDataExportServer.test.ts`.
 - **The revenue split has one source and two invariants.**
   `moneyByBucketFor` (`src/lib/adminMetrics.ts`) is the only place the
   clinic's money is divided up, so the strip, the tiles and the breakdown

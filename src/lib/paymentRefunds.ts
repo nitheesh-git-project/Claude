@@ -118,3 +118,28 @@ export function refundsFor(
 ): PaymentRefunds {
   return (paymentId && map.get(paymentId)) || EMPTY;
 }
+
+/**
+ * A `payments` row with what was refunded against it.
+ *
+ * The ledger records a capture and is never written again, so its own
+ * `refunded_paise` and status stay as they were on the day it was paid. Any
+ * screen that says what became of a payment reads it through here, from the
+ * same map Transactions uses, so the two cannot disagree and a refund made
+ * before the screen existed is counted too.
+ */
+export function withRefunds<
+  P extends {
+    status: string;
+    amount_paise: number | null;
+    captured_amount_paise?: number | null;
+    refunded_paise: number | null;
+    razorpay_payment_id: string | null;
+  },
+>(payment: P, map: Map<string, PaymentRefunds>): P {
+  if (payment.status !== "captured") return payment;
+  const paid = payment.captured_amount_paise ?? payment.amount_paise ?? 0;
+  const refunded = Math.min(paid, refundsFor(map, payment.razorpay_payment_id).refundedPaise);
+  if (refunded <= 0) return payment;
+  return { ...payment, status: refunded >= paid ? "refunded" : "partially_refunded", refunded_paise: refunded };
+}
