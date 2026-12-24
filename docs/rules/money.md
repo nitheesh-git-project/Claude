@@ -251,6 +251,15 @@ The revenue split and its two invariants, payouts, settlements, Business Health,
   `MONEY_TERMS` entry carrying `formula` and `source` as well as `meaning`,
   and a card on the screen -- never arithmetic inside the component.
 
+- **One bottom line: "You kept".** Net revenue less the therapists' share, a
+  partner's commission, card fees and your costs. Revenue whose split is not
+  known (no therapist, or no share set) is held back as "Not shared out yet",
+  on every screen: `profitAndLoss` takes it as `unsplitPaise`. The
+  accountant's page used to count it as profit while the summary left it out,
+  so the two disagreed. `keptPaise()` is that line's one definition; only the
+  accountant's figures go on to take off wear (depreciation). Break-even
+  counts delivered sessions, never paid ones still to come. A patient's page
+  uses the same split through `patientProfit.ts`.
 - **Only one figure may be called profit, and only because costs exist.**
   `clinic share` is what net revenue leaves after the therapist and partner
   splits - a gross figure. **Operating profit** is that less the two cost
@@ -410,6 +419,9 @@ The revenue split and its two invariants, payouts, settlements, Business Health,
   (`linkOpenPayoutRequest`); `/api/admin/complete-payout-request` refuses
   unless a batch created since the request was raised exists to link, so a
   therapist is told they were paid only when a payout was recorded.
+- **Every Pay button is told the cash held.** `TherapistPayoutButton` takes
+  `cashHeldPaise`; a caller that leaves it out shows a bigger amount than the
+  server pays (the therapist's page did).
 - **Netting cash off a payout is a remittance.** `settle-therapist-payout`
   reduces the transfer by the cash a therapist is holding, so it marks
   exactly those visits `cash_remitted_at` in the same run. Without that the

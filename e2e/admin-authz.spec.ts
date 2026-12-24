@@ -177,7 +177,7 @@ test.describe("Suite F: admin route authorization", () => {
         timeout: 60_000,
       });
       await expect(page.getByRole("heading", { name: "Payment History" })).toHaveCount(0);
-      await expect(page.getByRole("heading", { name: "Profit Breakdown" })).toHaveCount(0);
+      await expect(page.getByRole("heading", { name: "What you kept" })).toHaveCount(0);
 
       await page.goto(`${BASE}/admin/dashboard/therapists/${therapistId}`);
       await expect(page.getByRole("heading", { name: "Contact Info" })).toBeVisible({

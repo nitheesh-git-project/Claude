@@ -68,7 +68,7 @@ async function seed(admin: ReturnType<typeof adminClient>, patientId: string, th
  *  Scoped to the card the heading sits in, for two reasons: every admin screen
  *  stays mounted behind `hidden`, so an unscoped locator matches the copy
  *  nobody can see -- and a paid fixture session also appears under Payment
- *  History and Profit Breakdown on the patient page, which are deliberately
+ *  History and What you kept on the patient page, which are deliberately
  *  still ordered by when the money moved. */
 function sectionRows(page: Page, heading: string) {
   return page

@@ -566,6 +566,7 @@ describe("comparePeriod", () => {
   it("says which way and by how much, in words", () => {
     expect(comparePeriod(120000, 100000, "30 days").label).toBe("20% more than the 30 days before");
     expect(comparePeriod(80000, 100000, "30 days").label).toBe("20% less than the 30 days before");
+    expect(comparePeriod(2205000, 100000, "30 days").label).toBe("22 times the 30 days before");
     expect(comparePeriod(120000, 100000, "30 days").direction).toBe("up");
     expect(comparePeriod(80000, 100000, "30 days").direction).toBe("down");
   });

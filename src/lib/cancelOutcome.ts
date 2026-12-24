@@ -35,6 +35,8 @@ export type CancelOutcomeInput = {
   windowHours: number;
   /** Paid on the session itself with a gateway payment (not a programme). */
   paidDirect: boolean;
+  /** Paid by hand, not by card: a person gives it back. */
+  paidInCash?: boolean;
   /** Drawn from a package or a home-visit programme -- no card payment on it. */
   viaProgramme: boolean;
   /** A home visit bought on its own and paid online: cancelled in time, the
@@ -76,6 +78,13 @@ export function describeCancelOutcome(input: CancelOutcomeInput): CancelOutcome 
   const lateWords = `within ${windowLabel(input.windowHours)} of the slot`;
 
   if (input.paidDirect) {
+    if (input.paidInCash && !late && input.refundablePaise > 0) {
+      return {
+        kind: "cash_hand_back",
+        text: `${formatInr(input.refundablePaise)} was paid in cash, so it has to be handed back to the patient.`,
+        amountPaise: input.refundablePaise,
+      };
+    }
     if (late) {
       return { kind: "card_late", text: `No refund - ${lateWords}.`, amountPaise: null };
     }
@@ -185,7 +194,9 @@ export function patientCancelMessage(
         : `It's within ${window} of your session, so the session is used up and doesn't go back to your programme.`;
       break;
     case "cash_hand_back":
-      money = `The ${formatInr(o.amountPaise ?? 0)} you paid in cash will be handed back, and the visit goes back to your programme.`;
+      money = input.viaProgramme
+        ? `The ${formatInr(o.amountPaise ?? 0)} you paid in cash will be handed back, and the visit goes back to your programme.`
+        : `The ${formatInr(o.amountPaise ?? 0)} you paid in cash will be handed back to you.`;
       break;
     case "cash_late":
       money = `It's within ${window} of your visit, so the cash you paid isn't returned and the visit is used up.`;

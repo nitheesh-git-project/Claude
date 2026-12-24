@@ -723,6 +723,14 @@ export function comparePeriod(
   if (Math.abs(percent) < 0.5) {
     return { percent, direction: "flat", label: `Level with the ${periodNoun} before` };
   }
+  // "2105% more" is a sum the reader has to undo; "22 times" is the point.
+  if (percent >= 200) {
+    return {
+      percent,
+      direction: "up",
+      label: `${Math.round(currentPaise / previousPaise)} times the ${periodNoun} before`,
+    };
+  }
   const rounded = Math.abs(percent) >= 10 ? Math.round(Math.abs(percent)) : Number(Math.abs(percent).toFixed(1));
   return {
     percent,

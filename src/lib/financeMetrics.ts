@@ -381,6 +381,7 @@ export function profitAndLoss({
   netRevenuePaise,
   therapistCutPaise,
   partnerCutPaise,
+  unsplitPaise = 0,
   gatewayFeePaise,
   expenses,
   investments,
@@ -389,6 +390,10 @@ export function profitAndLoss({
   settings,
 }: {
   netRevenuePaise: number;
+  /** Revenue whose split is not known yet (no therapist, or no share set).
+   *  Held back until it is: counting all of it as profit is how this screen
+   *  and Money -> This month came to show two different profits. */
+  unsplitPaise?: number;
   therapistCutPaise: number;
   partnerCutPaise: number;
   gatewayFeePaise: number;
@@ -416,6 +421,13 @@ export function profitAndLoss({
       label: "Partners' share",
       amountPaise: partnerCutPaise,
       note: "A referring hospital's commission",
+    });
+  }
+  if (unsplitPaise > 0) {
+    cogsLines.push({
+      label: "Not shared out yet",
+      amountPaise: unsplitPaise,
+      note: "Sessions with no therapist, or no share set. Held back until you set it",
     });
   }
   if (settings.cogsIncludesPaymentFees && gatewayFeePaise > 0) {
@@ -503,6 +515,16 @@ export function profitAndLoss({
     netProfitPaise,
     netMarginPercent: percentOf(netProfitPaise, netRevenuePaise),
   };
+}
+
+/**
+ * "You kept" on Money -> This month: the same bottom line before anything is
+ * written off for wear, which is an accountant's figure and not money that
+ * left the clinic. The accountant's screen starts from it, so the two can be
+ * read against each other.
+ */
+export function keptPaise(pl: Pick<ProfitAndLoss, "netProfitPaise" | "depreciationPaise" | "amortizationPaise">): number {
+  return pl.netProfitPaise + pl.depreciationPaise + pl.amortizationPaise;
 }
 
 /** A share of something, or null when there is nothing to take a share of.

@@ -40,6 +40,7 @@ import {
   computeRunRate,
   computeWorkingCapital,
   expensePaiseByBucket,
+  expenseTotalsByClass,
   marginPercentByBucket,
   profitAndLoss,
   readWorkingCapitalRatio,
@@ -315,6 +316,7 @@ export default function AdminBusinessHealthTab({
   const netRevenuePaise = sum(money.netRevenuePaise);
   const therapistCutPaise = sum(money.therapistCutPaise);
   const partnerCutPaise = sum(money.hospitalCutPaise);
+  const unsplitPaise = money.excludedRevenuePaise;
 
   const rangeExpenses = useMemo(
     () => expensesInRange(expenses, fromMs, toMs) as FinanceExpenseRow[],
@@ -332,6 +334,7 @@ export default function AdminBusinessHealthTab({
         netRevenuePaise,
         therapistCutPaise,
         partnerCutPaise,
+        unsplitPaise,
         gatewayFeePaise: gatewayPaise,
         expenses: rangeExpenses,
         investments,
@@ -343,6 +346,7 @@ export default function AdminBusinessHealthTab({
       netRevenuePaise,
       therapistCutPaise,
       partnerCutPaise,
+      unsplitPaise,
       gatewayPaise,
       rangeExpenses,
       investments,
@@ -445,16 +449,30 @@ export default function AdminBusinessHealthTab({
   );
   const ratioReading = readWorkingCapitalRatio(workingCapital.ratio);
 
-  const paidSessionCount = moneyLines.length;
+  // Sessions that happened, and only their money: a session still to come or
+  // a cancelled one was counted as delivered, and pulled the average price
+  // and cost of a session with it.
+  const delivered = useMemo(() => {
+    const lines = moneyLines.filter((l) => l.status === "completed" && !l.excluded);
+    const ids = new Set(lines.map((l) => l.appointmentId));
+    const total = (pick: (l: (typeof lines)[number]) => number) => lines.reduce((s, l) => s + pick(l), 0);
+    let costPaise = expenseTotalsByClass(rangeExpenses).direct;
+    if (settings.cogsIncludesTherapistShare) costPaise += total((l) => l.therapistCutPaise);
+    if (settings.cogsIncludesPartnerShare) costPaise += total((l) => l.hospitalCutPaise);
+    if (settings.cogsIncludesPaymentFees) {
+      costPaise += gatewayFeePaise(inRange.filter((a) => ids.has(a.id)), gatewayFeePercent, fromMs, toMs);
+    }
+    return { count: lines.length, netPaise: total((l) => l.netPaise), costPaise };
+  }, [moneyLines, rangeExpenses, settings, inRange, gatewayFeePercent, fromMs, toMs]);
   const economics = useMemo(
     () =>
       unitEconomics({
-        netRevenuePaise,
-        variableCostPaise: pl.cogsPaise,
-        paidSessionCount,
+        netRevenuePaise: delivered.netPaise,
+        variableCostPaise: delivered.costPaise,
+        paidSessionCount: delivered.count,
         settings,
       }),
-    [netRevenuePaise, pl.cogsPaise, paidSessionCount, settings]
+    [delivered, settings]
   );
 
   // Everything owed whether or not anybody is treated. The write-offs,
@@ -503,16 +521,26 @@ export default function AdminBusinessHealthTab({
     return { direct, fixed, writeOffs, gateway };
   }, [rangeExpenses, buckets, investments, inRange, gatewayFeePercent]);
 
+  const unsplitByBucket = useMemo(
+    () =>
+      buckets.map((b) =>
+        moneyLines.reduce(
+          (total, l) => (l.excluded && l.slotMs >= b.startMs && l.slotMs < b.endMs ? total + l.netPaise : total),
+          0
+        )
+      ),
+    [buckets, moneyLines]
+  );
   const cogsByBucket = useMemo(
     () =>
       buckets.map((_, i) => {
-        let total = costSeries.direct[i] ?? 0;
+        let total = (costSeries.direct[i] ?? 0) + (unsplitByBucket[i] ?? 0);
         if (settings.cogsIncludesTherapistShare) total += money.therapistCutPaise[i] ?? 0;
         if (settings.cogsIncludesPartnerShare) total += money.hospitalCutPaise[i] ?? 0;
         if (settings.cogsIncludesPaymentFees) total += costSeries.gateway[i] ?? 0;
         return total;
       }),
-    [buckets, costSeries, money, settings]
+    [buckets, costSeries, money, settings, unsplitByBucket]
   );
 
   const grossProfitByBucket = useMemo(

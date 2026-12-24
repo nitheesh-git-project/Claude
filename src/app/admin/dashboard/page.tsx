@@ -1485,10 +1485,18 @@ export default async function AdminDashboardPage({
     // the whole dashboard failing.
     guard(
       async () => (await readAllRowsAsData(() =>
-            admin.from("appointments").select("id, visit_mode, google_event_id")
+            admin.from("appointments").select("id, visit_mode, google_event_id, payment_method, home_visit_purchase_id")
               .order("id", { ascending: true })
           )).data,
-      null as { id: string; visit_mode: string | null; google_event_id: string | null }[] | null
+      null as
+        | {
+            id: string;
+            visit_mode: string | null;
+            google_event_id: string | null;
+            payment_method: string | null;
+            home_visit_purchase_id: string | null;
+          }[]
+        | null
     ),
     // Business Health's own reads, every one of them in this batch for the
     // batch's own reason: three brand-new tables and one brand-new column, on
@@ -2051,13 +2059,22 @@ export default async function AdminDashboardPage({
   // Paise forgiven on pay-later sessions that closed under a rupee short, in
   // their own read (the column is the newest on the table).
   const forgivenPaiseById = await readForgivenPaise(admin);
+  const paidHowById = new Map((syncModeRows ?? []).map((r) => [r.id, r]));
   const appointmentsWithSessionCode = mergeMeetLinks(
     mergeSessionCodes(
       appointments ?? [],
       appointmentExtras.map((a) => ({ id: a.id, session_code: a.session_code }))
     ),
     appointmentExtras.map((a) => ({ id: a.id, meet_link: a.meet_link }))
-  ).map((a) => {
+  ).map((row) => {
+    // How it was paid and which visit purchase it belongs to, off the same
+    // isolated read the calendar check uses.
+    const paidHow = paidHowById.get(row.id);
+    const a = {
+      ...row,
+      payment_method: paidHow?.payment_method ?? null,
+      home_visit_purchase_id: paidHow?.home_visit_purchase_id ?? null,
+    };
     // Merged in from the isolated read above rather than selected with the
     // row, so a database missing these columns loses the goodwill note and
     // nothing else.
@@ -2197,7 +2214,14 @@ export default async function AdminDashboardPage({
   );
   const syncNowMs = nowTimestamp();
   const googleMeetSyncIssues = appointmentsWithSessionCode
-    .filter((a) => a.status === "confirmed")
+    // Still to come (or under way): a link for a session that is over helps
+    // nobody, and counting it kept last week's sessions in "most urgent".
+    .filter(
+      (a) =>
+        a.status === "confirmed" &&
+        (!a.slot_time ||
+          Date.parse(a.slot_time) + (a.duration_minutes ?? 45) * 60_000 > syncNowMs)
+    )
     .map((a) => ({
       ...a,
       google_calendar_sync_error: syncErrorById.get(a.id) ?? null,
@@ -3576,9 +3600,9 @@ export default async function AdminDashboardPage({
     ...a,
     ...(homeVisitPayoutDetailById.get(a.id) ?? {
       visit_mode: "online" as const,
-      // An online session is always card/UPI through the gateway; only a
-      // home visit can be settled in cash.
-      payment_method: null as string | null,
+      // Kept from the row: an admin can mark a video session paid in cash,
+      // and a card fee charged on cash is a cost nobody paid.
+      payment_method: a.payment_method ?? null,
     }),
   }));
   const homeVisitShareById = new Map(

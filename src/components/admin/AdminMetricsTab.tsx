@@ -495,7 +495,7 @@ export default function AdminMetricsTab({
   // would have shown one number and charged another. Keeping this separate
   // means the button here always tells the truth about what it's about to do.
   const allTimeOwedByTherapist = useMemo(() => {
-    const map = new Map<string, number>();
+    const map = new Map<string, { owedPaise: number; cashHeldPaise: number }>();
     for (const t of therapists) {
       const own = appointments.filter((a) => a.therapist_id === t.id);
       const summary = computeTherapistPayoutSummary(
@@ -505,7 +505,7 @@ export default function AdminMetricsTab({
         nowMs,
         therapistHomeVisitSharePercent[t.id] ?? null
       );
-      map.set(t.id, summary.owedPaise);
+      map.set(t.id, { owedPaise: summary.owedPaise, cashHeldPaise: summary.cashHeldPaise });
     }
     return map;
   }, [therapists, appointments, therapistSharePercent, therapistHomeVisitSharePercent, nowMs]);
@@ -1187,7 +1187,8 @@ export default function AdminMetricsTab({
                 </div>
                 <TherapistPayoutButton
                   therapistId={selectedTherapistRow.id}
-                  owedPaise={allTimeOwedByTherapist.get(selectedTherapistRow.id) ?? 0}
+                  owedPaise={allTimeOwedByTherapist.get(selectedTherapistRow.id)?.owedPaise ?? 0}
+                  cashHeldPaise={allTimeOwedByTherapist.get(selectedTherapistRow.id)?.cashHeldPaise ?? 0}
                 />
               </div>
             </div>

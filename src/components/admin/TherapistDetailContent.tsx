@@ -641,7 +641,7 @@ export default async function TherapistDetailContent({ id }: { id: string }) {
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 mb-6">
         <h2 className="font-bold text-sm text-slate-800 mb-3">Session Performance</h2>
         <p className="text-[11px] text-slate-500 -mt-2 mb-3">
-          All-time, this therapist only. Same math as the fleet-wide rates on the Metrics tab.
+          All-time, this therapist only. Worked out the same way as Sessions → How it&apos;s going.
         </p>
         <div className="grid grid-cols-2 gap-4">
           <div>
@@ -693,15 +693,25 @@ export default async function TherapistDetailContent({ id }: { id: string }) {
             <h2 className="font-bold text-sm text-slate-800">Payout History</h2>
             {sharePercent !== null && (
               <p className="text-xs text-slate-500 mt-1">
-                Owed:{" "}
-                <strong className="text-teal-700">
-                  ₹{formatRupees(owedPaise)}
-                </strong>
+                {payoutSummary.cashHeldPaise > 0 ? (
+                  <>
+                    {`Earned and not paid yet ₹${formatRupees(owedPaise)}, minus ₹${formatRupees(payoutSummary.cashHeldPaise)} visit cash already with them. `}
+                    To pay: <strong className="text-teal-700">₹{formatRupees(payoutSummary.netOwedPaise)}</strong>
+                  </>
+                ) : (
+                  <>
+                    To pay: <strong className="text-teal-700">₹{formatRupees(owedPaise)}</strong>
+                  </>
+                )}
               </p>
             )}
           </div>
           {sharePercent !== null && (
-            <TherapistPayoutButton therapistId={therapist.id} owedPaise={owedPaise} />
+            <TherapistPayoutButton
+              therapistId={therapist.id}
+              owedPaise={owedPaise}
+              cashHeldPaise={payoutSummary.cashHeldPaise}
+            />
           )}
         </div>
         {sharePercent === null ? (

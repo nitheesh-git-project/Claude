@@ -77,7 +77,7 @@ export default function PartialRefundForm({
 
     const ok = await confirm(
       byHand
-        ? `Record ₹${rupees.toLocaleString("en-IN")} as owed back to this patient? Nothing is sent automatically - it waits on Money → Owed by Patients until somebody confirms it was handed over.`
+        ? `Record ₹${rupees.toLocaleString("en-IN")} as owed back to this patient? Nothing is sent automatically - it waits on Money → Payments & refunds → Refunds until somebody confirms it was handed over.`
         : `Refund ₹${rupees.toLocaleString("en-IN")} to the patient via Razorpay? This cannot be undone from here.`
     );
     if (!ok) return;
@@ -120,9 +120,8 @@ export default function PartialRefundForm({
       </p>
       {byHand && (
         <p className="text-[11px] text-slate-600">
-          This patient settled as part of one payment covering several sessions, so there
-          is no card payment to reverse. Recording it here puts it on the hand-back list on
-          Money → Owed by Patients.
+          There is no card payment on this session to reverse, so a person hands this money
+          back. Recording it puts it on the list under Money → Payments &amp; refunds → Refunds.
         </p>
       )}
       <input

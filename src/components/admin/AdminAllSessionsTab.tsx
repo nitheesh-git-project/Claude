@@ -25,7 +25,7 @@ import { describePriceBreakdown } from "@/lib/sessionPriceBreakdown";
 import DateField from "@/components/system/DateField";
 import { rowActivationProps } from "@/lib/rowActivation";
 import { formatRupees } from "@/lib/formatMoney";
-import { awaitsPatientPayment, awaitsPayLaterApproval, missedNeedsFollowUp, needsConfirming, needsTherapist, type ProgrammePick } from "@/lib/sessionAssignQueue";
+import { awaitsPatientPayment, awaitsPayLaterApproval, missedNeedsFollowUp, needsConfirming, needsTherapist, neverClosed, type ProgrammePick } from "@/lib/sessionAssignQueue";
 import { programmeQueryMatches, type ProgrammeTag } from "@/lib/programmeId";
 import ProgrammeIdChip from "@/components/dashboard/ProgrammeIdChip";
 import TapToAssignChip from "@/components/admin/TapToAssignChip";
@@ -240,6 +240,7 @@ export default function AdminAllSessionsTab({
       else if (viewParam === "time_request") setStatusFilter("time_request");
       else if (viewParam === "needs_confirming") setStatusFilter("needs_confirming");
       else if (viewParam === "pay_later_approval") setStatusFilter("pay_later_approval");
+      else if (viewParam === "never_closed") setStatusFilter("never_closed");
       else if (viewParam === "cancelled") setStatusFilter("cancelled");
       else if (viewParam === "no_show") setStatusFilter("no_show");
       else if (viewParam === "completed") setStatusFilter("completed");
@@ -372,6 +373,7 @@ export default function AdminAllSessionsTab({
           return awaitsPatientPayment(a, homeVisitMap.has(a.id));
         }
         if (statusFilter === "needs_confirming") return needsConfirming(a);
+        if (statusFilter === "never_closed") return neverClosed(a);
         if (statusFilter === "pay_later_approval") return awaitsPayLaterApproval(a);
         if (statusFilter === "no_show") return a.no_show;
         return a.status === statusFilter;
@@ -708,6 +710,7 @@ export default function AdminAllSessionsTab({
             <option value="awaiting_payment">Waiting on payment</option>
             <option value="needs_confirming">Assigned, not confirmed</option>
             <option value="pay_later_approval">Pay later to approve</option>
+            <option value="never_closed">Over, not marked done</option>
             <option value="requested">Requested</option>
             <option value="confirmed">Confirmed</option>
             <option value="completed">Completed</option>

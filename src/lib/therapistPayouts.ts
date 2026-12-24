@@ -13,6 +13,7 @@
 
 import { sessionAmountPaise } from "@/lib/sessionAmount";
 import { shareBasePaise, type ShareBaseFacts } from "@/lib/shareBase";
+import { refundedPaiseOf } from "@/lib/refundState";
 
 export type PayoutAppointment = {
   id: string;
@@ -77,6 +78,10 @@ export type PayoutSummaryInput = PayoutCutInput & {
   cash_collected_at?: string | null;
   cash_collected_amount_paise?: number | null;
   cash_remitted_at?: string | null;
+  /** What went back to the patient comes off the revenue, never off the
+   *  therapist's share: the work was done. */
+  refund_status?: string | null;
+  refund_amount_paise?: number | null;
 };
 
 export type TherapistPayoutSummary = {
@@ -208,7 +213,11 @@ export function computeTherapistPayoutSummary(
   // Fallback stays 0, exactly as it was -- see sessionAmount.ts. Raising it to
   // the standard fee here would start paying a share on already-paid sessions
   // that carry no amount, which contribute nothing today.
-  const revenuePaise = paidAppointments.reduce((sum, a) => sum + sessionAmountPaise(a, 0), 0);
+  // Less what went back to the patient, as the Money screens count it.
+  const revenuePaise = paidAppointments.reduce((sum, a) => {
+    const paid = sessionAmountPaise(a, 0);
+    return sum + paid - Math.min(paid, refundedPaiseOf(a));
+  }, 0);
 
   const completedPaid = completed.filter(earned);
   let cutPaise = 0;

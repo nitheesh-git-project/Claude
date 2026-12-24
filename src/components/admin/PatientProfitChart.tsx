@@ -1,11 +1,6 @@
 import { formatRupees } from "@/lib/formatMoney";
-type ProfitSession = {
-  id: string;
-  label: string;
-  paidPaise: number;
-  payoutPaise: number;
-  profitPaise: number;
-};
+import { formatClinicDateShort } from "@/lib/formatDateTime";
+import type { PatientProfit } from "@/lib/patientProfit";
 
 // Chart colors are picked separately from the app's teal-700 brand accent -
 // teal-700 itself is too low-chroma to read reliably as a chart series, and
@@ -20,28 +15,36 @@ function formatInr(paise: number) {
   return `₹${formatRupees(paise)}`;
 }
 
-export default function PatientProfitChart({
-  sessions,
-  totalPaidPaise,
-  totalPayoutPaise,
-  totalProfitPaise,
-  excludedCount,
-}: {
-  sessions: ProfitSession[];
-  totalPaidPaise: number;
-  totalPayoutPaise: number;
-  totalProfitPaise: number;
-  excludedCount: number;
-}) {
-  if (sessions.length === 0) {
+/** One patient's money, after refunds: what they paid, the therapists' share
+ *  and what stayed with the clinic. The sums are patientProfit.ts's. */
+export default function PatientProfitChart({ profit }: { profit: PatientProfit }) {
+  const upcoming = profit.upcomingPaise > 0 && (
+    <p className="text-[11px] text-slate-500 mt-3">
+      {`${formatInr(profit.upcomingPaise)} more is paid for sessions still to come. It counts once they happen.`}
+    </p>
+  );
+  const unsplit = profit.unsplitCount > 0 && (
+    <p className="text-[11px] text-slate-500 mt-3">
+      {profit.unsplitCount === 1 ? "1 session is" : `${profit.unsplitCount} sessions are`} left out: no
+      share is set for the therapist or the hospital.
+    </p>
+  );
+  if (profit.sessions.length === 0) {
     return (
-      <p className="text-xs text-slate-500 py-4 text-center">
-        {excludedCount > 0
-          ? "No sessions with a known therapist payout yet."
-          : "No paid sessions yet."}
-      </p>
+      <div>
+        <p className="text-xs text-slate-500 py-4 text-center">Nothing earned from this patient yet.</p>
+        {upcoming}
+        {unsplit}
+      </div>
     );
   }
+  const sessions = profit.sessions.map((l) => ({
+    id: l.appointmentId,
+    label: formatClinicDateShort(l.slotTime),
+    paidPaise: l.netPaise,
+    payoutPaise: l.therapistCutPaise + l.hospitalCutPaise,
+    profitPaise: l.clinicSharePaise,
+  }));
 
   const barWidth = 24;
   const gap = 28;
@@ -54,19 +57,19 @@ export default function PatientProfitChart({
     <div>
       <div className="grid grid-cols-3 gap-3 mb-5">
         <div className="bg-slate-50 rounded-xl p-3 text-center">
-          <p className="text-[11px] text-slate-500">Paid (Payout Known)</p>
-          <p className="text-base font-bold text-slate-900">{formatInr(totalPaidPaise)}</p>
+          <p className="text-[11px] text-slate-500">Paid, after refunds</p>
+          <p className="text-base font-bold text-slate-900">{formatInr(profit.paidPaise)}</p>
         </div>
         <div className="bg-slate-50 rounded-xl p-3 text-center">
-          <p className="text-[11px] text-slate-500">Therapist Payout</p>
+          <p className="text-[11px] text-slate-500">Therapist&apos;s share</p>
           <p className="text-base font-bold text-slate-900" style={{ color: PAYOUT_COLOR }}>
-            {formatInr(totalPayoutPaise)}
+            {formatInr(profit.payoutPaise)}
           </p>
         </div>
         <div className="bg-teal-50 rounded-xl p-3 text-center">
-          <p className="text-[11px] text-slate-500">Your Profit</p>
+          <p className="text-[11px] text-slate-500">You kept</p>
           <p className="text-base font-bold" style={{ color: PROFIT_COLOR }}>
-            {formatInr(totalProfitPaise)}
+            {formatInr(profit.keptPaise)}
           </p>
         </div>
       </div>
@@ -77,14 +80,14 @@ export default function PatientProfitChart({
             className="inline-block w-2.5 h-2.5 rounded-sm"
             style={{ backgroundColor: PAYOUT_COLOR }}
           />
-          Therapist Payout
+          Therapist&apos;s share
         </span>
         <span className="flex items-center gap-1.5">
           <span
             className="inline-block w-2.5 h-2.5 rounded-sm"
             style={{ backgroundColor: PROFIT_COLOR }}
           />
-          Your Profit
+          You kept
         </span>
       </div>
 
@@ -93,7 +96,7 @@ export default function PatientProfitChart({
           width={svgWidth}
           height={chartHeight + labelSpace}
           role="img"
-          aria-label="Paid amount per session, split into therapist payout and your profit"
+          aria-label="Paid amount per session, split into the therapist's share and what you kept"
         >
           <line
             x1={0}
@@ -119,9 +122,9 @@ export default function PatientProfitChart({
                     and re-renders the subtree client-side. Same pattern
                     already used by AdminMetricsTab's chart tooltips. */}
                 <title suppressHydrationWarning>
-                  {`${s.label}: paid ${formatInr(s.paidPaise)}, payout ${formatInr(
+                  {`${s.label}: paid ${formatInr(s.paidPaise)}, therapist ${formatInr(
                     s.payoutPaise
-                  )}, profit ${formatInr(s.profitPaise)}`}
+                  )}, kept ${formatInr(s.profitPaise)}`}
                 </title>
                 {payoutH > 0 && (
                   <rect
@@ -168,13 +171,8 @@ export default function PatientProfitChart({
         </svg>
       </div>
 
-      {excludedCount > 0 && (
-        <p className="text-[11px] text-slate-500 mt-3">
-          {excludedCount} paid session{excludedCount > 1 ? "s" : ""}{" "}
-          excluded - therapist not
-          assigned or their revenue share isn&apos;t set yet.
-        </p>
-      )}
+      {upcoming}
+      {unsplit}
     </div>
   );
 }

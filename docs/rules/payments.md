@@ -213,6 +213,11 @@ Razorpay verification, the one capture path, booking idempotency, every refund s
   inferring one from `updated_at` would put a confident wrong date on a money
   record. They are the newest columns on `appointments`, so they are read in
   their own isolated query and merged, per the migration-dependent rule.
+  **Cash is recorded too.** A session paid in cash has nothing at the
+  gateway: cancelling it in time writes `manual_pending`, and
+  `refund-session-partial` takes it "by hand", so the money waits on the
+  Refunds list until somebody confirms it went back. It used to be a line of
+  small print and no record.
   **The patient reads the same refund in a different voice.**
   `describeRefundForPatient()` is the `voice` rule applied to money: the two
   readings differ in what they are *for*, not only in register. The admin

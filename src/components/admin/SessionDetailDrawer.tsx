@@ -19,7 +19,9 @@ import AssignTherapistForm from "@/components/admin/AssignTherapistForm";
 import ConfirmAssignedSessionButton from "@/components/admin/ConfirmAssignedSessionButton";
 import PayLaterApprovalControls from "@/components/admin/PayLaterApprovalControls";
 import ProgrammeTherapistAssign from "@/components/admin/ProgrammeTherapistAssign";
-import { awaitsPayLaterApproval, confirmsOnAssign, needsConfirming, type ProgrammePick } from "@/lib/sessionAssignQueue";
+import { awaitsPayLaterApproval, confirmsOnAssign, needsConfirming, slotHasPassed, type ProgrammePick } from "@/lib/sessionAssignQueue";
+import CompleteSessionButton from "@/components/CompleteSessionButton";
+import MarkNoShowButton from "@/components/MarkNoShowButton";
 import type { ProgrammeTag } from "@/lib/programmeId";
 import ProgrammeIdChip from "@/components/dashboard/ProgrammeIdChip";
 import { adminScreenHref, adminScreenKey } from "@/lib/adminNav";
@@ -66,6 +68,8 @@ export type SessionDetailAppointment = {
   payment_terms?: string | null;
   /** Razorpay's id for this session's own payment, when the row carries it. */
   razorpay_payment_id?: string | null;
+  /** 'cash' when it was paid by hand (migration-dependent). */
+  payment_method?: string | null;
   pay_later_outcome?: string | null;
   amount_paid_paise: number | null;
   /** A pay-later booking's frozen price. Migration-dependent and optional;
@@ -231,6 +235,10 @@ export default function SessionDetailDrawer({
   // by the cancellation line, the refund panel and the partial-refund form,
   // so the three cannot give three answers. The charge includes travel on a
   // home visit, as refund-session-partial's ceiling does.
+  const paidInCash =
+    a.payment_status === "paid" &&
+    !a.razorpay_payment_id &&
+    (homeVisit ? homeVisit.payment_method === "cash" : a.payment_method === "cash");
   const refundPosition = describeRefundPosition(
     a,
     // A visit bought on its own is refunded in full from its purchase, so
@@ -407,10 +415,13 @@ export default function SessionDetailDrawer({
       nowMs: Date.now(),
       windowHours: homeVisit ? cancellationWindows.homeVisitHours : cancellationWindows.onlineHours,
       paidDirect: a.payment_status === "paid" && !viaProgramme,
+      paidInCash,
       viaProgramme,
       visitRefunds: !!homeVisit?.refunds_on_cancel,
-      cashCollected: !!homeVisit?.cash_collected_at && homeVisit.payment_method === "cash",
-      cashCollectedPaise: homeVisit?.cash_collected_amount_paise ?? null,
+      cashCollected: homeVisit
+        ? !!homeVisit.cash_collected_at && homeVisit.payment_method === "cash"
+        : paidInCash,
+      cashCollectedPaise: homeVisit ? homeVisit.cash_collected_amount_paise ?? null : a.amount_paid_paise,
       refundablePaise: refundPosition.refundablePaise,
     });
     const reason = await prompt(cancelDialogMessage(outcome), "", undefined, {
@@ -1013,6 +1024,23 @@ export default function SessionDetailDrawer({
               </div>
             )}
 
+            {/* The same two answers a person's page offers. Every list of
+                sessions "never marked done" opens this drawer, and it had
+                nowhere to say so. Only once the session has started: the
+                routes refuse it earlier. */}
+            {canManageSessions && a.status === "confirmed" && !!a.slot_time && slotHasPassed(a, Date.now()) && (
+              <div className="pt-3 border-t border-slate-100" data-testid="drawer-close-session">
+                <p className="mb-2 font-bold text-slate-700">Did this session happen?</p>
+                <div className="flex flex-wrap items-start gap-2">
+                  <CompleteSessionButton appointmentId={a.id} slotTime={a.slot_time} />
+                  <MarkNoShowButton appointmentId={a.id} slotTime={a.slot_time} />
+                </div>
+                <p className="mt-1.5 text-[11px] text-slate-500">
+                  The therapist is paid for it only once it is marked done.
+                </p>
+              </div>
+            )}
+
             {canManageSessions && a.status === "completed" && (
               <div className="pt-3 border-t border-slate-100">
                 <button
@@ -1081,10 +1109,10 @@ export default function SessionDetailDrawer({
             {canSeeMoney && a.payment_status === "paid" && (
               <div className="pt-3 border-t border-slate-100">
                 <p className="font-bold text-slate-700 mb-1">Refund</p>
-                {a.payment_terms !== "pay_later" && !a.razorpay_payment_id ? (
-                  // Paid outside Razorpay (cash, a transfer): there is no gateway
-                  // payment to reverse and the route refuses it. The form used to
-                  // offer "Refund via Razorpay" here and fail afterwards.
+                {a.payment_terms !== "pay_later" && !paidInCash && !a.razorpay_payment_id ? (
+                  // Paid from a programme: there is no payment on this session to
+                  // reverse and the route refuses it. Cash is handed back by a
+                  // person, and is recorded by the form below.
                   resendPurchaseId ? (
                     <button
                       type="button"
@@ -1104,7 +1132,9 @@ export default function SessionDetailDrawer({
                       ? "Refunded through Razorpay. Nothing is left to send."
                       : homeVisit?.home_visit_purchase_id && homeVisit.payment_method !== "cash"
                       ? "This visit was paid for with its home-visit purchase, so the money is refunded there: open the purchase under Programmes and choose Refund remaining."
-                      : "This session was paid outside Razorpay, so there is nothing to refund through it. Hand any money back in person."}
+                      : a.package_purchase_id
+                      ? "This session was paid for with a programme, so the money is refunded there: open it under Programmes."
+                      : "There is no payment on this session to refund."}
                   </p>
                   )
                 ) : (
@@ -1121,7 +1151,7 @@ export default function SessionDetailDrawer({
                   // reaches create-order at all. So the terms are the whole
                   // test here, and the route re-derives it from the column
                   // this drawer does not load.
-                  byHand={a.payment_terms === "pay_later"}
+                  byHand={a.payment_terms === "pay_later" || paidInCash}
                 />
                 )}
               </div>
@@ -1173,7 +1203,9 @@ export default function SessionDetailDrawer({
                         ? "Cancelled in time, refunds everything paid for this visit via Razorpay."
                         : homeVisit?.home_visit_purchase_id && homeVisit.payment_method !== "cash"
                           ? "Cancelled in time, the visit goes back on the patient's programme. No money moves."
-                      : "Paid outside Razorpay (cash, a transfer or a settlement), so nothing is refunded automatically - hand any refund back yourself."}
+                      : paidInCash
+                        ? "Paid in cash. Cancelled in time, the money is listed under Money → Payments & refunds → Refunds for you to hand back."
+                        : "Nothing is refunded automatically. To give money back, record it under Refund above."}
                   </p>
                 )}
               </div>

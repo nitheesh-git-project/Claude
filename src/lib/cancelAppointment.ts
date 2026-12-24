@@ -112,6 +112,17 @@ export async function cancelAppointmentAndRefund(
   const isPrepaidHomeVisit = isHomeVisit && appointment.payment_status === "paid";
   const isCashHomeVisit = isHomeVisit && appointment.payment_method === "cash";
   const cashAlreadyCollected = isCashHomeVisit && !!appointment.cash_collected_at;
+  // A video session an admin marked paid by cash. No gateway payment, no
+  // programme to give it back to: the money is in the clinic's hands, so it
+  // is handed back the same way a visit's cash is. It used to be cancelled
+  // with only a line of small print asking for that, and nothing recorded.
+  const paidByHand =
+    !isHomeVisit &&
+    appointment.payment_status === "paid" &&
+    appointment.payment_method === "cash" &&
+    !appointment.razorpay_payment_id &&
+    !appointment.package_purchase_id &&
+    (appointment.amount_paid_paise ?? 0) > 0;
 
   // A visit bought on its own is refunded when it is cancelled in time, like a
   // video session (homeVisitRefund.ts); a visit from a pack goes back on the
@@ -199,7 +210,7 @@ export async function cancelAppointmentAndRefund(
   const clinicMissedIt = unassignedRescueState(appointment, nowMs ?? Date.now(), rescueHours) !== "none";
   const isLateCancellation =
     !clinicMissedIt &&
-    (isDirectPayment || isPackagePayment || isHomeVisitPurchaseBacked) &&
+    (isDirectPayment || isPackagePayment || isHomeVisitPurchaseBacked || paidByHand) &&
     hoursUntilSlot !== null &&
     hoursUntilSlot < refundWindowHours;
 
@@ -218,7 +229,7 @@ export async function cancelAppointmentAndRefund(
   // 'manual_pending' surfaced on the admin Cash Ledger. Without this a
   // cancelled cash booking with money already collected would silently
   // strand: no refund record, no reminder, no trace.
-  const willRefundCashManually = cashAlreadyCollected && !isLateCancellation;
+  const willRefundCashManually = (cashAlreadyCollected || paidByHand) && !isLateCancellation;
 
   // Atomically claim the cancellation - only succeeds if the appointment is
   // still in an upcoming state. Closes the race where two concurrent cancel
@@ -429,7 +440,7 @@ export async function cancelAppointmentAndRefund(
   // case has no money to be "not eligible" for, so this final write only
   // records a forfeiture where money was actually on the line.
   const isLateWithMoneyAtStake =
-    isLateCancellation && (isDirectPayment || isPackagePayment || isPrepaidHomeVisit || cashAlreadyCollected);
+    isLateCancellation && (isDirectPayment || isPackagePayment || isPrepaidHomeVisit || cashAlreadyCollected || paidByHand);
 
   // Stamped on every outcome that records one, including the two that are
   // not a payout -- a failure and a forfeiture are both decisions, and "when
@@ -480,10 +491,14 @@ export async function cancelAppointmentAndRefund(
         : willRefundCashManually
         ? {
             refund_status: "manual_pending",
-            refund_amount_paise: appointment.cash_collected_amount_paise ?? 0,
+            refund_amount_paise: paidByHand
+              ? appointment.amount_paid_paise ?? 0
+              : appointment.cash_collected_amount_paise ?? 0,
             refunded_at: decidedAt,
             refund_reason: refundReasonFor(
-              "Cancelled in time - cash was collected at the visit, so there is no card payment to reverse"
+              paidByHand
+                ? "Cancelled in time - it was paid in cash, so there is no card payment to reverse"
+                : "Cancelled in time - cash was collected at the visit, so there is no card payment to reverse"
             ),
           }
         : isLateWithMoneyAtStake

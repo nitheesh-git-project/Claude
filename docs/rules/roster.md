@@ -437,3 +437,7 @@ therapist is actually owed something.
   the patient is told. It now reads `optionalBoolean(body.noShow)` and answers
   anything else with 400; a missing flag is still an ordinary Done.
   `e2e/video-session-edge-cases.spec.ts` VS-004.
+- **A session nobody closed is a job, not a silence.** `neverClosed()`
+  (`sessionAssignQueue.ts`): confirmed, has a therapist, and 12 hours past its
+  time. All sessions has a filter for it, and the session drawer offers Done
+  and No-show, the same two controls a person's page has.

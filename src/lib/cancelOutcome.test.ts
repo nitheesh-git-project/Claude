@@ -116,3 +116,17 @@ describe("patientCancelMessage", () => {
     expect(cash).not.toContain("paid for");
   });
 });
+
+describe("a session paid in cash", () => {
+  it("is handed back by a person, never to a card", () => {
+    const input = { ...base, paidInCash: true, refundablePaise: 50_000 };
+    const out = describeCancelOutcome(input);
+    expect(out).toMatchObject({ kind: "cash_hand_back", amountPaise: 50_000 });
+    expect(out.text).not.toContain("card");
+    expect(patientCancelMessage({ ...input, payLater: false })).toContain("handed back to you");
+  });
+
+  it("keeps the same window as a card", () => {
+    expect(describeCancelOutcome({ ...base, paidInCash: true, slotTime: inHours(2) }).amountPaise).toBeNull();
+  });
+});
