@@ -28,18 +28,21 @@ const R = CLINICAL_REVIEW_MARK;
 const DEVICE: PrepItem = { id: "device", icon: "device", text: "Your phone or laptop charged, and something to prop it up so we can see you" };
 const CLEAR_SPACE: PrepItem = { id: "space", icon: "space", text: "A clear space to move in, with nothing to trip over" };
 const PATH: PrepItem = { id: "path", icon: "path", text: "A clear path of about 14 metres, like a long hallway" };
+const LIE_DOWN: PrepItem = { id: "lie", icon: "space", text: "A bed or mat to lie on, where we can see you from the side" };
 const HELPER_IF_YOU_CAN: PrepItem = { id: "helper", icon: "helper", text: "If you can, someone at home to stand beside you" };
 const HELPER: PrepItem = { id: "helper", icon: "helper", text: "Another adult at home who can stand beside you" };
 
 const LISTS: Record<string, readonly PrepItem[]> = {
   ortho_knee: [
     { id: "chair", icon: "chair", text: "A sturdy chair without arms, pushed against a wall" },
+    LIE_DOWN,
     { id: "towel", icon: "towel", text: "A towel you can roll up" },
-    PATH,
     { id: "shoes", icon: "shoes", text: "Your usual shoes, and your walking aid if you use one" },
     HELPER_IF_YOU_CAN,
     DEVICE,
   ],
+  // The 10-metre walk is not in an orthopaedic check unless the physiotherapist
+  // adds it (checkPlan.ts), so nobody hunts for a long hallway for it.
   // Each area asks only for what its own check uses (version 5): a neck
   // patient was told to find a towel and a 14-metre hallway for a knee test.
   ortho_neck: [
@@ -60,13 +63,13 @@ const LISTS: Record<string, readonly PrepItem[]> = {
   ],
   ortho_hip: [
     { id: "chair", icon: "chair", text: "A sturdy chair without arms, pushed against a wall" },
-    PATH,
+    LIE_DOWN,
     { id: "shoes", icon: "shoes", text: "Your usual shoes, and your walking aid if you use one" },
     HELPER_IF_YOU_CAN,
     DEVICE,
   ],
   ortho_ankle: [
-    PATH,
+    CLEAR_SPACE,
     { id: "shoes", icon: "shoes", text: "Your usual shoes, and your walking aid if you use one" },
     HELPER_IF_YOU_CAN,
     DEVICE,

@@ -5,6 +5,7 @@ import Spinner from "@/components/system/Spinner";
 import { screenStatusLine, type PatientControl } from "@/lib/cockpit";
 import type { PreviewStatus } from "@/components/therapist/assessment/PatientPreview";
 import type { CompanionSeen } from "@/lib/companionScreen";
+import { PATIENT_VIEW_TITLE } from "@/lib/callMeasure";
 
 const SKIP_REASON = "This step cannot be skipped";
 
@@ -22,7 +23,8 @@ const SKIP_REASON = "This step cannot be skipped";
  * dot, one sentence: `screenStatusLine`). The patient's screen follows the
  * test by itself - a step opens on Get ready, a timer's start is Go, its end
  * Done, a redo Get ready again, Stop test Rest - so the manual controls sit
- * folded behind "Patient screen: Auto", for the rare override.
+ * folded behind "Patient screen: Auto", for the rare override. "Show it on
+ * the call" opens the same screen as a window to share in Meet.
  */
 export default function ActionBar({
   skippable,
@@ -58,6 +60,11 @@ export default function ActionBar({
     onRetry: () => void;
     /** Whether the patient's screen is open (E12); null while not yet known. */
     seen: CompanionSeen | null;
+    /** The window to share in Meet, so they see each step inside the call
+     *  itself; null on a device that can't share one. */
+    onCall: { state: "closed" | "open" | "blocked"; open: () => void; close: () => void } | null;
+    /** Hindi on the shared window; null when the clinic has it off. */
+    hindi: { on: boolean; onToggle: () => void } | null;
   };
   /** The one-line keyboard hint; shown from `md` up (a keyboard is likely). */
   keyHint?: string;
@@ -65,7 +72,7 @@ export default function ActionBar({
   return (
     <div data-notebook-avoid="" className="sticky bottom-0 z-20 -mx-3 space-y-1.5 bg-slate-50 px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 sm:-mx-1 sm:px-1">
       {screen && <ScreenRow screen={screen} />}
-      <div role="group" aria-label="Step actions" className="flex gap-2 rounded-2xl border border-slate-200 bg-white p-2 sm:gap-2.5 sm:p-3">
+      <div role="group" aria-label="Step actions" className="flex gap-2 rounded-2xl border border-slate-200 bg-white p-2 sm:gap-2.5">
         <button
           type="button"
           data-testid="action-stop"
@@ -103,14 +110,16 @@ export default function ActionBar({
           {SKIP_REASON}.
         </p>
       )}
-      <p id="action-note" data-testid="action-note" aria-live="polite" className="px-1 text-center text-[13px] text-slate-700">
-        {note}
-      </p>
-      {keyHint && (
-        <p data-testid="key-hint" className="hidden px-1 text-center text-xs text-slate-600 md:block">
-          {keyHint}
+      <div className="flex flex-wrap items-baseline justify-center gap-x-4 px-1 text-center">
+        <p id="action-note" data-testid="action-note" aria-live="polite" className="text-[13px] text-slate-700">
+          {note}
         </p>
-      )}
+        {keyHint && (
+          <p data-testid="key-hint" className="hidden text-xs text-slate-600 md:block">
+            {keyHint}
+          </p>
+        )}
+      </div>
     </div>
   );
 }
@@ -120,7 +129,11 @@ type ScreenProps = NonNullable<Parameters<typeof ActionBar>[0]["screen"]>;
 /** The status line and the folded manual controls for the patient's screen. */
 function ScreenRow({ screen }: { screen: ScreenProps }) {
   const [open, setOpen] = useState(false);
-  const line = screenStatusLine(screen.status, screen.seen, screen.firstName);
+  const shared = screen.onCall?.state === "open";
+  const line =
+    shared && screen.status !== "failed"
+      ? { tone: "ok" as const, text: `Share the window \u201c${PATIENT_VIEW_TITLE}\u201d in Meet, and leave it up.` }
+      : screenStatusLine(screen.status, screen.seen, screen.firstName);
   const DOT: Record<typeof line.tone, string> = { ok: "bg-emerald-600", wait: "bg-amber-500", bad: "bg-red-600", idle: "bg-slate-400" };
   return (
     <div className="rounded-2xl border border-slate-200 bg-white px-2 py-1 sm:px-3">
@@ -134,6 +147,31 @@ function ScreenRow({ screen }: { screen: ScreenProps }) {
             </button>
           )}
         </p>
+        <div className="flex flex-wrap items-center gap-x-1">
+        {shared && screen.hindi && (
+          <button
+            type="button"
+            lang="hi"
+            data-testid="patient-view-hindi"
+            aria-pressed={screen.hindi.on}
+            onClick={screen.hindi.onToggle}
+            className={`min-h-[44px] rounded-lg px-3 text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
+              screen.hindi.on ? "bg-teal-700 text-white" : "text-slate-800 hover:bg-slate-100"
+            }`}
+          >
+            हिन्दी
+          </button>
+        )}
+        {screen.onCall && (
+          <button
+            type="button"
+            data-testid="patient-view-toggle"
+            onClick={shared ? screen.onCall.close : screen.onCall.open}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg px-3 text-sm font-bold text-teal-900 hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+          >
+            <i aria-hidden="true" className="fa-solid fa-up-right-from-square" /> {shared ? "Close patient view" : "Show it on the call"}
+          </button>
+        )}
         <button
           type="button"
           data-testid="patient-screen-toggle"
@@ -144,7 +182,13 @@ function ScreenRow({ screen }: { screen: ScreenProps }) {
         >
           Patient screen: Auto <span aria-hidden="true">{open ? "▴" : "▾"}</span>
         </button>
+        </div>
       </div>
+      {screen.onCall?.state === "blocked" && (
+        <p role="alert" className="pb-1.5 text-sm font-semibold text-red-800">
+          Your browser blocked the new window. Allow pop-ups for this site, then press Show it on the call again.
+        </p>
+      )}
       {open && (
         <div
           id="patient-screen-controls"

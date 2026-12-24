@@ -145,7 +145,9 @@ test("ES-003: the companion shows the exercise demo, with no controls and no clo
   await expect(page.getByTestId("companion-line")).toHaveText("Watch how it is done.");
   await expect(page.getByTestId("companion-steps").getByRole("listitem")).not.toHaveCount(0);
   await expect(page.getByTestId("companion-live").getByRole("img").first()).toBeVisible();
-  await expect(page.getByTestId("companion").getByRole("button")).toHaveCount(0);
+  // The language is the patient's own choice; nothing here works the exercise.
+  await expect(page.getByTestId("companion").getByRole("button")).toHaveCount(1);
+  await expect(page.getByTestId("companion-language")).toBeVisible();
 
   await context.close();
 });

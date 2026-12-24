@@ -99,8 +99,12 @@ test("AC-001: with no run the patient's screen waits calmly and has nothing but 
   await expect(waiting).toContainText("Your physiotherapist will start soon");
   // For the patient whose video call is on their phone: do not close it.
   await expect(page.getByTestId("companion-keep-call")).toHaveText("Keep your video call open.");
-  // No result, no clinic word, nothing to press but the way back to the dashboard.
-  await expect(page.getByTestId("companion").getByRole("button")).toHaveCount(0);
+  // No result, no clinic word, nothing to press but the language and the way
+  // back to the dashboard.
+  await expect(page.getByTestId("companion").getByRole("button")).toHaveCount(1);
+  await page.getByTestId("companion-language").click();
+  await expect(waiting.locator("[lang=hi]").first()).toBeVisible();
+  await expect(waiting).toContainText("Your physiotherapist will start soon"); // the English stays under it
   await expect(page.getByTestId("companion").getByRole("link")).toHaveCount(1);
   await expect(page.getByRole("link", { name: "Back to your dashboard" })).toBeVisible();
   await context.close();
@@ -129,19 +133,20 @@ test("AC-002: the chart offers Start guided check, and the cockpit opens on the 
   await expect(page.getByTestId("patient-screen-controls").getByRole("button", { name: "Get ready" })).toBeVisible();
   await page.getByTestId("patient-screen-toggle").click();
 
-  // The steps across the top: ten - the knee's own tests plus the
-  // suggested step-down test ticked for you on the start panel ("Today's
-  // tests") - the summary ninth and Home exercises last (version 4: taught
-  // now or later, after the check), the first the current one.
+  // The steps across the top: nine - the knee's own tests, less the walk
+  // that needs a 14-metre path, plus the suggested step-down test ticked for
+  // you on the start panel ("Today's tests") - the summary eighth and Home
+  // exercises last (version 4: taught now or later, after the check), the
+  // first the current one.
   const steps = page.getByTestId("step-bar").getByRole("button");
-  await expect(steps).toHaveCount(10);
-  await expect(steps.nth(7)).toContainText("Step down");
-  await expect(steps.nth(8)).toContainText("Summary");
-  await expect(steps.nth(9)).toContainText("Home exercises");
+  await expect(steps).toHaveCount(9);
+  await expect(steps.nth(6)).toContainText("Step down");
+  await expect(steps.nth(7)).toContainText("Summary");
+  await expect(steps.nth(8)).toContainText("Home exercises");
   await expect(steps.first()).toHaveAttribute("aria-current", "step");
 
   // The card: where we are, what to say, the set-up, the helper rule only where it applies.
-  await expect(page.getByTestId("step-card")).toContainText("Step 1 of 10");
+  await expect(page.getByTestId("step-card")).toContainText("Step 1 of 9");
   await expect(page.getByTestId("step-title")).toHaveText("Safety check");
   await expect(page.getByTestId("step-script")).not.toBeEmpty();
   await expect(page.getByTestId("step-card").getByRole("checkbox").first()).toBeVisible();
@@ -222,7 +227,7 @@ test("AC-005: the patient's screen shows only the step counter, its name and one
   await page.goto(`${BASE}/patient/dashboard/session`);
   const live = page.getByRole("main").getByTestId("companion-live");
   await expect(live).toBeVisible(SEEN);
-  await expect(page.getByTestId("companion-step")).toContainText("Step 1 of 10");
+  await expect(page.getByTestId("companion-step")).toContainText("Step 1 of 9");
   await expect(page.getByTestId("companion-step")).toContainText("Safety check");
   await expect(page.getByTestId("companion-line")).not.toBeEmpty();
 
@@ -235,6 +240,14 @@ test("AC-005: the patient's screen shows only the step counter, its name and one
   await expect(back).toBeVisible();
   await expect(back).toHaveAttribute("href", "/patient/dashboard");
   await expect(page.getByTestId("companion").getByRole("link")).toHaveCount(1);
+
+  // In Hindi the same line is read in Hindi, with its English under it.
+  const english = await page.getByTestId("companion-line").innerText();
+  await page.getByTestId("companion-language").click();
+  await expect(page.getByTestId("companion-line").locator("[lang=hi]")).toBeVisible();
+  await expect(page.getByTestId("companion-line")).toContainText(english);
+  await page.getByTestId("companion-language").click();
+  await expect(page.getByTestId("companion-line")).toHaveText(english);
 
   // Patient-safe words only: no result, no clinic word, no back-office path.
   const text = (await page.getByTestId("companion").innerText()).toLowerCase();
@@ -252,7 +265,7 @@ test("AC-005b: while a check is live every patient screen shows the live check b
   await expect(bar).toBeVisible(SEEN);
   // One banner: it is live, the step the physiotherapist is on, and View.
   await expect(page.getByTestId("guided-check-link")).toContainText("Your guided check is live");
-  await expect(page.getByTestId("guided-check-step")).toContainText("of 10");
+  await expect(page.getByTestId("guided-check-step")).toContainText("of 9");
   // Started from the chart, not a session: no end time to show.
   await expect(page.getByTestId("guided-check-ends")).toHaveCount(0);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

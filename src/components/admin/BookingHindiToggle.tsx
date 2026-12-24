@@ -43,7 +43,8 @@ export default function BookingHindiToggle({
           <p className="text-xs text-slate-500 mt-1 max-w-md">
             On, a visitor in India sees &ldquo;हिन्दी में देखें&rdquo; at the top of the booking
             steps and can read them in Hindi. Visitors in any other country always see English.
-            The consent and the Terms stay in English either way.
+            The consent and the Terms stay in English either way. It also puts a Hindi button on
+            the patient{"'"}s screen in a guided check.
           </p>
         </div>
         {optimistic === null ? (

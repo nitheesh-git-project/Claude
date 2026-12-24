@@ -20,6 +20,8 @@ import {
   personBox,
   pickPatient,
   pickPerson,
+  imitatesChip,
+  isStuck,
   pictureAdvice,
   readsTooSlowly,
   steadyValue,
@@ -254,6 +256,16 @@ describe("a computer that cannot keep up", () => {
     expect(readsTooSlowly([3000, 40, 35, 300, 38, 41])).toBe(false);
     expect(readsTooSlowly([500, 260, 270, 250, 280])).toBe(true);
     expect(readsTooSlowly([500, 2500])).toBe(true);
+    expect(isStuck([2500, 260, 270])).toBe(false);
+    expect(isStuck([500, 2500])).toBe(true);
+  });
+
+  it("is known at once when its graphics chip is an imitation, and an unnamed chip is tried", () => {
+    expect(imitatesChip("ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)), SwiftShader driver)")).toBe(true);
+    expect(imitatesChip("ANGLE (Microsoft, Microsoft Basic Render Driver Direct3D11)")).toBe(true);
+    expect(imitatesChip("llvmpipe (LLVM 15.0.7, 256 bits)")).toBe(true);
+    expect(imitatesChip("ANGLE (Intel, Intel(R) UHD Graphics 620 Direct3D11)")).toBe(false);
+    expect(imitatesChip(null)).toBe(false);
   });
 });
 

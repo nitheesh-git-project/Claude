@@ -410,6 +410,19 @@ export const RATE_LIMITS = {
   },
 
   /**
+   * The everyday questions a patient answers before a video session
+   * (/api/patient/session-ready/answers). The whole list is sent after each
+   * answer, collapsed when they tap quickly: twenty questions, gone over
+   * twice with corrections, stays well inside it.
+   */
+  sessionPrepAnswers: {
+    scope: "session-prep-answers",
+    limit: 120,
+    windowSeconds: 3600,
+    message: "We've saved a lot of answers just now. Please wait a few minutes.",
+  },
+
+  /**
    * The guided check's live display: the therapist's cockpit
    * telling the patient's companion screen which step, phase and clock to
    * show (/api/therapist/assessment-runs/display).

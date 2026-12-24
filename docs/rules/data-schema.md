@@ -374,7 +374,11 @@ before.
      companion screen last fetched) is a mutable heartbeat, readable by the
      run's own active therapist and an admin, written only by the service
      role; truncated by the reset. Checked in
-     `scripts/append-only-sql-checks.sql`.
+     `scripts/append-only-sql-checks.sql`. `session_prep_answers` (what a
+     patient answered before a video session, one row per session and
+     questionnaire) is a hand-off of the same kind: overwritten by its own
+     patient's route, readable by that patient, and gone with its session by
+     cascade, the reset's included.
 
      **`user_activity_log` is the same rule for everyone who is not an admin**
      -- patients, therapists, hospitals and the system (All Logs is both

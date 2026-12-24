@@ -2939,7 +2939,8 @@ everything else.
   `/api/therapist/assessment-runs/{start,event,display,end}`, plus `runId` and
   `stepId` on `/api/therapist/measurements/submit`, and
   `/api/patient/assessment-display` (the companion's three-second fallback),
-  and `/api/patient/session-ready` (the patient's *I'm ready*, below).
+  and `/api/patient/session-ready` (the patient's *I'm ready*, below) with
+  `/api/patient/session-ready/answers` (their everyday answers).
   **The two screens.** The physiotherapist's cockpit
   (`/therapist/dashboard/assessment/[patientId]`) is built to sit on a second
   screen next to Google Meet: the steps across the top, the current step as one
@@ -2954,15 +2955,19 @@ everything else.
   ends, Get ready again on *Redo this attempt*, Rest on Stop test - so above the
   actions there is just one line saying whether the patient is following, with
   the manual controls folded behind *Patient screen: Auto*. Beside it: today's
-  results so far (*Not done* until a step is saved) and a small preview of what
+  results as they are saved and a small preview of what
   the patient sees. On a phone the results and preview fold away under the
   step. The start screen shows who, the assessment chosen for the condition
   (*Change* where there is a choice), *Before you start* in one line and one
   **Start guided check** button; the patient screen is optional, folded under
-  it with the one short link, `/screen`. The patient's screen
+  it with the one short link, `/screen`. The day's tests run sitting first,
+  then lying, then standing and walking, so the patient lies down and gets up
+  once. The patient's screen
   (`/patient/dashboard/session`) is dark and large, shows one instruction, a
   picture of the position (or, when the step asks for a number, the 0-10 or 0-4
-  scale, with nothing marked on it) and a giant clock, has nothing to press,
+  scale, with nothing marked on it) and a giant clock, has nothing to press but
+  **हिन्दी** (each line in Hindi with the English under it, where the clinic
+  offers Hindi),
   follows the physiotherapist live and polls every three seconds if the live
   connection is down. With no check running it says *Your physiotherapist will
   start soon* and *Keep your video call open.*; if it cannot load the screen it
@@ -2994,20 +2999,27 @@ everything else.
   on camera: `docs/audit/CAMERA-LIBRARY-2026-12.md`.
   **Measuring on the call (trial: the knee bend).** On a laptop the knee
   bend step offers **Measure on the call** first, with the two other ways
-  folded under *Other ways to measure*. The physiotherapist picks the Google
+  folded under *More*. The physiotherapist picks the Google
   Meet tab once; the patient's video then appears beside the reading box with
   the leg's lines and the live angle on it. When the patient holds still the
-  number is held and **Use this** fills the box. **Show the patient** opens
-  the *Patient view*, a window with only their video and the angle, to share
-  in Meet. The patient opens nothing and installs nothing, and the video is
+  number is held and **Use this** fills the box. The patient opens nothing and installs nothing, and the video is
   read on the physiotherapist's computer only, never recorded. Rules:
   `docs/rules/clinical.md` *Measuring on the call*.
+  **The whole check inside the call.** On a laptop, **Show it on the call**
+  above the three actions opens the *Patient view*, a plain window to pick once
+  in Meet's *Share screen* and leave up. A patient with only one phone then
+  sees every step there - the instruction, the picture, the clock, and on the
+  knee bend their own leg with the angle - in English or Hindi, without leaving
+  the call.
   **Around the call.** From two days before a video session the patient's
   Overview shows *Get ready for your session*: the few things to have to hand
-  for their condition (a sturdy chair against a wall, a towel, a clear path
-  for a knee check), one **I'm ready** button, and the day-before reminder
+  for their condition (a sturdy chair against a wall, a towel, somewhere
+  to lie down for a knee check), one **I'm ready** button, and the day-before reminder
   email points to it. The physiotherapist's start screen then says *Priya is
-  ready · ticked the get-ready list at 5:52 PM*. At the end of the check the
+  ready · ticked the get-ready list at 5:52 PM*. For a knee, hip or ankle the
+  same card asks the twenty **everyday questions**, one tap each and saved as
+  they go; that step of the check then opens filled in, with the hardest tasks
+  named, for the physiotherapist to go over and save. At the end of the check the
   physiotherapist has **one wrap-up form** in the page - the session note and
   the patient's summary, filled in from the check where blank - and one **Save
   and close session**; *Where things stand* is optional, folded below. For a

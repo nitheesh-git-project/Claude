@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
-import { CALL_OFF, PATIENT_VIEW_TITLE, createCallEngine, type CallEngine } from "@/components/therapist/assessment/call/callEngine";
+import { CALL_OFF, createCallEngine, type CallEngine, type CallState } from "@/components/therapist/assessment/call/callEngine";
 import { PICTURE_ASPECT } from "@/lib/callMeasure";
 import type { Side } from "@/lib/poseMeasure";
 
@@ -11,7 +11,7 @@ const CallContext = createContext<CallEngine | null>(null);
  *  not again on every step; leaving the cockpit lets go of it. */
 export function CallMeasureProvider({ children }: { children: ReactNode }) {
   const [engine] = useState(createCallEngine);
-  useEffect(() => () => engine.stop(), [engine]);
+  useEffect(() => () => engine.close(), [engine]);
   return <CallContext.Provider value={engine}>{children}</CallContext.Provider>;
 }
 
@@ -26,6 +26,19 @@ export function useCanMeasureOnCall(): boolean {
   return able && engine !== null;
 }
 
+/** The patient view, for whoever offers it: null where it can't be shared
+ *  into the call (no phone browser can share a window). */
+export function usePatientView(): { state: CallState["patientView"]; open: () => void; close: () => void } | null {
+  const engine = useCallEngine();
+  const able = useSyncExternalStore(never, canCapture, () => false);
+  const state = useSyncExternalStore(engine.subscribe, () => engine.getState().patientView, () => CALL_OFF.patientView);
+  return able ? { state, open: engine.openPatientView, close: engine.closePatientView } : null;
+}
+
+export function useCallEngine(): CallEngine {
+  return useContext(CallContext)!;
+}
+
 const button =
   "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60";
 const quiet = `${button} border border-slate-300 bg-white text-slate-800 hover:border-teal-500`;
@@ -37,12 +50,12 @@ const bringIntoView = (el: HTMLElement | null) => el?.scrollIntoView({ block: "n
  * "Measure on the call": the patient's video from the Meet tab, here beside
  * the reading box, with the limb's lines and the live angle on it. When they
  * hold still the number is held, and "Use this" puts it in the box; nothing
- * is saved until the step's own Save. "Show the patient" opens the patient
- * view, a window with only their picture and the angle, to present in Meet.
+ * is saved until the step's own Save. The patient sees it too when the
+ * patient view is shared in Meet (PatientView.tsx).
  */
 export default function CallMeasure({ movement, side, onUse }: { movement: string; side: Side | null; onUse: (value: number) => void }) {
   const engine = useContext(CallContext)!;
-  const { subscribe, getState, setPanel, start, stop, take, switchPerson, openPatientView } = engine;
+  const { subscribe, getState, setPanel, start, stop, take, switchPerson } = engine;
   const state = useSyncExternalStore(subscribe, getState, () => CALL_OFF);
 
   const [used, setUsed] = useState<number | null>(null);
@@ -123,9 +136,6 @@ export default function CallMeasure({ movement, side, onUse }: { movement: strin
               </p>
             )}
           </div>
-          <button type="button" data-testid="call-measure-show" onClick={openPatientView} className={quiet}>
-            <i aria-hidden className="fa-solid fa-up-right-from-square" /> Show the patient
-          </button>
           {state.people > 1 && (
             <button type="button" data-testid="call-measure-switch" onClick={switchPerson} className={quiet}>
               Wrong person? Switch
@@ -139,16 +149,6 @@ export default function CallMeasure({ movement, side, onUse }: { movement: strin
       {state.advice && (
         <p data-testid="call-measure-advice" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
           {state.advice}
-        </p>
-      )}
-      {state.patientView === "open" && (
-        <p data-testid="call-measure-present" className="text-sm text-slate-800">
-          In Meet, press <strong>Share screen</strong> and pick <strong>{PATIENT_VIEW_TITLE}</strong>. They see only their own video and the angle. Keep that window open.
-        </p>
-      )}
-      {state.patientView === "blocked" && (
-        <p role="alert" className="text-sm font-semibold text-red-800">
-          Your browser blocked the new window. Allow pop-ups for this site, then press Show the patient again.
         </p>
       )}
       <p className="text-xs text-slate-600">An estimate. Use it only when the lines sit on the leg. The video is read on this computer only and is not recorded.</p>

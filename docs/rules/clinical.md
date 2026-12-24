@@ -1621,8 +1621,8 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
      the routes', on the debug clock) is the physiotherapist's second screen
      next to Google Meet: steps across the top as 44px-plus buttons (a tick
      once saved, a step the order keeps shut is disabled and says why), the
-     current step as **one** card - *Step n of N*, the title, *Say to the
-     patient* in large type, the step's safety ticks as real checkboxes that
+     current step as **one** card - the title with *Step n of N* beside it, *Say
+     to the patient* in large type, the step's safety ticks as real checkboxes that
      must **all** be ticked (*Room ready* on the safety step, *Safety first*
      after it) and one *Tip:* line for the rest, then the step's tool - and at the bottom, sticky on
      every width, exactly **Stop test** (an emergency stop: the first tap stops
@@ -1932,7 +1932,8 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
      browser) and the movement is in `CALL_MEASURE_MOVEMENTS`
      (`src/lib/callMeasure.ts`): only the knee bend until the owner has tried
      it on a real call. The patient's camera and *Measure from an image* are
-     then under *Other ways to measure*; anywhere else the step is as it was.
+     then under *More* at the foot of the step, with how to measure and how
+     it was done; anywhere else the camera shows openly.
   2. **The tab is picked once per check.** The engine lives in
      `CallMeasureProvider` round the cockpit, not in the step, so it carries
      on from step to step and stops when the cockpit closes. It asks the
@@ -1962,7 +1963,10 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
      back for speed, or read several people with it, without measuring again.
      It times itself: a computer that cannot keep up moves to the processor,
      then to the middle model (`READERS`, `readsTooSlowly`), and a hold needs
-     at least six readings, so a slow one cannot offer a lucky three.
+     at least six readings, so a slow one cannot offer a lucky three. A browser
+     that only imitates a graphics chip skips it (`imitatesChip`), and a stuck
+     reader stops reading while the next loads (`isStuck`): at three seconds a
+     picture it kept its own replacement waiting for half a minute.
      For a moment the tracker can still lay the lines on the body instead of
      the leg, so the panel says to use the number only when they sit on it.
   5. **The angle is the camera's own rule; the hold is looser.** The angle is
@@ -1974,24 +1978,32 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
      patient has moved away (`takeHeld`). Nothing is saved before the step's
      own Save. It says what would help: pin the patient in Meet, turn
      side-on, or turn round when the leg asked for is behind the other one.
-  6. **The patient sees it only if the physiotherapist presents it.** *Show
-     the patient* opens the *Patient view*, a bare window with their own
-     picture, the lines, the number and one line of what to do, to pick in
-     Meet's *Share screen*. Nothing else of the check is ever drawn there:
-     the cockpit tab itself holds clinical notes and is never the thing to
-     share.
+  6. **The patient view is one window for the whole check, for the patient
+     with one phone.** *Show it on the call* in the cockpit's bar opens
+     *Patient view* (`PatientView.tsx`, a portal into a window of its own), to
+     pick once in Meet's *Share screen* and leave up. It shows what the
+     patient's own screen would - the step, its line, picture and clock, from
+     the same whitelisted display - and on a measured step their own video with
+     the lines, the number and one line of what to do. *Got it. You can relax.*
+     waits for *Use this* (`taken`), never for a hold: a leg lying still before
+     the bend holds just as well. Nothing else of the
+     check is ever drawn there: the cockpit tab itself holds clinical notes and
+     is never the thing to share. It shows wherever the browser can share a
+     tab, on every step, not only the knee bend. Its clock runs on the window's
+     own timer, because the cockpit's tab is usually behind Meet.
   7. **Our own view is never measured.** Once presented, the call shows the
      patient view back in the very tab being read: a mirror in a mirror. The
      view has a solid frame of one colour; `findOwnView` finds it and it is
-     blacked out before the tracker looks (`pictureToRead`). Do not change the
-     frame's colour or thickness in one place only.
+     blacked out before the tracker looks (`pictureToRead`). The frame is
+     `VIEW_FRAME_RGB` and `VIEW_FRAME_SHARE` in both places: never a colour of
+     its own in the window.
   8. **The picture stays on the physiotherapist's computer.** It is drawn and
      thrown away: no request, no storage, no recording. The physiotherapist
      tells the patient first (the button's own line says how), and the privacy
      policy says it under *Why we use it*. No new table or route.
 
   Tests: `callMeasure.test.ts`; `e2e/camera-measure.spec.ts` CM-005 to
-  CM-007 (the picker stubbed; the tracker's model is on a host the gate's
+  CM-008 (the picker stubbed; the tracker's model is on a host the gate's
   browser cannot reach, so the live drawing is checked by hand).
 - **Home exercises are taught live on video, watched, and only read by the
   patient (Health Profile redesign, phase 7d: the server side, then the
@@ -2163,6 +2175,61 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
   correction),
   `e2e/exercise-screens.spec.ts` (written, not run);
   `scripts/append-only-sql-checks.sql`; QA `THR-HP-005s`, `PAT-HP-007`.
+- **A test step shows what to say, the box to fill and Save; the rest is under
+  *More* (owner asked for the easiest check for both sides, 24 Dec 2026).**
+  Inside a guided step (`RecordTestDialog` with `embedded`):
+  1. **What is known is one line with Change.** The side (the one that hurts
+     most, from the intake, `cockpitBriefing.ts` `painfulSide`, then the pain
+     step's or the last step's) and active or passive (active unless
+     carried) show as *Right side · Active · Change*, not as two questions. A
+     side nobody has given is still asked: it is never guessed.
+  2. **One reading box at a time**, the next once it is filled. *Last time* is
+     one line, and *Nothing recorded before today* only once the side is known.
+  3. **One fold, *More*,** holds the other ways to measure, how to measure and
+     how it was done. It is folded unless something in it must be answered
+     first (ON or OFF).
+  4. **The results beside it list only what is saved**; steps still to do are
+     in the step bar. A dialog outside a guided check is unchanged.
+- **Everyday questions before the call: the patient answers on their phone, the
+  physiotherapist goes over them and saves (owner asked, 24 Dec 2026).** Reading
+  twenty questions aloud took the first five minutes of a knee, hip or ankle
+  check.
+  1. **Asked on the get-ready card** (`EverydayQuestions.tsx`): one question at
+     a time, five worded buttons, one tap each, *Not sure, skip* and *Finish
+     later*. The words and marks are `src/lib/prepQuestions.ts`, over the score
+     sheet's own items; only a questionnaire a patient answers about themselves
+     (LEFS today), never one the physiotherapist marks from watching. Not asked
+     again within two weeks of a saved score (`PREP_QUESTIONS_AGAIN_MS`).
+  2. **It is a hand-off, not a result.** This does not relax "nothing relies on
+     the patient measuring alone": the answers sit in `session_prep_answers`
+     (one row per session and questionnaire, overwritten), are scored for
+     nobody, and become a measurement only when the physiotherapist saves the
+     step on the call, through the ordinary route and its gates. The patient is
+     never shown a score.
+  3. **The step opens filled in** (`answered-before`): the total, *Hardest for
+     them* and when they answered, with the twenty items behind one tap, and the
+     script asks whether anything has changed. With more than two blanks it
+     opens on the items to ask the rest. The Start panel says how many are in,
+     and the step counts as one minute. A read that failed leaves the step as it
+     was: asked on the call.
+  4. **`POST /api/patient/session-ready/answers`** takes the whole list each
+     time (so an answer can be changed), with the checks of *I'm ready*
+     (`prepRefusal`): 404 for another's session, 409 `not_open`. It gates
+     nothing.
+  Tests: `prepQuestions.test.ts`; `e2e/session-prep.spec.ts` GR-006 to GR-008.
+- **Hindi on the patient's screen: the English line stays under it (owner asked,
+  24 Dec 2026).** Where the clinic's Hindi switch is on
+  (`booking_hindi_enabled`, Settings), the patient's screen has one language
+  button in the row above the live area, and the cockpit's bar has *Hindi* for
+  the patient view. Each device keeps its own choice (`sessionLanguage.ts`).
+  The server still sends and checks the English whitelist only; the screen looks
+  each line up in `src/lib/sessionHindi.ts`, shows the Hindi large and the
+  English small beneath, and a line without Hindi stays English.
+  `sessionHindi.test.ts` fails when a line a patient can see has none, so a new
+  or changed line needs its Hindi in the same change. **The wording is to be
+  checked by a native Hindi speaker who knows physiotherapy**, like the rest of
+  the clinical content. Exercise steps and the everyday questions are English
+  for now: a questionnaire's score only holds in a validated translation.
 - **Check, find, treat: the physiotherapist picks today's tests, the check
   finds, and the home plan treats what it found (owner approved Dec 2026).**
   Seven rules:
@@ -2177,13 +2244,21 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
      over each test's name, what it finds and its area (`searchOptions`).
      Another kind's test stays refused: its measure could not be recorded for
      this patient. Ticked for you: the protocol's own tests and the
-     area's recommended library tests (`checkChoices`, `src/lib/checkPlan.ts`)
+     area's recommended library tests (`checkChoices`, `src/lib/checkPlan.ts`),
+     less the 10-metre walk in an orthopaedic check: it needs a clear 14-metre
+     path few homes have, so it is offered, one tap away, and the Get-ready
+     list no longer asks an orthopaedic patient for that path
      - or, on a return visit, the tests chosen last time for that protocol.
      The ids go to `/api/therapist/assessment-runs/start` as `tests`, are
      checked there (`chosenTestsProblem`: known, offered for this protocol's kind,
      not switched off, at most 16; otherwise 400 `bad_tests`) and stored in
      `assessment_runs.chosen_tests`, which the run guard makes immutable.
      Null is a run started without a list: the protocol unchanged.
+     **The chosen tests run in the order of position** (`byPosition`): talking
+     and sitting, then lying, then standing and walking, whatever order they
+     were ticked in, so a patient in pain lies down and gets up once. A test
+     marked from watching them walk comes after the walking. **The shorter list
+     and the order are to be verified by a senior physiotherapist.**
   2. **Every reader composes the run's steps the same way.** `runProtocol(run)`
      keeps the fixed spine - safety, the layer steps, vitals, the summary,
      home exercises - and puts the chosen tests where the protocol's first

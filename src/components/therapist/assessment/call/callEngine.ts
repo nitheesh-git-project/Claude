@@ -1,16 +1,19 @@
 "use client";
 
 import { loadPoseTracker, type PoseTracker } from "@/components/camera/poseTracker";
-import { PATIENT_VIEW, drawPatientView, drawPicture, type CallPicture } from "@/components/therapist/assessment/call/drawCall";
+import { drawPicture, type CallPicture } from "@/components/therapist/assessment/call/drawCall";
 import {
   LOOKS,
   NO_HOLD,
   READERS,
+  PATIENT_VIEW_TITLE,
   PICTURE_ASPECT,
   addReading,
   boxCentre,
   captureProblem,
   findOwnView,
+  imitatesChip,
+  isStuck,
   hiddenAdvice,
   hinted,
   isLarge,
@@ -29,7 +32,6 @@ import {
   type HoldState,
   type Seen,
 } from "@/lib/callMeasure";
-import { cameraMovementWords } from "@/lib/cameraMeasure";
 import { cameraViewFor, imageToolPoints, measurePose, type PoseLandmark, type Side } from "@/lib/poseMeasure";
 
 // Reads the video call's tab on the physiotherapist's own computer and works
@@ -50,9 +52,18 @@ export type CallState = {
   /** How many people are in the call's picture. */
   people: number;
   patientView: "closed" | "open" | "blocked";
+  /** A limb is being read and drawn just now: the patient view shows their
+   *  own picture instead of the step's drawing. */
+  measuring: boolean;
+  /** The limb's lines are on it (false: it can't be seen well enough). */
+  reading: boolean;
+  /** The reading the physiotherapist just took, until the limb moves on: only
+   *  then is the patient told to relax. A leg lying still before the bend
+   *  holds as well as one at the end of it. */
+  taken: number | null;
 };
 
-const OFF: CallState = { phase: "off", problem: null, value: null, held: null, advice: null, people: 0, patientView: "closed" };
+const OFF: CallState = { phase: "off", problem: null, value: null, held: null, advice: null, people: 0, patientView: "closed", measuring: false, reading: false, taken: null };
 const PEOPLE = 3; // the patient, the physiotherapist's own tile, and our own view shown back
 const FIND_EVERY_MS = 700;
 const SEARCH_EVERY_MS = 200;
@@ -65,9 +76,10 @@ const LOOK_WIDTH = 960;
 const OWN_VIEW_EVERY_MS = 300;
 /** The reader's picture: the patient's part of the tab, at this size. */
 const READ = { width: 960, height: 960 / PICTURE_ASPECT };
+/** Losing the patient for less than this keeps their picture up in the patient
+ *  view, so it does not flip between two layouts while they are found again. */
+const KEEP_PICTURE_MS = 2500;
 const SMALL = { width: 320, height: 180 };
-/** The patient view's window title: the name to look for in Meet's picker. */
-export const PATIENT_VIEW_TITLE = "Patient view";
 
 type Ticker = { next: () => void; end: () => void };
 
@@ -121,7 +133,10 @@ export function createCallEngine() {
   let ownViewAt = 0;
   let small: CanvasRenderingContext2D | null = null;
   let masked: CanvasRenderingContext2D | null = null;
-  let view: { win: Window; ctx: CanvasRenderingContext2D } | null = null;
+  let view: Window | null = null;
+  let viewPicture: HTMLCanvasElement | null = null;
+  let lastShown: CallPicture | null = null;
+  let shownAt = -Infinity;
   let attempt = 0;
 
   function set(patch: Partial<CallState>) {
@@ -143,6 +158,16 @@ export function createCallEngine() {
         if (i >= READERS.length - 1) throw err;
       }
     }
+  }
+
+  /** Where to begin in READERS: past the graphics chip when the browser only
+   *  imitates one, which takes seconds a picture. */
+  function firstReader(): number {
+    const gl = document.createElement("canvas").getContext("webgl");
+    const info = gl?.getExtension("WEBGL_debug_renderer_info");
+    const chip = gl && info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : null;
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    return imitatesChip(chip) ? READERS.findIndex((r) => r.on === "CPU") : 0;
   }
 
   /** Too slow on this computer: the next way takes over once it is ready. */
@@ -172,6 +197,8 @@ export function createCallEngine() {
     finder?.close();
     reader?.close();
     finder = reader = null;
+    lastShown = null;
+    shownAt = -Infinity;
     findAt = 0;
     look = 0;
     personAt = null;
@@ -190,15 +217,21 @@ export function createCallEngine() {
   function stop(problem: string | null = null) {
     attempt += 1;
     release();
-    view?.win.close();
+    // The patient view stays: it follows the whole check, measured or not.
+    set({ ...OFF, problem, patientView: state.patientView });
+  }
+
+  function closePatientView() {
+    view?.close();
     view = null;
-    set({ ...OFF, problem });
+    viewPicture = null;
+    set({ patientView: "closed" });
   }
 
   async function start() {
     if (state.phase !== "off") return;
     const mine = ++attempt;
-    set({ ...OFF, phase: "starting" });
+    set({ ...OFF, phase: "starting", patientView: state.patientView });
     let picked: MediaStream;
     try {
       const options: Record<string, unknown> = {
@@ -222,7 +255,7 @@ export function createCallEngine() {
       picked = await navigator.mediaDevices.getDisplayMedia(options as DisplayMediaStreamOptions);
     } catch (err) {
       const e = err instanceof Error ? err : null;
-      if (mine === attempt) set({ ...OFF, problem: captureProblem(e?.name, e?.message) });
+      if (mine === attempt) set({ ...OFF, problem: captureProblem(e?.name, e?.message), patientView: state.patientView });
       return;
     }
     if (mine !== attempt) {
@@ -239,7 +272,7 @@ export function createCallEngine() {
     video.srcObject = picked;
     void video.play().catch(() => undefined);
     try {
-      const both = await Promise.allSettled([loadPoseTracker({ people: PEOPLE, on: "CPU" }), loadReader(0)]);
+      const both = await Promise.allSettled([loadPoseTracker({ people: PEOPLE, on: "CPU" }), loadReader(firstReader())]);
       const [f, r] = both.map((b) => (b.status === "fulfilled" ? b.value : null));
       if (mine !== attempt || !f || !r) {
         f?.close();
@@ -384,17 +417,16 @@ export function createCallEngine() {
     if (!box || over) look = 0;
   }
 
+  function drawForPatient() {
+    const ctx = viewPicture?.getContext("2d");
+    if (ctx && viewPicture && lastShown) drawPicture(ctx, { x: 0, y: 0, width: viewPicture.width, height: viewPicture.height }, lastShown);
+  }
+
   function tick() {
-    if (view?.win.closed) {
-      view = null;
-      set({ patientView: "closed" });
-    }
     if (!video || !finder || !reader || video.readyState < 2 || video.videoWidth === 0) return;
-    if (!target) {
-      // Another step is open: nothing is read, and the patient view says so.
-      if (view) drawPatientView(view.ctx, { picture: null, instruction: "", value: null, status: "Follow your physio for this one." });
-      return;
-    }
+    if (!target) return; // Another step is open: nothing is read.
+    // Seconds a picture would hold up the quicker way it is waiting for.
+    if (swapping && isStuck(took)) return;
     const now = performance.now();
     lookForOwnView(video, now);
     const picture = pictureToRead(video);
@@ -441,19 +473,19 @@ export function createCallEngine() {
       if (ctx && shown) drawPicture(ctx, { x: 0, y: 0, width: panel.width, height: panel.height }, shown);
       else ctx?.clearRect(0, 0, panel.width, panel.height);
     }
-    if (view) {
-      drawPatientView(view.ctx, {
-        picture: shown,
-        instruction: cameraMovementWords(target.movement, target.side),
-        value: value ?? hold.best,
-        status: hold.best !== null ? `Got it: ${hold.best}°. You can relax.` : points ? "Hold still at the end." : "Move so your whole leg is in the picture.",
-      });
+    if (shown) {
+      lastShown = shown;
+      shownAt = now;
+      drawForPatient();
     }
     const other = target.side === "left" ? "right" : "left";
     set({
       value,
       held: hold.best,
       people: people.length,
+      measuring: now - shownAt < KEEP_PICTURE_MS,
+      reading: points !== null,
+      taken: hold.leaving,
       advice: !region
         ? "Can't see the patient yet. In Meet, pin their video so it is large in the tab you picked."
         : ((landmarks && personAt && pictureAdvice({ landmarks, frame: READ, box: personAt, view: cameraViewFor(target.movement) })) ??
@@ -461,29 +493,36 @@ export function createCallEngine() {
     });
   }
 
+  /** The window the patient is shown. What is in it is PatientView.tsx's. */
   function openPatientView() {
-    if (view && !view.win.closed) {
-      view.win.focus();
+    if (view && !view.closed) {
+      view.focus();
       return;
     }
-    const win = window.open("", "patient-view", "popup,width=960,height=640");
-    const canvas = win?.document.createElement("canvas");
-    const ctx = canvas?.getContext("2d");
-    if (!win || !canvas || !ctx) {
+    const win = window.open("", "patient-view", "popup,width=960,height=720");
+    if (!win) {
       set({ patientView: "blocked" });
       return;
     }
-    canvas.width = PATIENT_VIEW.width;
-    canvas.height = PATIENT_VIEW.height;
-    canvas.setAttribute("role", "img");
-    canvas.setAttribute("aria-label", "The patient's video with the angle drawn on it");
-    canvas.style.cssText = "display:block;width:100vw;height:100vh;object-fit:contain";
     win.document.title = PATIENT_VIEW_TITLE;
     win.document.documentElement.lang = "en";
+    // Its own words only, so it needs the page's styles and nothing else.
+    win.document.documentElement.className = document.documentElement.className;
+    win.document.head.replaceChildren(
+      win.document.head.querySelector("title")!,
+      ...[...document.head.querySelectorAll('link[rel="stylesheet"], style')].map((el) => win.document.importNode(el, true))
+    );
+    win.document.body.className = document.body.className;
     win.document.body.style.cssText = "margin:0;background:#0f172a;overflow:hidden";
-    win.document.body.replaceChildren(canvas);
-    view = { win, ctx };
-    drawPatientView(ctx, { picture: null, instruction: "", value: null, status: "One moment…" });
+    win.document.body.replaceChildren();
+    // Closed by hand: say so at once, measured or not.
+    win.addEventListener("pagehide", () => {
+      if (view !== win) return;
+      view = null;
+      viewPicture = null;
+      set({ patientView: "closed" });
+    });
+    view = win;
     set({ patientView: "open" });
   }
 
@@ -495,13 +534,24 @@ export function createCallEngine() {
     getState: () => state,
     start,
     stop: () => stop(),
+    /** The cockpit is closing: let go of everything. */
+    close() {
+      stop();
+      closePatientView();
+    },
     openPatientView,
+    closePatientView,
+    patientWindow: () => view,
+    setPatientPicture(canvas: HTMLCanvasElement | null) {
+      viewPicture = canvas;
+      drawForPatient(); // at once: never an empty box until the next reading
+    },
     /** The movement and side the open step reads, or null on any other step. */
     setTarget(next: CallTarget | null) {
       if (next && target && next.movement === target.movement && next.side === target.side) return;
       target = next;
       hold = NO_HOLD;
-      set({ value: null, held: null, advice: null });
+      set({ value: null, held: null, taken: null, advice: null, ...(next ? {} : { measuring: false, reading: false }) });
     },
     setPanel(canvas: HTMLCanvasElement | null) {
       panel = canvas;
@@ -509,14 +559,14 @@ export function createCallEngine() {
     /** The held reading was used: the next hold is a new try. */
     take() {
       hold = takeHeld(hold);
-      set({ held: null });
+      set({ held: null, taken: hold.leaving });
     },
     switchPerson() {
       following = nextPerson(people.map((p) => p.box), following, ownView);
       chosen = true;
       region = null; // looked for again at once, starting from them
       hold = NO_HOLD;
-      set({ value: null, held: null });
+      set({ value: null, held: null, taken: null });
     },
   };
 }

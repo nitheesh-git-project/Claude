@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import type { EmbeddedHandle, EmbeddedStatus } from "@/components/profile/progress/RecordTestDialog";
+import type { EmbeddedHandle, EmbeddedRecorder, EmbeddedStatus } from "@/components/profile/progress/RecordTestDialog";
 import { outcomeMeasure, READ_FROM_LABELS, type ProfileKind } from "@/lib/outcomeMeasures";
 import type { MeasureSeries } from "@/lib/outcomeSeries";
 import type { TimerClockEvent } from "@/lib/timerClock";
@@ -20,7 +20,6 @@ import type { ComponentProps } from "react";
 // What the physiotherapist is told before the tool, by the kind of tool.
 const TOOL_HINT: Partial<Record<ProtocolStep["tool"], string>> = {
   scale_0_10: "Tap the number the patient says.",
-  angle: "Camera side-on to the joint, whole limb in view. The photo stays on this device.",
   counter_30s: "Arms crossed on the chest. If the patient uses their arms, tick it after: that stand scores 0.",
   counter_60s: "Count every full stand. Stop the patient at once if they feel unwell.",
   timed_trials: "Start each trial when you say Go: the patient's clock starts with it and stops when you stop.",
@@ -83,6 +82,8 @@ export default function ToolArea({
     /** ON/OFF and the last dose, the side, active or passive, from earlier steps. */
     carry: CarriedFacts;
     onCarry: (facts: CarriedFacts) => void;
+    /** What the patient answered before the call, by measure. */
+    answeredBefore: Record<string, NonNullable<EmbeddedRecorder["answeredBefore"]>>;
   };
   layer: {
     patientId: string;
@@ -90,6 +91,7 @@ export default function ToolArea({
     runStartedAt: string;
     onRecord: (recordId: string | null, missing: string | null) => void;
     onQuick: (save: QuickPainSave | null) => void;
+    onSide: (side: "left" | "right") => void;
     intakeAreas: AreaPainEntry[];
     fallbackRegion: string | null;
   };
@@ -133,6 +135,7 @@ export default function ToolArea({
         disabled={false}
         onRecord={layer.onRecord}
         onQuick={step.layer === "pain_map" ? layer.onQuick : undefined}
+        onSide={layer.onSide}
         intakeAreas={layer.intakeAreas}
         fallbackRegion={layer.fallbackRegion}
       />
@@ -172,6 +175,7 @@ export default function ToolArea({
       onCarry={measure.onCarry}
       compact={compact}
       cameraMovements={cameraMovements}
+      answeredBefore={measure.answeredBefore[slot.measureKey]}
     />
   );
 

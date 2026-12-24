@@ -210,6 +210,9 @@ export function keepRegion(current: Box | null, person: Box, frame: FrameSize, a
  *  another shape is stretched, and a stretched picture has other angles. */
 export const PICTURE_ASPECT = 2;
 
+/** The patient view's window title: the name to look for in Meet's picker. */
+export const PATIENT_VIEW_TITLE = "Patient view";
+
 /** The patient view's frame colour, and how thick it is as a share of the
  *  view's width. It is how the view is recognised when the call shows it back. */
 export const VIEW_FRAME_RGB = [94, 234, 212] as const;
@@ -320,11 +323,23 @@ export const READERS = [
 const SLOW_READ_MS = 220;
 const STUCK_READ_MS = 900;
 
+/** Whether one picture after the first took so long that nothing else on the
+ *  page gets a turn. */
+export function isStuck(tookMs: readonly number[]): boolean {
+  return tookMs.slice(1).some((ms) => ms > STUCK_READ_MS);
+}
+
+/** Whether the browser's graphics chip is an imitation, by its own name: a
+ *  computer with none, or with its graphics turned off. Unknown is not. */
+export function imitatesChip(renderer: string | null): boolean {
+  return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(renderer ?? "");
+}
+
 /** Whether the tracker in use is too slow, from how long its last pictures
  *  took. The first is its own warming up, and says nothing by itself. */
 export function readsTooSlowly(tookMs: readonly number[]): boolean {
   const warm = tookMs.slice(1);
-  if (warm.some((ms) => ms > STUCK_READ_MS)) return true;
+  if (isStuck(tookMs)) return true;
   if (warm.length < 4) return false;
   const sorted = [...warm].sort((a, b) => a - b);
   return sorted[Math.floor(sorted.length / 2)] > SLOW_READ_MS;

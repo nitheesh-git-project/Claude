@@ -9,8 +9,9 @@ import { parseAdminSettings, SITE_SETTINGS_SELECT } from "@/lib/adminSettings";
 import { formatClinicTime } from "@/lib/formatDateTime";
 import { loadEnabledLicensedMeasures, loadGoalAndMilestones, loadMeasurements, loadPatientProfileKind } from "@/lib/outcomeServer";
 import { parseMeasurementRows, buildMeasureSeries } from "@/lib/outcomeSeries";
-import { protocolChoicesFor } from "@/lib/sessionProtocols";
+import { protocolChoicesFor, type SessionProtocol } from "@/lib/sessionProtocols";
 import { checkChoices, runProtocol, type CheckChoices } from "@/lib/checkPlan";
+import { readBookingHindiEnabled } from "@/lib/bookingHindiServer";
 import { loadCheckSettings } from "@/lib/checkSettingsServer";
 import { loadActiveRun, loadBriefingReads, loadFinishContext, loadLastChosenTests, loadPatientAreaHints, loadRun, loadRunMeasurements } from "@/lib/assessmentRunServer";
 import FinishedPanel from "@/components/therapist/assessment/FinishedPanel";
@@ -20,7 +21,8 @@ import { resultRows } from "@/lib/cockpit";
 import { treatedLineFromRun } from "@/lib/finishFromRun";
 import { homeExerciseNotePrefill } from "@/lib/exercisePlan";
 import { SESSION_SUMMARY_MAX_CHARS } from "@/lib/sessionSummary";
-import { loadPatientReadiness } from "@/lib/sessionPrepServer";
+import { loadAnsweredBefore, loadPatientReadiness, type AnsweredBefore } from "@/lib/sessionPrepServer";
+import { answeredCount, prepAnswersComplete, prepQuestionStep } from "@/lib/prepQuestions";
 import { cockpitBriefing } from "@/lib/cockpitBriefing";
 import { resolveOxygenStopLimit } from "@/lib/cardioSafety";
 import { loadActiveExercisePlan, loadPatientExerciseContext, loadTeachingEvents } from "@/lib/exercisePlanServer";
@@ -47,6 +49,13 @@ export const metadata: Metadata = {
 // page navigation, so there is no simulated clock for a page to honour.
 function nowTimestamp() {
   return Date.now();
+}
+
+/** The steps this patient has already answered, enough to be a minute's work. */
+function answeredSteps(protocol: SessionProtocol, before: AnsweredBefore): ReadonlySet<string> {
+  const step = prepQuestionStep(protocol);
+  const answers = step && before[step.questions.measureKey]?.answers;
+  return new Set(answers && prepAnswersComplete(step.questions, answers) ? [step.stepId] : []);
 }
 
 /**
@@ -208,7 +217,7 @@ export default async function AssessmentCockpitPage({
   } else if (active.run) {
     const run = active.run;
     const protocol = runProtocol(run);
-    const [measurementsRead, savedRead, licensed, planRead, marksRead, exerciseContext, briefingReads, goalsRead, finish, runSettings] = await Promise.all([
+    const [measurementsRead, savedRead, licensed, planRead, marksRead, exerciseContext, briefingReads, goalsRead, finish, runSettings, hindi, answeredBefore] = await Promise.all([
       loadMeasurements(admin, patientId),
       loadRunMeasurements(admin, active.events),
       loadEnabledLicensedMeasures(admin),
@@ -219,6 +228,8 @@ export default async function AssessmentCockpitPage({
       loadGoalAndMilestones(admin, patientId),
       loadFinishContext(admin, { therapistId: user.id, patientId, appointmentId: run.appointmentId ?? appointmentParam, nowMs: nowTimestamp() }),
       loadCheckSettings(admin),
+      readBookingHindiEnabled(admin),
+      loadAnsweredBefore(admin, { patientId, appointmentId: run.appointmentId ?? appointmentParam, nowMs: nowTimestamp() }),
     ]);
     // The clinic's switches for the plan builder. Unreadable falls back to
     // the strict rule and nothing hidden; the publish route checks again.
@@ -270,6 +281,8 @@ export default async function AssessmentCockpitPage({
         licenceUnreadable={licensed.status !== "ok"}
         chartHref={chartHref}
         exercises={exercises}
+        hindiOffered={hindi === true}
+        answeredBefore={answeredBefore}
         briefing={cockpitBriefing({ ...briefingReads, profileKind: run.profileKind })}
         intakeAreas={briefingReads.intakeAreas}
         finish={finish}
@@ -307,7 +320,7 @@ export default async function AssessmentCockpitPage({
     );
   } else {
     const adminSettings = parseAdminSettings(settingsRow);
-    const [started, briefingReads, readiness, areaHints, exerciseContext, checkSettings, lastChosen] = await Promise.all([
+    const [started, briefingReads, readiness, areaHints, exerciseContext, checkSettings, lastChosen, answeredBefore] = await Promise.all([
       hasStartedSessionWithPatient(admin, user.id, patientId, adminSettings.joinWindowMinutes, nowTimestamp()),
       loadBriefingReads(admin, patientId, nowTimestamp()),
       loadPatientReadiness(admin, { therapistId: user.id, patientId, appointmentId: appointmentParam, nowMs: nowTimestamp() }),
@@ -315,7 +328,9 @@ export default async function AssessmentCockpitPage({
       loadPatientExerciseContext(admin, patientId, nowTimestamp()),
       loadCheckSettings(admin),
       loadLastChosenTests(admin, patientId),
+      loadAnsweredBefore(admin, { patientId, appointmentId: appointmentParam, nowMs: nowTimestamp() }),
     ]);
+    const answeredTotal = Object.values(answeredBefore).reduce((n, a) => n + answeredCount(a.answers), 0);
     const protocols = protocolChoicesFor(kind.profileKind, areaHints);
     // Today's tests ("Choosing today's tests"): only offered when the
     // intake's safety flags and the clinic's switches were both read - a
@@ -331,6 +346,7 @@ export default async function AssessmentCockpitPage({
                 flags: exerciseContext.contraFlags,
                 intake: exerciseContext.intake,
                 lastChosen: lastChosen[p.key] ?? null,
+                answered: answeredSteps(p, answeredBefore),
               }),
             ])
           )
@@ -353,6 +369,7 @@ export default async function AssessmentCockpitPage({
         chartHref={chartHref}
         briefing={cockpitBriefing({ ...briefingReads, profileKind: kind.profileKind })}
         readiness={readiness}
+        answeredQuestions={answeredTotal > 0 ? `${patientName.split(" ")[0] || "The patient"} has answered the everyday questions (${answeredTotal}). They open filled in.` : null}
       />
     );
   }

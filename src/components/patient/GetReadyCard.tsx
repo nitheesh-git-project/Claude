@@ -3,6 +3,8 @@
 import { useState } from "react";
 import Spinner from "@/components/system/Spinner";
 import { formatClinicDateTime, formatClinicTime } from "@/lib/formatDateTime";
+import EverydayQuestions from "@/components/patient/EverydayQuestions";
+import type { PrepAnswers } from "@/lib/prepQuestions";
 import type { PrepIcon, PrepItem } from "@/lib/sessionPrep";
 
 const ICON: Record<PrepIcon, string> = {
@@ -30,11 +32,14 @@ export default function GetReadyCard({
   slotTime,
   items,
   readyAt: initialReadyAt,
+  questions = null,
 }: {
   appointmentId: string;
   slotTime: string;
   items: readonly PrepItem[];
   readyAt: string | null;
+  /** The everyday questions, when this patient's check has them and they are due. */
+  questions?: { measureKey: string; answers: PrepAnswers | null } | null;
 }) {
   const [readyAt, setReadyAt] = useState<string | null>(initialReadyAt);
   const [busy, setBusy] = useState(false);
@@ -77,6 +82,7 @@ export default function GetReadyCard({
           </li>
         ))}
       </ul>
+      {questions && <EverydayQuestions appointmentId={appointmentId} measureKey={questions.measureKey} saved={questions.answers} />}
       <div className="mt-4 flex flex-wrap items-center gap-3">
         {readyAt ? (
           <p role="status" data-testid="get-ready-done" className="flex min-h-[48px] items-center gap-2 text-[15px] font-semibold text-emerald-900">

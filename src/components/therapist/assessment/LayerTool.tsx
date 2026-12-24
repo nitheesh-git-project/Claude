@@ -84,6 +84,7 @@ export default function LayerTool({
   disabled,
   onRecord,
   onQuick,
+  onSide,
   intakeAreas = [],
   fallbackRegion = null,
 }: {
@@ -96,6 +97,8 @@ export default function LayerTool({
   /** The pain step: hands the cockpit the quick score's save once a number
    *  is picked, null when none is. */
   onQuick?: (save: QuickPainSave | null) => void;
+  /** The side the saved score was for: the next tests start on it. */
+  onSide?: (side: "left" | "right") => void;
   /** The areas the patient marked in their intake (the pain step starts on the worst). */
   intakeAreas?: AreaPainEntry[];
   /** The protocol's own joint, when nothing on record names an area. */
@@ -219,13 +222,14 @@ export default function LayerTool({
       if (latest.error || !id || Date.parse(latest.data!.created_at as string) < Date.parse(runStartedAt)) {
         return { ok: false, failure: { message: "The score was saved, but we couldn't check it just now.", fix: "Save and next again in a moment.", kind: "unchecked" } };
       }
+      if (needsSide && (areaSide === "left" || areaSide === "right")) onSide?.(areaSide);
       setScore(null);
       void load();
       return { ok: true, id };
     } catch {
       return { ok: false, failure: OFFLINE_FAILURE };
     }
-  }, [score, shownArea, needsSide, areaSide, patientId, runStartedAt, load]);
+  }, [score, shownArea, needsSide, areaSide, patientId, runStartedAt, load, onSide]);
 
   // What Save and next is still waiting for, said in the order it is done.
   const missingNow =

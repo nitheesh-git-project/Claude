@@ -1,10 +1,10 @@
 import type { Pt } from "@/lib/angleMeasure";
-import { PICTURE_ASPECT, VIEW_FRAME_SHARE, type Box } from "@/lib/callMeasure";
+import type { Box } from "@/lib/callMeasure";
 
 // What is drawn over the patient's picture while measuring on the call: the
 // limb's own line, the straight line it is measured from, the arc between
 // them and the number at the joint. The physiotherapist's panel and the
-// patient view draw the same thing, so both are looking at one picture.
+// patient view (PatientView.tsx) draw the same thing, so both are looking at one picture.
 
 const LIMB = "#5eead4";
 const OUTLINE = "#0f172a";
@@ -95,56 +95,4 @@ export function drawPicture(ctx: CanvasRenderingContext2D, at: Box, { tab, regio
     }
   }
   ctx.restore();
-}
-
-export const PATIENT_VIEW = { width: 1280, height: 800 };
-
-/** Where the picture sits in the patient view: above the band of words. */
-export function patientPicture(): Box {
-  const edge = Math.round(PATIENT_VIEW.width * VIEW_FRAME_SHARE);
-  const width = PATIENT_VIEW.width - edge * 2;
-  return { x: edge, y: edge, width, height: width / PICTURE_ASPECT };
-}
-
-/**
- * The whole patient view: their picture with the lines, the number, and one
- * line of what to do. Nothing else of the check is ever drawn here, because
- * this is what the physiotherapist presents. Canvas rather than page, so it
- * can live in a bare window of its own. The coloured frame is how our own
- * view is known when the call shows it back (callMeasure.ts findOwnView).
- */
-export function drawPatientView(ctx: CanvasRenderingContext2D, input: { picture: CallPicture | null; instruction: string; value: number | null; status: string }) {
-  const { width, height } = PATIENT_VIEW;
-  const at = patientPicture();
-  ctx.fillStyle = LIMB;
-  ctx.fillRect(0, 0, width, height);
-  ctx.fillStyle = OUTLINE;
-  ctx.fillRect(at.x, at.y, at.width, height - at.y * 2);
-  if (input.picture) drawPicture(ctx, at, input.picture);
-  else {
-    ctx.fillStyle = "#ffffff";
-    ctx.font = `700 44px ${FONT}`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(input.status, width / 2, at.y + at.height / 2, at.width - 80);
-  }
-  const top = at.y + at.height;
-  ctx.textBaseline = "middle";
-  ctx.textAlign = "left";
-  let x = at.x + 36;
-  if (input.value !== null) {
-    ctx.font = `800 92px ${FONT}`;
-    ctx.fillStyle = "#ffffff";
-    ctx.fillText(`${input.value}°`, x, top + 68);
-    x += 230;
-  }
-  const room = at.x + at.width - 36 - x;
-  ctx.fillStyle = "#ffffff";
-  ctx.font = `700 36px ${FONT}`;
-  ctx.fillText(input.instruction, x, top + 44, room);
-  if (input.picture) {
-    ctx.fillStyle = LIMB;
-    ctx.font = `700 34px ${FONT}`;
-    ctx.fillText(input.status, x, top + 92, room);
-  }
 }

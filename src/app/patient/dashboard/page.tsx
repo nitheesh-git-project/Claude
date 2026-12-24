@@ -181,6 +181,7 @@ export default async function PatientDashboardPage() {
             slotTime={d.sessionPrep.slotTime}
             items={d.sessionPrep.list.items}
             readyAt={d.sessionPrep.readyAt}
+            questions={d.sessionPrep.questions}
           />
         ) : null;
       case "finish_profile":

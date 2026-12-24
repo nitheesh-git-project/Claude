@@ -143,6 +143,7 @@ wrong are exactly the things a restore drill finds:
 | `admin_impersonation_sessions` | Indefinitely | Nothing but closing it once. |
 | `declined_applications` (name, email, phone and what a declined applicant sent, plus the reason) | Indefinitely | Nothing in the app. Append-only by trigger. A row can be deleted by hand (service role) when the person asks to be forgotten, and the debug reset truncates it. |
 | Clinical records (`patient_condition_profiles`, `pain_assessments`, `session_notes`) | Indefinitely | Nothing |
+| `session_prep_answers` (a patient's answers to the everyday questions before a video session, one row per session) | With the session | Overwritten when they change an answer; cascade when the booking or account is deleted. The score itself is an `outcome_measurements` row the physiotherapist saves |
 | Uploaded reports | Until the patient deletes one | The patient, or cascade on account deletion |
 | Issued credentials (`*_admin_notes.temp_password`) | Not kept | No password is issued any more - accounts get a one-time sign-in link (`src/lib/accessLink.ts`); `schema.sql` clears any plaintext earlier versions stored |
 | `notebook_pages` (a person's private notebook) | Until its owner deletes the page | The owner, or cascade on account deletion. **Read by nobody else:** one RLS policy (own rows), no admin policy, no admin screen or export, and refused to an admin signed in as the owner. It is not a clinical record. |

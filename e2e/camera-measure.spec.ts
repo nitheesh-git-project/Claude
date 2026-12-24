@@ -229,13 +229,13 @@ test("CM-005: on a laptop the knee bend offers one way to measure first, and clo
   // The other two ways are there, folded away under it.
   await expect(page.getByTestId("camera-ask")).toBeHidden();
   await expect(page.getByTestId("measure-from-image")).toBeHidden();
-  await page.getByTestId("other-ways").locator("summary").click();
+  await page.getByTestId("step-more").locator("summary").first().click();
   await expect(page.getByTestId("camera-ask")).toBeVisible();
   await expect(page.getByTestId("measure-from-image")).toBeVisible();
 
-  await expect(start).toBeDisabled();
-  await expect(page.getByTestId("call-measure")).toContainText("Choose the side first.");
-  await page.getByRole("radio", { name: "Right" }).check();
+  // The painful side and Active are already picked, on one line with Change.
+  await expect(page.getByTestId("settled-choices")).toContainText("Right side");
+  await expect(page.getByTestId("settled-choices")).toContainText("Active");
   await expect(start).toBeEnabled();
   await start.click();
   await expect(page.getByTestId("call-measure")).toHaveAttribute("data-phase", "off");
@@ -244,19 +244,46 @@ test("CM-005: on a laptop the knee bend offers one way to measure first, and clo
   await context.close();
 });
 
+test("CM-008: the patient view opens a window of its own with this step's words, in Hindi when asked, and closes from the bar", async ({ browser }) => {
+  const { context, page } = await kneeBend(browser, "closed");
+  const toggle = page.getByTestId("patient-view-toggle");
+  await expect(toggle).toHaveText("Show it on the call", SEEN);
+  const [view] = await Promise.all([context.waitForEvent("page"), toggle.click()]);
+  const shown = view.getByTestId("patient-view");
+  await expect(shown).toBeVisible(SEEN);
+  await expect(shown).toContainText("Knee bend");
+  await expect(shown.getByRole("button")).toHaveCount(0);
+  await expect(page.getByTestId("bar-screen-status")).toContainText("Patient view");
+  // Nothing of the physiotherapist's own screen reaches the patient.
+  const words = (await shown.innerText()).toLowerCase();
+  for (const word of ["passive", "active", "save", "tick", "degrees", "normal"]) expect(words, word).not.toContain(word);
+
+  await page.getByTestId("patient-view-hindi").click();
+  await expect(shown.locator("[lang=hi]").first()).toBeVisible();
+
+  // It follows the check to the next step, in the same window.
+  await page.getByTestId("step-bar").getByRole("button", { name: /Sit to stand|Chair/ }).click();
+  await expect(shown).not.toContainText("Knee bend");
+  await toggle.click();
+  await expect.poll(() => view.isClosed()).toBe(true);
+  await expect(toggle).toHaveText("Show it on the call");
+  await context.close();
+});
+
 test("CM-006: when the measuring tool can't load, it says so and lets go of the call's picture", async ({ browser }) => {
   const { context, page } = await kneeBend(browser, "picked");
-  await page.getByRole("radio", { name: "Right" }).check(SEEN);
-  await page.getByTestId("call-measure-start").click();
+  await page.getByTestId("call-measure-start").click(SEEN);
   await expect(page.getByTestId("call-measure").getByRole("alert")).toContainText("didn't load", SEEN);
   expect(await page.evaluate(() => (window as unknown as { pickedTrack: MediaStreamTrack }).pickedTrack.readyState)).toBe("ended");
   await context.close();
 });
 
-test("CM-007: a browser that can't share a tab keeps the step as it was", async ({ browser }) => {
+test("CM-007: a browser that can't share a tab offers the patient's camera instead, and no patient view", async ({ browser }) => {
   const { context, page } = await kneeBend(browser, "none");
   await expect(page.getByTestId("camera-ask")).toBeVisible(SEEN);
-  await expect(page.getByTestId("measure-from-image")).toBeVisible();
   await expect(page.getByTestId("call-measure")).toHaveCount(0);
+  await expect(page.getByTestId("patient-view-toggle")).toHaveCount(0);
+  await page.getByTestId("step-more").locator("summary").first().click();
+  await expect(page.getByTestId("measure-from-image")).toBeVisible();
   await context.close();
 });

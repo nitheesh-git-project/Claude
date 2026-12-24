@@ -23112,3 +23112,39 @@ create policy "risk_rules_select_admin" on risk_rules
 drop policy if exists "risk_sweep_runs_select_admin" on risk_sweep_runs;
 create policy "risk_sweep_runs_select_admin" on risk_sweep_runs
   for select using (is_master_admin());
+
+-- ---------------------------------------------------------------------------
+-- The everyday questions, answered by the patient before a video session
+-- (docs/rules/clinical.md "Everyday questions before the call"; the questions
+-- are in src/lib/prepQuestions.ts). One row for a session and a questionnaire,
+-- overwritten as the patient answers: a hand-off to the guided check, where
+-- the physiotherapist goes over it and saves the score as an ordinary
+-- measurement. It is not evidence, so it carries no append-only guard.
+-- Written only by the service role from the patient's own route; read by the
+-- patient here, and by the session's physiotherapist through the guided
+-- check's page after its own guard. It cascades with its session, so the data
+-- reset's `truncate ... cascade` of appointments reaches it.
+-- ---------------------------------------------------------------------------
+create table if not exists session_prep_answers (
+  appointment_id uuid not null references appointments(id) on delete cascade,
+  patient_id uuid not null references profiles(id) on delete cascade,
+  measure_key text not null,
+  answers jsonb not null,
+  answered_at timestamptz not null default now(),
+  primary key (appointment_id, measure_key),
+  constraint session_prep_answers_measure_key_check check (char_length(measure_key) between 1 and 64),
+  constraint session_prep_answers_shape_check check (
+    jsonb_typeof(answers) = 'array' and jsonb_array_length(answers) between 1 and 60
+  )
+);
+
+create index if not exists session_prep_answers_patient_idx
+  on session_prep_answers (patient_id);
+
+alter table session_prep_answers enable row level security;
+
+drop policy if exists "session_prep_answers_select_own" on session_prep_answers;
+create policy "session_prep_answers_select_own" on session_prep_answers
+  for select using ((select auth.uid()) = patient_id);
+
+revoke insert, update, delete on session_prep_answers from anon, authenticated;
