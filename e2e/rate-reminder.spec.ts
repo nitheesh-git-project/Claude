@@ -70,7 +70,8 @@ async function rateFromHome(page: Page, email: string, path: string, column: "pa
   // Next visit: never the session just rated.
   await page.reload();
   await waitForSplashToClear(page);
-  const after = page.getByTestId("rate-reminder");
+  // The one on screen: while the page streams in, a hidden copy exists too.
+  const after = page.getByTestId("rate-reminder").filter({ visible: true });
   if (await after.count()) {
     await expect(after).not.toHaveAttribute("data-appointment", id);
   }
@@ -79,6 +80,10 @@ async function rateFromHome(page: Page, email: string, path: string, column: "pa
 test("RATE-001 a patient's Home asks until the session is rated, then moves on", async ({ page }) => {
   test.setTimeout(150_000);
   await rateFromHome(page, QA_EMAILS.patientA, "/patient/dashboard", "patient_rating");
+  // A completed session is one line on Home that opens My progress.
+  const progress = page.getByTestId("home-progress").filter({ visible: true });
+  await expect(progress).toContainText(/\d+ sessions? done/);
+  await expect(progress).toHaveAttribute("href", "/patient/dashboard/health-profile");
 });
 
 test("RATE-002 a therapist's Home asks the same, for their own rating", async ({ page }) => {

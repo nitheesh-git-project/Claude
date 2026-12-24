@@ -27,7 +27,7 @@ type Step = { icon: string; title: string; body: string };
 
 const STEP_ONE: Step = {
   icon: "fa-comment-medical",
-  title: "Your therapist asks you",
+  title: "Your physiotherapist asks you",
   body: "At your first session they go through a short set of questions with you and write down your answers.",
 };
 
@@ -40,12 +40,12 @@ const STEP_TWO: Step = {
 const STEP_THREE_BY_SPECIALTY: Record<ConditionSpecialty, Step> = {
   ortho: {
     icon: "fa-stethoscope",
-    title: "Your therapist examines you",
+    title: "Your physiotherapist examines you",
     body: "After a session they record what they found on the body map. That part fills in on its own.",
   },
   neuro: {
     icon: "fa-notes-medical",
-    title: "Your therapist examines you",
+    title: "Your physiotherapist examines you",
     body: "They record your strength, stiffness, balance and walking, and each new examination shows what has changed since the last.",
   },
   pediatrics: {
@@ -55,12 +55,12 @@ const STEP_THREE_BY_SPECIALTY: Record<ConditionSpecialty, Step> = {
   },
   geriatric: {
     icon: "fa-person-cane",
-    title: "Your therapist checks your balance",
+    title: "Your physiotherapist checks your balance",
     body: "They time a few simple tests of balance, strength and walking, and each new check shows what has changed since the last.",
   },
   cardiopulmonary: {
     icon: "fa-heart-pulse",
-    title: "Your therapist checks your fitness",
+    title: "Your physiotherapist checks your fitness",
     body: "They check your heart rate, blood pressure and oxygen before you exercise, and time a walking test to show how your stamina is coming back.",
   },
 };

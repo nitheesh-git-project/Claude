@@ -6,7 +6,7 @@ import { GERI_KATZ_ACTIVITIES } from "@/lib/intakeGeriatric";
 import type { SteadiBadge, SteadiCard } from "@/lib/steadiCards";
 import type { Voice } from "@/lib/progressView";
 
-const CARD = "min-w-0 rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4";
+const CARD = "details-tile min-w-0 rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4";
 
 const BADGE_TONE: Record<SteadiBadge, string> = {
   safer: "border-emerald-300 bg-emerald-50 text-emerald-900",

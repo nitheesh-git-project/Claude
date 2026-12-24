@@ -189,7 +189,10 @@ test("NHP-002: a patient writes a fall in their diary; it is theirs until the ph
   // A fall is read back before it is saved (HPL-006): Check and save, then Yes.
   await dialog.getByRole("button", { name: "Check and save" }).click();
   await expect(dialog.getByTestId("fall-review")).toBeVisible(SEEN);
+  // The diary is listed once there is something in it, closed like the rest.
+  await expect(own.page.getByTestId("details-diary")).toHaveCount(0);
   await dialog.getByRole("button", { name: "Yes, save it" }).click();
+  await own.page.getByTestId("details-diary").locator("summary").first().click();
   await expect(own.page.getByTestId("diary-panel").getByText(/A fall, not hurt/)).toBeVisible(SEEN);
   await expect(own.page.getByTestId("diary-panel").getByText("You noted this").first()).toBeVisible();
   // Unconfirmed: the pill is not "Needs attention" because of it.
@@ -257,7 +260,8 @@ test("NHP-003: the Parkinson's profile adds the ON-time chip, the freezing diary
   await expect(root).toBeVisible(SEEN);
   await expect(root).toHaveAttribute("data-profile-kind", "neuro_parkinsons");
   await expect(root.getByText(/Tested in ON time/)).toBeVisible();
-  await expect(root.getByTestId("freezing-card")).toBeVisible();
+  // Eight blank weeks are not a chart: it comes with the first entry.
+  await expect(root.getByTestId("freezing-card")).toHaveCount(0);
   // One "Log a fall or a near miss" button for every record with falls; the
   // dialog is where a Parkinson's record also offers feet getting stuck.
   await own.page.getByTestId("diary-log-button").click();
@@ -267,6 +271,8 @@ test("NHP-003: the Parkinson's profile adds the ON-time chip, the freezing diary
   await dialog.getByLabel(/How many times/).fill("6");
   await dialog.getByLabel("Turning round").check();
   await dialog.getByRole("button", { name: "Save in my diary" }).click();
+  await root.getByTestId("details-diary").locator("summary").first().click();
+  await expect(root.getByTestId("freezing-card")).toBeVisible();
   await expect(root.getByTestId("diary-panel").getByText(/Feet got stuck 6 times in a week/)).toBeVisible(SEEN);
   await own.context.close();
 });

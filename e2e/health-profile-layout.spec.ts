@@ -99,12 +99,15 @@ test("HPL-002: the patient's page is in the patient's order, the extra blocks cl
   const root = page.getByTestId("ortho-profile").filter({ visible: true });
   await expect(root).toBeVisible(SEEN);
   // "Am I getting better?" is asked once, in the open. With nothing measured
-  // twice there is no graph, rather than an empty one; the measures and
-  // reports are closed blocks below.
+  // twice there is no graph and no card, just a line; the answers and
+  // reports are closed blocks below, and a block with nothing in it yet
+  // (measures, body map) is not offered.
   await expect(page.getByTestId("progress-summary")).toBeVisible(SEEN);
   await expect(page.getByText(/(am I|are you) getting better\?/i).filter({ visible: true })).toHaveCount(1);
   await expect(page.locator('section[aria-label="Progress"]')).toHaveCount(0);
-  for (const id of ["details-measures", "details-picture", "details-answers", "details-reports"]) {
+  for (const id of ["details-measures", "details-picture"]) await expect(page.getByTestId(id)).toHaveCount(0);
+  await expect(page.getByText("Stages of recovery")).toHaveCount(0);
+  for (const id of ["details-answers", "details-reports"]) {
     const block = page.getByTestId(id);
     await expect(block).toBeVisible(SEEN);
     await expect(block).not.toHaveAttribute("open", /.*/);
@@ -115,10 +118,10 @@ test("HPL-002: the patient's page is in the patient's order, the extra blocks cl
       const el = document.querySelector(sel);
       return el ? el.getBoundingClientRect().top + window.scrollY : Number.NaN;
     };
-    return { graph: at('[data-testid="progress-summary"]'), measures: at('[data-testid="details-measures"]'), share: at('[data-testid="share-profile-card"]') };
+    return { graph: at('[data-testid="progress-summary"]'), blocks: at('[data-testid="details-answers"]'), share: at('[data-testid="share-profile-card"]') };
   });
-  expect(order.graph).toBeLessThan(order.measures);
-  expect(order.measures).toBeLessThan(order.share);
+  expect(order.graph).toBeLessThan(order.blocks);
+  expect(order.blocks).toBeLessThan(order.share);
   // One question of the set is answered, and that is what it says: no tick
   // and no "has your answers" over a part-filled record. The way in opens
   // the closed block at the foot of the page.
@@ -153,6 +156,8 @@ test("HPL-008: the pain result is said once in the open, and a phone gets each m
   const summary = page.getByTestId("progress-summary").filter({ visible: true });
   await expect(summary).toContainText("Overall pain down from 7 to 3 out of 10", SEEN);
   await expect(page.getByText(/down from 7 to 3/).filter({ visible: true })).toHaveCount(1);
+  // Good news gets its own moment: where they started, where they are now.
+  await expect(summary.getByTestId("progress-win")).toContainText("That is 4 points less than at your first check");
   // The pain line adds no sentence of its own; another line, which the
   // headline did not quote, does.
   await expect(summary.getByRole("img", { name: /^Pain score: 7 on/ })).toBeVisible();
@@ -163,6 +168,20 @@ test("HPL-008: the pain result is said once in the open, and a phone gets each m
   // The latest reading is inside the screen, not behind a sideways scroll.
   const measures = page.getByTestId("details-measures");
   await measures.locator("summary").first().click();
+  // Nothing a patient reads is under 13px, opened blocks included, and an
+  // opened block is not one more card inside the card.
+  const small = await page.evaluate(() => {
+    const found: string[] = [];
+    const walk = document.createTreeWalker(document.querySelector(".patient-readable")!, NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) {
+      const el = walk.currentNode.parentElement!;
+      if (el.closest("svg") || el.getClientRects().length === 0 || !walk.currentNode.textContent?.trim()) continue;
+      if (parseFloat(getComputedStyle(el).fontSize) < 13) found.push(walk.currentNode.textContent.trim().slice(0, 40));
+    }
+    return found;
+  });
+  expect(small).toEqual([]);
+  await expect(measures.locator("section").first()).toHaveCSS("border-top-left-radius", "0px");
   await expect(measures.getByRole("table")).toHaveCount(0);
   const card = measures.getByTestId("measures-cards").getByRole("listitem").filter({ hasText: "Pain score" });
   await expect(card).toHaveCount(1);

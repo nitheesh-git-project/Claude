@@ -1,6 +1,6 @@
 import TabSummary from "@/components/dashboard/TabSummary";
 import { progressHeadline, trendSentence } from "@/lib/tabSummaries";
-import { answersLine, hasLineToDraw, patientGraphLines, progressQuestion, statusBeforeExercises } from "@/lib/patientProgress";
+import { answersLine, hasLineToDraw, patientGraphLines, progressQuestion, statusBeforeExercises, needsAttention, improvingMeasure, progressWin } from "@/lib/patientProgress";
 import OpenAnswers, { ANSWERS_ID } from "@/components/profile/OpenAnswers";
 import type { Metadata } from "next";
 import TutorialInfoButton from "@/components/tutorial/TutorialInfoButton";
@@ -8,7 +8,8 @@ import { formatClinicDate, formatClinicDateTime } from "@/lib/formatDateTime";
 import { createClient } from "@/lib/supabase/server";
 import PatientDashboardShell from "@/components/patient/PatientDashboardShell";
 import { loadPatientDashboard } from "@/lib/patientDashboardData";
-import ProfileDetails from "@/components/profile/ProfileDetails";
+import ProgressWinFigures from "@/components/patient/ProgressWinFigures";
+import ProfileDetails, { ProfileDetailsList } from "@/components/profile/ProfileDetails";
 import DiaryLogButton from "@/components/profile/neuro/DiaryLogButton";
 import { clinicPhoneRead } from "@/components/profile/CallClinicLine";
 import { hiddenGraphMeasureKeys, type WidgetPick } from "@/lib/profileWidgets";
@@ -72,8 +73,8 @@ import { shapePedsView } from "@/lib/pedsProfileView";
 import { pedsEquipmentChips } from "@/lib/pedsProfile";
 import { profileKindFor } from "@/lib/profileKind";
 import { loadActiveExercisePlan } from "@/lib/exercisePlanServer";
-import { exercisePlanView } from "@/lib/exercisePlan";
-import HomeExercisesCard, { type HomeExercisesRead } from "@/components/patient/HomeExercisesCard";
+import { exercisePlanView, hasHomeExercises, type HomeExercisesRead } from "@/lib/exercisePlan";
+import HomeExercisesCard from "@/components/patient/HomeExercisesCard";
 
 export const metadata: Metadata = {
   title: "My progress",
@@ -354,7 +355,7 @@ export default async function PatientHealthProfilePage() {
   const conditionSection = (
     <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
       <div className="mb-4">
-        <h2 className="font-display text-lg font-bold text-slate-800">Your condition</h2>
+        <h2 className="details-title font-display text-lg font-bold text-slate-800">Your condition</h2>
         <p className="mt-0.5 text-xs text-slate-500">
           {gate.canEdit
             ? `Recorded as ${specialtyPatientLabel(specialty).toLowerCase()}. Only your physiotherapist and the clinic can read this.`
@@ -413,10 +414,14 @@ export default async function PatientHealthProfilePage() {
   const bannerStyle = gate.reason === "awaiting_therapist" ? "border-slate-200 bg-slate-50 text-slate-600" : answers?.done ? ANSWERS_DONE_STYLE : STATUS_BANNER_STYLE[status];
   const bannerIcon = gate.reason === "awaiting_therapist" ? "fa-user-doctor" : answers?.done ? "fa-circle-check" : STATUS_ICON[status];
 
+  // Inside the status card a plain line needs no box of its own; only a
+  // submission being checked and a complete record are tinted.
+  const flatBanner = onNewLayout && bannerStyle.includes("bg-slate-50");
+
   const intakeBanner = (
         <div
           data-testid="answers-status"
-          className={`flex flex-wrap items-start gap-3 rounded-2xl border p-4 sm:flex-nowrap ${bannerStyle} print:hidden`}
+          className={`flex flex-wrap items-start gap-3 sm:flex-nowrap ${flatBanner ? "text-slate-700" : `rounded-2xl border p-4 ${bannerStyle}`} print:hidden`}
         >
           <i aria-hidden className={`fa-solid ${bannerIcon} mt-0.5 text-sm`} />
           <div className="min-w-0 flex-1">
@@ -466,6 +471,10 @@ export default async function PatientHealthProfilePage() {
   // One rendering of this patient's profile, drawing only `only` (the page
   // draws it in slices, in the patient's order). Never a control: a patient
   // records nothing here but their own diary.
+  const view = (isOrtho && orthoView) || (isPeds && pedsView) || (neuroKind && neuroView) || (isGeriatric && geriView) || (isCardio && cardioView) || null;
+  // Good news from the measured tests, for a record whose own line has
+  // nothing to compare yet.
+  const measured = painHeadline ? null : improvingMeasure(view, profileKind, hiddenGraphKeys);
   const profileTop = (only: WidgetPick, headerExtra?: ReactNode) => {
     const common = {
       voice: "patient" as const,
@@ -485,6 +494,7 @@ export default async function PatientHealthProfilePage() {
       hiddenGraphKeys,
       headerExtra,
       clinicPhone,
+      quotedAbove: painHeadline ? "pain_nprs" : (measured?.measureKey ?? null),
     };
     if (orthoView && isOrtho) {
       return (
@@ -494,7 +504,6 @@ export default async function PatientHealthProfilePage() {
           view={orthoView}
           assessments={assessments ?? []}
           areaPain={selfReportedAreas}
-          quotedAbove={painHeadline ? "pain_nprs" : null}
         />
       );
     }
@@ -554,6 +563,13 @@ export default async function PatientHealthProfilePage() {
     "breathlessness",
   ]);
   const diarySlice = shown(["diary", "freezing_chart", "active_minutes"]);
+  // A row with nothing behind it yet is left out rather than opened to be
+  // told so. A read that failed keeps its row, which says it failed.
+  const measuresEmpty =
+    tilesRepeatList && !!orthoView && !orthoView.measuresFailed && !orthoView.goalsFailed && orthoView.tableRows.length === 0 && !orthoView.goal && orthoView.views.length === 0;
+  const pictureEmpty = isOrtho && !!orthoView && !orthoView.measuresFailed && (assessments ?? []).length === 0 && selfReportedAreas.length === 0;
+  const diaryView = (neuroKind && neuroView) || (isGeriatric && geriView) || (isCardio && cardioView) || null;
+  const diaryEmpty = !!diaryView && diaryView.diary.status === "ok" && diaryView.diary.entries.length === 0;
   const pictureTitle = isOrtho
     ? "Your body map"
     : isPeds
@@ -575,7 +591,7 @@ export default async function PatientHealthProfilePage() {
   const reportsCard = (
     <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
       <div className="mb-4">
-        <h2 className="font-display text-lg font-bold text-slate-800">Test reports and scans</h2>
+        <h2 className="details-title font-display text-lg font-bold text-slate-800">Test reports and scans</h2>
         <p className="mt-0.5 text-sm text-slate-600">
           X-rays, MRI reports, blood tests, prescriptions - anything another doctor gave you. Your
           physiotherapist can open these before your session, so you don&apos;t have to remember to carry them.
@@ -589,8 +605,8 @@ export default async function PatientHealthProfilePage() {
     </section>
   );
   const shareCard = (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 print:hidden" data-testid="share-profile-card">
-      <h2 className="font-display text-lg font-bold text-slate-800">Share with another doctor</h2>
+    <section className="px-1 pt-2 print:hidden" data-testid="share-profile-card">
+      <h2 className="text-base font-bold text-slate-700">Share with another doctor</h2>
       <p className="mt-0.5 text-base text-slate-700">
         Download your record as a PDF to take to another doctor, or print this page.
       </p>
@@ -613,41 +629,64 @@ export default async function PatientHealthProfilePage() {
         : specialty === "geriatric"
           ? "Daily activities without help"
           : "Breathlessness grade";
-  const progressTrend = isOrtho
+  const lineTrend = isOrtho
     ? painHeadline
     : trendSentence(
         intakeTrend.map((p) => p.value),
         specialty === "cardiopulmonary" ? "down" : "up",
         specialty === "neuro" ? "/ 10" : ""
       );
-  const readingCount = isOrtho ? trendPoints.length : intakeTrend.length;
 
-  const view = (isOrtho && orthoView) || (isPeds && pedsView) || (neuroKind && neuroView) || (isGeriatric && geriView) || (isCardio && cardioView) || null;
+  const progressTrend = lineTrend ?? measured;
   const hasLines = !!view && has("progress_graph") && hasLineToDraw(patientGraphLines(profileKind, "graphSeries" in view ? view.graphSeries : view.series, hiddenGraphKeys));
   // The graph is drawn once a line has two readings, or when the readings
   // could not be loaded, which must be said rather than look like none.
   const showGraph = !!view && has("progress_graph") && (hasLines || view.measuresFailed);
   const better = progressTrend?.verdict === "better";
+  const readingValues = lineTrend || !measured ? (isOrtho ? trendPoints.map((p) => Math.round(p.percent) / 10) : intakeTrend.map((p) => p.value)) : measured.values;
+  const win = progressWin({
+    values: readingValues,
+    verdict: progressTrend?.verdict ?? null,
+    needsAttention: needsAttention(view),
+    pain: isOrtho && !!lineTrend,
+    parent: isPeds,
+  });
+  const question = onNewLayout ? progressQuestion(profileKind) : isPeds ? "Is my child getting better?" : "Am I getting better?";
+  const headline = progressHeadline(progressTrend, { parent: isPeds, otherResults: hasLines });
+  // Nothing measured twice yet: one plain line under the status, not a card
+  // with an empty middle.
+  const progressEmpty = !progressTrend && !showGraph;
+  const progressLine = (
+    <p data-testid="progress-summary" className="px-1 text-base text-slate-700">
+      <strong className="text-slate-900">{question}</strong> {headline}.
+    </p>
+  );
   const progressCard = (
     <TabSummary
       testId="progress-summary"
-      eyebrow={onNewLayout ? progressQuestion(profileKind) : isPeds ? "Is my child getting better?" : "Am I getting better?"}
+      eyebrow={question}
+      tone={win ? "win" : "plain"}
       title={
         <>
-          {better && <i aria-hidden className="fa-solid fa-circle-check mr-2 text-emerald-600" />}
-          {progressHeadline(progressTrend, { awaitingTherapist: gate.reason === "awaiting_therapist", parent: isPeds, otherResults: hasLines })}
+          {better && !win && <i aria-hidden className="fa-solid fa-circle-check mr-2 text-emerald-600" />}
+          {headline}
         </>
       }
-      detail={progressTrend ? `${trendLabel} ${progressTrend.text}, across ${readingCount} readings.` : undefined}
+      detail={
+        lineTrend
+          ? `${trendLabel} ${lineTrend.text}, across ${readingValues.length} readings.`
+          : measured
+            ? `${measured.label}: ${measured.text}, across ${measured.readings} readings.`
+            : undefined
+      }
     >
+      {win && <ProgressWinFigures win={win} />}
       {showGraph && <div className="mt-4 border-t border-slate-200 pt-4">{profileTop(["progress_graph"])}</div>}
     </TabSummary>
   );
-  const exercisesCard = gate.reason !== "awaiting_therapist" && (
+  const exercisesCard = gate.reason !== "awaiting_therapist" && hasHomeExercises(homeExercises) && (
     <HomeExercisesCard read={homeExercises} voice={isPeds ? "parent" : "patient"} hindiOffered={hindiOffered} />
   );
-  // "Nothing yet" is not what a page should open with.
-  const exercisesLead = homeExercises.status === "unreadable" || (homeExercises.status === "ok" && !!homeExercises.view && homeExercises.view.items.length > 0);
   const statusCard = statusSlice.length > 0 && profileTop(statusSlice, intakeBanner);
   const statusLeads = statusBeforeExercises(profileKind, view);
 
@@ -678,50 +717,55 @@ export default async function PatientHealthProfilePage() {
             data-profile-kind={profileKind}
           >
             {statusLeads && statusCard}
-            {exercisesLead && exercisesCard}
-            {progressCard}
+            {exercisesCard}
+            {!progressEmpty && progressCard}
             {!statusLeads && statusCard}
-            {!exercisesLead && exercisesCard}
+            {progressEmpty && progressLine}
 
             {diaryKinds.length > 0 && <DiaryLogButton profileKind={profileKind} />}
 
-            {measuresSlice.length > 0 && (
-              <ProfileDetails title={childWord ? "Your child's measures" : "Your measures"} testId="details-measures">
-                {profileTop(measuresSlice)}
-              </ProfileDetails>
-            )}
-            {pictureSlice.length > 0 && (
-              <ProfileDetails title={pictureTitle} testId="details-picture">
-                {profileTop(pictureSlice)}
-              </ProfileDetails>
-            )}
-            {diarySlice.length > 0 && (
-              <ProfileDetails title={isCardio ? "Your active minutes" : "Your diary"} testId="details-diary">
-                {profileTop(diarySlice)}
-              </ProfileDetails>
-            )}
-            {(showAnswers || showSteps) && (
-              <ProfileDetails title="Your answers" id={ANSWERS_ID} testId="details-answers">
-                {showSteps && stepsGuide}
-                {showAnswers && conditionSection}
-              </ProfileDetails>
-            )}
-            {has("reports_scans") && (
-              <ProfileDetails title="Reports and scans" testId="details-reports">
-                {reportsCard}
-              </ProfileDetails>
-            )}
-            {has("care_plan_history") && carePlanVersions.length > 0 && (
-              <ProfileDetails title="Past recommendations" testId="details-recommendations">
-                <CarePlanHistory versions={carePlanVersions} authorNames={carePlanAuthorNames} voice="patient" />
-              </ProfileDetails>
-            )}
+            {/* Before the first session there are no answers to open: the card
+                above says who fills them in. */}
+            <ProfileDetailsList title={childWord ? "More about your child's record" : "More about your record"}>
+              {measuresSlice.length > 0 && !measuresEmpty && (
+                <ProfileDetails title={childWord ? "Your child's measures" : "Your measures"} icon="fa-ruler" testId="details-measures">
+                  {profileTop(measuresSlice)}
+                </ProfileDetails>
+              )}
+              {pictureSlice.length > 0 && !pictureEmpty && (
+                <ProfileDetails title={pictureTitle} icon="fa-person" testId="details-picture">
+                  {profileTop(pictureSlice)}
+                </ProfileDetails>
+              )}
+              {diarySlice.length > 0 && !diaryEmpty && (
+                <ProfileDetails title={isCardio ? "Your active minutes" : "Your diary"} icon="fa-book-open" testId="details-diary">
+                  {profileTop(diarySlice)}
+                </ProfileDetails>
+              )}
+              {(showAnswers || showSteps) && gate.reason !== "awaiting_therapist" && (
+                <ProfileDetails title="Your answers" id={ANSWERS_ID} icon="fa-clipboard-list" testId="details-answers">
+                  {showSteps && stepsGuide}
+                  {showAnswers && conditionSection}
+                </ProfileDetails>
+              )}
+              {has("reports_scans") && (
+                <ProfileDetails title="Reports and scans" icon="fa-file-medical" testId="details-reports">
+                  {reportsCard}
+                </ProfileDetails>
+              )}
+              {has("care_plan_history") && carePlanVersions.length > 0 && (
+                <ProfileDetails title="Past recommendations" icon="fa-clock-rotate-left" testId="details-recommendations">
+                  <CarePlanHistory versions={carePlanVersions} authorNames={carePlanAuthorNames} voice="patient" />
+                </ProfileDetails>
+              )}
+            </ProfileDetailsList>
           </div>
         ) : (
           <>
-            {exercisesLead && exercisesCard}
-            {progressCard}
+            {exercisesCard}
+            {!progressEmpty && progressCard}
             {intakeBanner}
+            {progressEmpty && progressLine}
           <>
           {specialty !== "geriatric" && specialty !== "cardiopulmonary" && (
             <SpecialtySnapshotStrip
@@ -830,7 +874,6 @@ export default async function PatientHealthProfilePage() {
           )}
           </>
 
-            {!exercisesLead && exercisesCard}
 
             {/* Full width under both columns: reports belong to the whole
                 chart rather than to either side of it. */}

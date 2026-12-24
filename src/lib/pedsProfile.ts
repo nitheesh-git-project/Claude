@@ -209,6 +209,7 @@ function placeholder(
     deltaText: text,
     deltaTone: "neutral",
     goalText: null,
+    empty: valueText !== "Unavailable",
   };
 }
 
@@ -332,6 +333,7 @@ function sessionsTile(sessions: PedsSessions | null): KeyTile {
     goalText: sessions.next
       ? `Next: ${formatClinicDateShort(sessions.next)}`
       : "None booked",
+    empty: sessions.done === 0 && !sessions.next,
   };
 }
 

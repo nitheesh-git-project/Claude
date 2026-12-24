@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answersLine, hasLineToDraw, patientGraphLines, progressQuestion, statusBeforeExercises } from "./patientProgress";
+import { answersLine, hasLineToDraw, patientGraphLines, progressQuestion, statusBeforeExercises, improvingMeasure, progressWin } from "./patientProgress";
 import { PROFILE_KINDS } from "./outcomeMeasures";
 import type { StatusResult } from "./profileStatus";
 
@@ -55,5 +55,46 @@ describe("statusBeforeExercises", () => {
   it("follows the physiotherapist's own call over the computed status", () => {
     const override = { status: "needs_attention", reason: "Swelling", setAt: "2026-12-01T00:00:00Z" } as never;
     expect(statusBeforeExercises("ortho", { ...view("improving"), override })).toBe(true);
+  });
+});
+
+describe("progressWin", () => {
+  const pain = { values: [7, 5, 3], verdict: "better" as const, needsAttention: false, pain: true, parent: false };
+  it("gives the first and latest figures and the difference, never a cause", () => {
+    expect(progressWin(pain)).toEqual({ from: 7, to: 3, line: "That is 4 points less than at your first check. Keep going, one session at a time." });
+    expect(progressWin({ ...pain, values: [4.5, 3.5] })?.line).toMatch(/^That is 1 point less/);
+    expect(progressWin({ ...pain, values: [3.3, 3.1] })?.line).toMatch(/0\.2 points/);
+  });
+  it("celebrates nothing that has not improved, and nothing over a call-the-clinic status", () => {
+    for (const verdict of ["same", "worse", null] as const) expect(progressWin({ ...pain, verdict })).toBeNull();
+    expect(progressWin({ ...pain, needsAttention: true })).toBeNull();
+    expect(progressWin({ ...pain, values: [3] })).toBeNull();
+  });
+  it("speaks to a parent, and names points only for pain", () => {
+    expect(progressWin({ ...pain, values: [2, 4], pain: false, parent: true })?.line).toBe("Keep going together, one session at a time.");
+  });
+});
+
+describe("improvingMeasure", () => {
+  const point = (value: number, day: string) => ({ value, at: `2026-${day}T05:00:00Z` });
+  const tug = { measureKey: "tug", label: "Up-and-go", plainName: "Stand, walk 3 metres and sit", known: true, joinPoints: true, variant: null, unit: "s", decimals: 0, points: [point(18, "11-24"), point(13, "12-23")] };
+  const view = (over: Record<string, unknown> = {}) =>
+    ({ computed: { status: "improving", reason: "improved_since_first", measureKey: "tug" }, override: null, series: [tug], ...over }) as unknown as Parameters<typeof improvingMeasure>[0];
+  it("names the measure the status was read from, first and now", () => {
+    expect(improvingMeasure(view(), "geriatric")).toMatchObject({ measureKey: "tug", verdict: "better", values: [18, 13], readings: 2 });
+    expect(improvingMeasure(view(), "geriatric")?.text).toMatch(/^18.* at first, 13.* now$/);
+  });
+  it("says nothing unless the status says improving and the measure agrees", () => {
+    expect(improvingMeasure(null, "geriatric")).toBeNull();
+    expect(improvingMeasure(view({ computed: { status: "stable", reason: "x", measureKey: "tug" } }), "geriatric")).toBeNull();
+    expect(improvingMeasure(view({ override: { status: "needs_attention", reason: "r", setAt: "2026-12-24T00:00:00Z" } }), "geriatric")).toBeNull();
+    expect(improvingMeasure(view({ series: [{ ...tug, points: [point(13, "11-24"), point(18, "12-23")] }] }), "geriatric")).toBeNull();
+    expect(improvingMeasure(view({ series: [{ ...tug, points: [point(13, "11-24")] }] }), "geriatric")).toBeNull();
+  });
+  it("does not guess between the two sides of one measure", () => {
+    expect(improvingMeasure(view({ series: [tug, { ...tug, side: "left" }] }), "geriatric")).toBeNull();
+  });
+  it("respects a line the clinic hides from patients", () => {
+    expect(improvingMeasure(view(), "geriatric", ["tug"])).toBeNull();
   });
 });

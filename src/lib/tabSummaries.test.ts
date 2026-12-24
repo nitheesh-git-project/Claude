@@ -128,20 +128,17 @@ describe("availabilitySummary", () => {
 
 
 describe("progressHeadline", () => {
-  it("waits for the first session before saying anything", () => {
-    expect(progressHeadline({ verdict: "better" }, { awaitingTherapist: true, parent: false })).toMatch(/first session/);
-  });
   it("speaks in the parent's voice for a child's record", () => {
-    expect(progressHeadline({ verdict: "better" }, { awaitingTherapist: false, parent: true })).toBe("Yes, your child is improving");
+    expect(progressHeadline({ verdict: "better" }, { parent: true })).toBe("Yes, your child is improving");
   });
   it("never alarms on a reading that went the wrong way", () => {
-    expect(progressHeadline({ verdict: "worse" }, { awaitingTherapist: false, parent: false })).toBe("Worth raising at your next session");
+    expect(progressHeadline({ verdict: "worse" }, { parent: false })).toBe("Worth raising at your next session");
   });
   it("points at the other results when only they have moved", () => {
-    expect(progressHeadline(null, { awaitingTherapist: false, parent: false, otherResults: true })).toBe("See how each result is changing");
-    expect(progressHeadline({ verdict: "better" }, { awaitingTherapist: false, parent: false, otherResults: true })).toMatch(/^Yes/);
+    expect(progressHeadline(null, { parent: false, otherResults: true })).toBe("See how each result is changing");
+    expect(progressHeadline({ verdict: "better" }, { parent: false, otherResults: true })).toMatch(/^Yes/);
   });
   it("asks for two readings before it reads a trend", () => {
-    expect(progressHeadline(null, { awaitingTherapist: false, parent: false })).toMatch(/two readings/);
+    expect(progressHeadline(null, { parent: false })).toMatch(/two readings/);
   });
 });

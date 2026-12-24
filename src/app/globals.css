@@ -606,6 +606,56 @@ input::-ms-clear {
   .dash-content [id] { scroll-margin-top: 1.5rem; }
 }
 
+/* Everything a patient reads on their dashboard keeps the text floor
+   (docs/rules/dashboards.md): smallest words 14px, secondary 15px, and no
+   size written by hand under 13px. Set once here, on the patient shell, because
+   the clinical cards are shared with the physiotherapist's denser screens.
+   Tailwind's sizes read these variables, so a new card keeps the floor
+   without being told. Icons are left alone. A dialog is drawn on the body
+   (OverlayPortal), so it is named here too. The grey for notes is one step
+   darker than the shared one. */
+.patient-readable,
+body:has(.patient-readable) > [data-overlay] {
+  --text-xs: 0.875rem;
+  --text-xs--line-height: 1.4;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.5;
+  --color-slate-500: var(--color-slate-600);
+}
+:is(.patient-readable, body:has(.patient-readable) > [data-overlay])
+  :is([class*="text-[9px]"], [class*="text-[10px]"], [class*="text-[11px]"], [class*="text-[12px]"]):not(i) {
+  font-size: 0.8125rem;
+}
+
+/* An opened row of the patient's record (ProfileDetails) is one surface: the
+   shared cards inside it lose their own border, shadow and padding, and a
+   thin line separates two of them. A heading that only repeats the row's
+   title (`details-title`) is kept for a screen reader and not drawn. */
+.details-flat section.rounded-2xl {
+  border-width: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+}
+.details-flat section.rounded-2xl + section.rounded-2xl {
+  border-top: 1px solid var(--color-slate-200);
+  padding-top: 1.25rem;
+}
+/* A tile inside an open row: tinted, not outlined, so it is not one more box. */
+.details-flat .details-tile {
+  border-color: transparent;
+  background: var(--color-slate-50);
+}
+.details-flat .details-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* The notebook button's first-visits tip (NotebookLauncher): slides in from
    the button it describes. Reduced motion shows it in place. */
 @keyframes mr-notebook-hint { from { opacity: 0; transform: translateX(8px) scale(0.96); } to { opacity: 1; transform: none; } }

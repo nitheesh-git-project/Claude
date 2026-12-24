@@ -2480,7 +2480,7 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
   *Your right knee drifts inwards when you step down · No*, on their tiles and
   measures table (`signName`, `src/lib/patientReading.ts`; `formatReading`),
   never the clinician's *What we saw on each side - Knee drifts ...* or a
-  bare 1. With no phase set their bar is headed *Stages of recovery*; *Phase
+  bare 1. With no phase set they have no bar; *Phase
   not set* is the clinician's wording. `progressView.test.ts`,
   `phaseSuggestion.test.ts`.
 

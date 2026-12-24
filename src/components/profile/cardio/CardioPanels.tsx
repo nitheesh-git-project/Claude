@@ -7,7 +7,7 @@ import { CARDIO_MMRC_OPTIONS } from "@/lib/intakeCardio";
 import { TALK_TEST_GRADES } from "@/lib/outcomeMeasures";
 import type { Voice } from "@/lib/progressView";
 
-const CARD = "min-w-0 rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4";
+const CARD = "details-tile min-w-0 rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4";
 
 /**
  * The patient's safety limits as a row of chips under the header, visible

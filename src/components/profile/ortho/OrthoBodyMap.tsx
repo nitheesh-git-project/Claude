@@ -96,7 +96,7 @@ export default function OrthoBodyMap({
     <section aria-label="Body map" className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="font-display text-lg font-bold text-slate-900">{clinician ? "Pain Map" : "Your body map"}</h2>
+          <h2 className="details-title font-display text-lg font-bold text-slate-900">{clinician ? "Pain Map" : "Your body map"}</h2>
           <p className="mt-0.5 text-sm text-slate-700">
             {clinician
               ? "Scored at each exam. Tap a marked point for that area's detail."
@@ -151,7 +151,7 @@ export default function OrthoBodyMap({
             ) : (
               <ul className="mt-2 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
                 {areas.map((a) => (
-                  <li key={a.key} className={`min-w-0 rounded-xl border border-slate-200 p-3 ${clinician ? "" : "min-h-[48px]"}`}>
+                  <li key={a.key} className={`min-w-0 rounded-xl p-3 ${clinician ? "border border-slate-200" : "min-h-[48px] bg-slate-50"}`}>
                     <div className={`flex items-baseline justify-between gap-2 font-semibold text-slate-900 ${clinician ? "text-sm" : "text-base"}`}>
                       <span className="min-w-0 [overflow-wrap:anywhere]">{a.label}</span>
                       <span className="shrink-0">{a.nowText}</span>

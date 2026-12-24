@@ -14,7 +14,8 @@ import type { Voice } from "@/lib/progressView";
  * Stage names come from `PHASES_BY_PROFILE_KIND`. Status is also spelled out
  * for a screen reader (and `aria-current="step"` on the current one), so the
  * colours are not the only signal. `currentPhase` null (not set) marks none
- * and says so.
+ * and says so to a clinician; the patient, who can do nothing about it, is
+ * drawn no bar until there is a stage to mark on it.
  */
 export default function PhaseBar({
   profileKind,
@@ -36,6 +37,7 @@ export default function PhaseBar({
   const w = subjectWords(subject, voice);
   const phases = PHASES_BY_PROFILE_KIND[profileKind];
   const currentIndex = currentPhase ? phases.indexOf(currentPhase) : -1;
+  if (currentIndex < 0 && voice !== "clinician") return null;
 
   return (
     <div>
@@ -70,9 +72,7 @@ export default function PhaseBar({
       </ol>
       {currentIndex < 0 && (
         <p className="mt-2 text-xs text-slate-600">
-          {voice === "clinician"
-            ? "No phase is set yet. Set it from the plan when the first stage's criteria are met."
-            : w("Your physiotherapist will mark which stage you are in.")}
+          {"No phase is set yet. Set it from the plan when the first stage's criteria are met."}
         </p>
       )}
     </div>

@@ -161,7 +161,7 @@ export type GeriatricView = {
 const COULDNT_LOAD = "We couldn't load this just now. It is not missing.";
 
 function placeholderTile(key: string, label: string, deltaText: string, valueText = "Not yet"): KeyTile {
-  return { key, label, fullLabel: label, valueText, sparkPath: null, deltaText, deltaTone: "neutral", goalText: null };
+  return { key, label, fullLabel: label, valueText, sparkPath: null, deltaText, deltaTone: "neutral", goalText: null, empty: valueText !== "Unavailable" };
 }
 
 const LEVEL_WORD = { low: "Low", moderate: "Moderate", high: "High" } as const;
@@ -238,6 +238,7 @@ export function geriatricKeyTiles(input: {
     deltaText: fallRiskShort(risk, voice),
     deltaTone: "neutral",
     goalText: null,
+    empty: risk.level === null && !risk.diaryUnreadable && !input.measuresFailed,
   };
   const testsTile: KeyTile =
     risk.testsInSaferRange.done > 0

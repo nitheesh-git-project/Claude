@@ -11,6 +11,7 @@ import SessionRecapCard from "@/components/patient/SessionRecapCard";
 import { loadPatientDashboard } from "@/lib/patientDashboardData";
 import { formatSlotTime } from "@/lib/formatSlotTime";
 import PatientHomeLead from "@/components/patient/PatientHomeLead";
+import HomeProgressCard from "@/components/patient/HomeProgressCard";
 import HomeSessionCard from "@/components/patient/HomeSessionCard";
 import { joinWindowIsOpen, patientHomeBlocks, pickHomeSession, type HomeBlockKind } from "@/lib/patientNextStep";
 import { noNextSessionHeadline } from "@/lib/patientOverviewCopy";
@@ -264,11 +265,14 @@ export default async function PatientDashboardPage() {
             hasUpcoming={!!session || awaitingPayment.length > 0}
           />
         }
-        cells={d.overviewCells}
+        // No figures: every one of them (paid sessions left, how much of the
+        // Health Profile is filled in) is said by the card that acts on it.
+        cells={[]}
+        brief={d.sessionsDone > 0 ? <HomeProgressCard sessionsDone={d.sessionsDone} pain={d.homePain} /> : undefined}
         feed={feed}
+        hideEmptyFeed
         // No Quick actions: sessions, payments and My progress are one tap away
         // in the phone bar or the sidebar, and Home said all three twice.
-        feedEmptyBody="Past sessions are under Sessions, and every receipt is under Payments."
       />
 
       {/* Below the overview, deliberately. Somebody's next session and what

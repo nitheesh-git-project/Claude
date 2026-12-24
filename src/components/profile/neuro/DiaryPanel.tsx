@@ -365,7 +365,7 @@ export default function DiaryPanel({
   const header = (
     <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
-        <h2 className="font-display text-lg font-bold text-slate-900">{heading ? heading[clinician ? "clinician" : "patient"] : clinician ? "Patient diary" : "Your diary"}</h2>
+        <h2 className="details-title font-display text-lg font-bold text-slate-900">{heading ? heading[clinician ? "clinician" : "patient"] : clinician ? "Patient diary" : "Your diary"}</h2>
         <p className="mt-0.5 text-sm text-slate-700">
           {clinician
             ? "What the patient (or their family) wrote down between sessions. It is their own account until you confirm you have seen it."

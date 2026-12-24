@@ -77,6 +77,7 @@ export default function PatientDashboardShell({
       headerTitle={title}
       headerSubtitle={subtitle}
     >
+      <div className="patient-readable">
       {data.liveCheck && <GuidedCheckBar banner={data.liveCheck} serverNow={data.liveCheckServerNow} offsetTop={showDebugNav} />}
       {data.loadIssues.missing.length > 0 && (
         <div className="mb-6">
@@ -85,6 +86,7 @@ export default function PatientDashboardShell({
       )}
       {data.suggestedTeaser && <SuggestedTeaserBar teaser={data.suggestedTeaser} />}
       {children}
+      </div>
     </DashboardShell>
     </JoinWindowProvider>
   );

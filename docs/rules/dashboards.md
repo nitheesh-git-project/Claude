@@ -99,8 +99,9 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
 - **Every dashboard opens on the same Overview.** Patient, therapist,
   hospital and admin all render `DashboardOverview.tsx` - a strip of
   figures (`StatStrip`; a figure the blocks above already say is left out of
-  it: the patient's next session, the therapist's Today, Master Admin's
-  unassigned count), the notification feed (`ActivityFeed`), and a
+  it: the therapist's Today, Master Admin's
+  unassigned count; the patient's Home has no figures at all and leaves the
+  feed out when it is empty, `hideEmptyFeed`), the notification feed (`ActivityFeed`), and a
   quick-actions list - in that order, because that is the order people ask
   "how am I doing / what needs me / what do I do next". Sections are
   `SurfaceCard`, statuses are `StatusPill`, blank states are `EmptyState`
@@ -562,8 +563,17 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   block). The status card comes first of all when something in it should be
   read before exercising: a status that needs attention, and always for
   Strength and balance care and Heart and lung rehabilitation
-  (`statusBeforeExercises`, `src/lib/patientProgress.ts`). An empty exercises
-  card goes below it. The graph is drawn once a line has two readings, only
+  (`statusBeforeExercises`, `src/lib/patientProgress.ts`). **The patient is not
+  shown an empty thing:** with no exercises taught there is no card
+  (`hasHomeExercises`); with nothing measured twice the progress card is one
+  plain line under the status; no phase, no stages bar; no "Not enough to tell
+  yet" pill; a "Not yet" tile (`KeyTile.empty`), an untested fall dial and a
+  block with nothing recorded are left out, and *Your answers* waits for the
+  first session. A read that failed always keeps its place and says so. The
+  closed blocks are **one list, not a stack of cards** (`ProfileDetailsList`):
+  `.details-flat` (globals.css) takes the card and the repeated title
+  (`.details-title`) off what is inside, and `.details-tile` tints instead of
+  outlining. One card on the page has the teal edge, the thing to do. The graph is drawn once a line has two readings, only
   those lines are tabs, and a yes-or-no sign is never one
   (`patientGraphLines`). **The answers line counts before it claims**
   (`answersLine`): the green tick is for a complete set, a part-filled one
@@ -685,14 +695,18 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   plain words (`doseText`), the physiotherapist's note, the safety line, a
   "do this with another adult beside you" line where needed, and *practised
   with your physiotherapist on <date>* with the one cue to remember, the
-  date through `formatDateTime.ts`. Nothing on it is a control the patient
-  fills in: its one button is the language, where the clinic offers Hindi
-  (`clinical.md`, "Hindi on the patient's screen"). `exercise_plans` is on the realtime publication, so a version
+  date through `formatDateTime.ts`. Nothing on it is a report: the patient
+  types and sends nothing. Its buttons are the language, where the clinic
+  offers Hindi (`clinical.md`, "Hindi on the patient's screen"), and *I've
+  done these today* (`ExercisesDoneToday`, `src/lib/exerciseDays.ts`), which
+  thanks them, counts the days of the last seven and can be undone. **That
+  note stays on the device** (`localStorage`, by plan) and says so, with the
+  ask to tell the physiotherapist how it went: it is never sent, stored or
+  shown to a clinician, so no one can take silence or a tap for a report. `exercise_plans` is on the realtime publication, so a version
   published in the session appears on the patient's dashboard without a
   reload (`exercise_plans` is in the Health Profile pages' `realtimeTables`;
-  RLS decides what the socket delivers). The card has three states apart
-  from the plan - nothing yet (*Your physiotherapist will teach you your
-  exercises in your video session*), not set up, could not load - and a
+  RLS decides what the socket delivers). Apart from the plan the card has one
+  state, could not load; with nothing taught yet it is not drawn. A
   child's record reads in the parent's voice (`parent`). The therapist's
   chart has the same data read only, every version, as *Home exercises*. It is called **Home exercises** on every screen,
   never a care plan, which is the programme recommendation. The patient's
@@ -751,7 +765,11 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   on the other three dashboards, where the empty area costs nothing. The
   patient passes no `actions`: sessions, payments and My progress are each
   one tap away in the phone bar or the sidebar, so their Home has no Quick
-  actions and the feed takes the full width (`.overview-grid-single`).
+  actions and the feed takes the full width (`.overview-grid-single`). In
+  their place is `HomeProgressCard`, one line that opens My progress: sessions
+  done and, only once it has come down, their pain then and now (the same
+  series and rule as My progress). A booked session is the one card with the
+  teal edge; the programme card goes quiet beside it.
   `PagedList` also takes `viewPresets` / `focusPrefix` so a `?view=` link
   opens a list on the rows a count counted (admin.md). Sessions (`SessionFilterList`) shows a compact row
   per session on the left and the chosen session's card on the right
@@ -923,8 +941,14 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   the latest payment's amount is that one receipt's own); and **a trend
   needs two readings** and never alarms (`trendSentence`, `progressHeadline`
   in `src/lib/tabSummaries.ts`: a reading that went the wrong way is
-  "Worth raising at your next session"). Guard: `tabSummaries.test.ts`,
-  HS-005/HS-006.
+  "Worth raising at your next session"). **Good news is made of the same
+  figures, larger** (`progressWin`, `ProgressWinFigures`, the `win` tone): the
+  first and latest reading side by side and one kind sentence, never a cause,
+  and never while the status needs attention. A record with no pain or intake
+  line reads it from the measure its Improving status was judged on
+  (`improvingMeasure`), and claims nothing when a measure has two sides.
+  Guard: `tabSummaries.test.ts`, `patientProgress.test.ts`, HS-005/HS-006,
+  HPL-008.
 - **Home puts the Join button where a patient looks for it.** The session card
   (`HomeSessionCard`, `#home-join`), the one place Home mentions the session,
   carries `JoinSessionButton size="hero"` for `joinSession`
@@ -941,7 +965,12 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   every join note and caption is at least 13px.
 - **Patient text floor: 16px body, 14px secondary, nothing under 13px** on
   everything a patient reads (the booking wizard, session cards, the waiting
-  screen, Home's strip, the pending-approval page); the phone tab bar and rail
+  screen, the pending-approval page). On the dashboard it is one place,
+  `.patient-readable` (globals.css, set by `PatientDashboardShell`): shared
+  components keep `text-xs` for clinicians and read as 14px there, small print
+  a shade darker, and dialogs opened from it follow (`data-overlay`,
+  `OverlayPortal`). Never raise a size in a shared component for the patient's
+  sake; HPL-008 measures the page. The phone tab bar and rail
   labels are 12px with wrapping allowed because six columns share 360px.
 - **A patient waiting on approval is not made to wait.** `/pending-approval`
   for a patient leads with **Book your first session** (`/book`; checkout opens

@@ -97,11 +97,16 @@ export default function ProfileHeader({
   // step together (B2). A clinician keeps the two cards they work from.
   const oneCard = !clinician;
   const shownStatus = effectiveStatus(computed, override ? { status: override.status, reason: override.reason, setAt: override.setAt } : null).status;
+  // "Not enough to tell yet" is for the person who can change it.
+  const hasStatus = clinician || shownStatus !== "unknown";
   const standCard = <WhereThingsStand view={stand} voice={voice} subject={subject} loadFailed={statusFailed} />;
+  // Nothing written and nothing to work out yet: the patient is not shown a
+  // box saying that something will be in it one day.
+  const hasStand = stand.source !== "none" || statusFailed;
   const phaseText = describePhase({ phase, suggested: phaseIsInferred, voice, subject });
   return (
     <div className="space-y-4">
-      <header className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+      <header className={`min-w-0 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 ${clinician ? "shadow-sm" : ""}`}>
         <div className="grid gap-5 lg:grid-cols-2 lg:gap-8">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
@@ -120,13 +125,15 @@ export default function ProfileHeader({
             {carerLine && <p className="mt-0.5 text-xs text-slate-600 [overflow-wrap:anywhere]">{carerLine}</p>}
             {safetyRow && <div className="mt-3">{safetyRow}</div>}
             <div className="mt-3">
-              <ProfileStatusPill
-                computed={computed}
-                override={override ? { status: override.status, reason: override.reason, setAt: override.setAt } : null}
-                voice={voice}
-                subject={subject}
-                showReason
-              />
+              {hasStatus && (
+                <ProfileStatusPill
+                  computed={computed}
+                  override={override ? { status: override.status, reason: override.reason, setAt: override.setAt } : null}
+                  voice={voice}
+                  subject={subject}
+                  showReason
+                />
+              )}
               {override?.stale && clinician && (
                 <p role="status" className="mt-1.5 text-xs font-semibold text-amber-900">
                   There has been a review since you overruled this. Look at it again.
@@ -147,16 +154,20 @@ export default function ProfileHeader({
             </div>
           </div>
 
+          {(clinician || phaseText.headline || lastReviewAt) && (
           <div className="min-w-0 space-y-2">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm text-slate-700">
-              <span>
-                <strong className="text-slate-900">{phaseText.headline}</strong>
-                {phaseText.detail ? ` ${phaseText.detail}` : ""}
-              </span>
+              {phaseText.headline && (
+                <span>
+                  <strong className="text-slate-900">{phaseText.headline}</strong>
+                  {phaseText.detail ? ` ${phaseText.detail}` : ""}
+                </span>
+              )}
               {lastReviewAt && <span>Last review {formatClinicDate(lastReviewAt)}</span>}
             </div>
             <PhaseBar profileKind={profileKind} currentPhase={phase} suggested={phaseIsInferred} voice={voice} subject={subject} />
           </div>
+          )}
         </div>
         {!clinician && shownStatus === "needs_attention" && clinicPhone && (
           <CallClinicLine
@@ -168,7 +179,7 @@ export default function ProfileHeader({
             }
           />
         )}
-        {oneCard && <div className="mt-4 [&>section]:border-0 [&>section]:bg-slate-50 [&>section]:p-4">{standCard}</div>}
+        {oneCard && hasStand && <div className="mt-4 border-t border-slate-100 pt-4 [&>section]:rounded-none [&>section]:border-0 [&>section]:bg-transparent [&>section]:p-0 [&>section]:shadow-none">{standCard}</div>}
         {extra && <div className="mt-4 border-t border-slate-100 pt-4">{extra}</div>}
         {controls && <div className="mt-4 border-t border-slate-100 pt-4">{controls}</div>}
       </header>

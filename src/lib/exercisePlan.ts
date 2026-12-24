@@ -772,6 +772,14 @@ export type PlanItemView = {
 
 export type PlanView = { planId: string; version: number; publishedAt: string; items: PlanItemView[] };
 
+export type HomeExercisesRead = { status: "ok"; view: PlanView | null } | { status: "not_migrated" } | { status: "unreadable" };
+
+/** Whether there is a card at all: exercises to do, or a failed read to own
+ *  up to. With none taught yet the page has nothing here, not an empty box. */
+export function hasHomeExercises(read: HomeExercisesRead): boolean {
+  return read.status === "unreadable" || (read.status === "ok" && !!read.view && read.view.items.length > 0);
+}
+
 export const HELPER_LINE = { patient: "Do this with another adult beside you.", parent: "Do this together with your child." } as const;
 
 /**

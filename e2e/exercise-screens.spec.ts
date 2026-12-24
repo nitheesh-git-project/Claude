@@ -68,18 +68,14 @@ test.afterAll(async ({ request }) => {
   await deleteFixtureAccount(patient?.id);
 });
 
-test("ES-001: before any plan the card is calm and has nothing to fill in", async ({ browser }) => {
+test("ES-001: before any plan there is no exercises card at all", async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 800 } });
   await context.addCookies(await browserCookiesFor(patient!.email));
   const page = await context.newPage();
   await page.goto(`${BASE}/patient/dashboard/health-profile`);
   await openProfileBlocks(page);
-  const card = page.getByTestId("home-exercises");
-  await expect(card).toBeVisible(SEEN);
-  await expect(card).toHaveAttribute("data-state", "empty");
-  await expect(card).toContainText("Your physiotherapist will teach you your exercises in your video session");
-  await expect(card.locator("input, textarea, select, button")).toHaveCount(0);
-  await expect(card).not.toContainText(/care plan/i);
+  await expect(page.getByTestId("share-profile-card")).toBeVisible(SEEN);
+  await expect(page.getByTestId("home-exercises")).toHaveCount(0);
   await context.close();
 });
 
@@ -122,9 +118,21 @@ test("ES-002: the plan card shows each exercise with its dose and steps, read on
   await toggle.click();
   await expect(movie).toHaveCount(0);
   await expect(toggle).toHaveText("Play");
-  // Nothing to tick, type or send: the buttons are the language and the picture's.
+  // Nothing to type or send: the buttons are the language, the picture's and
+  // the patient's own "done today", which is kept on this device only.
   await expect(card.locator("input, textarea, select, a")).toHaveCount(0);
-  await expect(card.getByRole("button")).toHaveCount(2);
+  await expect(card.getByRole("button")).toHaveCount(3);
+  const done = card.getByTestId("exercises-done");
+  const sent: string[] = [];
+  page.on("request", (r) => {
+    if (r.method() !== "GET" && r.url().startsWith(BASE)) sent.push(r.url());
+  });
+  await done.getByRole("button", { name: "I've done these today" }).click();
+  await expect(done).toContainText("Well done. That's today finished");
+  await expect(done).toContainText("Your physiotherapist doesn't see it");
+  expect(sent.filter((u) => /exercise|assessment/.test(u))).toEqual([]);
+  await done.getByRole("button", { name: "Undo" }).click();
+  await expect(done.getByRole("button", { name: "I've done these today" })).toBeVisible();
   // Another one opened: only that one moves.
   const heel = page.getByTestId("home-exercise-heel_raise");
   await heel.evaluate((d) => ((d as HTMLDetailsElement).open = false));

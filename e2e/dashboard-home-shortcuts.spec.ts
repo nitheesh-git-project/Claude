@@ -100,6 +100,9 @@ test("HS-001: nothing booked yet -- Home offers the first session and Chat to bo
   // bar and the sidebar already hold.
   await expect(page.getByRole("main").locator('a[href^="/book"]').filter({ visible: true })).toHaveCount(1);
   await expect(page.getByRole("heading", { name: "Quick actions" })).toHaveCount(0);
+  // Nothing has happened yet, so nothing says that nothing has happened.
+  await expect(page.getByRole("heading", { name: "What's happening" })).toHaveCount(0);
+  await expect(page.getByTestId("home-progress")).toHaveCount(0);
 });
 
 test("HS-009: a first session already booked -- Home shows it, not Book your first session", async ({ page }) => {
@@ -119,6 +122,8 @@ test("HS-002: a past session -- Home offers the same care with the same physioth
   const card = page.getByRole("region", { name: category.title });
   await expect(card).toBeVisible({ timeout: 60_000 });
   await expect(card).toContainText("Same again?");
+  // That session was never marked completed, so it is not counted as done.
+  await expect(page.getByTestId("home-progress")).toHaveCount(0);
   const book = card.getByRole("link", { name: "Another time" });
   await expect(book).toHaveAttribute("href", new RegExp(`^/book\\?from=dashboard&category=${category.id}&therapist=[^&]+$`));
   // Same day and time: the last slot rides along, and the wizard opens on

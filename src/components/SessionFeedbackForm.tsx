@@ -44,6 +44,7 @@ export default function SessionFeedbackForm({
   counterpartName,
   viewerName,
   onSent,
+  bare = false,
 }: {
   appointmentId: string;
   role: "patient" | "therapist";
@@ -57,6 +58,9 @@ export default function SessionFeedbackForm({
   /** Called once the rating is saved -- Home's reminder uses it to keep the
    *  thank-you on screen after the page refreshes past this session. */
   onSent?: () => void;
+  /** Inside a card that already asks the question (Home's reminder): just
+   *  the stars, with no second box and no second heading. */
+  bare?: boolean;
 }) {
   const [rating, setRating] = useState(0);
   // Bumped on every star tap so the pop replays even on the same star.
@@ -205,8 +209,9 @@ export default function SessionFeedbackForm({
     <form
       onSubmit={handleSubmit}
       aria-label="Rate this session"
-      className="space-y-3 rounded-2xl border border-teal-100 bg-teal-50/70 p-4"
+      className={bare ? "space-y-3" : "space-y-3 rounded-2xl border border-teal-100 bg-teal-50/70 p-4"}
     >
+      {!bare && (
       <div>
         <p className="text-[11px] font-bold uppercase tracking-wider text-teal-700">Rate this session</p>
         <p className="mt-1 font-display text-base font-bold leading-snug text-slate-900">{heading}</p>
@@ -214,6 +219,7 @@ export default function SessionFeedbackForm({
           {role === "patient" ? "Shared with the clinic." : `Shared with the clinic${other ? `, not with ${other}` : ""}.`}
         </p>
       </div>
+      )}
 
       <div className="flex items-center gap-1" role="group" aria-label="Your rating">
         {[1, 2, 3, 4, 5].map((n) => {

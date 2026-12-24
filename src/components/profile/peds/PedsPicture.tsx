@@ -287,7 +287,7 @@ export default function PedsPicture({
     >
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="font-display text-lg font-bold text-slate-900">
+          <h2 className="details-title font-display text-lg font-bold text-slate-900">
             {clinician
               ? "Movement milestones by age"
               : "How your child is moving"}

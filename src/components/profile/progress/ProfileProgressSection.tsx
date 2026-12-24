@@ -234,7 +234,7 @@ export default function ProfileProgressSection({
       {showMeasures && (
       <section aria-label="Measures" className={CARD}>
         <div className="mb-3">
-          <h2 className="font-display text-lg font-bold text-slate-900">{clinician ? "Measures" : subject === "child" ? "Your child's measures" : "Your measures"}</h2>
+          <h2 className="details-title font-display text-lg font-bold text-slate-900">{clinician ? "Measures" : subject === "child" ? "Your child's measures" : "Your measures"}</h2>
           <p className="mt-0.5 text-sm text-slate-700">First reading, latest reading and goal for each.</p>
         </div>
         {measuresFailed && tableRows.length === 0 ? (

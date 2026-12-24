@@ -51,10 +51,10 @@ export default function HomeSessionCard({
       id="home-join"
       aria-labelledby="home-session-title"
       data-testid="home-session"
-      className="scroll-mt-24 rounded-2xl border border-teal-200 bg-gradient-to-br from-teal-50/80 via-white to-white p-5 shadow-sm sm:p-6"
+      className="scroll-mt-24 rounded-2xl border-2 border-teal-600 bg-gradient-to-br from-teal-50/80 via-white to-white p-5 shadow-sm sm:p-6"
     >
       <p className="text-[13px] font-semibold uppercase tracking-wide text-teal-700">{eyebrow}</p>
-      <h2 id="home-session-title" className="mt-1 font-display text-xl font-bold leading-snug text-slate-900 sm:text-2xl">
+      <h2 id="home-session-title" className="mt-1 font-display text-2xl font-bold leading-snug text-slate-900 sm:text-3xl">
         {formatSlotTime(session.slot_time, session.timezone)}
       </h2>
       <p className="mt-1 text-base text-slate-700">

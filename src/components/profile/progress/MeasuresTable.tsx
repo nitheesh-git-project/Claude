@@ -20,7 +20,8 @@ const ESTIMATE_NOTE = "One end is a photo estimate, good to about 5 to 10 degree
  * First, now, goal and change for every measure on the record
  * (`measureTableRows`). Where there is room it is a table, the measure's name
  * a row header so a screen reader reads each value with its measure. In a
- * box narrower than 32rem (a phone) each measure is a card instead, the
+ * box narrower than 32rem (a phone) each measure is an entry of its own (a
+ * card for a clinician, a plain divided row for the patient), the
  * latest reading first and largest: the five-column table put it past the
  * right edge, behind a sideways scroll. The box decides, not the screen, so
  * a narrow column on a laptop gets the cards too. Only one is ever shown,
@@ -29,6 +30,7 @@ const ESTIMATE_NOTE = "One end is a photo estimate, good to about 5 to 10 degree
  * real change" - never green.
  */
 export default function MeasuresTable({ rows, voice, subject = "self" }: { rows: MeasureTableRow[]; voice: Voice; subject?: ProfileSubject }) {
+  const clinician = voice === "clinician";
   const w = subjectWords(subject, voice);
   if (rows.length === 0) {
     return (
@@ -61,13 +63,13 @@ export default function MeasuresTable({ rows, voice, subject = "self" }: { rows:
 
   return (
     <div className="@container">
-    <ul className="space-y-2.5 @lg:hidden" data-testid="measures-cards">
+    <ul className={`@lg:hidden ${clinician ? "space-y-2.5" : "divide-y divide-slate-200"}`} data-testid="measures-cards">
       {rows.map((row) => {
         const reading = (v: number) => formatReading(v, row.decimals, row.unit);
         const delta = deltaOf(row);
         const again = row.reviews >= 2;
         return (
-          <li key={row.seriesKey} className="rounded-xl border border-slate-200 bg-white p-3.5 text-sm">
+          <li key={row.seriesKey} className={`text-sm ${clinician ? "rounded-xl border border-slate-200 bg-white p-3.5" : "py-4 first:pt-0 last:pb-0"}`}>
             <p className="font-semibold text-slate-900 [overflow-wrap:anywhere]">
               {labels.get(row.seriesKey)?.short}
               <span className="sr-only"> ({labels.get(row.seriesKey)?.full})</span>
@@ -125,7 +127,7 @@ export default function MeasuresTable({ rows, voice, subject = "self" }: { rows:
         );
       })}
     </ul>
-    <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white @lg:block">
+    <div className={`hidden overflow-x-auto @lg:block ${clinician ? "rounded-xl border border-slate-200 bg-white" : ""}`}>
       <table className="w-full min-w-[30rem] border-collapse text-left text-sm">
         <caption className="sr-only">First, latest and goal reading for each measure</caption>
         <thead>

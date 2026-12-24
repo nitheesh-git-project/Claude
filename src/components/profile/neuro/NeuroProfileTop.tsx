@@ -55,6 +55,7 @@ export default function NeuroProfileTop({
   liveSession,
   testId,
   hiddenGraphKeys,
+  quotedAbove = null,
   headerExtra,
   clinicPhone,
 }: {
@@ -87,6 +88,8 @@ export default function NeuroProfileTop({
   testId?: string | null;
   /** Graph lines the clinic hides from the patient's page. */
   hiddenGraphKeys?: readonly string[];
+  /** The measure the patient's card has already quoted (ProgressGraph). */
+  quotedAbove?: string | null;
   /** Inside the status card (the patient's page). */
   headerExtra?: ReactNode;
   /** The patient's page: the clinic's phone for the calm next step. */
@@ -195,6 +198,7 @@ export default function NeuroProfileTop({
         parts={progressParts}
         liveSession={liveSession}
         hiddenGraphKeys={hiddenGraphKeys}
+        quotedAbove={quotedAbove}
         profileKind={view.kind}
         survivingKeys={surviving}
         survivingName="the examination and diary lines"

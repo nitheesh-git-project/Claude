@@ -37,6 +37,7 @@ export default function DashboardOverview({
   feed,
   feedTitle = "What's happening",
   feedEmptyBody,
+  hideEmptyFeed = false,
   actions = [],
   aside,
   queues,
@@ -59,6 +60,9 @@ export default function DashboardOverview({
   feed: FeedItem[];
   feedTitle?: string;
   feedEmptyBody?: string;
+  /** The patient's Home: with no updates there is no card, rather than a card
+   *  saying there is nothing in it. */
+  hideEmptyFeed?: boolean;
   /** Left out by the patient, whose bar and sidebar already hold them all:
    *  the feed then takes the full width. */
   actions?: QuickAction[];
@@ -76,7 +80,8 @@ export default function DashboardOverview({
    *  column, so it is read before the log of what happened. */
   spotlight?: ReactNode;
   /** Under the headline, in the same card: the admin's Morning Brief (most
-   *  urgent jobs and today's sessions). Other dashboards leave it out. */
+   *  urgent jobs and today's sessions), the patient's one line on how they
+   *  are doing (HomeProgressCard). Other dashboards leave it out. */
   brief?: ReactNode;
 }) {
   const hasSide = actions.length > 0 || !!aside || !!queues;
@@ -113,12 +118,14 @@ export default function DashboardOverview({
 
       {queues && <div className="ov-queues space-y-5">{queues}</div>}
 
+      {(spotlight || feed.length > 0 || !hideEmptyFeed) && (
       <div className="ov-feed space-y-5">
         {spotlight}
         <SurfaceCard title={feedTitle} icon="fa-bell" subtitle="Newest first. Anything waiting on you is pinned to the top.">
           <ActivityFeed items={feed} emptyBody={feedEmptyBody} />
         </SurfaceCard>
       </div>
+      )}
 
       {(actions.length > 0 || aside) && (
       <div className="ov-side space-y-5">

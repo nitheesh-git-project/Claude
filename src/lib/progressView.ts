@@ -156,6 +156,9 @@ export type KeyTile = {
   deltaText: string;
   deltaTone: DeltaTone;
   goalText: string | null;
+  /** Nothing recorded yet. The clinician's row keeps its shape with it; the
+   *  patient is not shown it (KeyNumbers). A failed read is never empty. */
+  empty?: boolean;
 };
 
 /** One headline tile: the latest reading, a sparkline once there are two

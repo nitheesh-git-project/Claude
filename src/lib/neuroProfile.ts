@@ -383,7 +383,7 @@ export function neuroStatusInput(input: {
 // --- The four key numbers ------------------------------------------------------------------
 
 function placeholderTile(key: string, label: string, text: string, valueText = "Not yet"): KeyTile {
-  return { key, label, fullLabel: label, valueText, sparkPath: null, deltaText: text, deltaTone: "neutral", goalText: null };
+  return { key, label, fullLabel: label, valueText, sparkPath: null, deltaText: text, deltaTone: "neutral", goalText: null, empty: valueText !== "Unavailable" };
 }
 
 const COULDNT_LOAD = "We couldn't load this just now. It is not missing.";

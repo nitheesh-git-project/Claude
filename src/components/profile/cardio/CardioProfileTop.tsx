@@ -61,6 +61,7 @@ export default function CardioProfileTop({
   liveSession,
   testId,
   hiddenGraphKeys,
+  quotedAbove = null,
   headerExtra,
   clinicPhone,
 }: {
@@ -90,6 +91,8 @@ export default function CardioProfileTop({
   testId?: string | null;
   /** Graph lines the clinic hides from the patient's page. */
   hiddenGraphKeys?: readonly string[];
+  /** The measure the patient's card has already quoted (ProgressGraph). */
+  quotedAbove?: string | null;
   /** Inside the status card (the patient's page). */
   headerExtra?: ReactNode;
   /** The patient's page: the clinic's phone for the calm next step. */
@@ -167,7 +170,7 @@ export default function CardioProfileTop({
       <section aria-label="Condition picture" className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6" data-testid="cardio-picture">
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="font-display text-lg font-bold text-slate-900">{clinician ? "Heart and lungs" : "Your heart and lungs at your last check"}</h2>
+            <h2 className="details-title font-display text-lg font-bold text-slate-900">{clinician ? "Heart and lungs" : "Your heart and lungs at your last check"}</h2>
             <p className="mt-0.5 text-sm text-slate-700">
               {clinician
                 ? "From the six-minute walk and the vitals at the latest reviews. Limits are this patient's own."
@@ -234,6 +237,7 @@ export default function CardioProfileTop({
         parts={progressParts}
         liveSession={liveSession}
         hiddenGraphKeys={hiddenGraphKeys}
+        quotedAbove={quotedAbove}
         profileKind={view.kind}
         survivingKeys={[]}
         graphSeries={graphSeries}

@@ -37,7 +37,9 @@ import { computePackageCounts } from "@/lib/packageProgress";
 import { buildPatientNavItems } from "@/lib/dashboardNavItems";
 import { expireDueHomeVisitPurchases } from "@/lib/expireHomeVisitPurchases";
 import { expireDuePackagePurchases } from "@/lib/expirePackagePurchases";
-import type { StatCell } from "@/components/dashboard/StatStrip";
+import { painTrendSeries } from "@/lib/healthProfileSummary";
+import type { PainAssessmentRow } from "@/lib/painMap";
+import { trendSentence } from "@/lib/tabSummaries";
 import { homeVisitRatesFor, type HomeVisitPriceRow } from "@/lib/homeVisitRates";
 import { loadHomeVisitPriceRows } from "@/lib/homeVisitRatesServer";
 import { readInviteSettings } from "@/lib/acquisitionSettings";
@@ -162,6 +164,11 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
     supabase.from("patient_condition_profiles").select("specialty").eq("patient_id", user.id).maybeSingle()
   );
   const exercisePlanEarly = needFeed ? startEarly(loadActiveExercisePlan(supabase, user.id)) : null;
+  // Their own pain scores (RLS), for Home's progress line. Started before the
+  // condition is known; an unreadable one shows no figure.
+  const painExamsEarly = needFeed
+    ? startEarly(supabase.from("pain_assessments").select("region, side, pain_percent, created_at, submitted_by_role").eq("patient_id", user.id))
+    : null;
   // The get-ready list before a video session (guided check, phase 2, P1).
   const sessionPrepEarly = needFeed ? startEarly(loadPatientPrep(supabase, user.id, Date.now())) : null;
   // The newest summary shared with the patient, for the recap card (P6): the
@@ -1035,11 +1042,6 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
   // Whether "nothing booked" would be true, or a returning patient's
   // history being talked over -- see patientOverviewCopy.ts.
   const bookingHistory = hasBookingHistory(appointments);
-  const completedCount = appointments.filter((a) => a.status === "completed").length;
-  const sessionsLeftInPackages = ownedPackagesForDisplay.reduce(
-    (sum, p) => sum + Math.max(0, (p.session_count ?? 0) - (p.sessions_used ?? 0)),
-    0
-  );
   // Covers merged onto the hub's rows here rather than in the component, so
   // the booking screen and the public pages read a photograph the same way.
   const hubCategoryImageById = new Map(
@@ -1181,56 +1183,20 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
     homeExercises,
   });
 
-  const overviewCells: StatCell[] = [
-    // No "Next session" figure: the session card at the top of Home is it.
-    {
-      label: "Sessions done",
-      value: String(completedCount),
-      unit: completedCount === 1 ? "session" : "sessions",
-      note: completedCount === 0 ? "Your history builds up here" : "Completed with your physiotherapist",
-      accent: "bg-emerald-500",
-      href: "/patient/dashboard/sessions",
-    },
-    // Only for a patient who owns a programme. "0 sessions left - you don't
-    // own a package yet" was a tile that told most patients about something
-    // they had never been offered; with none to count, it is not on screen.
-    ...(hasOwnedPackages
-      ? [
-          {
-            label: "Programme sessions left",
-            value: String(sessionsLeftInPackages),
-            unit: sessionsLeftInPackages === 1 ? "session" : "sessions",
-            note: "Across your programme",
-            accent: "bg-blue-500",
-            href: "/patient/dashboard/packages",
-          } satisfies StatCell,
-        ]
-      : []),
-    // Before a therapist has filled it in, this deliberately reads "-" on
-    // a slate accent rather than "0%" on amber: an amber zero asserts the
-    // patient is behind on something nobody has asked them for. Same
-    // label and href either way, so the strip keeps its shape.
-    intakeGate.reason === "awaiting_therapist"
-      ? {
-          label: "Health profile",
-          value: "-",
-          note: "Your physiotherapist fills this in at your first session",
-          accent: "bg-slate-400",
-          href: "/patient/dashboard/health-profile",
-        }
-      : {
-          label: "Health profile",
-          value: `${intakeTotal === 0 ? 0 : Math.round((intakeAnswered / intakeTotal) * 100)}%`,
-          note:
-            intakeAnswered === intakeTotal
-              ? "Your physiotherapist has your answers"
-              : `${intakeTotal - intakeAnswered} question${
-                  intakeTotal - intakeAnswered === 1 ? "" : "s"
-                } left`,
-          accent: intakeAnswered === intakeTotal ? "bg-emerald-500" : "bg-amber-500",
-          href: "/patient/dashboard/health-profile",
-        },
-  ];  const navItems = buildPatientNavItems({
+  // How they are doing, for the line on Home that opens My progress: sessions
+  // they have had (a no-show is not one) and their pain then and now, from
+  // the same series and rule as My progress, only once it has come down.
+  const sessionsDone = appointments.filter((a) => a.status === "completed" && !a.no_show).length;
+  let homePain: { from: number; to: number } | null = null;
+  if (needFeed && intakeSpecialty === "ortho") {
+    const { data: exams, error: examsError } = await (painExamsEarly as NonNullable<typeof painExamsEarly>);
+    if (!examsError) {
+      const values = painTrendSeries((exams ?? []) as PainAssessmentRow[]).map((p) => Math.round(p.percent) / 10);
+      if (trendSentence(values, "down")?.verdict === "better") homePain = { from: values[0], to: values[values.length - 1] };
+    }
+  }
+
+ const navItems = buildPatientNavItems({
     hasOwnedPackages,
     hasOnlineSessions: onlineAppointments.length > 0,
     hasHomeVisits: homeVisitAppointments.length > 0,
@@ -1444,7 +1410,8 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
     homeProgramme,
     bookingHistory,
     patientFeed,
-    overviewCells,
+    sessionsDone,
+    homePain,
     sessionPrep: sessionPrepEarly ? await sessionPrepEarly : ({ status: "none" } as const),
     recap,
     nowMs: nowMsForPackages,

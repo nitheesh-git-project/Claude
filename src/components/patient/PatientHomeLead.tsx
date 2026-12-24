@@ -50,7 +50,7 @@ export default function PatientHomeLead({
   const card = !!programme || showSameAgain || !hasUpcoming;
   return (
     <div className="grid gap-x-4 gap-y-2 lg:grid-cols-2" data-testid="home-booking">
-      {programme && <ProgrammeCard programme={programme} wide={!both} />}
+      {programme && <ProgrammeCard programme={programme} wide={!both} quiet={hasUpcoming} />}
       {showSameAgain && sameAgain && <SameAgainCard sameAgain={sameAgain} wide={!both} delay={both ? 80 : 0} />}
       {!programme && !showSameAgain && !hasUpcoming && <FirstBookingCard seenBefore={seenBefore} />}
       <p className="flex flex-wrap items-center gap-x-1.5 px-1 text-[15px] text-slate-700 lg:col-span-2">
@@ -71,19 +71,21 @@ export default function PatientHomeLead({
   );
 }
 
-function ProgrammeCard({ programme, wide }: { programme: HomeProgramme; wide: boolean }) {
+/** `quiet` once a session is booked: that one is the main thing on Home, and
+ *  two solid teal cards would be two first things. */
+function ProgrammeCard({ programme, wide, quiet }: { programme: HomeProgramme; wide: boolean; quiet: boolean }) {
   const done = programme.total > 0 ? programme.completed / programme.total : 0;
   const ringStyle = { "--ring-len": `${RING_LEN}` } as CSSProperties;
   return (
     <section
       aria-labelledby="home-programme-title"
-      className={`mr-rise flex flex-col gap-4 rounded-2xl bg-teal-700 p-5 text-white shadow-sm sm:p-6 ${wide ? "sm:flex-row sm:items-center lg:col-span-2" : ""}`}
+      className={`mr-rise flex flex-col gap-4 rounded-2xl p-5 sm:p-6 ${quiet ? "border border-slate-200 bg-white text-slate-900" : "bg-teal-700 text-white shadow-sm"} ${wide ? "sm:flex-row sm:items-center lg:col-span-2" : ""}`}
     >
       {/* Ring and words stay side by side at every width; only the button
           moves -- beside them on a full-width card, under them on a half. */}
       <div className="flex min-w-0 flex-1 flex-col gap-3 min-[400px]:flex-row min-[400px]:items-center min-[400px]:gap-4">
       <svg width="88" height="88" viewBox="0 0 88 88" aria-hidden="true" className="h-[72px] w-[72px] shrink-0 min-[400px]:h-[88px] min-[400px]:w-[88px]">
-        <circle cx="44" cy="44" r={RING_R} fill="none" stroke="rgba(255,255,255,0.18)" strokeWidth="9" />
+        <circle cx="44" cy="44" r={RING_R} fill="none" stroke={quiet ? "var(--chart-grid)" : "rgba(255,255,255,0.18)"} strokeWidth="9" />
         <circle
           className="mr-ring-fill"
           style={ringStyle}
@@ -91,23 +93,23 @@ function ProgrammeCard({ programme, wide }: { programme: HomeProgramme; wide: bo
           cy="44"
           r={RING_R}
           fill="none"
-          stroke="#99f6e4"
+          stroke={quiet ? "var(--chart-brand)" : "#99f6e4"}
           strokeWidth="9"
           strokeLinecap="round"
           strokeDasharray={RING_LEN}
           strokeDashoffset={RING_LEN * (1 - done)}
           transform="rotate(-90 44 44)"
         />
-        <text x="44" y="50" textAnchor="middle" fill="#fff" fontSize="19" fontWeight="800" className="font-display">
+        <text x="44" y="50" textAnchor="middle" fill={quiet ? "var(--chart-ink)" : "#fff"} fontSize="19" fontWeight="800" className="font-display">
           {programme.completed}/{programme.total}
         </text>
       </svg>
       <div className="min-w-0 flex-1">
-        <p className="text-[13px] font-semibold uppercase tracking-wide text-teal-100">My programme</p>
+        <p className={`text-[13px] font-semibold uppercase tracking-wide ${quiet ? "text-teal-700" : "text-teal-100"}`}>My programme</p>
         <h2 id="home-programme-title" className="mt-1 text-xl font-bold leading-snug">
           {programme.title}
         </h2>
-        <p className="mt-1 text-sm text-teal-50">
+        <p className={`mt-1 text-sm ${quiet ? "text-slate-700" : "text-teal-50"}`}>
           {programme.completed} of {programme.total} done
           {programme.therapistName ? ` · with ${programme.therapistName}` : ""}
         </p>
@@ -122,7 +124,7 @@ function ProgrammeCard({ programme, wide }: { programme: HomeProgramme; wide: bo
       </div>
       <ProgressLink
         href="/patient/dashboard/packages"
-        className={`inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-5 text-base font-bold text-teal-800 transition hover:bg-teal-50 ${programme.toBook > 0 ? "mr-breathe" : ""}`}
+        className={`inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-5 text-base font-bold text-teal-800 transition hover:bg-teal-50 ${quiet ? "border border-teal-700" : programme.toBook > 0 ? "mr-breathe" : ""}`}
       >
         {programme.toBook > 0 ? "Book your next session" : "See my programme"}
         <i aria-hidden className="fa-solid fa-arrow-right text-sm" />

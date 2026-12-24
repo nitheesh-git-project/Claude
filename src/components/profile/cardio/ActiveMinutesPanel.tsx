@@ -142,7 +142,7 @@ export default function ActiveMinutesPanel({
   const header = (
     <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
-        <h2 className="font-display text-lg font-bold text-slate-900">{clinician ? "Active minutes" : "Your active minutes"}</h2>
+        <h2 className="details-title font-display text-lg font-bold text-slate-900">{clinician ? "Active minutes" : "Your active minutes"}</h2>
         <p className="mt-0.5 text-sm text-slate-700">
           {clinician
             ? "Minutes a week the patient wrote down, against the WHO's 150. Their own account until you confirm you have seen it."

@@ -1,5 +1,6 @@
 import { GRAPH_LINE_KEYS_BY_KIND } from "@/lib/profileWidgets";
-import { SIGN_UNIT } from "@/lib/progressChart";
+import { formatReading, SIGN_UNIT } from "@/lib/progressChart";
+import { seriesDelta } from "@/lib/progressView";
 import { effectiveStatus, type StatusResult } from "@/lib/profileStatus";
 import type { ActiveOverride } from "@/lib/careStatus";
 import type { ProfileKind } from "@/lib/outcomeMeasures";
@@ -40,6 +41,72 @@ export function hasLineToDraw(lines: readonly Line[]): boolean {
  */
 export function statusBeforeExercises(kind: ProfileKind, view: { computed: StatusResult; override: ActiveOverride | null } | null): boolean {
   if (kind === "geriatric" || kind === "cardiopulmonary") return true;
+  return needsAttention(view);
+}
+
+export type MeasureTrend = { measureKey: string; label: string; text: string; verdict: "better"; values: number[]; readings: number };
+
+/**
+ * The answer to "Am I getting better?" when the record has no pain or intake
+ * line to read it from: the measure the status was judged on, and only while
+ * that status is Improving and the measure itself moved the right way. So the
+ * card never says yes on its own, and a stiff walk timed at 18 then 13
+ * seconds is good news as much as pain going from 7 to 3.
+ */
+export function improvingMeasure(
+  view: { computed: StatusResult; override: ActiveOverride | null; series: readonly MeasureSeries[] } | null,
+  kind: ProfileKind,
+  hiddenKeys: readonly string[] = []
+): MeasureTrend | null {
+  if (!view || view.computed.status !== "improving" || !view.computed.measureKey) return null;
+  const o = view.override;
+  if (effectiveStatus(view.computed, o ? { status: o.status, reason: o.reason, setAt: o.setAt } : null).status !== "improving") return null;
+  // A joint measured on both sides is two lines under one key: which of them
+  // the status meant is not known here, so neither is claimed.
+  const matches = view.series.filter((x) => x.measureKey === view.computed.measureKey);
+  const s = matches.length === 1 ? matches[0] : null;
+  if (!s || s.unit === SIGN_UNIT || hiddenKeys.includes(s.measureKey) || s.points.length < 2) return null;
+  if (seriesDelta(s, kind)?.tone !== "good") return null;
+  const values = s.points.map((p) => p.value);
+  const say = (v: number) => formatReading(v, s.decimals, s.unit);
+  return {
+    measureKey: s.measureKey,
+    label: s.plainName,
+    text: `${say(values[0])} at first, ${say(values[values.length - 1])} now`,
+    verdict: "better",
+    values,
+    readings: values.length,
+  };
+}
+
+export type ProgressWin = { from: number; to: number; line: string };
+
+/**
+ * The warm version of "you're improving": the first and latest figures drawn
+ * large, and one kind sentence. Null unless the headline line really moved
+ * the right way, and null while the status needs attention - a card that
+ * celebrates above one that asks the patient to call the clinic is worse
+ * than no celebration. It states the difference and never a cause, and never
+ * that the change is large enough to count (the status card judges that).
+ */
+export function progressWin(input: {
+  values: readonly number[];
+  verdict: "better" | "worse" | "same" | null;
+  needsAttention: boolean;
+  /** The line is the pain score, so the difference is points of pain. */
+  pain: boolean;
+  parent: boolean;
+}): ProgressWin | null {
+  const v = input.values.filter((x) => Number.isFinite(x));
+  if (input.verdict !== "better" || input.needsAttention || v.length < 2) return null;
+  const from = v[0];
+  const to = v[v.length - 1];
+  const keepGoing = input.parent ? "Keep going together, one session at a time." : "Keep going, one session at a time.";
+  const points = Math.round(Math.abs(from - to) * 10) / 10;
+  return { from, to, line: input.pain ? `That is ${points} ${points === 1 ? "point" : "points"} less than at your first check. ${keepGoing}` : keepGoing };
+}
+
+export function needsAttention(view: { computed: StatusResult; override: ActiveOverride | null } | null): boolean {
   if (!view) return false;
   const o = view.override;
   return effectiveStatus(view.computed, o ? { status: o.status, reason: o.reason, setAt: o.setAt } : null).status === "needs_attention";

@@ -42,6 +42,7 @@ export default function PedsProfileTop({
   liveSession,
   testId,
   hiddenGraphKeys,
+  quotedAbove = null,
   headerExtra,
   clinicPhone,
 }: {
@@ -69,6 +70,8 @@ export default function PedsProfileTop({
   testId?: string | null;
   /** Graph lines the clinic hides from the patient's page. */
   hiddenGraphKeys?: readonly string[];
+  /** The measure the patient's card has already quoted (ProgressGraph). */
+  quotedAbove?: string | null;
   /** Inside the status card (the patient's page). */
   headerExtra?: ReactNode;
   /** The patient's page: the clinic's phone for the calm next step. */
@@ -157,6 +160,7 @@ export default function PedsProfileTop({
         parts={progressParts}
         liveSession={liveSession}
         hiddenGraphKeys={hiddenGraphKeys}
+        quotedAbove={quotedAbove}
         profileKind={PEDS_PROFILE_KIND}
         survivingKeys={["peds_milestones_achieved"]}
         survivingName="the milestone line"

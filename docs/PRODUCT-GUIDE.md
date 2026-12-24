@@ -3057,8 +3057,9 @@ everything else.
   "Home exercises". The screens: the cockpit's teach tool (pick from the
   library, set the dose with big steppers, *Use this plan*, then *Show the
   demo*, *Your turn* and one row of three marks), the 36 line pictures, the
-  companion's demo, the patient's read-only *Your home exercises* card on the
-  Health Profile page (parent's voice for a child) and a read-only *Home
+  companion's demo, the patient's *Your home exercises* card on My progress
+  (parent's voice for a child; nothing to report, and *I've done these today*
+  is a note kept on their own device) and a read-only *Home
   exercises* section on the therapist's chart and, read only, on the admin's
   patient detail (People scope), plus one calm *Your home exercises* row on
   the patient's Overview linking to the card. A mark is not corrected in the
