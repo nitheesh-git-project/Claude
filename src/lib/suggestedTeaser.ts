@@ -12,6 +12,8 @@ export type SuggestedTeaser =
       isHomeVisit: boolean;
       pricePaise: number;
       imageUrl: string | null;
+      focalX: number | null;
+      focalY: number | null;
     }
   | { kind: "times"; count: number };
 
@@ -34,7 +36,10 @@ type PlanLike = {
 export function buildSuggestedTeaser(
   plan: PlanLike,
   pendingSuggestionCount: number,
-  nowMs: number
+  nowMs: number,
+  /** The condition's cover today, with its position. The snapshot's own URL is
+   *  the fallback: it was frozen when the plan was written and has no position. */
+  cover?: { src: string | null; focalX: number | null; focalY: number | null } | null
 ): SuggestedTeaser | null {
   if (plan?.version) {
     const state = carePlanState(
@@ -50,7 +55,9 @@ export function buildSuggestedTeaser(
         sessionCount: snapshot.sessionCount,
         isHomeVisit: plan.version.offerKind === "home_visit_package",
         pricePaise: snapshot.pricePaise,
-        imageUrl: snapshot.imageUrl,
+        imageUrl: cover?.src ?? snapshot.imageUrl,
+        focalX: cover?.src ? cover.focalX : null,
+        focalY: cover?.src ? cover.focalY : null,
       };
     }
   }

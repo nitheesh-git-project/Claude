@@ -8,6 +8,7 @@ import {
   offerKindFor,
   type RecommendableRate,
 } from "@/lib/carePlans";
+import { focalPosition } from "@/lib/catalogImage";
 import { formatRupees } from "@/lib/formatMoney";
 
 /** One condition at one delivery mode's per-session price. Loaded on the
@@ -220,6 +221,7 @@ export default function CarePlanFields({
             src={condition.imageUrl}
             alt=""
             className="hidden h-16 w-16 shrink-0 rounded-lg object-cover sm:block"
+            style={{ objectPosition: focalPosition({ image_focal_x: condition.focalX, image_focal_y: condition.focalY }) }}
           />
         )}
         <div className="flex-1">

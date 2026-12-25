@@ -38,7 +38,8 @@ export default function Modal({
   /** id of the heading inside `children` that names this dialog. */
   labelledBy: string;
   closeLabel: string;
-  /** "dark" for panels whose header is a dark image or gradient. */
+  /** "dark" for panels whose header is a picture or a gradient: a dark disc of
+   *  its own, so the cross reads on a pale photograph as well as a dark one. */
   closeTone?: "light" | "dark";
   children: React.ReactNode;
 }) {
@@ -72,9 +73,9 @@ export default function Modal({
               type="button"
               onClick={onClose}
               aria-label={closeLabel}
-              className={`absolute right-4 top-4 z-20 flex h-9 w-9 items-center justify-center rounded-full transition focus-visible:outline-none focus-visible:ring-2 ${
+              className={`absolute right-3 top-3 z-20 flex h-11 w-11 items-center justify-center rounded-full transition focus-visible:outline-none focus-visible:ring-2 ${
                 closeTone === "dark"
-                  ? "bg-white/15 text-white hover:bg-white/25 focus-visible:ring-white"
+                  ? "bg-slate-900/70 text-white hover:bg-slate-900/85 focus-visible:ring-white"
                   : "bg-slate-100 text-slate-600 hover:bg-slate-200 focus-visible:ring-teal-500"
               }`}
             >

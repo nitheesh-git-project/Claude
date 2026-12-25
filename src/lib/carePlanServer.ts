@@ -42,7 +42,7 @@ export async function loadRecommendableRates(admin: AdminClient): Promise<Recomm
   };
 
   type CategoryRow = { id: string; title: string; price_paise: number; duration_minutes: number | null; active: boolean };
-  const [categories, imageRows, specialtyRows, settings] = await Promise.all([
+  const [categories, imageRows, focalRows, specialtyRows, settings] = await Promise.all([
     soften(
       async () =>
         (
@@ -57,6 +57,10 @@ export async function loadRecommendableRates(admin: AdminClient): Promise<Recomm
     soften(
       async () => (await admin.from("treatment_categories").select("id, image_url")).data,
       null as { id: string; image_url: string | null }[] | null
+    ),
+    soften(
+      async () => (await admin.from("treatment_categories").select("id, image_focal_x, image_focal_y")).data,
+      null as { id: string; image_focal_x: number | null; image_focal_y: number | null }[] | null
     ),
     soften(
       async () => (await admin.from("treatment_categories").select("id, specialty")).data,
@@ -86,6 +90,7 @@ export async function loadRecommendableRates(admin: AdminClient): Promise<Recomm
   const visits = homeVisitEnabled ? await loadHomeVisitPriceRows(admin) : null;
 
   const imageById = new Map((imageRows ?? []).map((c) => [c.id, c.image_url ?? null]));
+  const focalById = new Map((focalRows ?? []).map((c) => [c.id, c]));
   const specialtyById = new Map((specialtyRows ?? []).map((c) => [c.id, c.specialty ?? null]));
 
   const out: RecommendableRate[] = [];
@@ -94,12 +99,16 @@ export async function loadRecommendableRates(admin: AdminClient): Promise<Recomm
     const raw = specialtyById.get(c.id) ?? null;
     const specialty = isConditionSpecialty(raw) ? raw : null;
     const imageUrl = imageById.get(c.id) ?? null;
+    const focalX = focalById.get(c.id)?.image_focal_x ?? null;
+    const focalY = focalById.get(c.id)?.image_focal_y ?? null;
     out.push({
       id: `session_package:${c.id}`,
       kind: "session_package",
       categoryId: c.id,
       categoryTitle: c.title,
       imageUrl,
+      focalX,
+      focalY,
       perSessionPaise: c.price_paise,
       sessionDurationMinutes: c.duration_minutes ?? null,
       validityDays: settings?.package_default_validity_days ?? null,
@@ -114,6 +123,8 @@ export async function loadRecommendableRates(admin: AdminClient): Promise<Recomm
         categoryId: c.id,
         categoryTitle: c.title,
         imageUrl,
+        focalX,
+        focalY,
         perSessionPaise: visit.pricePaise,
         sessionDurationMinutes: visit.durationMinutes,
         validityDays: settings?.home_visit_default_validity_days ?? null,

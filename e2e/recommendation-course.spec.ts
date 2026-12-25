@@ -30,6 +30,7 @@ let therapistId = "";
 let categoryId = "";
 let perSessionPaise = 0;
 let categoryImage = "";
+let categoryFocal = "50% 50%";
 let appointmentId = "";
 let therapist: APIRequestContext;
 let adminCtx: APIRequestContext;
@@ -100,8 +101,13 @@ test.beforeAll(async () => {
   }
   categoryId = cat!.id;
   perSessionPaise = cat!.price_paise;
-  const { data: cover } = await db.from("treatment_categories").select("image_url").eq("id", categoryId).single();
+  const { data: cover } = await db
+    .from("treatment_categories")
+    .select("image_url, image_focal_x, image_focal_y")
+    .eq("id", categoryId)
+    .single();
   categoryImage = cover?.image_url ?? "";
+  categoryFocal = `${cover?.image_focal_x ?? 50}% ${cover?.image_focal_y ?? 50}%`;
 
   const { data: existing } = await db
     .from("appointments")
@@ -297,6 +303,10 @@ test("RC-006: every other patient screen carries a short link to the recommendat
     const teaser = page.getByTestId("suggested-teaser").filter({ visible: true });
     await expect(teaser, path).toBeVisible();
     await expect(teaser).toContainText(`${CONDITION} - 4 sessions`);
+    // The thumbnail is today's cover, cropped at its saved position.
+    const thumb = teaser.locator("img");
+    await expect(thumb).toHaveAttribute("src", categoryImage);
+    expect(await thumb.evaluate((el) => getComputedStyle(el).objectPosition)).toBe(categoryFocal);
     // The Suggested entry stays in the sidebar on every screen too.
     await expect(page.getByRole("link", { name: /Suggested/ }).first()).toBeVisible();
   }

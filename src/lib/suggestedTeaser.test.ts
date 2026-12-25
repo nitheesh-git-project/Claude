@@ -17,6 +17,19 @@ describe("buildSuggestedTeaser", () => {
       isHomeVisit: false,
       pricePaise: 199600,
       imageUrl: "/x.jpg",
+      focalX: null,
+      focalY: null,
+    });
+  });
+
+  it("draws the condition's cover as it is today, at its saved position", () => {
+    const cover = { src: "/new.jpg", focalX: 62, focalY: 20 };
+    expect(buildSuggestedTeaser(plan("active"), 0, NOW, cover)).toMatchObject({ imageUrl: "/new.jpg", focalX: 62, focalY: 20 });
+    // No cover today: the plan's own copy, centred, never another picture's position.
+    expect(buildSuggestedTeaser(plan("active"), 0, NOW, { ...cover, src: null })).toMatchObject({
+      imageUrl: "/x.jpg",
+      focalX: null,
+      focalY: null,
     });
   });
 

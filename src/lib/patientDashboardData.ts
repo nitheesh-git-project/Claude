@@ -12,7 +12,7 @@ import { readAllRowsAsData } from "@/lib/supabase/readAllRows";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadActiveCarePlan, loadCarePlanHistory } from "@/lib/carePlanServer";
-import { summariseVersion } from "@/lib/carePlans";
+import { parseOfferSnapshot, summariseVersion } from "@/lib/carePlans";
 import { buildSuggestedTeaser } from "@/lib/suggestedTeaser";
 import { loadLiveCheckSession, loadLiveDisplay } from "@/lib/assessmentRunServer";
 import { liveCheckBanner } from "@/lib/liveCheckBanner";
@@ -536,6 +536,13 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
   // errors, so a database without the tables loses the recommendation
   // rather than the dashboard.
   const activeCarePlan = await activeCarePlanEarly;
+  // Its condition's cover as it is today, for that line's thumbnail: the plan's
+  // own copy of the picture is a frozen address with no position.
+  const suggestedCategoryId =
+    screen === "suggested" ? null : parseOfferSnapshot(activeCarePlan?.version?.offerSnapshot)?.categoryId ?? null;
+  const suggestedCover = suggestedCategoryId
+    ? loadConditionCovers(admin, [suggestedCategoryId]).then((c) => c.get(suggestedCategoryId) ?? null).catch(() => null)
+    : Promise.resolve(null);
   const carePlanHistory = carePlanHistoryEarly ? await carePlanHistoryEarly : [];
 
   // What came off a session, for the Receipts screen only.
@@ -1381,7 +1388,9 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
     carePlanHistory,
     // The one-line nudge every screen but Suggested Sessions carries.
     suggestedTeaser:
-      screen === "suggested" ? null : buildSuggestedTeaser(activeCarePlan, pendingSuggestions.length, nowTimestamp()),
+      screen === "suggested"
+        ? null
+        : buildSuggestedTeaser(activeCarePlan, pendingSuggestions.length, nowTimestamp(), await suggestedCover),
     // The physiotherapist has a guided check open for this patient right
     // now: every screen carries the live check banner. A read that could not
     // be run offers nothing (the companion screen itself is the check).

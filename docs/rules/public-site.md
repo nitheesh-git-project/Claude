@@ -443,7 +443,12 @@ Eight pages from one design system, the word budgets, why every photograph carri
      either shape later would mean re-uploading the whole catalogue; two
      percentages are correct at every ratio, including ratios added after the
      upload. Default 50/50 is exactly what `object-fit` already does, so the
-     migration moves no existing pixel.
+     migration moves no existing pixel. **Thumbnails honour it too** (Chat to
+     book, the "Suggested for you" line, the care plan's condition picker): a
+     square cut from the middle of a landscape photo loses the face. A cover
+     is best uploaded at 3:2 with the face inside the middle two thirds, and
+     the dialog's cross carries its own dark disc, since these photos are pale
+     (`Modal` `closeTone="dark"`; guard: `catalog-cover-image` CI-008).
   3. **`clampFocal` checks null and `""` before `Number()`.** Both become `0`
      rather than `NaN`, so without that an unset column would not centre a
      picture -- it would pin it to the top-left corner. That is the precise

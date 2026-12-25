@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import ProgressLink from "@/components/system/ProgressLink";
 import Price from "@/components/pricing/Price";
+import { focalPosition } from "@/lib/catalogImage";
 import { chatBookingHref, type ChatCareOption, type ChatMode } from "@/lib/chatToBook";
 
 /** How long the "typing" dots show before the next question. */
@@ -66,14 +67,14 @@ export default function ChatToBook({
   const askTherapist = !!chosen && !!lastTherapist && lastTherapist.categoryId === chosen.id && mode === "video";
   const ready = !!chosen && !!mode && (!askTherapist || answers.sameTherapist !== null);
 
-  type Line = { key: string; who: "bot" | "me"; text: string; img?: string | null };
+  type Line = { key: string; who: "bot" | "me"; text: string; img?: ChatCareOption | null };
   const lines: Line[] = [
     { key: "hi", who: "bot", text: `Hi${firstName ? ` ${firstName}` : ""}. What do you need help with?` },
   ];
   let ask: "care" | "mode" | "therapist" | null = null;
   if (!chosen) ask = "care";
   else {
-    lines.push({ key: "care", who: "me", text: chosen.title, img: chosen.imageUrl });
+    lines.push({ key: "care", who: "me", text: chosen.title, img: chosen });
     if (homeOffered) {
       lines.push({ key: "q-mode", who: "bot", text: "Video consultation, or a visit at home?" });
       if (!answers.mode) ask = "mode";
@@ -130,11 +131,16 @@ export default function ChatToBook({
                 : "self-end rounded-br-md bg-teal-700 text-white"
             }`}
           >
-            {l.img && (
+            {l.img?.imageUrl && (
               // A 28px thumbnail of a catalog cover the admin uploaded; next/image would
               // only add a resize round trip for it.
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={l.img} alt="" className="h-7 w-7 shrink-0 rounded-full object-cover" />
+              <img
+                src={l.img.imageUrl}
+                alt=""
+                className="h-7 w-7 shrink-0 rounded-full object-cover"
+                style={{ objectPosition: focalPosition({ image_focal_x: l.img.focalX, image_focal_y: l.img.focalY }) }}
+              />
             )}
             <span>
               <span className="sr-only">{l.who === "bot" ? "Clinic: " : "You: "}</span>
@@ -168,7 +174,12 @@ export default function ChatToBook({
             >
               {c.imageUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={c.imageUrl} alt="" className="h-9 w-9 rounded-full object-cover" />
+                <img
+                  src={c.imageUrl}
+                  alt=""
+                  className="h-9 w-9 rounded-full object-cover"
+                  style={{ objectPosition: focalPosition({ image_focal_x: c.focalX, image_focal_y: c.focalY }) }}
+                />
               ) : (
                 <span className="grid h-9 w-9 place-items-center rounded-full bg-teal-50 text-teal-700">
                   <i aria-hidden className="fa-solid fa-notes-medical text-sm" />

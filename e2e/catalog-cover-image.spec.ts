@@ -230,6 +230,21 @@ test.describe("Catalog cover images", () => {
     expect(await img.evaluate((el) => getComputedStyle(el).objectPosition)).toBe(
       `${FOCAL_X}% ${FOCAL_Y}%`
     );
+
+    // The white cross carries its own dark disc: on a pale photograph a
+    // see-through one vanished. Painted over white, the worst case.
+    const close = dialog.getByRole("button", { name: /close/i }).first();
+    const disc = await close.evaluate((el) => {
+      const ctx = document.createElement("canvas").getContext("2d")!;
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, 1, 1);
+      ctx.fillStyle = getComputedStyle(el).backgroundColor;
+      ctx.fillRect(0, 0, 1, 1);
+      return Math.max(...Array.from(ctx.getImageData(0, 0, 1, 1).data).slice(0, 3));
+    });
+    expect(disc, "the close button's disc over a white picture").toBeLessThan(140);
+    const closeBox = await close.boundingBox();
+    expect(Math.round(closeBox!.width)).toBeGreaterThanOrEqual(44);
   });
 
   test("CI-009 nothing is laid over the photograph in the dialog", async ({ page }) => {

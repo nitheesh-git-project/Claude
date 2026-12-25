@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { focalPosition } from "@/lib/catalogImage";
 import type { SuggestedTeaser } from "@/lib/suggestedTeaser";
 import { formatRupees } from "@/lib/formatMoney";
 import Price from "@/components/pricing/Price";
@@ -22,7 +23,12 @@ export default function SuggestedTeaserBar({ teaser }: { teaser: SuggestedTeaser
     >
       {teaser.kind === "plan" && teaser.imageUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={teaser.imageUrl} alt="" className="h-11 w-11 shrink-0 rounded-xl object-cover" />
+        <img
+          src={teaser.imageUrl}
+          alt=""
+          className="h-11 w-11 shrink-0 rounded-xl object-cover"
+          style={{ objectPosition: focalPosition({ image_focal_x: teaser.focalX, image_focal_y: teaser.focalY }) }}
+        />
       ) : (
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-white">
           <i
