@@ -263,7 +263,7 @@ export default function PackageBulkScheduler({
               ref={closeRef}
               onClick={close}
               aria-label="Close"
-              className="flex h-9 w-9 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+              className="flex h-11 w-11 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
             >
               <i aria-hidden="true" className="fa-solid fa-xmark" />
             </button>
@@ -435,13 +435,13 @@ export default function PackageBulkScheduler({
                     {selected.map((s) => (
                       <div
                         key={slotDateTimeOf(s)}
-                        className="flex items-center justify-between rounded-lg border border-teal-100 bg-teal-50 px-3 py-2 text-xs"
+                        className="flex items-center justify-between rounded-lg border border-teal-100 bg-teal-50 pl-3 text-sm"
                       >
                         <span>{formatClinicDateTime(slotDateTimeOf(s))}</span>
                         <button
                           onClick={() => toggleHour(s.dateKey, s.hour)}
-                          aria-label="Remove"
-                          className="text-teal-700 hover:text-teal-900"
+                          aria-label={`Remove ${formatClinicDateTime(slotDateTimeOf(s))}`}
+                          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-teal-700 hover:bg-teal-100 hover:text-teal-900"
                         >
                           <i className="fa-solid fa-xmark" aria-hidden="true" />
                         </button>

@@ -3,6 +3,7 @@
 import { useOptimistic, useState, useTransition } from "react";
 import { useRouter } from "@/lib/useRouter";
 import { StarRow } from "@/components/feedback/RatingDisplay";
+import SwitchButton from "@/components/SwitchButton";
 
 export default function RatingManager({
   title,
@@ -114,23 +115,12 @@ export default function RatingManager({
         {onToggleVisible && visible !== undefined && (
           <div className="space-y-1.5 md:col-span-2 xl:col-span-1">
             <div className="flex items-center gap-3">
-              <button
-                type="button"
-                role="switch"
-                aria-checked={optimisticVisible}
+              <SwitchButton
+                on={optimisticVisible}
                 aria-label="Show this rating on the public pages"
                 onClick={handleToggleVisible}
                 disabled={isPending}
-                className={`relative h-7 w-12 shrink-0 rounded-full transition disabled:opacity-60 ${
-                  optimisticVisible ? "bg-teal-700" : "bg-slate-300"
-                }`}
-              >
-                <span
-                  className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${
-                    optimisticVisible ? "left-[22px]" : "left-0.5"
-                  }`}
-                />
-              </button>
+              />
               <span className="text-sm font-semibold text-slate-800">
                 {optimisticVisible ? "Shown on the public pages" : "Hidden from the public pages"}
               </span>

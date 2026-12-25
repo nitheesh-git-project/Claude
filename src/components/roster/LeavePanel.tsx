@@ -115,7 +115,7 @@ export default function LeavePanel({
               type="button"
               onClick={() => setOpen((current) => !current)}
               aria-expanded={open}
-              className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800 hover:bg-amber-100"
+              className="min-h-11 rounded-xl bg-amber-50 px-4 text-sm font-bold text-amber-800 hover:bg-amber-100"
             >
               {open ? "Cancel" : "Add time off"}
             </button>

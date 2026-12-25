@@ -288,7 +288,7 @@ export default function Navbar({
                   onClick={() => setMoreOpen((o) => !o)}
                   aria-expanded={moreOpen}
                   aria-haspopup="true"
-                  className={`flex items-center gap-1 py-1 transition-colors ${
+                  className={`flex min-h-11 items-center gap-1 transition-colors ${
                     moreLinks.some((l) => l.href === pathname) ? "text-teal-700" : "hover:text-teal-700"
                   }`}
                 >
@@ -303,7 +303,7 @@ export default function Navbar({
                           href={link.href}
                           onClick={() => setMoreOpen(false)}
                           aria-current={pathname === link.href ? "page" : undefined}
-                          className={`flex min-h-10 items-center rounded-lg px-3 text-sm ${
+                          className={`flex min-h-10 pointer-coarse:min-h-11 items-center rounded-lg px-3 text-sm ${
                             LAPTOP_MORE_KEYS.has(link.key) ? "xl:hidden" : ""
                           } ${
                             pathname === link.href
@@ -334,39 +334,29 @@ export default function Navbar({
                   patient's too). Quieter than Book, which stays the primary. */}
               <Link
                 href="/get-started"
-                className="rounded-xl border border-teal-700/40 px-3.5 py-2 text-sm font-semibold text-teal-800 transition-colors hover:border-teal-700 hover:bg-teal-50 xl:px-4"
+                className="inline-flex min-h-11 items-center rounded-xl border border-teal-700/40 px-3.5 text-sm font-semibold text-teal-800 transition-colors hover:border-teal-700 hover:bg-teal-50 xl:px-4"
               >
                 Get Started
               </Link>
-              <motion.div
-                whileHover={{ scale: 1.04 }}
-                whileTap={{ scale: 0.96 }}
-                transition={{ type: "spring", stiffness: 400, damping: 20 }}
+              <Link
+                href={BOOK_CONNECTOR.href}
+                className="bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold px-4 min-h-11 rounded-xl transition-colors shadow-sm flex items-center gap-1.5"
               >
-                <Link
-                  href={BOOK_CONNECTOR.href}
-                  className="bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold px-4 py-2 rounded-xl transition-colors shadow-sm flex items-center gap-1.5"
-                >
-                  {BOOK_CONNECTOR.label} <i aria-hidden="true" className="fa-solid fa-arrow-right text-xs"></i>
-                </Link>
-              </motion.div>
+                {BOOK_CONNECTOR.label} <i aria-hidden="true" className="fa-solid fa-arrow-right text-xs"></i>
+              </Link>
             </div>
           ) : destination ? (
-            <motion.div
-              whileHover={{ scale: 1.04 }}
-              whileTap={{ scale: 0.96 }}
-              className="hidden lg:flex items-center"
-            >
+            <div className="hidden lg:flex items-center">
               <Link
                 href={destination.href}
                 onClick={() => setNavigating(true)}
                 aria-disabled={navigating}
-                className="bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-sm font-semibold px-4 py-2 rounded-xl transition-colors shadow-sm flex items-center gap-1.5 aria-disabled:opacity-60 aria-disabled:pointer-events-none"
+                className="bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-sm font-semibold px-4 min-h-11 rounded-xl transition-colors shadow-sm flex items-center gap-1.5 aria-disabled:opacity-60 aria-disabled:pointer-events-none"
               >
                 {navigating ? "Loading..." : destination.label}{" "}
                 {!navigating && <i className="fa-solid fa-arrow-right text-xs"></i>}
               </Link>
-            </motion.div>
+            </div>
           ) : null}
 
           {/* Tablets (640-1023px) have the room phones lack: Sign In and

@@ -170,7 +170,7 @@ export default function CatalogCard({
 
   return (
     <article
-      className={`${phoneRow ? "grid h-full grid-cols-[84px_minmax(0,1fr)] gap-x-3 sm:flex" : "flex h-full"} flex-col rounded-2xl border bg-white p-2.5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg ${
+      className={`${phoneRow ? "grid h-full grid-cols-[84px_minmax(0,1fr)] gap-x-3 sm:flex" : "flex h-full"} flex-col rounded-2xl border bg-white p-2.5 shadow-sm transition hover:shadow-lg ${
         selected || data.highlight
           ? "border-teal-500 ring-[3px] ring-teal-50"
           : "border-slate-200 hover:border-teal-400"
@@ -309,7 +309,7 @@ export default function CatalogCard({
             type="button"
             onClick={onSelect}
             aria-pressed={selected}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-[13.5px] font-bold text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 ${
+            className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-bold text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 ${
               selected ? "bg-slate-900 hover:bg-slate-800" : "bg-teal-700 hover:bg-teal-800"
             }`}
           >

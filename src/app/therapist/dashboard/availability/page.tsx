@@ -66,7 +66,7 @@ export default async function Page() {
               note: avail.nextException ? (avail.nextException.available ? "Extra hours" : "Not working") : undefined,
               tone: avail.nextException ? "amber" : "slate",
             },
-            { label: "Time off", value: onLeave ? "On" : "Off", tone: onLeave ? "amber" : "slate" },
+            { label: "Time off", value: onLeave ? "On now" : "None", tone: onLeave ? "amber" : "slate" },
           ]}
         />
         <JumpChips

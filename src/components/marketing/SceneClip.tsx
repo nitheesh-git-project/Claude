@@ -104,7 +104,7 @@ export default function SceneClip({ clip, priority = false, variant = "frame" }:
         type="button"
         onClick={toggle}
         aria-label={playing ? "Pause video" : "Play video"}
-        className={`absolute inline-flex h-10 w-10 items-center justify-center rounded-full bg-slate-900/60 text-white backdrop-blur-sm transition-opacity duration-200 hover:bg-slate-900/80 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white group-hover:opacity-100 ${
+        className={`absolute inline-flex h-11 w-11 items-center justify-center rounded-full bg-slate-900/60 text-white backdrop-blur-sm transition-opacity duration-200 hover:bg-slate-900/80 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white group-hover:opacity-100 ${
           variant === "hero"
             ? "right-4 top-4 z-[3] border border-white/25 opacity-100 sm:right-6 sm:top-6"
             : `right-4 top-4 z-10 ${showButton ? "opacity-100" : "opacity-0"}`

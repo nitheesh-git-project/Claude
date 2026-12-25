@@ -261,13 +261,13 @@ export default function TutorialStage({
                     type="button"
                     onClick={() => go(index - 1)}
                     disabled={index === 0}
-                    className="flex h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-transparent"
+                    className="flex h-10 pointer-coarse:h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-transparent"
                   >
                     <i className="fa-solid fa-arrow-left text-xs" aria-hidden="true" />
                     Back
                   </button>
                   {single && (
-                    <button type="button" onClick={onOpenFull} className="hidden h-10 rounded-xl px-3 text-xs font-semibold text-teal-700 transition hover:bg-teal-50 sm:block">
+                    <button type="button" onClick={onOpenFull} className="hidden h-10 pointer-coarse:h-11 rounded-xl px-3 text-xs font-semibold text-teal-700 transition hover:bg-teal-50 sm:block">
                       Take the full tour
                     </button>
                   )}
@@ -276,7 +276,6 @@ export default function TutorialStage({
                   type="button"
                   layout
                   onClick={() => (isLast ? onClose() : go(index + 1))}
-                  whileTap={{ scale: 0.96 }}
                   className="flex h-11 items-center gap-2 rounded-xl bg-teal-700 px-5 text-sm font-semibold text-white shadow-lg shadow-teal-700/20 transition-colors hover:bg-teal-800"
                   autoFocus
                 >

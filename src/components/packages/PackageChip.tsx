@@ -21,7 +21,7 @@ export default function PackageChip({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold text-teal-700 hover:underline"
+        className="inline-flex min-h-11 items-center gap-1.5 text-xs font-semibold text-teal-700 hover:underline"
       >
         <i className="fa-solid fa-layer-group" aria-hidden="true" />
         {/* The programme's ID with its progress (PED_PKG001-2/6), or the old

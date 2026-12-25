@@ -557,7 +557,7 @@ export default function SessionDetailDrawer({
               type="button"
               onClick={() => handleToggleExcluded(role, !excluded)}
               disabled={isExcludePending && excludingRole === role}
-              className={`min-h-9 rounded-lg border px-3 text-[11px] font-semibold transition disabled:opacity-60 ${
+              className={`min-h-9 pointer-coarse:min-h-11 rounded-lg border px-3 text-[11px] font-semibold transition disabled:opacity-60 ${
                 excluded
                   ? "border-amber-300 bg-white text-amber-800 hover:bg-amber-100"
                   : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
@@ -569,7 +569,7 @@ export default function SessionDetailDrawer({
               type="button"
               onClick={() => handleClearRating(role)}
               disabled={isClearPending && clearingRole === role}
-              className="min-h-9 rounded-lg px-3 text-[11px] font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-60"
+              className="min-h-9 pointer-coarse:min-h-11 rounded-lg px-3 text-[11px] font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-60"
             >
               {isClearPending && clearingRole === role ? "Clearing..." : "Clear so they can rate again"}
             </button>
@@ -725,7 +725,7 @@ export default function SessionDetailDrawer({
             <button
               onClick={onClose}
               aria-label="Close"
-              className="text-slate-500 hover:text-slate-700 text-xl leading-none"
+              className="-mr-2 -mt-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-2xl leading-none text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
             >
               &times;
             </button>

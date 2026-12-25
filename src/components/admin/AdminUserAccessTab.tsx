@@ -264,7 +264,9 @@ function StatusToggle({ row, canManage }: { row: AdminRow; canManage: boolean })
  */
 function AccessMatrix() {
   return (
-    <div className="overflow-x-auto">
+    // `relative`: the hidden words in the cells are absolutely placed, and
+    // without it they escape this box and make the whole page scroll sideways.
+    <div className="relative overflow-x-auto">
       <table className="w-full min-w-[42rem] border-collapse text-left">
         <thead>
           <tr className="border-b border-slate-200">

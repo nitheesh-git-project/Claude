@@ -170,7 +170,7 @@ function CompactExplore({ connectors }: { connectors: MarketingConnector[] }) {
             <Link
               href={connector.href}
               data-testid={`explore-row-${connector.key}`}
-              className={`group flex h-full min-h-20 items-center gap-4 rounded-2xl border p-3 pr-4 shadow-sm transition-all duration-300 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 ${
+              className={`group flex h-full min-h-20 items-center gap-4 rounded-2xl border p-3 pr-4 shadow-sm transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 ${
                 primary
                   ? "border-teal-700 bg-teal-700 text-white hover:bg-teal-800"
                   : "border-slate-200 bg-white text-slate-900 hover:border-teal-300 hover:shadow-md"

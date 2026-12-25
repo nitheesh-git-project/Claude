@@ -225,7 +225,7 @@ export default function SessionFeedbackForm({
       </div>
       )}
 
-      <div className="flex items-center gap-1" role="group" aria-label="Your rating">
+      <div className="flex items-center min-[360px]:gap-1" role="group" aria-label="Your rating">
         {[1, 2, 3, 4, 5].map((n) => {
           const on = n <= rating;
           return (
@@ -235,7 +235,7 @@ export default function SessionFeedbackForm({
               onClick={() => choose(n)}
               aria-pressed={n === rating}
               aria-label={`${n} star${n > 1 ? "s" : ""}, ${ratingWord(n)}`}
-              className="relative flex h-12 w-12 items-center justify-center rounded-full transition hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+              className="relative flex h-12 w-11 items-center justify-center rounded-full transition hover:bg-amber-50 min-[360px]:w-12 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
             >
               {n === rating && tick > 0 && (
                 <span key={`ripple-${tick}`} aria-hidden="true" className="fb-ripple absolute inset-1 rounded-full bg-amber-200" />
@@ -268,7 +268,7 @@ export default function SessionFeedbackForm({
                   type="button"
                   aria-pressed={on}
                   onClick={() => togglePick(p)}
-                  className={`min-h-10 rounded-full border px-3.5 text-sm font-semibold transition ${
+                  className={`min-h-10 pointer-coarse:min-h-11 rounded-full border px-3.5 text-sm font-semibold transition ${
                     on
                       ? "scale-[1.03] border-teal-700 bg-teal-700 text-white"
                       : "border-slate-300 bg-white text-slate-700 hover:border-teal-400"

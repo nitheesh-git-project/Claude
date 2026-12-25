@@ -226,7 +226,7 @@ export default function AdminSystemHealthTab({
                   <a
                     key={c.id}
                     href={`#health-${c.id}`}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-700 transition hover:border-teal-500 hover:text-teal-700"
+                    className="inline-flex min-h-9 pointer-coarse:min-h-11 items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:border-teal-500 hover:text-teal-700"
                   >
                     <i
                       aria-hidden

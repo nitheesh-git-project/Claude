@@ -83,14 +83,14 @@ export default function NotebookTour({
         </div>
         <div className="flex gap-2">
           {!last && (
-            <button type="button" onClick={onDone} className="min-h-10 rounded-full px-3 text-sm font-semibold text-slate-200 hover:bg-white/10">
+            <button type="button" onClick={onDone} className="min-h-10 pointer-coarse:min-h-11 rounded-full px-3 text-sm font-semibold text-slate-200 hover:bg-white/10">
               Skip
             </button>
           )}
           <button
             type="button"
             onClick={() => (last ? onDone() : onStep(step + 1))}
-            className="min-h-10 rounded-full bg-teal-500 px-4 text-sm font-bold text-white hover:bg-teal-400"
+            className="min-h-10 pointer-coarse:min-h-11 rounded-full bg-teal-500 px-4 text-sm font-bold text-white hover:bg-teal-400"
           >
             {last ? "Got it" : "Next"}
           </button>

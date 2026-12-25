@@ -8,6 +8,7 @@ import { countFeatured, FEATURED_LIMIT } from "@/lib/catalogFeatured";
 import { useConfirm } from "@/lib/useConfirm";
 import { isOrderChanged, moveIdOnePlace } from "@/lib/listOrdering";
 import Modal from "@/components/admin/Modal";
+import SwitchButton from "@/components/SwitchButton";
 
 type Category = {
   id: string;
@@ -124,7 +125,7 @@ function MoveButtons({
         onClick={() => onMove("up")}
         disabled={isFirst || isPending}
         title="Move up"
-        className="w-6 h-6 flex items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-transparent"
+        className="size-9 pointer-coarse:size-11 flex items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-transparent"
       >
         <i className="fa-solid fa-chevron-up text-[10px]"></i>
       </button>
@@ -132,7 +133,7 @@ function MoveButtons({
         onClick={() => onMove("down")}
         disabled={isLast || isPending}
         title="Move down"
-        className="w-6 h-6 flex items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-transparent"
+        className="size-9 pointer-coarse:size-11 flex items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-transparent"
       >
         <i className="fa-solid fa-chevron-down text-[10px]"></i>
       </button>
@@ -210,24 +211,13 @@ function DefaultSwitch({
           : "The service the booking pages open on. Only one at a time."
       }
     >
-      <button
-        type="button"
-        role="switch"
-        aria-checked={optimistic}
+      <SwitchButton
+        on={optimistic}
         aria-label={`Default on booking: ${title}`}
         onClick={toggle}
         disabled={disabled}
         data-testid="default-on-booking"
-        className={`relative h-6 w-10 shrink-0 rounded-full transition disabled:opacity-50 ${
-          optimistic ? "bg-teal-700" : "bg-slate-300"
-        }`}
-      >
-        <span
-          className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${
-            optimistic ? "left-[18px]" : "left-0.5"
-          }`}
-        />
-      </button>
+      />
       <span className={`font-semibold ${optimistic ? "text-teal-800" : "text-slate-600"}`}>
         Default on booking
       </span>

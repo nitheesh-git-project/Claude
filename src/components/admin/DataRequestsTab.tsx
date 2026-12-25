@@ -107,11 +107,11 @@ function MoveButtons({
             type="button"
             disabled={busy || (needsNote(pending as DataRequestStatus) && note.trim().length < 3)}
             onClick={() => void onMove(pending, note).then(() => setPending(null))}
-            className="min-h-10 rounded-lg bg-teal-700 px-3 text-xs font-semibold text-white disabled:opacity-50"
+            className="min-h-10 pointer-coarse:min-h-11 rounded-lg bg-teal-700 px-3 text-xs font-semibold text-white disabled:opacity-50"
           >
             {busy ? "Saving…" : `Confirm: ${MOVE_LABEL[pending] ?? pending}`}
           </button>
-          <button type="button" onClick={() => setPending(null)} className="min-h-10 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700">
+          <button type="button" onClick={() => setPending(null)} className="min-h-10 pointer-coarse:min-h-11 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700">
             Cancel
           </button>
         </div>
@@ -128,7 +128,7 @@ function MoveButtons({
             setNote("");
             setPending(m);
           }}
-          className={`min-h-10 rounded-lg px-3 text-xs font-semibold ${
+          className={`min-h-10 pointer-coarse:min-h-11 rounded-lg px-3 text-xs font-semibold ${
             m === "rejected" ? "border border-red-200 text-red-700 hover:bg-red-50" : "border border-slate-300 text-slate-800 hover:bg-slate-50"
           }`}
         >

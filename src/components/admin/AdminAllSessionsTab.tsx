@@ -89,7 +89,7 @@ function SortHeader({
             type="button"
             onClick={() => onToggle(k.key)}
             title={k.title}
-            className={`min-h-9 font-semibold transition hover:text-slate-900 ${sortKey === k.key ? "text-slate-900" : ""}`}
+            className={`min-h-9 pointer-coarse:min-h-11 font-semibold transition hover:text-slate-900 ${sortKey === k.key ? "text-slate-900" : ""}`}
           >
             {k.label}
             {sortKey === k.key && <span aria-hidden="true"> {sortDir === "asc" ? "▲" : "▼"}</span>}
@@ -799,7 +799,7 @@ export default function AdminAllSessionsTab({
             type="button"
             onClick={() => setMoreOpen((v) => !v)}
             aria-expanded={showMore}
-            className="min-h-9 rounded-lg px-2 text-xs font-semibold text-teal-700 hover:underline"
+            className="min-h-9 pointer-coarse:min-h-11 rounded-lg px-2 text-xs font-semibold text-teal-700 hover:underline"
           >
             {showMore ? "Fewer filters" : "More filters"}
           </button>

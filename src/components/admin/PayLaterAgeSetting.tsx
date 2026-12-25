@@ -9,6 +9,7 @@ import {
   isAgedBalance,
   type AgedAfterDays,
 } from "@/lib/patientBalances";
+import SwitchButton from "@/components/SwitchButton";
 
 // How long a trusted patient's balance may sit before the clinic calls it
 // worth chasing -- and whether it wants to be warned at all.
@@ -100,21 +101,13 @@ export function PayLaterMasterSwitch({ enabled }: { enabled: boolean }) {
         </p>
         {error && <p className="mt-1 text-[11px] text-red-600">{error}</p>}
       </div>
-      <button
+      <SwitchButton
+        on={optimistic}
+        semantics="pressed"
         onClick={handleToggle}
         disabled={isPending}
-        className={`relative h-6 w-11 shrink-0 rounded-full transition disabled:opacity-60 ${
-          optimistic ? "bg-teal-600" : "bg-slate-300"
-        }`}
-        aria-pressed={optimistic}
         aria-label="Let trusted patients pay after their treatment"
-      >
-        <span
-          className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${
-            optimistic ? "left-[22px]" : "left-0.5"
-          }`}
-        />
-      </button>
+      />
     </div>
   );
 }
@@ -204,21 +197,13 @@ export default function PayLaterAgeSetting({
               : "Off. You still see what every patient owes - nothing is flagged."}
           </p>
         </div>
-        <button
+        <SwitchButton
+          on={optimisticEnabled}
+          semantics="pressed"
           onClick={handleToggle}
           disabled={isPending}
-          className={`relative h-6 w-11 shrink-0 rounded-full transition disabled:opacity-60 ${
-            optimisticEnabled ? "bg-teal-600" : "bg-slate-300"
-          }`}
-          aria-pressed={optimisticEnabled}
           aria-label="Warn me when a balance gets old"
-        >
-          <span
-            className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${
-              optimisticEnabled ? "left-[22px]" : "left-0.5"
-            }`}
-          />
-        </button>
+        />
       </div>
 
       <div className="flex flex-wrap items-end justify-between gap-4">

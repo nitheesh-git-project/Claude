@@ -120,7 +120,7 @@ export default function WrongAccountForBooking({
       <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
         <a
           href={copy.action.href}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-teal-900/15 transition hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2"
+          className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-2.5 text-center text-sm font-semibold text-white shadow-lg shadow-teal-900/15 transition hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2"
         >
           <i aria-hidden="true" className={`fa-solid ${copy.action.icon}`} />
           {copy.action.label}

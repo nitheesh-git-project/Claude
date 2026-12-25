@@ -85,7 +85,7 @@ export default function BookingLanguagesSection({
                 type="button"
                 onClick={() => removeLanguage(language)}
                 aria-label={`Remove ${language}`}
-                className="size-9 rounded-md text-slate-500 hover:text-red-600 hover:bg-red-50 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+                className="size-9 rounded-md pointer-coarse:size-11 text-slate-500 hover:text-red-600 hover:bg-red-50 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
               >
                 <i className="fa-solid fa-xmark text-sm" aria-hidden="true"></i>
               </button>

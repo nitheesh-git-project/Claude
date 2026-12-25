@@ -412,7 +412,7 @@ export default function DashboardShell({
           <div className="mb-6 flex items-start justify-between gap-3 sm:mb-8 lg:items-center">
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
-                <h1 className="text-2xl font-bold text-slate-900">{headerTitle}</h1>
+                <h1 className="min-w-0 text-[1.375rem] font-bold leading-tight text-slate-900 min-[360px]:text-2xl">{headerTitle}</h1>
                 {/* Replays this page's chapter of the dashboard tutorial;
                     renders nothing where there is no tutorial. */}
                 <TutorialInfoButton label={headerTitle} />

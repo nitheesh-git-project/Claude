@@ -67,7 +67,7 @@ export const BOOKING_DAY_CELL = "h-12 sm:h-12 w-full text-sm sm:text-base";
 // dominated the row it sat in. Same colours and same states -- only the
 // dimensions differ, so the two cannot drift into looking like different
 // controls.
-export const BOOKING_DAY_CELL_COMPACT = "h-8 w-full text-[11px]";
+export const BOOKING_DAY_CELL_COMPACT = "h-9 w-full text-xs pointer-coarse:h-11";
 export const BOOKING_OPTION_GRID_COMPACT =
-  "grid grid-cols-3 sm:grid-cols-4 gap-1.5 auto-rows-fr";
-export const BOOKING_OPTION_CELL_COMPACT = "min-h-8 px-2 py-1.5 text-[11px]";
+  "grid grid-cols-2 sm:grid-cols-4 gap-1.5 auto-rows-fr";
+export const BOOKING_OPTION_CELL_COMPACT = "min-h-9 px-2 py-1.5 text-xs pointer-coarse:min-h-11";

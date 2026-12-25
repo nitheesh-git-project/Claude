@@ -594,7 +594,7 @@ export default function AdminShell({
                   onNavigate?.();
                 }}
                 aria-current={t.key === tabKey ? "page" : undefined}
-                className={`flex min-h-10 w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm font-semibold transition ${
+                className={`flex min-h-10 pointer-coarse:min-h-11 w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm font-semibold transition ${
                   t.key === tabKey ? "bg-slate-100 text-teal-800" : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
                 }`}
               >
@@ -916,7 +916,7 @@ export default function AdminShell({
                       type="button"
                       onClick={() => navigate(activeSection.key, t.key)}
                       aria-current={on ? "page" : undefined}
-                      className={`inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-full border px-4 text-sm font-semibold transition ${
+                      className={`inline-flex h-10 pointer-coarse:h-11 items-center gap-2 whitespace-nowrap rounded-full border px-4 text-sm font-semibold transition ${
                         on
                           ? "border-teal-700 bg-teal-700 text-white"
                           : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
@@ -993,7 +993,7 @@ export default function AdminShell({
                               type="button"
                               onClick={() => navigate(section.key, t.key, null, x.key)}
                               aria-pressed={on}
-                              className={`inline-flex min-h-10 items-center gap-2 whitespace-nowrap rounded-xl border px-3.5 text-sm font-semibold transition ${
+                              className={`inline-flex min-h-10 pointer-coarse:min-h-11 items-center gap-2 whitespace-nowrap rounded-xl border px-3.5 text-sm font-semibold transition ${
                                 on
                                   ? "border-teal-600 bg-teal-50 text-teal-800"
                                   : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900"

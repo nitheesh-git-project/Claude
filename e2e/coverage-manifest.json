@@ -1131,6 +1131,17 @@
       "integration": "local",
       "destructive": false
     },
+    "button-feel.spec.ts": {
+      "runner": "platform",
+      "levels": [
+        "browser"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
     "accessibility.spec.ts": {
       "runner": "platform",
       "levels": [
@@ -4668,6 +4679,26 @@
           "tests": [
             "A11Y-001",
             "A11Y-002"
+          ],
+          "level": "browser"
+        }
+      ],
+      "rules": [
+        "docs/rules/frontend.md"
+      ]
+    },
+    {
+      "id": "platform.button-feel",
+      "runner": "platform",
+      "title": "On every public page a button is easy to hit on a phone, shows the hand, fades and stays still under the pointer, and no page scrolls sideways",
+      "required": true,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "button-feel.spec.ts",
+          "tests": [
+            "BTN-001",
+            "BTN-002"
           ],
           "level": "browser"
         }

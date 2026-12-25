@@ -329,9 +329,6 @@ export default function ConditionPicker({
                       if (e.detail > 0) requestAnimationFrame(revealPicked);
                     }}
                     onKeyDown={(e) => onTileKey(e, i)}
-                    whileHover={reduce ? undefined : { y: -4 }}
-                    whileTap={reduce ? undefined : { scale: 0.97 }}
-                    transition={{ type: "spring", stiffness: 380, damping: 26 }}
                     className={`group flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-white p-1.5 text-left shadow-sm lg:w-[13.5rem] lg:flex-none lg:snap-start outline-none transition-[border-color,box-shadow] focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 ${
                       on
                         ? "border-teal-700 shadow-lg shadow-teal-900/10 ring-2 ring-teal-700/30"
@@ -383,7 +380,7 @@ export default function ConditionPicker({
                       aria-label={dir === -1 ? "Show earlier conditions" : "Show more conditions"}
                       tabIndex={hidden ? -1 : 0}
                       aria-hidden={hidden || undefined}
-                      className={`absolute top-[38%] hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-800 shadow-lg shadow-slate-900/10 outline-none transition-[opacity,transform,background-color] duration-200 hover:scale-105 hover:bg-teal-700 hover:text-white focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 active:scale-95 lg:flex ${
+                      className={`absolute top-[38%] hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-800 shadow-lg shadow-slate-900/10 outline-none transition-[opacity,transform,background-color] duration-200 hover:bg-teal-700 hover:text-white focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 active:scale-95 lg:flex ${
                         dir === -1 ? "-left-4" : "-right-4"
                       } ${hidden ? "pointer-events-none opacity-0" : "opacity-100"}`}
                       data-testid={dir === -1 ? "mix-row-prev" : "mix-row-next"}

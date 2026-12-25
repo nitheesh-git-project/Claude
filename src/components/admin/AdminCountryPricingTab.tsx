@@ -22,6 +22,7 @@ import {
   type PriceRounding,
 } from "@/lib/countryPricing";
 import { rateMovePercent } from "@/lib/exchangeRatePlan";
+import SwitchButton from "@/components/SwitchButton";
 
 export type CountryPricingRow = {
   code: string;
@@ -235,23 +236,12 @@ export default function AdminCountryPricingTab({ rows, roundingAvailable, settin
                 <p className="text-sm font-semibold text-slate-800">{label}</p>
                 <p className="mt-0.5 text-[11px] leading-snug text-slate-500">{hint}</p>
               </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={switches[key]}
+              <SwitchButton
+                on={switches[key]}
                 aria-label={label}
                 disabled={!canManage}
                 onClick={() => saveSwitch(key, !switches[key])}
-                className={`relative h-7 w-12 shrink-0 rounded-full transition disabled:opacity-60 ${
-                  switches[key] ? "bg-teal-700" : "bg-slate-300"
-                }`}
-              >
-                <span
-                  className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${
-                    switches[key] ? "left-[22px]" : "left-0.5"
-                  }`}
-                />
-              </button>
+              />
             </div>
           ))}
         </div>
@@ -280,7 +270,7 @@ export default function AdminCountryPricingTab({ rows, roundingAvailable, settin
             type="button"
             onClick={refreshRates}
             disabled={!canManage || refreshing}
-            className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60"
+            className="inline-flex min-h-10 pointer-coarse:min-h-11 items-center gap-2 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60"
           >
             <i aria-hidden="true" className={`fa-solid fa-rotate ${refreshing ? "animate-spin" : ""}`}></i>
             {refreshing ? "Refreshing…" : "Refresh rates"}
@@ -318,7 +308,7 @@ export default function AdminCountryPricingTab({ rows, roundingAvailable, settin
                           type="button"
                           onClick={() => decidePending(r.code, "apply")}
                           disabled={deciding !== null}
-                          className="min-h-9 rounded-lg bg-teal-700 px-3 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
+                          className="min-h-9 pointer-coarse:min-h-11 rounded-lg bg-teal-700 px-3 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
                         >
                           {deciding === r.code ? "Saving…" : "Use the new rate"}
                         </button>
@@ -326,7 +316,7 @@ export default function AdminCountryPricingTab({ rows, roundingAvailable, settin
                           type="button"
                           onClick={() => decidePending(r.code, "keep")}
                           disabled={deciding !== null}
-                          className="min-h-9 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                          className="min-h-9 pointer-coarse:min-h-11 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
                         >
                           Keep the current rate
                         </button>
@@ -454,24 +444,13 @@ export default function AdminCountryPricingTab({ rows, roundingAvailable, settin
 
                 <div className="flex items-center gap-2">
                   <span className="text-[11px] font-semibold text-slate-500 xl:hidden">Local price</span>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={d.enabled}
+                  <SwitchButton
+                    on={d.enabled}
                     aria-label={`Local prices for ${c.name}`}
                     disabled={!canManage || (!rate && !d.enabled)}
                     title={!rate ? "Refresh the rates first" : undefined}
                     onClick={() => edit(c.code, { enabled: !d.enabled })}
-                    className={`relative h-6 w-10 shrink-0 rounded-full transition disabled:opacity-50 ${
-                      d.enabled ? "bg-teal-700" : "bg-slate-300"
-                    }`}
-                  >
-                    <span
-                      className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${
-                        d.enabled ? "left-[18px]" : "left-0.5"
-                      }`}
-                    />
-                  </button>
+                  />
                 </div>
 
                 <div className="flex flex-col gap-1.5">
@@ -573,7 +552,7 @@ export default function AdminCountryPricingTab({ rows, roundingAvailable, settin
                 setDrafts({});
                 setError(null);
               }}
-              className="min-h-10 rounded-xl px-3 text-sm font-semibold text-slate-300 hover:text-white"
+              className="min-h-10 pointer-coarse:min-h-11 rounded-xl px-3 text-sm font-semibold text-slate-300 hover:text-white"
             >
               Discard
             </button>
@@ -581,7 +560,7 @@ export default function AdminCountryPricingTab({ rows, roundingAvailable, settin
               type="button"
               onClick={saveRows}
               disabled={saving}
-              className="min-h-10 rounded-xl bg-teal-500 px-4 text-sm font-bold text-teal-950 hover:bg-teal-400 disabled:opacity-60"
+              className="min-h-10 pointer-coarse:min-h-11 rounded-xl bg-teal-500 px-4 text-sm font-bold text-teal-950 hover:bg-teal-400 disabled:opacity-60"
             >
               {saving ? "Saving…" : "Save changes"}
             </button>

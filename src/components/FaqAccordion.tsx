@@ -102,7 +102,7 @@ export default function FaqAccordion({ faqs }: { faqs: Faq[] }) {
                       >
                         <button
                           onClick={() => setOpenId(isOpen ? null : f.id)}
-                          className="flex w-full cursor-pointer items-center justify-between gap-4 p-5 text-left text-sm font-bold text-slate-900"
+                          className="flex w-full cursor-pointer items-center justify-between gap-4 p-5 text-left text-sm font-bold text-slate-900 hover:text-teal-800"
                           aria-expanded={isOpen}
                         >
                           {f.question}

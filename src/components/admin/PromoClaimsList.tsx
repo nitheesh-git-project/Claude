@@ -114,7 +114,7 @@ export default function PromoClaimsList({
                   setFrom("");
                   setTo("");
                 }}
-                className="h-10 justify-self-start text-xs font-semibold text-teal-700 hover:underline lg:col-start-4 lg:justify-self-end"
+                className="h-10 pointer-coarse:h-11 justify-self-start text-xs font-semibold text-teal-700 hover:underline lg:col-start-4 lg:justify-self-end"
               >
                 Clear filters
               </button>
@@ -140,7 +140,7 @@ export default function PromoClaimsList({
                       {c.patientCode && (
                         <Link
                           href={`/admin/dashboard/patients/${c.patientId}`}
-                          className="rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-700 hover:bg-slate-200"
+                          className="inline-flex min-h-9 items-center rounded-full bg-slate-100 px-3 font-mono text-xs pointer-coarse:min-h-11 font-semibold text-slate-700 hover:bg-slate-200"
                         >
                           {c.patientCode}
                         </Link>
@@ -160,7 +160,7 @@ export default function PromoClaimsList({
                   </div>
                   <Link
                     href={`/admin/dashboard/patients/${c.patientId}`}
-                    className="rounded-lg border border-slate-300 px-3 py-2 font-semibold text-slate-800 transition hover:border-teal-500"
+                    className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 px-3 font-semibold text-slate-800 transition hover:border-teal-500"
                   >
                     Open profile
                   </Link>

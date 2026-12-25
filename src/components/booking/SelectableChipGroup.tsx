@@ -90,7 +90,6 @@ export default function SelectableChipGroup({
             animate={isAutoSelected && !reduceMotion ? { scale: 1, opacity: 1 } : undefined}
             // Every cell gets the press feedback, so switching choices feels
             // as responsive as the initial pick.
-            whileTap={reduceMotion ? undefined : { scale: 0.96 }}
             transition={{ duration: 0.25, ease: "easeOut" }}
           >
             {option.label}

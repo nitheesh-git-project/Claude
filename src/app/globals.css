@@ -19,6 +19,16 @@
 @import "@fortawesome/fontawesome-free/css/fontawesome.min.css";
 @import "@fortawesome/fontawesome-free/css/solid.min.css";
 
+/* A control that is off does not answer the pointer: `hover:` skips anything
+   disabled, everywhere, so a greyed button never darkens as if it worked. */
+@custom-variant hover {
+  @media (hover: hover) {
+    &:hover:where(:not(:disabled, [aria-disabled="true"])) {
+      @slot;
+    }
+  }
+}
+
 :root {
   --background: #f8fafc;
   --foreground: #1e293b;
@@ -655,30 +665,60 @@ body:has(.dash-readable) > [data-overlay] {
   font-size: 0.8125rem;
 }
 
+/* How every button answers, set once (docs/rules/frontend.md, "One way for a
+   button to look, move and answer"). Tailwind's reset leaves a button with
+   the plain arrow cursor, and about one in five was written with a hover
+   colour and no transition, so it snapped. In the base layer: a class on one
+   control still wins. `transform` and `opacity` are left out of the list on
+   purpose, because Motion drives those frame by frame and a CSS transition on
+   top of it lags behind. The debug bar keeps its own look. */
+@layer base {
+  :where(button, summary, [role="button"], [role="tab"], select, a[href]):where(:not([data-debug-bar] *)) {
+    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, box-shadow, scale, translate;
+    transition-duration: 150ms;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  :where(button, summary, [role="button"], [role="tab"], select):where(:not([data-debug-bar] *)) {
+    cursor: pointer;
+  }
+  :where(button, select):disabled:where(:not([data-debug-bar] *)),
+  :where(button, a, [role="button"])[aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+  /* The press: everything that looks like a button gives a little under the
+     finger. A switch slides instead, and a plain text link has nothing to press. */
+  @media (prefers-reduced-motion: no-preference) {
+    :where(button:not(:disabled, [aria-disabled="true"], [data-switch]), [role="button"], a[class*="rounded-"][class*="px-"]):where(:not([data-debug-bar] *)):active {
+      scale: 0.98;
+    }
+  }
+}
+/* Outside the layers: `transition-colors` would leave the press to snap. */
+:where(button, a).transition-colors {
+  transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, box-shadow, scale, translate;
+}
+
 /* The back office's controls are easy to hit: boxes 44px tall, buttons 40px
    (44px under a finger). Set once, because its forms were written small and
-   there are hundreds of them. A button with a height of its own (a switch, a
-   dot, an (i)) keeps it; a switch gets a taller invisible edge instead. In the base
-   layer, so a height written on one control still wins. */
+   there are hundreds of them. A button with a height of its own (a dot,
+   an (i)) keeps it. In the base layer, so a height written on one control
+   still wins. */
 @layer base {
 :where(.dash-tap, body:has(.dash-tap) > [data-overlay])
   :is(select, textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"])) {
   min-height: 2.75rem;
 }
 :where(.dash-tap, body:has(.dash-tap) > [data-overlay])
-  button:not([role="switch"], [class^="h-"], [class*=" h-"], [class*="size-"], [class*="min-h-"], [class*="inset-0"]) {
+  button:not([class^="h-"], [class*=" h-"], [class*="size-"], [class*="min-h-"], [class*="inset-0"]) {
   min-height: 2.5rem;
 }
 @media (pointer: coarse) {
   :where(.dash-tap, body:has(.dash-tap) > [data-overlay])
-    button:not([role="switch"], [class^="h-"], [class*=" h-"], [class*="size-"], [class*="min-h-"], [class*="inset-0"]) {
+    button:not([class^="h-"], [class*=" h-"], [class*="size-"], [class*="min-h-"], [class*="inset-0"]) {
     min-height: 2.75rem;
   }
-}
-:where(.dash-tap, body:has(.dash-tap) > [data-overlay]) button:is([role="switch"], .w-11).relative:not([class*="min-h-"])::after {
-  content: "";
-  position: absolute;
-  inset: -0.625rem 0;
 }
 }
 

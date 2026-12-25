@@ -373,7 +373,7 @@ export default function AdminNewBookingTab({
           <button
             type="submit"
             disabled={isPending}
-            className="rounded-xl bg-teal-700 px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60"
+            className="min-h-11 shrink-0 whitespace-nowrap rounded-xl bg-teal-700 px-5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60"
           >
             {isPending ? "Booking and sending the invite…" : "Create booking"}
           </button>

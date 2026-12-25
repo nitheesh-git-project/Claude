@@ -100,7 +100,7 @@ export default function ConditionFilm({ clip }: { clip: ConditionClip | null }) 
           type="button"
           onClick={toggle}
           aria-label={playing ? "Pause video" : "Play video"}
-          className={`absolute right-3.5 top-3.5 z-20 inline-flex h-10 w-10 items-center justify-center rounded-full bg-slate-900/60 text-white backdrop-blur-sm transition-opacity duration-200 hover:bg-slate-900/80 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 group-hover/stage:opacity-100 @min-[1100px]:bottom-4 @min-[1100px]:left-4 @min-[1100px]:right-auto @min-[1100px]:top-auto ${
+          className={`absolute right-3.5 top-3.5 z-20 inline-flex h-11 w-11 items-center justify-center rounded-full bg-slate-900/60 text-white backdrop-blur-sm transition-opacity duration-200 hover:bg-slate-900/80 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 group-hover/stage:opacity-100 @min-[1100px]:bottom-4 @min-[1100px]:left-4 @min-[1100px]:right-auto @min-[1100px]:top-auto ${
             showButton ? "opacity-100" : "opacity-0"
           }`}
           data-stopped={showButton ? "true" : "false"}

@@ -211,7 +211,7 @@ export default function ProgressDashboardDeck({
               <button
                 type="button"
                 onClick={playReviews}
-                className="inline-flex min-h-9 flex-none items-center gap-1.5 rounded-xl bg-slate-900 px-3 text-[13px] font-bold text-white hover:bg-slate-700"
+                className="inline-flex min-h-9 pointer-coarse:min-h-11 flex-none items-center gap-1.5 rounded-xl bg-slate-900 px-3 text-[13px] font-bold text-white hover:bg-slate-700"
               >
                 <i className="fa-solid fa-play text-[10px]" aria-hidden="true" />
                 Play<span className="sr-only sm:not-sr-only"> the reviews</span>
@@ -227,7 +227,7 @@ export default function ProgressDashboardDeck({
                     aria-pressed={r === review}
                     aria-label={label}
                     onClick={() => pickReview(r)}
-                    className={`min-h-9 min-w-10 rounded-[11px] px-2.5 text-[13px] font-bold ${
+                    className={`min-h-9 pointer-coarse:min-h-11 min-w-10 pointer-coarse:min-w-11 rounded-[11px] px-2.5 text-[13px] font-bold ${
                       r === review ? "bg-white text-slate-900 shadow-[0_1px_4px_rgba(15,23,42,0.18)]" : "text-slate-600 hover:text-slate-900"
                     }`}
                   >

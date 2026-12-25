@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { PAIN_MAP_REGIONS, painMapPointLabel, type PainMapRegionKey, type PainMapSide } from "@/lib/painMap";
 import { parseAreaPain, serializeAreaPain } from "@/lib/conditionIntake";
 import BodyMapDiagram from "@/components/profile/BodyMapDiagram";
@@ -30,11 +30,14 @@ export default function AreaPainPicker({
   // The area just tapped. Its slider sits below the figure, often off the
   // screen on a phone, so a tap used to record 5 out of 10 without anyone
   // seeing it: bring the slider into view, put the focus on it, and say so.
+  // Only for a tap. From the keyboard the focus stays on the point, so a
+  // second press still means the same area, and Tab leads to the slider.
   const [justAdded, setJustAdded] = useState<string | null>(null);
+  const byKeyboard = useRef(false);
   const baseId = useId();
   const sliderId = (key: string) => `${baseId}-${key.replace(":", "-")}`;
   useEffect(() => {
-    if (!justAdded) return;
+    if (!justAdded || byKeyboard.current) return;
     const slider = document.getElementById(`${baseId}-${justAdded.replace(":", "-")}`);
     slider?.scrollIntoView({ block: "center" });
     slider?.focus({ preventScroll: true });
@@ -70,7 +73,16 @@ export default function AreaPainPicker({
   }
 
   return (
-    <div role="group" aria-label={label}>
+    <div
+      role="group"
+      aria-label={label}
+      onPointerDownCapture={() => {
+        byKeyboard.current = false;
+      }}
+      onKeyDownCapture={() => {
+        byKeyboard.current = true;
+      }}
+    >
       <BodyMapDiagram
         latestByKey={new Map()}
         includedKeys={includedKeys}

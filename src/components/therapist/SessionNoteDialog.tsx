@@ -623,7 +623,7 @@ export default function SessionNoteDialog({
                 type="button"
                 onClick={requestClose}
                 aria-label="Close"
-                className="flex h-11 w-11 shrink-0 items-center justify-center text-2xl leading-none text-slate-500 transition hover:text-slate-700"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-2xl leading-none text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
               >
                 &times;
               </button>

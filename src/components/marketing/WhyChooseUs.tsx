@@ -56,7 +56,7 @@ function Grid({
           key={item.key}
           className={`h-full ${wide.has(item.key) ? "lg:col-span-2" : ""}`}
         >
-          <div className="group flex h-full flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:border-teal-200 hover:shadow-lg">
+          <div className="group flex h-full flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm transition hover:border-teal-200 hover:shadow-lg">
             <div
               aria-hidden="true"
               className={`relative flex h-36 items-center justify-center overflow-hidden ${TILE_BG[index % TILE_BG.length]}`}

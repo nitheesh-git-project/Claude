@@ -121,7 +121,7 @@ export default function ScheduleExceptionsPanel({
               setError(null);
             }}
             aria-expanded={adding}
-            className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-800 hover:bg-slate-200"
+            className="min-h-11 rounded-xl bg-slate-100 px-4 text-sm font-bold text-slate-800 hover:bg-slate-200"
           >
             {adding ? "Cancel" : "Add exception"}
           </button>

@@ -6,6 +6,7 @@ import { useToast } from "@/lib/toast";
 import { useConfirm } from "@/lib/useConfirm";
 import { formatClinicDateTime } from "@/lib/formatDateTime";
 import { EMAIL_SKIP_TEXT, type EmailControls, type EmailSkipReason } from "@/lib/emailControls";
+import SwitchButton from "@/components/SwitchButton";
 
 export type EmailLogRow = {
   id: string;
@@ -37,21 +38,7 @@ async function post(url: string, body: Record<string, unknown>): Promise<{ error
 }
 
 function Switch({ on, disabled, label, onToggle }: { on: boolean; disabled?: boolean; label: string; onToggle: () => void }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      aria-label={label}
-      disabled={disabled}
-      onClick={onToggle}
-      className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 disabled:opacity-60"
-    >
-      <span className={`relative inline-block h-6 w-11 rounded-full transition ${on ? "bg-teal-700" : "bg-slate-300"}`}>
-        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition ${on ? "left-[22px]" : "left-0.5"}`} />
-      </span>
-    </button>
-  );
+  return <SwitchButton on={on} aria-label={label} disabled={disabled} onClick={onToggle} />;
 }
 
 const STATUS_STYLE: Record<EmailLogRow["status"], string> = {

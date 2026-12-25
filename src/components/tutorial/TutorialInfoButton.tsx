@@ -45,7 +45,7 @@ export default function TutorialInfoButton({
       data-testid="tutorial-info"
       // The ::before is the tap area: 44px round a small mark. The small one
       // grows leftwards, over the title it follows, never past the heading.
-      className={`group relative before:absolute before:content-[''] inline-flex shrink-0 items-center justify-center rounded-full bg-teal-50 text-teal-700 ring-1 ring-inset ring-teal-200 transition hover:scale-110 hover:bg-teal-600 hover:text-white hover:ring-teal-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 ${dims} ${className}`}
+      className={`group relative before:absolute before:content-[''] inline-flex shrink-0 items-center justify-center rounded-full bg-teal-50 text-teal-700 ring-1 ring-inset ring-teal-200 transition hover:bg-teal-600 hover:text-white hover:ring-teal-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 ${dims} ${className}`}
     >
       <i className="fa-solid fa-info" aria-hidden="true" />
     </button>

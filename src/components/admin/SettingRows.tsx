@@ -5,6 +5,7 @@ import { useRouter } from "@/lib/useRouter";
 import { useSaveSetting } from "@/lib/useSaveSetting";
 import { useConfirm } from "@/lib/useConfirm";
 import { settingRowProblem } from "@/lib/settingRows";
+import SwitchButton from "@/components/SwitchButton";
 
 /**
  * The two ways a setting is changed anywhere in Settings: a short list of
@@ -232,19 +233,15 @@ export function SettingSwitch({
           </p>
         )}
       </div>
-      <button
-        type="button"
+      <SwitchButton
+        on={shown ?? false}
+        semantics="pressed"
         onClick={() => void toggle()}
         disabled={isPending || shown === null}
-        aria-pressed={shown ?? false}
         aria-label={title}
         aria-describedby={help ? helpId : undefined}
         data-testid={testId}
-        className={`relative h-7 w-12 shrink-0 rounded-full transition disabled:opacity-60 ${shown ? "bg-teal-700" : "bg-slate-300"}`}
-      >
-        <span className="absolute -inset-2.5" aria-hidden />
-        <span className={`absolute top-0.5 size-6 rounded-full bg-white shadow transition-all ${shown ? "left-[22px]" : "left-0.5"}`} aria-hidden />
-      </button>
+      />
     </div>
   );
 }

@@ -159,7 +159,6 @@ export default function QuickStartCard({
                   role="radio"
                   aria-checked={on}
                   onClick={() => setMode(m)}
-                  whileTap={reduce ? undefined : { scale: 0.97 }}
                   className={`relative flex min-h-14 items-center gap-2 overflow-hidden rounded-[14px] border px-2.5 py-2.5 sm:gap-2.5 sm:px-3 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 ${
                     on ? "border-teal-700 text-white" : "border-slate-300 bg-white text-slate-900 hover:border-teal-400"
                   }`}
@@ -265,11 +264,7 @@ export default function QuickStartCard({
         </AnimatePresence>
       </div>
 
-      <motion.div
-        whileHover={reduce ? undefined : { y: -2 }}
-        whileTap={reduce ? undefined : { scale: 0.98 }}
-        transition={{ type: "spring", stiffness: 400, damping: 22 }}
-      >
+      <div>
         {activeMode === "video" ? (
           <Link href={href} className={ctaClass} data-testid="mix-continue">
             Choose a time
@@ -292,7 +287,7 @@ export default function QuickStartCard({
             {arrow}
           </button>
         )}
-      </motion.div>
+      </div>
       {activeMode === "video" && (
         <p className="-mt-1.5 text-center text-[13px] text-slate-600">Times in your timezone. No payment yet.</p>
       )}

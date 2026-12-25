@@ -242,7 +242,7 @@ export default function SubmitReferralForm({
               className={`flex-1 min-h-11 rounded-lg border px-3 py-2 font-semibold transition ${
                 visitMode === "online"
                   ? "border-teal-700 bg-teal-50 text-teal-800"
-                  : "border-slate-300 text-slate-600"
+                  : "border-slate-300 text-slate-600 hover:border-teal-600 hover:text-teal-800"
               }`}
             >
               Video call
@@ -254,7 +254,7 @@ export default function SubmitReferralForm({
               className={`flex-1 min-h-11 rounded-lg border px-3 py-2 font-semibold transition ${
                 visitMode === "home_visit"
                   ? "border-teal-700 bg-teal-50 text-teal-800"
-                  : "border-slate-300 text-slate-600"
+                  : "border-slate-300 text-slate-600 hover:border-teal-600 hover:text-teal-800"
               }`}
             >
               Home visit

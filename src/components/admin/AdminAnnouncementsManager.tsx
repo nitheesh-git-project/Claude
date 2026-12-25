@@ -240,7 +240,7 @@ const stepTitle = "font-display text-base font-bold text-slate-900";
 const fieldLabel = "block text-[13px] font-semibold text-slate-700";
 const hint = "text-xs text-slate-600";
 const ghostButton =
-  "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-3.5 text-[13px] font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50";
+  "inline-flex min-h-10 pointer-coarse:min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-3.5 text-[13px] font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50";
 
 export default function AdminAnnouncementsManager({
   rows,
@@ -764,7 +764,7 @@ export default function AdminAnnouncementsManager({
     <div data-testid="announcement-form">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <button type="button" onClick={leaveForm} className="mb-1 inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-teal-700 hover:text-teal-800">
+          <button type="button" onClick={leaveForm} className="mb-1 inline-flex min-h-10 pointer-coarse:min-h-11 items-center gap-2 text-sm font-semibold text-teal-700 hover:text-teal-800">
             <i aria-hidden="true" className="fa-solid fa-arrow-left text-xs"></i>
             All notifications
           </button>
@@ -1237,7 +1237,7 @@ export default function AdminAnnouncementsManager({
                     type="button"
                     onClick={() => setPreviewRole(a)}
                     aria-pressed={role === a}
-                    className={`min-h-9 rounded-lg px-2.5 text-xs font-bold ${
+                    className={`min-h-9 pointer-coarse:min-h-11 rounded-lg px-2.5 text-xs font-bold ${
                       role === a ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"
                     }`}
                   >
@@ -1382,7 +1382,7 @@ function PeoplePicker({
                 <button
                   type="button"
                   onClick={() => onChange([...chosen, p])}
-                  className="min-h-9 rounded-full border border-dashed border-slate-400 bg-white px-3 text-xs font-semibold text-slate-700 hover:border-teal-700 hover:text-teal-800"
+                  className="min-h-9 pointer-coarse:min-h-11 rounded-full border border-dashed border-slate-400 bg-white px-3 text-xs font-semibold text-slate-700 hover:border-teal-700 hover:text-teal-800"
                 >
                   + {p.name} · {roleLabel(p.role)}
                   {p.code ? ` · ${p.code}` : ""}

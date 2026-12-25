@@ -48,7 +48,7 @@ export default function ListPager({
   }
 
   const stepClass =
-    "flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-teal-300 hover:text-teal-700 disabled:cursor-not-allowed disabled:border-slate-100 disabled:bg-slate-50 disabled:text-slate-300 disabled:hover:border-slate-100 disabled:hover:text-slate-300";
+    "flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-teal-300 hover:text-teal-700 disabled:cursor-not-allowed disabled:border-slate-100 disabled:bg-slate-50 disabled:text-slate-300 disabled:hover:border-slate-100 disabled:hover:text-slate-300";
 
   return (
     <div
@@ -83,7 +83,7 @@ export default function ListPager({
         </datalist>
       </label>
 
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="text-xs text-slate-500">
           {total === 0 ? `No ${plural}` : `${from}-${to} of ${total} ${total === 1 ? noun : plural}`}
         </span>

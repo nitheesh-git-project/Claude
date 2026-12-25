@@ -4005,10 +4005,10 @@ export default async function AdminDashboardPage({
           these same prices.
         </p>
         <nav aria-label="Conditions sections" className="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
-          <a href="#catalog-online" className="rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-teal-800 hover:border-teal-400">
+          <a href="#catalog-online" className="inline-flex min-h-9 items-center rounded-full border border-teal-200 bg-teal-50 px-3 text-teal-800 pointer-coarse:min-h-11 hover:border-teal-400">
             Online sessions
           </a>
-          <a href="#catalog-home-visits" className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-amber-800 hover:border-amber-400">
+          <a href="#catalog-home-visits" className="inline-flex min-h-9 items-center rounded-full border border-amber-200 bg-amber-50 px-3 text-amber-800 pointer-coarse:min-h-11 hover:border-amber-400">
             Home visits
           </a>
         </nav>

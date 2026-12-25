@@ -6,6 +6,7 @@ import { widgetGuide } from "@/lib/profileWidgetGuide";
 import { useRouter } from "@/lib/useRouter";
 import { useToast } from "@/lib/toast";
 import { OVERRIDE_REASON_MAX, type WidgetGroup, type WidgetSource } from "@/lib/profileWidgets";
+import SwitchButton from "@/components/SwitchButton";
 
 /** One widget as the admin screens draw it (plain data from the server). */
 export type WidgetRow = {
@@ -48,21 +49,7 @@ async function post(url: string, body: Record<string, unknown>): Promise<string 
 }
 
 function Switch({ on, disabled, label, onToggle }: { on: boolean; disabled?: boolean; label: string; onToggle: () => void }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      aria-label={label}
-      disabled={disabled}
-      onClick={onToggle}
-      className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 disabled:opacity-60"
-    >
-      <span className={`relative inline-block h-6 w-11 rounded-full transition ${on ? "bg-teal-700" : "bg-slate-300"}`}>
-        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition ${on ? "left-[22px]" : "left-0.5"}`} />
-      </span>
-    </button>
-  );
+  return <SwitchButton on={on} aria-label={label} disabled={disabled} onClick={onToggle} />;
 }
 
 function WidgetGroupBlock({ title, now, folded, children }: { title: string; now: string; folded: boolean; children: ReactNode }) {
@@ -224,7 +211,7 @@ export function ProfileWidgetKindEditor({
                               type="button"
                               onClick={() => setOpenGuide(openGuide === r.key ? null : r.key)}
                               aria-expanded={openGuide === r.key}
-                              className="mt-0.5 text-xs font-semibold text-teal-700 hover:underline"
+                              className="mt-0.5 text-left text-xs font-semibold text-teal-700 hover:underline"
                             >
                               {openGuide === r.key ? "Hide the explanation" : "What is this? See a preview"}
                             </button>

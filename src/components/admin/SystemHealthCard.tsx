@@ -138,7 +138,7 @@ export default function SystemHealthCard({
           onClick={() => setShowInfo((v) => !v)}
           aria-expanded={showInfo}
           aria-controls={infoId}
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-500 transition hover:border-teal-500 hover:text-teal-700"
+          className="relative before:absolute before:-inset-2.5 before:content-[''] flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-500 transition hover:border-teal-500 hover:text-teal-700"
         >
           {/* The label says which check, because a screen reader hearing
               five "What is this?" buttons in a row learns nothing. */}

@@ -19,6 +19,7 @@ import {
   type DevReachoutNoteRow,
   type DevReachoutStatus,
 } from "@/lib/devReachout";
+import SwitchButton from "@/components/SwitchButton";
 
 export type DevReachoutRow = {
   id: string;
@@ -160,21 +161,15 @@ function ContactSettingsCard({ enabled, email }: { enabled: boolean; email: stri
             {"The line under the footer's copyright, and the Say hello and Let's talk pages it leads to. Switched off, the line disappears and those pages stop opening. Messages already received stay on this screen."}
           </p>
         </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={optimisticEnabled}
-          onClick={handleToggle}
-          disabled={isTogglePending}
-          className={`text-xs font-semibold px-4 py-2 rounded-lg transition disabled:opacity-60 ${
-            optimisticEnabled
-              ? "bg-teal-700 hover:bg-teal-800 text-white"
-              : "bg-slate-200 hover:bg-slate-300 text-slate-800"
-          }`}
-        >
-          {isTogglePending ? "Saving…" : optimisticEnabled ? "Shown" : "Hidden"}
-          <span className="sr-only"> Show the developer credit and contact page</span>
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          <span aria-hidden="true" className="text-sm font-semibold text-slate-700">{isTogglePending ? "Saving…" : optimisticEnabled ? "Shown" : "Hidden"}</span>
+          <SwitchButton
+            on={optimisticEnabled}
+            onClick={handleToggle}
+            disabled={isTogglePending}
+            aria-label="Show the developer credit and contact page"
+          />
+        </div>
       </div>
       {toggleError && <p className="text-[11px] text-red-600 -mt-4">{toggleError}</p>}
 

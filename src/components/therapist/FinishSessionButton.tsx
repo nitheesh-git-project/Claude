@@ -109,13 +109,13 @@ export default function FinishSessionButton({
 
   return (
     <>
-      <span className="inline-flex items-center gap-2 whitespace-nowrap">
+      <span className="inline-flex max-w-full items-center gap-2 whitespace-nowrap">
         <button
           type="button"
           onClick={handleClick}
           aria-label="Done"
           aria-describedby={`finish-help-${appointmentId}`}
-          className="inline-flex min-h-[44px] flex-col items-start justify-center rounded-lg bg-teal-700 px-3.5 py-1.5 text-left text-white transition hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
+          className="inline-flex min-h-[44px] min-w-0 flex-col items-start justify-center rounded-lg bg-teal-700 px-3.5 py-1.5 text-left text-white transition hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
         >
           <span className="text-sm font-semibold leading-tight">Done</span>
           {/* What Done does, on the button: the note (and the condition

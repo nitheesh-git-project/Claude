@@ -147,7 +147,7 @@ export default function HospitalInquiryForm() {
         <button
           type="submit"
           disabled={loading}
-          className="w-full bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white font-bold py-3 rounded-xl transition text-xs"
+          className="w-full bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-sm font-bold min-h-12 px-4 rounded-xl transition"
         >
           {loading ? "Submitting..." : "Submit B2B Inquiry"}
         </button>

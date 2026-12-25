@@ -427,7 +427,7 @@ export function TargetBar({
     <div className="space-y-2">
       <div className="relative h-10 overflow-hidden rounded-xl bg-slate-100">
         <div
-          className={`h-10 rounded-xl transition-all ${covered ? "bg-emerald-500" : "bg-amber-500"}`}
+          className={`h-10 pointer-coarse:h-11 rounded-xl transition-all ${covered ? "bg-emerald-500" : "bg-amber-500"}`}
           style={{ width: `${actualPercent}%` }}
         />
         {/* The threshold as a line across the bar rather than a second bar:
@@ -464,14 +464,14 @@ export function CompositionBars({
       {rows.map((row) => (
         <li key={row.label} className="text-xs">
           <div className="flex items-center gap-3">
-            <span className="w-40 shrink-0 truncate font-semibold text-slate-700">{row.label}</span>
-            <div className="h-4 flex-1 overflow-hidden rounded-full bg-slate-100">
+            <span className="w-28 shrink-0 font-semibold text-slate-700 sm:w-40">{row.label}</span>
+            <div className="h-4 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-100">
               <div
                 className="h-4 rounded-full"
                 style={{ width: `${(row.amountPaise / max) * 100}%`, backgroundColor: color }}
               />
             </div>
-            <span className="w-28 text-right font-bold tabular-nums text-slate-900">
+            <span className="min-w-20 text-right font-bold tabular-nums text-slate-900 sm:w-28">
               {formatValue(row.amountPaise)}
             </span>
           </div>

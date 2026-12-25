@@ -971,6 +971,27 @@ is invisible to any tooling here.
   session pop-up shows "Updating this session…" while any refresh is in flight
   (`usePendingWork`); the wait itself is the server's distance from the database.
 
+- **One way for a button to look, move and answer.** The base layer of
+  `globals.css` sets it for every button in the app: the hand cursor (Tailwind's
+  reset takes it away, and 14,000 of the controls an audit walked had the plain
+  arrow), a 150ms fade on any colour change, a small press (`scale: 0.98`), and
+  the "not allowed" cursor when it is off. `hover:` is redefined there to skip a
+  disabled control. So a new button writes its colours and nothing else.
+  - **A hover never moves the thing under the pointer.** No `whileHover`, no
+    `hover:-translate-y`, no hover scale on a button or a clickable card: it
+    slides out from under the cursor at its edge and flickers. Change its
+    colour, border or shadow. A picture or an arrow *inside* it may move.
+  - **On and off is `SwitchButton`**, never a hand-drawn track. Its knob moves
+    by `translate`; five of the twelve copies it replaced moved `left`, which
+    Tailwind's `transition` does not animate, so the knob jumped.
+    `src/lib/buttonFeel.test.ts` fails on a new copy, and on a lift.
+  - **44px under a finger, everywhere.** A denser desktop height is written
+    `min-h-9 pointer-coarse:min-h-11`; a small (i) keeps its size and grows an
+    invisible edge (`before:absolute before:-inset-3`). A closing cross is a
+    44px square.
+  - **Hidden words inside a table that scrolls need `relative` on the scroll
+    box**, or they escape it and the whole page scrolls sideways.
+  `e2e/button-feel.spec.ts` (BTN-001, BTN-002) checks the public pages.
 - **The one main button on a card is teal, in the back office too.** Admin
   buttons were a mix of teal and near-black for the same kind of action, so
   the colour said nothing. Main action: `bg-teal-700`. Second choice: slate or
