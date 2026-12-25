@@ -695,8 +695,10 @@ test("PL-UI-007 writing a session off is a cost, and it can be undone", async ({
   // The undo has to be a control, not a claim.
   await page.getByRole("button", { name: /Ask for it again/i }).first().click();
   await page.waitForTimeout(500);
-  await page.getByLabel(/^Why$/i).fill("They have been back in touch and want to settle");
-  await page.getByRole("button", { name: /Ask for it again/i }).last().click();
+  const againWhy = page.getByLabel(/^Why$/i);
+  await againWhy.fill("They have been back in touch and want to settle");
+  // The row's own button: other written-off sessions carry the same words.
+  await againWhy.locator("xpath=following::button[normalize-space()='Ask for it again'][1]").click();
   // Reversing re-imposes a debt somebody was told was forgiven, so it asks too.
   const reverseYes = page.getByRole("button", { name: /^Yes$/i });
   await expect(reverseYes).toBeVisible();

@@ -1565,7 +1565,7 @@ admin Today inbox carry two refund rows: *Refunds to hand back*
 session including the home visits - it was the home-visit query alone, so a
 session refunded by hand was invisible, and adding the two together counted
 every cash visit twice because they are the same table) and
-*Refunds that failed*, which nothing was watching before. A failed refund
+*Refunds that need you*, which nothing was watching before. A failed refund
 links to **Sessions → All Sessions** with a `refund_failed` preset, because
 that is where it is fixed. It is counted for a desk that holds Money, whose
 routes send every refund, so Finance is told about it; Operations, who cannot

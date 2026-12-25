@@ -533,7 +533,11 @@ function ProgrammeListRow({ row, canSeeMoney, onOpen }: { row: ProgrammeRow; can
         {canSeeMoney && row.money ? (
           <>
             <p className="font-semibold text-slate-800">
-              {row.money.paidPaise != null ? inr(row.money.paidPaise) : `${inr(row.money.listPricePaise)} offered`}
+              {row.money.paidPaise != null
+                ? inr(row.money.paidPaise)
+                : row.paymentMode === "cash_on_visit"
+                  ? "Cash at each visit"
+                  : `${inr(row.money.listPricePaise)} offered`}
             </p>
             {row.money.discountPaise > 0 && (
               <p className="text-[11px] text-emerald-700">

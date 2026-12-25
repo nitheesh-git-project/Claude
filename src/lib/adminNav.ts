@@ -268,7 +268,7 @@ export const ADMIN_SECTIONS: AdminSectionDef[] = [
         key: "new",
         label: "Book a session",
         requiresManage: true,
-        blurb: "Book an online session or a home visit on a patient's behalf.",
+        blurb: "Book an online session for a patient who called.",
         example: "Book Asha's next knee session for Wednesday at 4.",
       },
     ],

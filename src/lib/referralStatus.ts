@@ -1,11 +1,11 @@
 export const REFERRAL_STATUS_LABELS: Record<string, string> = {
-  pending_review: "Pending Review",
-  therapist_assigned: "Therapist Assigned",
-  // "Registration link sent", not "Invite Sent". A patient inviting a friend
+  pending_review: "Needs an answer",
+  therapist_assigned: "Therapist assigned",
+  // "Registration link sent", not "Invite sent". A patient inviting a friend
   // is a different feature with its own screens (see inviteRewards.ts), and
   // one back office cannot have two things called an invite -- this one is
   // specifically the link a hospital-referred patient registers with.
-  invite_sent: "Registration Link Sent",
+  invite_sent: "Registration link sent",
   converted: "Registered",
   declined: "Declined",
   // The partner took it back -- kept apart from `declined`, which is the
@@ -14,7 +14,7 @@ export const REFERRAL_STATUS_LABELS: Record<string, string> = {
 };
 
 /** The partner's word for a status: the same as the filter chips on their
- *  Referrals screen. The clinic says "Pending Review"; a partner sees "Waiting
+ *  Referrals screen. The clinic says "Needs an answer"; a partner sees "Waiting
  *  on the clinic", and the badge used to disagree with the chip beside it. */
 const PARTNER_LABELS: Record<string, string> = {
   pending_review: "Waiting on the clinic",

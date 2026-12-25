@@ -151,7 +151,7 @@ export default function AdminSlotPicker({
           {!openHoursLoading && (
           <div>
             <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500 mb-1.5">
-              {openHoursChecked ? "Available times" : "Time"} ({zoneLabel(timeZone)})
+              {openHoursChecked ? "Available times" : "Time"} · {zoneLabel(timeZone)}
             </p>
             {hours.length === 0 ? (
               <p className="text-[11px] text-slate-500">

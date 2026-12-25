@@ -1,5 +1,7 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
+import Fold from "@/components/admin/Fold";
 import { Fragment, useRef, useState, useTransition, type ReactNode } from "react";
 import { formatClinicDate, formatClinicDateTime } from "@/lib/formatDateTime";
 import { useRouter } from "@/lib/useRouter";
@@ -160,6 +162,8 @@ export default function RiskSignalsTab({
   const sweepSummary = summariseRiskSweep(sweep, ruleLabel);
   const cases = groupIntoCases(signals);
   const open = cases.filter((c) => c.status === "open" || c.status === "reviewing");
+  // A link to one case has to show it, open or closed.
+  const openClosed = (useSearchParams()?.get("view") ?? "").startsWith("case:");
   const closed = cases.filter((c) => !(c.status === "open" || c.status === "reviewing"));
   const names = new Map(Object.entries(evidenceNames));
   const caseNode = (c: RiskCase<RiskSignalRow>, review: boolean) => (
@@ -178,7 +182,7 @@ export default function RiskSignalsTab({
       <SurfaceCard
         title="Risk signals"
         icon="fa-triangle-exclamation"
-        subtitle="Patterns worth a person's attention. Nothing here changes anything on its own - no account is suspended, no payout is held, and no therapist is hidden because a rule fired."
+        subtitle="Things that look odd and need a person to look. Nothing happens to anybody on its own."
       >
         {scopeNote && (
           <p className="mb-4 inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
@@ -245,10 +249,11 @@ export default function RiskSignalsTab({
       )}
 
       {(closed.length > 0 || readIssues.closedSignals) && (
-        <SurfaceCard
+        <Fold
           title="Already looked at"
           icon="fa-clock-rotate-left"
-          subtitle="Closed cases and what closed them - a person's conclusion, or the check finding the cause fixed. If it happens again, a fresh case is raised rather than this one reopening."
+          now={readIssues.closedSignals ? "Couldn't be loaded" : `${closed.length} closed. If it happens again you get a new one`}
+          defaultOpen={openClosed}
         >
           <TrailNotices
             noun="closed signals"
@@ -264,7 +269,7 @@ export default function RiskSignalsTab({
             filterLabel="Filter closed cases"
             focusPrefix="case:"
           />
-        </SurfaceCard>
+        </Fold>
       )}
     </div>
   );
@@ -453,17 +458,6 @@ function CaseCard({
               <span className="font-semibold text-slate-900">Why it matters: </span>
               {explanation.whyItMatters}
             </p>
-            {(signal.status === "open" || signal.status === "reviewing") &&
-              explanation.likelyCauses.length > 0 && (
-              <div className="mt-2">
-                <p className="font-semibold text-slate-900">Usually one of these:</p>
-                <ul className="mt-0.5 list-disc space-y-0.5 pl-4 text-slate-700">
-                  {explanation.likelyCauses.map((c) => (
-                    <li key={c}>{c}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
             <p className="mt-2 text-[11px] text-slate-500">
               Noticed {formatClinicDateTime(signal.detectedAt)}
             </p>
@@ -475,8 +469,7 @@ function CaseCard({
         <div className="mt-4">
           <p className="font-semibold text-slate-900">How to fix it</p>
           <p className="text-[11px] text-slate-500">
-            Each link opens the screen that owns the change. Once the record is put right, this
-            case closes itself at the next check.
+            Once it is put right, this closes by itself at the next check.
           </p>
           <ul className="mt-2 grid gap-2 sm:grid-cols-2">
             {fixes.map((f) => (
@@ -499,9 +492,21 @@ function CaseCard({
 
       <details className="mt-4">
         <summary className="cursor-pointer text-[11px] font-semibold text-slate-600 hover:text-slate-900">
-          What the check saw
+          What usually causes it, and what the check saw
         </summary>
         <div className="mt-2 space-y-3">
+          {explained.map(({ signal, explanation }) =>
+            (signal.status === "open" || signal.status === "reviewing") && explanation.likelyCauses.length > 0 ? (
+              <div key={`why-${signal.id}`}>
+                <p className="font-semibold text-slate-900">Usually one of these:</p>
+                <ul className="mt-0.5 list-disc space-y-0.5 pl-4 text-slate-700">
+                  {explanation.likelyCauses.map((c) => (
+                    <li key={c}>{c}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : null
+          )}
           {riskCase.signals.map((s) => {
             const lines = evidenceLines(s.evidence, names);
             return (
@@ -657,10 +662,10 @@ function RulesPanel({
   }
 
   return (
-    <SurfaceCard
+    <Fold
       title="What is being watched"
       icon="fa-sliders"
-      subtitle="Each of these looks for one pattern. None of them does anything on its own."
+      now={detectorsEnabled ? `${rules.filter((r) => r.enabled).length} of ${rules.length} checks on` : "Every check is off"}
     >
       <label className="flex cursor-pointer items-start gap-3 border-b border-slate-100 pb-4">
         <input
@@ -732,7 +737,7 @@ function RulesPanel({
       </ul>
 
       {error && <p className="mt-4 text-xs font-semibold text-red-600">{error}</p>}
-    </SurfaceCard>
+    </Fold>
   );
 }
 
@@ -832,12 +837,16 @@ function FlaggedMessages({
   const delivered = flags.filter((f) => !f.blocked);
 
   return (
-    <SurfaceCard
+    <Fold
       id="risk-flagged-messages"
       title="Messages the check caught"
       icon="fa-comment-slash"
-      subtitle="What was written, and whether it was delivered. A phone number in an instruction is usually nothing; a payment handle never is."
+      now={flags.length > 0 ? `${flags.length} caught, ${blocked.length} not sent` : readFailed ? "Couldn't be loaded" : "Nothing caught"}
+      defaultOpen={flags.length > 0 || readFailed}
     >
+      <p className="mb-3 text-sm text-slate-600">
+        A phone number in an instruction is usually nothing. A payment handle never is.
+      </p>
       <TrailNotices noun="caught messages" readFailed={readFailed} windowed={windowed} windowSize={windowSize} />
       {readFailed && flags.length === 0 ? null : flags.length === 0 ? (
         <EmptyState
@@ -875,7 +884,7 @@ function FlaggedMessages({
           )}
         </>
       )}
-    </SurfaceCard>
+    </Fold>
   );
 }
 
@@ -928,12 +937,16 @@ function RevealTrail({
   windowSize: number;
 }) {
   return (
-    <SurfaceCard
+    <Fold
       id="risk-contact-reveals"
       title="Contact details shown"
       icon="fa-address-book"
-      subtitle="Every time a therapist unmasked a patient's number. Revealing is allowed and expected - this is the record that it happened."
+      now={reveals.length > 0 ? `${reveals.length} times a therapist opened a patient's number` : readFailed ? "Couldn't be loaded" : "No number opened yet"}
+      defaultOpen={readFailed}
     >
+      <p className="mb-3 text-sm text-slate-600">
+        A therapist is allowed to open a number. This is the record that they did.
+      </p>
       <TrailNotices noun="reveals" readFailed={readFailed} windowed={windowed} windowSize={windowSize} />
       {readFailed && reveals.length === 0 ? null : reveals.length === 0 ? (
         <EmptyState
@@ -962,7 +975,7 @@ function RevealTrail({
           storageKey="admin-contact-reveals"
         />
       )}
-    </SurfaceCard>
+    </Fold>
   );
 }
 

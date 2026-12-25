@@ -815,7 +815,7 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   that works it differs from the one it opens (Approvals open on Today and
   are worked with `people:manage`), and `buildTodo`, the one list on Home,
   counts by it -- Finance is not told two accounts
-  are waiting on it. *Refunds that failed* is the same case the other way
+  are waiting on it. *Refunds that need you* is the same case the other way
   round: it opens on Sessions and is worked with `money:manage`, because
   every refund route is, so Finance is told and Operations is not.
 - **Home -> Approvals -> Health Profile reviews lists the rows the Today counts
@@ -856,7 +856,7 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   directory.
 - **Partner referrals filter by status, and a count opens what it
   counted.** Each referral row carries `group = status`, so the chips
-  (Needs triage, Therapist assigned, Invite sent, Booked, Declined,
+  (Needs an answer, Therapist assigned, Link sent, Registered, Declined,
   Withdrawn) show. `PagedList` takes `viewPresets` (a `?view=` value ->
   chip) and `focusPrefix` (`?view=partner:<id>` shows that one item with a
   way back to the list); Home's "Hospital referrals to assign" links with
@@ -883,7 +883,26 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
 - **All Sessions has one search box.** A patient, a therapist, a session ID
   or a programme ID (new, old SP/HS, or pasted with progress) in the same
   type-to-search field; the patient filter lists patients only (the screen
-  still receives everyone, to name rows); below `sm` each session is a card.
+  still receives everyone, to name rows); below `lg` each session is a card.
+  The table is six columns, each answering one question (when, who, with
+  whom, for what, what it costs and whether it is paid, where it stands),
+  never one column per database field. Therapist, patient and payment
+  filters sit behind *More filters*, which opens by itself while one is on:
+  a filter that is on is never hidden.
+- **Every screen opens on what needs somebody, and the rest is one line
+  that says where it stands.** Hospitals is referrals to answer, then
+  enquiries, then partners, with a partner's account actions behind
+  *Manage*. Risk & safety is the open cases; messages caught, contact
+  details shown, what is watched and closed cases are `Fold`s (a link to a
+  case opens the closed list). A patient's or therapist's page is who they
+  are, their sessions (the newest eight, then *Show all*), the money, then
+  folds for ratings and attendance, agreements, who can see the record and
+  change requests. A history of eight entries or fewer has no filters.
+- **Setting names are said in words wherever activity is listed**
+  (`activitySubject`, `src/lib/adminActivityLog.ts`), never as the column.
+- **How a payment was made is read off its row** (`modeOfPayment`,
+  `src/lib/paymentHistory.ts`): Razorpay only where there is a Razorpay
+  payment ID, *Cash* for cash, *Recorded by the clinic* otherwise.
 - **No internal terms on a back-office screen.** Health Profile, not Care
   Record / Patient Conditions / care intake / condition data; the person's
   name, not "Submitted by therapist"; no "People scope", "append-only",

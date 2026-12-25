@@ -85,9 +85,9 @@ pending_review ──assign therapist──> therapist_assigned
 
 | State | Label shown | `withClinic` | `accepted` | `closed` | `withdrawable` |
 | --- | --- | --- | --- | --- | --- |
-| `pending_review` | Pending Review | ✓ | | | ✓ |
-| `therapist_assigned` | Therapist Assigned | ✓ | ✓ | | ✓ |
-| `invite_sent` | Registration Link Sent | | ✓ | | |
+| `pending_review` | Needs an answer | ✓ | | | ✓ |
+| `therapist_assigned` | Therapist assigned | ✓ | ✓ | | ✓ |
+| `invite_sent` | Registration link sent | | ✓ | | |
 | `converted` | Registered | | ✓ | ✓ | |
 | `declined` | Declined | | | ✓ | |
 

@@ -64,7 +64,7 @@ Consultation first, how a course of treatment is bought, the therapist lock, wha
   each recommendation with the purchase it became
   (`src/lib/adminProgrammesServer.ts`) and decides one stage per row in
   `programmeStage` (`src/lib/programmePipeline.ts`): the pipeline
-  *Waiting approval -> With patient -> Paid - nothing booked -> In progress
+  *Waiting approval -> With patient -> Bought - nothing booked -> In progress
   -> Completed*, and the stops *Declined, Not approved, Withdrawn, Lapsed,
   Expired, Refunded*. A purchase's own state wins over its plan's, and an
   abandoned checkout is not a programme. The pipeline tiles count over

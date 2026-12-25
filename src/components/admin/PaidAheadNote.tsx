@@ -30,15 +30,15 @@ export default function PaidAheadNote({
       data-testid="paid-ahead-note"
     >
       <p>
-        <strong>Paid for upcoming sessions: ₹{formatRupees(ahead.netPaise)}</strong> from {ahead.count}{" "}
-        session{ahead.count === 1 ? "" : "s"} dated after this range
+        <strong>₹{formatRupees(ahead.netPaise)} more is already paid</strong>, for {ahead.count}{" "}
+        session{ahead.count === 1 ? "" : "s"} still to come
         {ahead.refundedPaise > 0 ? ` (₹${formatRupees(ahead.paidPaise)} paid, ₹${formatRupees(ahead.refundedPaise)} refunded)` : ""}.
-        Money counts on the session&apos;s date, so it joins these figures when the session takes place.
+        It counts on the day of the session.
       </p>
       <button
         type="button"
         onClick={() => onInclude(istDateKey(latest))}
-        className="shrink-0 rounded-lg border border-sky-300 bg-white px-3 py-1.5 font-semibold text-sky-800 hover:bg-sky-100"
+        className="shrink-0 rounded-lg border border-sky-300 bg-white px-3 min-h-11 font-semibold text-sky-800 hover:bg-sky-100"
       >
         Show up to {formatClinicDate(latest)}
       </button>

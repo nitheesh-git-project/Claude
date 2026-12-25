@@ -39,6 +39,8 @@ const ACTOR_LABEL: Record<ActivityActorRole, string> = {
   system: "System",
 };
 
+/** A history this short is read whole, so it gets no filters. */
+const SHORT = 8;
 const PAGE = 50;
 
 /**
@@ -141,6 +143,8 @@ export default function ActivityTimeline({
         <p className="mt-4 text-xs text-slate-500">Nothing recorded yet.</p>
       ) : (
         <>
+          {/* Nine controls over four lines is more to read than the lines. */}
+          {(events.length > SHORT || filtering) && (
           <div className="mt-4 space-y-3">
             <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by what happened">
               {facets.categories.map((c) => (
@@ -211,6 +215,7 @@ export default function ActivityTimeline({
               )}
             </div>
           </div>
+          )}
 
           {filtered.length === 0 ? (
             <p className="mt-5 text-xs text-slate-500">Nothing matches these filters.</p>

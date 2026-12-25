@@ -375,12 +375,12 @@ export default function AdminCountryPricingTab({ rows, roundingAvailable, settin
             ))}
           </div>
           {samples.length > 0 && (
-            <label className="text-xs font-semibold text-slate-600">
+            <label className="min-w-0 max-w-full text-xs font-semibold text-slate-600">
               <span className="mb-1 block">Preview with</span>
               <select
                 value={sample?.id ?? ""}
                 onChange={(e) => setSampleId(e.target.value)}
-                className="h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm font-medium text-slate-800"
+                className="h-11 w-full max-w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-medium text-slate-800"
               >
                 {samples.map((s) => (
                   <option key={s.id} value={s.id}>

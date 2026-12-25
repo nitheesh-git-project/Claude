@@ -60,8 +60,8 @@ export default function RatingManager({
   const rounded = average === null ? 0 : Math.round(average);
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 mb-6">
-      <h2 className="text-[11px] font-bold uppercase tracking-wider text-teal-700">{title}</h2>
+    <div className="mb-5 border-b border-slate-100 pb-5">
+      <h3 className="font-semibold text-slate-900">{title}</h3>
       {error && <p className="text-[11px] text-red-600 mt-2">{error}</p>}
       <div className="mt-3 grid gap-6 md:grid-cols-[200px_minmax(0,1fr)] xl:grid-cols-[220px_minmax(0,1fr)_240px] xl:items-center">
         <div>
@@ -86,6 +86,8 @@ export default function RatingManager({
           )}
         </div>
 
+        {/* Five empty bars say nothing "No ratings yet" has not. */}
+        {average !== null && (
         <ul className="space-y-1.5" aria-label="Ratings by star">
           {[5, 4, 3, 2, 1].map((star) => {
             const n = bars[star - 1] ?? 0;
@@ -107,6 +109,7 @@ export default function RatingManager({
             );
           })}
         </ul>
+        )}
 
         {onToggleVisible && visible !== undefined && (
           <div className="space-y-1.5 md:col-span-2 xl:col-span-1">

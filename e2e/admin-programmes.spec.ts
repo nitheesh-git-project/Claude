@@ -261,7 +261,7 @@ test("PRG-002: completing a session moves the ID from -0/5 to -1/5", async ({ pa
   await openProgrammes(page, fixture.programmeCode);
   const row = programmeRow(page, fixture.programmeCode);
   await expect(row).toContainText(`${fixture.programmeCode}-0/${SESSIONS}`, { timeout: 30_000 });
-  await expect(row).toContainText("Paid - nothing booked");
+  await expect(row).toContainText("Bought - nothing booked");
 
   fixture.sessionId = await insertCompletedSession(purchase.id, 1);
   const { data: session } = await db.from("appointments").select("session_code").eq("id", fixture.sessionId).single();

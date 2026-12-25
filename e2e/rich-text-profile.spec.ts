@@ -35,6 +35,7 @@ test.describe("Formatted therapist profile copy", () => {
     try {
       await page.goto(`${BASE}/admin/dashboard/therapists/${therapistId}`);
       const field = page.getByTestId("display-content");
+      await page.getByText("Extra words on the team page").filter({ visible: true }).click({ timeout: 60_000 });
       await expect(field).toBeVisible({ timeout: 60_000 });
       await field.getByRole("button", { name: /^(Edit|Add)$/ }).click();
 

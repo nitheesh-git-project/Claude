@@ -166,7 +166,11 @@ function accessNoteFor(scope: AdminScope): AdminAccessNote | null {
   const allowed = sectionsForScope(scope);
   return {
     blurb: ADMIN_SCOPE_BLURBS[scope],
-    sections: SCOPE_SECTIONS.filter((s) => scopeCanManage(scope, s.key)).map((s) => s.label),
+    // Finance has one screen under Prices & areas, so "you don't: Prices &
+    // areas" alone would contradict its own menu.
+    sections: SCOPE_SECTIONS.filter((s) => scopeCanManage(scope, s.key))
+      .map((s) => s.label)
+      .concat(scopeCanManage(scope, "money") && !allowed.includes("catalog") ? ["Offers & codes"] : []),
     readOnly: SCOPE_SECTIONS.filter(
       (s) => allowed.includes(s.key) && !scopeCanManage(scope, s.key)
     ).map((s) => s.label),

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  modeOfPayment,
   buildPatientTransactions,
   computePatientPaymentSummary,
   type PaymentAppointment,
@@ -74,5 +75,13 @@ describe("Money in from a patient", () => {
   it("behaves as before when no payments are passed", () => {
     const settled = session({ payment_status: "paid", amount_paid_paise: 49_900, paid_at: "2026-11-28T11:00:00.000Z", pay_later_payment_id: "plp1" });
     expect(buildPatientTransactions([settled], [], new Map())).toHaveLength(1);
+  });
+});
+
+describe("modeOfPayment", () => {
+  it("claims Razorpay only where there is a Razorpay payment", () => {
+    expect(modeOfPayment({ razorpay_payment_id: "pay_1" })).toBe("Online via Razorpay");
+    expect(modeOfPayment({ razorpay_payment_id: null, payment_method: "cash" })).toBe("Cash");
+    expect(modeOfPayment({ razorpay_payment_id: null })).toBe("Recorded by the clinic");
   });
 });

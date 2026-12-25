@@ -60,33 +60,96 @@ type Category = {
 };
 type SortKey = "date" | "time" | "therapist" | "patient" | "category" | "price" | "status";
 
+type Appt = SessionDetailAppointment;
+type Row = { a: Appt; patientName: string; therapistName: string; categoryTitle: string; price: number; isVisit: boolean };
+
+/** One or two sorts in a heading: a column that shows two things sorts by either. */
 function SortHeader({
-  label,
-  sortKeyName,
+  keys,
   sortKey,
   sortDir,
   onToggle,
-  title,
 }: {
-  label: string;
-  sortKeyName: SortKey;
+  keys: { key: SortKey; label: string; title?: string }[];
   sortKey: SortKey;
   sortDir: "asc" | "desc";
   onToggle: (key: SortKey) => void;
-  title?: string;
 }) {
-  const active = sortKey === sortKeyName;
+  const active = keys.some((k) => k.key === sortKey);
   return (
     <th
-      onClick={() => onToggle(sortKeyName)}
-      title={title}
-      className={`py-2 pr-3 font-semibold cursor-pointer select-none whitespace-nowrap transition ${
-        active ? "text-slate-900" : "hover:text-slate-800"
-      }`}
+      scope="col"
+      aria-sort={active ? (sortDir === "asc" ? "ascending" : "descending") : undefined}
+      className="whitespace-nowrap py-1 pr-4 font-semibold"
     >
-      {label} {active && (sortDir === "asc" ? "▲" : "▼")}
+      {keys.map((k, i) => (
+        <span key={k.key}>
+          {i > 0 && <span aria-hidden="true"> · </span>}
+          <button
+            type="button"
+            onClick={() => onToggle(k.key)}
+            title={k.title}
+            className={`min-h-9 font-semibold transition hover:text-slate-900 ${sortKey === k.key ? "text-slate-900" : ""}`}
+          >
+            {k.label}
+            {sortKey === k.key && <span aria-hidden="true"> {sortDir === "asc" ? "▲" : "▼"}</span>}
+          </button>
+        </span>
+      ))}
     </th>
   );
+}
+
+const PAYMENT_TONE = {
+  good: "text-green-700 bg-green-50",
+  warn: "text-amber-800 bg-amber-50",
+  bad: "text-red-700 bg-red-50",
+  none: "text-slate-600 bg-slate-100",
+} as const;
+
+/** The shared reading (sessionPaymentState.ts), never the raw column: "unpaid"
+ *  on a session the patient sees as Owed was two words for one debt. */
+function PaymentChip({ a }: { a: Appt }) {
+  const { label, tone } = describeSessionPayment(a);
+  return (
+    <span className={`rounded-full px-2 py-0.5 font-semibold ${PAYMENT_TONE[tone as keyof typeof PAYMENT_TONE] ?? PAYMENT_TONE.none}`}>
+      {label}
+    </span>
+  );
+}
+
+function StatusChip({ a }: { a: Appt }) {
+  return (
+    <span className={`whitespace-nowrap rounded-full px-2 py-1 font-semibold capitalize ${sessionStatusStyle(a.status, a.no_show)}`}>
+      {a.no_show ? "No-show" : a.status}
+    </span>
+  );
+}
+
+function PriceText({ a, price }: { a: Appt; price: number }) {
+  const { free, line } = describePriceBreakdown(a);
+  return (
+    <span className="whitespace-nowrap font-semibold tabular-nums text-slate-800" title={line ?? undefined}>
+      {free ? "Free" : `₹${formatRupees(price)}`}
+      {a.payment_status !== "paid" && <span className="font-normal text-slate-500"> (est.)</span>}
+    </span>
+  );
+}
+
+/** What this session is waiting for, if anything. The row opens the drawer,
+ *  where it is done, so each chip names the action rather than the problem. */
+function NextStepChip({ a, isVisit, pick }: { a: Appt; isVisit: boolean; pick?: ProgrammePick | null }) {
+  const chip = (text: string, tone: string) => (
+    <span className={`inline-block rounded-full px-2 py-0.5 font-semibold ${tone}`}>{text}</span>
+  );
+  if (needsTherapist(a, isVisit)) return <span className="-ml-1.5 inline-block"><TapToAssignChip pick={pick} /></span>;
+  // Its time passed with nobody on it: not an assign.
+  if (missedNeedsFollowUp(a, isVisit)) return chip("Missed - refund or move", "bg-red-100 text-red-800");
+  // Not work yet: it assigns itself once paid.
+  if (awaitsPatientPayment(a, isVisit)) return chip("Awaiting payment", "bg-slate-100 text-slate-600");
+  if (needsConfirming(a)) return chip("Tap to confirm", "bg-amber-100 text-amber-800");
+  if (awaitsPayLaterApproval(a)) return chip("Approve pay later", "bg-amber-100 text-amber-800");
+  return null;
 }
 
 const FILTER_STORAGE_KEY = "admin.allSessions.filters";
@@ -105,6 +168,15 @@ type SavedFilters = {
 
 function selectCls() {
   return "p-2 rounded-lg border border-slate-300 text-xs bg-white";
+}
+
+function sessionDay(slotTime: string): string {
+  return new Date(slotTime).toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "Asia/Kolkata",
+  });
 }
 
 export default function AdminAllSessionsTab({
@@ -318,6 +390,10 @@ export default function AdminAllSessionsTab({
     therapistFilter,
     patientFilter,
   ]);
+  const [moreOpen, setMoreOpen] = useState(false);
+  // Open by itself while one of them is on: a filter nobody can see is a
+  // list that looks wrong.
+  const showMore = moreOpen || paymentFilter !== "all" || therapistFilter !== "all" || patientFilter !== "all";
   const [sortKey, setSortKey] = useState<SortKey>("date");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
 
@@ -592,8 +668,7 @@ export default function AdminAllSessionsTab({
             </span>
           </h2>
           <p className="text-xs text-slate-500 mt-1">
-            Every session and every home visit - upcoming, delivered and cancelled - with
-            ratings from both sides. Click a row for the full record.
+            Tap one to see everything about it.
           </p>
         </div>
         <DataExportButtons
@@ -717,48 +792,60 @@ export default function AdminAllSessionsTab({
             <option value="cancelled">Cancelled</option>
             <option value="no_show">No-show</option>
           </select>
-          <select
-            aria-label="Filter by payment status"
-            value={paymentFilter}
-            onChange={(e) => setPaymentFilter(e.target.value)}
-            className={selectCls()}
+          <button
+            type="button"
+            onClick={() => setMoreOpen((v) => !v)}
+            aria-expanded={showMore}
+            className="min-h-9 rounded-lg px-2 text-xs font-semibold text-teal-700 hover:underline"
           >
-            <option value="all">Any payment</option>
-            <option value="paid">Paid</option>
-            <option value="unpaid">Unpaid</option>
-            <option value="pay_later">Pay later</option>
-            <option value="refunded">Refunded</option>
-            <option value="refund_pending">Refund to hand back</option>
-            <option value="refund_failed">Refund failed</option>
-          </select>
-          <select
-            aria-label="Filter by therapist"
-            value={therapistFilter}
-            onChange={(e) => setTherapistFilter(e.target.value)}
-            className={selectCls()}
-          >
-            <option value="all">Any therapist</option>
-            {therapists.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.full_name}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="Filter by patient"
-            value={patientFilter}
-            onChange={(e) => setPatientFilter(e.target.value)}
-            className={selectCls()}
-          >
-            <option value="all">Any patient</option>
-            {(patientOptions ?? people)
-              .filter((p) => p.full_name)
-              .map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.full_name}
-                </option>
-              ))}
-          </select>
+            {showMore ? "Fewer filters" : "More filters"}
+          </button>
+          {showMore && (
+            <>
+              <select
+                aria-label="Filter by payment status"
+                value={paymentFilter}
+                onChange={(e) => setPaymentFilter(e.target.value)}
+                className={selectCls()}
+              >
+                <option value="all">Any payment</option>
+                <option value="paid">Paid</option>
+                <option value="unpaid">Unpaid</option>
+                <option value="pay_later">Pay later</option>
+                <option value="refunded">Refunded</option>
+                <option value="refund_pending">Refund to hand back</option>
+                <option value="refund_failed">Refund failed</option>
+              </select>
+              <select
+                aria-label="Filter by therapist"
+                value={therapistFilter}
+                onChange={(e) => setTherapistFilter(e.target.value)}
+                className={selectCls()}
+              >
+                <option value="all">Any therapist</option>
+                {therapists.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.full_name}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Filter by patient"
+                value={patientFilter}
+                onChange={(e) => setPatientFilter(e.target.value)}
+                className={selectCls()}
+              >
+                <option value="all">Any patient</option>
+                {(patientOptions ?? people)
+                  .filter((p) => p.full_name)
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.full_name}
+                    </option>
+                  ))}
+              </select>
+            </>
+          )}
           {filtersActive && (
             <button
               onClick={clearFilters}
@@ -768,101 +855,44 @@ export default function AdminAllSessionsTab({
             </button>
           )}
         </div>
-        <p className="mt-2 text-[11px] text-slate-500">
-          {filtersActive
-            ? "These filters are remembered on this device - clear them to see everything."
-            : "Filters are remembered on this device, except the date range."}{" "}
-          Unpaid is normal for a cash-on-visit home visit - money changes hands at the door,
-          so check the visit itself rather than reading payment status as “never paid”.
-        </p>
+        {filtersActive && (
+          <p className="mt-2 text-[11px] text-slate-600">Remembered on this device. Clear them to see everything.</p>
+        )}
       </div>
 
-      {/* Below sm the thirteen-column table is a sideways scroll in which
-          the patient and the status are never on screen together, so each
-          session is a card. Same rows, same drawer on tap. */}
-      <ul className="space-y-2 sm:hidden" data-testid="sessions-cards">
+      {/* Below sm a table is a sideways scroll in which the patient and the
+          status are never on screen together, so each session is a card. Same
+          rows, same drawer on tap. */}
+      <ul className="space-y-2 lg:hidden" data-testid="sessions-cards">
         {visibleRows.length === 0 ? (
           <li className="py-6 text-center text-xs text-slate-500">No sessions match these filters.</li>
         ) : (
-          visibleRows.map(({ a, patientName, therapistName, price, isVisit, categoryTitle }) => (
+          visibleRows.map(({ a, patientName, therapistName, price, isVisit, categoryTitle }: Row) => (
             <li key={a.id}>
               <button
                 type="button"
                 onClick={() => setSelectedId(a.id)}
                 className="w-full rounded-xl border border-slate-200 bg-white p-3.5 text-left text-xs transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-teal-600"
               >
-                <span className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-mono text-slate-500">{a.session_code ?? "-"}</span>
-                  <span
-                    className={`capitalize font-semibold px-2 py-1 rounded-full ${
-                      sessionStatusStyle(a.status, a.no_show)
-                    }`}
-                  >
-                    {a.no_show ? "No-show" : a.status}
-                  </span>
+                <span className="flex items-start justify-between gap-2">
+                  <span className="font-bold text-slate-900">{patientName}</span>
+                  <StatusChip a={a} />
                 </span>
-                <span className="mt-1.5 block font-bold text-slate-900">{patientName}</span>
-                <span className="block text-slate-600">
-                  {therapistName}
-                  {needsTherapist(a, homeVisitMap.has(a.id)) && (
-                    <span className="ml-1.5 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
-                      Tap to assign
-                    </span>
-                  )}
-                  {missedNeedsFollowUp(a, homeVisitMap.has(a.id)) && (
-                    <span className="ml-1.5 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-800">
-                      Missed - refund or move
-                    </span>
-                  )}
-                  {awaitsPatientPayment(a, homeVisitMap.has(a.id)) && (
-                    <span className="ml-1.5 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
-                      Awaiting payment
-                    </span>
-                  )}
-                  {needsConfirming(a) && (
-                    <span className="ml-1.5 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
-                      Tap to confirm
-                    </span>
-                  )}
-                  {awaitsPayLaterApproval(a) && (
-                    <span className="ml-1.5 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
-                      Approve pay later
-                    </span>
-                  )}
-                </span>
-                <span className="mt-1 block text-slate-500">
+                <span className="mt-0.5 block font-semibold text-slate-700">
                   {a.slot_time
-                    ? `${new Date(a.slot_time).toLocaleDateString("en-IN", {
-                        day: "2-digit",
-                        month: "short",
-                        year: "numeric",
-                        timeZone: "Asia/Kolkata",
-                      })}, ${formatSlotRange(a.slot_time, a.duration_minutes ?? BASE_DURATION_MINUTES)}`
+                    ? `${sessionDay(a.slot_time)}, ${formatSlotRange(a.slot_time, a.duration_minutes ?? BASE_DURATION_MINUTES)}`
                     : "No time set"}
-                  {" · "}
-                  {isVisit ? "Home visit" : "Online"} · {categoryTitle}
                 </span>
-                <span className="mt-1 flex flex-wrap items-center gap-2">
-                  <span className="font-semibold tabular-nums text-slate-700" title={describePriceBreakdown(a).line ?? undefined}>
-                    {describePriceBreakdown(a).free ? "Free" : `₹${formatRupees(price)}`}
-                    {a.payment_status !== "paid" && <span className="font-normal text-slate-500"> (est.)</span>}
-                  </span>
-                  {/* The shared reading (sessionPaymentState.ts), not the raw
-                      column: "unpaid" on a delivered pay-later session the
-                      patient sees as Owed was two words for one debt. */}
-                  <span className={`font-semibold px-2 py-0.5 rounded-full ${
-                      describeSessionPayment(a).tone === "good"
-                        ? "text-green-700 bg-green-50"
-                        : describeSessionPayment(a).tone === "warn"
-                          ? "text-amber-800 bg-amber-50"
-                          : describeSessionPayment(a).tone === "bad"
-                            ? "text-red-700 bg-red-50"
-                            : "text-slate-600 bg-slate-100"
-                    }`}>
-                    {describeSessionPayment(a).label}
-                  </span>
+                <span className="mt-0.5 block text-slate-600">
+                  {isVisit ? "Home visit" : "Online"} · {categoryTitle} · {therapistName}
+                </span>
+                <span className="mt-1.5 flex flex-wrap items-center gap-2">
+                  <NextStepChip a={a} isVisit={isVisit} pick={programmePicks[a.id]} />
+                  <PriceText a={a} price={price} />
+                  <PaymentChip a={a} />
                   {canSeeMoney && <RefundChip row={a} className="flex w-fit text-[10px]" />}
                   {programmeTags[a.id] && <ProgrammeIdChip tag={programmeTags[a.id]} size="xs" />}
+                  <span className="font-mono text-slate-500">{a.session_code ?? "-"}</span>
                 </span>
               </button>
             </li>
@@ -870,169 +900,99 @@ export default function AdminAllSessionsTab({
         )}
       </ul>
 
-      <div className="hidden overflow-x-auto sm:block">
-        <table className="w-full text-xs border-collapse">
+      {/* Six columns, two lines each. It was thirteen of one thing: at a
+          laptop's width every name broke over three lines, a programme tag
+          printed a letter per line, and the ratings and Join were off the
+          right-hand edge. */}
+      <div className="relative hidden overflow-x-auto lg:block">
+        <table className="w-full border-collapse text-xs">
           <thead>
-            <tr className="text-left text-slate-500 border-b border-slate-200">
-              <th className="py-2 pr-3 font-semibold">Session ID</th>
-              <SortHeader label="Date" sortKeyName="date" sortKey={sortKey} sortDir={sortDir} onToggle={toggleSort} />
+            <tr className="border-b border-slate-200 text-left text-slate-500">
               <SortHeader
-                label="Time"
-                sortKeyName="time"
+                keys={[
+                  { key: "date", label: "Date" },
+                  { key: "time", label: "Time", title: "Sorts by time of day only, whatever the date" },
+                ]}
                 sortKey={sortKey}
                 sortDir={sortDir}
                 onToggle={toggleSort}
-                title="Sorts by time of day only, independent of date"
               />
-              <th className="py-2 pr-3 font-semibold">Mode</th>
-              <SortHeader label="Therapist" sortKeyName="therapist" sortKey={sortKey} sortDir={sortDir} onToggle={toggleSort} />
-              <SortHeader label="Patient" sortKeyName="patient" sortKey={sortKey} sortDir={sortDir} onToggle={toggleSort} />
-              <SortHeader label="Category" sortKeyName="category" sortKey={sortKey} sortDir={sortDir} onToggle={toggleSort} />
-              <SortHeader label="Price" sortKeyName="price" sortKey={sortKey} sortDir={sortDir} onToggle={toggleSort} />
-              <SortHeader label="Status" sortKeyName="status" sortKey={sortKey} sortDir={sortDir} onToggle={toggleSort} />
-              <th className="py-2 pr-3 font-semibold">Payment</th>
-              <th className="py-2 pr-3 font-semibold">Patient Rating</th>
-              <th className="py-2 pr-3 font-semibold">Therapist Rating</th>
-              <th className="py-2 pr-3 font-semibold">Join</th>
+              <SortHeader keys={[{ key: "patient", label: "Patient" }]} sortKey={sortKey} sortDir={sortDir} onToggle={toggleSort} />
+              <SortHeader keys={[{ key: "therapist", label: "Therapist" }]} sortKey={sortKey} sortDir={sortDir} onToggle={toggleSort} />
+              <SortHeader keys={[{ key: "category", label: "Treatment" }]} sortKey={sortKey} sortDir={sortDir} onToggle={toggleSort} />
+              <SortHeader keys={[{ key: "price", label: "Price" }]} sortKey={sortKey} sortDir={sortDir} onToggle={toggleSort} />
+              <SortHeader keys={[{ key: "status", label: "Status" }]} sortKey={sortKey} sortDir={sortDir} onToggle={toggleSort} />
+              <th scope="col" className="py-1">
+                <span className="sr-only">Join</span>
+              </th>
             </tr>
           </thead>
           <tbody>
             {visibleRows.length === 0 ? (
               <tr>
-                <td colSpan={13} className="py-6 text-center text-slate-500">
+                <td colSpan={7} className="py-6 text-center text-slate-500">
                   No sessions match these filters.
                 </td>
               </tr>
             ) : (
-              visibleRows.map(({ a, patientName, therapistName, categoryTitle, price, isVisit }) => (
+              visibleRows.map(({ a, patientName, therapistName, categoryTitle, price, isVisit }: Row) => (
                 <tr
                   key={a.id}
                   {...rowActivationProps(() => setSelectedId(a.id))}
-                  className="border-b border-slate-100 hover:bg-slate-50 cursor-pointer transition focus:outline-none focus-visible:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teal-600"
+                  className="cursor-pointer border-b border-slate-100 align-top transition hover:bg-slate-50 focus:outline-none focus-visible:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teal-600"
                 >
-                  <td className="py-2 pr-3 text-slate-500 font-mono">
-                    {a.session_code ?? "-"}
+                  <td className="whitespace-nowrap py-3 pr-4 text-slate-600">
+                    <span className="block font-semibold text-slate-900">{a.slot_time ? sessionDay(a.slot_time) : "No time set"}</span>
+                    {a.slot_time && (
+                      <span className="block">{formatSlotRange(a.slot_time, a.duration_minutes ?? BASE_DURATION_MINUTES)}</span>
+                    )}
+                  </td>
+                  <td className="py-3 pr-4">
+                    <span className="block font-semibold text-slate-900">{patientName}</span>
+                    <span className="block font-mono text-slate-500">{a.session_code ?? "-"}</span>
                     {programmeTags[a.id] && (
-                      <span className="mt-1 flex">
-                        <ProgrammeIdChip tag={programmeTags[a.id]} size="xs" />
+                      <span className="mt-1 block whitespace-nowrap">
+                        <ProgrammeIdChip tag={programmeTags[a.id]} size="xs" showBar={false} />
                       </span>
                     )}
                   </td>
-                  <td className="py-2 pr-3 text-slate-600 whitespace-nowrap">
-                    {a.slot_time
-                      ? new Date(a.slot_time).toLocaleDateString("en-IN", {
-                          day: "2-digit",
-                          month: "short",
-                          year: "numeric",
-                          timeZone: "Asia/Kolkata",
-                        })
-                      : "-"}
+                  <td className="py-3 pr-4 text-slate-700">
+                    <span className="block">{therapistName}</span>
+                    <NextStepChip a={a} isVisit={isVisit} pick={programmePicks[a.id]} />
                   </td>
-                  <td className="py-2 pr-3 text-slate-600 whitespace-nowrap">
-                    {formatSlotRange(a.slot_time, a.duration_minutes ?? BASE_DURATION_MINUTES)}
-                  </td>
-                  <td className="py-2 pr-3 whitespace-nowrap">
-                    <span
-                      className={`font-semibold px-2 py-1 rounded-full ${
-                        isVisit ? "text-teal-700 bg-teal-50" : "text-slate-600 bg-slate-100"
-                      }`}
-                    >
+                  <td className="py-3 pr-4 text-slate-700">
+                    <span className="block">{categoryTitle}</span>
+                    <span className={`block ${isVisit ? "font-semibold text-teal-700" : "text-slate-500"}`}>
                       {isVisit ? "Home visit" : "Online"}
                     </span>
                   </td>
-                  <td className="py-2 pr-3 font-bold text-slate-900">
-                    {therapistName}
-                    {needsTherapist(a, homeVisitMap.has(a.id)) && (
-                      // The row already opens the drawer, where the
-                      // assignment is made -- this says so. "needs one"
-                      // named the problem without naming the action, and
-                      // the drawer's own control used to read "Reschedule /
-                      // Reassign", which is the wrong verb for a session
-                      // nobody has ever been assigned to.
-                      <TapToAssignChip pick={programmePicks[a.id]} />
-                    )}
-                    {missedNeedsFollowUp(a, homeVisitMap.has(a.id)) && (
-                      // Its time passed with nobody on it: not an assign.
-                      <span className="ml-1.5 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-800">
-                        Missed - refund or move
-                      </span>
-                    )}
-                    {awaitsPatientPayment(a, homeVisitMap.has(a.id)) && (
-                      // Not work yet: it assigns itself once paid.
-                      <span className="ml-1.5 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
-                        Awaiting payment
-                      </span>
-                    )}
-                    {needsConfirming(a) && (
-                      // A therapist is on it and nobody confirmed it: the
-                      // drawer's Confirm button is the action.
-                      <span className="ml-1.5 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
-                        Tap to confirm
-                      </span>
-                    )}
-                    {awaitsPayLaterApproval(a) && (
-                      <span className="ml-1.5 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
-                        Approve pay later
-                      </span>
-                    )}
-                  </td>
-                  <td className="py-2 pr-3 text-slate-600">{patientName}</td>
-                  <td className="py-2 pr-3 text-slate-500">{categoryTitle}</td>
-                  <td
-                    className="py-2 pr-3 text-slate-700 font-semibold whitespace-nowrap tabular-nums"
-                    title={describePriceBreakdown(a).line ?? undefined}
-                  >
-                    {describePriceBreakdown(a).free ? "Free" : `₹${formatRupees(price)}`}
-                    {a.payment_status !== "paid" && (
-                      <span className="text-slate-500 font-normal"> (est.)</span>
-                    )}
-                  </td>
-                  <td className="py-2 pr-3">
-                    <span
-                      className={`capitalize font-semibold px-2 py-1 rounded-full ${
-                        sessionStatusStyle(a.status, a.no_show)
-                      }`}
-                    >
-                      {a.no_show ? "No-show" : a.status}
+                  <td className="py-3 pr-4">
+                    <PriceText a={a} price={price} />
+                    {/* Under the amount: a refund is a second fact about the
+                        same money, gated the same way the amount is. */}
+                    <span className="mt-1 flex flex-col items-start gap-1">
+                      <PaymentChip a={a} />
+                      {canSeeMoney && <RefundChip row={a} className="flex w-fit text-[10px]" />}
                     </span>
                   </td>
-                  <td className="py-2 pr-3">
-                    <span className={`font-semibold px-2 py-1 rounded-full ${
-                      describeSessionPayment(a).tone === "good"
-                        ? "text-green-700 bg-green-50"
-                        : describeSessionPayment(a).tone === "warn"
-                          ? "text-amber-800 bg-amber-50"
-                          : describeSessionPayment(a).tone === "bad"
-                            ? "text-red-700 bg-red-50"
-                            : "text-slate-600 bg-slate-100"
-                    }`}>
-                      {describeSessionPayment(a).label}
-                    </span>
-                    {/* Under the payment rather than beside it: this column
-                        is already narrow, and a refund is a second fact
-                        about the same money -- and gated the same way the
-                        amount is, since a desk that cannot read what was
-                        paid must not read what was given back either. */}
-                    {canSeeMoney && <RefundChip row={a} className="mt-1 flex w-fit text-[10px]" />}
+                  <td className="py-3 pr-4">
+                    <StatusChip a={a} />
+                    {/* Only once somebody has rated: two empty columns said
+                        nothing on most rows. */}
+                    {a.patient_rating != null && (
+                      <span className="mt-1.5 flex items-center gap-1.5 whitespace-nowrap text-slate-500">
+                        Patient
+                        <RatingChip rating={a.patient_rating} feedback={a.patient_feedback} excluded={a.patient_rating_excluded} />
+                      </span>
+                    )}
+                    {a.therapist_rating != null && (
+                      <span className="mt-1.5 flex items-center gap-1.5 whitespace-nowrap text-slate-500">
+                        Therapist
+                        <RatingChip rating={a.therapist_rating} feedback={a.therapist_feedback} excluded={a.therapist_rating_excluded} />
+                      </span>
+                    )}
                   </td>
-                  <td className="py-2 pr-3">
-                    {/* A chip, not five glyphs: "★ 4.0" scans down a column,
-                        the bubble says there is a note behind it (hover to
-                        read), and an excluded rating is struck through. */}
-                    <RatingChip
-                      rating={a.patient_rating}
-                      feedback={a.patient_feedback}
-                      excluded={a.patient_rating_excluded}
-                    />
-                  </td>
-                  <td className="py-2 pr-3">
-                    <RatingChip
-                      rating={a.therapist_rating}
-                      feedback={a.therapist_feedback}
-                      excluded={a.therapist_rating_excluded}
-                    />
-                  </td>
-                  <td className="py-2 pr-3" onClick={(e) => e.stopPropagation()}>
+                  <td className="py-3 text-right" onClick={(e) => e.stopPropagation()}>
                     <JoinSessionButton
                       meetLink={a.meet_link}
                       slotTime={a.slot_time}

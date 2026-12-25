@@ -253,7 +253,7 @@ export async function POST(request: NextRequest) {
   }
 
   // A visit cancelled in time whose automatic refund Razorpay refused is
-  // listed under "Refunds that failed" until the money goes back. It just
+  // listed under "Refunds that need you" until the money goes back. It just
   // did, so the visit's own record says so and the patient stops being told
   // it is on its way. Only a one-visit purchase is ever refunded that way.
   if (purchase.visit_count === 1) {

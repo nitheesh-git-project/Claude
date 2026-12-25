@@ -227,6 +227,7 @@ import {
 import AdminFeatureControlTab from "@/components/admin/AdminFeatureControlTab";
 import AvatarThumbnail from "@/components/profile/AvatarThumbnail";
 import { formatSlotTime } from "@/lib/formatSlotTime";
+import { activitySubject } from "@/lib/adminActivityLog";
 import { formatReferralStatus } from "@/lib/referralStatus";
 import { hospitalSessionLine } from "@/lib/hospitalEarnings";
 import { PROFILE_FIELD_LABELS, profileChangeValueText } from "@/lib/profileFieldLabels";
@@ -2590,10 +2591,10 @@ export default async function AdminDashboardPage({
       <StatStrip
         cells={[
           {
-            label: "Referrals to triage",
+            label: "Referrals to answer",
             value: String(referralsToTriageCount),
             accent: referralsToTriageCount > 0 ? "bg-amber-500" : "bg-slate-300",
-            note: "Hospitals waiting on an answer",
+            note: "Patients a hospital sent you, waiting for an answer",
             href:
               referralsToTriageCount > 0
                 ? adminScreenHref("people", "partners", "triage")
@@ -2629,310 +2630,13 @@ export default async function AdminDashboardPage({
       {!canManagePeople && <ReadOnlyDeskNote className="mb-6" />}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 mb-8">
         <h2 className="font-display font-bold text-lg text-slate-800 mb-4 flex items-center gap-2">
-          Hospital enquiries
-          {b2bLeads &&
-            b2bLeads.filter((l) => l.status === "new").length > 0 && (
-              <span className="text-xs font-bold text-amber-700 bg-amber-100 px-2 py-1 rounded-full">
-                {b2bLeads.filter((l) => l.status === "new").length} new
-              </span>
-            )}
-        </h2>
-        {!b2bLeads || b2bLeads.length === 0 ? (
-          <p className="text-xs text-slate-500 py-4 text-center">
-            No hospital enquiries yet.
-          </p>
-        ) : (
-          <PagedList
-            noun="lead"
-            storageKey="admin-leads"
-            viewPresets={{ new_leads: "new" }}
-            className="space-y-3"
-            filters={[
-              { key: "new", label: "New" },
-              { key: "contacted", label: "Contacted" },
-              { key: "onboarded", label: "Onboarded" },
-              { key: "declined", label: "Declined" },
-            ]}
-            items={b2bLeads.map((lead) => ({
-              id: lead.id,
-              group: lead.status,
-              node: (
-              <div className="p-4 rounded-xl border border-slate-200 text-xs space-y-3">
-                <div className="flex items-start justify-between flex-wrap gap-2">
-                  <p className="font-bold text-slate-900">{lead.name}</p>
-                  <span className="capitalize font-semibold text-teal-700 bg-teal-50 px-3 py-1 rounded-full">
-                    {lead.status}
-                  </span>
-                </div>
-                {/* Each answer on its own labelled row, and the enquiry itself
-                    with its line breaks intact.
-                    
-                    `org_details` is written by a **textarea** on the public
-                    form, so somebody typing an organisation, a role and an
-                    official email on three lines had all three joined onto one
-                    with "Source:" in front of them -- the whole enquiry read as
-                    a single run-on sentence on the screen the clinic decides
-                    whether to onboard them from. `whitespace-pre-line` is what
-                    keeps what they typed. */}
-                <dl className="grid grid-cols-[5.5rem_1fr] gap-x-3 gap-y-1.5">
-                  <dt className="font-semibold text-slate-500">Phone</dt>
-                  <dd className="text-slate-800">{lead.phone || "-"}</dd>
-                  <dt className="font-semibold text-slate-500">Email</dt>
-                  <dd className="text-slate-800 break-all">{lead.email || "-"}</dd>
-                  <dt className="font-semibold text-slate-500">Source</dt>
-                  <dd className="text-slate-800">{lead.source}</dd>
-                  <dt className="font-semibold text-slate-500">Received</dt>
-                  <dd className="text-slate-800">
-                    {formatClinicDateTimeWithZone(lead.created_at)}
-                  </dd>
-                  {lead.org_details && (
-                    <>
-                      <dt className="font-semibold text-slate-500">Details</dt>
-                      <dd className="whitespace-pre-line text-slate-800">{lead.org_details}</dd>
-                    </>
-                  )}
-                  {/* Why it was declined, from the record People -> Declined
-                      lists. A lead declined before reasons were asked has
-                      none, and shows none. */}
-                  {(() => {
-                    const own =
-                      lead.status === "declined"
-                        ? declinedApplications?.find(
-                            (d) => d.kind === "hospital" && d.source_id === lead.id
-                          )
-                        : undefined;
-                    return own ? (
-                      <>
-                        <dt className="font-semibold text-slate-500">Declined</dt>
-                        <dd className="text-slate-800">
-                          {declineReasonLabel(own.reason_code)}
-                          {own.reason_note ? ` - ${own.reason_note}` : ""}
-                        </dd>
-                      </>
-                    ) : null;
-                  })()}
-                </dl>
-                {lead.status !== "declined" &&
-                  (() => {
-                    const prior = declinedApplications
-                      ? findPriorDecline(lead, declinedApplications, ["hospital"])
-                      : null;
-                    return prior ? <PriorDeclineChip decline={prior} /> : null;
-                  })()}
-                {lead.status !== "onboarded" && canManagePeople && (
-                  <div className="flex items-center gap-3 flex-wrap">
-                    <OnboardHospitalForm
-                      lead={{
-                        id: lead.id,
-                        name: lead.name,
-                        email: lead.email,
-                        org_details: lead.org_details,
-                      }}
-                    />
-                    <LeadStatusButtons leadId={lead.id} status={lead.status} name={lead.name} />
-                  </div>
-                )}
-              </div>
-              ),
-            }))}
-          />
-        )}
-      </div>
-
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 mb-8">
-        <h2 className="font-display font-bold text-lg text-slate-800 mb-4">
-          Hospital Partners
-        </h2>
-        {hospitals.length === 0 ? (
-          <p className="text-xs text-slate-500 py-4 text-center">
-            No hospital partners onboarded yet.
-          </p>
-        ) : (
-          <PagedList
-            noun="partner"
-            nounPlural="partners"
-            storageKey="admin-partners"
-            focusPrefix="partner:"
-            className="space-y-3"
-            filters={[
-              { key: "active", label: "Active" },
-              { key: "suspended", label: "Suspended" },
-            ]}
-            items={hospitals.map((h) => {
-              const revenue = hospitalRevenue.get(h.id) ?? {
-                deliveredSessions: 0,
-                netRevenuePaise: 0,
-                partnerCutPaise: 0,
-              };
-              const sharePercent = h.revenue_share_percent ?? 0;
-              const isSuspended = h.active === false;
-              // The commission each session earned at the rate frozen when it
-              // was delivered -- the figure the partner's own screen shows.
-              const hospitalCut = revenue.partnerCutPaise / 100;
-              const companyCut = (revenue.netRevenuePaise - revenue.partnerCutPaise) / 100;
-              const referralStats = hospitalReferralStats.get(h.id) ?? { total: 0, converted: 0 };
-              const conversionRate =
-                referralStats.total > 0 ? (referralStats.converted / referralStats.total) * 100 : null;
-              return {
-                id: h.id,
-                group: isSuspended ? "suspended" : "active",
-                node: (
-                  <div className="p-4 rounded-xl border border-slate-200 text-xs space-y-2">
-                  <div className="flex items-center justify-between flex-wrap gap-2">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <p className="font-bold text-slate-900">
-                          {h.organization_name}
-                        </p>
-                        {roleCodeMap.get(h.id)?.hospital_code && (
-                          <span className="text-[10px] font-mono font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full">
-                            {roleCodeMap.get(h.id)?.hospital_code}
-                          </span>
-                        )}
-                      </div>
-                      {/* Labelled rows rather than a run-on line. "Dr V.
-                          Sharma • dr.sharma@hospital.com" reads as one field
-                          somebody typed a bullet into, and the onboarding
-                          stamp had nothing naming it at all -- the same
-                          complaint the lead card above it answers.
-                          
-                          The creation stamp itself was missing entirely until
-                          now, although the query has always selected the
-                          column: "when did we onboard them" was answerable
-                          only from the audit log, since patients and
-                          therapists read theirs off the People directory and
-                          that has no Partners view. */}
-                      <dl className="mt-1 grid grid-cols-[5rem_1fr] gap-x-3 gap-y-1">
-                        <dt className="font-semibold text-slate-500">Contact</dt>
-                        <dd className="text-slate-800">{h.full_name ?? "-"}</dd>
-                        <dt className="font-semibold text-slate-500">Email</dt>
-                        <dd className="text-slate-800 break-all">{h.email ?? "-"}</dd>
-                        <dt className="font-semibold text-slate-500">Onboarded</dt>
-                        <dd className="text-slate-800">
-                          {formatClinicDateTimeWithZone(h.created_at)}
-                        </dd>
-                      </dl>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <ActivityLogButton personId={h.id} name={h.full_name ?? "Hospital"} />
-                      <span className="font-mono font-bold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-lg">
-                        {h.referral_code}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 pt-2 border-t border-slate-100">
-                    {/* Editing a partner's commercial terms is a money
-                        capability (update-hospital-revenue-share takes
-                        requireAdminScope("money")), but this card sits on
-                        People -- which operations and clinical scopes both
-                        open. Rendering it to them is the 403-with-nothing-
-                        to-explain-it case, the same reason
-                        TherapistDetailContent hides its own share form. */}
-                    {canSeeMoney && (
-                      <div>
-                        <p className="text-slate-500">Revenue Share</p>
-                        <EditRevenueShareForm
-                          hospitalId={h.id}
-                          currentPercent={sharePercent}
-                        />
-                      </div>
-                    )}
-                    <div>
-                      {/* "Sessions delivered", as on the partner's own
-                          screen: a commission is earned on delivery, so a
-                          paid session not yet held is not counted here. */}
-                      <p className="text-slate-500">Sessions delivered</p>
-                      <p className="font-bold text-slate-900">
-                        {revenue.deliveredSessions}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-slate-500">Conversion Rate</p>
-                      <p className="font-bold text-slate-900">
-                        {conversionRate === null ? "-" : `${conversionRate.toFixed(0)}%`}
-                      </p>
-                      <p className="text-slate-500">
-                        {referralStats.converted}/{referralStats.total} referrals
-                      </p>
-                    </div>
-                    {/* Same rule for the two figures the share produces:
-                        what a partner is owed and what the clinic keeps is
-                        the money a non-money scope is not shown on any
-                        other person's page either. The referral counts
-                        beside them are operational and stay. */}
-                    {canSeeMoney && (
-                      <>
-                        <div>
-                          <p className="text-slate-500">Partner&apos;s share</p>
-                          <p className="font-bold text-teal-700">
-                            ₹{hospitalCut.toFixed(2)}
-                          </p>
-                          {isSuspended && (
-                            <p className="text-red-600">Stopped - suspended</p>
-                          )}
-                        </div>
-                        <div>
-                          <p className="text-slate-500">Clinic&apos;s share</p>
-                          <p className="font-bold text-slate-900">
-                            ₹{companyCut.toFixed(2)}
-                          </p>
-                        </div>
-                      </>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap items-start justify-between gap-3 pt-2 border-t border-slate-100">
-                    {/* A hospital's own dashboard is where their referrals
-                        and their earnings read from, so "the referral I sent
-                        is not showing" is a question about this screen and
-                        not about the Partners card. Master Admin only, and
-                        the route checks that again. */}
-                    {viewerScope === "full" && (
-                      <ViewAsUserButton
-                        userId={h.id}
-                        userName={h.full_name ?? "this hospital"}
-                      />
-                    )}
-                    {canManagePeople && <ResetHospitalPasswordButton hospitalId={h.id} />}
-                    {/* Same rule as the button above: Master Admin only,
-                        re-checked by the route. A partner with referrals on
-                        file is refused and offered the suspend toggle
-                        beside it. */}
-                    {viewerScope === "full" && (
-                      <DeleteAccountButton
-                        userId={h.id}
-                        name={h.full_name ?? "this hospital"}
-                        compact
-                      />
-                    )}
-                    {canManagePeople ? (
-                      <HospitalActiveToggle
-                        hospitalId={h.id}
-                        active={h.active !== false}
-                        sharePercent={sharePercent}
-                      />
-                    ) : (
-                      <span className="text-xs font-semibold text-slate-600">
-                        {h.active === false ? "Suspended" : "Active"}
-                      </span>
-                    )}
-                  </div>
-                  </div>
-                ),
-              };
-            })}
-          />
-        )}
-      </div>
-
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-        <h2 className="font-display font-bold text-lg text-slate-800 mb-4 flex items-center gap-2">
           Patient Referrals
           {referrals &&
             referrals.filter((r) => r.status === "pending_review").length >
               0 && (
               <span className="text-xs font-bold text-amber-700 bg-amber-100 px-2 py-1 rounded-full">
                 {referrals.filter((r) => r.status === "pending_review").length}{" "}
-                pending
+                to answer
               </span>
             )}
         </h2>
@@ -2947,11 +2651,11 @@ export default async function AdminDashboardPage({
             className="space-y-3"
             viewPresets={{ triage: "pending_review", link_unused: "invite_unused" }}
             filters={[
-              { key: "pending_review", label: "Needs triage" },
+              { key: "pending_review", label: "Needs an answer" },
               { key: "therapist_assigned", label: "Therapist assigned" },
-              { key: "invite_sent", label: "Invite sent" },
+              { key: "invite_sent", label: "Link sent" },
               { key: "invite_unused", label: "Link not used" },
-              { key: "converted", label: "Booked" },
+              { key: "converted", label: "Registered" },
               { key: "declined", label: "Declined" },
               { key: "withdrawn", label: "Withdrawn" },
             ]}
@@ -3111,6 +2815,311 @@ export default async function AdminDashboardPage({
                   )}
                 </div>
               ),
+              };
+            })}
+          />
+        )}
+      </div>
+
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 mb-8">
+        <h2 className="font-display font-bold text-lg text-slate-800 mb-4 flex items-center gap-2">
+          Hospital enquiries
+          {b2bLeads &&
+            b2bLeads.filter((l) => l.status === "new").length > 0 && (
+              <span className="text-xs font-bold text-amber-700 bg-amber-100 px-2 py-1 rounded-full">
+                {b2bLeads.filter((l) => l.status === "new").length} new
+              </span>
+            )}
+        </h2>
+        {!b2bLeads || b2bLeads.length === 0 ? (
+          <p className="text-xs text-slate-500 py-4 text-center">
+            No hospital enquiries yet.
+          </p>
+        ) : (
+          <PagedList
+            noun="lead"
+            storageKey="admin-leads"
+            viewPresets={{ new_leads: "new" }}
+            className="space-y-3"
+            filters={[
+              { key: "new", label: "New" },
+              { key: "contacted", label: "Contacted" },
+              { key: "onboarded", label: "Onboarded" },
+              { key: "declined", label: "Declined" },
+            ]}
+            items={b2bLeads.map((lead) => ({
+              id: lead.id,
+              group: lead.status,
+              node: (
+              <div className="p-4 rounded-xl border border-slate-200 text-xs space-y-3">
+                <div className="flex items-start justify-between flex-wrap gap-2">
+                  <p className="font-bold text-slate-900">{lead.name}</p>
+                  <span className="capitalize font-semibold text-teal-700 bg-teal-50 px-3 py-1 rounded-full">
+                    {lead.status}
+                  </span>
+                </div>
+                {/* Each answer on its own labelled row, and the enquiry itself
+                    with its line breaks intact.
+                    
+                    `org_details` is written by a **textarea** on the public
+                    form, so somebody typing an organisation, a role and an
+                    official email on three lines had all three joined onto one
+                    with "Source:" in front of them -- the whole enquiry read as
+                    a single run-on sentence on the screen the clinic decides
+                    whether to onboard them from. `whitespace-pre-line` is what
+                    keeps what they typed. */}
+                <dl className="grid grid-cols-[5.5rem_1fr] gap-x-3 gap-y-1.5">
+                  <dt className="font-semibold text-slate-500">Phone</dt>
+                  <dd className="text-slate-800">{lead.phone || "-"}</dd>
+                  <dt className="font-semibold text-slate-500">Email</dt>
+                  <dd className="text-slate-800 break-all">{lead.email || "-"}</dd>
+                  <dt className="font-semibold text-slate-500">Source</dt>
+                  <dd className="text-slate-800">{lead.source}</dd>
+                  <dt className="font-semibold text-slate-500">Received</dt>
+                  <dd className="text-slate-800">
+                    {formatClinicDateTimeWithZone(lead.created_at)}
+                  </dd>
+                  {lead.org_details && (
+                    <>
+                      <dt className="font-semibold text-slate-500">Details</dt>
+                      <dd className="whitespace-pre-line text-slate-800">{lead.org_details}</dd>
+                    </>
+                  )}
+                  {/* Why it was declined, from the record People -> Declined
+                      lists. A lead declined before reasons were asked has
+                      none, and shows none. */}
+                  {(() => {
+                    const own =
+                      lead.status === "declined"
+                        ? declinedApplications?.find(
+                            (d) => d.kind === "hospital" && d.source_id === lead.id
+                          )
+                        : undefined;
+                    return own ? (
+                      <>
+                        <dt className="font-semibold text-slate-500">Declined</dt>
+                        <dd className="text-slate-800">
+                          {declineReasonLabel(own.reason_code)}
+                          {own.reason_note ? ` - ${own.reason_note}` : ""}
+                        </dd>
+                      </>
+                    ) : null;
+                  })()}
+                </dl>
+                {lead.status !== "declined" &&
+                  (() => {
+                    const prior = declinedApplications
+                      ? findPriorDecline(lead, declinedApplications, ["hospital"])
+                      : null;
+                    return prior ? <PriorDeclineChip decline={prior} /> : null;
+                  })()}
+                {lead.status !== "onboarded" && canManagePeople && (
+                  <div className="flex items-center gap-3 flex-wrap">
+                    <OnboardHospitalForm
+                      lead={{
+                        id: lead.id,
+                        name: lead.name,
+                        email: lead.email,
+                        org_details: lead.org_details,
+                      }}
+                    />
+                    <LeadStatusButtons leadId={lead.id} status={lead.status} name={lead.name} />
+                  </div>
+                )}
+              </div>
+              ),
+            }))}
+          />
+        )}
+      </div>
+
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 mb-8">
+        <h2 className="font-display font-bold text-lg text-slate-800 mb-4">
+          Hospital Partners
+        </h2>
+        {hospitals.length === 0 ? (
+          <p className="text-xs text-slate-500 py-4 text-center">
+            No hospital partners onboarded yet.
+          </p>
+        ) : (
+          <PagedList
+            noun="partner"
+            nounPlural="partners"
+            storageKey="admin-partners"
+            focusPrefix="partner:"
+            className="space-y-3"
+            filters={[
+              { key: "active", label: "Active" },
+              { key: "suspended", label: "Suspended" },
+            ]}
+            items={hospitals.map((h) => {
+              const revenue = hospitalRevenue.get(h.id) ?? {
+                deliveredSessions: 0,
+                netRevenuePaise: 0,
+                partnerCutPaise: 0,
+              };
+              const sharePercent = h.revenue_share_percent ?? 0;
+              const isSuspended = h.active === false;
+              const referralStats = hospitalReferralStats.get(h.id) ?? { total: 0, converted: 0 };
+              const conversionRate =
+                referralStats.total > 0 ? (referralStats.converted / referralStats.total) * 100 : null;
+              return {
+                id: h.id,
+                group: isSuspended ? "suspended" : "active",
+                node: (
+                  <div className="p-4 rounded-xl border border-slate-200 text-xs space-y-2">
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <p className="font-bold text-slate-900">
+                          {h.organization_name}
+                        </p>
+                        {isSuspended && (
+                          <span className="rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-semibold text-red-700">Suspended</span>
+                        )}
+                        {roleCodeMap.get(h.id)?.hospital_code && (
+                          <span className="text-[10px] font-mono font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full">
+                            {roleCodeMap.get(h.id)?.hospital_code}
+                          </span>
+                        )}
+                      </div>
+                      {/* Labelled rows rather than a run-on line. "Dr V.
+                          Sharma • dr.sharma@hospital.com" reads as one field
+                          somebody typed a bullet into, and the onboarding
+                          stamp had nothing naming it at all -- the same
+                          complaint the lead card above it answers.
+                          
+                          The creation stamp itself was missing entirely until
+                          now, although the query has always selected the
+                          column: "when did we onboard them" was answerable
+                          only from the audit log, since patients and
+                          therapists read theirs off the People directory and
+                          that has no Partners view. */}
+                      <dl className="mt-1 grid grid-cols-[5rem_1fr] gap-x-3 gap-y-1">
+                        <dt className="font-semibold text-slate-500">Contact</dt>
+                        <dd className="text-slate-800">{h.full_name ?? "-"}</dd>
+                        <dt className="font-semibold text-slate-500">Email</dt>
+                        <dd className="text-slate-800 break-all">{h.email ?? "-"}</dd>
+                        <dt className="font-semibold text-slate-500">Onboarded</dt>
+                        <dd className="text-slate-800">
+                          {formatClinicDateTimeWithZone(h.created_at)}
+                        </dd>
+                      </dl>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <ActivityLogButton personId={h.id} name={h.full_name ?? "Hospital"} />
+                      <span className="font-mono font-bold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-lg">
+                        {h.referral_code}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 pt-2 border-t border-slate-100">
+                    {/* Editing a partner's commercial terms is a money
+                        capability (update-hospital-revenue-share takes
+                        requireAdminScope("money")), but this card sits on
+                        People -- which operations and clinical scopes both
+                        open. Rendering it to them is the 403-with-nothing-
+                        to-explain-it case, the same reason
+                        TherapistDetailContent hides its own share form. */}
+                    {canSeeMoney && (
+                      <div>
+                        <p className="text-slate-500">Revenue Share</p>
+                        <EditRevenueShareForm
+                          hospitalId={h.id}
+                          currentPercent={sharePercent}
+                        />
+                      </div>
+                    )}
+                    <div>
+                      {/* "Sessions delivered", as on the partner's own
+                          screen: a commission is earned on delivery, so a
+                          paid session not yet held is not counted here. */}
+                      <p className="text-slate-500">Sessions delivered</p>
+                      <p className="font-bold text-slate-900">
+                        {revenue.deliveredSessions}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-slate-500">Conversion Rate</p>
+                      <p className="font-bold text-slate-900">
+                        {conversionRate === null ? "-" : `${conversionRate.toFixed(0)}%`}
+                      </p>
+                      <p className="text-slate-500">
+                        {referralStats.converted}/{referralStats.total} referrals
+                      </p>
+                    </div>
+                    {/* Same rule for the two figures the share produces:
+                        what a partner is owed and what the clinic keeps is
+                        the money a non-money scope is not shown on any
+                        other person's page either. The referral counts
+                        beside them are operational and stay. */}
+                    {canSeeMoney && (
+                      <>
+                        <div>
+                          <p className="text-slate-500">Partner&apos;s share</p>
+                          <p className="font-bold text-teal-700">
+                            ₹{formatRupees(revenue.partnerCutPaise)}
+                          </p>
+                          {isSuspended && (
+                            <p className="text-red-600">Stopped - suspended</p>
+                          )}
+                        </div>
+                        <div>
+                          <p className="text-slate-500">Clinic&apos;s share</p>
+                          <p className="font-bold text-slate-900">
+                            ₹{formatRupees(revenue.netRevenuePaise - revenue.partnerCutPaise)}
+                          </p>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                  {/* Rare, and two of them take something away: behind one
+                      word, so the card stays the partner's record. */}
+                  {canManagePeople && (
+                  <details className="group/manage border-t border-slate-100 pt-1">
+                  <summary
+                    aria-label={`Manage ${h.organization_name ?? h.full_name ?? "this hospital"}`}
+                    className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 text-xs font-semibold text-teal-700 hover:underline [&::-webkit-details-marker]:hidden"
+                  >
+                    Manage
+                    <i aria-hidden className="fa-solid fa-chevron-down text-[10px] transition group-open/manage:rotate-180" />
+                  </summary>
+                  <div className="flex flex-wrap items-start gap-3 pt-1">
+                    {/* A hospital's own dashboard is where their referrals
+                        and their earnings read from, so "the referral I sent
+                        is not showing" is a question about this screen and
+                        not about the Partners card. Master Admin only, and
+                        the route checks that again. */}
+                    {viewerScope === "full" && (
+                      <ViewAsUserButton
+                        userId={h.id}
+                        userName={h.full_name ?? "this hospital"}
+                      />
+                    )}
+                    {canManagePeople && <ResetHospitalPasswordButton hospitalId={h.id} />}
+                    {/* Same rule as the button above: Master Admin only,
+                        re-checked by the route. A partner with referrals on
+                        file is refused and offered the suspend toggle
+                        beside it. */}
+                    {viewerScope === "full" && (
+                      <DeleteAccountButton
+                        userId={h.id}
+                        name={h.full_name ?? "this hospital"}
+                        compact
+                      />
+                    )}
+                    {canManagePeople && (
+                      <HospitalActiveToggle
+                        hospitalId={h.id}
+                        active={h.active !== false}
+                        sharePercent={sharePercent}
+                      />
+                    )}
+                  </div>
+                  </details>
+                  )}
+                  </div>
+                ),
               };
             })}
           />
@@ -4706,7 +4715,7 @@ export default async function AdminDashboardPage({
     actorName: profileMap.get(r.actor_id)?.full_name ?? "Unknown admin",
     action: r.action,
     targetId: r.target_id,
-    targetLabel: r.target_label,
+    targetLabel: activitySubject(r.action, r.target_label),
     amountPaise: r.amount_paise,
     details: (r.details ?? null) as Record<string, unknown> | null,
     createdAt: r.created_at,
@@ -5460,7 +5469,7 @@ export default async function AdminDashboardPage({
     id: g.id as string,
     actorName: adminRows.find((a) => a.id === g.actor_id)?.fullName ?? "An admin",
     action: g.action as string,
-    targetLabel: (g.target_label as string | null) ?? null,
+    targetLabel: activitySubject(String(g.action), g.target_label as string | null),
     createdAt: g.created_at as string,
   }));
   const activityGapsTotal = activityGapsRead?.count ?? 0;
@@ -5846,7 +5855,7 @@ export default async function AdminDashboardPage({
           count: referrals?.filter((r) => r.status === "pending_review").length ?? 0,
           section: "people",
           tab: "partners",
-          // Opens the referral list on "Needs triage" -- exactly the rows
+          // Opens the referral list on "Needs an answer" -- exactly the rows
           // this figure counted, not the leads and partners above them.
           view: "triage",
           hint: "A hospital sent a patient and is waiting on an answer.",
@@ -5891,12 +5900,12 @@ export default async function AdminDashboardPage({
           // Money taken for treatment that is not happening. Counted by the
           // rule the list filters by (unscheduledPurchases.ts), a day after
           // they paid; red once a recommended one has waited two.
-          label: "Paid for a programme, nothing booked",
+          label: "Bought a programme, nothing booked",
           count: purchasesUnscheduled,
           section: "programmes",
           tab: "all",
           view: "unscheduled",
-          hint: "They paid and never picked a date. Ring them and book the first session.",
+          hint: "They never picked a date. Ring them and book the first session.",
           urgent: recommendationPulse.counts.paidUnbooked > 0,
         },
         {

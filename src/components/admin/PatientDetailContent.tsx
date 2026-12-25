@@ -33,6 +33,7 @@ import { adminScreenHref } from "@/lib/adminNav";
 import ProgrammeIdChip from "@/components/dashboard/ProgrammeIdChip";
 import { loadPatientProgrammes } from "@/lib/programmeTagsServer";
 import ProfileSessionList from "@/components/admin/ProfileSessionList";
+import Fold from "@/components/admin/Fold";
 import ClinicalAccessPanel from "@/components/admin/ClinicalAccessPanel";
 import {
   appointmentGrantsClinicalAccess,
@@ -684,57 +685,24 @@ export default async function PatientDetailContent({ id }: { id: string }) {
             </p>
           )}
         </div>
-
-        <PolicyAcceptancesCard userId={patient.id} />
       </div>
-
-      <RatingManager
-        title="Therapist Ratings of This Patient"
-        average={ratingAggregate.average}
-        count={ratingAggregate.count}
-        excludedCount={ratingAggregate.excludedCount}
-        distribution={ratingAggregate.distribution}
-      />
-      <p className="text-[11px] text-slate-500 -mt-4 mb-6">
-        Admin-only - never shown to the patient or any therapist.
-      </p>
 
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 mb-6">
-        <h2 className="font-bold text-sm text-slate-800 mb-3">Session Performance</h2>
+        <h2 className="font-bold text-sm text-slate-800 mb-3">Booking History</h2>
         <p className="text-[11px] text-slate-500 -mt-2 mb-3">
-          All-time, this patient only. Worked out the same way as Sessions → How it&apos;s going.
+          Tap one to see everything about it.
         </p>
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <p className="text-slate-500">No-Show Rate</p>
-            <p className="font-bold text-slate-900 text-lg">
-              {noShowStats.rate === null ? "-" : `${noShowStats.rate.toFixed(1)}%`}
-            </p>
-            <p className="text-slate-500">
-              {noShowStats.noShowCount} of {noShowStats.completedCount} completed sessions
-            </p>
-          </div>
-          <div>
-            <p className="text-slate-500">Cancellation Rate</p>
-            <p className="font-bold text-slate-900 text-lg">
-              {cancellationStats.rate === null ? "-" : `${cancellationStats.rate.toFixed(1)}%`}
-            </p>
-            <p className="text-slate-500">
-              {cancellationStats.cancelledCount} cancelled ({cancellationStats.refundedCount} refunded,{" "}
-              {cancellationStats.forfeitedCount} forfeited)
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Above the history rather than below it: the history says what
-          happened, and this says who can still read it -- which is the
-          question somebody arrives with when a patient asks, or when an
-          admin is deciding whether an account should keep its access. */}
-      <div className="mb-6">
-        <ClinicalAccessPanel
-          holders={accessHolders}
-          nameFor={(tid) => therapistMap.get(tid)?.full_name ?? "Unknown therapist"}
+        <ProfileSessionList
+          canSeeMoney={canSeeMoney}
+          canManageSessions={canManageSessions}
+          variant="patient"
+          appointments={appointments ?? []}
+          peopleMap={peopleMap}
+          categoryMap={categoryMap}
+          therapists={approvedTherapists ?? []}
+          categories={categories ?? []}
+          emptyMessage="No bookings yet."
+          programmeTags={patientProgrammes.tagByAppointment}
         />
       </div>
 
@@ -763,25 +731,6 @@ export default async function PatientDetailContent({ id }: { id: string }) {
           </ul>
         </div>
       )}
-
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 mb-6">
-        <h2 className="font-bold text-sm text-slate-800 mb-3">Booking History</h2>
-        <p className="text-[11px] text-slate-500 -mt-2 mb-3">
-          Click a session to see its full detail, including rating &amp; feedback.
-        </p>
-        <ProfileSessionList
-          canSeeMoney={canSeeMoney}
-          canManageSessions={canManageSessions}
-          variant="patient"
-          appointments={appointments ?? []}
-          peopleMap={peopleMap}
-          categoryMap={categoryMap}
-          therapists={approvedTherapists ?? []}
-          categories={categories ?? []}
-          emptyMessage="No bookings yet."
-          programmeTags={patientProgrammes.tagByAppointment}
-        />
-      </div>
 
       {/* Whether this patient may be treated first and settle afterwards.
           Above the money blocks rather than inside them: it is a decision
@@ -915,8 +864,46 @@ export default async function PatientDetailContent({ id }: { id: string }) {
       </>
       )}
 
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-        <h2 className="font-bold text-sm text-slate-800 mb-3">Profile Change Request History</h2>
+      {/* Needed once in a while: one line each that says where it stands, so
+          they stop standing between an admin and this person's sessions. */}
+      <div className="space-y-3">
+        <Fold title="Ratings and attendance" icon="fa-star" now={`${ratingAggregate.average === null ? "No ratings yet" : `Rated ${ratingAggregate.average.toFixed(1)}`} · ${cancellationStats.cancelledCount} cancelled · ${noShowStats.noShowCount} no-show${noShowStats.noShowCount === 1 ? "" : "s"}`}>
+          <p className="mb-3 text-sm text-slate-500">Only you see this, never the patient or a therapist.</p>
+      <RatingManager
+        title="Therapist Ratings of This Patient"
+        average={ratingAggregate.average}
+        count={ratingAggregate.count}
+        excludedCount={ratingAggregate.excludedCount}
+        distribution={ratingAggregate.distribution}
+      />
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <p className="text-slate-500">No-Show Rate</p>
+            <p className="font-bold text-slate-900 text-lg">
+              {noShowStats.rate === null ? "-" : `${noShowStats.rate.toFixed(1)}%`}
+            </p>
+            <p className="text-slate-500">
+              {noShowStats.noShowCount} of {noShowStats.completedCount} completed sessions
+            </p>
+          </div>
+          <div>
+            <p className="text-slate-500">Cancellation Rate</p>
+            <p className="font-bold text-slate-900 text-lg">
+              {cancellationStats.rate === null ? "-" : `${cancellationStats.rate.toFixed(1)}%`}
+            </p>
+            <p className="text-slate-500">
+              {cancellationStats.cancelledCount} cancelled ({cancellationStats.refundedCount} refunded,{" "}
+              {cancellationStats.forfeitedCount} forfeited)
+            </p>
+          </div>
+        </div>
+        </Fold>
+        <ClinicalAccessPanel
+          holders={accessHolders}
+          nameFor={(tid) => therapistMap.get(tid)?.full_name ?? "Unknown therapist"}
+        />
+        <PolicyAcceptancesCard userId={patient.id} />
+        <Fold title="Profile change requests" icon="fa-user-pen" now={changeRequests?.length ? `${changeRequests.length} so far` : "None"}>
         {!changeRequests || changeRequests.length === 0 ? (
           <p className="text-xs text-slate-500 py-4 text-center">No requests submitted.</p>
         ) : (
@@ -959,6 +946,7 @@ export default async function PatientDetailContent({ id }: { id: string }) {
             })}
           </ul>
         )}
+        </Fold>
       </div>
 
       {/* Everything done by or to this person, with filters -- see

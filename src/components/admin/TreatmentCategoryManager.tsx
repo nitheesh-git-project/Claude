@@ -1,5 +1,6 @@
 "use client";
 
+import { formatRupees } from "@/lib/formatMoney";
 import { useOptimistic, useState, useTransition } from "react";
 import { useRouter } from "@/lib/useRouter";
 import TreatmentCategoryForm from "./TreatmentCategoryForm";
@@ -471,8 +472,7 @@ export default function TreatmentCategoryManager({
                 )}
                 <div className="flex items-center justify-between pt-2 border-t border-slate-100">
                   <p className="text-slate-500">
-                    ₹{(cat.price_paise / 100).toFixed(2)} •{" "}
-                    {cat.duration_minutes} min • &quot;{cat.cta_label}&quot;
+                    ₹{formatRupees(cat.price_paise)} · {cat.duration_minutes} min · &quot;{cat.cta_label}&quot;
                   </p>
                   <div className="flex items-center gap-3">
                     <button

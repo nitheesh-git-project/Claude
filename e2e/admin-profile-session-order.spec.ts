@@ -88,6 +88,10 @@ async function showSection(page: Page, heading: string) {
 /** Where each fixture row sits in that section's list. */
 async function positionsOf(page: Page, heading: string) {
   const rows = sectionRows(page, heading);
+  await expect(rows.first()).toBeVisible({ timeout: 60_000 });
+  // The newest eight show first; a seeded account can hold more.
+  const all = page.locator("h2:visible", { hasText: heading }).locator("xpath=..").getByRole("button", { name: /^Show all \d+$/ });
+  if (await all.count()) await all.click();
   await expect(rows).toHaveCount(ROWS.length, { timeout: 60_000 });
   const texts = await rows.allInnerTexts();
   return ROWS.map((row) => texts.findIndex((t) => t.includes(`${MARKER} ${row.tag}`)));

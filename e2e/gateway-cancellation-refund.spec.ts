@@ -358,7 +358,7 @@ test("CR-005: a refund Razorpay refuses is Finance's job, sent again from the se
     await ctx.addCookies(await browserCookiesFor(QA_EMAILS.admin));
     const page = await ctx.newPage();
     await page.goto(`${BASE}/admin/dashboard`, { waitUntil: "domcontentloaded" });
-    await expect(page.getByText("Refunds that failed").filter({ visible: true }).first()).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText("Refunds that need you").filter({ visible: true }).first()).toBeVisible({ timeout: 60_000 });
 
     await page.goto(`${BASE}/admin/dashboard?section=sessions&tab=all&view=refund_failed`, { waitUntil: "domcontentloaded" });
     await page.getByPlaceholder(/Search patient, therapist, session ID/).filter({ visible: true }).fill(visit!.session_code);
@@ -380,7 +380,7 @@ test("CR-005: a refund Razorpay refuses is Finance's job, sent again from the se
   const refunds = await gateway.refundsFor(paymentId);
   expect(refunds).toHaveLength(1);
   expect(refunds[0].amount).toBe(amount);
-  // The visit leaves "Refunds that failed" with the money.
+  // The visit leaves "Refunds that need you" with the money.
   expect(await refundColumns(visitId)).toMatchObject({
     refund_status: "processed",
     refund_id: refunds[0].id,

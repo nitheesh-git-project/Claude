@@ -397,7 +397,7 @@ export default function SessionDetailDrawer({
       setActionError(
         `Session cancelled, but the refund didn't go through. ${
           data.refundFailure ?? "Razorpay gave no reason - check the payment in Razorpay."
-        } It's listed under Refunds that failed.`
+        } It's on Home under Refunds that need you.`
       );
       return;
     }

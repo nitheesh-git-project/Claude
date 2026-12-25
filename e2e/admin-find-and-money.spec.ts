@@ -159,7 +159,7 @@ test.describe("finding things in the admin dashboard", () => {
       // For your accountant, which stays drawn once opened, carries the same line.
       const note = page.getByTestId("paid-ahead-note").filter({ visible: true });
       await expect(note).toBeVisible({ timeout: 90_000 });
-      await expect(note).toContainText("Paid for upcoming sessions");
+      await expect(note).toContainText("already paid");
       await page.screenshot({ path: `${SHOTS}/summary-paid-ahead.png` });
     } finally {
       await admin.from("razorpay_refunds").delete().eq("razorpay_refund_id", refundId);

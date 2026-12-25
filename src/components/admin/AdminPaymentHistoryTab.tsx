@@ -65,20 +65,20 @@ function formatDateTime(iso: string) {
 }
 
 const RECEIPT_STAGE_LABEL: Record<BookingReceiptStage, string> = {
-  payment_confirmed: "Payment Confirmed",
-  service_completed: "Service Completed",
+  payment_confirmed: "Paid",
+  service_completed: "Paid, session done",
   cancelled: "Cancelled",
   refunded: "Refunded",
-  refund_failed: "Refund Failed",
+  refund_failed: "Refund failed",
 };
 
 const RECEIPT_TYPE_OPTIONS = [
-  "Payment Confirmed",
-  "Service Completed",
+  "Paid",
+  "Paid, session done",
   "Cancelled",
   "Refunded",
-  "Refund Failed",
-  "Payment Failed",
+  "Refund failed",
+  "Payment failed",
   "Payout",
 ] as const;
 
@@ -157,7 +157,7 @@ function PatientTransactionTable({
             <th className="pb-2 pr-3 font-semibold">Date</th>
             <th className="pb-2 pr-3 font-semibold">Session ID</th>
             <th className="pb-2 pr-3 font-semibold">Transaction ID</th>
-            <th className="pb-2 pr-3 font-semibold">Mode of Payment</th>
+            <th className="pb-2 pr-3 font-semibold">Paid by</th>
             <th className="pb-2 pr-3 font-semibold text-right">Amount</th>
             <th className="pb-2 pr-3 font-semibold text-right">Refunded</th>
             <th className="pb-2 pr-3 font-semibold">Session / Purpose</th>
@@ -386,7 +386,7 @@ export default function AdminPaymentHistoryTab({
               ? RECEIPT_STAGE_LABEL[r.stage]
               : r.kind === "settlement"
                 ? "Payment Received"
-                : "Payment Failed",
+                : "Payment failed",
           amountPaise: r.kind === "booking" ? (r.isPackageCovered ? null : r.amountPaise) : r.amountPaise,
           detail: r,
           refunds:
@@ -675,7 +675,7 @@ export default function AdminPaymentHistoryTab({
                     <td className="py-2.5 pr-3">
                       <span
                         className={`font-semibold px-2.5 py-1 rounded-full ${
-                          r.typeLabel === "Payment Failed" || r.typeLabel === "Refund Failed"
+                          r.typeLabel === "Payment failed" || r.typeLabel === "Refund failed"
                             ? "text-red-700 bg-red-50"
                             : r.typeLabel === "Payout"
                             ? "text-teal-700 bg-teal-50"

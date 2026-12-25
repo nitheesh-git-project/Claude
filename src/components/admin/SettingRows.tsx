@@ -73,7 +73,9 @@ export default function SettingRows({
         } catch (e) {
           setError({ key: r.settingKey, text: e instanceof Error ? e.message : "Could not save. Please try again." });
           savingRef.current = false;
-          router.refresh();
+          // No refresh: with the connection gone it would replace the whole
+          // page. A row saved before this one is still in its box, and
+          // sending it again changes nothing.
           return;
         }
       }
