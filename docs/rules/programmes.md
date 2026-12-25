@@ -427,7 +427,10 @@ Consultation first, how a course of treatment is bought, the therapist lock, wha
   on the page, and an error shows beside the button, not at the top. The
   condition chips sit outside the issue's `<label>`: inside it, tapping the
   words pressed the first chip. *Print the poster* prints `QrPoster` alone
-  (`.print-poster`, globals.css), one A4 page, never the form. REF-008, REF-009.
+  (`.print-poster`, globals.css), one A4 page, never the form. The link on
+  it is the live domain on the live site, whatever address the page was opened
+  at (`printedLinkOrigin`, `src/lib/seo.ts`): a poster cannot be corrected
+  later. Elsewhere it is the address in use. REF-008, REF-009.
 
 - **Care-plan and programme routes check ids and text before they read.**
   Thirteen of them answered a malformed id or a wrong-type field with 500:
