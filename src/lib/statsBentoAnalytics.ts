@@ -39,6 +39,7 @@ import {
   inrShort,
   isCaptured,
   ms,
+  noun,
   paymentFacts,
   paymentMatches,
   previousBounds,
@@ -500,6 +501,8 @@ export function anVisits(c: BentoCtx): BentoWidgetData {
   const visits = firstVisits(c);
   const figure = (x: Span) => visits.filter(inSpan(x)).length;
   const prev = previousBounds(sub);
+  const before = prev && !capped ? figure(prev) : 0;
+  if (!figure(b) && !before) return widget("anVisits", title, "New visitors who answered the cookie banner", [{ k: "note", text: `No new visitor answered the cookie banner ${noun({ ...c, f })}.` }, ...note], false);
   return widget("anVisits", title, "New visitors who answered the cookie banner", [
     { k: "big", value: countText(figure(b)), size: "md", delta: capped ? undefined : logDelta(sub, figure) },
     line("New visitors", "count", seriesBuckets(f, c.nowMs), (s) => sumByBucket(s, visits, (x) => x.t), { height: CHART_HEIGHT, noBefore: capped || !prev || prev.fromMs < logStart(c) }),
@@ -573,6 +576,7 @@ export function anConversion(c: BentoCtx): BentoWidgetData {
   };
   const now = counts(bounds(c));
   const share = rate(bounds(c));
+  if (!now.all) return widget("anConversion", title, about(c, "Of everyone who went to pay"), [{ k: "note", text: `Nobody went to pay ${noun(c)}.` }]);
   return widget("anConversion", title, about(c, "Of everyone who went to pay"), [
     {
       k: "big",
@@ -601,7 +605,9 @@ export function anFunnel(c: BentoCtx): BentoWidgetData {
   // The widest step is the scale: a patient can join without answering the
   // banner, so signing up may outnumber visiting on a quiet day.
   const max = Math.max(1, ...steps.map(([, key]) => now[key]));
-  return widget("anFunnel", title, "New visitors, from the first page to the first payment", [
+  const brief = steps.filter(([, key]) => now[key] > 0).map(([label, key]) => `${countText(now[key])} ${label.toLowerCase()}`).join(" · ");
+  if (!brief) return widget("anFunnel", title, "New visitors, from the first page to the first payment", [{ k: "note", text: `No new visitors, sign-ups or payments ${noun(c)}.` }]);
+  return { ...widget("anFunnel", title, "New visitors, from the first page to the first payment", [
     {
       k: "meters",
       items: steps.map(([label, key]) => ({
@@ -612,8 +618,8 @@ export function anFunnel(c: BentoCtx): BentoWidgetData {
         delta: before && prev ? compareFigures(now[key], before[key], prev.label, "up") : undefined,
       })),
     },
-    { k: "note", text: capped ? REACH_NOTE : "Each share is of the visitors at the top." },
-  ]);
+    ...(capped || now.visited ? [{ k: "note" as const, text: capped ? REACH_NOTE : "Each share is of the visitors at the top." }] : []),
+  ]), brief };
 }
 
 // ---------------------------------------------------------------- who came back
@@ -652,9 +658,12 @@ export function anCohorts(c: BentoCtx): BentoWidgetData {
       ],
     };
   });
+  const cameBack = rows.some((r) => r.cells.some((x) => x.level > 0));
   const joined = rows.reduce((s, r) => s + Number(r.cells[0].text.replace(/\D/g, "")), 0);
   return widget("anCohorts", title, about(c, "By the month of their first payment, whatever range is picked"), [
-    joined
+    joined && !cameBack
+      ? { k: "note", text: "Nobody who first paid in the last six months has paid again in a later month yet." }
+      : joined
       ? {
           k: "heat",
           columns: ["New", ...Array.from({ length: COHORT_MONTHS - 1 }, (_, i) => `+${i + 1} mo`)],

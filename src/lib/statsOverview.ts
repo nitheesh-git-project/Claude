@@ -214,8 +214,14 @@ export function isUpcomingSession(a: Pick<StatsAppointment, "status" | "payment_
   return a.payment_status === "paid" || a.payment_terms === "pay_later";
 }
 
-export function buildStatsSnapshot(inputs: StatsInputs, range: StatsRangeKey, nowMs: number): StatsSnapshot {
-  const { fromMs, toMs } = statsRangeBounds(range, nowMs);
+/** `span` names the days itself (the stats page's own range) instead of a preset's. */
+export function buildStatsSnapshot(
+  inputs: StatsInputs,
+  range: StatsRangeKey,
+  nowMs: number,
+  span: { fromMs: number; toMs: number } = statsRangeBounds(range, nowMs)
+): StatsSnapshot {
+  const { fromMs, toMs } = span;
   const buckets = statsBuckets(fromMs, toMs);
   const previous = previousRange(fromMs, toMs);
   const previousBuckets: PeriodBucket[] = [{ label: "", startMs: previous.fromMs, endMs: previous.toMs }];

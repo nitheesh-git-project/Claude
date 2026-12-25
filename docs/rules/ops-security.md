@@ -342,12 +342,18 @@ client is the only writer and the log is append-only from any session.
     else with as long just before. A custom range must start inside the
     last 90 days (`CUSTOM_RANGE_MAX_DAYS`, the logs' read window), end by
     the end of today and start before it ends; anything else, unreadable
-    or hand-edited, falls back to Today (`parseBentoFilters`), and the
+    or hand-edited, falls back to Last 30 days, the range the page opens on
+    (`DEFAULT_BENTO_RANGE`, `parseBentoFilters`), and the
     picker refuses it with the same check before Apply. Google Analytics
     and Search Console reports are kept per whole-day preset only
     (`bentoDayPreset`), so on a window of hours, Yesterday or a custom
     range their widgets say which ranges they need rather than show
     another range's figures, and the picker says so as it is chosen. The
+    **That button is the page's only date control:** a card whose figures are
+    about a stretch of time follows it (`bounds`, or `logBounds` for the logs,
+    which say so when they reach back less far) and never has Today / 7D /
+    30D buttons of its own. A figure that is a state rather than a stretch
+    (what is owed, who is waiting, still to refund) ignores it. The
     mode and country sit behind one "Filters" button and show as removable
     tags; "Copy link" copies the address, which
     already holds every filter (the link still asks for the identity).
@@ -369,9 +375,12 @@ client is the only writer and the log is append-only from any session.
     the goal columns of that row, never its secrets. On a phone, Home as
     shipped stacks its essentials most urgent first (`BENTO_HOME_COMPACT`,
     `bentoPhoneStack`): the elements move, not CSS `order`, so the keyboard
-    meets them as seen; the header keeps to two rows (the door button keeps
-    its name, drawn as an icon), and the open section stays in view in the
-    sideways section list. Chart colours come
+    meets them as seen. Above the sections a phone shows the site's name, a
+    refresh and one "More for this page" menu holding everything else
+    (filters, report, edit, copy link, names, dark mode, close the door);
+    the date sits beside the title. Only a section's first few cards stand
+    open (`phoneOpenCount`), the rest are closed lines a tap opens. The open
+    section stays in view in the sideways section list. Chart colours come
     from one palette checked for colour-blind separation in both themes
     (`--c-*` in `stats-bento.css`), and every mark is named in text. Home ships
     eight cards (`BENTO_HOME`): money in, online payments, sessions today,
@@ -470,7 +479,8 @@ client is the only writer and the log is append-only from any session.
     widget's "couldn't read"), drawn by one renderer
     (`src/app/stats/BentoBlocks.tsx`). Profit & loss reuses
     `buildStatsSnapshot` (`src/lib/statsOverview.ts`) over
-    `src/lib/statsDataServer.ts`, so it matches Admin -> Money -> This month
+    `src/lib/statsDataServer.ts`, given the page's own range as its span, so
+    it matches Admin -> Money -> This month
     for the same days to the paisa.
   - **A balance here is the admin's balance, from the same sum.** *You owe*
     is therapists net of the cash they hold plus hospitals' shares
@@ -486,10 +496,23 @@ client is the only writer and the log is append-only from any session.
     went blank.
   - **A section closes its rows, and quiet cards go last.** `SECTION_ROWS`
     sets which cards share a row, `bentoFillRows` widens the last so none is
-    left short, `bentoTabletSpans` does the same two across. Cards with only
-    words to show ("Nobody is waiting", `isQuietWidget`) sit together after
-    the ones with figures (`quietLast`); one that could not be read is not
-    quiet and stays put. Sources not connected are named once, on one "Not
+    left short, `bentoTabletSpans` does the same two across.
+  - **A card with little to show is one line, and a row of zeros is a
+    sentence** (`statsBentoCards.ts`). `tidyBlocks` drops figures, bars and
+    charts that are all nought, so a card left with only words is a plain
+    line ("Nobody is waiting", `isQuietWidget`). A small card, or one much
+    shorter than the card beside it (`closeHoles`), is closed to its title
+    and one sentence and opens with a press (`cardShape`, `widgetSummary`; a
+    builder's `brief` is that sentence when the first figure reads badly
+    alone). Closed ones come after the full ones, urgent first, then
+    waiting. Home's own cards, the headline figures and one that could not
+    be read are never closed. On a page of nothing but small cards they
+    stand open.
+  - **A colour on the stats page says something.** Rose is urgent, amber is
+    waiting, green is checked and fine; every other tile, dot and bar is
+    plain, or a chart's own palette colour telling series apart. Nothing to
+    check is grey, never green.
+  - Sources not connected are named once, on one "Not
     connected yet" card, not on a card each. A Home somebody arranged keeps
     their order and widths. No text under 13px, nothing to press under 44px.
   - **Names are initials, built on the server, unless an admin shows them --
@@ -548,7 +571,7 @@ client is the only writer and the log is append-only from any session.
     and Visitors & search re-read once a minute while the tab is visible.
   - The page stands alone (`isStatsRoute`: no Navbar, no Footer) but keeps
     the debug bar, and is `noindex`.
-  Tests: `statsDoor.test.ts` (the names pass too), `statsOverview.test.ts`, `statsBento.test.ts` (picked dates and the time range too), `statsBentoColumns.test.ts`, `statsOwed.test.ts`, `statsRangePicker.test.ts`, `statsCompare.test.ts`, `statsDrill.test.ts`, `statsGoals.test.ts`, `statsWeekly.test.ts`; `e2e/stats-door.spec.ts`; `/stats` is in the
+  Tests: `statsDoor.test.ts` (the names pass too), `statsOverview.test.ts`, `statsBento.test.ts` (picked dates and the time range too), `statsBentoColumns.test.ts`, `statsBentoCards.test.ts`, `statsOwed.test.ts`, `statsRangePicker.test.ts`, `statsCompare.test.ts`, `statsDrill.test.ts`, `statsGoals.test.ts`, `statsWeekly.test.ts`; `e2e/stats-door.spec.ts`; `/stats` is in the
   accessibility scan's `PAGES`.
 - **Rate limiting is Postgres, not Redis, and it fails open.** 173 route
   handlers had nothing throttled. `src/lib/rateLimit.ts` holds the named

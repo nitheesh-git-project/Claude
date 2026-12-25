@@ -128,7 +128,8 @@
 .bx-avatar { width: 40px; height: 40px; border-radius: 999px; background: var(--b-t-sand); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; }
 
 .bx-body { display: flex; gap: 8px; padding: 0 32px 32px; }
-.bx-nav { flex: 0 0 232px; width: 232px; display: flex; flex-direction: column; gap: 4px; padding: 4px 0; }
+/* Relative, so the counts' hidden words are clipped with the list: loose, they made a phone lay the whole page out as wide as the list. */
+.bx-nav { position: relative; flex: 0 0 232px; width: 232px; display: flex; flex-direction: column; gap: 4px; padding: 4px 0; }
 .bx-navbtn { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 12px 6px 6px; border: 0; border-radius: 999px; background: transparent; cursor: pointer; flex-shrink: 0; white-space: nowrap; text-align: left; color: var(--b-muted); }
 .bx-navbtn[aria-current="page"] { background: var(--b-card); box-shadow: var(--b-float); color: var(--b-ink); }
 .bx-navchip { width: 36px; height: 36px; flex-shrink: 0; border-radius: 999px; background: var(--b-soft); color: var(--b-ink); display: flex; align-items: center; justify-content: center; }
@@ -327,8 +328,9 @@
 .bx-iconbtn:disabled { opacity: 0.4; cursor: default; }
 
 /* The skeleton while a first read is under way. */
-.bx-skel-bar { display: block; border-radius: 10px; background: var(--b-soft); animation: bx-pulse 1.4s ease-in-out infinite; }
+.bx-skel-bar { display: block; max-width: 100%; border-radius: 10px; background: var(--b-soft); animation: bx-pulse 1.4s ease-in-out infinite; }
 .bx-skel-card { min-height: 150px; }
+@media (max-width: 639px) { .bx-skel .bx-header > :nth-child(2) { display: none; } }
 @keyframes bx-pulse { 50% { opacity: 0.55; } }
 
 /* Edit mode on Home. */
@@ -380,10 +382,8 @@
   .bx-header { padding: 14px 16px; }
   .bx-body { padding: 0 16px 16px; }
   .bx-main { gap: 12px; }
-  .bx-title { font-size: 28px; }
   .bx-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .bx-card, .bx-card.bx-t3, .bx-card.bx-t6 { grid-column: span 1; }
-  .bx-livepill { order: 3; }
 }
 
 @media print {
@@ -468,28 +468,52 @@
 .bx-track { position: relative; }
 .bx-mark { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--b-ink); opacity: 0.55; border-radius: 1px; }
 
-/* ---- Phase 3: the phone pass. The header keeps to two short rows: the
-   logo with its buttons, then which site's figures and how live they are. */
-.bx-phone-text { display: none; }
+/* ---- The phone pass. One row above the sections: which site's figures these
+   are, a refresh, and one menu for everything else. The date sits beside the
+   title, so a figure is on the first screen. */
+.bx-phoneonly { display: none; }
+.bx-heading { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.bx-doorproblem { flex: 1 1 100%; margin: 0; font-size: 14px; }
 @media (max-width: 639px) {
-  .bx-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 8px; }
-  .bx-header > .bx-row:first-child { display: contents; }
-  .bx-logo { grid-column: 1; grid-row: 1; min-width: 0; }
-  .bx-header > .bx-row:last-child { grid-column: 2; grid-row: 1; flex-wrap: nowrap; gap: 6px !important; }
-  .bx-header > .bx-row:last-child .bx-avatar { display: none; }
-  .bx-env { grid-column: 1; grid-row: 2; }
-  .bx-env { min-height: 36px; padding: 0 12px; justify-self: start; }
-  .bx-livepill { grid-column: 1 / -1; grid-row: 3; justify-self: start; min-height: 32px; padding: 0 12px; font-size: 13px; flex-wrap: wrap; }
-  .bx-closetext { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
-  .bx-header button:has(.bx-closetext) { min-width: 44px; min-height: 44px; justify-content: center; padding: 0 12px; }
-  .bx-title { font-size: 26px; }
-  .bx-top { gap: 12px; }
-  .bx-controls .bx-rangebtn { flex: 1 1 100%; }
-  .bx-controls .bx-rangebtn > svg:last-child { margin-left: auto; }
-  .bx-wide-text { display: none; }
-  .bx-phone-text { display: inline; }
+  .bx-wideonly { display: none !important; }
+  .bx-phoneonly { display: inline-flex; }
+  .bx-header { flex-wrap: wrap; gap: 8px; padding: 12px 16px; }
+  .bx-header > .bx-row:first-child { flex: 1 1 0; min-width: 0; flex-wrap: nowrap; gap: 10px; }
+  .bx-logo-text { display: none; }
+  .bx-env { min-height: 36px; padding: 0 12px; }
+  /* How live the figures are is worth a row only when a refresh failed. */
+  .bx-livepill:not(.bx-livefailed) { display: none; }
+  .bx-livepill { order: 3; flex: 1 1 100%; padding: 4px 12px; flex-wrap: wrap; }
+  .bx-title { font-size: 24px; }
+  .bx-top { flex-wrap: nowrap; align-items: center; gap: 10px; }
+  .bx-heading { flex: 1 1 0; }
+  .bx-crumbs:not(:has(.bx-chip)) { display: none; }
+  .bx-controls { flex: none; }
   .bx-nav { margin: 0 -16px; padding: 0 16px; scroll-padding-inline: 16px; }
 }
+
+/* ---- One line for a card with little to say (statsBentoCards.ts). A "fold"
+   opens where it stands; the whole closed card is its button. */
+.bx-card.bx-closed { padding: 14px 16px 14px 20px; justify-content: center; }
+.bx-closed .bx-cardhd { align-items: center; }
+.bx-closed .bx-cardbtns { align-items: center; }
+.bx-closed .bx-cardbtns .bx-iconbtn { margin: -4px -6px -4px 0; }
+.bx-foldline { display: flex; align-items: center; gap: 8px; font-size: 14px; line-height: 1.4; color: var(--b-muted); overflow-wrap: anywhere; }
+.bx-fold { position: relative; }
+.bx-foldbtn { display: inline-block; min-height: 24px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.bx-foldbtn::after { content: ""; position: absolute; inset: 0; border-radius: 24px; }
+.bx-fold.bx-open .bx-foldbtn::after { bottom: auto; height: 60px; }
+.bx-fold.bx-open .bx-cardbtns { position: relative; z-index: 1; pointer-events: none; }
+.bx-fold.bx-open .bx-menuwrap { pointer-events: auto; }
+.bx-foldbtn:focus-visible { outline: none; }
+.bx-foldbtn:focus-visible::after { outline: 3px solid var(--b-brand); outline-offset: 2px; }
+.bx-fold:not(.bx-open):hover { box-shadow: inset 0 0 0 1px var(--b-line); }
+.bx-foldmark { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; color: var(--b-muted); transition: transform 0.15s ease; }
+.bx-open .bx-foldmark { transform: rotate(180deg); }
+/* One opened beside closed ones: they keep their own height. */
+.bx-grid:has(.bx-fold.bx-open) .bx-closed { align-self: start; }
+@media (prefers-reduced-motion: reduce) { .bx-foldmark { transition: none; } }
+@media print { .bx-foldmark { display: none; } }
 
 /* ---- The time range picker (the chosen Option 2): quick ranges in a rail,
    start and end with times, two months. Beside the button on a desktop, one

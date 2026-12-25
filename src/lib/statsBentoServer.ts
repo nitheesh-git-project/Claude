@@ -3,7 +3,6 @@ import type { createAdminClient } from "@/lib/supabase/admin";
 import { readAllRows } from "@/lib/supabase/readAllRows";
 import { parseAdminSettings, SITE_SETTINGS_SELECT } from "@/lib/adminSettings";
 import { loadStatsInputs } from "@/lib/statsDataServer";
-import { buildStatsSnapshot } from "@/lib/statsOverview";
 import type { BAppt, BentoInputs } from "@/lib/statsBentoInputs";
 import { loadGaInput } from "@/lib/googleAnalyticsServer";
 import { loadGscIndexInput, loadGscInput } from "@/lib/searchConsoleServer";
@@ -203,8 +202,7 @@ export async function loadBentoInputs(admin: AdminClient, nowMs: number): Promis
     payments: paymentsWithRefunds(payments, razorpayRefunds, appointments),
     packages,
     homePacks,
-    moneyMonth: money && money.status === "ok" ? buildStatsSnapshot(money.inputs, "30d", nowMs) : null,
-    moneyQuarter: money && money.status === "ok" ? buildStatsSnapshot(money.inputs, "90d", nowMs) : null,
+    books: money && money.status === "ok" ? money.inputs : null,
     tries,
     failures,
     razorpayRefunds: razorpayRefunds && appointments ? everyRefund(razorpayRefunds, appointments) : null,

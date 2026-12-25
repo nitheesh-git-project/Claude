@@ -51,7 +51,7 @@ import {
   widgetsOffHome,
   type BentoWidgetId,
 } from "./statsBento";
-import { BENTO_UNREADABLE, REPORT_COLUMNS, crc32, isQuietWidget, quietLast, splitConnected, statsReportRows, unreadableWidget, widgetsCsv, zipFiles, type BentoWidgetData } from "./statsBentoBlocks";
+import { BENTO_UNREADABLE, REPORT_COLUMNS, crc32, splitConnected, statsReportRows, unreadableWidget, widgetsCsv, zipFiles, type BentoWidgetData } from "./statsBentoBlocks";
 import { buildAllBentoWidgets, bentoBadges } from "./statsBentoWidgets";
 import type { BentoInputs } from "./statsBentoInputs";
 import { parseAdminSettings } from "./adminSettings";
@@ -67,7 +67,7 @@ describe("filters from the URL", () => {
     expect(parseBentoSection("admin")).toBe("overview");
     expect(parseBentoSection(undefined)).toBe("overview");
     expect(parseBentoRange("7d")).toBe("7d");
-    expect(parseBentoRange("12m")).toBe("today");
+    expect(parseBentoRange("12m")).toBe("30d");
     expect(parseBentoMode("home")).toBe("home");
     expect(parseBentoMode("x")).toBe("all");
     expect(parseBentoCountry("abroad")).toBe("abroad");
@@ -275,22 +275,6 @@ describe("a section with a service not connected", () => {
       { note: "No GSC", titles: ["Search"] },
     ]);
   });
-
-  it("a card with only words is a quiet one", () => {
-    expect(isQuietWidget(w("liveNow", "Live visitors"))).toBe(true);
-    // Unreadable is not quiet: it has to be seen where it belongs.
-    expect(isQuietWidget(unreadableWidget("ops", "Is everything working?"))).toBe(false);
-    expect(isQuietWidget({ id: "orders", title: "Orders", panes: [{ label: "", blocks: [{ k: "big", value: "0" }] }] })).toBe(false);
-  });
-});
-
-describe("quiet cards", () => {
-  it("go last and keep their order, so none stands tall and empty beside a full one", () => {
-    const quiet = (id: BentoWidgetId): BentoWidgetData => ({ id, title: id, panes: [{ label: "", blocks: [{ k: "note", text: "Nobody is waiting." }] }] });
-    const full = (id: BentoWidgetId): BentoWidgetData => ({ id, title: id, panes: [{ label: "", blocks: [{ k: "big", value: "3" }] }] });
-    const widgets = { approvals: quiet("approvals"), people: full("people"), declined: quiet("declined"), ratings: full("ratings") } as unknown as Record<BentoWidgetId, BentoWidgetData>;
-    expect(quietLast(["approvals", "people", "declined", "ratings"], widgets)).toEqual(["people", "ratings", "approvals", "declined"]);
-  });
 });
 
 describe("the report", () => {
@@ -348,8 +332,7 @@ function emptyInputs(): BentoInputs {
     policyAcceptors: 0,
     testimonial: null,
     settings: parseAdminSettings(null),
-    moneyMonth: null,
-    moneyQuarter: null,
+    books: null,
     // A clinic before Google Analytics is connected: the GA widgets say so.
     ga: { state: "not-set-up" },
     // Likewise Google Search Console.
@@ -427,7 +410,7 @@ describe("picked dates (?range=custom&from=&to=)", () => {
 
   it("falls back to the preset range when the dates don't parse", () => {
     const q: Record<string, string> = { range: "custom", from: "2026-11-15", to: "2026-11-03", mode: "online" };
-    expect(parseBentoFilters((k) => q[k], NOW)).toEqual({ range: "today", mode: "online", country: "all" });
+    expect(parseBentoFilters((k) => q[k], NOW)).toEqual({ range: "30d", mode: "online", country: "all" });
   });
 
   it("covers whole IST days, and compares with as many days just before", () => {
@@ -543,6 +526,6 @@ describe("the time range picker: windows ending now, yesterday, picked minutes",
     expect(parseCustomRange("2026-12-12T09:00", "later", NOW)).toBeNull();
     // Later today is allowed, as a whole today is.
     expect(parseCustomRange("2026-12-12T09:00", "2026-12-12T23:30", NOW)).toEqual({ from: "2026-12-12T09:00", to: "2026-12-12T23:30" });
-    expect(read({ range: "15x" }).range).toBe("today");
+    expect(read({ range: "15x" }).range).toBe("30d");
   });
 });

@@ -12,7 +12,7 @@ import type { GscInput } from "./searchConsoleReport";
 import type { GscIndexInput } from "./searchConsoleIndex";
 import type { StatsGoals } from "./statsGoals";
 import type { AdminSettings } from "./adminSettings";
-import type { StatsSnapshot } from "./statsOverview";
+import type { StatsInputs } from "./statsOverview";
 import type { OwedTo, PaidOut } from "./statsOwed";
 import type { PayLaterPaymentRow } from "./patientBalances";
 
@@ -138,9 +138,8 @@ export type BentoInputs = {
   payments: BPayment[] | null;
   packages: BPackage[] | null;
   homePacks: BHomePack[] | null;
-  /** Admin -> Money -> This month's own figures, for the profit & loss tiles. */
-  moneyMonth: StatsSnapshot | null;
-  moneyQuarter: StatsSnapshot | null;
+  /** The rows Admin -> Money -> This month adds up, for profit & loss over the page's own days. */
+  books: StatsInputs | null;
   tries: { patient_id: string | null; flow: string; outcome: string; created_at: string }[] | null;
   failures: { error_reason: string | null; error_description: string | null; created_at: string; patient_id: string | null }[] | null;
   razorpayRefunds: { byHand?: boolean; amount_paise: number; status: string; appointment_id: string | null; patient_id: string | null; first_seen_at: string; processed_at: string | null; failed_at: string | null; gateway_created_at: string | null }[] | null;

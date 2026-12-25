@@ -147,7 +147,8 @@ test("SD-005 the right identity opens the stats page; closing the door drops the
   await expect(page.getByRole("status").filter({ hasText: "Welcome in." })).toBeVisible(SEEN);
   await boardReady(page);
   await expect(page.getByRole("heading", { level: 1, name: "Stats dashboard" })).toBeVisible();
-  // Home opens on money and orders, today's figures.
+  // Home opens on money and orders, over the last 30 days: one range for every card, no buttons of their own.
+  await expect(page.getByTestId("stats-range")).toContainText("Last 30 days");
   await expect(page.locator('[data-widget="moneyHero"]')).toContainText("₹");
   await expect(page.locator('[data-widget="orders"]')).toBeVisible();
   const cookies = await context.cookies();
@@ -164,6 +165,7 @@ test("SD-005 the right identity opens the stats page; closing the door drops the
   await expect(ranges).toBeHidden();
   await expect(page).toHaveURL(/range=7d/);
   await expect(page.getByTestId("stats-range")).toContainText("Last 7 days");
+  for (const own of ["7D", "24H", "30D"]) await expect(page.getByRole("button", { name: own, exact: true })).toHaveCount(0);
 
   // Every section from the sidebar, each with its own widgets.
   const nav = page.getByRole("navigation", { name: "Stats sections" });
@@ -396,21 +398,27 @@ test("SD-015 Home compares each figure, reads every bar, and each widget's menu 
   // The headline says how it moved against the period before, in words too.
   const delta = page.locator('[data-widget="moneyHero"]').getByTestId("stats-delta");
   await expect(delta).toBeVisible();
-  await expect(delta).toContainText("vs the same day last week");
-  // Each of compareFigures' four wordings (statsCompare.ts). "New" is the day
-  // last week had nothing: it reads "New: none in ...", not "New vs ...", and
-  // which one shows depends on what the seed booked a week ago today.
+  await expect(delta).toContainText("vs the 30 days before");
+  // Each of compareFigures' four wordings (statsCompare.ts). "New" is a
+  // period before with nothing in it: it reads "New: none in ...", not "New
+  // vs ...", and which one shows depends on what the seed booked back then.
   await expect(delta.locator(".bx-srnote")).toHaveText(/^(Up|Down) \d+(%|×) vs|^No change vs|^New: none in /);
 
-  // A chart is read bar by bar from the keyboard, value and time together.
-  const bars = page.locator('[data-widget="moneyHero"] .bx-barswrap');
-  await bars.focus();
+  // A chart is read bar by bar from the keyboard, value and time together. The
+  // one about people: the seed always signs some up, and a chart of zeros is not drawn.
+  await page.goto(`${BASE}/stats?s=people`);
+  await boardReady(page);
+  const people = page.locator('[data-widget="people"]');
+  await people.locator(".bx-barswrap").focus();
   await page.keyboard.press("End");
-  const tip = page.locator('[data-widget="moneyHero"]').getByTestId("stats-bar-tip");
+  const tip = people.getByTestId("stats-bar-tip");
   await expect(tip).toBeVisible();
-  await expect(tip).toContainText("₹");
+  await expect(tip).toContainText(/Week of/);
+  await expect(tip).toContainText(/\d/);
   await page.keyboard.press("Escape");
   await expect(tip).toBeHidden();
+  await page.goto(`${BASE}/stats`);
+  await boardReady(page);
 
   // The menu holds everything one can do with a widget; Escape hands focus back.
   const menuButton = page.getByRole("button", { name: "More for Money in", exact: true });
@@ -428,7 +436,7 @@ test("SD-015 Home compares each figure, reads every bar, and each widget's menu 
   const download = page.waitForEvent("download");
   await menuButton.click();
   await menu.getByRole("button", { name: "Download as CSV" }).click();
-  expect((await download).suggestedFilename()).toMatch(/^moverestore-stats-[a-z]+-today-moneyHero\.csv$/);
+  expect((await download).suggestedFilename()).toMatch(/^moverestore-stats-[a-z]+-30d-moneyHero\.csv$/);
 
   await menuButton.click();
   await menu.getByRole("button", { name: "Expand" }).click();
@@ -536,11 +544,12 @@ test("SD-019 a window of hours and a stretch to the minute count back from now, 
   await expect(picker).toBeHidden();
   await expect(page).toHaveURL(/to=now/);
 
-  // A hand-edited stretch that ends before it starts falls back to Today.
+  // A hand-edited stretch that ends before it starts falls back to Last 30 days.
   const door = passCookie(await tryDoor("123456", testAddress()));
   const bad = await (await fetch(`${BASE}/stats?range=custom&from=2026-12-12T10:00&to=2026-12-12T09:00`, { headers: { Cookie: door } })).text();
   expect(bad).toContain("stats-board");
   expect(bad).not.toContain("10:00 – 09:00");
+  expect(bad).toContain("Last 30 days");
 });
 
 test("SD-020 Analytics reads its charts point by point, adds the total up, and a phone gets the same cards", async ({ page }) => {
@@ -688,8 +697,43 @@ test("SD-017 Home shows the month against its goals, says plainly when none are 
   await expect(shown.nth(1)).toHaveAttribute("data-widget", "today");
   // Short enough to take in: eight cards, the same ones a computer shows.
   expect(await shown.count()).toBeLessThanOrEqual(8);
-  await expect(page.getByRole("button", { name: "Close the door" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Report" })).toBeVisible();
+  // Above the sections: which site, a refresh, and one menu for the rest. The date sits beside the title.
+  await expect(page.getByTestId("stats-env")).toBeVisible();
+  await expect(page.getByTestId("stats-range")).toBeVisible();
+  await expect(page.getByTestId("stats-filters")).toBeHidden();
+  await expect(page.getByRole("button", { name: "Create report" })).toBeHidden();
+  const title = (await page.getByRole("heading", { level: 1 }).boundingBox())!;
+  const range = (await page.getByTestId("stats-range").boundingBox())!;
+  expect(Math.abs(title.y + title.height / 2 - range.y - range.height / 2)).toBeLessThan(6);
+  await page.getByTestId("stats-page-menu").click();
+  const menu = page.getByRole("list", { name: "What you can do with this page" });
+  for (const name of ["Filters", "Create report", "Edit Home", "Copy a link to this view", "Close the door"]) await expect(menu.getByRole("button", { name, exact: true })).toBeVisible();
+  await menu.getByRole("button", { name: "Filters", exact: true }).click();
+  await expect(page.getByTestId("stats-filters-panel")).toBeVisible();
+
+  // The page is as wide as the phone, never the phone's window onto a wider one: a tap would land on another card.
+  for (const id of ["analytics", "live", "people", "sessions", "catalog", "trust", "health", "money"]) {
+    await page.goto(`${BASE}/stats?s=${id}`);
+    await boardReady(page);
+    expect(await page.evaluate(() => window.innerWidth), id).toBe(375);
+  }
+
+  // A section opens on its first few cards; the rest are one line each, and open with a tap.
+  await page.goto(`${BASE}/stats?s=money`);
+  await boardReady(page);
+  const pl = page.locator('[data-widget="pl"]');
+  await expect(pl).not.toContainText("What is left once everyone is paid", SEEN);
+  const folded = page.locator(".bx-fold.bx-closed").first();
+  await expect(folded).toBeVisible();
+  const id = await folded.getAttribute("data-widget");
+  const closed = (await folded.boundingBox())!;
+  expect(closed.height).toBeLessThan(120);
+  await folded.click();
+  const opened = page.locator(`[data-widget="${id}"]`);
+  await expect(opened.locator(".bx-foldbtn")).toHaveAttribute("aria-expanded", "true");
+  expect((await opened.boundingBox())!.height).toBeGreaterThan(closed.height);
+  await opened.locator(".bx-foldbtn").click();
+  await expect(opened.locator(".bx-foldbtn")).toHaveAttribute("aria-expanded", "false");
   await phone.close();
 });
 

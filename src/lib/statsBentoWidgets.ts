@@ -12,6 +12,7 @@ import {
   type BentoWidgetId,
 } from "./statsBento";
 import { unreadableWidget, type BentoWidgetData } from "./statsBentoBlocks";
+import { tidyWidget } from "./statsBentoCards";
 import type { BentoCtx } from "./statsBentoCommon";
 import type { BentoInputs } from "./statsBentoInputs";
 import * as live from "./statsBentoLive";
@@ -112,7 +113,7 @@ export function buildBentoWidget(
   const own = overrides[id];
   const f: BentoFilters = own ? { ...filters, mode: own.mode, country: own.country } : filters;
   try {
-    return BUILDERS[id]({ inputs, f, nowMs, names });
+    return tidyWidget(BUILDERS[id]({ inputs, f, nowMs, names }));
   } catch {
     return unreadableWidget(id, BENTO_WIDGET_TITLES[id]);
   }

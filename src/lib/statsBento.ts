@@ -98,7 +98,9 @@ export type BentoCustomRange = { from: string; to: string };
 
 export type BentoFilters = { range: BentoRangeKey; mode: BentoMode; country: BentoCountry; custom?: BentoCustomRange | null };
 
-export const DEFAULT_BENTO_FILTERS: BentoFilters = { range: "today", mode: "all", country: "all" };
+/** A month, not today: every card follows this one range, and a day alone leaves most of them with nothing to say. */
+export const DEFAULT_BENTO_RANGE: BentoRange = "30d";
+export const DEFAULT_BENTO_FILTERS: BentoFilters = { range: DEFAULT_BENTO_RANGE, mode: "all", country: "all" };
 
 /**
  * How far back picked dates may start. The page reads its logs for the last
@@ -112,7 +114,7 @@ function pick<T extends string>(list: readonly { key: T }[], value: unknown, fal
 }
 
 export function parseBentoRange(value: unknown): BentoRange {
-  return pick(BENTO_RANGES, value, "today");
+  return pick(BENTO_RANGES, value, DEFAULT_BENTO_RANGE);
 }
 export function parseBentoMode(value: unknown): BentoMode {
   return pick(BENTO_MODES, value, "all");
@@ -438,8 +440,8 @@ type WidgetSection = Exclude<BentoSection, "overview">;
 
 /**
  * Every widget, once, in the section it belongs to: row by row, each row
- * twelve columns wide, cards of a like height side by side. A tint marks the
- * figure a section is opened for, not every card.
+ * twelve columns wide, cards of a like height side by side. One tint only, on
+ * Money in: everywhere else colour is kept for what needs a person.
  */
 const SECTION_ROWS: Record<WidgetSection, Tile[][]> = {
   analytics: [
@@ -453,7 +455,7 @@ const SECTION_ROWS: Record<WidgetSection, Tile[][]> = {
   // Not widgets: one screen of its own, read by itself (statsLive.ts).
   liveview: [],
   live: [
-    [["liveNow", 6, "indigo"], ["actions", 6]],
+    [["liveNow", 6], ["actions", 6]],
     [["dashboards", 6], ["feed", 6]],
     [["dashRecords", 12]],
     [["locations", 6], ["sources", 6]],
@@ -462,12 +464,12 @@ const SECTION_ROWS: Record<WidgetSection, Tile[][]> = {
     [["searchWhere", 12]],
   ],
   people: [
-    [["people", 8, "teal"], ["profileChanges", 4]],
+    [["people", 8], ["profileChanges", 4]],
     [["approvals", 4], ["healthReviews", 4], ["trustedPatients", 4]],
     [["ratings", 4], ["referrals", 4], ["declined", 4]],
   ],
   sessions: [
-    [["today", 4, "teal"], ["unassigned", 4], ["notesOverdue", 4]],
+    [["today", 4], ["unassigned", 4], ["notesOverdue", 4]],
     [["sessions", 12]],
     [["availability", 6], ["modes", 6]],
     [["packages", 4], ["recs", 4], ["clinical", 4]],
@@ -634,7 +636,7 @@ export const BENTO_WIDGET_TITLES: Record<BentoWidgetId, string> = {
  */
 export const BENTO_HOME: { id: BentoWidgetId; span: BentoSpan; tint: BentoTint }[] = [
   { id: "moneyHero", span: 6, tint: "teal" }, { id: "orders", span: 6, tint: "card" },
-  { id: "today", span: 4, tint: "card" }, { id: "unassigned", span: 4, tint: "sand" }, { id: "liveNow", span: 4, tint: "indigo" },
+  { id: "today", span: 4, tint: "card" }, { id: "unassigned", span: 4, tint: "sand" }, { id: "liveNow", span: 4, tint: "card" },
   { id: "owed", span: 4, tint: "card" }, { id: "payLater", span: 4, tint: "card" }, { id: "goals", span: 4, tint: "card" },
 ];
 

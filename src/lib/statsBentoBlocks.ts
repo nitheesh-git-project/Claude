@@ -86,6 +86,10 @@ export type BentoWidgetData = {
   /** Set when the service behind it is not connected at all: the sentence that
    *  says so. A section says it once for every widget waiting on it. */
   notConnected?: string;
+  /** What the card says when it is closed to one line, when its first figure does not say it well (statsBentoCards.ts). */
+  brief?: string;
+  /** The figure a page is opened for: never closed to a line, a nought included. */
+  keepOpen?: boolean;
 };
 
 /** The widgets with a service behind them, and the ones still waiting for theirs, grouped by what is missing. */
@@ -102,17 +106,6 @@ export function splitConnected<T extends string>(ids: readonly T[], widgets: Rec
     }
   }
   return { on, waiting };
-}
-
-/** Whether a widget has nothing but words to show ("Nobody is waiting"). One that could not be read is not quiet: that has to be seen. */
-export function isQuietWidget(w: BentoWidgetData): boolean {
-  return w.panes.every((p) => p.blocks.every((b) => b.k === "note" || b.k === "label" || (b.k === "empty" && b.tone !== "error")));
-}
-
-/** The cards with something to show first, then the quiet ones together: side by side they are all short, and none stands tall and empty beside a full one. */
-export function quietLast<T extends string>(ids: readonly T[], widgets: Record<T, BentoWidgetData>): T[] {
-  const quiet = (id: T) => isQuietWidget(widgets[id]);
-  return [...ids.filter((id) => !quiet(id)), ...ids.filter(quiet)];
 }
 
 /** The one sentence a widget shows when its rows could not be read. */

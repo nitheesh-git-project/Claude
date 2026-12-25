@@ -531,9 +531,9 @@ payments, who is booking, paying or has paid in the last ten minutes, where
 visitors are, new and returning patients and what sold most. It has
 place search, full screen and a button that hides the figures; on a phone the
 globe comes first and zooms with a pinch. It is always today and everyone, so
-it takes no range or filter. Elsewhere, one range (Today, 7D, 30D, 90D, All, or picked dates within the
-last 90 days), one mode (online or home visit) and one country filter
-(India or outside) apply to every widget; they sit behind one Filters button,
+it takes no range or filter. Elsewhere, one range (Last 30 days to begin with; Today, 7D, 90D, All, or
+picked dates within the last 90 days), one mode (online or home visit) and one country filter
+(India or outside) apply to every widget, and no card has a date button of its own; mode and country sit behind one Filters button,
 show as removable tags, and "Copy link" copies the view. A widget's ⋯ menu
 overrides them for that widget alone, expands it, downloads it as a CSV or
 removes it from Home (with Undo). Headline figures show how they moved
@@ -544,8 +544,9 @@ figure to the matching admin list, for the screens their scope opens.
 the monthly goals set on Settings -> Sign-in & security -> "Stats page goals
 and weekly summary" (`POST /api/admin/stats-goals`), which also picks the
 admins who get a weekly summary email every Monday morning (figures only,
-"Weekly stats summary" on Settings -> Emails). On a phone, Home stacks its
-essentials most urgent first. "Edit" arranges Home in that browser (move by
+"Weekly stats summary" on Settings -> Emails). A card with little to show is one line that opens
+with a press. On a phone, Home stacks its essentials most urgent first, only a
+section's first few cards stand open, and one menu holds the page's buttons. "Edit" arranges Home in that browser (move by
 drag or arrows, S/M/L/Full sizes, remove, add any widget, reset to the
 default), and "Create report" downloads the chosen sections as a PDF on the
 clinic letterhead, laid out like the admin data exports
