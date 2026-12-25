@@ -212,7 +212,7 @@ export default function CarePlanOfferCard({
 
       {offer.expiresAt && actionable && (
         <p className="mt-3 text-sm text-slate-600">
-          Hold this price until {formatClinicDate(offer.expiresAt)}.
+          This price holds until {formatClinicDate(offer.expiresAt)}.
         </p>
       )}
 

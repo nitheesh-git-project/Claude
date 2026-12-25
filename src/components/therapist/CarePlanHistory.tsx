@@ -113,7 +113,7 @@ export default function CarePlanHistory({
                   })}
                 </p>
                 <span className="text-[11px] font-semibold text-slate-500">
-                  {PLAN_STATUS_LABELS[status] ?? status}
+                  {status === "active" && voice === "patient" ? "Waiting for your answer" : PLAN_STATUS_LABELS[status] ?? status}
                 </span>
               </div>
 
