@@ -300,9 +300,17 @@ test("SD-022 what the clinic owes and is owed reads the same here as in the admi
   await page.getByLabel("Your identity", { exact: true }).fill("123456");
   await page.getByRole("button", { name: "Enter" }).click();
   await boardReady(page);
-  const figure = async (id: string) => (await page.locator(`[data-widget="${id}"] .bx-big`).first().textContent()) ?? "";
+  // With nothing owed the card closes to a sentence instead of a ₹0: that
+  // sentence, and no other, reads as nought.
+  const figure = async (id: string, nothingOwed: string) => {
+    const card = page.locator(`[data-widget="${id}"]`);
+    const said = card.locator(".bx-big, .bx-foldline").first();
+    await expect(said).toBeVisible();
+    const text = (await said.textContent()) ?? "";
+    return text.trim() === nothingOwed ? "₹0" : text;
+  };
   const rupees = (text: string) => Number(/₹([\d,]+(?:\.\d+)?)/.exec(text)?.[1].replace(/,/g, "") ?? NaN);
-  const [youOwe, patientsOwe] = [rupees(await figure("owed")), rupees(await figure("payLater"))];
+  const [youOwe, patientsOwe] = [rupees(await figure("owed", "Everyone is paid up.")), rupees(await figure("payLater", "Nobody owes you for a session."))];
   expect(youOwe).not.toBeNaN();
   expect(patientsOwe).not.toBeNaN();
   await expect(page.locator('[data-widget="owed"]')).not.toContainText("We couldn't read this one");
