@@ -150,7 +150,7 @@ export function NavEntryFace({ icon, label, active = false, mark }: { icon: stri
         </span>
       </span>
       <span className="min-w-0 flex-1 py-1 leading-snug nav-mini:sr-only">{label}</span>
-      {mark && <span className="mr-3 flex shrink-0 nav-mini:absolute nav-mini:left-7 nav-mini:top-0.5 nav-mini:mr-0">{mark}</span>}
+      {mark && <span className="ml-1 mr-2 flex shrink-0 nav-mini:ml-0 nav-mini:absolute nav-mini:left-7 nav-mini:top-0.5 nav-mini:mr-0">{mark}</span>}
     </>
   );
 }

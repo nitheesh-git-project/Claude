@@ -237,7 +237,7 @@ test("PST-004: somebody with paid sessions left is told so before any screen cha
   expect(sessions).toBeGreaterThanOrEqual(3);
 
   await page.context().addCookies(await browserCookiesFor(QA_EMAILS.patientB));
-  for (const path of ["/patient/dashboard/book", "/patient/dashboard/chat", "/book?from=dashboard", "/home-visit/book?from=dashboard"]) {
+  for (const path of ["/patient/dashboard/book", "/patient/dashboard/chat", "/book?from=dashboard", "/book-home-visit?from=dashboard"]) {
     await page.goto(`${BASE}${path}`);
     await waitForSplashToClear(page);
     const notice = page.getByTestId("paid-sessions-notice").filter({ visible: true });

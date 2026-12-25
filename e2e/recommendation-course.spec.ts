@@ -312,8 +312,8 @@ test("RC-006: every other patient screen carries a short link to the recommendat
     const thumb = teaser.locator("img");
     await expect(thumb).toHaveAttribute("src", categoryImage);
     expect(await thumb.evaluate((el) => getComputedStyle(el).objectPosition)).toBe(categoryFocal);
-    // The Suggested entry stays in the sidebar on every screen too.
-    await expect(page.getByRole("link", { name: /Suggested/ }).first()).toBeVisible();
+    // The Recommendations entry stays in the sidebar on every screen too.
+    await expect(page.getByRole("link", { name: /^Recommendations/ }).first()).toBeVisible();
   }
   await page.screenshot({ path: "test-results/recommendation-teaser.png" });
   await page.getByTestId("suggested-teaser").filter({ visible: true }).click();

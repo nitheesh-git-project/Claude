@@ -126,8 +126,8 @@ export default async function Page({
             ? "This recommendation is no longer open"
             : "We couldn't find that recommendation";
     const body = pastVersion && !pastVersion.isCurrent
-        ? "The newest version is on Suggested Sessions, with its own price."
-        : "Anything your therapist recommends for you is on Suggested Sessions. Nothing has been charged.";
+        ? "The newest version is on Recommendations, with its own price."
+        : "Anything your therapist recommends for you is on Recommendations. Nothing has been charged.";
     return shell(
       <div className="mt-4">
         <SurfaceCard title="Review & pay" icon="fa-receipt">
