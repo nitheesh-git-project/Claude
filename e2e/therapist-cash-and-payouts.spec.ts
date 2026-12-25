@@ -144,7 +144,7 @@ async function earningsScreen(page: Page) {
   return card;
 }
 
-/** "Owed to you", the one place the therapist's screen says the figure. */
+/** "Your next pay", the one place the therapist's screen says the figure. */
 function owedToYou(page: Page) {
   return page.getByTestId("earnings-summary").getByRole("heading");
 }
@@ -264,6 +264,11 @@ test("TCP-003: a payout request asks for the net figure once, and settling it cl
   const therapistPage = await browser.newPage();
   try {
     await earningsScreen(therapistPage);
+    // The figure they will be sent, and how the cash they hold got it there.
+    await expect(owedToYou(therapistPage)).toHaveText(formatInr(net));
+    await expect(therapistPage.getByTestId("earnings-summary")).toContainText(
+      `${formatInr(owed)} earned, less the ${formatInr(cashAtDoor)} cash you already hold.`
+    );
     // Asked for: the card says so, and there is no button left to press.
     const summary = therapistPage.getByTestId("earnings-summary");
     await expect(summary).toContainText("Your payout request has been sent to the clinic.");

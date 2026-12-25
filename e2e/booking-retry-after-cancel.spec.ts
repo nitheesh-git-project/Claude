@@ -51,7 +51,7 @@ async function walkToStepThree(page: Page) {
 }
 
 function payButton(page: Page) {
-  return page.getByRole("button", { name: /Request Booking|Pay .* Now/i });
+  return page.getByRole("button", { name: /Confirm booking|Pay .* Now/i });
 }
 
 /** Taps Pay and returns the booking /api/appointments/create made for it. */

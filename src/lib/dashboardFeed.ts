@@ -111,6 +111,8 @@ export type FeedAppointment = {
    *  "waiting for a therapist" (isBookedAwaitingTherapist). Optional: a feed
    *  built without it keeps the old wording. */
   awaiting_programme_therapist?: boolean;
+  /** Drawn from a programme or a pack: no payment of its own to refund. */
+  from_programme?: boolean;
   /** `pending` while the clinic has yet to approve a pay-later booking. */
   pay_later_approval?: string | null;
   /** Optional, and read through describeRefundForPatient -- a feed built
@@ -339,7 +341,9 @@ export function buildPatientFeed({
         title: `${mode} cancelled`,
         detail:
           refund.state === "none"
-            ? "Any refund due follows the cancellation window."
+            ? a.from_programme
+              ? "It was part of your programme, so there was nothing to refund."
+              : "Any refund due follows the cancellation window."
             : refund.label,
         href: "/patient/dashboard/payments",
       });
@@ -566,7 +570,7 @@ export function buildTherapistFeed({
         : changed
           ? `The clinic approved your recommendation for ${decision.patientName}, with changes`
           : `The clinic approved your recommendation for ${decision.patientName}`,
-      detail: `${decision.title} - ${decision.reason}`,
+      detail: decision.reason?.trim() ? `${decision.title} - ${decision.reason.trim()}` : decision.title,
       // The patient's own chart, not a list: a rejection is rewritten from
       // the thread it sits beside. `/therapist/dashboard/patients` was a
       // route that has never existed -- My Patients is `health-profile` --
@@ -704,7 +708,7 @@ export function buildHospitalFeed({
         r.status === "converted"
           ? "Patient registered"
           : r.status === "invite_sent"
-            ? "Registration link sent"
+            ? "Accepted - waiting for the patient to sign up"
             : r.status === "therapist_assigned"
               ? "Referral accepted - a physiotherapist is on it"
               : r.status === "declined"

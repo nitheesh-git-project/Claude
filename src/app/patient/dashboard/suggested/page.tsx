@@ -1,3 +1,4 @@
+import { readPromoCodesEnabled } from "@/lib/acquisitionSettings";
 import type { Metadata } from "next";
 import PatientDashboardShell from "@/components/patient/PatientDashboardShell";
 import { loadPatientDashboard } from "@/lib/patientDashboardData";
@@ -64,6 +65,8 @@ export default async function Page() {
   // want to be told it worked and shown where their sessions are.
   const justPurchased = d.carePlanHistory.find((v) => v.planStatus === "accepted") ?? null;
 
+  const promoCodesEnabled = version ? await readPromoCodesEnabled(admin) : false;
+
   const nothingWaiting = !version && d.pendingSuggestions.length === 0;
 
   // The condition's photograph as it is now, with the admin's focal point --
@@ -79,10 +82,10 @@ export default async function Page() {
       title="Recommendations"
       subtitle="What your physiotherapist has recommended, and times they've proposed."
     >
-      {/* What is waiting, in one line, with a jump to each part. Only when
-          something is: the "Nothing waiting for you" card below already says
-          the other case, and saying it twice is noise. */}
-      {!nothingWaiting && (
+      {/* What is waiting, in one line, with a jump to each part. Only for more
+          than one thing: a single plan or time says it itself, first on the
+          screen. */}
+      {recommendationsWaiting(!!version, d.pendingSuggestions.length) > 1 && (
         <>
           <TabSummary
             testId="recommendations-summary"
@@ -158,8 +161,9 @@ export default async function Page() {
       )}
 
       {version && plan && (
-        <div id="recommendation" className="mt-8">
+        <div id="recommendation" className="scroll-mt-24">
           <CarePlanOfferCard
+            promoCodesEnabled={promoCodesEnabled}
             offer={{
               planId: plan.id,
               planStatus: plan.status,

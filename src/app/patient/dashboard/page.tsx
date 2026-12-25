@@ -220,13 +220,14 @@ export default async function PatientDashboardPage() {
 
   const hasUpcoming = !!session || awaitingPayment.length > 0;
   const booking = (
-    <PatientHomeLead programme={d.homeProgramme} sameAgain={d.homeSameAgain} seenBefore={d.homeSeenBefore} hasUpcoming={hasUpcoming} visitsLeft={d.leftToBook - d.unbookedSessionCount} />
+    <PatientHomeLead programme={d.homeProgramme} sameAgain={d.homeSameAgain} seenBefore={d.homeSeenBefore} hasUpcoming={hasUpcoming} visitsLeft={d.leftToBook - d.unbookedSessionCount} planWaiting={d.suggestedTeaser?.kind === "plan"} />
   );
   const progress = d.sessionsDone > 0 ? <HomeProgressCard sessionsDone={d.sessionsDone} pain={d.homePain} /> : null;
 
   return (
     <PatientDashboardShell
       data={d}
+      leadSuggestion
       title={patientGreeting(d.profile?.full_name, d.appointments.length > 0)}
       // With nothing coming up, the first line says so; with a session, the
       // card under it is the answer.
@@ -260,8 +261,8 @@ export default async function PatientDashboardPage() {
       {d.recap && <SessionRecapCard recap={d.recap} />}
 
       {/* Something waiting on the patient's answer is named by the shell's
-          "Suggested for you" bar (SuggestedTeaserBar), on this screen and
-          every other -- this page used to carry a second, plainer copy. */}
+          card at the top (SuggestedTeaserBar), and by a line on every other
+          screen -- this page used to carry a second, plainer copy. */}
 
       <DashboardOverview
         // With a session ahead, booking another is the less likely reason to be

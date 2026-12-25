@@ -135,7 +135,12 @@ test.describe("assigning only an available therapist", () => {
       }).format(new Date(slot));
       const weekday = new Intl.DateTimeFormat("en-IN", { weekday: "short", timeZone: "Asia/Kolkata" }).format(new Date(slot));
       await expect(drawer.getByText(`${weekday}, ${day}`, { exact: true })).toBeVisible();
-      await drawer.getByLabel("Therapist to assign").selectOption(therapistId);
+      // The list says who can take this time before anyone is picked, and
+      // does not start on somebody who cannot.
+      const picker = drawer.getByLabel("Therapist to assign");
+      await expect(picker.locator(`optgroup[label="Not free at this time"] option[value="${therapistId}"]`)).toHaveCount(1);
+      await expect(picker).not.toHaveValue(therapistId);
+      await picker.selectOption(therapistId);
       await drawer.getByRole("button", { name: "Assign & Confirm" }).click();
       const unavailable = page.getByRole("alertdialog", { name: "Unable to assign this therapist" });
       await expect(unavailable).toBeVisible({ timeout: 30_000 });

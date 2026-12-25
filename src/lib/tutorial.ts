@@ -528,7 +528,7 @@ const HOSPITAL: TutorialChapter[] = [
         points: [
           `"Waiting on the clinic" - the clinic is looking at it.`,
           `"Therapist assigned" - a therapist has been chosen.`,
-          `"Registration link sent" - the patient has a link to sign up.`,
+          `"Waiting for patient to sign up" - the clinic has accepted them and sends them a link.`,
           `"Registered" - the patient has joined and can book.`,
           `"Declined" comes with the clinic's reason. "Withdrawn" is one you took back.`,
         ],

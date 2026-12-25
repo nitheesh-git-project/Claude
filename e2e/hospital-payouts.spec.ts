@@ -138,8 +138,8 @@ test("HPO-002: the admin pays it from Who to pay, and both sides say so", async 
     await row.getByRole("button", { name: `Pay ${formatInr(owed)}` }).click();
     await row.getByRole("button", { name: "I sent it online" }).click();
     await row.getByRole("textbox").fill("UTR 424242");
+    await expect(row).toContainText("You can't undo it.");
     await row.getByRole("button", { name: "Yes, I have paid them" }).click();
-    await adminPage.getByRole("alertdialog").getByRole("button", { name: "Yes", exact: true }).click();
     await expect(adminPage.getByText(`Recorded: ${formatInr(owed)} paid by an online transfer.`)).toBeVisible();
     await expect(row.getByTestId("hospital-figures")).toContainText("Paid up");
     await expect(row).toContainText(`Last paid ${formatInr(owed)}`);

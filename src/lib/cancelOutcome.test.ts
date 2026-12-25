@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cancelDialogMessage, describeCancelOutcome, hoursUntil, patientCancelMessage, type CancelOutcomeInput } from "./cancelOutcome";
+import { cancelDialogMessage, describeCancelOutcome, hoursUntil, patientCancelDialog, type CancelOutcomeInput } from "./cancelOutcome";
 
 const NOW = Date.parse("2026-06-01T06:00:00Z");
 const inHours = (h: number) => new Date(NOW + h * 3_600_000).toISOString();
@@ -69,7 +69,9 @@ describe("describeCancelOutcome", () => {
   });
 });
 
-describe("patientCancelMessage", () => {
+const patientCancelMessage = (input: Parameters<typeof patientCancelDialog>[0]) => patientCancelDialog(input).money;
+
+describe("patientCancelDialog", () => {
   const unpaid = { ...base, paidDirect: false, viaProgramme: false, refundablePaise: 0 };
 
   it("tells a pay-later patient nothing is owed, even inside the window", () => {
@@ -85,12 +87,21 @@ describe("patientCancelMessage", () => {
   it("names the refund for a paid session outside the window, and the window inside it", () => {
     const paid = { ...base, paidDirect: true, refundablePaise: 49_900, payLater: false };
     expect(patientCancelMessage({ ...paid, slotTime: inHours(30) })).toContain("₹499 will be refunded");
-    expect(patientCancelMessage({ ...paid, slotTime: inHours(5) })).toContain("within 24 hours of your session, so it won't be refunded");
+    expect(patientCancelMessage({ ...paid, slotTime: inHours(5) })).toContain("less than 24 hours away, so the ₹499 you paid won't come back");
   });
 
   it("uses the clinic's own window, not a fixed 24 hours", () => {
     const paid = { ...base, paidDirect: true, refundablePaise: 49_900, payLater: false, windowHours: 48 };
-    expect(patientCancelMessage({ ...paid, slotTime: inHours(30) })).toContain("within 48 hours");
+    expect(patientCancelMessage({ ...paid, slotTime: inHours(30) })).toContain("less than 48 hours away");
+  });
+
+  it("names what is lost in the title, and says so only when something is", () => {
+    const paid = { ...base, paidDirect: true, refundablePaise: 199_900, payLater: false };
+    expect(patientCancelDialog({ ...paid, slotTime: inHours(5) })).toMatchObject({ title: "Cancel and lose ₹1,999?", loses: true });
+    expect(patientCancelDialog({ ...paid, slotTime: inHours(30) })).toMatchObject({ title: "Cancel this session?", loses: false });
+    const prog = { ...unpaid, viaProgramme: true, payLater: false };
+    expect(patientCancelDialog({ ...prog, slotTime: inHours(5) })).toMatchObject({ title: "Cancel and lose this session?", loses: true });
+    expect(patientCancelDialog({ ...prog, slotTime: inHours(30) }).loses).toBe(false);
   });
 
   it("gives a programme session back, or says it is used up", () => {

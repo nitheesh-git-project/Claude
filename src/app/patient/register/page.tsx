@@ -5,7 +5,7 @@ import { createPublicClient } from "@/lib/supabase/public";
 import { readInviteDelivery } from "@/lib/inviteDeliveryServer";
 
 export const metadata: Metadata = {
-  title: "Complete Your Registration",
+  title: "Confirm your session",
 };
 
 // Re-read every five minutes like the other public pages, so the invite

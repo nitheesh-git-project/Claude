@@ -188,6 +188,7 @@ export default function AdminAllSessionsTab({
   canSeeMoney,
   canManageSessions,
   programmePicks = {},
+  freeTherapists = {},
   programmeTags = {},
   patientOptions,
 }: {
@@ -214,6 +215,8 @@ export default function AdminAllSessionsTab({
   // programmeTherapistFor). The row's chip names them; the drawer offers
   // them as one tap.
   programmePicks?: Record<string, ProgrammePick>;
+  /** Per unassigned session, who the roster says can take its time. */
+  freeTherapists?: Record<string, string[]>;
   // The programme each session was drawn from, keyed by appointment id:
   // PED_PKG001 with its progress (src/lib/adminProgrammesServer.ts). The row
   // shows it under the session ID and the Programme filter searches it --
@@ -1021,6 +1024,7 @@ export default function AdminAllSessionsTab({
           categories={categories}
           homeVisit={homeVisitMap.get(selected.id) ?? null}
           programmePick={programmePicks[selected.id] ?? null}
+          freeTherapistIds={freeTherapists[selected.id] ?? null}
           programmeTag={programmeTags[selected.id] ?? null}
           onClose={() => setSelectedId(null)}
         />

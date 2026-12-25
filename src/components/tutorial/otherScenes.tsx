@@ -170,7 +170,7 @@ export function HospitalReferScene() {
   );
 }
 
-const REFERRAL = ["Waiting on the clinic", "Therapist assigned", "Registration link sent", "Registered"];
+const REFERRAL = ["Waiting on the clinic", "Therapist assigned", "Waiting for patient to sign up", "Registered"];
 
 export function HospitalReferralsScene() {
   const phase = usePhase(4, 1700, 2);

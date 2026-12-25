@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { useRouter } from "@/lib/useRouter";
 import { useToast } from "@/lib/toast";
-import { useConfirm } from "@/lib/useConfirm";
 import Spinner from "@/components/system/Spinner";
 import { formatRupees } from "@/lib/formatMoney";
 
@@ -46,7 +45,6 @@ export default function PayoutButton({
     null
   );
   const router = useRouter();
-  const { confirm, dialog } = useConfirm();
   const { show } = useToast();
 
   function openConfirm(m: PayoutMethod) {
@@ -55,13 +53,6 @@ export default function PayoutButton({
   }
 
   async function handleConfirm() {
-    const confirmMessage =
-      cashHeldPaise > 0
-        ? `Mark ₹${formatRupees(netPayablePaise)} as paid via ${METHOD_LABEL[method]} to this ${payee}? (₹${formatRupees(owedPaise)} owed, minus ₹${formatRupees(cashHeldPaise)} they're already holding in cash.) This can't be undone.`
-        : `Mark ₹${formatRupees(netPayablePaise)} as paid via ${METHOD_LABEL[method]} to this ${payee}? This can't be undone.`;
-    if (!(await confirm(confirmMessage))) {
-      return;
-    }
     setLoading(true);
     setError(null);
     const res = await fetch(`/api/admin/settle-${payee}-payout`, {
@@ -172,8 +163,8 @@ export default function PayoutButton({
   }
 
   return (
-    <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs space-y-2">
-      {error && <p className="text-red-600">{error}</p>}
+    <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-sm space-y-2">
+      {error && <p role="alert" className="text-red-700">{error}</p>}
       <p className="text-slate-600">
         This records that you paid{" "}
         <strong className="text-slate-900">₹{formatRupees(netPayablePaise)}</strong> by{" "}
@@ -185,7 +176,7 @@ export default function PayoutButton({
             {formatRupees(cashHeldPaise)} cash they already hold)
           </>
         )}
-        . It does not send any money, so pay them first.
+        . It does not send any money, so pay them first. You can&apos;t undo it.
       </p>
       <textarea data-draft={`admin-payout-note:${payeeId}`}
         value={note}
@@ -215,7 +206,6 @@ export default function PayoutButton({
         )}
         </button>
       </div>
-      {dialog}
     </div>
   );
 }

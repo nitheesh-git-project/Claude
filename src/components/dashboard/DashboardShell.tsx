@@ -19,6 +19,7 @@ import NotificationPopupHost from "@/components/dashboard/extras/NotificationPop
 import SideNav, { LogOutButton, NavEntryFace, WebsiteLink, navEntryClass } from "@/components/dashboard/SideNav";
 import ProgressLink from "@/components/system/ProgressLink";
 import NotebookLauncher from "@/components/dashboard/extras/NotebookLauncher";
+import BrandMark from "@/components/BrandMark";
 
 // Every entry is a real page: a nav item is somewhere you go.
 export type ShellNavItem = {
@@ -48,7 +49,6 @@ export type ShellNavItem = {
 // Only one is ever displayed, so only one is ever in the accessibility tree.
 export default function DashboardShell({
   brandLabel,
-  brandIcon,
   basePath,
   navItems,
   tabIds,
@@ -66,7 +66,6 @@ export default function DashboardShell({
   children,
 }: {
   brandLabel: string;
-  brandIcon: string;
   // The dashboard page's own URL (e.g. "/patient/dashboard").
   basePath: string;
   navItems: ShellNavItem[];
@@ -263,12 +262,10 @@ export default function DashboardShell({
     );
   }
 
-  function renderBrandMark(size = "h-9 w-9") {
-    return (
-      <span className={`flex ${size} shrink-0 items-center justify-center rounded-xl bg-teal-700 text-white`}>
-        <i aria-hidden="true" className={`fa-solid ${brandIcon} text-sm`}></i>
-      </span>
-    );
+  // The clinic's own mark, as on the public site: a generic icon said
+  // "some app" to a person who had just come from MoveRestore.
+  function renderBrandMark(size = 36) {
+    return <BrandMark size={size} variant="flat" />;
   }
 
   return (
@@ -287,7 +284,7 @@ export default function DashboardShell({
         }`}
       >
         <div className="flex min-w-0 items-center gap-2.5">
-          {renderBrandMark("h-8 w-8")}
+          {renderBrandMark(32)}
           <span className="truncate text-sm font-bold text-slate-900">{brandLabel}</span>
         </div>
         {/* The bell on a phone: in the bar that stays on screen. Wider
@@ -308,7 +305,6 @@ export default function DashboardShell({
       <SideNav
         label={`${brandLabel} navigation`}
         offsetTop={offsetTop}
-        icon={brandIcon}
         title={brandLabel}
         name={userName}
         email={userEmail}

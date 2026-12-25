@@ -3,6 +3,7 @@
 import { useState, type FocusEvent, type MouseEvent, type ReactNode } from "react";
 import AvatarThumbnail from "@/components/profile/AvatarThumbnail";
 import { currentNavWidth, setNavWidth } from "@/lib/navWidth";
+import BrandMark from "@/components/BrandMark";
 
 /**
  * The side menu every dashboard wears from `lg` up: names beside icons, and
@@ -17,7 +18,6 @@ import { currentNavWidth, setNavWidth } from "@/lib/navWidth";
 export default function SideNav({
   label,
   offsetTop,
-  icon,
   title,
   subtitle,
   name,
@@ -31,7 +31,6 @@ export default function SideNav({
   /** The landmark's accessible name. */
   label: string;
   offsetTop: boolean;
-  icon: string;
   title: string;
   subtitle?: string;
   name: string;
@@ -68,9 +67,7 @@ export default function SideNav({
     >
       <div className="flex h-[72px] shrink-0 items-center gap-3 overflow-hidden px-4" data-nav-tip={title}>
         <span className="flex h-10 w-11 shrink-0 items-center justify-center">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-700 text-white shadow-sm">
-            <i aria-hidden="true" className={`fa-solid ${icon} text-base`}></i>
-          </span>
+          <BrandMark size={40} variant="flat" />
         </span>
         <span className="min-w-0 nav-mini:sr-only">
           <span className="block font-display text-base font-bold leading-tight text-slate-900">{title}</span>

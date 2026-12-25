@@ -77,7 +77,6 @@ export default async function HospitalProfilePage() {
   return (
     <DashboardShell
       brandLabel="Partner Panel"
-      brandIcon="fa-hospital"
       basePath="/hospital/dashboard"
       navItems={HOSPITAL_NAV_ITEMS}
       userName={profile?.organization_name ?? profile?.full_name ?? "Partner"}

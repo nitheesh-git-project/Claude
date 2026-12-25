@@ -302,7 +302,12 @@ test("RC-006: every other patient screen carries a short link to the recommendat
     // matches twice (CI money-1of2 on PR #133; the RT-002 / ANN-002 race).
     const teaser = page.getByTestId("suggested-teaser").filter({ visible: true });
     await expect(teaser, path).toBeVisible();
-    await expect(teaser).toContainText(`${CONDITION} - 4 sessions`);
+    await expect(teaser).toContainText("Your physiotherapist recommends");
+    await expect(teaser).toContainText(CONDITION);
+    await expect(teaser).toContainText("4 sessions ·");
+    // Home leads with it: a card with its own button, above "Book your next
+    // session". Elsewhere it is a strip.
+    await expect(teaser.getByText("See the plan"), path).toHaveCount(path === "/patient/dashboard" ? 1 : 0);
     // The thumbnail is today's cover, cropped at its saved position.
     const thumb = teaser.locator("img");
     await expect(thumb).toHaveAttribute("src", categoryImage);

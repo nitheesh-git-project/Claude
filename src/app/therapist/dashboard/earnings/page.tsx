@@ -35,23 +35,29 @@ export default async function Page() {
       ) : (
       <>
       {/* What is owed, said once on this page, with the way to ask for it --
-          the same figure, to the paisa, as Home's "Owed to you". Inside the
+          the same figure, to the paisa, as Home's "Your next pay". Inside the
           loaded branch only: money is shown whole or not at all. */}
       <TabSummary
         testId="earnings-summary"
-        eyebrow="Owed to you"
+        eyebrow="Your next pay"
         tone="hero"
-        title={formatInr(d.pendingOwedPaise)}
+        title={formatInr(d.payLine.paise)}
         detail={
           d.requestStatus === "none"
-            ? d.pendingOwedPaise > 0
-              ? "From sessions you have completed and not been paid for yet."
-              : "Nothing owed right now. Each session you complete adds up here."
-            : d.requestStatus === "reviewing"
-              ? "The clinic is reviewing your payout request."
-              : "Your payout request has been sent to the clinic."
+            ? d.payLine.working ??
+              (d.payLine.paise > 0
+                ? "From sessions you have completed and not been paid for yet."
+                : "Nothing to pay right now. Each session you complete adds up here.")
+            : [
+                d.payLine.working,
+                d.requestStatus === "reviewing"
+                  ? "The clinic is reviewing your payout request."
+                  : "Your payout request has been sent to the clinic.",
+              ]
+                .filter(Boolean)
+                .join(" ")
         }
-        control={<RequestPayoutButton owedPaise={d.pendingOwedPaise} requestStatus={d.requestStatus} />}
+        control={<RequestPayoutButton owedPaise={d.payLine.paise} requestStatus={d.requestStatus} />}
         facts={[
           ...(d.profile?.revenue_share_percent !== null && d.profile?.revenue_share_percent !== undefined
             ? [{ label: "Your share", value: `${d.profile.revenue_share_percent}%`, tone: "teal" as const }]
@@ -66,8 +72,6 @@ export default async function Page() {
             tone: "amber" as const,
           },
           ...(d.payoutReceipts.length > 0 ? [{ label: "Payouts settled", value: String(d.payoutReceipts.length), tone: "green" as const }] : []),
-          // Settling pays what is owed less this, so the two are said together.
-          ...(d.cashHeldPaise > 0 ? [{ label: "Cash you're holding", value: formatInr(d.cashHeldPaise), note: "Comes off your payout", tone: "amber" as const }] : []),
         ]}
       />
       <JumpChips

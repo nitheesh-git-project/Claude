@@ -194,7 +194,7 @@ test("HS-008: consent given on an earlier booking of this service is not asked a
   }
   await expect(payScreen).toBeVisible({ timeout: 30_000 });
   await expect(payScreen).toHaveText("You");
-  await expect(page.getByRole("button", { name: /^(Request Booking|Pay .* Now|Confirm booking)/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^(Pay .* Now|Confirm booking)/ })).toBeVisible();
   await expect(page.locator("#bw-consent")).toHaveCount(0);
 });
 

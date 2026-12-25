@@ -7,14 +7,21 @@ import { useRouter } from "@/lib/useRouter";
 import AdminSlotPicker, { earliestSlot, slotToMs } from "@/components/admin/AdminSlotPicker";
 import { useOpenSlots } from "@/lib/useOpenSlots";
 import { BOOKING_LEAD_TIME_HOURS, leadTimeMsFromHours } from "@/lib/bookingSlots";
+import CopyInviteLinkButton from "@/components/admin/CopyInviteLinkButton";
 import { specialtyLabel } from "@/lib/therapistSpecialties";
 
 export default function AssignReferralForm({
   referralId,
+  patientName,
+  phone,
+  hospitalName,
   therapists,
   leadTimeHours = BOOKING_LEAD_TIME_HOURS,
 }: {
   referralId: string;
+  patientName: string;
+  phone: string | null;
+  hospitalName: string | null;
   therapists: { id: string; full_name: string; specialization?: string | null }[];
   /** The clinic's own booking lead time. This form defaulted to the constant
    *  while `/api/appointments/create` read the setting, so a clinic that
@@ -86,7 +93,7 @@ export default function AssignReferralForm({
     }
   }
   const [error, setError] = useState<string | null>(null);
-  const [inviteLink, setInviteLink] = useState<string | null>(null);
+  const [inviteToken, setInviteToken] = useState<string | null>(null);
   const router = useRouter();
   const { showIfUnavailable, dialog: unavailableDialog } = useTherapistUnavailable();
 
@@ -126,34 +133,28 @@ export default function AssignReferralForm({
       setError(data.error ?? "Could not assign. Please try again.");
       return;
     }
-    setInviteLink(`${window.location.origin}/patient/register?ref=${data.inviteToken}`);
+    setInviteToken(data.inviteToken);
   }
 
-  if (inviteLink) {
+  if (inviteToken) {
     return (
-      <div className="bg-teal-50 border border-teal-200 rounded-xl p-3 text-sm space-y-2">
-        <p className="font-bold text-teal-900">
-          Assigned. Send this link to the patient so they can sign up:
+      <div className="space-y-3 rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm">
+        <p className="font-semibold text-teal-900">
+          {`Assigned. Now send ${patientName} their sign-up link. We don't send it for you.`}
         </p>
-        <p className="break-all font-mono bg-white border border-teal-200 rounded-lg p-2">
-          {inviteLink}
-        </p>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => navigator.clipboard.writeText(inviteLink)}
-            className="bg-teal-700 hover:bg-teal-800 text-white font-semibold px-3 py-1.5 rounded-lg transition"
-          >
-            Copy link
-          </button>
-          <button
-            type="button"
-            onClick={() => router.refresh()}
-            className="bg-slate-200 hover:bg-slate-300 text-slate-800 font-semibold px-3 py-1.5 rounded-lg transition"
-          >
-            Done
-          </button>
-        </div>
+        <CopyInviteLinkButton
+          inviteToken={inviteToken}
+          patientName={patientName}
+          phone={phone}
+          hospitalName={hospitalName}
+        />
+        <button
+          type="button"
+          onClick={() => router.refresh()}
+          className="min-h-11 px-1 font-semibold text-teal-800 hover:underline"
+        >
+          Done
+        </button>
       </div>
     );
   }

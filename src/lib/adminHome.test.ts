@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildAdminHome, buildTodo, healthTodoItem, owedOut, todoTotal, type AdminHomeCounts } from "@/lib/adminHome";
+import { approvalsElsewhere, buildAdminHome, buildTodo, healthTodoItem, owedOut, todoTotal, type AdminHomeCounts } from "@/lib/adminHome";
 import { ADMIN_SCOPES, scopeCanManage, sectionsForScope, type AdminScope } from "@/lib/adminScope";
 import { ADMIN_SECTIONS, type AdminSectionKey, type InboxGroup, type InboxItem } from "@/lib/adminNav";
 import type { HealthCheck } from "@/lib/systemHealth";
@@ -80,6 +80,16 @@ describe("buildAdminHome", () => {
   it("groups a large balance the Indian way", () => {
     const home = buildAdminHome("finance", { ...BUSY, owedToTherapistsPaise: 12_34_567_00, owedToHospitalsPaise: 0 });
     expect(home.cells[0].value).toBe("₹12,34,567");
+  });
+
+  it("says what happened to today's sessions, not only that they exist", () => {
+    const note = (counts: Partial<AdminHomeCounts>) =>
+      buildAdminHome("full", { ...ZERO, sessionsToday: 3, ...counts }).cells[0];
+    expect(note({}).note).toBe("Every one has a therapist");
+    // One whose time passed with nobody on it is not "covered".
+    expect(note({ missedToday: 1 })).toMatchObject({ note: "1 had nobody on it", accent: "bg-amber-500" });
+    // An unpaid booking is not one of today's sessions, and is not hidden.
+    expect(note({ awaitingPaymentToday: 2 }).note).toBe("Every one has a therapist. 2 more not paid yet");
   });
 
   it("names what a limited desk cannot open, and tells a full admin nothing", () => {
@@ -167,6 +177,32 @@ describe("buildTodo", () => {
     expect(todo("finance").map((i) => i.label)).toEqual(["failed refund", "payouts"]);
     expect(todo("operations").map((i) => i.label)).not.toContain("failed refund");
     expect(todo("operations").map((i) => i.label)).toContain("accounts");
+  });
+
+  it("puts what somebody is waiting to hear above other calm work", () => {
+    const calm = (label: string, extra: Partial<InboxItem> = {}) => item(label, "sessions", 1, extra);
+    const list = buildTodo(
+      [
+        {
+          title: "Any",
+          icon: "i",
+          domain: "scheduling",
+          items: [calm("tidy"), calm("asked", { needsAnswer: true }), calm("asked, sooner", { needsAnswer: true, urgency: 1 })],
+        },
+      ],
+      workable("full"),
+      "full"
+    );
+    expect(list.map((i) => i.label)).toEqual(["asked, sooner", "asked", "tidy"]);
+  });
+
+  it("names on Approvals the yes-or-no jobs that live on other screens", () => {
+    const list = [
+      item("accounts", "today", 4, { tab: "approvals", approval: true }),
+      item("recommendations", "programmes", 2, { approval: true }),
+      item("payouts", "money", 3),
+    ];
+    expect(approvalsElsewhere(list).map((i) => i.label)).toEqual(["recommendations"]);
   });
 
   it("puts a desk's own kind of work first among equals", () => {

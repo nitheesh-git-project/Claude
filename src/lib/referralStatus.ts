@@ -1,11 +1,12 @@
 export const REFERRAL_STATUS_LABELS: Record<string, string> = {
   pending_review: "Needs an answer",
   therapist_assigned: "Therapist assigned",
-  // "Registration link sent", not "Invite sent". A patient inviting a friend
-  // is a different feature with its own screens (see inviteRewards.ts), and
-  // one back office cannot have two things called an invite -- this one is
-  // specifically the link a hospital-referred patient registers with.
-  invite_sent: "Registration link sent",
+  // The status is written when the clinic assigns a therapist and the sign-up
+  // link is made. The app sends nothing: a person sends that link, from their
+  // own WhatsApp. "Registration link sent" told the hospital something had
+  // reached the patient when nobody knew that it had. What is true on both
+  // screens is whose move it is.
+  invite_sent: "Waiting for patient to sign up",
   converted: "Registered",
   declined: "Declined",
   // The partner took it back -- kept apart from `declined`, which is the
@@ -19,7 +20,6 @@ export const REFERRAL_STATUS_LABELS: Record<string, string> = {
 const PARTNER_LABELS: Record<string, string> = {
   pending_review: "Waiting on the clinic",
   therapist_assigned: "Therapist assigned",
-  invite_sent: "Registration link sent",
 };
 
 export function partnerReferralStatusLabel(status: string): string {

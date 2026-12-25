@@ -279,7 +279,7 @@ function plural(n: number, one: string, many: string) {
 function paymentsCheck(configured: boolean): HealthCheck {
   return {
     id: "payments",
-    label: "Payment Confirmations",
+    label: "Payment confirmations",
     icon: "fa-credit-card",
     status: configured ? "healthy" : "broken",
     headline: configured
@@ -538,7 +538,7 @@ function waitingRoomCheck(
 function accountingCheck(health: AccountingHealth): HealthCheck {
   const base = {
     id: "accounting" as const,
-    label: "Books & Sessions Agree",
+    label: "Session and money records",
     icon: "fa-scale-balanced",
     what: "Three questions asked of your own data: do the session balances on a programme match their history, is every payment attached to something, and does every delivered session have a payment, a programme or cash behind it.",
     example:

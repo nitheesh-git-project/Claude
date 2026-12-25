@@ -30,6 +30,11 @@ import { needsPerson, type HealthCheck, type HealthCheckId } from "@/lib/systemH
 export type AdminHomeCounts = {
   sessionsToday: number;
   unassignedToday: number;
+  /** Today's time came and nobody was on it. */
+  missedToday?: number;
+  /** Booked for today and never paid for: not a session yet, so named apart
+   *  and never in `sessionsToday`. */
+  awaitingPaymentToday?: number;
   /** Sessions booked for the seven days after today. */
   sessionsNextWeek: number;
   /** `todoTotal` of the list this desk is shown. */
@@ -87,13 +92,17 @@ function sessionsTodayCell(scope: AdminScope, counts: AdminHomeCounts): AdminHom
   return {
     label: "Sessions today",
     value: String(counts.sessionsToday),
-    note:
+    note: [
       counts.sessionsToday === 0
         ? "Nothing booked for today"
         : counts.unassignedToday > 0
           ? `${counts.unassignedToday} with no therapist yet`
-          : "Every one has a therapist",
-    accent: counts.unassignedToday > 0 ? "bg-amber-500" : "bg-teal-500",
+          : counts.missedToday
+            ? `${counts.missedToday} had nobody on ${plural(counts.missedToday, "it", "them")}`
+            : "Every one has a therapist",
+      ...(counts.awaitingPaymentToday ? [`${counts.awaitingPaymentToday} more not paid yet`] : []),
+    ].join(". "),
+    accent: counts.unassignedToday > 0 || counts.missedToday ? "bg-amber-500" : "bg-teal-500",
     href: link(scope, "sessions", "all", "today"),
   };
 }
@@ -230,8 +239,8 @@ export const DO_FIRST_LIMIT = 3;
 
 /**
  * Every job waiting on this desk, as one flat list: the urgent ones first
- * (soonest harm on top), then this desk's own kind of work, otherwise the
- * page's order. Only the first few keep `urgent`: the rest stay next in line,
+ * (soonest harm on top), then the ones where somebody is stuck until they are
+ * answered, then this desk's own kind of work, otherwise the page's order. Only the first few keep `urgent`: the rest stay next in line,
  * and their own sentence still says what is late.
  *
  * A row is in it only when something is waiting and this desk can clear it.
@@ -256,6 +265,8 @@ export function buildTodo(
       (a, b) =>
         Number(Boolean(b.item.urgent)) - Number(Boolean(a.item.urgent)) ||
         (a.item.urgent ? (a.item.urgency ?? 3) - (b.item.urgency ?? 3) : 0) ||
+        Number(Boolean(b.item.needsAnswer)) - Number(Boolean(a.item.needsAnswer)) ||
+        (a.item.needsAnswer && b.item.needsAnswer ? (a.item.urgency ?? 3) - (b.item.urgency ?? 3) : 0) ||
         a.rank - b.rank ||
         a.index - b.index
     )
@@ -289,4 +300,13 @@ export function healthTodoItem(checks: HealthCheck[], listedAlready: readonly He
     urgent: waiting[0].status === "broken",
     urgency: 1,
   };
+}
+
+/**
+ * What waits for a yes on another screen, named on Approvals: an owner looks
+ * for "things to approve" there, and a recommendation worth thousands sat
+ * unseen under Sessions. Each row opens the screen that answers it.
+ */
+export function approvalsElsewhere(todo: InboxItem[]): InboxItem[] {
+  return todo.filter((i) => i.approval && !(i.section === "today" && i.tab === "approvals"));
 }

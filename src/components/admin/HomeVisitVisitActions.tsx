@@ -12,6 +12,7 @@ import { useTherapistUnavailable } from "@/components/admin/TherapistUnavailable
 import { useState, useTransition } from "react";
 import { useRouter } from "@/lib/useRouter";
 import { formatClinicDateTime } from "@/lib/formatDateTime";
+import TherapistOptions, { startingTherapist } from "@/components/admin/TherapistOptions";
 import {
   HOME_VISIT_TIME_REQUEST_REPLY_MIN,
   HOME_VISIT_TIME_REQUEST_TEXT_MAX,
@@ -259,6 +260,7 @@ export function HomeVisitAssignForm({
   therapists,
   programmeTherapistId,
   programmeTherapistFree = true,
+  freeTherapistIds = null,
 }: {
   visit: HomeVisitRow;
   therapists: { id: string; full_name: string }[];
@@ -266,11 +268,13 @@ export function HomeVisitAssignForm({
    *  and marked "Programme therapist" while the roster says they are free. */
   programmeTherapistId?: string | null;
   programmeTherapistFree?: boolean;
+  freeTherapistIds?: string[] | null;
 }) {
   const programmeIsListed =
     !!programmeTherapistId && therapists.some((t) => t.id === programmeTherapistId);
   const [therapistId, setTherapistId] = useState(
-    visit.therapist_id ?? (programmeIsListed && programmeTherapistFree ? programmeTherapistId ?? "" : "")
+    visit.therapist_id ??
+      startingTherapist(therapists, [programmeTherapistFree ? programmeTherapistId : null], freeTherapistIds)
   );
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -299,7 +303,7 @@ export function HomeVisitAssignForm({
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         {programmeIsListed && !visit.therapist_id && (
-          <span className="text-[11px] font-semibold text-teal-700">
+          <span className="w-full text-sm font-semibold text-teal-800">
             {programmeTherapistFree ? "Programme therapist" : "Programme therapist isn't free - choose someone"}
           </span>
         )}
@@ -307,25 +311,23 @@ export function HomeVisitAssignForm({
           aria-label="Therapist to assign"
           value={therapistId}
           onChange={(e) => setTherapistId(e.target.value)}
-          className="rounded-lg border border-slate-300 p-2 text-xs"
+          className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm sm:w-auto sm:min-w-56"
         >
-          <option value="">Choose a therapist…</option>
-          {therapists.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.full_name}
-              {t.id === programmeTherapistId ? " (programme therapist)" : ""}
-            </option>
-          ))}
+          <TherapistOptions
+            therapists={therapists}
+            freeIds={freeTherapistIds}
+            tagOf={(id) => (id === programmeTherapistId ? " (programme therapist)" : "")}
+          />
         </select>
         <button
           onClick={handleAssign}
           disabled={isPending || !therapistId}
-          className="rounded-lg bg-teal-700 px-3 py-2 text-[11px] font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60"
+          className="min-h-11 rounded-lg bg-teal-700 px-4 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60"
         >
           {visit.therapist_id ? "Reassign" : "Assign & Confirm"}
         </button>
       </div>
-      {error && <p className="text-[11px] text-red-600">{error}</p>}
+      {error && <p className="text-sm text-red-700">{error}</p>}
       {unavailableDialog}
     </div>
   );

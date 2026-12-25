@@ -416,8 +416,8 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   otherwise creates.
 - **System Health is thirteen checks in one shape, and every unhealthy one
   says how to fix it.** They are, in the order the screen draws them:
-  **Payment Confirmations**, **Google Connection**, **Session Links**,
-  **Waiting Room**, **Books & Sessions Agree**, **Public doors**, **Partner
+  **Payment confirmations**, **Google Connection**, **Session Links**,
+  **Waiting Room**, **Session and money records**, **Public doors**, **Partner
   attribution**, **Settlement record**, **Refunds**, **Patient files**,
   **Pay Later**, **Activity log**, **Checkout speed** - the `HealthCheckId` union in `src/lib/systemHealth.ts` is
   the list. Do **not** number them by ordinal in prose: four passages here
@@ -574,6 +574,24 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   ordinary picker, and the Assign forms pre-select them as "Programme
   therapist". An admin can still open and assign an unpaid one; it just is
   not presented as work.
+- **The assign list says who is free.** `freeTherapists` on the page runs
+  `assignabilityFromRoster` for every upcoming session with nobody on it;
+  the picker (`TherapistOptions`) groups **Free at this time** above **Not
+  free at this time** and starts on the programme's or requested therapist
+  when free, else the only one free, else nobody: never the first name in
+  the alphabet. When the roster could not be read no group is shown. On an
+  unassigned session the block sits at the top of the drawer; when the
+  programme's therapist is free the picker folds under **Someone else**, so
+  there is one main button. The route
+  still refuses (`assign-availability` AV-001, AV-002).
+- **Today counts what is really on today.** An unpaid booking is "not paid
+  yet", never one of today's sessions; one whose time passed with nobody on
+  it is named. To do puts what a person is waiting to hear (`needsAnswer`)
+  above tidying, and Approvals names the yes-or-no jobs that live on other
+  screens (`approvalsElsewhere`), so "is anything waiting for my yes?" has
+  one answer.
+- **Recording a payout asks once.** The panel names the amount, says it
+  sends no money and cannot be undone; its own button is the confirmation.
 - **A session is listed once.** All Bookings, Session Story, the calendar's
   day panel and the home-visit queue were four lists over the same
   `appointments` rows; they are now one filterable list

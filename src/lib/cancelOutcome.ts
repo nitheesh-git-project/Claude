@@ -155,56 +155,78 @@ export function cancelDialogMessage(outcome: CancelOutcome): string {
  * cancel cost nothing. It now says what will happen to the money in every
  * case, from the very branches the route takes.
  */
-export function patientCancelMessage(
-  input: CancelOutcomeInput & {
-    payLater: boolean;
-    /** Set for a home visit drawn from a home-visit purchase, and whether
-     *  that was paid. A visit bought on its own is refunded (`visitRefunds`);
-     *  one from a pack is kept to book again. */
-    homeVisit?: "paid" | "unpaid" | null;
-  }
-): string {
+export type PatientCancelInput = CancelOutcomeInput & {
+  payLater: boolean;
+  /** Set for a home visit drawn from a home-visit purchase, and whether
+   *  that was paid. A visit bought on its own is refunded (`visitRefunds`);
+   *  one from a pack is kept to book again. */
+  homeVisit?: "paid" | "unpaid" | null;
+};
+
+export type PatientCancelDialog = {
+  /** The question, naming what is lost when something is. */
+  title: string;
+  /** What happens to the money, in one or two sentences. */
+  money: string;
+  /** Cancelling costs them something they paid for: the dialog then makes
+   *  keeping the session the main button. */
+  loses: boolean;
+};
+
+export function patientCancelDialog(input: PatientCancelInput): PatientCancelDialog {
   const o = describeCancelOutcome(input);
   const window = `${input.windowHours} hours`;
-  let money: string;
+  const noun = input.homeVisit ? "visit" : "session";
+  const plain = `Cancel this ${noun}?`;
+  const keep = (money: string): PatientCancelDialog => ({ title: plain, money, loses: false });
   switch (o.kind) {
     case "card_refund":
-      money = `${formatInr(o.amountPaise ?? 0)} will be refunded to the card or account you paid with.`;
-      break;
-    case "card_late":
-      money = `It's within ${window} of your session, so it won't be refunded.`;
-      break;
+      return keep(`${formatInr(o.amountPaise ?? 0)} will be refunded to the card or account you paid with.`);
+    case "card_late": {
+      const paid = input.refundablePaise > 0 ? formatInr(input.refundablePaise) : "what you paid";
+      return {
+        title: `Cancel and lose ${paid}?`,
+        money: `Your session is less than ${window} away, so ${input.refundablePaise > 0 ? `the ${paid} you paid` : "what you paid"} won't come back.`,
+        loses: true,
+      };
+    }
     case "already_refunded":
-      money = "This session has already been refunded in full.";
-      break;
+      return keep("This session has already been refunded in full.");
     case "visit_refund":
-      money = "Everything you paid for this visit, travel included, will be refunded to the card or account you paid with.";
-      break;
+      return keep("Everything you paid for this visit, travel included, will be refunded to the card or account you paid with.");
     case "credit_back":
-      money =
+      return keep(
         input.homeVisit === "paid"
           ? "The visit you paid for is kept for you: book it again from My programme whenever you like. To stop the rest of your visits and get that money back, write to the clinic."
           : input.homeVisit === "unpaid"
             ? "Nothing is charged. You can book the visit again from My programme."
-            : "Nothing is charged. The session goes back to your programme to book again.";
-      break;
+            : "Nothing is charged. The session goes back to your programme to book again."
+      );
     case "credit_forfeited":
-      money = input.homeVisit
-        ? `It's within ${window} of your visit, so the visit is used up${input.homeVisit === "paid" ? " and isn't refunded" : ""}.`
-        : `It's within ${window} of your session, so the session is used up and doesn't go back to your programme.`;
-      break;
+      return {
+        title: `Cancel and lose this ${noun}?`,
+        money: input.homeVisit
+          ? `Your visit is less than ${window} away, so it is used up${input.homeVisit === "paid" ? " and isn't refunded" : ""}.`
+          : `Your session is less than ${window} away, so it is used up and doesn't go back to your programme.`,
+        loses: true,
+      };
     case "cash_hand_back":
-      money = input.viaProgramme
-        ? `The ${formatInr(o.amountPaise ?? 0)} you paid in cash will be handed back, and the visit goes back to your programme.`
-        : `The ${formatInr(o.amountPaise ?? 0)} you paid in cash will be handed back to you.`;
-      break;
+      return keep(
+        input.viaProgramme
+          ? `The ${formatInr(o.amountPaise ?? 0)} you paid in cash will be handed back, and the visit goes back to your programme.`
+          : `The ${formatInr(o.amountPaise ?? 0)} you paid in cash will be handed back to you.`
+      );
     case "cash_late":
-      money = `It's within ${window} of your visit, so the cash you paid isn't returned and the visit is used up.`;
-      break;
+      return {
+        title: "Cancel and lose this visit?",
+        money: `Your visit is less than ${window} away, so the cash you paid isn't returned and the visit is used up.`,
+        loses: true,
+      };
     default:
-      money = input.payLater
-        ? "You were going to pay after the session, so nothing is owed for a session cancelled before it happens."
-        : "You haven't paid for this session, so there's nothing to refund.";
+      return keep(
+        input.payLater
+          ? "You were going to pay after the session, so nothing is owed for a session cancelled before it happens."
+          : "You haven't paid for this session, so there's nothing to refund."
+      );
   }
-  return `Cancel this session? ${money} You can add a reason (optional):`;
 }

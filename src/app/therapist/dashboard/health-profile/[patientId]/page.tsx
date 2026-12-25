@@ -765,7 +765,6 @@ export default async function TherapistPatientHealthProfilePage({
   return (
     <DashboardShell
       brandLabel="Therapist Panel"
-      brandIcon="fa-user-doctor"
       basePath="/therapist/dashboard"
       navItems={buildTherapistNavItems()}
       userName={profile?.full_name ?? "Therapist"}

@@ -1,3 +1,5 @@
+import { formatRupees } from "@/lib/formatMoney";
+
 // Cash-on-visit reconciliation math, dependency-free.
 //
 // A home visit can be paid in cash at the patient's door. Between the
@@ -100,6 +102,29 @@ export function computeNetPayout({
     cashHeldPaise: held,
     netPayablePaise: Math.max(0, owed - held),
     stillOwedToBusinessPaise: Math.max(0, held - owed),
+  };
+}
+
+/**
+ * What a therapist reads about their pay: the figure they will be sent, then
+ * how it came out. "Owed to you ₹9,483" over a payout of ₹6,683 looked short,
+ * because the cash they already hold was a small box further down.
+ */
+export function therapistPayLine(input: { owedPaise: number; cashHeldPaise: number }): {
+  paise: number;
+  /** Null when there is no cash to explain. */
+  working: string | null;
+} {
+  const net = computeNetPayout(input);
+  if (net.cashHeldPaise === 0) return { paise: net.owedPaise, working: null };
+  const earned = `₹${formatRupees(net.owedPaise)}`;
+  const held = `₹${formatRupees(net.cashHeldPaise)}`;
+  return {
+    paise: net.netPayablePaise,
+    working:
+      net.stillOwedToBusinessPaise > 0
+        ? `You earned ${earned} and hold ${held} of the clinic's cash, so hand over the other ₹${formatRupees(net.stillOwedToBusinessPaise)}.`
+        : `${earned} earned, less the ${held} cash you already hold.`,
   };
 }
 

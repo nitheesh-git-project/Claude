@@ -115,7 +115,8 @@ Lead time, the whole-hour rule, the one month grid, the service picker, and aski
   neither (owner-approved UX change, Dec 2026). So on a session
   `patientRescheduleBlock` allows, *Cancel Session* first asks
   `moveInsteadMessage` (`patientReschedule.ts`, tested) in
-  `MoveInsteadDialog`, with three answers: **Move it instead** opens that
+  `MoveInsteadDialog` ("Move it instead?"), with three answers: **Pick a new
+  time** opens that
   session's own picker (`PatientMoveOrCancel` holds both buttons so Cancel
   can open Reschedule's picker, focus moving to it), **No, cancel it** goes
   on to the usual cancel dialog, and **Keep my session as it is** -- also
@@ -124,6 +125,29 @@ Lead time, the whole-hour rule, the one month grid, the service picker, and aski
   once, inside the cut-off, a home visit, a rescue) goes straight to the
   cancel dialog, because offering a move the route would refuse is not a
   choice. `e2e/session-change-requests.spec.ts` SCR-001..003.
+
+- **The cancel dialog says what happens to the money, in its title.**
+  `patientCancelDialog` (`cancelOutcome.ts`, tested) gives the title, the
+  money line and whether money is lost. A late cancel reads "Cancel and lose
+  ₹1,999?" with **Keep my session** first; one in time says how much comes
+  back. A patient who cannot move or cancel for free gets a **Message us**
+  link (`clinicMessageLink`, `contactLinks.ts`: WhatsApp when the clinic has
+  set a number, else email) instead of a sentence telling them to contact
+  the clinic. SCR-003b.
+
+- **Nobody pays twice without being told.** A patient with paid sessions
+  left to book sees `PaidSessionsNotice` ("You already have 5 paid sessions
+  left to book", **Use a paid one**) on Book, chat to book and both wizards,
+  before any of them charges. The wizards sit on pages cached for everybody,
+  so they ask `GET /api/patient/paid-sessions` once signed in; a check that
+  could not run says nothing. It informs and never blocks: booking another
+  on purpose is allowed. `paidSessions.ts` (tested),
+  `e2e/programme-scheduling-timezone.spec.ts` PST-004.
+
+- **The button that takes money says so.** The review step reads "Pay ₹1,999
+  Now", never "Request Booking"; "Confirm booking" is only for a booking with
+  nothing to pay. Times are "India time", not the browser's "Asia/Calcutta"
+  (`zoneName`, `slotZones.ts`).
 
 - **No physiotherapist close to the time: the patient gets a refund or a
   new time, and a past session is never "assign a therapist".** One rule

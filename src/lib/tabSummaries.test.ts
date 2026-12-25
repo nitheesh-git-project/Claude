@@ -28,7 +28,14 @@ describe("sessionsSummary", () => {
       NOW
     );
     expect(s).toMatchObject({ upcoming: 3, done: 1, cancelled: 1 });
-    expect(s.next?.id).toBe("f");
+    // Two hours in, it waits to be marked done: not the next session.
+    expect(s.next?.id).toBe("b");
+  });
+
+  it("keeps a session that has just started as the next one", () => {
+    const running = { id: "now", status: "confirmed", slotTime: at(-0.5) };
+    const later = { id: "later", status: "confirmed", slotTime: at(5) };
+    expect(sessionsSummary([later, running], NOW).next?.id).toBe("now");
   });
 
   it("has no next session when nothing is ahead", () => {

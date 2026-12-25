@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  clinicMessageLink,
   digitsOnly,
   hasRealPhone,
   publicContactLinks,
@@ -34,5 +35,16 @@ describe("contact links are only ever real", () => {
     const links = publicContactLinks({ whatsappNumber: "+91 98765 43210", contactPhone: "" });
     expect(links.whatsapp).toContain("wa.me/919876543210");
     expect(links.call).toBeNull();
+  });
+
+  it("sends 'message us' to WhatsApp, else to email, else nowhere", () => {
+    const say = { text: "Hello & hi", subject: "Change my session" };
+    expect(clinicMessageLink({ ...say, whatsappNumber: "+91 98765 43210", contactEmail: "a@b.co" })?.href).toBe(
+      "https://wa.me/919876543210?text=Hello%20%26%20hi"
+    );
+    expect(clinicMessageLink({ ...say, whatsappNumber: "+91 XXXXX XXXXX", contactEmail: "a@b.co" })?.href).toBe(
+      "mailto:a@b.co?subject=Change%20my%20session&body=Hello%20%26%20hi"
+    );
+    expect(clinicMessageLink({ ...say, whatsappNumber: "", contactEmail: "" })).toBeNull();
   });
 });

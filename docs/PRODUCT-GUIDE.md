@@ -978,7 +978,7 @@ button that sends it again.
 **Changing a booking.** A patient moves a video session themselves, once,
 up to 24 hours before (`/api/appointments/reschedule`; the cut-off is
 Settings -> Booking rules). While that move is still open, *Cancel Session*
-asks "Would you rather move it?" first, because a move keeps the booking and
+asks "Move it instead?" first, because a move keeps the booking and
 the payment. A home visit is moved by the clinic, so its card offers **Ask
 for a new time** instead: the patient picks up to three times and a note
 (`/api/appointments/home-visit-time-request`), the visit keeps its time, and
@@ -1062,7 +1062,7 @@ credit cannot both succeed. Each is idempotent on a key derived from the
 appointment or payment that caused it, so a retried request moves the
 balance once. `verify_entitlement_balances()` reports where the cache, the
 ledger and the older `sessions_used` counter disagree; it is shown on
-**Settings → System Health** under **Books & Sessions Agree**, alongside
+**Settings → System Health** under **Session and money records**, alongside
 captured payments nothing is attached to and delivered sessions with no
 payment, package or cash behind them.
 Nothing there is repaired automatically - each finding is either a data
@@ -1120,11 +1120,11 @@ the same shape, so the screen can be read without learning eleven layouts:
 
 | Check | Asks |
 | --- | --- |
-| **Payment Confirmations** | Can a patient who pays and closes the tab still be confirmed? (`RAZORPAY_WEBHOOK_SECRET`) |
+| **Payment confirmations** | Can a patient who pays and closes the tab still be confirmed? (`RAZORPAY_WEBHOOK_SECRET`) |
 | **Google Connection** | Is the Google account this app books calendars with still signed in? |
 | **Session Links** | Does every confirmed session have its calendar event and video link? |
 | **Waiting Room** | Do patients and therapists walk into their sessions, or knock? |
-| **Books & Sessions Agree** | Do the programme balances, the payments and the delivered sessions all add up? |
+| **Session and money records** | Do the programme balances, the payments and the delivered sessions all add up? |
 | **Public doors** | Can this server tell one visitor from another, so its public limits mean anything? |
 | **Pay Later** | What do trusted patients owe, how long has it been owed, and did any delivered session never get closed? |
 | **Partner attribution** | Does every referred patient's account name the partner who sent them? |

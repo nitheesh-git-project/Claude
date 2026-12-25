@@ -33,6 +33,7 @@ import { loadPatientPrep } from "@/lib/sessionPrepServer";
 import { sessionRecap, type Recap } from "@/lib/sessionRecap";
 import { exercisePlanView } from "@/lib/exercisePlan";
 import { isBookedAwaitingTherapist } from "@/lib/sessionRowStatus";
+import { countPaidSessions } from "@/lib/paidSessions";
 import { computePackageCounts } from "@/lib/packageProgress";
 import { buildPatientNavItems } from "@/lib/dashboardNavItems";
 import { expireDueHomeVisitPurchases } from "@/lib/expireHomeVisitPurchases";
@@ -1168,6 +1169,7 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
         package_purchase_id: a.package_purchase_id,
         home_visit_purchase_id: visitDetailById.get(a.id)?.home_visit_purchase_id ?? null,
       }),
+      from_programme: !!(a.package_purchase_id ?? visitDetailById.get(a.id)?.home_visit_purchase_id),
       pay_later_approval: a.pay_later_approval,
       refund_status: a.refund_status,
       ...refundDetailById.get(a.id),
@@ -1397,6 +1399,8 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
     liveCheck,
     liveCheckServerNow: new Date(liveNowMs).toISOString(),
     leftToBook,
+    // What the Book screens say before they charge for another.
+    paidSessions: countPaidSessions(ownedPackagesForDisplay, ownedHomeVisitPackagesForDisplay, nowMs),
     ownedPackages: ownedPackagesForDisplay,
     ownedHomeVisitPackages: ownedHomeVisitPackagesForDisplay,
     bookableCategories: hubCategoriesWithCovers,

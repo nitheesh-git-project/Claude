@@ -311,7 +311,7 @@ export function TherapistEarningsScene() {
         ))}
       </div>
       <div className="mt-2.5 flex items-center justify-between border-t border-slate-100 pt-2">
-        <span className="text-[11px] text-slate-600">Owed to you <motion.strong key={total} initial={{ scale: 1.3, color: "#0d9488" }} animate={{ scale: 1, color: "#0f172a" }} className="ml-1 inline-block text-sm">{total}</motion.strong></span>
+        <span className="text-[11px] text-slate-600">Your next pay <motion.strong key={total} initial={{ scale: 1.3, color: "#0d9488" }} animate={{ scale: 1, color: "#0f172a" }} className="ml-1 inline-block text-sm">{total}</motion.strong></span>
         <AnimatePresence mode="wait">
           <motion.span key={phase < 3 ? "a" : phase === 3 ? "b" : "c"} {...swap}>
             {phase < 3 && <TapButton tapping={phase === 2} icon="fa-money-bill-transfer">Request payout</TapButton>}

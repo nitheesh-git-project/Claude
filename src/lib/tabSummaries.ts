@@ -10,6 +10,9 @@ import type { PatientReceipt } from "./receipts";
 
 export type SummarySession = { id: string; status: string; slotTime: string | null; noShow?: boolean | null };
 
+/** A session that began this long ago or less may still be running. */
+const NEXT_SESSION_STARTED_MS = 90 * 60_000;
+
 /**
  * Upcoming / done / cancelled counts and the next session, by the same rule
  * the Sessions list and its calendar use (`sessionBucket`), so the card above
@@ -24,7 +27,9 @@ export function sessionsSummary(sessions: SummarySession[], nowMs: number) {
     const bucket = sessionBucket({ status: s.status, slotTime: s.slotTime }, nowMs);
     if (bucket === "upcoming") {
       upcoming++;
-      if (s.slotTime && (!next || Date.parse(s.slotTime) < Date.parse(next.slotTime as string))) next = s;
+      // Still under Upcoming until it is marked done, but a session that
+      // began hours ago is not the next one.
+      if (s.slotTime && Date.parse(s.slotTime) > nowMs - NEXT_SESSION_STARTED_MS && (!next || Date.parse(s.slotTime) < Date.parse(next.slotTime as string))) next = s;
     } else if (bucket === "cancelled") cancelled++;
     else if (s.status === "completed" && !s.noShow) done++;
   }

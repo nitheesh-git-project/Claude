@@ -8,7 +8,7 @@ import { usePrompt } from "@/lib/usePrompt";
 import { patientRefundDelayedNotice } from "@/lib/refundState";
 import { debugNow, debugNowHeaders } from "@/lib/debugNow";
 import { msUntilCancelCloses, patientCancelClosed } from "@/lib/patientCancelCutoff";
-import { patientCancelMessage } from "@/lib/cancelOutcome";
+import { patientCancelDialog } from "@/lib/cancelOutcome";
 import { moveInsteadMessage } from "@/lib/patientReschedule";
 import MoveInsteadDialog from "@/components/patient/MoveInsteadDialog";
 
@@ -116,25 +116,27 @@ export default function CancelSessionButton({
     // What happens to the money, in every case, by the same branches the
     // route takes (cancelOutcome.ts) -- judged on the debug bar's clock, which
     // the route honours while the bar is on.
-    const reason = await prompt(
-      patientCancelMessage({
-        slotTime,
-        nowMs: debugNow(),
-        windowHours: noTherapistInTime ? Number.NEGATIVE_INFINITY : refundWindowHours,
-        paidDirect: paid && !viaProgramme,
-        viaProgramme,
-        visitRefunds,
-        cashCollected: false,
-        cashCollectedPaise: null,
-        refundablePaise: Math.max(0, refundablePaise),
-        payLater,
-        homeVisit: homeVisit ? (paid ? "paid" : "unpaid") : null,
-      }),
-      "",
-      undefined,
+    const ask = patientCancelDialog({
+      slotTime,
+      nowMs: debugNow(),
+      windowHours: noTherapistInTime ? Number.NEGATIVE_INFINITY : refundWindowHours,
+      paidDirect: paid && !viaProgramme,
+      viaProgramme,
+      visitRefunds,
+      cashCollected: false,
+      cashCollectedPaise: null,
+      refundablePaise: Math.max(0, refundablePaise),
+      payLater,
+      homeVisit: homeVisit ? (paid ? "paid" : "unpaid") : null,
+    });
+    const reason = await prompt(ask.money, "", undefined, {
+      title: ask.title,
+      fieldLabel: "Reason (optional)",
       // "Cancel" and "OK" on a question about cancelling read either way.
-      { confirmLabel: "Cancel session", cancelLabel: "Keep it" }
-    );
+      confirmLabel: ask.loses ? "Yes, cancel it" : "Cancel session",
+      cancelLabel: ask.loses ? "Keep my session" : "Keep it",
+      keepFirst: ask.loses,
+    });
     if (reason === null) return; // dismissed the prompt
     setError(null);
     startTransition(async () => {

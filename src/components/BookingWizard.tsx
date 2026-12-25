@@ -28,6 +28,7 @@ import WrongAccountForBooking, {
   type NonPatientRole,
 } from "@/components/booking/WrongAccountForBooking";
 import AddToCalendarLink from "@/components/booking/AddToCalendarLink";
+import PaidSessionsNotice, { usePaidSessions } from "@/components/booking/PaidSessionsNotice";
 import WhoIsThisFor, {
   EMPTY_WHO_IS_THIS_FOR,
   type WhoIsThisForState,
@@ -220,6 +221,8 @@ export default function BookingWizard({
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [signedInRole, setSignedInRole] = useState<NonPatientRole | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  // Asked before they pay again: sessions already paid for and not booked.
+  const paidSessions = usePaidSessions(isLoggedIn && !signedInRole);
   const [loading, setLoading] = useState(false);
   // Which stage of the Pay tap is running, for the progress overlay. Only
   // drawn while `loading`, so every path that clears loading clears it too.
@@ -2012,6 +2015,10 @@ export default function BookingWizard({
         </div>
       )}
 
+      {/* On the first screen, and again where the money is taken. Not over a
+          booking they came back to pay for: that one is already made. */}
+      {step !== 2 && !resumedSlotIso && <PaidSessionsNotice paid={paidSessions} />}
+
       {step === 1 && (
         <BookingStepOne
           copy={t}
@@ -2216,7 +2223,7 @@ export default function BookingWizard({
                 <button
                   type="button"
                   onClick={() => setStep(1)}
-                  className="rounded-lg border border-teal-200 bg-white px-3 py-1.5 text-sm font-bold text-teal-800 transition hover:border-teal-400 hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
+                  className="min-h-11 rounded-lg border border-teal-200 bg-white px-4 text-sm font-bold text-teal-800 transition hover:border-teal-400 hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
                 >
                   Change
                 </button>
@@ -2640,7 +2647,10 @@ export default function BookingWizard({
                   ? "Confirm booking - free"
                   : quote?.settlement === "pay_later"
                     ? "Confirm booking - pay later"
-                    : appointmentId
+                    : // The amount as soon as it is known that money is taken. Until
+                      // the quote lands a patient on pay-later terms must not read
+                      // "Pay", so the button names neither.
+                      appointmentId || quote?.settlement === "gateway"
                       ? t.payNow(
                           quote
                             ? quoteMoneyShort(quote.totalPaise)

@@ -27,7 +27,6 @@ export default function HospitalDashboardShell({
     >
       <DashboardShell
         brandLabel="Partner Panel"
-        brandIcon="fa-hospital"
         basePath="/hospital/dashboard"
         navItems={data.navItems}
         userName={data.profile?.organization_name ?? data.profile?.full_name ?? "Partner"}

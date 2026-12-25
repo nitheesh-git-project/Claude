@@ -14,6 +14,7 @@ import { useLeavingPage } from "@/lib/useLeavingPage";
 import ScreenMenu from "@/components/admin/ScreenMenu";
 import { ADMIN_SECTIONS, MENU_LIST, currentAddress, findTab, visibleSections, visibleSubs, type AdminSectionKey } from "@/lib/adminNav";
 import { adminShortcuts, filterAdminScreens } from "@/lib/adminMobileNav";
+import BrandMark from "@/components/BrandMark";
 
 // Every base table this page's Promise.all queries (src/app/admin/dashboard/
 // page.tsx) -- so any change, whether from another admin screen, a therapist/
@@ -679,9 +680,7 @@ export default function AdminShell({
   function renderBrand() {
     return (
       <div className="flex min-w-0 items-center gap-2.5 px-1 py-2">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-white">
-          <i aria-hidden="true" className="fa-solid fa-user-doctor text-sm"></i>
-        </div>
+        <BrandMark size={36} variant="flat" />
         <span className="min-w-0">
           <span className="block truncate text-sm font-bold leading-tight text-slate-900">{scopeLabel}</span>
           <span className="block text-[11px] leading-tight text-slate-500">Admin Panel</span>
@@ -787,7 +786,6 @@ export default function AdminShell({
       <SideNav
         label="Admin sections"
         offsetTop={offsetTop}
-        icon="fa-user-doctor"
         title={scopeLabel}
         subtitle="Admin Panel"
         name={adminName}

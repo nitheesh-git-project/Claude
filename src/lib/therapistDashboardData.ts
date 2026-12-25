@@ -1,3 +1,4 @@
+import { therapistPayLine } from "@/lib/therapistCashLedger";
 import { todaysSessions } from "@/lib/therapistToday";
 import { patientsNeedingOnboarding } from "@/lib/onboardingNeeded";
 import { payoutNoticeIsFresh } from "@/lib/payoutNotice";
@@ -199,7 +200,8 @@ export async function loadTherapistDashboard(screen: TherapistScreen = "overview
       .eq("therapist_id", user.id)
       .maybeSingle(),
 
-    needAvailability
+    // Home asks too: with no hours set nobody can book them (the To do).
+    needAvailability || screen === "overview"
       ? supabase.from("therapist_availability_template").select("day_of_week, hour").eq("therapist_id", user.id)
       : emptyRows<{ day_of_week: number; hour: number }>(),
 
@@ -580,6 +582,7 @@ export async function loadTherapistDashboard(screen: TherapistScreen = "overview
     (sum, r) => (r.cash_collected_at && !r.cash_remitted_at ? sum + Math.max(0, r.cash_collected_amount_paise ?? 0) : sum),
     0
   );
+  const payLine = therapistPayLine({ owedPaise: pendingOwedPaise, cashHeldPaise });
   // A request only means something while there is something to pay. With
   // nothing owed (the sessions were settled another way, or an earlier
   // request already covered them) an open row is history, and showing it left
@@ -811,6 +814,15 @@ export async function loadTherapistDashboard(screen: TherapistScreen = "overview
 
   const patientHref = (id: string) => `/therapist/dashboard/health-profile/${id}`;
   const jobs: TherapistJob[] = [];
+  if (screen === "overview" && !availabilitySlotsError && (availabilitySlots ?? []).length === 0 && !onLeaveProfile?.on_leave) {
+    jobs.push({
+      id: "hours",
+      icon: "fa-calendar-plus",
+      title: "Set your working hours",
+      detail: "You have none yet, so the clinic can't tell when you are free and patients can't book you.",
+      href: "/therapist/dashboard/availability",
+    });
+  }
   if (toWriteUp.length > 0) {
     const names = nameList(toWriteUp.map((w) => patientNameById.get(w.patientId) ?? "A patient"));
     const needDone = toWriteUp.filter((w) => w.needsDone).length;
@@ -871,13 +883,13 @@ export async function loadTherapistDashboard(screen: TherapistScreen = "overview
       href: "/therapist/dashboard/sessions",
     },
     {
-      label: "Owed to you",
-      value: `₹${formatRupees(pendingOwedPaise)}`,
+      label: "Your next pay",
+      value: `₹${formatRupees(payLine.paise)}`,
       note:
         requestStatus === "none"
-          ? pendingOwedPaise > 0
+          ? payLine.paise > 0
             ? "Not yet requested"
-            : "Nothing owed right now"
+            : "Nothing to pay right now"
           : requestStatus === "reviewing"
             ? "Payout request under review"
             : "Payout request sent",
@@ -1017,7 +1029,7 @@ export async function loadTherapistDashboard(screen: TherapistScreen = "overview
     })),
     earningRows,
     pendingOwedPaise,
-    cashHeldPaise,
+    payLine,
     requestStatus,
     latestCompletedRequest,
     payoutReceipts,

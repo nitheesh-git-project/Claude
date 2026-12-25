@@ -151,7 +151,7 @@ export function ScoreSheetEditor({
   return (
     <div className="space-y-4">
       <p className="text-xs text-slate-600">
-        Enter the score for each item from the completed sheet.{" "}
+        Enter the score for each item, as they answered it.{" "}
         {sheet.maxBlanks > 0
           ? `Up to ${sheet.maxBlanks} ${sheet.maxBlanks === 1 ? "item" : "items"} may be left blank (ask it aloud first); with more missing the total is not valid.`
           : "Every item must be answered for the total to be valid."}

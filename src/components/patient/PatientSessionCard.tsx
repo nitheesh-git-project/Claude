@@ -1,5 +1,6 @@
 import { sessionStatusStyle } from "@/lib/sessionStatusStyle";
 import RescheduleSessionButton from "@/components/patient/RescheduleSessionButton";
+import { clinicMessageLink } from "@/lib/contactLinks";
 import { patientRescheduleBlock } from "@/lib/patientReschedule";
 import type { ReactNode } from "react";
 import Link from "next/link";
@@ -98,6 +99,12 @@ export function renderPatientSessionCard(
       cutoffHours: adminSettings.patientRescheduleCutoffHours,
       rescheduleCount: a.patient_reschedule_count ?? 0,
       noShow: a.no_show,
+    });
+    const messageUs = clinicMessageLink({
+      whatsappNumber: adminSettings.whatsappNumber,
+      contactEmail: adminSettings.contactEmail,
+      subject: `Change my session${a.session_code ? ` ${a.session_code}` : ""}`,
+      text: `Hello, I'd like to change my session on ${formatSlotTime(a.slot_time, a.timezone)}${a.session_code ? ` (Ref ${a.session_code})` : ""}.`,
     });
     const cancelProps = {
       appointmentId: a.id,
@@ -508,9 +515,20 @@ export function renderPatientSessionCard(
             // nobody hunts for a Reschedule that is not there.
             const ahead = (a.status === "requested" || a.status === "confirmed") && !!a.slot_time && Date.parse(a.slot_time) > data.nowMs;
             return ahead ? (
-              <p data-testid="reschedule-unavailable" className="basis-full text-xs text-slate-600">
-                Reschedule isn&apos;t available: {block}
-              </p>
+              <div data-testid="reschedule-unavailable" className="basis-full text-sm text-slate-700">
+                <p>{block}</p>
+                {messageUs && (
+                  <a
+                    href={messageUs.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-base font-semibold text-slate-800 transition hover:border-teal-500"
+                  >
+                    <i className={`fa-solid ${messageUs.icon} text-teal-700`} aria-hidden="true" />
+                    {messageUs.label}
+                  </a>
+                )}
+              </div>
             ) : null;
           })()}
           {rescue === "none" && moveBlock !== null && (a.status === "requested" || a.status === "confirmed") && (

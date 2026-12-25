@@ -87,7 +87,7 @@ pending_review ──assign therapist──> therapist_assigned
 | --- | --- | --- | --- | --- | --- |
 | `pending_review` | Needs an answer | ✓ | | | ✓ |
 | `therapist_assigned` | Therapist assigned | ✓ | ✓ | | ✓ |
-| `invite_sent` | Registration link sent | | ✓ | | |
+| `invite_sent` | Waiting for patient to sign up | | ✓ | | |
 | `converted` | Registered | | ✓ | ✓ | |
 | `declined` | Declined | | | ✓ | |
 

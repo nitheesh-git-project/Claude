@@ -36,7 +36,7 @@ test.describe("Dashboard tutorial", () => {
     try {
       const tour = page.getByRole("dialog", { name: "Welcome to your dashboard" });
       await expect(tour).toBeVisible({ timeout: 60_000 });
-      await expect(tour).toContainText("dummy data");
+      await expect(tour).toContainText("example data");
       const next = page.getByTestId("tutorial").getByRole("button", { name: "Next" });
 
       // Next walks forward; the booking chapter explains the session states
@@ -137,7 +137,7 @@ test.describe("Dashboard tutorial", () => {
       // The card's own (i), not the page title's.
       await page.getByRole("button", { name: "How Referral status works" }).last().click();
       await expect(page.getByRole("heading", { name: "Follow each referral" })).toBeVisible();
-      await expect(page.getByTestId("tutorial")).toContainText("Registration link sent");
+      await expect(page.getByTestId("tutorial")).toContainText("Waiting for patient to sign up");
     } finally {
       await page.context().close();
       await setSeen(QA_EMAILS.hospital, true);

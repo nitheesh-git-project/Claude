@@ -74,9 +74,12 @@ export type SavedAddress = {
 export default function CarePlanOfferCard({
   offer,
   homeVisitEnabled = true,
+  promoCodesEnabled = false,
   nowMs,
 }: {
   offer: CarePlanOffer;
+  /** Whether the next page has a code box at all. */
+  promoCodesEnabled?: boolean;
   /** The clinic's master switch. A recommendation written while home
    *  visits were on outlives the switch being turned off, and every route
    *  behind the checkout refuses once it is -- so the card has to say so
@@ -100,6 +103,7 @@ export default function CarePlanOfferCard({
   const { formatList, formatAmount, homeVisitsOffered } = usePricing();
   const priceText = (paise: number) => (offer.isHomeVisit ? formatInr(paise) : formatList(paise));
   const perSessionText = (paise: number) => (offer.isHomeVisit ? formatInr(paise) : formatAmount(paise));
+  const cover = offer.cover?.src ?? snapshot?.imageUrl ?? null;
   const state = carePlanState(
     { status: offer.planStatus as CarePlanStatus },
     { expires_at: offer.expiresAt },
@@ -142,57 +146,57 @@ export default function CarePlanOfferCard({
 
   return (
     <div className="overflow-hidden rounded-2xl border border-teal-200 bg-white shadow-sm">
-      {/* The condition's own photograph, the same one its card on
-          /conditions carries, shown whole so the recommendation reads as
-          that treatment at a glance (ProgrammeCover says why not a crop). */}
-      <ProgrammeCover
-        src={offer.cover?.src ?? snapshot?.imageUrl ?? null}
-        focalX={offer.cover?.focalX}
-        focalY={offer.cover?.focalY}
-        className="h-52 sm:h-72"
-        testId="care-plan-image"
-      />
-      <div className="p-6">
+      <div className="p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-teal-700">
+          <p className="text-[13px] font-semibold uppercase tracking-wide text-teal-700">
             Recommended by {offer.therapistName}
           </p>
-          <h2 className="mt-1 font-display text-lg font-bold text-slate-900">
+          <h2 className="mt-1 font-display text-xl font-bold text-slate-900">
             {snapshot?.title ?? "Treatment programme"}
           </h2>
         </div>
-        <span className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-semibold text-slate-600">
+        <span className="rounded-full bg-slate-100 px-3 py-1 text-[13px] font-semibold text-slate-700">
           {CARE_PLAN_STATE_LABELS[state]}
         </span>
       </div>
 
+      {/* Why, in the physiotherapist's own words, before what it costs. */}
+      {offer.clinicalRationale && (
+        <blockquote className="mt-4 border-l-2 border-teal-400 pl-3 text-base text-slate-800">
+          {offer.clinicalRationale}
+        </blockquote>
+      )}
+      {offer.instructions && (
+        <p className="mt-3 text-base text-slate-700">{offer.instructions}</p>
+      )}
+
       {snapshot && (
         <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
           <div>
-            <dt className="text-[11px] text-slate-500">{offer.isHomeVisit ? "Visits" : "Sessions"}</dt>
-            <dd className="text-sm font-bold text-slate-900">{snapshot.sessionCount}</dd>
+            <dt className="text-[13px] text-slate-600">{offer.isHomeVisit ? "Visits" : "Sessions"}</dt>
+            <dd className="text-base font-bold text-slate-900">{snapshot.sessionCount}</dd>
           </div>
           <div>
-            <dt className="text-[11px] text-slate-500">Price</dt>
-            <dd className="text-sm font-bold text-slate-900" data-price="">
+            <dt className="text-[13px] text-slate-600">Price</dt>
+            <dd className="text-base font-bold text-slate-900" data-price="">
               {priceText(snapshot.pricePaise)}
             </dd>
             {snapshot.perSessionPaise ? (
-              <dd className="text-[11px] text-slate-500" data-price="">
+              <dd className="text-[13px] text-slate-600" data-price="">
                 {snapshot.sessionCount} × {perSessionText(snapshot.perSessionPaise)}
               </dd>
             ) : null}
           </div>
           <div>
-            <dt className="text-[11px] text-slate-500">How often</dt>
-            <dd className="text-sm font-bold text-slate-900">
+            <dt className="text-[13px] text-slate-600">How often</dt>
+            <dd className="text-base font-bold text-slate-900">
               {offer.frequencyPerWeek ? `${offer.frequencyPerWeek} a week` : "Flexible"}
             </dd>
           </div>
           <div>
-            <dt className="text-[11px] text-slate-500">{offer.isHomeVisit ? "Each visit" : "Each session"}</dt>
-            <dd className="text-sm font-bold text-slate-900">
+            <dt className="text-[13px] text-slate-600">{offer.isHomeVisit ? "Each visit" : "Each session"}</dt>
+            <dd className="text-base font-bold text-slate-900">
               {snapshot.sessionDurationMinutes ? `${snapshot.sessionDurationMinutes} min` : "-"}
             </dd>
           </div>
@@ -206,25 +210,16 @@ export default function CarePlanOfferCard({
             near its end, as a date to book by (patientExpiryNotice). */}
       </div>
 
-      {offer.clinicalRationale && (
-        <blockquote className="mt-4 border-l-2 border-teal-200 pl-3 text-sm italic text-slate-700">
-          {offer.clinicalRationale}
-        </blockquote>
-      )}
-      {offer.instructions && (
-        <p className="mt-3 text-xs text-slate-600">{offer.instructions}</p>
-      )}
-
       {offer.expiresAt && actionable && (
-        <p className="mt-3 text-[11px] text-slate-500">
+        <p className="mt-3 text-sm text-slate-600">
           Hold this price until {formatClinicDate(offer.expiresAt)}.
         </p>
       )}
 
-      {error && <p className="mt-3 text-xs font-semibold text-red-600">{error}</p>}
+      {error && <p className="mt-3 text-sm font-semibold text-red-700">{error}</p>}
 
       {homeVisitWithdrawn && state === "awaiting_patient" && (
-        <p className="mt-5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs font-semibold text-amber-800">
+        <p className="mt-5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm font-semibold text-amber-900">
           {homeVisitsOffered
             ? "Visits at home are paused at the moment, so this cannot be booked just now. Your physiotherapist will be in touch about what to do instead."
             : "Home visits are only available in India, so this cannot be booked from where you are. Your physiotherapist can suggest video sessions instead."}
@@ -240,7 +235,7 @@ export default function CarePlanOfferCard({
                 travel is charged per visit and depends on where. */}
             <Link
               href={programmeCheckoutHref(offer.versionId)}
-              className="rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800"
+              className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-teal-700 px-6 text-base font-bold text-white transition hover:bg-teal-800 sm:w-auto"
             >
               {snapshot && !offer.isHomeVisit
                 ? `Accept & pay ${priceText(snapshot.pricePaise)}`
@@ -250,7 +245,7 @@ export default function CarePlanOfferCard({
               <button
                 type="button"
                 onClick={() => setDecliningOpen(true)}
-                className="text-xs font-semibold text-slate-500 transition hover:text-slate-800"
+                className="min-h-11 rounded-lg px-3 text-base font-semibold text-slate-700 transition hover:bg-slate-100 max-sm:w-full"
               >
                 Not right now
               </button>
@@ -259,7 +254,7 @@ export default function CarePlanOfferCard({
 
           {decliningOpen && (
             <div className="rounded-xl border border-slate-200 p-3">
-              <label htmlFor={declineReasonId} className="block text-xs font-semibold text-slate-700">
+              <label htmlFor={declineReasonId} className="block text-sm font-semibold text-slate-800">
                 Anything you want your physiotherapist to know? Optional.
               </label>
               <textarea data-draft={`care-plan-decline:${offer.planId}`}
@@ -269,21 +264,21 @@ export default function CarePlanOfferCard({
                 rows={2}
                 onChange={(e) => setDeclineReason(e.target.value)}
                 placeholder="e.g. I'd like to wait until next month."
-                className="mt-1.5 w-full rounded-lg border border-slate-300 p-2.5 text-sm focus:border-teal-500 focus:outline-none"
+                className="mt-1.5 w-full rounded-lg border border-slate-300 p-2.5 text-base focus:border-teal-500 focus:outline-none"
               />
               <div className="mt-2 flex flex-wrap items-center gap-3">
                 <button
                   type="button"
                   onClick={handleDecline}
                   disabled={isPending}
-                  className="rounded-lg bg-slate-200 px-3 py-2 text-xs font-semibold text-slate-800 transition hover:bg-slate-300 disabled:opacity-60"
+                  className="min-h-11 rounded-lg bg-slate-200 px-4 text-sm font-semibold text-slate-800 transition hover:bg-slate-300 disabled:opacity-60"
                 >
                   {isPending ? "Sending…" : "Send"}
                 </button>
                 <button
                   type="button"
                   onClick={() => setDecliningOpen(false)}
-                  className="text-xs font-semibold text-slate-500 transition hover:text-slate-800"
+                  className="min-h-11 px-3 text-sm font-semibold text-slate-600 transition hover:text-slate-900"
                 >
                   Cancel
                 </button>
@@ -291,14 +286,14 @@ export default function CarePlanOfferCard({
             </div>
           )}
 
-          <p className="text-[11px] text-slate-500">
+          <p className="text-sm text-slate-600">
             {offer.isHomeVisit
               ? "Next you'll choose where we come and see the full total, travel included, before paying. You book each visit yourself afterwards."
-              : "Next you'll see the full total and can add a promo code before paying. You book each session yourself afterwards."}
+              : `Next you'll see the full total${promoCodesEnabled ? " and can add a promo code" : ""} before paying. You book each session yourself afterwards.`}
           </p>
         </div>
       ) : (
-        <p className="mt-5 text-xs text-slate-500">
+        <p className="mt-5 text-sm text-slate-600">
           {state === "lapsed"
             ? "This recommendation has expired. Your physiotherapist can send an updated one after your next session."
             : state === "accepted"
@@ -307,13 +302,25 @@ export default function CarePlanOfferCard({
         </p>
       )}
       </div>
+      {/* The condition's own photograph, shown whole (ProgrammeCover says why
+          not a crop), under the answer: above it, the price and the reason
+          began below the fold of a phone. No photograph, no empty frame. */}
+      {cover && (
+        <ProgrammeCover
+          src={cover}
+          focalX={offer.cover?.focalX}
+          focalY={offer.cover?.focalY}
+          className="h-52 sm:h-72"
+          testId="care-plan-image"
+        />
+      )}
     </div>
   );
 }
 
 function Tag({ children }: { children: React.ReactNode }) {
   return (
-    <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
+    <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[13px] font-semibold text-slate-700">
       {children}
     </span>
   );
@@ -386,8 +393,8 @@ export function PaidAndUnscheduled({
             {sessionCount === 1 ? "" : "s"}{" "}
             {sessionCount === 1 ? "is" : "are"} yours
           </h2>
-          <p className="mt-1 text-sm text-slate-600">
-            {offer.therapistName} will run {sessionCount === 1 ? "it" : "them"}.
+          <p className="mt-1 text-base text-slate-700">
+            With {offer.therapistName}. The clinic confirms each time you pick.
           </p>
         </div>
       </div>
@@ -397,25 +404,25 @@ export function PaidAndUnscheduled({
           picker that cannot ask the one question a visit needs. */}
       {offer.isHomeVisit || !purchaseId ? (
         <div className="mt-5">
-          <p className="text-sm font-semibold text-slate-800">Next: pick your times.</p>
-          <p className="mt-1 text-xs text-slate-600">
+          <p className="text-base font-semibold text-slate-900">Next: pick your times.</p>
+          <p className="mt-1 text-sm text-slate-700">
             Nothing is scheduled yet. Your {noun}s are waiting for you under Your
             programmes.
           </p>
           <button
             type="button"
             onClick={() => router.push("/patient/dashboard/packages")}
-            className="mt-3 rounded-xl bg-teal-700 px-5 py-3 text-sm font-bold text-white transition hover:bg-teal-800"
+            className="mt-3 min-h-12 rounded-xl bg-teal-700 px-5 text-base font-bold text-white transition hover:bg-teal-800"
           >
             Pick my times
           </button>
         </div>
       ) : (
         <div className="mt-5">
-          <p className="text-sm font-semibold text-slate-800">
+          <p className="text-base font-semibold text-slate-900">
             Shall we put them in the diary now?
           </p>
-          <p className="mt-1 text-xs text-slate-600">
+          <p className="mt-1 text-sm text-slate-700">
             We&apos;ll suggest{" "}
             {offer.frequencyPerWeek
               ? `${offer.frequencyPerWeek} a week, the way ${offer.therapistName} recommended`
@@ -426,7 +433,7 @@ export function PaidAndUnscheduled({
             <button
               type="button"
               onClick={() => setScheduling(true)}
-              className="rounded-xl bg-teal-700 px-5 py-3 text-sm font-bold text-white transition hover:bg-teal-800"
+              className="min-h-12 rounded-xl bg-teal-700 px-5 text-base font-bold text-white transition hover:bg-teal-800"
             >
               Choose my times
             </button>
@@ -436,7 +443,7 @@ export function PaidAndUnscheduled({
             <button
               type="button"
               onClick={finish}
-              className="rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+              className="rounded-xl border border-slate-300 bg-white min-h-12 px-5 text-base font-semibold text-slate-700 transition hover:bg-slate-50"
             >
               I&apos;ll do it later
             </button>

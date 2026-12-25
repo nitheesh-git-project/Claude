@@ -150,7 +150,14 @@ export default function ReferralRow({
                 {linkNote}
               </span>
             )}
-            {inviteToken && <CopyInviteLinkButton inviteToken={inviteToken} />}
+            {inviteToken && (
+              <CopyInviteLinkButton
+                inviteToken={inviteToken}
+                patientName={patientName}
+                phone={phone}
+                hospitalName={hospitalName}
+              />
+            )}
           </div>
         )
       ) : canManage && !referralIsAssignable(status) ? (
@@ -161,7 +168,12 @@ export default function ReferralRow({
         </p>
       ) : canManage ? (
         <div className="space-y-3 border-t border-slate-100 pt-4">
-          <AssignReferralForm referralId={id} therapists={therapists} leadTimeHours={leadTimeHours} />
+          <AssignReferralForm
+            referralId={id}
+            patientName={patientName}
+            phone={phone}
+            hospitalName={hospitalName}
+            therapists={therapists} leadTimeHours={leadTimeHours} />
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <DeclineReferralButton referralId={id} />
             {status === "pending_review" && (

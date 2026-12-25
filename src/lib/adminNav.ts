@@ -943,6 +943,12 @@ export type InboxItem = {
   /** Which urgent job comes first: 1 is a patient about to go without their
    *  session, 2 somebody already kept waiting, 3 (or none) the rest. */
   urgency?: 1 | 2 | 3;
+  /** Somebody is stuck until the reader answers (a yes, a therapist, a
+   *  payment). These come right after the urgent ones, in `urgency` order, so
+   *  housekeeping can never push one under "Show more". */
+  needsAnswer?: boolean;
+  /** Waiting for a yes or a no: also listed on Approvals (approvalsElsewhere). */
+  approval?: boolean;
 };
 
 /** What kind of work a queue group is. Named rather than inferred from the

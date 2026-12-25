@@ -9,7 +9,10 @@ export type TodaySession = {
   therapist: string | null;
   homeVisit: boolean;
   needsTherapist: boolean;
+  /** Its time came with nobody on it. */
+  missed: boolean;
   completed: boolean;
+  durationMinutes: number;
   /** Opens this session in All sessions. */
   view?: string;
 };
@@ -43,12 +46,17 @@ export default function AdminTodaySessions({ sessions, nowMs }: { sessions: Toda
         <ul className="mt-3 divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200">
           {ordered.slice(0, SHOWN).map((s) => {
             const started = new Date(s.slotTime).getTime() <= nowMs;
+            const over = new Date(s.slotTime).getTime() + s.durationMinutes * 60_000 <= nowMs;
             const status = s.completed
               ? { text: "Done", cls: "bg-emerald-50 text-emerald-800" }
               : s.needsTherapist
                 ? { text: "No therapist", cls: "bg-red-50 text-red-700" }
+                : s.missed
+                  ? { text: "Missed", cls: "bg-red-50 text-red-700" }
+                : over
+                  ? { text: "Not marked done", cls: "bg-amber-50 text-amber-800" }
                 : started
-                  ? { text: "Started", cls: "bg-teal-50 text-teal-800" }
+                  ? { text: "On now", cls: "bg-teal-50 text-teal-800" }
                   : { text: "Upcoming", cls: "bg-slate-100 text-slate-700" };
             const row = (
               <>

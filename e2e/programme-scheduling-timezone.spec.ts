@@ -224,3 +224,26 @@ test("PST-003: a patient picks a time in the scheduler and it books", async ({ p
   }
   await dialog.screenshot({ path: "test-results/programme-scheduler-booked.png" });
 });
+
+test("PST-004: somebody with paid sessions left is told so before any screen charges for another", async ({ page }) => {
+  test.setTimeout(150_000);
+  await freshPurchase();
+  const anonymous = await request.newContext();
+  expect((await anonymous.get(`${BASE}/api/patient/paid-sessions`)).status()).toBe(401);
+  await anonymous.dispose();
+  const res = await patient.get(`${BASE}/api/patient/paid-sessions`);
+  expect(res.status()).toBe(200);
+  const { sessions } = (await res.json()) as { sessions: number };
+  expect(sessions).toBeGreaterThanOrEqual(3);
+
+  await page.context().addCookies(await browserCookiesFor(QA_EMAILS.patientB));
+  for (const path of ["/patient/dashboard/book", "/patient/dashboard/chat", "/book?from=dashboard", "/home-visit/book?from=dashboard"]) {
+    await page.goto(`${BASE}${path}`);
+    await waitForSplashToClear(page);
+    const notice = page.getByTestId("paid-sessions-notice").filter({ visible: true });
+    await expect(notice, path).toBeVisible({ timeout: 60_000 });
+    await expect(notice, path).toContainText(`${sessions} paid sessions`);
+    // It offers the free way in and never blocks the paid one.
+    await expect(notice.getByRole("link", { name: "Use a paid one" }), path).toHaveAttribute("href", /\/patient\/dashboard\/packages/);
+  }
+});

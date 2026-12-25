@@ -19,7 +19,7 @@ import AssignTherapistForm from "@/components/admin/AssignTherapistForm";
 import ConfirmAssignedSessionButton from "@/components/admin/ConfirmAssignedSessionButton";
 import PayLaterApprovalControls from "@/components/admin/PayLaterApprovalControls";
 import ProgrammeTherapistAssign from "@/components/admin/ProgrammeTherapistAssign";
-import { awaitsPayLaterApproval, confirmsOnAssign, needsConfirming, slotHasPassed, type ProgrammePick } from "@/lib/sessionAssignQueue";
+import { awaitsPayLaterApproval, confirmsOnAssign, needsConfirming, slotHasPassed, programmePickWarning, type ProgrammePick } from "@/lib/sessionAssignQueue";
 import CompleteSessionButton from "@/components/CompleteSessionButton";
 import MarkNoShowButton from "@/components/MarkNoShowButton";
 import type { ProgrammeTag } from "@/lib/programmeId";
@@ -162,6 +162,7 @@ export default function SessionDetailDrawer({
   canSeeMoney = true,
   canManageSessions = true,
   programmePick = null,
+  freeTherapistIds = null,
   programmeTag = null,
   onClose,
 }: {
@@ -189,6 +190,8 @@ export default function SessionDetailDrawer({
   // button (or the reason it can't), with the ordinary picker below for
   // someone else. Absent everywhere else, including the person pages.
   programmePick?: ProgrammePick | null;
+  /** Who the roster says can take this session's time; null: not worked out. */
+  freeTherapistIds?: string[] | null;
   // The programme this session was drawn from, when it was: "Part of
   // PED_PKG001-2/6", linking to that programme on Programmes.
   programmeTag?: ProgrammeTag | null;
@@ -576,6 +579,114 @@ export default function SessionDetailDrawer({
     );
   }
 
+  // The programme's own therapist can take it: one button does it, so the
+  // ordinary picker folds under "Someone else" instead of offering a second
+  // primary button for the same person.
+  const programmePickReady = !!programmePick && programmePickWarning(programmePick) === null;
+  const ordinaryPicker = (picker: React.ReactNode) =>
+    programmePickReady ? (
+      <details className="group">
+        <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-sm font-semibold text-teal-800">
+          Someone else
+          <i aria-hidden="true" className="fa-solid fa-chevron-down text-[11px] transition group-open:rotate-180" />
+        </summary>
+        <div className="pb-2">{picker}</div>
+      </details>
+    ) : (
+      picker
+    );
+
+  const homeVisitAssign = homeVisit ? (
+    <div className="mb-2 space-y-2">
+      {!homeVisit.therapist_id && programmePick && (
+        <ProgrammeTherapistAssign
+          appointmentId={a.id}
+          pick={programmePick}
+          confirms={homeVisit.payment_status === "paid"}
+        />
+      )}
+      {ordinaryPicker(
+        <HomeVisitAssignForm
+          visit={homeVisit}
+          therapists={therapists.filter((t) => t.active !== false)}
+          programmeTherapistId={programmePick?.therapistId ?? null}
+          programmeTherapistFree={!programmePick || programmePick.blocks.length === 0}
+          freeTherapistIds={freeTherapistIds}
+        />
+      )}
+    </div>
+  ) : null;
+
+  // Nobody on it yet: this is why the drawer was opened, so it comes first.
+  // Otherwise it is a change to a settled session, and sits further down.
+  const assignSection = canManageSessions && canReassign && (
+              <div className={isUnassigned ? "rounded-xl border border-amber-200 bg-amber-50/50 p-3" : "pt-3 border-t border-slate-100"}>
+                <p className="font-bold text-slate-800 mb-2">
+                  {isUnassigned && slotPassed
+                    ? "Missed: no therapist was assigned"
+                    : isUnassigned
+                      ? a.slot_time
+                        ? `Assign a therapist for ${formatClinicDateTime(a.slot_time)}`
+                        : "Assign a therapist"
+                      : "Reassign Session"}
+                </p>
+                {isUnassigned && slotPassed && (
+                  <p className="mb-2 rounded-lg bg-red-50 p-2 text-red-800" data-testid="drawer-missed-unassigned">
+                    This session&apos;s time passed with nobody assigned, so it didn&apos;t take place. The patient
+                    has been offered a full refund or a new time on their dashboard. Move it to a new time below, or
+                    cancel it to refund them in full.
+                  </p>
+                )}
+                {therapists.length === 0 ? (
+                  <p className="text-slate-500">
+                    No approved therapists available to {isUnassigned ? "assign" : "reassign to"}.
+                  </p>
+                ) : (
+                  <>
+                    {needsConfirming(a) && a.therapist_id && (
+                      <ConfirmAssignedSessionButton
+                        appointmentId={a.id}
+                        therapistId={a.therapist_id}
+                        therapistName={therapistName ?? "The therapist"}
+                      />
+                    )}
+                    {needsAssigning && programmePick && (
+                      <ProgrammeTherapistAssign
+                        appointmentId={a.id}
+                        pick={programmePick}
+                        confirms={confirmsOnAssign(a)}
+                      />
+                    )}
+                    {needsAssigning && (
+                      <div className="mb-2">
+                        {ordinaryPicker(
+                          <AssignTherapistForm
+                            appointmentId={a.id}
+                            therapists={therapists.filter((t) => t.active !== false)}
+                            preferredTherapistId={a.preferred_therapist_id ?? null}
+                            programmeTherapistId={programmePick?.therapistId ?? null}
+                            programmeTherapistFree={!programmePick || programmePick.blocks.length === 0}
+                            freeTherapistIds={freeTherapistIds}
+                          />
+                        )}
+                      </div>
+                    )}
+                    {isUnassigned && !slotPassed && homeVisit && homeVisitAssign}
+                    <EditBookingForm
+                      appointmentId={a.id}
+                      currentTherapistId={a.therapist_id}
+                      currentSlotTime={a.slot_time}
+                      currentCategoryId={a.category_id}
+                      timeZone={a.timezone}
+                      therapists={therapists}
+                      categories={categories}
+                      onSaved={onClose}
+                    />
+                  </>
+                )}
+              </div>
+            );
+
   return (
     <OverlayPortal>
       <div
@@ -661,6 +772,8 @@ export default function SessionDetailDrawer({
                 );
               })()}
             </div>
+
+            {isUnassigned && assignSection}
 
             {(a.pay_later_forgiven_paise ?? 0) > 0 && (
               <p
@@ -843,71 +956,7 @@ export default function SessionDetailDrawer({
             </div>
             )}
 
-            {canManageSessions && canReassign && (
-              <div className="pt-3 border-t border-slate-100">
-                <p className="font-bold text-slate-800 mb-2">
-                  {isUnassigned && slotPassed
-                    ? "Missed: no therapist was assigned"
-                    : isUnassigned
-                      ? "Assign a therapist"
-                      : "Reassign Session"}
-                </p>
-                {isUnassigned && slotPassed && (
-                  <p className="mb-2 rounded-lg bg-red-50 p-2 text-red-800" data-testid="drawer-missed-unassigned">
-                    This session&apos;s time passed with nobody assigned, so it didn&apos;t take place. The patient
-                    has been offered a full refund or a new time on their dashboard. Move it to a new time below, or
-                    cancel it to refund them in full.
-                  </p>
-                )}
-                {therapists.length === 0 ? (
-                  <p className="text-slate-500">
-                    No approved therapists available to {isUnassigned ? "assign" : "reassign to"}.
-                  </p>
-                ) : (
-                  <>
-                    {needsConfirming(a) && a.therapist_id && (
-                      <ConfirmAssignedSessionButton
-                        appointmentId={a.id}
-                        therapistId={a.therapist_id}
-                        therapistName={therapistName ?? "The therapist"}
-                      />
-                    )}
-                    {needsAssigning && programmePick && (
-                      <ProgrammeTherapistAssign
-                        appointmentId={a.id}
-                        pick={programmePick}
-                        confirms={confirmsOnAssign(a)}
-                      />
-                    )}
-                    {needsAssigning && (
-                      <div className="mb-2">
-                        <AssignTherapistForm
-                          appointmentId={a.id}
-                          therapists={therapists.filter((t) => t.active !== false)}
-                          preferredTherapistId={a.preferred_therapist_id ?? null}
-                          programmeTherapistId={programmePick?.therapistId ?? null}
-                          programmeTherapistFree={!programmePick || programmePick.blocks.length === 0}
-                        />
-                        <p className="mt-1 text-[11px] text-slate-500">
-                          Confirms the session at the time it was booked for. Use the
-                          control below instead if the time has to move too.
-                        </p>
-                      </div>
-                    )}
-                    <EditBookingForm
-                      appointmentId={a.id}
-                      currentTherapistId={a.therapist_id}
-                      currentSlotTime={a.slot_time}
-                      currentCategoryId={a.category_id}
-                      timeZone={a.timezone}
-                      therapists={therapists}
-                      categories={categories}
-                      onSaved={onClose}
-                    />
-                  </>
-                )}
-              </div>
-            )}
+            {!isUnassigned && assignSection}
 
             {homeVisit && (
               <div className="pt-3 border-t border-slate-100 space-y-2">
@@ -1004,23 +1053,11 @@ export default function SessionDetailDrawer({
                 {/* A visit still open enough to send someone to. Assignment
                     runs the same route as an online session -- the padding
                     for travel time is applied server-side, not here. */}
-                {canManageSessions && homeVisit.status !== "cancelled" && homeVisit.status !== "completed" && (
-                  <>
-                    {!homeVisit.therapist_id && programmePick && (
-                      <ProgrammeTherapistAssign
-                        appointmentId={a.id}
-                        pick={programmePick}
-                        confirms={homeVisit.payment_status === "paid"}
-                      />
-                    )}
-                    <HomeVisitAssignForm
-                      visit={homeVisit}
-                      therapists={therapists.filter((t) => t.active !== false)}
-                      programmeTherapistId={programmePick?.therapistId ?? null}
-                      programmeTherapistFree={!programmePick || programmePick.blocks.length === 0}
-                    />
-                  </>
-                )}
+                {canManageSessions &&
+                  homeVisit.status !== "cancelled" &&
+                  homeVisit.status !== "completed" &&
+                  (homeVisit.therapist_id || slotPassed) &&
+                  homeVisitAssign}
               </div>
             )}
 

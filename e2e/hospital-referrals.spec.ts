@@ -253,7 +253,7 @@ test("REF-007: a link unused for days is said to the partner and queued for the 
     await page.goto(`${BASE}/hospital/dashboard/referrals`);
     await waitForSplashToClear(page);
     const note = page.locator("tr, li").filter({ hasText: name }).first().getByTestId("referral-link-age");
-    await expect(note).toContainText("Registration link sent 5 days ago", { timeout: 60_000 });
+    await expect(note).toContainText("Accepted 5 days ago", { timeout: 60_000 });
     await expect(note).toContainText("the clinic will follow up");
   } finally {
     await partner.close();
@@ -270,9 +270,12 @@ test("REF-007: a link unused for days is said to the partner and queued for the 
     const row = card.getByTestId("referral-row").locator("> summary");
     await expect(row).toContainText("Link not used", { timeout: 60_000 });
     await row.click();
-    await expect(card.getByTestId("admin-referral-link-age")).toContainText("Link sent 5 days ago and not used", {
+    await expect(card.getByTestId("admin-referral-link-age")).toContainText("Link made 5 days ago and not used", {
       timeout: 60_000,
     });
+    // The clinic sends it itself, so the row carries the way to.
+    await expect(card.getByRole("button", { name: "Send by WhatsApp" })).toBeVisible();
+    await expect(card.getByRole("button", { name: "Copy link" })).toBeVisible();
   } finally {
     await clinic.close();
   }

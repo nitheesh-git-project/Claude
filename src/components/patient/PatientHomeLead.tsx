@@ -38,6 +38,7 @@ export default function PatientHomeLead({
   seenBefore = false,
   hasUpcoming = false,
   visitsLeft = 0,
+  planWaiting = false,
 }: {
   programme: HomeProgramme | null;
   sameAgain: SameAgain | null;
@@ -49,17 +50,21 @@ export default function PatientHomeLead({
   /** Home visits left to book in a programme they already own. Like paid
    *  sessions, these come before anything that would charge for another. */
   visitsLeft?: number;
+  /** Their physiotherapist's plan is waiting for an answer, in its own card
+   *  at the top: booking a single session is then the quiet choice. */
+  planWaiting?: boolean;
 }) {
+  const quiet = hasUpcoming || planWaiting;
   const visitsWaiting = visitsLeft > 0 && !(programme && programme.toBook > 0);
   const showSameAgain = !!sameAgain && !visitsWaiting && !(programme && programme.toBook > 0);
   const both = !!programme && showSameAgain;
   const showVisits = visitsWaiting && !hasUpcoming;
-  const card = !(visitsWaiting && hasUpcoming) && (!!programme || showSameAgain || !hasUpcoming);
+  const card = !(visitsWaiting && hasUpcoming) && (!!programme || showSameAgain || showVisits || !quiet);
   const visitsText = `${visitsLeft} home ${visitsLeft === 1 ? "visit" : "visits"} left to book`;
   return (
     <div className="grid gap-x-4 gap-y-2 lg:grid-cols-2" data-testid="home-booking">
-      {programme && <ProgrammeCard programme={programme} wide={!both} quiet={hasUpcoming} />}
-      {showSameAgain && sameAgain && <SameAgainCard sameAgain={sameAgain} wide={!both} delay={both ? 80 : 0} quiet={hasUpcoming || sameAgain.upcoming} />}
+      {programme && <ProgrammeCard programme={programme} wide={!both} quiet={quiet} />}
+      {showSameAgain && sameAgain && <SameAgainCard sameAgain={sameAgain} wide={!both} delay={both ? 80 : 0} quiet={quiet || sameAgain.upcoming} />}
       {showVisits && (
         <BookingCard
           eyebrow="My programme"
@@ -69,7 +74,7 @@ export default function PatientHomeLead({
           href={PROGRAMME_BOOKING_HREF}
         />
       )}
-      {!programme && !showSameAgain && !hasUpcoming && !showVisits && (
+      {!programme && !showSameAgain && !quiet && !showVisits && (
         <BookingCard
           eyebrow={seenBefore ? "When you're ready" : "Start here"}
           title={seenBefore ? "Book your next session" : "Book your first session"}

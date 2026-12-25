@@ -31,36 +31,7 @@ export default function AdminTodoList({ items }: { items: InboxItem[] }) {
         </p>
       ) : (
         <>
-          <ul className="mt-3 divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200">
-            {shown.map((job) => (
-              <li key={`${job.section}:${job.tab}:${job.label}`} data-todo-urgent={job.urgent ? "" : undefined}>
-                <AdminScreenLink
-                  href={adminScreenHref(job.section, job.tab, job.view)}
-                  className="flex min-h-14 items-center gap-3 bg-white px-3 py-3 transition hover:bg-slate-50 sm:px-4"
-                >
-                  <span
-                    className={`flex h-9 min-w-9 shrink-0 items-center justify-center rounded-lg px-2 text-sm font-bold tabular-nums ${
-                      job.urgent ? "bg-red-100 text-red-800" : "bg-slate-100 text-slate-700"
-                    }`}
-                  >
-                    {job.count}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                      <span className="text-[15px] font-semibold text-slate-900 [overflow-wrap:anywhere]">{job.label}</span>
-                      {job.urgent && (
-                        <span className="rounded-full bg-red-50 px-2 py-0.5 text-[13px] font-semibold text-red-700">
-                          Do first
-                        </span>
-                      )}
-                    </span>
-                    {job.hint && <span className="mt-0.5 block text-[13px] leading-snug text-slate-600">{job.hint}</span>}
-                  </span>
-                  <i aria-hidden className="fa-solid fa-chevron-right text-xs text-slate-400" />
-                </AdminScreenLink>
-              </li>
-            ))}
-          </ul>
+          <TodoRows items={shown} />
           {items.length > SHOWN && (
             <button
               type="button"
@@ -73,6 +44,58 @@ export default function AdminTodoList({ items }: { items: InboxItem[] }) {
           )}
         </>
       )}
+    </section>
+  );
+}
+
+function TodoRows({ items }: { items: InboxItem[] }) {
+  return (
+    <ul className="mt-3 divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200">
+      {items.map((job) => (
+        <li key={`${job.section}:${job.tab}:${job.label}`} data-todo-urgent={job.urgent ? "" : undefined}>
+          <AdminScreenLink
+            href={adminScreenHref(job.section, job.tab, job.view)}
+            className="flex min-h-14 items-center gap-3 bg-white px-3 py-3 transition hover:bg-slate-50 sm:px-4"
+          >
+            <span
+              className={`flex h-9 min-w-9 shrink-0 items-center justify-center rounded-lg px-2 text-sm font-bold tabular-nums ${
+                job.urgent ? "bg-red-100 text-red-800" : "bg-slate-100 text-slate-700"
+              }`}
+            >
+              {job.count}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <span className="text-[15px] font-semibold text-slate-900 [overflow-wrap:anywhere]">{job.label}</span>
+                {job.urgent && (
+                  <span className="rounded-full bg-red-50 px-2 py-0.5 text-[13px] font-semibold text-red-700">
+                    Do first
+                  </span>
+                )}
+              </span>
+              {job.hint && <span className="mt-0.5 block text-[13px] leading-snug text-slate-600">{job.hint}</span>}
+            </span>
+            <i aria-hidden className="fa-solid fa-chevron-right text-xs text-slate-400" />
+          </AdminScreenLink>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** On Approvals: what else waits for a yes, each opening where it is answered. */
+export function ApprovalsElsewhere({ items }: { items: InboxItem[] }) {
+  if (items.length === 0) return null;
+  return (
+    <section
+      aria-labelledby="approvals-elsewhere"
+      data-testid="approvals-elsewhere"
+      className="mb-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
+    >
+      <h2 id="approvals-elsewhere" className="font-display text-lg font-bold text-slate-900">
+        Also waiting for your yes
+      </h2>
+      <TodoRows items={items} />
     </section>
   );
 }

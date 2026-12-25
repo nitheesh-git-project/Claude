@@ -107,7 +107,12 @@ Consultation first, how a course of treatment is bought, the therapist lock, wha
      **skipped rather than substituted** -- someone who asked for five
      o'clock and was handed nine in the evening because it was the only
      slot clearing the lead time has been given a schedule they did not ask
-     for, and a day later there is a five o'clock free. And it **stops at
+     for, and a day later there is a five o'clock free. The exception is an
+     hour the roster says is **taken** (`isOpen`, once the open hours
+     arrive): that day uses its nearest free hour, so the run keeps its
+     count and its spacing. The dialog lays the run out again then, unless
+     the patient has already edited it, and never proposes a time inside
+     the free-cancel window. And it **stops at
      the validity**, returning fewer than asked rather than proposing
      sessions the patient would lose.
   3. **The dashboard keeps asking.** Sessions paid for and not in the diary
@@ -342,7 +347,7 @@ Consultation first, how a course of treatment is bought, the therapist lock, wha
   as closed (`isReferralClosed`), and on a database without it the route
   falls back to `declined` with the reason "Withdrawn by the referring
   partner." The partner's filters list every real status, including
-  Registration link sent.
+  Waiting for patient to sign up.
 - **A referral carries a phone number, because the clinic rings before it
   links.** `patient_referrals.patient_phone` is collected on the hospital's
   own form (required, validated through `PhoneNumberField` /
@@ -374,13 +379,18 @@ Consultation first, how a course of treatment is bought, the therapist lock, wha
   `unknown`, never a guessed zero) and `referralLinkNeedsFollowUp` (at the
   threshold, `referralReminderDays`, 3 by default until a settings column
   exists; or unknown). The partner's card reads `hospitalReferralLinkNote`
-  ("Registration link sent 4 days ago. The patient hasn't registered yet, so
-  the clinic will follow up with them.") - no "send again" button, because
-  the app sends no email: the clinic copies the link and sends it by hand.
+  ("Accepted 4 days ago. The patient hasn't signed up yet, so the clinic will
+  follow up with them.") - no "send again" button, because the app sends
+  nothing: the clinic sends the link itself, with **Send by WhatsApp** on the
+  row (`CopyInviteLinkButton`: the patient's number and the message filled in,
+  `referralInviteMessage`, no health detail) or Copy link. So no label on
+  either side says "sent" (it was "Registration link sent", which nobody
+  knew): `invite_sent` reads "Waiting for patient to sign up", and the link's
+  age is when it was **made**.
   The clinic gets **Referral links nobody has used** on its To-do list, opening People ->
   Partners on `view=link_unused`, a chip of its own (`invite_unused`) so the
   count opens exactly the rows it counted, each card saying how old its link
-  is beside the existing Copy link button. Every read of the column is
+  is beside those two buttons. Every read of the column is
   isolated: unreadable costs the notes and the queue, never the list.
   `e2e/hospital-referrals.spec.ts` REF-006, REF-007.
 

@@ -19,7 +19,7 @@ import DashboardOverview from "@/components/dashboard/DashboardOverview";
 import StatStrip from "@/components/dashboard/StatStrip";
 import { readOpenDataCases } from "@/lib/dataRequestsServer";
 import { buildAdminFeed } from "@/lib/dashboardFeed";
-import AdminTodoList from "@/components/admin/AdminTodoList";
+import AdminTodoList, { ApprovalsElsewhere } from "@/components/admin/AdminTodoList";
 import AdminTodaySessions from "@/components/admin/AdminTodaySessions";
 import {
   readHomeVisitTimeRequest,
@@ -73,6 +73,7 @@ import DeclinedApplicationsTab from "@/components/admin/DeclinedApplicationsTab"
 import PriorDeclineChip from "@/components/admin/PriorDeclineChip";
 import { declineReasonLabel, findPriorDecline, type DeclinedApplication } from "@/lib/declineReasons";
 import {
+  awaitsPatientPayment,
   awaitsPayLaterApproval,
   confirmationIsOverdue,
   needsConfirming,
@@ -135,6 +136,7 @@ import {
   type InboxGroup,
 } from "@/lib/adminNav";
 import {
+  approvalsElsewhere,
   buildAdminHome,
   buildTodo,
   healthTodoItem,
@@ -616,8 +618,8 @@ export default async function AdminDashboardPage({
     { data: settingsRow },
     { data: syncAttemptRows },
     { data: meetAccessRows },
-    { data: availabilityTemplateRows },
-    { data: availabilityOverrideRows },
+    { data: availabilityTemplateRows, error: availabilityTemplateError },
+    { data: availabilityOverrideRows, error: availabilityOverrideError },
     { data: scheduleStateRows },
     { data: onLeaveRows },
     { data: leaveDetailRows },
@@ -2705,7 +2707,7 @@ export default async function AdminDashboardPage({
             filters={[
               { key: "pending_review", label: "Needs an answer" },
               { key: "therapist_assigned", label: "Therapist assigned" },
-              { key: "invite_sent", label: "Link sent" },
+              { key: "invite_sent", label: "Waiting for sign-up" },
               { key: "invite_unused", label: "Link not used" },
               { key: "converted", label: "Registered" },
               { key: "declined", label: "Declined" },
@@ -3198,10 +3200,33 @@ export default async function AdminDashboardPage({
       { from: (r.on_leave_from as string | null) ?? null, to: (r.on_leave_to as string | null) ?? null },
     ])
   );
+  /** Why this therapist cannot take this session's time; empty when they can. */
+  const rosterBlocks = (a: (typeof appointmentsWithSessionCode)[number], therapistId: string): string[] =>
+    assignabilityFromRoster({
+      slotTime: a.slot_time as string,
+      durationMinutes: a.duration_minutes ?? null,
+      bufferMinutes: homeVisitPurchaseByAppointment.has(a.id) ? adminSettings.homeVisitTravelBufferMinutes : 0,
+      excludeAppointmentId: a.id,
+      onLeave: onLeaveMap.get(therapistId) === true,
+      leaveFrom: leaveDatesById.get(therapistId)?.from ?? null,
+      leaveTo: leaveDatesById.get(therapistId)?.to ?? null,
+      template: (availabilityTemplateRows ?? []).filter((r) => r.therapist_id === therapistId),
+      overrides: (availabilityOverrideRows ?? []).filter((r) => r.therapist_id === therapistId),
+      bookings: appointmentsWithSessionCode.filter((b) => b.therapist_id === therapistId),
+    }).map((b) => b.message);
+  // Who can take each session still waiting for somebody, so the assign list
+  // opens with them. Nothing is said when the roster could not be read.
+  const freeTherapists: Record<string, string[]> = {};
+  if (canManageSessions && !availabilityTemplateError && !availabilityOverrideError) {
+    for (const a of appointmentsWithSessionCode) {
+      if (a.therapist_id || !a.slot_time || (a.status !== "requested" && a.status !== "confirmed")) continue;
+      if (Date.parse(a.slot_time) <= nowForReferrals) continue;
+      freeTherapists[a.id] = [...activeTherapistIds].filter((id) => rosterBlocks(a, id).length === 0);
+    }
+  }
   const programmePicks: Record<string, ProgrammePick> = {};
   for (const a of appointmentsWithSessionCode) {
     if (!a.slot_time) continue;
-    const isVisit = homeVisitPurchaseByAppointment.has(a.id);
     const therapistId = programmeTherapistFor(
       {
         therapist_id: a.therapist_id ?? null,
@@ -3213,18 +3238,7 @@ export default async function AdminDashboardPage({
     );
     if (!therapistId) continue;
     const blocks = activeTherapistIds.has(therapistId)
-      ? assignabilityFromRoster({
-          slotTime: a.slot_time,
-          durationMinutes: a.duration_minutes ?? null,
-          bufferMinutes: isVisit ? adminSettings.homeVisitTravelBufferMinutes : 0,
-          excludeAppointmentId: a.id,
-          onLeave: onLeaveMap.get(therapistId) === true,
-          leaveFrom: leaveDatesById.get(therapistId)?.from ?? null,
-          leaveTo: leaveDatesById.get(therapistId)?.to ?? null,
-          template: (availabilityTemplateRows ?? []).filter((r) => r.therapist_id === therapistId),
-          overrides: (availabilityOverrideRows ?? []).filter((r) => r.therapist_id === therapistId),
-          bookings: appointmentsWithSessionCode.filter((b) => b.therapist_id === therapistId),
-        }).map((b) => b.message)
+      ? rosterBlocks(a, therapistId)
       : ["Is no longer an active, approved therapist."];
     programmePicks[a.id] = {
       therapistId,
@@ -3250,6 +3264,7 @@ export default async function AdminDashboardPage({
       therapists={approvedTherapists ?? []}
       homeVisits={sessionScreenHomeVisits}
       programmePicks={programmePicks}
+      freeTherapists={freeTherapists}
       programmeTags={programmeTagsByAppointment}
     />
   );
@@ -3265,6 +3280,7 @@ export default async function AdminDashboardPage({
       categories={categoriesForReassign}
       therapists={approvedTherapists ?? []}
       programmePicks={programmePicks}
+      freeTherapists={freeTherapists}
       programmeTags={programmeTagsByAppointment}
     />
   );
@@ -5328,7 +5344,7 @@ export default async function AdminDashboardPage({
   // Every count here already existed somewhere on this page; what didn't
   // exist was one place to read them all. Nothing new is computed.
   const todayKeyIST = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
-  const sessionsToday = appointmentsWithSessionCode.filter(
+  const bookedToday = appointmentsWithSessionCode.filter(
     (a) =>
       a.slot_time &&
       a.status !== "cancelled" &&
@@ -5340,6 +5356,11 @@ export default async function AdminDashboardPage({
   // one clear answer (src/lib/sessionAssignQueue.ts).
   const homeVisitIds = new Set(homeVisitRows.map((v) => v.id));
   const queueNowMsEarly = nowTimestamp();
+  // An abandoned checkout is not a session: at any hour of the day (0 rather
+  // than now), it is counted apart, or "5 sessions today" was 4 and a tab
+  // somebody closed.
+  const sessionsToday = bookedToday.filter((a) => !awaitsPatientPayment(a, homeVisitIds.has(a.id), 0));
+  const missedToday = sessionsToday.filter((a) => missedNeedsFollowUp(a, homeVisitIds.has(a.id), queueNowMsEarly)).length;
   const unassignedToday = sessionsToday.filter((a) =>
     needsTherapist(a, homeVisitIds.has(a.id), queueNowMsEarly)
   ).length;
@@ -5358,6 +5379,13 @@ export default async function AdminDashboardPage({
       needsTherapist(a, homeVisitIds.has(a.id), queueNowMsEarly) &&
       !!a.slot_time &&
       Date.parse(a.slot_time) - queueNowMsEarly < unassignedRescueHours * 3_600_000
+  ).length;
+  // Within a day: late enough that nothing else on the list comes first.
+  const unassignedWithinDay = appointmentsWithSessionCode.filter(
+    (a) =>
+      needsTherapist(a, homeVisitIds.has(a.id), queueNowMsEarly) &&
+      !!a.slot_time &&
+      Date.parse(a.slot_time) - queueNowMsEarly < 24 * 3_600_000
   ).length;
   // Assigned and committed but still `requested` (sessionAssignQueue.ts):
   // the rows that used to fall between "no therapist" and "waiting on
@@ -5519,6 +5547,8 @@ export default async function AdminDashboardPage({
         {
           label: "New accounts to approve",
           count: pendingAccounts?.length ?? 0,
+          needsAnswer: true,
+          approval: true,
           section: "today",
           tab: "approvals",
           // Today opens it, People:manage works it (approve-account,
@@ -5529,6 +5559,8 @@ export default async function AdminDashboardPage({
         {
           label: "Profile changes to approve",
           count: pendingProfileChanges?.length ?? 0,
+          needsAnswer: true,
+          approval: true,
           section: "today",
           tab: "approvals",
           // Today opens it, People:manage works it (approve-account,
@@ -5571,9 +5603,12 @@ export default async function AdminDashboardPage({
           hint:
             unassignedAtRiskTotal > 0
               ? `${unassignedAtRiskTotal} start${unassignedAtRiskTotal === 1 ? "s" : ""} within ${unassignedRescueHours} hours - the patient is being offered a refund or a new time. Assign now to keep it.`
-              : "Booked and nobody is assigned to run them yet. Programme sessions have their therapist pre-picked - one tap to assign.",
+              : unassignedWithinDay > 0
+                ? `${unassignedWithinDay} start${unassignedWithinDay === 1 ? "s" : ""} within a day. Assign a therapist now.`
+                : "Booked and nobody is assigned to run them yet. Programme sessions have their therapist pre-picked - one tap to assign.",
           urgency: 1,
-          urgent: unassignedToday > 0 || unassignedAtRiskTotal > 0,
+          urgent: unassignedToday > 0 || unassignedAtRiskTotal > 0 || unassignedWithinDay > 0,
+          needsAnswer: true,
         },
         {
           // A home visit is moved by the clinic; the patient asked for one
@@ -5604,6 +5639,8 @@ export default async function AdminDashboardPage({
           // money decision wherever the button sits.
           label: "Pay-later bookings to approve",
           count: payLaterApprovalRows.length,
+          needsAnswer: true,
+          approval: true,
           section: "sessions",
           tab: "all",
           view: "pay_later_approval",
@@ -5620,6 +5657,7 @@ export default async function AdminDashboardPage({
         {
           label: "Sessions to confirm",
           count: needsConfirmingRows.length,
+          needsAnswer: true,
           section: "sessions",
           tab: "all",
           // Opens All Sessions filtered to exactly these rows.
@@ -5646,6 +5684,7 @@ export default async function AdminDashboardPage({
         {
           label: "Hospital referrals to assign",
           count: referrals?.filter((r) => r.status === "pending_review").length ?? 0,
+          needsAnswer: true,
           section: "people",
           tab: "partners",
           // Opens the referral list on "Needs an answer" -- exactly the rows
@@ -5679,6 +5718,9 @@ export default async function AdminDashboardPage({
           // has already ended.
           label: "Recommendations to approve",
           count: carePlansPendingCount,
+          needsAnswer: true,
+          approval: true,
+          urgency: 1,
           section: "programmes",
           tab: "review",
           hint:
@@ -5686,7 +5728,7 @@ export default async function AdminDashboardPage({
               ? `A therapist recommended a programme. ${carePlansStaleCount} ${
                   carePlansStaleCount === 1 ? "has" : "have"
                 } been waiting over ${CARE_PLAN_QUEUE_STALE_HOURS} hours, and the patient cannot see it yet.`
-              : "A therapist recommended a programme. The patient cannot see it yet.",
+              : "A therapist recommended a programme. The patient cannot see or pay for it until you approve.",
           urgent: carePlansStaleCount > 0,
         },
         {
@@ -5706,6 +5748,8 @@ export default async function AdminDashboardPage({
           count: conditionRequestsPendingCount ?? 0,
           // The screen that lists exactly these rows, with Approve and
           // Decline on each -- the patients directory listed everyone.
+          needsAnswer: true,
+          approval: true,
           section: "today",
           tab: "health-reviews",
           workSection: "people",
@@ -5714,6 +5758,8 @@ export default async function AdminDashboardPage({
         {
           label: "Therapist access requests",
           count: conditionAccessPendingCount ?? 0,
+          needsAnswer: true,
+          approval: true,
           section: "today",
           tab: "health-reviews",
           workSection: "people",
@@ -5729,6 +5775,7 @@ export default async function AdminDashboardPage({
         {
           label: "Requests to be paid",
           count: payRequestsCount,
+          needsAnswer: true,
           section: "money",
           tab: "payouts",
           view: "requested",
@@ -5737,6 +5784,7 @@ export default async function AdminDashboardPage({
         {
           label: "Payments to check in your bank",
           count: payLaterSettlementRows?.length ?? 0,
+          needsAnswer: true,
           section: "money",
           tab: "owing",
           hint: "A patient says they have paid. Find it in your bank, then confirm it or turn it down.",
@@ -5874,6 +5922,8 @@ export default async function AdminDashboardPage({
   const home = buildAdminHome(viewerScope, {
     sessionsToday: sessionsToday.length,
     unassignedToday,
+    missedToday,
+    awaitingPaymentToday: bookedToday.length - sessionsToday.length,
     sessionsNextWeek,
     todoTotal: inboxTotal,
     owedToTherapistsPaise,
@@ -5906,7 +5956,9 @@ export default async function AdminDashboardPage({
                 therapist: therapist ? therapist.full_name ?? "A therapist" : null,
                 homeVisit,
                 needsTherapist: needsTherapist(a, homeVisit),
+                missed: missedNeedsFollowUp(a, homeVisit, queueNowMsEarly),
                 completed: a.status === "completed",
+                durationMinutes: a.duration_minutes ?? 60,
                 view: a.session_code ? `session:${a.session_code}` : undefined,
               };
             })}
@@ -6017,7 +6069,12 @@ export default async function AdminDashboardPage({
   // several (AdminTabDef.subs). The shell only decides which key is visible.
   const screens: AdminScreens = {
     "today:overview": adminOverviewTab,
-    "today:todo/approvals": approvalsTab,
+    "today:todo/approvals": (
+      <>
+        <ApprovalsElsewhere items={approvalsElsewhere(todo).filter((i) => i.tab !== "health-reviews")} />
+        {approvalsTab}
+      </>
+    ),
     "today:todo/health-reviews": healthReviewsTab,
     "today:risk": todayRiskTab,
     "sessions:schedule": calendarTab,
@@ -6185,7 +6242,12 @@ export default async function AdminDashboardPage({
     // two programme states that are somebody's job right now.
     "sessions:programmes/review": carePlansPendingCount,
     "sessions:programmes/all": purchasesUnscheduled,
-    "today:todo/approvals": (pendingAccounts?.length ?? 0) + (pendingProfileChanges?.length ?? 0),
+    // What the screen shows: its own two lists and "Also waiting for your
+    // yes" (the health reviews are the chip beside it).
+    "today:todo/approvals":
+      (pendingAccounts?.length ?? 0) +
+      (pendingProfileChanges?.length ?? 0) +
+      todoTotal(approvalsElsewhere(todo).filter((i) => i.tab !== "health-reviews")),
     "today:risk": openRiskCount,
     "today:todo/health-reviews": (conditionRequestsPendingCount ?? 0) + (conditionAccessPendingCount ?? 0),
     "people:partners": b2bBadgeCount,

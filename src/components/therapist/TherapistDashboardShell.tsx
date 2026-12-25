@@ -32,7 +32,6 @@ export default function TherapistDashboardShell({
     >
       <DashboardShell
         brandLabel="Therapist Panel"
-        brandIcon="fa-user-doctor"
         basePath="/therapist/dashboard"
         navItems={data.navItems}
         userName={data.profile?.full_name ?? "Therapist"}

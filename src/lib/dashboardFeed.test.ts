@@ -287,7 +287,7 @@ describe("buildHospitalFeed (F-02)", () => {
     expect(byId("1").undated).toBe(false);
   });
   it("names what happened to the others", () => {
-    expect(byId("2").title).toBe("Registration link sent - B");
+    expect(byId("2").title).toBe("Accepted - waiting for the patient to sign up - B");
     expect(byId("3").title).toBe("Referral declined - C");
     expect(byId("3").tone).toBe("bad");
     expect(byId("4").title).toBe("Patient registered - D");

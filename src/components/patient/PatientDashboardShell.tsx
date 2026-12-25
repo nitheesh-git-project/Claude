@@ -21,6 +21,7 @@ export default function PatientDashboardShell({
   subtitle,
   children,
   extraRealtimeTables = [],
+  leadSuggestion = false,
 }: {
   data: PatientDashboardData;
   title: string;
@@ -29,6 +30,8 @@ export default function PatientDashboardShell({
   /** A screen's own live tables on top of the shared list (the Health
    *  Profile's measurements, diary, layout choices). */
   extraRealtimeTables?: readonly string[];
+  /** Home: a waiting recommendation is a full card, not a strip. */
+  leadSuggestion?: boolean;
 }) {
   const showDebugNav = isDebugNavVisible();
 
@@ -43,7 +46,6 @@ export default function PatientDashboardShell({
     >
     <DashboardShell
       brandLabel={data.adminSettings.siteName}
-      brandIcon="fa-user-injured"
       basePath="/patient/dashboard"
       navItems={data.navItems}
       userName={data.profile?.full_name ?? "Patient"}
@@ -84,7 +86,7 @@ export default function PatientDashboardShell({
           <AdminDataLoadBanner missing={data.loadIssues.missing} />
         </div>
       )}
-      {data.suggestedTeaser && <SuggestedTeaserBar teaser={data.suggestedTeaser} />}
+      {data.suggestedTeaser && <SuggestedTeaserBar teaser={data.suggestedTeaser} lead={leadSuggestion} />}
       {children}
       </div>
     </DashboardShell>

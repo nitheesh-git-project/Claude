@@ -16,12 +16,19 @@ import { BOOKING_LEAD_TIME_MS, type SlotOpenCheck } from "@/lib/bookingSlots";
 import { useOpenSlots } from "@/lib/useOpenSlots";
 import { proposeSessionRhythm } from "@/lib/sessionRhythm";
 import { bookingCellClass, BOOKING_OPTION_GRID, BOOKING_OPTION_CELL } from "@/lib/bookingCellStyles";
+import { CANCELLATION_FULL_REFUND_HOURS } from "@/lib/pricing";
 import { forgetDraft } from "@/lib/textDrafts";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
 type Slot = { dateKey: string; hour: number };
 type SlotResult = { slotDateTime: string; success: boolean; error?: string };
+
+const SUGGESTED_HOUR = 10;
+
+function sameSlots(a: Slot[], b: Slot[]): boolean {
+  return a.length === b.length && a.every((s, i) => s.dateKey === b[i].dateKey && s.hour === b[i].hour);
+}
 
 function slotDateTimeOf(slot: Slot): string {
   return `${slot.dateKey}T${String(slot.hour).padStart(2, "0")}:00`;
@@ -71,45 +78,52 @@ export default function PackageBulkScheduler({
   // A proposal, not a booking. Every slot still goes through the booking
   // route, which re-checks the lead time, the gap, the weekly cap and the
   // therapist's diary on the server.
+  //
+  // Only hours a physiotherapist can take (openHours.ts), as on the booking
+  // wizard: until they arrive the run is a first guess (behind the hidden
+  // calendar), and then it is laid out again around them.
+  const { isOpen, checked: openHoursChecked, loading: openHoursLoading } = useOpenSlots(nowMs, null);
+  const maxSelectable = Math.max(0, Math.min(pendingCount, bulkScheduleMax));
   const proposal = useMemo(
     () =>
       proposeSessionRhythm({
-        count: Math.max(0, Math.min(pendingCount, bulkScheduleMax)),
+        count: maxSelectable,
         frequencyPerWeek,
         minGapHours,
         maxPerWeek,
         nowMs,
-        leadTimeMs: BOOKING_LEAD_TIME_MS,
+        // A day clear, though they may pick sooner: a time we choose for
+        // somebody should still be one they can move for free.
+        leadTimeMs: Math.max(BOOKING_LEAD_TIME_MS, CANCELLATION_FULL_REFUND_HOURS * 3_600_000),
         expiresAtMs: expiresAt ? new Date(expiresAt).getTime() : null,
+        // Mid-morning, or the free hour nearest it: the first bookable hour
+        // of the day is six in the morning, which nobody asked for.
+        preferredHour: SUGGESTED_HOUR,
+        isOpen,
       }),
-    [pendingCount, bulkScheduleMax, frequencyPerWeek, minGapHours, maxPerWeek, nowMs, expiresAt]
+    [maxSelectable, frequencyPerWeek, minGapHours, maxPerWeek, nowMs, expiresAt, isOpen]
   );
 
   // Seeded at initialisation rather than in an effect: the dialog mounts
-  // when it opens, so the first render is the right moment, and an effect
-  // would paint an empty calendar for a frame and then fill it in. It is
-  // deliberately never re-applied -- once somebody has started editing,
-  // silently putting the suggestion back is the calendar overruling the
-  // person using it.
+  // when it opens, so the first render is the right moment. Laid out again
+  // only when the free hours arrive and only while it is untouched -- once
+  // somebody has started editing, putting the suggestion back is the
+  // calendar overruling the person using it, so then a taken time is dropped
+  // and they are told.
   const [selected, setSelected] = useState<Slot[]>(() => proposal);
-  // Only hours a physiotherapist can take (openHours.ts), as on the booking
-  // wizard. The proposal is worked out before they arrive, so once they do,
-  // a suggested time nobody can take is dropped -- and the patient is told
-  // how many, rather than finding out from a refusal after Confirm.
-  const { isOpen, checked: openHoursChecked, loading: openHoursLoading } = useOpenSlots(nowMs, null);
-  const isOpenSlot = useCallback((s: Slot) => !isOpen || isOpen(new Date(slotDateTimeOf(s)).getTime()), [isOpen]);
-  const openProposal = useMemo(() => proposal.filter(isOpenSlot), [proposal, isOpenSlot]);
   const [appliedOpen, setAppliedOpen] = useState<SlotOpenCheck>(null);
+  const [seeded, setSeeded] = useState<Slot[]>(proposal);
   const [droppedCount, setDroppedCount] = useState(0);
   if (isOpen !== appliedOpen) {
     setAppliedOpen(() => isOpen);
-    if (isOpen) {
+    if (sameSlots(selected, seeded)) {
+      setSelected(proposal);
+    } else if (isOpen) {
       const kept = selected.filter((s) => isOpen(new Date(slotDateTimeOf(s)).getTime()));
-      if (kept.length !== selected.length) {
-        setDroppedCount(selected.length - kept.length);
-        setSelected(kept);
-      }
+      setDroppedCount(selected.length - kept.length);
+      setSelected(kept);
     }
+    setSeeded(proposal);
   }
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -118,12 +132,7 @@ export default function PackageBulkScheduler({
   const closeRef = useRef<HTMLButtonElement>(null);
   const lastFocused = useRef<HTMLElement | null>(null);
 
-  const maxSelectable = Math.max(0, Math.min(pendingCount, bulkScheduleMax));
-
-  const isProposal =
-    openProposal.length > 0 &&
-    selected.length === openProposal.length &&
-    selected.every((s, i) => s.dateKey === openProposal[i].dateKey && s.hour === openProposal[i].hour);
+  const isProposal = proposal.length > 0 && sameSlots(selected, proposal);
 
   // Held in a ref so `close` is stable and the open/close effect below runs
   // once per mount. Keyed on `onClose`, it re-ran whenever the parent
@@ -327,24 +336,27 @@ export default function PackageBulkScheduler({
               </div>
             ) : (
               <>
-                {openProposal.length > 0 ? (
+                {proposal.length > 0 ? (
                   <div className="mb-4 rounded-xl border border-teal-100 bg-teal-50/60 p-3">
                     <p className="text-xs font-semibold text-slate-800">
                       {isProposal
-                        ? `We've picked ${openProposal.length} time${openProposal.length === 1 ? "" : "s"} for you`
+                        ? `We've picked ${proposal.length} time${proposal.length === 1 ? "" : "s"} for you`
                         : "Your times"}
                     </p>
                     <p className="mt-1 text-[11px] text-slate-600">
                       {frequencyPerWeek
                         ? `Spaced ${frequencyPerWeek} a week, the way your physiotherapist recommended.`
                         : "Spaced a week apart."}{" "}
+                      {proposal.length < maxSelectable
+                        ? `We could only find ${proposal.length} of ${maxSelectable}, so pick the rest below. `
+                        : ""}
                       Change any of them below - nothing is booked until you confirm.
                     </p>
                     {!isProposal && (
                       <button
                         type="button"
                         onClick={() => {
-                          setSelected(openProposal);
+                          setSelected(proposal);
                           setDroppedCount(0);
                         }}
                         className="mt-2 text-[11px] font-semibold text-teal-700 underline-offset-2 hover:underline"
@@ -361,7 +373,7 @@ export default function PackageBulkScheduler({
                 )}
                 {droppedCount > 0 && (
                   <p role="status" className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-                    {droppedCount} suggested time{droppedCount === 1 ? " was" : "s were"} left out because no
+                    {droppedCount} of your times {droppedCount === 1 ? "was" : "were"} left out because no
                     physiotherapist is free then. Pick {droppedCount === 1 ? "another" : "others"} below.
                   </p>
                 )}

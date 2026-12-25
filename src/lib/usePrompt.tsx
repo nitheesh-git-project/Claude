@@ -8,7 +8,13 @@ import PromptDialog from "@/components/PromptDialog";
 // reads almost identically at the call site, but renders the app's own
 // PromptDialog instead of the browser's unstyled, render-blocking native
 // prompt. Render `dialog` once, anywhere, in the component using this hook.
-type PromptLabels = { confirmLabel?: string; cancelLabel?: string };
+type PromptLabels = {
+  confirmLabel?: string;
+  cancelLabel?: string;
+  title?: string;
+  fieldLabel?: string;
+  keepFirst?: boolean;
+};
 
 export function usePrompt(): {
   prompt: (
@@ -50,6 +56,9 @@ export function usePrompt(): {
       placeholder={state.placeholder}
       confirmLabel={state.confirmLabel}
       cancelLabel={state.cancelLabel}
+      title={state.title}
+      fieldLabel={state.fieldLabel}
+      keepFirst={state.keepFirst}
       onSubmit={handleSubmit}
       onCancel={handleCancel}
     />

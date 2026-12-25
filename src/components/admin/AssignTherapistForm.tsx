@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useRouter } from "@/lib/useRouter";
 import { useUnloadWarning } from "@/lib/useUnloadWarning";
 import Spinner from "@/components/system/Spinner";
-import { specialtyLabel } from "@/lib/therapistSpecialties";
+import TherapistOptions, { startingTherapist } from "@/components/admin/TherapistOptions";
 
 export default function AssignTherapistForm({
   appointmentId,
@@ -13,6 +13,7 @@ export default function AssignTherapistForm({
   preferredTherapistId,
   programmeTherapistId,
   programmeTherapistFree = true,
+  freeTherapistIds = null,
 }: {
   appointmentId: string;
   therapists: { id: string; full_name: string; specialization?: string | null }[];
@@ -23,16 +24,19 @@ export default function AssignTherapistForm({
    *  -- the drawer says so above, and choosing someone else is the job. */
   programmeTherapistId?: string | null;
   programmeTherapistFree?: boolean;
+  /** Who the roster says can take this time; null when it was not worked out. */
+  freeTherapistIds?: string[] | null;
 }) {
   const preferredIsAvailable =
     !!preferredTherapistId && therapists.some((t) => t.id === preferredTherapistId);
   const programmeIsListed =
     !!programmeTherapistId && therapists.some((t) => t.id === programmeTherapistId);
   const [therapistId, setTherapistId] = useState(
-    (programmeIsListed && programmeTherapistFree ? programmeTherapistId : null) ??
-      (preferredIsAvailable ? preferredTherapistId : null) ??
-      therapists[0]?.id ??
-      ""
+    startingTherapist(
+      therapists,
+      [programmeTherapistFree ? programmeTherapistId : null, preferredTherapistId],
+      freeTherapistIds
+    )
   );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -75,11 +79,11 @@ export default function AssignTherapistForm({
   return (
     <div className="flex items-center gap-2 flex-wrap">
       {programmeIsListed ? (
-        <span className="text-[11px] text-teal-700 font-semibold">
+        <span className="w-full text-sm text-teal-800 font-semibold">
           {programmeTherapistFree ? "Programme therapist" : "Programme therapist isn't free - choose someone"}
         </span>
       ) : preferredTherapistId && (
-        <span className="text-[11px] text-teal-700 font-semibold">
+        <span className="w-full text-sm text-teal-800 font-semibold">
           {preferredIsAvailable ? "Patient requested this therapist" : "Patient's requested therapist isn't available"}
         </span>
       )}
@@ -87,29 +91,20 @@ export default function AssignTherapistForm({
         aria-label="Therapist to assign"
         value={therapistId}
         onChange={(e) => setTherapistId(e.target.value)}
-        className="text-xs p-2 rounded-lg border border-slate-300"
+        className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm sm:w-auto sm:min-w-56"
       >
-        {therapists.map((t) => (
-          <option key={t.id} value={t.id}>
-            {/* An <option> cannot carry the chip every other surface shows,
-                so the specialty is part of the name here. Choosing who to
-                assign is a clinical question, and eight bare names do not
-                answer it. */}
-            {specialtyLabel(t.specialization)
-              ? `${t.full_name} - ${specialtyLabel(t.specialization)}`
-              : t.full_name}
-            {t.id === programmeTherapistId
-              ? " (programme therapist)"
-              : t.id === preferredTherapistId
-                ? " (requested)"
-                : ""}
-          </option>
-        ))}
+        <TherapistOptions
+          therapists={therapists}
+          freeIds={freeTherapistIds}
+          tagOf={(id) =>
+            id === programmeTherapistId ? " (programme therapist)" : id === preferredTherapistId ? " (requested)" : ""
+          }
+        />
       </select>
       <button
         onClick={handleAssign}
-        disabled={loading}
-        className="bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-xs font-semibold px-3 py-2 rounded-lg transition"
+        disabled={loading || !therapistId}
+        className="min-h-11 rounded-lg bg-teal-700 px-4 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60"
       >
         {loading ? (
           <span className="inline-flex items-center gap-1.5">
@@ -119,7 +114,7 @@ export default function AssignTherapistForm({
           "Assign & Confirm"
         )}
       </button>
-      {error && <span className="text-[11px] text-red-600">{error}</span>}
+      {error && <span className="text-sm text-red-700">{error}</span>}
       {unavailableDialog}
     </div>
   );

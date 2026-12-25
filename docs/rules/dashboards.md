@@ -103,7 +103,7 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
 - **Every dashboard opens on the same Overview.** Patient, therapist,
   hospital and admin all render `DashboardOverview.tsx` - a strip of
   figures (`StatStrip`; a figure the blocks above already say is left out of
-  it: the therapist's shows Upcoming and Owed to you only, Master Admin's
+  it: the therapist's shows Upcoming and Your next pay only, Master Admin's
   unassigned count; the patient's Home has no figures at all and leaves the
   feed out when it is empty, `hideEmptyFeed`; a partner who has sent nobody
   has no figures either), the notification feed (`ActivityFeed`), and a
@@ -486,7 +486,11 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   approved, or one that has lapsed, is not mentioned. So the loader reads
   the live plan and pending suggestions on **every** screen - which also
   keeps the sidebar's Suggested entry from appearing and disappearing as the
-  patient moves between tabs. `e2e/recommendation-course.spec.ts` RC-006.
+  patient moves between tabs. On Home it is a full card with the price and
+  **See the plan** (`leadSuggestion`), above "Book your next session", which
+  goes quiet while a plan is waiting (`planWaiting`); elsewhere it is a
+  strip. The plan itself puts what the physiotherapist wrote before the
+  price, and its photo last. `e2e/recommendation-course.spec.ts` RC-006.
 
 - **Navigation is chosen by width, and only one form is ever displayed.**
   Below `lg` a dashboard has a **bottom tab bar**: the four screens a role
@@ -1007,9 +1011,10 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   therapist's Sessions (the next session's own card; a summary only when
   nothing is ahead),
   Availability (hours a week, the next date that differs, time off),
-  Earnings (owed to you with *Request payout* in the same card, the only
-  place the figure is said; cash they are holding when there is some, because
-  it comes off the payout) and My Patients
+  Earnings (**Your next pay**, the figure settling will send, with *Request
+  payout* in the same card, the only place it is said; when they hold cash the
+  line under it gives the working, `therapistPayLine`: earned, less the cash)
+  and My Patients
   (onboarding, profiles not opened, active programmes). Long tabs add
   `JumpChips`, plain anchors to each section, except the patient's,
   the therapist's and the hospital's profile, a list of closed rows (`ProfileDetailsList`): each says what is on
@@ -1353,3 +1358,9 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   notice's text may be plain http (only the *button* must be https), and a
   document with a node type we do not know saves with an empty body rather
   than failing, since the editor cannot produce one.
+- **The next session is one that is still to come.** `sessionsSummary`
+  stops calling a session "next" 90 minutes after it began; it stays under
+  Upcoming, and in To write up, until somebody marks it done.
+- **A therapist with no weekly hours is told on Home** ("Set your working
+  hours"): nobody can book them until they do. Not while on leave, and not
+  when the hours could not be read.
