@@ -2,7 +2,6 @@ import { createPublicClient } from "@/lib/supabase/public";
 import SectionNav, { type SectionNavItem } from "@/components/SectionNav";
 import ClinicStructuredData from "@/components/system/ClinicStructuredData";
 import Section from "@/components/marketing/Section";
-import ExploreGrid from "@/components/marketing/ExploreGrid";
 import ClosingCta from "@/components/marketing/ClosingCta";
 import { RealBenefitsList, SubHeading } from "@/components/marketing/WhyChooseUs";
 import type { PublicTestimonial } from "@/components/marketing/Testimonials";
@@ -16,14 +15,13 @@ import HomeFaq from "@/components/home/mix/HomeFaq";
 import { loadCategorySlugs } from "@/lib/categorySlugsServer";
 import { categoryLinkKey, categoryServiceOption } from "@/lib/serviceOptions";
 import { readEnabledIntakeSpecialties, readHomeVisitOffer } from "@/lib/homeVisitFlag";
-import { homeVisitBookable, listPlaces } from "@/lib/homeVisitOffer";
+import HomeVisitOnly from "@/components/pricing/HomeVisitOnly";
+import { homeVisitBookable, homeVisitHeadline, listPlaces } from "@/lib/homeVisitOffer";
 import { readPublicContact } from "@/lib/publicContact";
-import { readPublicTeam } from "@/lib/publicTeam";
 import { readPublicSectionVisibility } from "@/lib/publicSectionVisibilityServer";
 import { consentedPublicTestimonials } from "@/lib/testimonialTrust";
 import { readConsentedStoryIds } from "@/lib/testimonialConsentServer";
 import { enabledShowcaseProfiles } from "@/lib/healthProfileShowcase";
-import { homeConnectors } from "@/lib/marketingNav";
 import { MIN_PUBLIC_RATINGS, ratingCountLabel } from "@/lib/publicRatings";
 import { closingSessionLine, durationRangeLabel, oneToOneLine } from "@/lib/sessionLengthCopy";
 import { homeFigures, pickHeroConditions } from "@/lib/homeMix";
@@ -39,8 +37,9 @@ const HOME_FAQ_COUNT = 4;
  * order the owner assembled on the design canvas:
  *
  *   What hurts? picker -> numbers -> how it works -> progress card ->
- *   what changes for you -> stories -> before you book -> closing band ->
- *   explore. (Footer and the phone's bottom bar are the layout's.)
+ *   what changes for you -> stories -> before you book -> closing band.
+ *   (Footer and the phone's bottom bar are the layout's. No Explore band:
+ *   it repeated the menu above and the footer right below it.)
  *
  * Everything on it is live: conditions, prices and lengths from the
  * catalogue; figures only when real (homeFigures); stories only with
@@ -105,8 +104,7 @@ export default async function MixHome({ preview = false }: { preview?: boolean }
   const offer = await readHomeVisitOffer();
   const homeVisitEnabled = homeVisitBookable(offer);
 
-  const [{ hasTeam }, sectionsShown, enabledSpecialties, faqs, teamCount, ratingSummary, contact] = await Promise.all([
-    readPublicTeam(),
+  const [sectionsShown, enabledSpecialties, faqs, teamCount, ratingSummary, contact] = await Promise.all([
     readPublicSectionVisibility(),
     readEnabledIntakeSpecialties(),
     readPublicFaqs(),
@@ -154,7 +152,6 @@ export default async function MixHome({ preview = false }: { preview?: boolean }
   }
 
   const showcaseProfiles = enabledShowcaseProfiles(enabledSpecialties);
-  const connectors = homeConnectors(homeVisitEnabled, hasTeam);
   const homeFaqs = faqs.rows.slice(0, HOME_FAQ_COUNT);
 
   const steps: MixStep[] = [
@@ -178,7 +175,7 @@ export default async function MixHome({ preview = false }: { preview?: boolean }
         "They check how you move and find the cause",
         "You leave knowing what to do next",
       ],
-      video: { code: "V5", label: "Assessment close-up" },
+      video: { code: "V5", label: "Assessment over video" },
       clip: homeClipFor("V5"),
       tone: "mint",
     },
@@ -205,7 +202,6 @@ export default async function MixHome({ preview = false }: { preview?: boolean }
     ...(stories.length > 0 ? [{ id: "stories", label: "Patient Stories", icon: "fa-comment-dots" }] : []),
     ...(homeFaqs.length > 0 ? [{ id: "faq", label: "Before You Book", icon: "fa-circle-question" }] : []),
     { id: "get-started", label: "Book a Session", icon: "fa-rocket" },
-    { id: "explore", label: "Explore the Site", icon: "fa-compass" },
   ];
 
   return (
@@ -233,6 +229,16 @@ export default async function MixHome({ preview = false }: { preview?: boolean }
         homeVisitPlace={listPlaces(offer.cities) || null}
         whatsappHref={contact.whatsapp}
         hasMore={hasMore}
+        intro={
+          <>
+            Licensed physiotherapy for you or your parent &ndash;{" "}
+            {homeVisitEnabled ? (
+              <HomeVisitOnly fallback="by video, wherever you are">{homeVisitHeadline(offer)}</HomeVisitOnly>
+            ) : (
+              "by video, wherever you are"
+            )}
+          </>
+        }
         subtitle={
           conditions.length > 0
             ? "Pick one. You'll see what the physio works on, then book."
@@ -267,16 +273,6 @@ export default async function MixHome({ preview = false }: { preview?: boolean }
         photoId="cta-book"
         photoAlt="A patient on her sofa, laptop on her knees, smiling as she books her session on her phone"
       />
-
-      <Section
-        id="explore"
-        tone="panel"
-        eyebrow="Explore"
-        title="The whole site, in one place"
-        lede={`${connectors.length - 1} more pages, plus booking.`}
-      >
-        <ExploreGrid connectors={connectors} />
-      </Section>
     </>
   );
 }

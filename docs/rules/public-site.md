@@ -351,6 +351,9 @@ Eight pages from one design system, the word budgets, why every photograph carri
   unfindable.
 
 - **A section rail entry must match a section that renders, in DOM order.**
+  Its label opens on hover and keyboard focus; the lit section spells its
+  own out only from 1760px wide, because below that the page leaves the rail
+  no more room than its icons and a standing label covered the words.
   Each public page still passes `SectionNav` a list built from what actually
   rendered - several bands are conditional on admin-controlled catalog data -
   and the bottom-right scroll arrow walks that list top to bottom, so an
@@ -1293,8 +1296,19 @@ Eight pages from one design system, the word budgets, why every photograph carri
 (see `admin.md`, "Home page"). Order, as the owner assembled it on the
 design canvas: the "What do you need help with?" picker, a numbers band,
 How it works in three steps, the dark progress card, What changes for you,
-In their own words, Before you book, the closing band, Explore. Footer and
-the phone's bottom bar are the layout's, as on every page.
+In their own words, Before you book, the closing band. Footer and the
+phone's bottom bar are the layout's, as on every page. It carries no Explore
+band: that repeated the menu above it and the footer right below it.
+
+- **The page says who it is before it asks anything.** The first line, above
+  the question, is "Licensed physiotherapy for you or your parent" and how:
+  `homeVisitHeadline()` names the served towns while a visit can be booked
+  and is offered in the visitor's country, otherwise "by video, wherever you
+  are" (`mix-intro`).
+- **It asks what the visitor needs once.** The tiles are the question; the
+  booking card only names the pick beside its price, and "Change" in "You
+  picked" goes back to the picked tile and focuses it. The card used to ask
+  again as chips, which put its button three screens down on a phone.
 
 - **Everything on it is live, and a section with nothing real is not
   drawn.** The picker's tiles are the catalogue (`pickHeroConditions`:
@@ -1320,19 +1334,19 @@ the phone's bottom bar are the layout's, as on every page.
   click on a tile (`event.detail > 0`) scrolls the panel's top to just under
   the sticky header: 12px below it under 1024px, 16px from there.
   `panelScroll.ts` does the maths: the debug bar is included, and so is the
-  new home's bar easing from 64px to 56px, which lifts the page under it.
-  After the glide, one settling pass puts the panel on the exact spot (browsers
-  differ on absorbing that lift), but only if the visitor did not scroll during
-  it. The page stays put when the whole panel is already on screen, and for
+  new home's bar easing from 64px to 56px (it gives the 8px back as a margin,
+  so the page under it never moves and "Back to top" ends at 0). After the
+  glide, one settling pass puts the panel on the exact spot, but only if the
+  visitor did not scroll during it. The page stays put when the whole panel is already on screen, and for
   arrow keys and keyboard Enter/Space, so keyboard browsing never jumps away
-  from the focused tile. Reduced motion jumps instead of gliding. A chip in
-  the booking card never scrolls: it is already in the panel.
+  from the focused tile. Reduced motion jumps instead of gliding.
 - **The quick-start card never books or prices anything itself.** It is the
-  canvas's booking card (`QuickStartCard`): 1 how to be seen (video "From
+  canvas's booking card (`QuickStartCard`): how to be seen (video "From
   anywhere", or a home visit naming the served cities, offered only while
-  `homeVisitBookable`), 2 the condition as chips kept in step with the tiles,
-  3 the next step. A video session's time is picked in the real wizard, so
-  the card says that and shows **no example times**. A home visit asks for
+  `homeVisitBookable`), then the next step. A video session's time is picked
+  in the real wizard, so the card shows **no example times** and its button
+  says what opens, "Choose a time": it used to say "Continue to pay", which
+  is not the next screen. A home visit asks for
   the pincode and runs the real `check-area` route: served opens
   `/book-home-visit?category=&pincode=` (the wizard's box arrives filled and
   checks again itself), not served offers the video session, and a check
@@ -1368,9 +1382,11 @@ the phone's bottom bar are the layout's, as on every page.
   reviews" is the one timer, stepping the four reviews once and stopping at
   any other touch. Reduced motion turns the movement off (`MotionConfig`).
   Which kinds appear follows `enabledShowcaseProfiles`, as the showcase.
-- **Each "How it works" step has its clip: V7 booking on a phone, V5 an
-  assessment over video, V6 a doctor writing up the plan at home** (the
-  owner's Pexels picks, listed in `src/lib/homeClips.ts`). A step whose
+- **Each "How it works" step has its clip: V7 booking on a phone, V5 a
+  physiotherapist explaining over a video call, V6 a man doing his exercises
+  at home** (from Pexels, listed in `src/lib/homeClips.ts`). A clip must
+  look like what we do: the first V5 showed a patient wincing beside a jar of
+  pills and the first V6 a doctor in a white coat, a hospital visit. A step whose
   clip is taken out shows a plain teal block naming it in the admin preview
   only; the live page then lays the three steps out as cards, and the page
   cannot go live without all three (`MIX_HOME_VIDEOS_READY`). Because the

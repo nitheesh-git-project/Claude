@@ -160,10 +160,12 @@ test("HOME-004 an admin previews the new home page on their own browser, then tu
   await expect(deck.getByRole("link", { name: "Book a video session" })).toHaveAttribute("href", "/book");
 
   // The picker is wired to the real wizard: picking a tile moves the
-  // explanation, the card's condition chip and the button's target together,
-  // and a chip moves the tile back.
+  // explanation, the card's named condition and the button's target together.
+  // The card never asks for the condition again; "Change" goes back to it.
   const tiles = page.getByTestId("mix-condition-tiles").getByRole("radio");
-  const chips = page.getByTestId("mix-chips").getByRole("radio");
+  await expect(page.getByTestId("mix-intro")).toContainText("Licensed physiotherapy for you or your parent");
+  await expect(page.getByTestId("mix-chips")).toHaveCount(0);
+  await expect(page.locator("#explore")).toHaveCount(0);
   // The picked condition's film plays behind the explanation (the seeded
   // general consultation has one; a condition without one keeps the plain
   // panel). Only the picked film is shown, its poster is served, and it is
@@ -175,6 +177,14 @@ test("HOME-004 an admin previews the new home page on their own browser, then tu
     const poster = await film.locator('video[data-on="true"]').getAttribute("poster");
     expect(poster).toMatch(/^\/videos\/conditions\/[a-z-]+-poster\.webp$/);
     expect((await page.request.get(`${BASE}${poster}`)).status()).toBe(200);
+    // It covers its box to the right edge: the reset's max-width once left a
+    // bare strip there on a wide screen.
+    const strip = await film.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const video = el.querySelector('video[data-on="true"]')!.getBoundingClientRect();
+      return Math.max(box.right - video.right, video.left - box.left);
+    });
+    expect(strip).toBeLessThanOrEqual(0);
   }
   if ((await tiles.count()) > 1) {
     await tiles.nth(1).click();
@@ -195,11 +205,12 @@ test("HOME-004 an admin previews the new home page on their own browser, then tu
       .toBe(true);
     const title = (await tiles.nth(1).innerText()).trim();
     await expect(page.getByTestId("mix-picked").getByRole("heading", { level: 2 })).toHaveText(title);
-    await expect(chips.nth(1)).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByTestId("mix-booking-for")).toHaveText(title);
     await expect(page.getByTestId("mix-continue")).toHaveAttribute("href", /^\/book\?category=/);
-    await expect(page.getByTestId("mix-continue")).toContainText("Continue to pay");
-    await chips.nth(0).click();
-    await expect(tiles.nth(0)).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByTestId("mix-continue")).toHaveText("Choose a time");
+    await page.getByTestId("mix-change").click();
+    await expect(tiles.nth(1)).toBeFocused();
+    await expect(tiles.nth(1)).toBeInViewport();
   }
   // A home visit (while one can be booked) checks the pincode first: a
   // malformed one is answered in the card, with no request and no navigation.

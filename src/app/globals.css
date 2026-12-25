@@ -908,7 +908,17 @@ body:has(.dash-readable) > [data-overlay] {
 
 /* The new home page's header (MixHome, html[data-home="mix"] set by
    HomeMixMarker): the bar eases from 64px to 56px once the page scrolls.
-   Every other page leaves these attributes unread. */
+   Every other page leaves these attributes unread. The bar gives the 8px back
+   as a margin, on the same curve, so the page under it never moves: when it
+   did, "Back to top" stopped 8px short of the top. */
+html[data-home="mix"] [data-site-nav] {
+  transition:
+    margin-bottom 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+}
+html[data-home="mix"] [data-site-nav][data-scrolled] {
+  margin-bottom: 0.5rem;
+}
 html[data-home="mix"] [data-site-nav-row] {
   transition: height 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -916,6 +926,7 @@ html[data-home="mix"] [data-site-nav][data-scrolled] [data-site-nav-row] {
   height: 3.5rem;
 }
 @media (prefers-reduced-motion: reduce) {
+  html[data-home="mix"] [data-site-nav],
   html[data-home="mix"] [data-site-nav-row] {
     transition: none;
   }
@@ -942,6 +953,8 @@ html[data-home="mix"] [data-site-nav][data-scrolled] [data-site-nav-row] {
   position: absolute;
   inset: -4%;
   width: 108%;
+  /* The reset caps media at 100%, which left a bare strip down the right. */
+  max-width: none;
   height: 108%;
   object-fit: cover;
   filter: saturate(1.05);

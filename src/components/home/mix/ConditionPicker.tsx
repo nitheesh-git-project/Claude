@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import CatalogImage from "@/components/catalog/CatalogImage";
 import Link from "@/components/system/ProgressLink";
@@ -33,8 +33,8 @@ const EASE = [0.16, 1, 0.3, 1] as const;
  *
  * A tile per condition from the live catalogue (radio group: arrow keys move
  * and pick, as a radio group does), the picked one explained beside the
- * quick-start card (QuickStartCard), whose condition chips are kept in step
- * with the tiles.
+ * quick-start card (QuickStartCard). The question is asked once: the card
+ * carries the pick, and "Change" goes back to the tiles.
  *
  * The tiles are a two-column grid on a phone, every one listed down the
  * page, and four across on a tablet. From a laptop up they become one row
@@ -62,6 +62,7 @@ export default function ConditionPicker({
   conditions,
   homeVisitBookable: homeVisitLive,
   hasMore,
+  intro,
   subtitle,
   homeVisitPlace = null,
   whatsappHref = null,
@@ -69,6 +70,8 @@ export default function ConditionPicker({
   conditions: PickerCondition[];
   homeVisitBookable: boolean;
   hasMore: boolean;
+  /** Who this is, said before the question: the first words on the page. */
+  intro: ReactNode;
   subtitle: string;
   homeVisitPlace?: string | null;
   whatsappHref?: string | null;
@@ -169,13 +172,14 @@ export default function ConditionPicker({
     if (!el) return null;
     const nav = document.querySelector<HTMLElement>("[data-site-nav]");
     let headerBottom = 0;
-    let layoutShift = 0;
+    // The bar as it will be once scrolled: 56px, not the 64px it starts at.
+    let shrink = 0;
     if (nav) {
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
       const navRow = nav.querySelector<HTMLElement>("[data-site-nav-row]");
       const shrinks = document.documentElement.dataset.home === "mix" && !nav.hasAttribute("data-scrolled");
-      layoutShift = shrinks && navRow ? Math.max(0, navRow.offsetHeight - 3.5 * rem) : 0;
-      headerBottom = (parseFloat(getComputedStyle(nav).top) || 0) + nav.offsetHeight - layoutShift;
+      shrink = shrinks && navRow ? Math.max(0, navRow.offsetHeight - 3.5 * rem) : 0;
+      headerBottom = (parseFloat(getComputedStyle(nav).top) || 0) + nav.offsetHeight - shrink;
     }
     const bar = document.querySelector<HTMLElement>("[data-tabbar]");
     const bottomInset = bar && getComputedStyle(bar).display !== "none" ? bar.offsetHeight : 0;
@@ -188,7 +192,6 @@ export default function ConditionPicker({
       headerBottom,
       bottomInset,
       gap: window.innerWidth >= 1024 ? 16 : 12,
-      layoutShift,
     };
   }
 
@@ -207,7 +210,7 @@ export default function ConditionPicker({
       settle.current = null;
       const now = measurePicked();
       if (!now || !mayNudge(target, now.scrollY)) return;
-      const exact = panelScrollTarget({ ...now, layoutShift: 0, force: true, minMove: 2 });
+      const exact = panelScrollTarget({ ...now, force: true, minMove: 2 });
       if (exact != null) window.scrollTo({ top: exact, behavior: "instant" });
     };
     // scrollend where supported; the timer covers browsers without it.
@@ -218,6 +221,14 @@ export default function ConditionPicker({
       window.clearTimeout(timer);
       settle.current = null;
     };
+  }
+
+  /** "Change": back to the tile that is picked, focused, mid-screen. */
+  function backToTiles() {
+    settle.current?.();
+    const tile = tiles.current[index];
+    tile?.focus({ preventScroll: true });
+    tile?.scrollIntoView({ block: "center", inline: "nearest", behavior: reduce ? "instant" : "smooth" });
   }
 
   function onTileKey(e: KeyboardEvent<HTMLButtonElement>, i: number) {
@@ -234,7 +245,6 @@ export default function ConditionPicker({
     pick(keys[e.key], true);
   }
 
-
   return (
     <section id="what-hurts" aria-labelledby="what-hurts-title" className="relative overflow-hidden bg-slate-50">
       <div
@@ -243,13 +253,16 @@ export default function ConditionPicker({
       />
       <div className="relative mx-auto flex max-w-7xl flex-col gap-6 px-4 pb-12 pt-8 sm:px-6 sm:pt-12 lg:gap-8 lg:px-8 lg:pb-16 2xl:max-w-[1440px]">
         <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+          <p className="font-display min-w-0 flex-[1_1_100%] text-lg font-bold leading-snug text-teal-800 sm:text-xl" data-testid="mix-intro">
+            {intro}
+          </p>
           <h1
             id="what-hurts-title"
-            className="font-display min-w-0 flex-[1_1_32rem] text-4xl font-extrabold leading-[1.04] tracking-tight text-slate-900 sm:text-5xl lg:text-6xl"
+            className="font-display min-w-0 flex-[1_1_32rem] text-[2rem] font-extrabold leading-[1.04] tracking-tight text-slate-900 sm:text-5xl lg:flex-[1_0_auto] lg:text-[3.375rem] 2xl:text-6xl"
           >
             What do you need help with?
           </h1>
-          <p className="min-w-0 flex-[0_1_24rem] text-base leading-relaxed text-slate-600">{subtitle}</p>
+          <p className="min-w-0 flex-[0_1_24rem] text-base leading-relaxed text-slate-600 lg:flex-[0_1_20rem]">{subtitle}</p>
         </div>
 
         {conditions.length === 0 && (
@@ -407,7 +420,7 @@ export default function ConditionPicker({
               data-testid="mix-picked-stage"
             >
               <ConditionFilm clip={conditionClipFor(picked.linkKey)} />
-              <div className="relative flex flex-wrap items-start gap-x-14 gap-y-8 p-4 sm:p-8 lg:p-10 @min-[1100px]:flex-nowrap @min-[1100px]:justify-between">
+              <div className="relative flex flex-wrap items-start gap-x-14 gap-y-4 p-4 sm:gap-y-8 sm:p-8 lg:p-10 @min-[1100px]:flex-nowrap @min-[1100px]:justify-between">
                 <div className="min-w-0 flex-[1_1_22rem] @min-[1100px]:max-w-[35rem] @min-[1100px]:flex-[0_1_35rem]" aria-live="polite">
                   <AnimatePresence mode="wait" initial={false}>
                     <motion.div
@@ -416,25 +429,38 @@ export default function ConditionPicker({
                       animate={{ opacity: 1, y: 0 }}
                       exit={reduce ? { opacity: 1 } : { opacity: 0, y: -8 }}
                       transition={{ duration: reduce ? 0 : 0.28, ease: EASE }}
-                      className="flex flex-col gap-3.5"
+                      className="flex flex-col gap-2 sm:gap-3.5"
                       data-testid="mix-picked"
                     >
-                      <p className="text-xs font-bold uppercase tracking-[0.14em] text-teal-900">You picked</p>
-                      <h2 className="font-display text-3xl font-extrabold leading-tight tracking-tight text-slate-900 sm:text-4xl @min-[1100px]:text-[44px]">
+                      <div className="flex items-center justify-between gap-3 sm:justify-start">
+                        <p className="text-[13px] font-bold uppercase tracking-[0.14em] text-teal-900">You picked</p>
+                        {conditions.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={backToTiles}
+                            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-teal-800 underline underline-offset-4 outline-none transition hover:text-teal-950 focus-visible:ring-2 focus-visible:ring-teal-500"
+                            data-testid="mix-change"
+                          >
+                            Change<span className="sr-only"> what you need help with</span>
+                          </button>
+                        )}
+                      </div>
+                      <h2 className="font-display text-2xl font-extrabold leading-tight tracking-tight text-slate-900 sm:text-4xl @min-[1100px]:text-[44px]">
                         {picked.title}
                       </h2>
                       {picked.description && (
                         <p className="text-base leading-relaxed text-slate-700 sm:text-lg">{picked.description}</p>
                       )}
                       {picked.points.length > 0 && (
-                        <ul className="flex flex-col gap-2.5 text-slate-800">
+                        <ul className="flex flex-col gap-1.5 text-slate-800 sm:gap-2.5">
                           {picked.points.map((p, i) => (
                             <motion.li
                               key={p}
                               initial={reduce ? false : { opacity: 0, x: -8 }}
                               animate={{ opacity: 1, x: 0 }}
                               transition={{ duration: reduce ? 0 : 0.3, delay: reduce ? 0 : 0.06 * i + 0.08, ease: EASE }}
-                              className="flex gap-2.5"
+                              // Three on a phone, so the booking card stays close.
+                              className="flex gap-2.5 max-sm:[&:nth-child(n+4)]:hidden"
                             >
                               <span
                                 aria-hidden="true"
@@ -447,7 +473,9 @@ export default function ConditionPicker({
                           ))}
                         </ul>
                       )}
-                      <ul className="mt-1 flex flex-wrap gap-2" aria-label="What every session includes">
+                      {/* Not on a phone: the length is in the card just below, and the
+                          card's button should be on the first screen. */}
+                      <ul className="mt-1 flex flex-wrap gap-2 max-sm:hidden" aria-label="What every session includes">
                         <li className="rounded-full bg-white/70 px-3 py-1.5 text-[13px] font-semibold text-teal-900 ring-1 ring-inset ring-teal-200 backdrop-blur-sm">
                           {picked.lengthLabel ? `${picked.lengthLabel} · one-to-one` : "One-to-one"}
                         </li>
@@ -463,9 +491,7 @@ export default function ConditionPicker({
                 </div>
 
                 <QuickStartCard
-                  conditions={conditions}
-                  index={index}
-                  onPick={(n) => pick(n)}
+                  picked={picked}
                   homeVisitBookable={homeVisitBookable}
                   homeVisitPlace={homeVisitPlace}
                   whatsappHref={whatsappHref}

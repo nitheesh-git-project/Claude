@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import Price from "@/components/pricing/Price";
@@ -32,27 +32,25 @@ const stepLabel = "text-xs font-bold uppercase tracking-[0.06em] text-slate-700"
  * "Book your first session": the quick-start card beside the picked
  * condition on the new home page, drawn after the canvas's booking card.
  *
- * Numbered steps: how to be seen (video, or a home visit while one can be
- * booked), the condition (chips kept in step with the tiles above), then
- * the third step, which differs by mode. A video session's time is picked in
- * the real booking wizard, so no example times are shown here. A home visit
- * asks for the pincode and checks it against the real service areas
+ * One question: how to be seen (video, or a home visit while one can be
+ * booked). The condition is the one picked above, named beside its price and
+ * never asked again. A video session goes straight to the real booking
+ * wizard for its time, so no example times are shown here and the button
+ * says what comes next, a time, not a payment. A home visit asks for the
+ * pincode and checks it against the real service areas
  * (`/api/home-visit/check-area`), the same check the wizard's first step
  * runs, and a pincode that passes is handed to the wizard so it is not typed
  * twice. Nothing is priced or booked here that the wizard does not price
  * again.
  */
 export default function QuickStartCard({
-  conditions,
-  index,
-  onPick,
+  picked,
   homeVisitBookable,
   homeVisitPlace,
   whatsappHref,
 }: {
-  conditions: PickerCondition[];
-  index: number;
-  onPick: (next: number) => void;
+  /** The condition picked above; the card never asks for it again. */
+  picked: PickerCondition;
   homeVisitBookable: boolean;
   /** "Puttur" or "Puttur and Mangaluru": the cities with an active area. */
   homeVisitPlace: string | null;
@@ -63,33 +61,14 @@ export default function QuickStartCard({
   const [pincode, setPincode] = useState("");
   const [check, setCheck] = useState<AreaCheck>({ state: "idle" });
   const checking = useRef(false);
-  const chips = useRef<(HTMLButtonElement | null)[]>([]);
   const router = useRouter();
   const reduce = useHydrationSafeReducedMotion();
   const pinId = useId();
   const pinNoteId = useId();
-  const picked = conditions[index] ?? conditions[0];
   const activeMode: Mode = homeVisitBookable ? mode : "video";
-  const step = (n: number) => (homeVisitBookable ? n : n - 1);
 
   const checkedPin = check.state === "ok" ? check.pincode : null;
-  const href = quickStartHref(activeMode, picked?.linkKey ?? null, checkedPin);
-
-  function onChipKey(e: KeyboardEvent<HTMLButtonElement>, i: number) {
-    const keys: Record<string, number> = {
-      ArrowRight: i + 1,
-      ArrowDown: i + 1,
-      ArrowLeft: i - 1,
-      ArrowUp: i - 1,
-      Home: 0,
-      End: conditions.length - 1,
-    };
-    if (!(e.key in keys)) return;
-    e.preventDefault();
-    const n = (keys[e.key] + conditions.length) % conditions.length;
-    onPick(n);
-    chips.current[n]?.focus();
-  }
+  const href = quickStartHref(activeMode, picked.linkKey, checkedPin);
 
   /** Runs the real area check. Returns the pincode when it is served. */
   async function runCheck(): Promise<string | null> {
@@ -141,7 +120,7 @@ export default function QuickStartCard({
 
   async function checkAndContinue() {
     const served = await runCheck();
-    if (served) router.push(quickStartHref("home", picked?.linkKey ?? null, served));
+    if (served) router.push(quickStartHref("home", picked.linkKey, served));
   }
 
   // The home-visit button: a check first, unless it has passed (go) or could
@@ -154,23 +133,21 @@ export default function QuickStartCard({
     <i aria-hidden="true" className="fa-solid fa-arrow-right text-sm transition-transform group-hover:translate-x-1" />
   );
 
-  if (!picked) return null;
-
   return (
     <div
       id="quick-start"
-      className="mx-auto flex w-full min-w-0 flex-[0_1_28rem] flex-col gap-4 rounded-[22px] border border-slate-200 bg-white p-4 shadow-2xl shadow-slate-900/15 sm:p-[22px]"
+      className="mx-auto flex w-full min-w-0 flex-[0_1_28rem] flex-col gap-3 rounded-[22px] border border-slate-200 bg-white p-4 shadow-2xl shadow-slate-900/15 sm:gap-4 sm:p-[22px]"
       data-testid="mix-quick-start"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <h2 className="font-display text-xl font-extrabold tracking-tight text-slate-900">Book your first session</h2>
-        <span className="text-xs text-slate-600">About 2 minutes</span>
+        <span className="text-[13px] text-slate-600 max-sm:hidden">About 2 minutes</span>
       </div>
 
       {homeVisitBookable && (
         <div className="flex flex-col gap-2">
           <span id={`${pinId}-mode`} className={stepLabel}>
-            1 · How do you want to be seen?
+            How do you want to be seen?
           </span>
           <div role="radiogroup" aria-labelledby={`${pinId}-mode`} className="grid grid-cols-2 gap-2">
             {(["video", "home"] as const).map((m) => {
@@ -213,59 +190,8 @@ export default function QuickStartCard({
         </div>
       )}
 
-      <div className="flex flex-col gap-2">
-        <span id={`${pinId}-cond`} className={stepLabel}>
-          {step(2)} · What do you need help with?
-        </span>
-        <div role="radiogroup" aria-labelledby={`${pinId}-cond`} className="flex flex-wrap gap-1.5" data-testid="mix-chips">
-          {conditions.map((c, i) => {
-            const on = i === index;
-            return (
-              <button
-                key={c.id}
-                ref={(el) => {
-                  chips.current[i] = el;
-                }}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                tabIndex={on ? 0 : -1}
-                onClick={() => onPick(i)}
-                onKeyDown={(e) => onChipKey(e, i)}
-                className={`min-h-9 rounded-full border px-3 py-1.5 text-[13px] font-semibold outline-none transition-[background-color,border-color,color,transform] duration-200 focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-1 active:scale-95 ${
-                  on
-                    ? "border-teal-700 bg-teal-100 text-teal-900"
-                    : "border-slate-300 bg-white text-slate-700 hover:border-teal-400 hover:text-slate-900"
-                }`}
-              >
-                {on && <i aria-hidden="true" className="fa-solid fa-check mr-1.5 text-[11px]" />}
-                {c.title}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
       <AnimatePresence mode="wait" initial={false}>
-        {activeMode === "video" ? (
-          <motion.div
-            key="video"
-            initial={reduce ? false : { opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={reduce ? { opacity: 1 } : { opacity: 0, y: -6 }}
-            transition={{ duration: reduce ? 0 : 0.22, ease: EASE }}
-            className="flex flex-col gap-2"
-          >
-            <span className={stepLabel}>
-              {step(3)} · Pick a time{" "}
-              <span className="font-medium normal-case tracking-normal">(in your timezone)</span>
-            </span>
-            <p className="flex items-start gap-3 rounded-xl border border-dashed border-slate-300 px-3.5 py-3 text-sm leading-snug text-slate-700">
-              <i aria-hidden="true" className="fa-solid fa-calendar-check mt-0.5 text-base text-teal-700" />
-              <span>Free times open on the next screen, shown in your own timezone.</span>
-            </p>
-          </motion.div>
-        ) : (
+        {activeMode === "home" && (
           <motion.form
             key="home"
             noValidate
@@ -277,7 +203,7 @@ export default function QuickStartCard({
             className="flex flex-col gap-2"
           >
             <label htmlFor={pinId} className={stepLabel}>
-              {step(3)} · Do we reach you?
+              Do we reach you?
             </label>
             <div className="flex gap-2">
               <input
@@ -313,8 +239,13 @@ export default function QuickStartCard({
       </AnimatePresence>
 
       <div className="flex items-center justify-between gap-3 rounded-[14px] bg-slate-50 px-3.5 py-3">
-        <span className="whitespace-nowrap text-[13px] text-slate-700">
-          {picked.lengthLabel ? `${picked.lengthLabel} · one-to-one` : "One-to-one"}
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="text-sm font-bold leading-snug text-slate-900" data-testid="mix-booking-for">
+            {picked.title}
+          </span>
+          <span className="text-[13px] text-slate-700">
+            {picked.lengthLabel ? `${picked.lengthLabel} · one-to-one` : "One-to-one"}
+          </span>
         </span>
         <AnimatePresence mode="wait" initial={false}>
           <motion.span
@@ -341,9 +272,7 @@ export default function QuickStartCard({
       >
         {activeMode === "video" ? (
           <Link href={href} className={ctaClass} data-testid="mix-continue">
-            <span className="whitespace-nowrap">
-              Continue to pay <Price paise={picked.pricePaise} />
-            </span>
+            Choose a time
             {arrow}
           </Link>
         ) : homeCanGo ? (
@@ -364,8 +293,11 @@ export default function QuickStartCard({
           </button>
         )}
       </motion.div>
+      {activeMode === "video" && (
+        <p className="-mt-1.5 text-center text-[13px] text-slate-600">Times in your timezone. No payment yet.</p>
+      )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
         {whatsappHref ? (
           <a
             href={whatsappHref}
@@ -377,9 +309,7 @@ export default function QuickStartCard({
             Not sure? WhatsApp us
             <span className="sr-only">(opens in a new tab)</span>
           </a>
-        ) : (
-          <span />
-        )}
+        ) : null}
         <span className="text-xs text-slate-600">
           {activeMode === "home" ? "Pay online or in cash" : "Secure payment · no app needed"}
         </span>
