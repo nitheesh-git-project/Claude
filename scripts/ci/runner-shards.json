@@ -97,7 +97,7 @@
       "health-profile.spec.ts": 50,
       "home-visit-disabled.spec.ts": 33,
       "hospital-isolation.spec.ts": 9,
-      "hospital-payouts.spec.ts": 20,
+      "hospital-payouts.spec.ts": 31,
       "hospital-referral-revenue.spec.ts": 60,
       "hospital-referrals.spec.ts": 8,
       "impersonation-exit.spec.ts": 5,
