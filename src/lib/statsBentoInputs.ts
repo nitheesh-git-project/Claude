@@ -13,6 +13,8 @@ import type { GscIndexInput } from "./searchConsoleIndex";
 import type { StatsGoals } from "./statsGoals";
 import type { AdminSettings } from "./adminSettings";
 import type { StatsSnapshot } from "./statsOverview";
+import type { OwedTo, PaidOut } from "./statsOwed";
+import type { PayLaterPaymentRow } from "./patientBalances";
 
 export type BAppt = {
   id: string;
@@ -141,11 +143,16 @@ export type BentoInputs = {
   moneyQuarter: StatsSnapshot | null;
   tries: { patient_id: string | null; flow: string; outcome: string; created_at: string }[] | null;
   failures: { error_reason: string | null; error_description: string | null; created_at: string; patient_id: string | null }[] | null;
-  razorpayRefunds: { amount_paise: number; status: string; appointment_id: string | null; patient_id: string | null; first_seen_at: string; processed_at: string | null; failed_at: string | null; gateway_created_at: string | null }[] | null;
-  refundAttempts: { status: string; amount_paise: number; appointment_id: string | null; created_at: string; resolved_at: string | null }[] | null;
-  settlements: { appointment_id: string | null; therapist_id: string | null; hospital_id: string | null; gross_paise: number; therapist_share_paise: number; partner_share_paise: number; clinic_share_paise: number; recognised_at: string; superseded_at: string | null }[] | null;
+  razorpayRefunds: { byHand?: boolean; amount_paise: number; status: string; appointment_id: string | null; patient_id: string | null; first_seen_at: string; processed_at: string | null; failed_at: string | null; gateway_created_at: string | null }[] | null;
+  /** What the clinic owes now, and what it has paid out: the back office's own
+   *  sums (statsOwed.ts). Null when any read behind them failed. */
+  owedTherapists: OwedTo[] | null;
+  owedHospitals: OwedTo[] | null;
+  paidTherapists: PaidOut[] | null;
+  paidHospitals: PaidOut[] | null;
+  /** Confirmed pay-later payments not yet put against a session. */
+  payLaterPool: PayLaterPaymentRow[] | null;
   payoutRequests: { therapist_id: string; requested_amount_paise: number | null; status: string; requested_at: string; completed_at: string | null }[] | null;
-  payoutBatches: { therapist_id: string | null; amount_paise: number; created_at: string }[] | null;
   expenses: { incurred_on: string; category: string; amount_paise: number; cost_class: string | null }[] | null;
   capital: { amount_paise: number; present_value_paise: number | null }[] | null;
   balance: { as_of: string; side: string; label: string; amount_paise: number }[] | null;
@@ -197,6 +204,4 @@ export type BentoInputs = {
   settings: AdminSettings | null;
   /** This month's goals from the stats door's settings; null when that row could not be read. */
   goals: StatsGoals | null;
-  /** The newest change to the site's settings, from the admin log. */
-  settingsChangedAt: string | null;
 };

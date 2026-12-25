@@ -24,7 +24,7 @@ describe("every money status", () => {
       payments: [payment("captured", 100_000), payment("refunded", 165_000, 165_000), payment("partially_refunded", 200_000, 30_000)],
     }).panes[0].blocks as [Extract<BentoBlock, { k: "donut" }>, Extract<BentoBlock, { k: "note" }>];
     const value = (label: string) => donut.items.find((i) => i.label === label)?.value;
-    expect(value("Captured")).toBe(270_000);
+    expect(value("Received")).toBe(270_000);
     expect(value("Refunded")).toBe(165_000);
     expect(value("Part refunded")).toBe(30_000);
     // Every rupee once, and each payment counted once.

@@ -4,6 +4,7 @@
 // waiting for approval, asking for changes, declined, referred, trusted, and
 // how they rate us. Names are masked here, on the server.
 
+import { isOpenPayLaterSession } from "./patientBalances";
 import { DECLINE_REASON_LABELS } from "./declineReasons";
 import {
   countText,
@@ -127,15 +128,20 @@ export function today(c: BentoCtx): BentoWidgetData {
 
 // ---------------------------------------------------------------- unassigned
 
+/** Booked, going ahead, and nobody to see the patient. Two readers: the card and the sidebar's number. */
+export function needsTherapist(a: BAppt, nowMs: number): boolean {
+  return isGoingAhead(a) && !a.therapist_id && (ms(a.slot_time) ?? 0) > nowMs - HOUR_MS;
+}
+
 export function unassigned(c: BentoCtx): BentoWidgetData {
-  if (!c.inputs.appointments) return unreadableWidget("unassigned", "Unassigned sessions");
+  if (!c.inputs.appointments) return unreadableWidget("unassigned", "No therapist yet");
   const { cats, areas } = lookups(c);
   const list = c.inputs.appointments
-    .filter((a) => isGoingAhead(a) && !a.therapist_id && (ms(a.slot_time) ?? 0) > c.nowMs - HOUR_MS && apptMatches(a, c.f))
+    .filter((a) => needsTherapist(a, c.nowMs) && apptMatches(a, c.f))
     .sort((x, y) => (ms(x.slot_time) ?? 0) - (ms(y.slot_time) ?? 0));
   const urgent = list.filter((a) => (ms(a.slot_time) ?? 0) - c.nowMs < 24 * HOUR_MS).length;
   const blocks: BentoBlock[] = [
-    { k: "big", value: countText(list.length), size: "lg", chips: urgent ? [{ text: `${urgent} urgent`, tone: "rose" }] : [] },
+    { k: "big", value: countText(list.length), label: list.length === 1 ? "session" : "sessions", size: "lg", chips: urgent ? [{ text: `${urgent} within 24 hours`, tone: "rose" }] : [] },
   ];
   if (list.length) {
     blocks.push({
@@ -148,13 +154,13 @@ export function unassigned(c: BentoCtx): BentoWidgetData {
   } else {
     blocks.push({ k: "note", text: "Every booked session has a therapist." });
   }
-  return { id: "unassigned", title: "Unassigned sessions", subtitle: `${urgent} start within 24 hours`, panes: [{ label: "", blocks }], filterable: true };
+  return { id: "unassigned", title: "No therapist yet", subtitle: "Booked, and nobody to see the patient", panes: [{ label: "", blocks }], filterable: true };
 }
 
 // ---------------------------------------------------------------- notes overdue
 
 export function notesOverdue(c: BentoCtx): BentoWidgetData {
-  if (!c.inputs.appointments || !c.inputs.notedAppointmentIds) return unreadableWidget("notesOverdue", "Session notes overdue");
+  if (!c.inputs.appointments || !c.inputs.notedAppointmentIds) return unreadableWidget("notesOverdue", "Session notes missing");
   const { names } = lookups(c);
   const noted = c.inputs.notedAppointmentIds;
   const missing = c.inputs.appointments.filter((a) => a.status === "completed" && !a.no_show && !noted.has(a.id) && apptMatches(a, c.f));
@@ -178,7 +184,7 @@ export function notesOverdue(c: BentoCtx): BentoWidgetData {
   } else {
     blocks.push({ k: "note", text: "Every completed session has its notes." });
   }
-  return { id: "notesOverdue", title: "Session notes overdue", subtitle: "Completed sessions with no notes yet", panes: [{ label: "", blocks }], hasNames: true, filterable: true };
+  return { id: "notesOverdue", title: "Session notes missing", subtitle: "Completed sessions with no notes yet", panes: [{ label: "", blocks }], hasNames: true, filterable: true };
 }
 
 // ---------------------------------------------------------------- recommendations
@@ -192,19 +198,19 @@ function recsPane(c: BentoCtx, all: boolean): BentoBlock[] {
     {
       k: "stages",
       items: [
-        { label: "Waiting approval", value: countText(n("pending_review")), tone: "amber" },
+        { label: "Waiting for you", value: countText(n("pending_review")), tone: "amber" },
         { label: "With patients", value: countText(n("active")) },
         { label: "Accepted & paid", value: countText(n("accepted")), tone: "hi" },
-        { label: "Declined or lapsed", value: countText(n("declined") + n("expired") + n("withdrawn")) },
+        { label: "Said no, or ran out", value: countText(n("declined") + n("expired") + n("withdrawn")) },
       ],
     },
-    { k: "note", text: sent ? `${pctText(n("accepted"), sent)} of recommendations sent ${all ? "so far" : "in 30 days"} were accepted and paid.` : "No recommendations sent in this window." },
+    { k: "note", text: sent ? `${pctText(n("accepted"), sent)} of the ones sent ${all ? "so far" : "in 30 days"} were accepted and paid.` : all ? "None sent yet." : "None sent in 30 days." },
   ];
 }
 
 export function recs(c: BentoCtx): BentoWidgetData {
-  if (!c.inputs.carePlans) return unreadableWidget("recs", "Session recommendations");
-  return { id: "recs", title: "Session recommendations", panes: [{ label: "30D", blocks: recsPane(c, false) }, { label: "All", blocks: recsPane(c, true) }] };
+  if (!c.inputs.carePlans) return unreadableWidget("recs", "Programmes suggested");
+  return { id: "recs", title: "Programmes suggested", panes: [{ label: "30D", blocks: recsPane(c, false) }, { label: "All", blocks: recsPane(c, true) }] };
 }
 
 // ---------------------------------------------------------------- packages
@@ -237,19 +243,19 @@ function packagesPane(c: BentoCtx, all: boolean): BentoBlock[] {
     {
       k: "rows",
       items: [
-        { label: "Online packages", value: `${countText(online.length)} · ${inr(amt(online))}`, tone: "brand" },
+        { label: "Online programmes", value: `${countText(online.length)} · ${inr(amt(online))}`, tone: "brand" },
         { label: "Home-visit packs", value: `${countText(home.length)} · ${inr(amt(home))}`, tone: "amber" },
-        { label: "Session credits left", value: countText(credits) },
-        { label: "Expiring in 14 days", value: plural(soon, "package"), chip: soon ? { text: "Soon", tone: "amber" } : undefined },
-        { label: "Locked to one therapist", value: countText(locked) },
+        { label: "Sessions still to be used", value: countText(credits) },
+        { label: "Running out in 14 days", value: countText(soon), chip: soon ? { text: "Soon", tone: "amber" } : undefined },
+        { label: "Kept with one therapist", value: countText(locked) },
       ],
     },
   ];
 }
 
 export function packages(c: BentoCtx): BentoWidgetData {
-  if (!c.inputs.packages || !c.inputs.homePacks) return unreadableWidget("packages", "Programmes & packages");
-  return { id: "packages", title: "Programmes & packages", subtitle: "Sales and session credits", panes: [{ label: "30D", blocks: packagesPane(c, false) }, { label: "All", blocks: packagesPane(c, true) }], filterable: true };
+  if (!c.inputs.packages || !c.inputs.homePacks) return unreadableWidget("packages", "Programmes & visit packs");
+  return { id: "packages", title: "Programmes & visit packs", subtitle: "Sold, and what is still to be used", panes: [{ label: "30D", blocks: packagesPane(c, false) }, { label: "All", blocks: packagesPane(c, true) }], filterable: true };
 }
 
 // ---------------------------------------------------------------- availability
@@ -341,8 +347,6 @@ function modesPane(c: BentoCtx, byRevenue: boolean): BentoBlock[] {
     const hh = h < 5 ? h + 24 : h;
     return parts.findIndex((p) => hh >= p.from && hh < p.to);
   };
-  const recent = [...list].sort((x, y) => (ms(y.created_at) ?? 0) - (ms(x.created_at) ?? 0)).slice(0, 2);
-  const { names } = lookups(c);
   return [
     {
       k: "bubbles",
@@ -352,7 +356,7 @@ function modesPane(c: BentoCtx, byRevenue: boolean): BentoBlock[] {
         { value: pctText(hv, total), label: `Home · ${byRevenue ? inr(hv) : countText(home.length)}`, weight: Math.max(0.35, pctOf(hv, total) / 100), tone: "amber" },
       ],
     },
-    { k: "label", text: "When they buy" },
+    { k: "label", text: "When they book" },
     {
       k: "heat",
       columns: ["Online", "Home visit"],
@@ -363,15 +367,12 @@ function modesPane(c: BentoCtx, byRevenue: boolean): BentoBlock[] {
       }),
       caption: "Share of each mode's bookings by time of day",
     },
-    ...(recent.length
-      ? [{ k: "list" as const, items: recent.map((a) => ({ title: person(c, names.get(a.patient_id)?.full_name), sub: `${modeWord(a.visit_mode)} · ${whenText(a.created_at, c.nowMs)}`, right: inr(a.amount_paid_paise ?? a.list_price_paise ?? 0) })) }]
-      : []),
   ];
 }
 
 export function modes(c: BentoCtx): BentoWidgetData {
   if (!c.inputs.appointments) return unreadableWidget("modes", "Online vs home visit");
-  return { id: "modes", title: "Online vs home visit", subtitle: `Who buys which, and when · ${bentoFiltersNoun(c.f)}`, panes: [{ label: "Sessions", blocks: modesPane(c, false) }, { label: "Revenue", blocks: modesPane(c, true) }], hasNames: true };
+  return { id: "modes", title: "Online vs home visit", subtitle: `Which one, and what time of day · ${bentoFiltersNoun(c.f)}`, panes: [{ label: "Sessions", blocks: modesPane(c, false) }, { label: "Revenue", blocks: modesPane(c, true) }] };
 }
 
 // ---------------------------------------------------------------- clinical outcomes
@@ -404,9 +405,9 @@ function clinicalPane(c: BentoCtx, all: boolean): BentoBlock[] {
       k: "tiles",
       min: 110,
       items: [
-        { label: "Avg pain drop", value: drops.length ? `${Math.round(drops.reduce((s, d) => s + d, 0) / drops.length)}%` : "-", tone: "hi" },
-        { label: "Care plans active", value: countText(plansActive) },
-        { label: "Plans accepted", value: countText(accepted) },
+        { label: "Average pain drop", value: drops.length ? `${Math.round(drops.reduce((s, d) => s + d, 0) / drops.length)}%` : "-", tone: "hi" },
+        { label: "Programmes running", value: countText(plansActive) },
+        { label: "Programmes accepted", value: countText(accepted) },
         { label: "Pain Map entries", value: countText(entries) },
       ],
     },
@@ -415,8 +416,8 @@ function clinicalPane(c: BentoCtx, all: boolean): BentoBlock[] {
 }
 
 export function clinical(c: BentoCtx): BentoWidgetData {
-  if (!c.inputs.painAssessments || !c.inputs.carePlans) return unreadableWidget("clinical", "Clinical outcomes");
-  return { id: "clinical", title: "Clinical outcomes", subtitle: "Aggregates only", panes: [{ label: "30D", blocks: clinicalPane(c, false) }, { label: "All", blocks: clinicalPane(c, true) }] };
+  if (!c.inputs.painAssessments || !c.inputs.carePlans) return unreadableWidget("clinical", "How patients are doing");
+  return { id: "clinical", title: "How patients are doing", subtitle: "Totals only, nobody named", panes: [{ label: "30D", blocks: clinicalPane(c, false) }, { label: "All", blocks: clinicalPane(c, true) }] };
 }
 
 // ---------------------------------------------------------------- sessions booked
@@ -473,7 +474,7 @@ export function sessions(c: BentoCtx): BentoWidgetData {
     { label: "All", ...sessionsPane(c, () => true) },
     { label: "Online", ...sessionsPane(c, (a) => a.visit_mode === "online") },
     { label: "Home visit", ...sessionsPane(c, (a) => a.visit_mode === "home_visit") },
-    { label: "Packages", ...sessionsPane(c, (a) => !!a.package_purchase_id || !!a.home_visit_purchase_id) },
+    { label: "Programmes", ...sessionsPane(c, (a) => !!a.package_purchase_id || !!a.home_visit_purchase_id) },
   ];
   return { id: "sessions", title: "Sessions booked", subtitle: panes[0].subtitle, panes, hasNames: true, filterable: true };
 }
@@ -517,14 +518,14 @@ function peoplePane(c: BentoCtx, which: "all" | "active" | "pending"): BentoBloc
 }
 
 export function people(c: BentoCtx): BentoWidgetData {
-  if (!c.inputs.profiles) return unreadableWidget("people", "Registered");
-  return { id: "people", title: "Registered", panes: [{ label: "All", blocks: peoplePane(c, "all") }, { label: "Active", blocks: peoplePane(c, "active") }, { label: "Pending", blocks: peoplePane(c, "pending") }] };
+  if (!c.inputs.profiles) return unreadableWidget("people", "People registered");
+  return { id: "people", title: "People registered", panes: [{ label: "All", blocks: peoplePane(c, "all") }, { label: "Active", blocks: peoplePane(c, "active") }, { label: "Waiting", blocks: peoplePane(c, "pending") }] };
 }
 
 // ---------------------------------------------------------------- pending approval
 
 export function approvals(c: BentoCtx): BentoWidgetData {
-  if (!c.inputs.profiles) return unreadableWidget("approvals", "Pending approval");
+  if (!c.inputs.profiles) return unreadableWidget("approvals", "Waiting for approval");
   const waiting = c.inputs.profiles
     .filter((p) => (p.role === "therapist" || p.role === "hospital") && p.approved === false && !p.deleted_at)
     .sort((x, y) => (ms(x.created_at) ?? 0) - (ms(y.created_at) ?? 0));
@@ -542,7 +543,7 @@ export function approvals(c: BentoCtx): BentoWidgetData {
         { k: "note", text: `${plural(t, "therapist")} · ${plural(h, "hospital")} · oldest ${ageText(waiting[0].created_at, c.nowMs)}` },
       ]
     : [{ k: "note", text: "Nobody is waiting for approval." }];
-  return { id: "approvals", title: "Pending approval", subtitle: `${countText(waiting.length)} waiting`, panes: [{ label: "", blocks }], hasNames: true };
+  return { id: "approvals", title: "Waiting for approval", subtitle: `${countText(waiting.length)} waiting`, panes: [{ label: "", blocks }], hasNames: true };
 }
 
 // ---------------------------------------------------------------- profile change requests
@@ -576,7 +577,7 @@ function changesPane(c: BentoCtx, all: boolean): BentoBlock[] {
       k: "stack",
       label: "Profile change requests by outcome",
       parts: [
-        { label: "Pending", value: countText(n("pending")), weight: pctOf(n("pending"), total), tone: "amber" },
+        { label: "Waiting", value: countText(n("pending")), weight: pctOf(n("pending"), total), tone: "amber" },
         { label: "Approved", value: countText(n("approved")), weight: pctOf(n("approved"), total), tone: "brand" },
         { label: "Declined", value: countText(n("declined")), weight: pctOf(n("declined"), total), tone: "rose" },
       ],
@@ -588,7 +589,7 @@ function changesPane(c: BentoCtx, all: boolean): BentoBlock[] {
             const p = names.get(r.user_id);
             const who = p?.role === "therapist" ? therapist(c, p.full_name) : person(c, p?.full_name);
             const fields = [...new Set(r.fields.map((f) => FIELD_WORDS[f] ?? f.replace(/_/g, " ")))].slice(0, 2).join(", ");
-            return { title: who, sub: `${p?.role === "therapist" ? "Therapist" : p?.role === "hospital" ? "Hospital" : "Patient"} · ${fields || "details"}`, chip: { text: "Pending", tone: "amber" as const } };
+            return { title: who, sub: `${p?.role === "therapist" ? "Therapist" : p?.role === "hospital" ? "Hospital" : "Patient"} · ${fields || "details"}`, chip: { text: "Waiting", tone: "amber" as const } };
           }),
         }
       : { k: "note", text: "No changes waiting for a look." },
@@ -596,8 +597,8 @@ function changesPane(c: BentoCtx, all: boolean): BentoBlock[] {
 }
 
 export function profileChanges(c: BentoCtx): BentoWidgetData {
-  if (!c.inputs.profileChanges || !c.inputs.profiles) return unreadableWidget("profileChanges", "Profile change requests");
-  return { id: "profileChanges", title: "Profile change requests", panes: [{ label: "30D", blocks: changesPane(c, false) }, { label: "All", blocks: changesPane(c, true) }], hasNames: true };
+  if (!c.inputs.profileChanges || !c.inputs.profiles) return unreadableWidget("profileChanges", "Profile changes to check");
+  return { id: "profileChanges", title: "Profile changes to check", panes: [{ label: "30D", blocks: changesPane(c, false) }, { label: "All", blocks: changesPane(c, true) }], hasNames: true };
 }
 
 // ---------------------------------------------------------------- health profile reviews
@@ -605,7 +606,7 @@ export function profileChanges(c: BentoCtx): BentoWidgetData {
 const SPECIALTY_WORDS: Record<string, string> = { ortho: "Orthopaedic", neuro: "Neurological", pediatrics: "Paediatric", geriatric: "Geriatric", cardiopulmonary: "Cardiopulmonary" };
 
 export function healthReviews(c: BentoCtx): BentoWidgetData {
-  if (!c.inputs.conditionProfiles || !c.inputs.conditionChanges || !c.inputs.profiles) return unreadableWidget("healthReviews", "Health Profile reviews");
+  if (!c.inputs.conditionProfiles || !c.inputs.conditionChanges || !c.inputs.profiles) return unreadableWidget("healthReviews", "Health Profiles to check");
   const { names } = lookups(c);
   const items = [
     ...c.inputs.conditionProfiles.filter((p) => p.status === "pending_review").map((p) => ({ who: p.patient_id, at: p.updated_at, what: `${SPECIALTY_WORDS[p.specialty ?? ""] ?? "Health Profile"} · first profile` })),
@@ -614,7 +615,7 @@ export function healthReviews(c: BentoCtx): BentoWidgetData {
   const blocks: BentoBlock[] = items.length
     ? [{ k: "list", items: items.slice(0, 4).map((i) => ({ title: person(c, names.get(i.who)?.full_name), sub: `${i.what} · ${ageText(i.at, c.nowMs)}` })) }]
     : [{ k: "note", text: "No Health Profiles waiting for review." }];
-  return { id: "healthReviews", title: "Health Profile reviews", subtitle: items.length ? `${countText(items.length)} waiting · oldest ${ageText(items[0].at, c.nowMs)}` : "None waiting", panes: [{ label: "", blocks }], hasNames: true };
+  return { id: "healthReviews", title: "Health Profiles to check", subtitle: items.length ? `${countText(items.length)} waiting · oldest ${ageText(items[0].at, c.nowMs)}` : "None waiting", panes: [{ label: "", blocks }], hasNames: true };
 }
 
 // ---------------------------------------------------------------- declined applications
@@ -627,7 +628,7 @@ function declinedPane(c: BentoCtx, all: boolean): BentoBlock[] {
     { k: "tiles", min: 96, items: [{ label: "Therapists", value: countText(list.filter((d) => d.kind === "therapist").length) }, { label: "Hospitals", value: countText(list.filter((d) => d.kind === "hospital").length) }, { label: "Patients", value: countText(list.filter((d) => d.kind === "patient").length) }] },
     reasons.length
       ? { k: "rows", items: reasons.map(([code, n]) => ({ label: DECLINE_REASON_LABELS[code as keyof typeof DECLINE_REASON_LABELS] ?? "Other", value: countText(n) })) }
-      : { k: "note", text: "Nothing declined in this window." },
+      : { k: "note", text: all ? "Nobody declined yet." : "Nobody declined in 30 days." },
   ];
 }
 
@@ -655,7 +656,7 @@ function referralsPane(c: BentoCtx, all: boolean): { blocks: BentoBlock[]; subti
     subtitle: `${countText(list.length)} referred · ${countText(totalBooked)} booked · ${pctText(totalBooked, list.length)}`,
     blocks: rows.length
       ? [{ k: "meters", items: rows.map(([id, v], i) => ({ label: names.get(id)?.organization_name || "A hospital", value: `${countText(v.n)} → ${countText(v.booked)} booked`, pct: widths[i], tone: "indigo" })) }]
-      : [{ k: "note", text: "No referrals in this window." }],
+      : [{ k: "note", text: all ? "No referrals yet." : "No referrals in 30 days." }],
   };
 }
 
@@ -666,54 +667,23 @@ export function referrals(c: BentoCtx): BentoWidgetData {
   return { id: "referrals", title: "Hospital referrals", subtitle: d30.subtitle, panes: [{ label: "30D", ...d30 }, { label: "All", ...all }] };
 }
 
-// ---------------------------------------------------------------- trusted patient codes
-
-export function trusted(c: BentoCtx): BentoWidgetData {
-  if (!c.inputs.trustedCodes) return unreadableWidget("trusted", "Trusted patient codes");
-  const codes = c.inputs.trustedCodes;
-  const n = (s: string) => codes.filter((x) => x.status === s).length;
-  const latest = [...codes].sort((x, y) => (ms(y.created_at) ?? 0) - (ms(x.created_at) ?? 0))[0];
-  const pane = (label: string, keep: (s: string) => boolean): { label: string; blocks: BentoBlock[] } => {
-    const list = codes.filter((x) => keep(x.status));
-    return {
-      label,
-      blocks: [
-        { k: "note", text: `Codes that let known patients book without paying upfront. ${countText(codes.length)} issued: ${countText(n("active"))} active, ${countText(n("redeemed"))} redeemed, ${countText(n("revoked"))} revoked.` },
-        {
-          k: "stages",
-          items: [
-            { label: "Active", value: countText(n("active")), tone: keep("active") ? "hi" : undefined },
-            { label: "Redeemed", value: countText(n("redeemed")), tone: keep("redeemed") && label !== "All" ? "hi" : undefined },
-            { label: "Revoked", value: countText(n("revoked")), tone: keep("revoked") && label !== "All" ? "rose" : undefined },
-          ],
-        },
-        { k: "big", value: countText(list.length), label: label === "All" ? "codes in all" : `${label.toLowerCase()} codes`, size: "md" },
-        ...(latest ? [{ k: "note" as const, text: `Latest issued ${ageText(latest.created_at, c.nowMs) === "today" ? "today" : `${ageText(latest.created_at, c.nowMs)} ago`}. The codes themselves never show here.` }] : []),
-      ],
-    };
-  };
-  return {
-    id: "trusted",
-    title: "Trusted patient codes",
-    panes: [pane("All", () => true), pane("Active", (s) => s === "active"), pane("Redeemed", (s) => s === "redeemed"), pane("Revoked", (s) => s === "revoked")],
-  };
-}
+// ---------------------------------------------------------------- trusted patients
 
 export function trustedPatients(c: BentoCtx): BentoWidgetData {
   if (!c.inputs.trustedCodes || !c.inputs.appointments) return unreadableWidget("trustedPatients", "Trusted patients");
   const codes = [...c.inputs.trustedCodes].sort((x, y) => (ms(y.created_at) ?? 0) - (ms(x.created_at) ?? 0));
   const owedBy = (patient: string | null) =>
     patient
-      ? (c.inputs.appointments ?? []).filter((a) => a.patient_id === patient && a.payment_terms === "pay_later" && a.payment_status !== "paid" && !a.pay_later_outcome && a.status !== "cancelled").reduce((s, a) => s + (a.amount_due_paise ?? 0), 0)
+      ? (c.inputs.appointments ?? []).filter((a) => a.patient_id === patient && isOpenPayLaterSession(a)).reduce((s, a) => s + (a.amount_due_paise ?? 0), 0)
       : 0;
   const stillOwed = codes.filter((x) => x.status !== "revoked").reduce((s, x) => s + owedBy(x.redeemed_by), 0);
   const row = (x: (typeof codes)[number]) => {
     const o = owedBy(x.redeemed_by);
-    const when = x.status === "revoked" ? `revoked ${formatClinicDateShort(x.revoked_at)}` : x.status === "redeemed" ? `redeemed ${formatClinicDateShort(x.redeemed_at)}` : `issued ${ageText(x.created_at, c.nowMs) === "today" ? "today" : formatClinicDateShort(x.created_at)}`;
+    const when = x.status === "revoked" ? `cancelled ${formatClinicDateShort(x.revoked_at)}` : x.status === "redeemed" ? `used ${formatClinicDateShort(x.redeemed_at)}` : `given ${ageText(x.created_at, c.nowMs) === "today" ? "today" : formatClinicDateShort(x.created_at)}`;
     return {
       title: person(c, x.patient_name),
       sub: `${when}${o ? ` · owes ${inr(o)}` : x.status === "redeemed" ? " · nothing owed" : ""}`,
-      chip: { text: x.status === "active" ? "Active" : x.status === "redeemed" ? "Redeemed" : "Revoked", tone: (x.status === "active" ? "hi" : x.status === "revoked" ? "rose" : "soft") as "hi" | "rose" | "soft" },
+      chip: { text: x.status === "active" ? "Active" : x.status === "redeemed" ? "Used" : "Cancelled", tone: (x.status === "active" ? "hi" : x.status === "revoked" ? "rose" : "soft") as "hi" | "rose" | "soft" },
     };
   };
   const pane = (label: string, keep: (s: string) => boolean) => {
@@ -723,8 +693,8 @@ export function trustedPatients(c: BentoCtx): BentoWidgetData {
   return {
     id: "trustedPatients",
     title: "Trusted patients",
-    subtitle: `${plural(codes.filter((x) => x.status === "active").length, "patient")} hold an active code · ${inr(stillOwed)} still owed`,
-    panes: [pane("Active", (s) => s === "active"), pane("Redeemed", (s) => s === "redeemed"), pane("Revoked", (s) => s === "revoked"), pane("All", () => true)],
+    subtitle: `${plural(codes.filter((x) => x.status === "active").length, "patient")} can book now and pay later · ${inr(stillOwed)} still owed`,
+    panes: [pane("Active", (s) => s === "active"), pane("Used", (s) => s === "redeemed"), pane("Cancelled", (s) => s === "revoked"), pane("All", () => true)],
     hasNames: true,
   };
 }

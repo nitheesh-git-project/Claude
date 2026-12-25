@@ -36,6 +36,13 @@ describe("compareFigures: a figure against the stretch before it", () => {
     expect(compareFigures(2400, 100, VS, "up").text).toBe("▲ 24×");
   });
 
+  it("below zero says which way it moved, never a made-up percentage or no change", () => {
+    expect(compareFigures(-1550, 0, VS, "up")).toMatchObject({ dir: "down", pct: null, text: "▼ Lower", sense: "bad", aria: `Lower ${VS}` });
+    expect(compareFigures(-100, 400, VS, "up")).toMatchObject({ text: "▼ Lower", sense: "bad" });
+    expect(compareFigures(500, -200, VS, "up")).toMatchObject({ dir: "up", text: "▲ Higher", sense: "good" });
+    expect(compareFigures(-200, -200, VS, "up").text).toBe("No change");
+  });
+
   it("treats a figure that could not be counted as nothing rather than NaN", () => {
     expect(compareFigures(Number.NaN, 10, VS, "up")).toMatchObject({ dir: "down", text: "▼ 100%" });
   });

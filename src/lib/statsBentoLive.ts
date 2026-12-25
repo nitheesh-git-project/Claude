@@ -130,7 +130,7 @@ export const GA_CUSTOM_NOTE = "Google Analytics keeps whole-day reports for Toda
 function gaWindow(c: BentoCtx, id: "locations" | "sources", title: string, subtitle: string) {
   const ga = c.inputs.ga;
   if (!ga || ga.state === "not-set-up") {
-    return { blocked: { id, title, subtitle, panes: [{ label: "", blocks: [{ k: "empty", text: GA_NOTE, tone: "off" }] }] } as BentoWidgetData };
+    return { blocked: { id, title, subtitle, notConnected: GA_NOTE, panes: [{ label: "", blocks: [{ k: "empty", text: GA_NOTE, tone: "off" }] }] } as BentoWidgetData };
   }
   // Google Analytics' reports are fetched for the whole-day presets only; a
   // window of hours, yesterday or a picked stretch says so rather than show
@@ -180,14 +180,7 @@ export function locations(c: BentoCtx): BentoWidgetData {
 export function sources(c: BentoCtx): BentoWidgetData {
   const title = "How visitors found us";
   const g = gaWindow(c, "sources", title, "From Google Analytics");
-  if (g.blocked) {
-    if (c.inputs.cookies && g.blocked.panes[0].blocks[0]?.k === "empty" && g.blocked.panes[0].blocks[0].text === GA_NOTE) {
-      const b = bounds(c);
-      const list = c.inputs.cookies.filter((x) => within(x.created_at, b));
-      g.blocked.panes[0].blocks.push({ k: "note", text: `Meanwhile: ${plural(new Set(list.map((x) => x.visitor_id)).size, "new visitor")} answered the cookie banner ${bentoFiltersNoun(c.f)}.` });
-    }
-    return g.blocked;
-  }
+  if (g.blocked) return g.blocked;
   const subtitle = gaSubtitle(g.data.asOfMs);
   const { channels, sessions } = g.window;
   if (channels.length === 0) {
@@ -214,44 +207,6 @@ export function sources(c: BentoCtx): BentoWidgetData {
           { k: "note", text: `Visits ${bentoFiltersNoun(c.f)}, by Google Analytics' channel: search, social, direct, a link from another site.` },
         ],
       },
-    ],
-  };
-}
-
-// ---------------------------------------------------------------- visitor countries
-
-function countriesPane(c: BentoCtx, b: { fromMs: number; toMs: number }): BentoBlock[] {
-  const list = (c.inputs.cookies ?? []).filter((x) => within(x.created_at, b));
-  const seen = new Map<string, string | null>();
-  for (const x of list) if (!seen.has(x.visitor_id)) seen.set(x.visitor_id, x.country);
-  const rows = tally([...seen.values()], (code) => countryName(code));
-  const top = rows.slice(0, 4);
-  const rest = rows.slice(4).reduce((s, r) => s + r[1], 0);
-  if (rest) top.push(["Other", rest]);
-  const total = seen.size;
-  if (!total) return [{ k: "note", text: "No new visitors in this window." }];
-  return [
-    {
-      k: "donut",
-      label: `Visitors by country: ${top.map(([n, v]) => `${n} ${pctText(v, total)}`).join(", ")}`,
-      center: countText(top.length),
-      sub: top.length === 1 ? "country" : "countries",
-      items: top.map(([n, v], i) => ({ label: n, value: v, amount: pctText(v, total), tone: toneAt(i) })),
-    },
-    { k: "note", text: `${plural(total, "new visitor")}, by the country they browsed from.` },
-  ];
-}
-
-export function countries(c: BentoCtx): BentoWidgetData {
-  if (!c.inputs.cookies) return unreadableWidget("countries", "Visitor countries");
-  const today = istDayStart(c.nowMs);
-  return {
-    id: "countries",
-    title: "Visitor countries",
-    subtitle: "New visitors, from the cookie banner",
-    panes: [
-      { label: "Today", blocks: countriesPane(c, { fromMs: today, toMs: today + DAY_MS }) },
-      { label: "30D", blocks: countriesPane(c, { fromMs: today - 29 * DAY_MS, toMs: today + DAY_MS }) },
     ],
   };
 }
@@ -308,7 +263,7 @@ export function actions(c: BentoCtx): BentoWidgetData {
         label: "Pages",
         blocks: pages.length
           ? [{ k: "meters", items: pages.map(([p, v], i) => ({ label: p, value: `${countText(v)} first visits`, pct: widths[i], tone: "brand" })) }, events]
-          : [{ k: "note", text: "No first visits recorded in this window." }, events],
+          : [{ k: "note", text: "No first visits in this time." }, events],
       },
       { label: "Events", blocks: [events, { k: "note", text: "Pages are where new visitors answered the cookie banner; page views need Google Analytics." }] },
     ],
@@ -329,7 +284,7 @@ function roleCounts(list: BActivity[]): Record<string, number> {
 }
 
 export function dashboards(c: BentoCtx): BentoWidgetData {
-  if (!c.inputs.activity) return unreadableWidget("dashboards", "In their dashboards");
+  if (!c.inputs.activity) return unreadableWidget("dashboards", "Who used their dashboard");
   const now = roleCounts(c.inputs.activity.filter((a) => (ms(a.created_at) ?? 0) >= c.nowMs - LIVE_WINDOW_MS));
   const today = istDayStart(c.nowMs);
   const todayList = c.inputs.activity.filter((a) => within(a.created_at, { fromMs: today, toMs: today + DAY_MS }));
@@ -354,7 +309,7 @@ export function dashboards(c: BentoCtx): BentoWidgetData {
   });
   return {
     id: "dashboards",
-    title: "In their dashboards",
+    title: "Who used their dashboard",
     subtitle: "Who is active right now, and today",
     panes: [pane("All", ["patient", "therapist", "hospital"]), pane("Patients", ["patient"]), pane("Therapists", ["therapist"]), pane("Hospitals", ["hospital"])],
   };
@@ -405,36 +360,6 @@ export function funnelSteps(c: BentoCtx, b: { fromMs: number; toMs: number }, mo
   return { visited, signedUp: fresh.size, started, paid };
 }
 
-function funnelPane(c: BentoCtx, mode: "all" | "online" | "home"): BentoBlock[] {
-  const b = { fromMs: istDayStart(c.nowMs) - 29 * DAY_MS, toMs: istDayStart(c.nowMs) + DAY_MS };
-  const { visited, signedUp, started, paid } = funnelSteps(c, b, mode);
-  const steps = [
-    { label: "Visited", v: visited },
-    { label: "Signed up", v: signedUp },
-    { label: "Started booking", v: started },
-    { label: "Paid", v: paid },
-  ];
-  const max = Math.max(1, ...steps.map((s) => s.v));
-  return [
-    { k: "meters", items: steps.map((s, i) => ({ label: s.label, value: countText(s.v), pct: (s.v / max) * 100, tone: i === 3 ? "brand" : "indigo" })) },
-    { k: "note", text: `${visited ? pctText(paid, visited) : "-"} of visitors paid · ${started ? pctText(paid, started) : "-"} of started bookings paid. Visitors are new visitors who answered the cookie banner.` },
-  ];
-}
-
-export function funnel(c: BentoCtx): BentoWidgetData {
-  if (!c.inputs.cookies || !c.inputs.profiles || !c.inputs.appointments || !c.inputs.payments) return unreadableWidget("funnel", "Visit to first payment");
-  return {
-    id: "funnel",
-    title: "Visit to first payment",
-    subtitle: "New visitors only · 30 days",
-    panes: [
-      { label: "30D", blocks: funnelPane(c, "all") },
-      { label: "Online", blocks: funnelPane(c, "online") },
-      { label: "Home", blocks: funnelPane(c, "home") },
-    ],
-  };
-}
-
 // ---------------------------------------------------------------- what people did in dashboards
 
 const DASH_GROUPS: { role: string; title: string; items: [string, string[]][] }[] = [
@@ -480,8 +405,8 @@ function dashRecordsPane(c: BentoCtx, days: number): BentoBlock[] {
 }
 
 export function dashRecords(c: BentoCtx): BentoWidgetData {
-  if (!c.inputs.activity) return unreadableWidget("dashRecords", "What people did in their dashboards");
-  return { id: "dashRecords", title: "What people did in their dashboards", subtitle: "Records created, by role", panes: [{ label: "Today", blocks: dashRecordsPane(c, 1) }, { label: "7D", blocks: dashRecordsPane(c, 7) }] };
+  if (!c.inputs.activity) return unreadableWidget("dashRecords", "What they did there");
+  return { id: "dashRecords", title: "What they did there", subtitle: "Records created, by role", panes: [{ label: "Today", blocks: dashRecordsPane(c, 1) }, { label: "7D", blocks: dashRecordsPane(c, 7) }] };
 }
 
 // ---------------------------------------------------------------- risk & safety
@@ -503,8 +428,8 @@ function riskPane(c: BentoCtx, open: boolean): BentoBlock[] {
     },
     top.length
       ? { k: "rows", items: top.map((r) => ({ label: c.inputs.riskRules?.get(r.rule_key) ?? r.rule_key.replace(/_/g, " "), value: RISK_SEVERITY_LABELS[r.severity as RiskSeverity] ?? r.severity, tone: (r.severity === "high" ? "rose" : r.severity === "medium" ? "amber" : "slate") as BentoTone })) }
-      : { k: "note", text: open ? "No open risk signals." : "No risk signals yet." },
-    { k: "note", text: c.inputs.riskSweepAt ? `Last sweep ${whenText(c.inputs.riskSweepAt, c.nowMs)}` : "No sweep has run yet." },
+      : { k: "note", text: open ? "Nothing flagged." : "Nothing flagged yet." },
+    { k: "note", text: c.inputs.riskSweepAt ? `Last checked ${whenText(c.inputs.riskSweepAt, c.nowMs)}` : "Not checked yet." },
   ];
 }
 
@@ -513,8 +438,8 @@ function sevRank(s: string): number {
 }
 
 export function risk(c: BentoCtx): BentoWidgetData {
-  if (!c.inputs.risks) return unreadableWidget("risk", "Risk & safety");
-  return { id: "risk", title: "Risk & safety", panes: [{ label: "Open", blocks: riskPane(c, true) }, { label: "All", blocks: riskPane(c, false) }] };
+  if (!c.inputs.risks) return unreadableWidget("risk", "Safety flags");
+  return { id: "risk", title: "Safety flags", panes: [{ label: "Open", blocks: riskPane(c, true) }, { label: "All", blocks: riskPane(c, false) }] };
 }
 
 // ---------------------------------------------------------------- grievances
@@ -531,19 +456,19 @@ function grievancesPane(c: BentoCtx, open: boolean): BentoBlock[] {
     {
       k: "stages",
       items: [
-        { label: "Open", value: countText(n("new")), tone: n("new") ? "rose" : undefined },
-        { label: "Acknowledged", value: countText(n("acknowledged")) },
+        { label: "New", value: countText(n("new")), tone: n("new") ? "rose" : undefined },
+        { label: "Being looked at", value: countText(n("acknowledged")) },
         { label: "Resolved", value: countText(n("resolved")), tone: "hi" },
       ],
     },
-    cats.length ? { k: "chips", items: cats.slice(0, 4).map(([k, v]) => ({ text: `${k} · ${countText(v)}` })) } : { k: "note", text: open ? "Nothing open." : "No grievances yet." },
+    cats.length ? { k: "chips", items: cats.slice(0, 4).map(([k, v]) => ({ text: `${k} · ${countText(v)}` })) } : { k: "note", text: open ? "Nothing open." : "No complaints yet." },
     ...(oldest ? [{ k: "rows" as const, items: [{ label: `${oldest.reference ?? "Oldest"} · ${GRIEVANCE_WORDS[oldest.category] ?? "Other"}`, value: `open ${ageText(oldest.created_at, c.nowMs)}`, tone: "rose" as BentoTone }] }] : []),
   ];
 }
 
 export function grievances(c: BentoCtx): BentoWidgetData {
-  if (!c.inputs.grievances) return unreadableWidget("grievances", "Grievances");
-  return { id: "grievances", title: "Grievances", panes: [{ label: "Open", blocks: grievancesPane(c, true) }, { label: "All", blocks: grievancesPane(c, false) }] };
+  if (!c.inputs.grievances) return unreadableWidget("grievances", "Complaints");
+  return { id: "grievances", title: "Complaints", panes: [{ label: "Open", blocks: grievancesPane(c, true) }, { label: "All", blocks: grievancesPane(c, false) }] };
 }
 
 // ---------------------------------------------------------------- deletions and downloads
@@ -606,18 +531,18 @@ function adminPane(c: BentoCtx, days: number): { blocks: BentoBlock[]; subtitle:
   return {
     subtitle: `${plural(admins.length, "admin")} · ${plural(log.length, "action")} ${days === 1 ? "today" : "in 7 days"}`,
     blocks: [
-      { k: "tiles", min: 110, items: [{ label: "Name reveals", value: countText(reveals), tone: "hi" }, { label: "Signed in as someone", value: countText(impersonations) }, { label: "Settings changed", value: countText(settingsChanged) }] },
-      byScope.length ? { k: "meters", items: byScope.map(([k, v], i) => ({ label: k, value: `${plural(v, "action")}`, pct: widths[i], tone: "indigo" })) } : { k: "note", text: "No admin actions in this window." },
-      { k: "note", text: `Last name reveal ${lastReveal ? whenText(lastReveal.created_at, c.nowMs) : "never"} · every reveal and sign-in-as is in History.` },
+      { k: "tiles", min: 110, items: [{ label: "Names shown", value: countText(reveals), tone: "hi" }, { label: "Signed in as someone", value: countText(impersonations) }, { label: "Settings changed", value: countText(settingsChanged) }] },
+      byScope.length ? { k: "meters", items: byScope.map(([k, v], i) => ({ label: k, value: `${plural(v, "action")}`, pct: widths[i], tone: "indigo" })) } : { k: "note", text: "No admin actions in this time." },
+      { k: "note", text: `Names last shown ${lastReveal ? whenText(lastReveal.created_at, c.nowMs) : "never"} · each time is kept in History.` },
     ],
   };
 }
 
 export function adminActivity(c: BentoCtx): BentoWidgetData {
-  if (!c.inputs.adminLog || !c.inputs.profiles || !c.inputs.impersonations) return unreadableWidget("adminActivity", "Admin activity");
+  if (!c.inputs.adminLog || !c.inputs.profiles || !c.inputs.impersonations) return unreadableWidget("adminActivity", "What admins did");
   const t = adminPane(c, 1);
   const w = adminPane(c, 7);
-  return { id: "adminActivity", title: "Admin activity", subtitle: t.subtitle, panes: [{ label: "Today", ...t }, { label: "7D", ...w }] };
+  return { id: "adminActivity", title: "What admins did", subtitle: t.subtitle, panes: [{ label: "Today", ...t }, { label: "7D", ...w }] };
 }
 
 // ---------------------------------------------------------------- consents
@@ -638,16 +563,16 @@ function consentsPane(c: BentoCtx, allTime: boolean): BentoBlock[] {
   const optedIn = [...wa.values()].filter((v) => v === "granted").length;
   const items = [
     ...(accepted !== null ? [{ label: `Accepted all cookies · ${plural(totalVisitors, "visitor")}`, value: pctText(accepted, totalVisitors), pct: pctOf(accepted, totalVisitors), tone: "brand" as BentoTone }] : []),
-    { label: `Analytics allowed · ${plural(totalVisitors, "answer")}`, value: pctText(analytics, totalVisitors), pct: pctOf(analytics, totalVisitors), tone: "indigo" as BentoTone },
+    { label: `Allowed visit counting · ${plural(totalVisitors, "answer")}`, value: pctText(analytics, totalVisitors), pct: pctOf(analytics, totalVisitors), tone: "indigo" as BentoTone },
     { label: `Policies accepted · ${plural(c.inputs.policyAcceptors ?? 0, "person", "people")}`, value: pctText(Math.min(c.inputs.policyAcceptors ?? 0, patients), patients), pct: pctOf(Math.min(c.inputs.policyAcceptors ?? 0, patients), patients), tone: "brand" as BentoTone },
-    { label: `WhatsApp opt-in · ${plural(optedIn, "patient")}`, value: pctText(optedIn, patients), pct: pctOf(optedIn, patients), tone: "amber" as BentoTone },
+    { label: `Said yes to WhatsApp · ${plural(optedIn, "patient")}`, value: pctText(optedIn, patients), pct: pctOf(optedIn, patients), tone: "amber" as BentoTone },
   ];
   return [{ k: "meters", items }];
 }
 
 export function consents(c: BentoCtx): BentoWidgetData {
-  if (!c.inputs.cookies || !c.inputs.cookiesAllTime || c.inputs.policyAcceptors === null || !c.inputs.whatsappConsents || !c.inputs.profiles) return unreadableWidget("consents", "Consents");
-  return { id: "consents", title: "Consents", panes: [{ label: "All time", blocks: consentsPane(c, true) }, { label: "30D", blocks: consentsPane(c, false) }] };
+  if (!c.inputs.cookies || !c.inputs.cookiesAllTime || c.inputs.policyAcceptors === null || !c.inputs.whatsappConsents || !c.inputs.profiles) return unreadableWidget("consents", "Permissions given");
+  return { id: "consents", title: "Permissions given", panes: [{ label: "All time", blocks: consentsPane(c, true) }, { label: "30D", blocks: consentsPane(c, false) }] };
 }
 
 // ---------------------------------------------------------------- conditions
@@ -693,7 +618,7 @@ export function conditions(c: BentoCtx): BentoWidgetData {
     panes: [
       pane("Sessions", (r) => r[1].n),
       pane("Revenue", (r) => r[1].paise),
-      { label: "By country", blocks: byCountry.length ? [{ k: "chips", items: byCountry.slice(0, 6).map(([k, v]) => ({ text: `${k} ${pctText(v, list.length)}` })) }] : [{ k: "note", text: "No sessions in this window." }] },
+      { label: "By country", blocks: byCountry.length ? [{ k: "chips", items: byCountry.slice(0, 6).map(([k, v]) => ({ text: `${k} ${pctText(v, list.length)}` })) }] : [{ k: "note", text: "No sessions in this time." }] },
     ],
   };
 }
@@ -721,7 +646,7 @@ export function condCountry(c: BentoCtx): BentoWidgetData {
           rows: top.map((r) => ({ label: r[0], cells: countriesTop.map((ct, i) => { const v = value(r[0], ct); return { text: byRevenue ? inrShort(v) : countText(v), level: v / colMax[i] }; }) })),
           caption: "Top conditions by country, 30 days",
         },
-        { k: "note", text: "Dark cells are each country's biggest conditions." },
+        { k: "note", text: "The darker the box, the more it is asked for there." },
       ],
     };
   };
@@ -760,7 +685,7 @@ export function homeAreas(c: BentoCtx): BentoWidgetData {
 // ---------------------------------------------------------------- prices by country
 
 export function pricing(c: BentoCtx): BentoWidgetData {
-  if (!c.inputs.countryPricing || !c.inputs.categories || !c.inputs.appointments) return unreadableWidget("pricing", "Prices & areas by country");
+  if (!c.inputs.countryPricing || !c.inputs.categories || !c.inputs.appointments) return unreadableWidget("pricing", "Prices by country");
   const base = c.inputs.categories.find((x) => x.is_default && x.active) ?? c.inputs.categories.find((x) => x.active);
   const basePaise = base?.price_paise ?? 0;
   const sessionsIn = (code: string) => c.inputs.appointments?.filter((a) => (a.pricing_country ?? "IN").toUpperCase() === code && (a.payment_status === "paid" || a.status === "completed")).length ?? 0;
@@ -780,7 +705,7 @@ export function pricing(c: BentoCtx): BentoWidgetData {
   const fetched = c.inputs.countryPricing.map((p) => ms(p.rate_fetched_at) ?? 0).reduce((m, v) => Math.max(m, v), 0);
   const panes = [pane("Live", (r) => r.live), pane("Off", (r) => !r.live), pane("All", () => true)];
   if (fetched) for (const p of panes) p.blocks.push({ k: "note", text: `Exchange rates refreshed ${whenText(new Date(fetched).toISOString(), c.nowMs)}` });
-  return { id: "pricing", title: "Prices & areas by country", subtitle: `${countText(rows.length)} listed · ${countText(live)} live · ${countText(rows.length - live)} off`, panes };
+  return { id: "pricing", title: "Prices by country", subtitle: `${countText(rows.length)} listed · ${countText(live)} live · ${countText(rows.length - live)} off`, panes };
 }
 
 // ---------------------------------------------------------------- waitlist
@@ -872,11 +797,11 @@ function deliveryPane(c: BentoCtx, hours: number): BentoBlock[] {
       k: "meters",
       items: [
         { label: "Emails delivered", value: countText(n(em, "sent")), pct: pctOf(n(em, "sent"), em.length), tone: "brand" },
-        { label: "Emails held back by your controls", value: countText(n(em, "skipped")), pct: pctOf(n(em, "skipped"), em.length), tone: "slate" },
+        { label: "Emails you turned off", value: countText(n(em, "skipped")), pct: pctOf(n(em, "skipped"), em.length), tone: "slate" },
         { label: "Emails failed", value: countText(n(em, "failed")), pct: pctOf(n(em, "failed"), em.length), tone: "rose" },
         { label: "WhatsApp delivered", value: countText(n(wa, "sent")), pct: pctOf(n(wa, "sent"), wa.length), tone: "brand" },
         { label: "WhatsApp failed", value: countText(n(wa, "failed")), pct: pctOf(n(wa, "failed"), wa.length), tone: "rose" },
-        { label: "Patients opted in to WhatsApp", value: pctText(opted, patients), pct: pctOf(opted, patients), tone: "amber" },
+        { label: "Patients who said yes to WhatsApp", value: pctText(opted, patients), pct: pctOf(opted, patients), tone: "amber" },
       ],
     },
   ];
@@ -889,10 +814,6 @@ export function messages(c: BentoCtx): BentoWidgetData {
 
 function opsPane(c: BentoCtx, hours: number): BentoBlock[] {
   const since = c.nowMs - hours * 60 * MINUTE_MS;
-  const em = (c.inputs.emails ?? []).filter((x) => (ms(x.created_at) ?? 0) >= since && x.status !== "skipped");
-  const wa = (c.inputs.whatsapp ?? []).filter((x) => (ms(x.created_at) ?? 0) >= since && x.status !== "skipped");
-  const okEm = em.filter((x) => x.status === "sent").length;
-  const okWa = wa.filter((x) => x.status === "sent").length;
   const upcoming = (c.inputs.appointments ?? []).filter((a) => isGoingAhead(a) && a.visit_mode === "online" && (ms(a.slot_time) ?? 0) > c.nowMs);
   const linked = upcoming.filter((a) => a.has_meet_link).length;
   const hooks = (c.inputs.webhooks ?? []).filter((x) => (ms(x.received_at) ?? 0) >= since);
@@ -902,19 +823,17 @@ function opsPane(c: BentoCtx, hours: number): BentoBlock[] {
     {
       k: "meters",
       items: [
-        { label: "Emails delivered", value: `${countText(okEm)} · ${em.length ? pctText(okEm, em.length) : "-"}`, pct: pctOf(okEm, em.length), tone: "brand" },
-        { label: "WhatsApp delivered", value: `${countText(okWa)} · ${wa.length ? pctText(okWa, wa.length) : "-"}`, pct: pctOf(okWa, wa.length), tone: "brand" },
-        { label: "Meet links ready", value: `${countText(linked)} of ${countText(upcoming.length)}`, pct: upcoming.length ? pctOf(linked, upcoming.length) : 100, tone: "indigo" },
-        { label: "Payment webhooks", value: `${countText(hooks.length - hookErr)} ok · ${countText(hookErr)} with errors`, pct: hooks.length ? pctOf(hooks.length - hookErr, hooks.length) : 100, tone: hookErr ? "amber" : "brand" },
+        { label: "Video links ready", value: upcoming.length ? `${countText(linked)} of ${countText(upcoming.length)}` : "None needed", pct: upcoming.length ? pctOf(linked, upcoming.length) : 100, tone: "indigo" },
+        { label: "Payment updates from Razorpay", value: hookErr ? `${countText(hookErr)} went wrong` : hooks.length ? `${countText(hooks.length)} fine` : "None yet", pct: hooks.length ? pctOf(hooks.length - hookErr, hooks.length) : 100, tone: hookErr ? "amber" : "brand" },
       ],
     },
-    { k: "rows", items: [{ label: `Payment failures, last ${hours === 24 ? "24 hours" : "7 days"}`, value: countText(failures), tone: failures ? "rose" : "brand" }] },
+    { k: "rows", items: [{ label: `Payments that failed, last ${hours === 24 ? "24 hours" : "7 days"}`, value: countText(failures), tone: failures ? "rose" : "brand" }] },
   ];
 }
 
 export function ops(c: BentoCtx): BentoWidgetData {
-  if (!c.inputs.emails || !c.inputs.whatsapp || !c.inputs.webhooks || !c.inputs.failures || !c.inputs.appointments) return unreadableWidget("ops", "System health");
-  return { id: "ops", title: "System health", panes: [{ label: "24H", blocks: opsPane(c, 24) }, { label: "7D", blocks: opsPane(c, 24 * 7) }] };
+  if (!c.inputs.webhooks || !c.inputs.failures || !c.inputs.appointments) return unreadableWidget("ops", "Is everything working?");
+  return { id: "ops", title: "Is everything working?", panes: [{ label: "24H", blocks: opsPane(c, 24) }, { label: "7D", blocks: opsPane(c, 24 * 7) }] };
 }
 
 // ---------------------------------------------------------------- announcements
@@ -943,118 +862,3 @@ export function announcements(c: BentoCtx): BentoWidgetData {
   const month = c.inputs.announcements.filter((a) => (ms(a.published_at ?? a.created_at) ?? 0) >= istDayStart(c.nowMs) - 29 * DAY_MS).length;
   return { id: "announcements", title: "Announcements", subtitle: `${countText(month)} sent in 30 days`, panes: [{ label: "Recent", blocks: announcementsPane(c, true) }, { label: "All", blocks: announcementsPane(c, false) }] };
 }
-
-// ---------------------------------------------------------------- every admin setting
-
-const onOff = (v: boolean | null | undefined) => (v ? "On" : "Off");
-const setOrNot = (v: string | null | undefined) => (v && v.trim() ? "Set" : "Not set");
-const hrs = (n: number | null | undefined) => (n === null || n === undefined ? "-" : `${n} h`);
-const mins = (n: number | null | undefined) => (n === null || n === undefined ? "-" : `${n} min`);
-const days = (n: number | null | undefined) => (n === null || n === undefined ? "-" : `${n} days`);
-const secs = (n: number | null | undefined) => (n === null || n === undefined ? "-" : `${n} s`);
-
-export function settings(c: BentoCtx): BentoWidgetData {
-  const s = c.inputs.settings;
-  if (!s) return unreadableWidget("settings", "Every admin setting");
-  const groups: { key: string; title: string; rows: [string, string][] }[] = [
-    {
-      key: "Website",
-      title: "Your website",
-      rows: [
-        ["Site name", s.siteName || "Not set"],
-        ["Tagline", s.siteTagline || "Not set"],
-        ["Site description", s.siteDescription ? `Set · ${s.siteDescription.length} characters` : "Not set"],
-        ["Contact email", setOrNot(s.contactEmail)],
-        ["WhatsApp number", s.whatsappNumber ? "Set (hidden here)" : "Not set"],
-        ["Contact phone", s.contactPhone ? "Set (hidden here)" : "Not set"],
-        ["Footer text", setOrNot(s.footerCopyrightText)],
-        ["Developer contact", onOff(s.devContactEnabled)],
-        ["Splash screen", onOff(s.splashEnabled)],
-        ["Splash brand line", setOrNot(s.splashBrandLine)],
-        ["Splash phrase", s.splashPhrase ? "Custom" : "Default"],
-        ["Splash hold", secs(s.splashHoldSeconds)],
-        ["Splash again after", mins(s.splashRevisitMinutes)],
-        ["Follow device theme", onOff(s.followDeviceTheme)],
-        ["Journey step", secs(s.journeyStepSeconds)],
-        ["Farewell banner", secs(s.farewellBannerSeconds)],
-        ["Home-visit page heading", s.homeVisitPageHeading || "Not set"],
-        ["Home-visit page subheading", setOrNot(s.homeVisitPageSubheading)],
-      ],
-    },
-    {
-      key: "Booking",
-      title: "Booking rules",
-      rows: [
-        ["Online lead time", hrs(s.onlineBookingLeadTimeHours)],
-        ["Online refund window", hrs(s.onlineCancellationRefundHours)],
-        ["Home-visit lead time", hrs(s.homeVisitLeadTimeHours)],
-        ["Home-visit refund window", hrs(s.homeVisitCancellationRefundHours)],
-        ["Patient cancel cut-off", mins(s.patientCancelCutoffMinutes)],
-        ["Patient reschedule cut-off", hrs(s.patientRescheduleCutoffHours)],
-        ["Booking horizon", days(s.bookingHorizonDays)],
-        ["Booking languages", Array.isArray(s.bookingLanguages) ? s.bookingLanguages.join(", ") || "-" : "-"],
-        ["Payment tries before access", String(s.paymentTriesBeforeAccess ?? "-")],
-        ["Close abandoned accounts after", days(s.abandonedBookingAccountDays)],
-        ["Payment gateway fee", `${s.paymentGatewayFeePercent}%`],
-      ],
-    },
-    {
-      key: "Programmes",
-      title: "Programmes & home visits",
-      rows: [
-        ["Home visits", onOff(s.homeVisitEnabled)],
-        ["Cash at the door", onOff(s.homeVisitCashEnabled)],
-        ["Home-visit pack validity", days(s.homeVisitDefaultValidityDays)],
-        ["Home visits per bulk schedule", String(s.homeVisitBulkScheduleMax ?? "-")],
-        ["Travel buffer", mins(s.homeVisitTravelBufferMinutes)],
-        ["Package validity", days(s.packageDefaultValidityDays)],
-        ["Lock package to one therapist", onOff(s.packageTherapistLockEnabled)],
-        ["Sessions per bulk schedule", String(s.packageBulkScheduleMax ?? "-")],
-        ["Expiry reminder", `${s.packageExpiryReminderDays ?? "-"} days before`],
-        ["Credit ledger is the source of truth", onOff(s.entitlementLedgerAuthoritative)],
-      ],
-    },
-    {
-      key: "Clinical",
-      title: "Sessions & clinical",
-      rows: [
-        ["Intake specialties on", Array.isArray(s.enabledIntakeSpecialties) ? countText(s.enabledIntakeSpecialties.length) : "-"],
-        ["Care plan expiry", days(s.carePlanDefaultExpiryDays)],
-        ["Care plan max per week", String(s.carePlanMaxFrequencyPerWeek ?? "-")],
-        ["Google Meet", onOff(s.googleMeetEnabled)],
-        ["Meet open access", onOff(s.meetOpenAccessEnabled)],
-        ["Join opens before start", mins(s.joinWindowMinutes)],
-        ["Join stays open after start", mins(s.joinWindowAfterMinutes)],
-        ["Mark completed after", mins(s.sessionCompletedAfterMinutes)],
-        ["Live-check banner after", mins(s.liveCheckBannerAfterMinutes)],
-        ["Sign-out after idle", s.sessionTimeoutMinutes ? mins(s.sessionTimeoutMinutes) : "Off"],
-      ],
-    },
-    {
-      key: "Safety",
-      title: "Who gets in & safety",
-      rows: [
-        ["Mask contact details", onOff(s.contactMaskingEnabled)],
-        ["Contact scan", String(s.contactScanMode ?? "-").replace(/_/g, " ")],
-        ["Risk signals", onOff(s.riskSignalsEnabled)],
-        ["Auto-assign therapist", onOff(s.autoAssignTherapistEnabled)],
-      ],
-    },
-  ];
-  const chipFor = (v: string) => (v === "On" ? { text: "On", tone: "hi" as BentoTone } : v === "Off" ? { text: "Off", tone: "soft" as BentoTone } : undefined);
-  const groupBlock = (g: (typeof groups)[number]) => ({
-    title: `${g.title} · ${g.rows.length}`,
-    blocks: [{ k: "rows" as const, items: g.rows.map(([label, value]) => ({ label, value: chipFor(value) ? "" : value, chip: chipFor(value) })) }],
-  });
-  const total = groups.reduce((sum, g) => sum + g.rows.length, 0);
-  return {
-    id: "settings",
-    title: "Every admin setting",
-    subtitle: `${countText(total)} site settings${c.inputs.settingsChangedAt ? ` · last change ${whenText(c.inputs.settingsChangedAt, c.nowMs)}` : ""}`,
-    panes: [
-      { label: "All", blocks: [{ k: "groups", items: groups.map(groupBlock) }] },
-      ...groups.map((g) => ({ label: g.key, blocks: [{ k: "groups" as const, items: [groupBlock(g)] }] })),
-    ],
-  };
-}
-

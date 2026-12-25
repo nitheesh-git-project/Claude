@@ -7,8 +7,11 @@ import { buildStatsSnapshot } from "@/lib/statsOverview";
 import type { BAppt, BentoInputs } from "@/lib/statsBentoInputs";
 import { loadGaInput } from "@/lib/googleAnalyticsServer";
 import { loadGscIndexInput, loadGscInput } from "@/lib/searchConsoleServer";
-import { refundsByPayment, withRefunds } from "@/lib/paymentRefunds";
+import { everyRefund, refundsByPayment, withRefunds } from "@/lib/paymentRefunds";
 import { parseStatsGoalsRow } from "@/lib/statsGoals";
+import { readHospitalPayoutRecords } from "@/lib/hospitalEarningsServer";
+import type { PayLaterPaymentRow } from "@/lib/patientBalances";
+import { owedToHospitals, owedToTherapists, paidToHospitals, paidToTherapists, type OwedProfile, type OwedSession } from "@/lib/statsOwed";
 
 // The rows behind the Bento stats page, read with the service role (the page
 // is behind its own door, not a Supabase sign-in).
@@ -32,11 +35,11 @@ function rowsOrNull<T>(r: Read<T>): T[] | null {
 const LOG_DAYS = 90;
 
 const APPT_SELECT =
-  "id, razorpay_payment_id, refund_id, patient_id, therapist_id, session_code, slot_time, created_at, status, payment_status, payment_terms, visit_mode, pricing_country, amount_paid_paise, amount_due_paise, list_price_paise, discount_paise, category_id, cash_collected_amount_paise, cash_collected_at, refund_status, refund_amount_paise, refunded_at, completed_at, cancelled_at, no_show, patient_rating, patient_rating_excluded, therapist_rating, therapist_rating_excluded, duration_minutes, visit_area_id, visit_city, promo_code_id, package_purchase_id, home_visit_purchase_id, therapist_payout_paid_at, pay_later_outcome, pay_later_forgiven_paise, meet_link";
+  "id, razorpay_payment_id, refund_id, patient_id, therapist_id, session_code, slot_time, created_at, status, payment_status, payment_terms, visit_mode, pricing_country, amount_paid_paise, amount_due_paise, list_price_paise, discount_paise, category_id, cash_collected_amount_paise, cash_collected_at, refund_status, refund_amount_paise, refunded_at, completed_at, cancelled_at, no_show, patient_rating, patient_rating_excluded, therapist_rating, therapist_rating_excluded, duration_minutes, visit_area_id, visit_city, promo_code_id, package_purchase_id, home_visit_purchase_id, therapist_payout_paid_at, pay_later_outcome, pay_later_forgiven_paise, meet_link, travel_fee_paise, home_list_price_paise, discount_source, cash_remitted_at, therapist_payout_amount_paise, therapist_share_percent_at_completion, hospital_share_percent_at_completion, hospital_id_at_completion";
 
 type PaymentRow = NonNullable<BentoInputs["payments"]>[number] & { razorpay_payment_id: string | null };
 type RefundRow = NonNullable<BentoInputs["razorpayRefunds"]>[number] & { razorpay_refund_id: string; razorpay_payment_id: string; source: string };
-type ApptRow = Omit<BAppt, "visit_mode" | "has_meet_link" | "no_show" | "patient_rating_excluded" | "therapist_rating_excluded"> & {
+type ApptRow = Omit<BAppt, "visit_mode" | "has_meet_link" | "no_show" | "patient_rating_excluded" | "therapist_rating_excluded"> & OwedSession & {
   razorpay_payment_id: string | null;
   refund_id: string | null;
   visit_mode: string | null;
@@ -89,18 +92,18 @@ export async function loadBentoInputs(admin: AdminClient, nowMs: number): Promis
     safe(readAllRows<T>(build as never)).then((r) => (r ? rowsOrNull(r as Read<T>) : null));
 
   const [
-    appointments, profiles, payments, packages, homePacks, tries, failures, razorpayRefunds, refundAttempts,
-    settlements, payoutRequests, payoutBatches, expenses, capital, balance, trustedCodes, carePlans, painAssessments,
+    appointments, profiles, payments, packages, homePacks, tries, failures, razorpayRefunds,
+    hospitalPaid, payLaterPool, payoutRequests, expenses, capital, balance, trustedCodes, carePlans, painAssessments,
     notes, conditionProfiles, conditionChanges, profileChanges, declined, referrals, availability, overrides, risks,
     riskRules, sweep, grievances, dataRequests, deletionsDone, adminLog, impersonations, cookies, cookiesTotal,
     cookiesAnalytics, policy, whatsappConsents, categories, areas, countryPricing, promos, waitlist, emails, whatsapp,
     webhooks, announcements, activity, testimonial, settingsRow, money, goalsRow,
   ] = await Promise.all([
     all<ApptRow>(() => admin.from("appointments").select(APPT_SELECT).order("id", { ascending: true })),
-    all<BentoInputs["profiles"] extends (infer U)[] | null ? U : never>(() =>
+    all<NonNullable<BentoInputs["profiles"]>[number] & OwedProfile>(() =>
       admin
         .from("profiles")
-        .select("id, role, full_name, organization_name, created_at, approved, active, on_leave, on_leave_from, on_leave_to, admin_scope, deleted_at, specialization")
+        .select("id, role, full_name, organization_name, created_at, approved, active, on_leave, on_leave_from, on_leave_to, admin_scope, deleted_at, specialization, revenue_share_percent, home_visit_revenue_share_percent, referred_by_hospital_id")
         .order("id", { ascending: true })
     ),
     all<PaymentRow>(() => admin.from("payments").select("razorpay_payment_id, purpose, status, amount_paise, captured_amount_paise, refunded_paise, target_appointment_id, target_package_purchase_id, target_home_visit_purchase_id, patient_id, created_at, captured_at").order("id", { ascending: true })),
@@ -109,10 +112,10 @@ export async function loadBentoInputs(admin: AdminClient, nowMs: number): Promis
     all(() => admin.from("checkout_payment_tries").select("patient_id, flow, outcome, created_at").gte("created_at", since).order("id", { ascending: true })),
     all(() => admin.from("payment_failure_log").select("error_reason, error_description, created_at, patient_id").gte("created_at", since).order("id", { ascending: true })),
     all<RefundRow>(() => admin.from("razorpay_refunds").select("razorpay_refund_id, razorpay_payment_id, source, amount_paise, status, appointment_id, patient_id, first_seen_at, processed_at, failed_at, gateway_created_at").order("razorpay_refund_id", { ascending: true })),
-    all(() => admin.from("refund_attempts").select("status, amount_paise, appointment_id, created_at, resolved_at").order("id", { ascending: true })),
-    all(() => admin.from("session_settlements").select("appointment_id, therapist_id, hospital_id, gross_paise, therapist_share_paise, partner_share_paise, clinic_share_paise, recognised_at, superseded_at").order("id", { ascending: true })),
+    // What a hospital has been paid, as Who to pay reads it.
+    safe(readHospitalPayoutRecords(admin)),
+    all<PayLaterPaymentRow>(() => admin.from("pay_later_payments").select("id, patient_id, status, unallocated_paise").eq("status", "confirmed").gt("unallocated_paise", 0).order("id", { ascending: true })),
     all(() => admin.from("therapist_payout_requests").select("therapist_id, requested_amount_paise, status, requested_at, completed_at").order("id", { ascending: true })),
-    all(() => admin.from("therapist_payout_batches").select("therapist_id, amount_paise, created_at").order("id", { ascending: true })),
     all(() => admin.from("business_expenses").select("incurred_on, category, amount_paise, cost_class").order("id", { ascending: true })),
     all(() => admin.from("capital_investments").select("amount_paise, present_value_paise").order("id", { ascending: true })),
     all(() => admin.from("balance_sheet_entries").select("as_of, side, label, amount_paise").order("id", { ascending: true })),
@@ -192,9 +195,6 @@ export async function loadBentoInputs(admin: AdminClient, nowMs: number): Promis
   const settings = settingsRow && !settingsRow.error && settingsRow.data
     ? parseAdminSettings(settingsRow.data as Parameters<typeof parseAdminSettings>[0])
     : null;
-  const lastSettingsChange = adminLog
-    ? adminLog.filter((x) => /setting/i.test(x.action)).reduce<string | null>((m, x) => (!m || x.created_at > m ? x.created_at : m), null)
-    : null;
 
   return {
     nowMs,
@@ -207,11 +207,13 @@ export async function loadBentoInputs(admin: AdminClient, nowMs: number): Promis
     moneyQuarter: money && money.status === "ok" ? buildStatsSnapshot(money.inputs, "90d", nowMs) : null,
     tries,
     failures,
-    razorpayRefunds,
-    refundAttempts,
-    settlements,
+    razorpayRefunds: razorpayRefunds && appointments ? everyRefund(razorpayRefunds, appointments) : null,
+    owedTherapists: appointments && profiles ? owedToTherapists(appointments, profiles, nowMs) : null,
+    owedHospitals: appointments && profiles && hospitalPaid ? owedToHospitals(appointments, profiles, hospitalPaid) : null,
+    paidTherapists: appointments && profiles ? paidToTherapists(appointments, profiles) : null,
+    paidHospitals: hospitalPaid ? paidToHospitals(hospitalPaid) : null,
+    payLaterPool,
     payoutRequests,
-    payoutBatches,
     expenses,
     capital,
     balance,
@@ -255,7 +257,6 @@ export async function loadBentoInputs(admin: AdminClient, nowMs: number): Promis
     activity,
     testimonial: testimonial && !testimonial.error && testimonial.data ? testimonial.data : null,
     settings,
-    settingsChangedAt: lastSettingsChange,
     goals: goalsRow && !goalsRow.error && goalsRow.data ? (({ moneyPaise, sessions }) => ({ moneyPaise, sessions }))(parseStatsGoalsRow(goalsRow.data)) : null,
     ga: await gaRead,
     gsc: await gscRead,

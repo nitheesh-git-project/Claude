@@ -318,10 +318,13 @@ client is the only writer and the log is append-only from any session.
     door at all; the page and the route say nothing about who it is for.
     Off by default; recommended once the page shows real figures.
   - **Behind the door is the Bento board, and every figure is one the back
-    office already holds.** Eleven sections in a labelled sidebar (`?s=`:
+    office already holds.** Ten sections in a labelled sidebar (`?s=`:
     Overview, Analytics, Live View, Visitors & search (`?s=live`), People,
-    Sessions, Money, Catalog & pricing, Trust &
-    safety, Settings, System health), one set of filters for every widget
+    Sessions, Money, Prices & areas (`catalog`), Safety & privacy (`trust`),
+    Messages & system (`health`)); there is no Settings section, because the
+    admin already shows every setting. A section's small count is how many
+    wait for somebody (`bentoBadges`) and is not drawn at zero or when it
+    could not be read. One set of filters for every widget
     (a time range, `?mode=online|home`, `?country=india|abroad`; India is
     `pricing_country` null or `IN`) and a widget's own override
     (`?f_<widget>=mode.country`). The time range is one button
@@ -370,8 +373,11 @@ client is the only writer and the log is append-only from any session.
     its name, drawn as an icon), and the open section stays in view in the
     sideways section list. Chart colours come
     from one palette checked for colour-blind separation in both themes
-    (`--c-*` in `stats-bento.css`), and every mark is named in text. Home leads with money and orders; the widgets listed in
-    `BENTO_NOT_HOME` are held back from the shipped Home. "Edit" (Home only)
+    (`--c-*` in `stats-bento.css`), and every mark is named in text. Home ships
+    eight cards (`BENTO_HOME`): money in, online payments, sessions today,
+    no therapist yet, live visitors, what you owe, what patients owe, and
+    the month's goals. Everything else is `BENTO_NOT_HOME`: one click away
+    in its section, or added with "Edit". "Edit" (Home only)
     arranges it on a copy -- drag or arrow buttons to move, S/M/L/Full,
     remove, "Add widgets" from any section, "Reset to default" -- and Done
     keeps it in that browser's `localStorage` (`mr-stats-home`; the older
@@ -409,17 +415,15 @@ client is the only writer and the log is append-only from any session.
     stretch.** `statsBentoAnalytics.ts` (its line charts' points and scale
     pure in `statsSeries.ts`) reads the page's range, filters and
     comparison like any section. Sales are money that arrived, by when it
-    arrived: captured online payments plus cash taken at the door. *Gross*
-    adds back what a promo code took off (`discount_paise`, once per
-    session however many payments it took); *total* is gross less
+    arrived: captured online payments plus cash taken at the door. *Sales before discounts* add back what a promo code took off (`discount_paise`, once per
+    session however many payments it took); *total* is that less
     discounts less processed refunds, so a point of the chart may go below
-    zero and is drawn there. An *order* is one such payment; the average is
-    what was received per order. *Returning* is a patient's second payment
+    zero and is drawn there; a figure below zero compares as "Higher" or
+    "Lower", with no percentage. The average is what was received per payment. *Returning* is a patient's second payment
     or later, within the filters that are on; *completed* leaves out
-    no-shows, as the goals do. *Conversion over time* is checkouts paid
-    over checkouts opened; a point with none is a gap, never 0%. A rate or
+    no-shows, as the goals do. *How many finish paying* is checkouts paid over checkouts opened; a point with none is a gap, never 0%. A rate or
     an average takes five to seven days to a point from 14 days up,
-    because one order a day is only ever 0% or 100%. Visits and devices are
+    because one payment a day is only ever 0% or 100%. Visits and devices are
     Google Analytics' daily report (180 days, date and device only) for a
     range of whole days; an hours window, or a site with no GA, counts new
     visitors who answered the cookie banner and its subtitle says so. The
@@ -441,7 +445,7 @@ client is the only writer and the log is append-only from any session.
     Visitors are the larger of Google's count and the site's own records
     (cookie answers, signed-in activity), never the sum, which would count
     some twice; someone who declines analytics and does not sign in is not
-    seen by either. *Customer behaviour* covers ten minutes, counts people from the
+    seen by either. *What people are doing* covers ten minutes, counts people from the
     site's own bookings and payments (Google's realtime report fails for a
     question by event), and each step is part of the one before it. A source that failed is "couldn't read",
     never a smaller figure (so if Google is connected and does not answer,
@@ -468,13 +472,33 @@ client is the only writer and the log is append-only from any session.
     `buildStatsSnapshot` (`src/lib/statsOverview.ts`) over
     `src/lib/statsDataServer.ts`, so it matches Admin -> Money -> This month
     for the same days to the paisa.
+  - **A balance here is the admin's balance, from the same sum.** *You owe*
+    is therapists net of the cash they hold plus hospitals' shares
+    (`statsOwed.ts`, over the payout and settlement maths the admin uses), so
+    it equals Admin Home's *You owe*; *Patients owe* is
+    `computeClinicReceivable`. Neither follows the page's range. *Money out*
+    is therapists and hospitals paid, expenses, and every refund that reached
+    a patient (`everyRefund`). One that cannot be worked out says so, never
+    ₹0. *Online payments* counts each time somebody went to pay, by how it
+    ended; cash at the door is money in and is not one of them. Every column
+    the page selects must be in `schema.sql` (`statsBentoColumns.test.ts`):
+    one that is not fails the whole read, which is how two money cards once
+    went blank.
+  - **A section closes its rows, and quiet cards go last.** `SECTION_ROWS`
+    sets which cards share a row, `bentoFillRows` widens the last so none is
+    left short, `bentoTabletSpans` does the same two across. Cards with only
+    words to show ("Nobody is waiting", `isQuietWidget`) sit together after
+    the ones with figures (`quietLast`); one that could not be read is not
+    quiet and stays put. Sources not connected are named once, on one "Not
+    connected yet" card, not on a card each. A Home somebody arranged keeps
+    their order and widths. No text under 13px, nothing to press under 44px.
   - **Names are initials, built on the server, unless an admin shows them --
     and every reveal is logged first.** A person reaches the page only
     through `person` / `therapist` (`src/lib/statsBentoCommon.ts`), which
     mask ("A••• R•••", "Dr. K••• S•••") unless the render was asked for names.
     It is asked only for a signed-in admin who can manage People
     (`scopeCanManage(scope, "people")`), and only that admin sees "Show
-    names" and the eye on each widget with names. Showing them is
+    names" on the page and in the ⋯ menu of each widget with names. Showing them is
     `POST /api/admin/stats-names` (`requireAdminScope("people")`, a valid
     door pass required): it writes `stats.names_revealed` to
     `admin_activity_log` (append-only by trigger) and gives the pass only
@@ -488,8 +512,7 @@ client is the only writer and the log is append-only from any session.
     email, phone, message, note, Meet link (reduced to "has one") or trusted
     code value is read for the page. Partner hospitals show their
     organisation's name and sessions their session code. A profile change
-    request shows which fields, never the new values; Settings hides the
-    clinic's contact values. Visitor locations and traffic sources come
+    request shows which fields, never the new values. Visitor locations and traffic sources come
     from Google Analytics through read-only access (a service account, or an OAuth refresh token for a person who can see the property)
     (`googleAnalyticsServer.ts`; `GA4_*`, server-only) and are aggregates
     only -- cities, countries, channels, counts; no user or client id is
@@ -525,7 +548,7 @@ client is the only writer and the log is append-only from any session.
     and Visitors & search re-read once a minute while the tab is visible.
   - The page stands alone (`isStatsRoute`: no Navbar, no Footer) but keeps
     the debug bar, and is `noindex`.
-  Tests: `statsDoor.test.ts` (the names pass too), `statsOverview.test.ts`, `statsBento.test.ts` (picked dates and the time range too), `statsRangePicker.test.ts`, `statsCompare.test.ts`, `statsDrill.test.ts`, `statsGoals.test.ts`, `statsWeekly.test.ts`; `e2e/stats-door.spec.ts`; `/stats` is in the
+  Tests: `statsDoor.test.ts` (the names pass too), `statsOverview.test.ts`, `statsBento.test.ts` (picked dates and the time range too), `statsBentoColumns.test.ts`, `statsOwed.test.ts`, `statsRangePicker.test.ts`, `statsCompare.test.ts`, `statsDrill.test.ts`, `statsGoals.test.ts`, `statsWeekly.test.ts`; `e2e/stats-door.spec.ts`; `/stats` is in the
   accessibility scan's `PAGES`.
 - **Rate limiting is Postgres, not Redis, and it fails open.** 173 route
   handlers had nothing throttled. `src/lib/rateLimit.ts` holds the named

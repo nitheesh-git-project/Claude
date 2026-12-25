@@ -231,14 +231,14 @@ const CHART_HEIGHT = 150;
 // ---------------------------------------------------------------- the four headline figures
 
 export function anGross(c: BentoCtx): BentoWidgetData {
-  const title = "Gross sales";
+  const title = "Sales before discounts";
   const d = salesOf(c);
   if (!d) return unreadableWidget("anGross", title);
   const k = seriesBuckets(c.f, c.nowMs, firstOf(d.sales));
   const figure = (b: Span) => add(d.sales.filter(inSpan(b)), gross);
   return widget("anGross", title, about(c, "Before discounts and refunds"), [
     { k: "big", value: wholeInr(figure(bounds(c))), size: "md", delta: deltaOf(c, figure) },
-    line("Gross sales over time", "paise", k, (s) => sumByBucket(s, d.sales, (x) => x.t, gross), { compact: true }),
+    line("Sales before discounts, over time", "paise", k, (s) => sumByBucket(s, d.sales, (x) => x.t, gross), { compact: true }),
   ]);
 }
 
@@ -276,27 +276,27 @@ export function anCompleted(c: BentoCtx): BentoWidgetData {
     .map((a) => ({ t: ms(a.completed_at ?? a.slot_time) }))
     .filter((x): x is { t: number } => x.t !== null);
   const figure = (b: Span) => done.filter(inSpan(b)).length;
-  return widget("anCompleted", title, about(c, "Delivered to patients"), [
+  return widget("anCompleted", title, about(c, "Done with patients"), [
     { k: "big", value: countText(figure(bounds(c))), size: "md", delta: deltaOf(c, figure) },
     line("Sessions completed over time", "count", seriesBuckets(c.f, c.nowMs, firstOf(done)), (s) => sumByBucket(s, done, (x) => x.t), { compact: true }),
   ]);
 }
 
 export function anOrders(c: BentoCtx): BentoWidgetData {
-  const title = "Paid orders";
+  const title = "Payments";
   const d = salesOf(c);
   if (!d) return unreadableWidget("anOrders", title);
   const figure = (b: Span) => d.sales.filter(inSpan(b)).length;
   return widget("anOrders", title, about(c, "Paid online, or cash at the door"), [
     { k: "big", value: countText(figure(bounds(c))), size: "md", delta: deltaOf(c, figure) },
-    line("Paid orders over time", "count", seriesBuckets(c.f, c.nowMs, firstOf(d.sales)), (s) => sumByBucket(s, d.sales, (x) => x.t), { compact: true }),
+    line("Payments over time", "count", seriesBuckets(c.f, c.nowMs, firstOf(d.sales)), (s) => sumByBucket(s, d.sales, (x) => x.t), { compact: true }),
   ]);
 }
 
 // ---------------------------------------------------------------- sales over time, and how they add up
 
 export function anSales(c: BentoCtx): BentoWidgetData {
-  const title = "Total sales over time";
+  const title = "Total sales";
   const d = salesOf(c);
   if (!d) return unreadableWidget("anSales", title);
   const k = seriesBuckets(c.f, c.nowMs, firstOf(d.sales));
@@ -322,11 +322,11 @@ export function signed(paise: number): string {
 }
 
 export function anBreakdown(c: BentoCtx): BentoWidgetData {
-  const title = "Total sales breakdown";
+  const title = "How the total adds up";
   const d = salesOf(c);
   if (!d) return unreadableWidget("anBreakdown", title);
   const parts: { label: string; figure: (b: Span) => number; less?: boolean; better: BetterWay; total?: boolean }[] = [
-    { label: "Gross sales", figure: (b) => add(d.sales.filter(inSpan(b)), gross), better: "up" },
+    { label: "Sales before discounts", figure: (b) => add(d.sales.filter(inSpan(b)), gross), better: "up" },
     { label: "Discounts", figure: (b) => add(d.sales.filter(inSpan(b)), (s) => s.discount), less: true, better: "none" },
     { label: "Refunds", figure: (b) => add(d.refunds.filter(inSpan(b)), (r) => r.paise), less: true, better: "down" },
     { label: "Total sales", figure: (b) => totalSales(d, b), better: "up", total: true },
@@ -338,7 +338,7 @@ export function anBreakdown(c: BentoCtx): BentoWidgetData {
   };
   const cash = (x: Span) => add(d.sales.filter(inSpan(x)).filter((s) => s.cash), (s) => s.paise);
   const online = (x: Span) => add(d.sales.filter(inSpan(x)).filter((s) => !s.cash), (s) => s.paise);
-  return widget("anBreakdown", title, about(c, "How the total adds up"), [
+  return widget("anBreakdown", title, about(c, "Sales, less what came off"), [
     { k: "rows", items: parts.map(row) },
     { k: "label", text: "How it was paid, before refunds" },
     {
@@ -369,7 +369,7 @@ export function anByType(c: BentoCtx): BentoWidgetData {
 }
 
 export function anAverage(c: BentoCtx): BentoWidgetData {
-  const title = "Average order value over time";
+  const title = "Average payment";
   const d = salesOf(c);
   if (!d) return unreadableWidget("anAverage", title);
   const figure = (b: Span) => {
@@ -377,9 +377,9 @@ export function anAverage(c: BentoCtx): BentoWidgetData {
     return rows.length ? add(rows, (s) => s.paise) / rows.length : null;
   };
   const now = figure(bounds(c));
-  return widget("anAverage", title, about(c, "What one paid order brings in"), [
+  return widget("anAverage", title, about(c, "What one payment brings in"), [
     { k: "big", value: now === null ? "-" : wholeInr(now), size: "md", delta: rateDelta(c, figure) },
-    line("Average order value", "paise", seriesBuckets(c.f, c.nowMs, firstOf(d.sales), true), (s) => averageSeries(sumByBucket(s, d.sales, (x) => x.t, (x) => x.paise), sumByBucket(s, d.sales, (x) => x.t)), { height: CHART_HEIGHT, average: true }),
+    line("Average payment", "paise", seriesBuckets(c.f, c.nowMs, firstOf(d.sales), true), (s) => averageSeries(sumByBucket(s, d.sales, (x) => x.t, (x) => x.paise), sumByBucket(s, d.sales, (x) => x.t)), { height: CHART_HEIGHT, average: true }),
   ]);
 }
 
@@ -425,18 +425,18 @@ export function anPromo(c: BentoCtx): BentoWidgetData {
   const by = new Map<string, Sale[]>();
   for (const s of used) by.set(s.promoId as string, [...(by.get(s.promoId as string) ?? []), s]);
   const top = [...by.entries()].map(([id, rows]) => ({ id, rows, paise: add(rows, (s) => s.paise) })).sort((x, y) => y.paise - x.paise).slice(0, 5);
-  return widget("anPromo", title, about(c, "Orders that used a code"), [
+  return widget("anPromo", title, about(c, "Payments that used a code"), [
     top.length
       ? {
           k: "list",
           plain: true,
           items: top.map((x) => ({
             title: codes.get(x.id) ?? "Removed code",
-            sub: `${plural(x.rows.length, "order")} · ${inr(add(x.rows, (s) => s.discount))} off`,
+            sub: `${plural(x.rows.length, "payment")} · ${inr(add(x.rows, (s) => s.discount))} off`,
             right: inr(x.paise),
           })),
         }
-      : nothing(c, "No order used a promo code"),
+      : nothing(c, "No payment used a promo code"),
   ]);
 }
 
@@ -515,7 +515,7 @@ export function anDevices(c: BentoCtx): BentoWidgetData {
   const source = "From Google Analytics";
   const { b, capped } = reach(c);
   const ga = c.inputs.ga;
-  if (!ga || ga.state === "not-set-up") return widget("anDevices", title, source, [{ k: "empty", text: GA_NOTE, tone: "off" }], false);
+  if (!ga || ga.state === "not-set-up") return { ...widget("anDevices", title, source, [{ k: "empty", text: GA_NOTE, tone: "off" }], false), notConnected: GA_NOTE };
   const rows = gaVisits(c);
   if (ga.state !== "ok" || !rows) return unreadableWidget("anDevices", title);
   if (!wholeDays(b)) return widget("anDevices", title, source, [{ k: "empty", text: GA_CUSTOM_NOTE, tone: "off" }], false);
@@ -556,7 +556,7 @@ export function anLanding(c: BentoCtx): BentoWidgetData {
 // ---------------------------------------------------------------- how many of them paid
 
 export function anConversion(c: BentoCtx): BentoWidgetData {
-  const title = "Checkout conversion over time";
+  const title = "How many finish paying";
   if (!c.inputs.payments || !c.inputs.appointments) return unreadableWidget("anConversion", title);
   const { apptById, packCountry } = maps(c.inputs);
   const orders = c.inputs.payments
@@ -573,7 +573,7 @@ export function anConversion(c: BentoCtx): BentoWidgetData {
   };
   const now = counts(bounds(c));
   const share = rate(bounds(c));
-  return widget("anConversion", title, about(c, "Checkouts opened that ended in a payment"), [
+  return widget("anConversion", title, about(c, "Of everyone who went to pay"), [
     {
       k: "big",
       value: share === null ? "-" : `${Math.round(share)}%`,
@@ -581,12 +581,12 @@ export function anConversion(c: BentoCtx): BentoWidgetData {
       size: "md",
       delta: rateDelta(c, rate),
     },
-    line("Checkouts paid", "pct", seriesBuckets(c.f, c.nowMs, firstOf(orders), true), (s) => ratioSeries(sumByBucket(s, orders.filter((o) => o.paid), (o) => o.t), sumByBucket(s, orders, (o) => o.t)), { height: CHART_HEIGHT, average: true }),
+    line("Share who finished paying", "pct", seriesBuckets(c.f, c.nowMs, firstOf(orders), true), (s) => ratioSeries(sumByBucket(s, orders.filter((o) => o.paid), (o) => o.t), sumByBucket(s, orders, (o) => o.t)), { height: CHART_HEIGHT, average: true }),
   ]);
 }
 
 export function anFunnel(c: BentoCtx): BentoWidgetData {
-  const title = "Conversion breakdown";
+  const title = "From first visit to paying";
   if (!c.inputs.cookies || !c.inputs.profiles || !c.inputs.appointments || !c.inputs.payments) return unreadableWidget("anFunnel", title);
   const { b, capped } = reach(c);
   const prev = capped ? null : previousBounds(c);

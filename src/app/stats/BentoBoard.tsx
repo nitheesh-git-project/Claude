@@ -18,12 +18,13 @@ import {
   BADGE_MEANINGS,
   BENTO_COUNTRIES,
   BENTO_MODES,
-  BENTO_NOT_HOME,
+  BENTO_HOME,
+  bentoFillRows,
+  bentoTabletSpans,
   bentoPhoneStack,
   BENTO_SECTION_WIDGETS,
   BENTO_SECTIONS,
   BENTO_WIDGET_TITLES,
-  BENTO_HOME_COMPACT,
   BENTO_KPI_WIDGETS,
   HOME_SIZES,
   addHomeItem,
@@ -51,7 +52,7 @@ import {
   type BentoWidgetId,
   type HomeLayout,
 } from "@/lib/statsBento";
-import { widgetsCsv, zipFiles, type BentoWidgetData } from "@/lib/statsBentoBlocks";
+import { isQuietWidget, quietLast, splitConnected, widgetsCsv, zipFiles, type BentoWidgetData } from "@/lib/statsBentoBlocks";
 import type { StatsDrillLink } from "@/lib/statsDrill";
 import { useDialogChrome } from "@/lib/useDialogChrome";
 import { formatClinicDateTime, formatClinicTime } from "@/lib/formatDateTime";
@@ -92,7 +93,6 @@ const ICONS: Record<string, string> = {
   money: "M3 6.5h18v11H3zM12 14.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5M6.5 9.5v5M17.5 9.5v5",
   catalog: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
   trust: "M12 3l8 3v6c0 4.8-3.4 7.9-8 9-4.6-1.1-8-4.2-8-9V6zM8.8 12l2.2 2.2 4.3-4.4",
-  settings: "M4 7h10M18 7h2M4 17h4M12 17h8M14 5v4M8 15v4",
   health: "M3 12h4l2.5-6 5 12 2.5-6h4",
   filter: "M4 6h16M7 12h10M10 18h4",
   arrow: "M7 17L17 7M9 7h8v8",
@@ -124,7 +124,7 @@ function Icon({ d, size = 18 }: { d: string; size?: number }) {
   );
 }
 
-const REPORT_SECTIONS: Exclude<BentoSection, "overview">[] = ["analytics", "money", "sessions", "people", "live", "catalog", "trust", "health", "settings"];
+const REPORT_SECTIONS: Exclude<BentoSection, "overview">[] = ["analytics", "money", "sessions", "people", "live", "catalog", "trust", "health"];
 
 function sectionWord(s: BentoSection): string {
   return BENTO_SECTIONS.find((x) => x.id === s)?.label ?? s;
@@ -504,10 +504,20 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
 
   const editing = section === "overview" && draft !== null;
   const homeNow = editing && draft ? draft : home;
-  const visible: BentoWidgetId[] = section === "overview" ? homeNow.items.map((x) => x.id) : BENTO_SECTION_WIDGETS[section];
+  // A section says once what is not connected yet, instead of a card apiece.
+  const { on: listed, waiting } = splitConnected(section === "overview" ? [] : BENTO_SECTION_WIDGETS[section], widgets);
+  // A Home the viewer arranged keeps their order and widths; everything else puts its quiet cards last and closes its rows.
+  const arranged = section === "overview" && (editing || homeNow.custom);
+  const shipped = new Map(homeNow.items.map((x) => [x.id, x.span]));
+  const visible: BentoWidgetId[] = arranged ? homeNow.items.map((x) => x.id) : quietLast(section === "overview" ? homeNow.items.map((x) => x.id) : listed, widgets);
+  const own = (quiet: boolean) =>
+    bentoFillRows(visible.filter((id) => isQuietWidget(widgets[id]) === quiet).map((id) => ({ id, span: (section === "overview" ? shipped.get(id) : undefined) ?? bentoTile(id).span })));
+  const tiles = arranged ? homeNow.items : [...own(false), ...own(true)];
+  const tabletSpans = bentoTabletSpans(tiles.map((t) => t.span));
+  const placed = new Map(tiles.map((t, i) => [t.id, { span: t.span, tablet: tabletSpans[i] }]));
   // A phone stacks Home as shipped by what needs a person first. The elements
   // themselves move (not CSS order), so the keyboard meets them as seen.
-  const stacked = section === "overview" && onPhone && !editing && !home.custom ? bentoPhoneStack(visible) : visible;
+  const stacked = section === "overview" && onPhone && !editing && !home.custom ? quietLast(bentoPhoneStack(visible), widgets) : visible;
   const filterWords = [
     filters.mode === "online" ? "Online" : filters.mode === "home" ? "Home visits" : null,
     filters.country === "india" ? "India" : filters.country === "abroad" ? "Outside India" : null,
@@ -525,7 +535,7 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
   // Live View is always today and everyone, so it takes no range, filter, name or report.
   const onLive = section === "liveview";
   const activeNow = onLive && liveRead ? liveRead.now : (live?.now ?? null);
-  const badge = (id: BentoSection) => (id === "liveview" && onLive && liveRead ? (liveRead.now?.toLocaleString("en-IN") ?? "") : badges[id]);
+  const badge = (id: BentoSection) => (id === "liveview" && onLive && liveRead ? (liveRead.now ? liveRead.now.toLocaleString("en-IN") : "") : badges[id]);
   const title = section === "overview" ? "Stats dashboard" : sectionWord(section);
 
   const makePdf = async (base: string) => {
@@ -604,19 +614,15 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
   };
 
   const card = (id: BentoWidgetId, index: number) => {
-    const tile = bentoTile(id);
-    const item = section === "overview" ? homeNow.items.find((x) => x.id === id) : undefined;
-    const span = item ? item.span : section === "settings" && id === "settings" ? 12 : tile.span;
-    // As shipped, a phone's Home keeps to the essentials; a Home the viewer
-    // arranged shows exactly what they chose, everywhere.
-    const compactHidden = section === "overview" && !editing && !home.custom && !BENTO_HOME_COMPACT.includes(id) && !BENTO_NOT_HOME.includes(id);
+    const { span, tablet } = placed.get(id) ?? { span: 6 as BentoSpan, tablet: 6 };
+    const tint = (section === "overview" ? BENTO_HOME.find((w) => w.id === id)?.tint : undefined) ?? bentoTile(id).tint;
     return (
       <BentoCard
         key={id}
         data={widgets[id]}
         span={span}
-        tint={tile.tint}
-        extraClass={[BENTO_KPI_WIDGETS.includes(id) ? "bx-kpi" : "", compactHidden ? "bx-wide-only" : "", dragId === id ? "bx-dragging" : "", dropId === id ? "bx-dropping" : ""].filter(Boolean).join(" ")}
+        tint={isQuietWidget(widgets[id]) ? "card" : tint}
+        extraClass={[`bx-t${tablet}`, BENTO_KPI_WIDGETS.includes(id) ? "bx-kpi" : "", dragId === id ? "bx-dragging" : "", dropId === id ? "bx-dropping" : ""].filter(Boolean).join(" ")}
         showArrow={section === "overview"}
         onOpenSection={() => goSection(bentoWidgetSection(id))}
         override={overrides[id] ?? null}
@@ -628,7 +634,7 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
         onExpand={() => setExpanded(id)}
         onCsv={() => downloadWidgetCsv(id)}
         onRemoveHome={section === "overview" && !editing ? () => removeFromHomeNow(id) : null}
-        eye={canReveal && widgets[id].hasNames ? { on: namesOn, busy: namesBusy, onClick: () => (namesOn ? hideNames() : askToShowNames(id)) } : null}
+        eye={canReveal && widgets[id].hasNames ? { on: namesOn, onClick: () => (namesOn ? hideNames() : askToShowNames(id)) } : null}
         edit={
           editing
             ? {
@@ -963,6 +969,21 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
               )}
               {!onLive && <div className={`bx-grid${editing ? " bx-editing" : ""}${section === "analytics" ? " bx-analytics" : ""}`} data-testid={`stats-section-${section}`}>
                 {stacked.map((id) => card(id, visible.indexOf(id)))}
+                {waiting.length > 0 && (
+                  <section className="bx-card bx-s12 bx-t6 t-card" aria-labelledby="bx-w-waiting" data-testid="stats-not-connected">
+                    <div className="bx-cardhd">
+                      <h2 id="bx-w-waiting">Not connected yet</h2>
+                    </div>
+                    <ul className="bx-waiting">
+                      {waiting.map((w) => (
+                        <li key={w.note}>
+                          <p>{w.note}</p>
+                          <p className="bx-label">{`Will show here: ${w.titles.join(", ")}.`}</p>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
                 {editing && (
                   <div
                     className={`bx-dropend bx-s12${dropId === "end" ? " bx-dropping" : ""}`}
@@ -1137,7 +1158,7 @@ function UpdatedAgo() {
     return () => window.clearInterval(t);
   }, []);
   const s = Math.max(0, Math.round((now - since) / 1000));
-  return <span style={{ fontWeight: 500 }}>{s < 5 ? "· updated just now" : s < 60 ? `· updated ${s} s ago` : `· updated ${Math.floor(s / 60)} min ago`}</span>;
+  return <span className="bx-updated">{s < 5 ? "· updated just now" : s < 60 ? `· updated ${s} s ago` : `· updated ${Math.floor(s / 60)} min ago`}</span>;
 }
 
 function BentoCard({
@@ -1176,7 +1197,7 @@ function BentoCard({
   onCsv: () => void;
   /** Present on Home outside Edit mode. */
   onRemoveHome: (() => void) | null;
-  eye: { on: boolean; busy: boolean; onClick: () => void } | null;
+  eye: { on: boolean; onClick: () => void } | null;
   /** Present while Home is being edited. */
   edit: {
     place: number;
@@ -1202,6 +1223,7 @@ function BentoCard({
     ...(data.filterable ? [{ key: "filter", label: override ? "Change this widget's filter" : "Filter this widget only", icon: ICONS.filter, onSelect: onToggleFilter }] : []),
     { key: "csv", label: "Download as CSV", icon: ICONS.download, onSelect: onCsv },
     ...(drill ? [{ key: "drill", label: `Open ${drill.label} in the admin`, icon: ICONS.external, href: drill.href }] : []),
+    ...(eye ? [{ key: "names", label: eye.on ? "Hide names" : "Show names", icon: eye.on ? ICONS.eyeOff : ICONS.eye, onSelect: eye.onClick }] : []),
     ...(onRemoveHome ? [{ key: "remove", label: "Remove from Home", icon: ICONS.close, onSelect: onRemoveHome }] : []),
   ];
   const size = edit ? homeSizeOf(edit.span) : null;
@@ -1272,11 +1294,6 @@ function BentoCard({
           {subtitle && <span className="bx-sub">{subtitle}</span>}
         </div>
         <span className="bx-cardbtns" hidden={!!edit}>
-          {eye && (
-            <button type="button" className={`bx-iconbtn${eye.on ? " on" : ""}`} aria-pressed={eye.on} disabled={eye.busy} aria-label={eye.on ? "Hide names" : `Show names in ${data.title}`} onClick={eye.onClick}>
-              <Icon d={eye.on ? ICONS.eyeOff : ICONS.eye} size={17} />
-            </button>
-          )}
           {!edit && <WidgetMenu title={data.title} items={menu} onOpenChange={setMenuOpen} />}
         </span>
       </div>

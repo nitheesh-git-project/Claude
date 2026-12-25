@@ -29,7 +29,7 @@ export default function StatsCloseDoor() {
         type="button"
         onClick={closeDoor}
         disabled={closing}
-        className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-300 bg-white px-3.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal-200 disabled:opacity-60"
+        className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-300 bg-white px-3.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal-200 disabled:opacity-60"
       >
         <i aria-hidden="true" className={`fa-solid ${closing ? "fa-circle-notch fa-spin" : "fa-door-closed"}`}></i>
         {/* On a phone the words are read aloud but not drawn, so the header keeps to one row. */}

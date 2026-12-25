@@ -512,19 +512,23 @@ and faint in the corner on a wide screen. A wrong try keeps what was typed,
 turns the field rose and says how many tries are left.
 `POST /api/stats-door` checks it, `DELETE` closes the door again,
 `POST /api/admin/stats-door` saves the settings. Behind the door is the
-stats page, a Bento board of 79 widgets in eleven sections (Overview, Analytics,
-Live View, Visitors & search, People, Sessions, Money, Catalog & pricing, Trust & safety, Settings,
-System health). Analytics is laid out the way a shop's analytics page is:
-gross sales, returning patients, sessions completed and paid orders across
-the top (two by two on a phone), total sales over time against the period
-before, how that total adds up (gross, discounts, refunds), then sales by
-type, condition and promo code, average order value, visits, devices,
-countries, first pages, checkout conversion, and which months' new patients
+stats page, a Bento board of 75 widgets in ten sections (Overview, Analytics,
+Live View, Visitors & search, People, Sessions, Money, Prices & areas,
+Safety & privacy, Messages & system). Overview is eight cards: money in,
+online payments, sessions today, sessions with no therapist, live visitors,
+what you owe, what patients owe and the month's goals. A small count beside a
+section is how many wait there. What isn't connected yet is named once, on one
+card. Analytics is laid out the way a shop's analytics page is:
+sales before discounts, returning patients, sessions completed and payments
+across the top (two by two on a phone), total sales over time against the period
+before, how that total adds up (before discounts, discounts, refunds), then sales by
+type, condition and promo code, the average payment, visits, devices,
+countries, first pages, how many finish paying, and which months' new patients
 came back. Live View is a globe (or a flat map) of recent visitors, blue dots,
 and today's orders, purple diamonds, that reads itself again every ten
-seconds: visitors in the last five minutes, today's sales, sessions and
-orders, who started a booking, opened payment or paid in the last ten
-minutes, top locations, new and returning customers and top products. It has
+seconds: visitors in the last five minutes, today's money in, visits and
+payments, who is booking, paying or has paid in the last ten minutes, where
+visitors are, new and returning patients and what sold most. It has
 place search, full screen and a button that hides the figures; on a phone the
 globe comes first and zooms with a pinch. It is always today and everyone, so
 it takes no range or filter. Elsewhere, one range (Today, 7D, 30D, 90D, All, or picked dates within the
@@ -541,8 +545,7 @@ the monthly goals set on Settings -> Sign-in & security -> "Stats page goals
 and weekly summary" (`POST /api/admin/stats-goals`), which also picks the
 admins who get a weekly summary email every Monday morning (figures only,
 "Weekly stats summary" on Settings -> Emails). On a phone, Home stacks its
-essentials most urgent first. Home leads
-with money in and orders; "Edit" arranges Home in that browser (move by
+essentials most urgent first. "Edit" arranges Home in that browser (move by
 drag or arrows, S/M/L/Full sizes, remove, add any widget, reset to the
 default), and "Create report" downloads the chosen sections as a PDF on the
 clinic letterhead, laid out like the admin data exports

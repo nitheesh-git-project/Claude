@@ -65,7 +65,6 @@ export const STATS_DRILL: Partial<Record<BentoWidgetId, StatsDrillTarget>> = {
   adminActivity: { section: "settings", tab: "more", sub: "activity", label: "All activity" },
   promos: { section: "catalog", tab: "offers", label: "Offers & codes" },
   announcements: { section: "settings", tab: "clinic", sub: "announcements", label: "Send a notification" },
-  settings: { section: "settings", tab: "clinic", sub: "booking", label: "Booking rules" },
   messages: { section: "settings", tab: "more", sub: "emails", label: "Emails" },
   ops: { section: "settings", tab: "more", sub: "health", label: "System health" },
 };

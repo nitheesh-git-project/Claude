@@ -83,7 +83,37 @@ export type BentoWidgetData = {
   hasNames?: boolean;
   /** Reads the mode and country filters, so it carries the funnel. */
   filterable?: boolean;
+  /** Set when the service behind it is not connected at all: the sentence that
+   *  says so. A section says it once for every widget waiting on it. */
+  notConnected?: string;
 };
+
+/** The widgets with a service behind them, and the ones still waiting for theirs, grouped by what is missing. */
+export function splitConnected<T extends string>(ids: readonly T[], widgets: Record<T, BentoWidgetData>): { on: T[]; waiting: { note: string; titles: string[] }[] } {
+  const on: T[] = [];
+  const waiting: { note: string; titles: string[] }[] = [];
+  for (const id of ids) {
+    const { notConnected: note, title } = widgets[id];
+    if (!note) on.push(id);
+    else {
+      const had = waiting.find((w) => w.note === note);
+      if (had) had.titles.push(title);
+      else waiting.push({ note, titles: [title] });
+    }
+  }
+  return { on, waiting };
+}
+
+/** Whether a widget has nothing but words to show ("Nobody is waiting"). One that could not be read is not quiet: that has to be seen. */
+export function isQuietWidget(w: BentoWidgetData): boolean {
+  return w.panes.every((p) => p.blocks.every((b) => b.k === "note" || b.k === "label" || (b.k === "empty" && b.tone !== "error")));
+}
+
+/** The cards with something to show first, then the quiet ones together: side by side they are all short, and none stands tall and empty beside a full one. */
+export function quietLast<T extends string>(ids: readonly T[], widgets: Record<T, BentoWidgetData>): T[] {
+  const quiet = (id: T) => isQuietWidget(widgets[id]);
+  return [...ids.filter((id) => !quiet(id)), ...ids.filter(quiet)];
+}
 
 /** The one sentence a widget shows when its rows could not be read. */
 export const BENTO_UNREADABLE = "We couldn't read this one just now. Every other figure on the page is unaffected.";

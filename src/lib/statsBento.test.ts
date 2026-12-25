@@ -22,6 +22,9 @@ import {
   parseBentoFilters,
   parseCustomRange,
   bentoVisibleWidgets,
+  bentoFillRows,
+  bentoTabletSpans,
+  bentoTile,
   bentoWidgetSection,
   countryMatches,
   istDayStart,
@@ -46,8 +49,9 @@ import {
   resizeHomeItem,
   serializeHomeLayout,
   widgetsOffHome,
+  type BentoWidgetId,
 } from "./statsBento";
-import { BENTO_UNREADABLE, REPORT_COLUMNS, crc32, statsReportRows, unreadableWidget, widgetsCsv, zipFiles, type BentoWidgetData } from "./statsBentoBlocks";
+import { BENTO_UNREADABLE, REPORT_COLUMNS, crc32, isQuietWidget, quietLast, splitConnected, statsReportRows, unreadableWidget, widgetsCsv, zipFiles, type BentoWidgetData } from "./statsBentoBlocks";
 import { buildAllBentoWidgets, bentoBadges } from "./statsBentoWidgets";
 import type { BentoInputs } from "./statsBentoInputs";
 import { parseAdminSettings } from "./adminSettings";
@@ -118,25 +122,51 @@ describe("ranges, in whole IST days", () => {
 });
 
 describe("layout", () => {
-  it("every widget lives in a section (trusted codes in People and Trust both), and each list holds it once", () => {
+  it("every widget lives in a section of its own, once", () => {
     const lists = BENTO_SECTIONS.filter((s) => s.id !== "overview").map((s) => BENTO_SECTION_WIDGETS[s.id as Exclude<typeof s.id, "overview">]);
     for (const list of lists) expect(new Set(list).size).toBe(list.length);
     expect([...new Set(lists.flat())].sort()).toEqual([...BENTO_WIDGET_IDS].sort());
-    const twice = BENTO_WIDGET_IDS.filter((id) => lists.filter((l) => l.includes(id)).length > 1);
-    expect(twice.sort()).toEqual(["trusted", "trustedPatients"]);
+    expect(BENTO_WIDGET_IDS.filter((id) => lists.filter((l) => l.includes(id)).length > 1)).toEqual([]);
     const home = BENTO_HOME.map((w) => w.id);
     expect(new Set(home).size).toBe(home.length);
     for (const id of BENTO_WIDGET_IDS) expect(BENTO_SECTION_WIDGETS[bentoWidgetSection(id)]).toContain(id);
   });
 
   it("Home leads with money and orders, holds back the not-on-Home ones until pinned", () => {
-    const home = bentoVisibleWidgets("overview", [], false);
+    const home = bentoVisibleWidgets("overview", []);
+    // A page one can take in at a glance: everything else lives in its section.
+    expect(home.length).toBeLessThanOrEqual(8);
     expect(home.slice(0, 2)).toEqual(["moneyHero", "orders"]);
     for (const id of BENTO_NOT_HOME) expect(home).not.toContain(id);
-    const pinned = bentoVisibleWidgets("overview", [BENTO_NOT_HOME[0]], false);
+    const pinned = bentoVisibleWidgets("overview", [BENTO_NOT_HOME[0]]);
     expect(pinned).toContain(BENTO_NOT_HOME[0]);
-    expect(bentoVisibleWidgets("overview", [], true).every((id) => BENTO_HOME_COMPACT.includes(id))).toBe(true);
-    expect(bentoVisibleWidgets("money", [], false)).toEqual(BENTO_SECTION_WIDGETS.money);
+    // A phone shows the same cards, in its own order.
+    expect([...BENTO_HOME_COMPACT].sort()).toEqual([...home].sort());
+    expect(bentoVisibleWidgets("money", [])).toEqual(BENTO_SECTION_WIDGETS.money);
+  });
+
+  it("every row of every section, and of Home, fills its twelve columns", () => {
+    const rows = (spans: number[]) => {
+      const out: number[] = [];
+      for (const s of spans) {
+        if (!out.length || out[out.length - 1] + s > 12) out.push(s);
+        else out[out.length - 1] += s;
+      }
+      return out;
+    };
+    for (const r of rows(BENTO_HOME.map((w) => w.span))) expect(r).toBe(12);
+    for (const [section, ids] of Object.entries(BENTO_SECTION_WIDGETS)) {
+      const shown = (list: readonly BentoWidgetId[]) => rows(bentoFillRows(list.map((id) => ({ id, span: bentoTile(id).span }))).map((t) => t.span));
+      for (const r of shown(ids)) expect(r, section).toBe(12);
+      // Whichever card is missing (a service not connected), the rest close up.
+      for (const gone of ids) for (const r of shown(ids.filter((id) => id !== gone))) expect(r, `${section} without ${gone}`).toBe(12);
+    }
+  });
+
+  it("on a tablet, two cards share a row and one left alone takes all of it", () => {
+    expect(bentoTabletSpans([4, 4, 4])).toEqual([3, 3, 6]);
+    expect(bentoTabletSpans([4, 8, 4, 4])).toEqual([6, 6, 3, 3]);
+    expect(bentoTabletSpans([])).toEqual([]);
   });
 
   it("reads pins defensively: unknown, on-Home-already and repeated ids are dropped", () => {
@@ -152,7 +182,7 @@ describe("Home, as edited (Edit mode)", () => {
   it("starts as the shipped Home, which is the same list the page always showed", () => {
     const d = defaultHomeLayout();
     expect(d.custom).toBe(false);
-    expect(d.items.map((x) => x.id)).toEqual(bentoVisibleWidgets("overview", [], false));
+    expect(d.items.map((x) => x.id)).toEqual(bentoVisibleWidgets("overview", []));
     expect(isDefaultHomeLayout(d)).toBe(true);
   });
 
@@ -188,16 +218,15 @@ describe("Home, as edited (Edit mode)", () => {
     const edited = resizeHomeItem(removeHomeItem(defaultHomeLayout(), "orders"), "moneyHero", 12);
     expect(parseHomeLayout(serializeHomeLayout(edited))).toEqual(edited);
     const odd = JSON.stringify({ items: [{ id: "moneyHero", span: 9 }, { id: "moneyHero", span: 3 }, { id: "nope", span: 3 }, "x", { id: "pl" }] });
-    expect(parseHomeLayout(odd).items).toEqual([{ id: "moneyHero", span: 6 }, { id: "pl", span: 3 }]);
+    expect(parseHomeLayout(odd).items).toEqual([{ id: "moneyHero", span: 6 }, { id: "pl", span: 4 }]);
     expect(parseHomeLayout("{not json")).toEqual(defaultHomeLayout());
     // An emptied Home is a choice, not a fault.
     expect(parseHomeLayout(JSON.stringify({ items: [] }))).toEqual({ custom: true, items: [] });
   });
 
-  it("keeps the widgets pinned before Edit mode existed, at their usual place", () => {
+  it("keeps the widgets pinned before Edit mode existed, after the shipped ones", () => {
     const pinned = parseHomeLayout(null, JSON.stringify(["refunds"]));
-    expect(pinned.items.map((x) => x.id)).toContain("refunds");
-    expect(pinned.items.map((x) => x.id).indexOf("refunds")).toBeLessThan(pinned.items.map((x) => x.id).indexOf("recs"));
+    expect(pinned.items.map((x) => x.id)).toEqual([...BENTO_HOME.map((w) => w.id), "refunds"]);
   });
 
   it("lights the nearest size", () => {
@@ -231,6 +260,36 @@ describe("names shown by an admin", () => {
     expect(therapist({ names: true }, "Kiran Sharma")).toBe("Dr. Kiran Sharma");
     expect(therapist({ names: true }, "Dr. Kiran Sharma")).toBe("Dr. Kiran Sharma");
     expect(therapist({ names: true }, null)).toBe("A therapist");
+  });
+});
+
+describe("a section with a service not connected", () => {
+  const w = (id: BentoWidgetId, title: string, notConnected?: string): BentoWidgetData => ({ id, title, ...(notConnected ? { notConnected } : {}), panes: [{ label: "", blocks: [{ k: "note", text: "x" }] }] });
+
+  it("says it once for every widget waiting on it, and shows the rest", () => {
+    const widgets = { liveNow: w("liveNow", "Live visitors"), locations: w("locations", "Where visitors are", "No GA"), sources: w("sources", "How visitors found us", "No GA"), searchPages: w("searchPages", "Search", "No GSC") } as unknown as Record<BentoWidgetId, BentoWidgetData>;
+    const { on, waiting } = splitConnected(["locations", "liveNow", "sources", "searchPages"] as BentoWidgetId[], widgets);
+    expect(on).toEqual(["liveNow"]);
+    expect(waiting).toEqual([
+      { note: "No GA", titles: ["Where visitors are", "How visitors found us"] },
+      { note: "No GSC", titles: ["Search"] },
+    ]);
+  });
+
+  it("a card with only words is a quiet one", () => {
+    expect(isQuietWidget(w("liveNow", "Live visitors"))).toBe(true);
+    // Unreadable is not quiet: it has to be seen where it belongs.
+    expect(isQuietWidget(unreadableWidget("ops", "Is everything working?"))).toBe(false);
+    expect(isQuietWidget({ id: "orders", title: "Orders", panes: [{ label: "", blocks: [{ k: "big", value: "0" }] }] })).toBe(false);
+  });
+});
+
+describe("quiet cards", () => {
+  it("go last and keep their order, so none stands tall and empty beside a full one", () => {
+    const quiet = (id: BentoWidgetId): BentoWidgetData => ({ id, title: id, panes: [{ label: "", blocks: [{ k: "note", text: "Nobody is waiting." }] }] });
+    const full = (id: BentoWidgetId): BentoWidgetData => ({ id, title: id, panes: [{ label: "", blocks: [{ k: "big", value: "3" }] }] });
+    const widgets = { approvals: quiet("approvals"), people: full("people"), declined: quiet("declined"), ratings: full("ratings") } as unknown as Record<BentoWidgetId, BentoWidgetData>;
+    expect(quietLast(["approvals", "people", "declined", "ratings"], widgets)).toEqual(["people", "ratings", "approvals", "declined"]);
   });
 });
 
@@ -289,7 +348,6 @@ function emptyInputs(): BentoInputs {
     policyAcceptors: 0,
     testimonial: null,
     settings: parseAdminSettings(null),
-    settingsChangedAt: null,
     moneyMonth: null,
     moneyQuarter: null,
     // A clinic before Google Analytics is connected: the GA widgets say so.
@@ -336,7 +394,12 @@ describe("building every widget", () => {
     const widgets = buildAllBentoWidgets(full, { range: "all", mode: "all", country: "all" }, {}, NOW);
     const text = JSON.stringify(widgets);
     for (const part of ["Asha", "Ramanathan", "Kiran", "Venkatesh"]) expect(text).not.toContain(part);
-    expect(bentoBadges(widgets, full, NOW).people).toBe("1");
+    const badges = bentoBadges(full, NOW);
+    expect(badges.people).toBe("1");
+    // Nothing waiting is no count at all: a row of zeros asks to be read for nothing.
+    expect(badges.money).toBeUndefined();
+    expect(badges.trust).toBeUndefined();
+    expect(bentoBadges({ ...full, payoutRequests: [{ status: "pending" }, { status: "reviewing" }, { status: "paid" }] } as unknown as BentoInputs, NOW).money).toBe("2");
     // While an admin has shown names, the same rows carry them.
     const shown = JSON.stringify(buildAllBentoWidgets(full, { range: "all", mode: "all", country: "all" }, {}, NOW, true));
     expect(shown).toContain("Asha Ramanathan");
