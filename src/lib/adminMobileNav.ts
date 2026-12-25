@@ -7,7 +7,7 @@
 // by typing, because scrolling a forty-row list on a phone to find "Payouts"
 // is the slowest way there.
 
-export type NavTab = { key: string; label: string; group?: string };
+export type NavTab = { key: string; label: string; group?: string; visibleSubs?: { key: string; label: string }[] };
 export type NavSection = { key: string; label: string; icon: string; tabs: NavTab[] };
 
 export type Shortcut = { section: string; tab: string; label: string; icon: string };
@@ -45,13 +45,15 @@ export function adminShortcuts(sections: NavSection[]): Shortcut[] {
   return out;
 }
 
-export type ScreenMatch = { section: string; sectionLabel: string; tab: string; label: string; icon: string };
+export type ScreenMatch = { section: string; sectionLabel: string; tab: string; sub?: string; label: string; icon: string };
 
 /**
  * Every screen whose own name or section name contains the query, ignoring
  * case and extra spaces. Empty query: nothing (the menu shows its normal
  * grouped list instead). "Sessions" finds both the section's screens and
- * "All Sessions"; "pay" finds Payouts and Payments-named screens alike.
+ * "All Sessions"; "pay" finds Payouts and Payments-named screens alike. A
+ * screen inside a tab is found by its own name ("emails"), once: not again
+ * when its tab already matched.
  */
 export function filterAdminScreens(sections: NavSection[], query: string): ScreenMatch[] {
   const q = query.trim().toLowerCase().replace(/\s+/g, " ");
@@ -65,6 +67,10 @@ export function filterAdminScreens(sections: NavSection[], query: string): Scree
         t.label.toLowerCase().includes(q) ||
         (t.group ?? "").toLowerCase().includes(q);
       if (hit) out.push({ section: s.key, sectionLabel: s.label, tab: t.key, label: t.label, icon: s.icon });
+      else
+        for (const x of t.visibleSubs ?? [])
+          if (x.label.toLowerCase().includes(q))
+            out.push({ section: s.key, sectionLabel: s.label, tab: t.key, sub: x.key, label: x.label, icon: s.icon });
     }
   }
   return out;

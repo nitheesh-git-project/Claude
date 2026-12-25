@@ -524,7 +524,7 @@ Dates in the clinic's zone, voice, no browser default ever speaking to a person,
   and nothing else -- no tab stop, no key handler, and in every one of the nine
   no focusable child doing the same job -- so the detail dialog behind them
   could not be opened without a pointing device at all. That is the whole of
-  Settings -> History -> All activity (the dialog saying what changed from what), All Sessions
+  Settings -> Rarely used -> All activity (the dialog saying what changed from what), All Sessions
   and the Calendar (the drawer that assigns, reschedules and refunds),
   Sessions -> Programmes -> All programmes, Money -> Overview -> By treatment & therapist's two ledgers, and the session list on every
   patient and therapist profile. The helper returns props rather than a

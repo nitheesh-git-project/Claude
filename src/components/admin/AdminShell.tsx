@@ -10,7 +10,8 @@ import { AdminScreenNavigationProvider } from "@/lib/adminScreenNavigation";
 import AdminGlobalSearch, { type SearchEntity } from "@/components/admin/AdminGlobalSearch";
 import RefreshButton from "@/components/dashboard/RefreshButton";
 import { useLeavingPage } from "@/lib/useLeavingPage";
-import { ADMIN_SECTIONS, currentAddress, findTab, visibleSections, visibleSubs, type AdminSectionKey } from "@/lib/adminNav";
+import ScreenMenu from "@/components/admin/ScreenMenu";
+import { ADMIN_SECTIONS, MENU_LIST, currentAddress, findTab, visibleSections, visibleSubs, type AdminSectionKey } from "@/lib/adminNav";
 import { adminShortcuts, filterAdminScreens } from "@/lib/adminMobileNav";
 
 // Every base table this page's Promise.all queries (src/app/admin/dashboard/
@@ -469,7 +470,7 @@ export default function AdminShell({
   const searchScreens = sections.flatMap((sec) =>
     sec.tabs.flatMap((t) =>
       t.visibleSubs.length
-        ? t.visibleSubs.map((x) => ({ section: sec.key, sectionLabel: sec.label, tab: t.key, sub: x.key, label: `${t.label}: ${x.label}`, blurb: x.blurb }))
+        ? t.visibleSubs.filter((x) => !(t.menu && x.key === MENU_LIST)).map((x) => ({ section: sec.key, sectionLabel: sec.label, tab: t.key, sub: x.key, label: `${t.label}: ${x.label}`, blurb: x.blurb }))
         : [{ section: sec.key, sectionLabel: sec.label, tab: t.key, label: t.label, blurb: t.blurb }]
     )
   );
@@ -664,10 +665,10 @@ export default function AdminShell({
       <div className="space-y-0.5">
         {screenMatches.map((m) => (
           <button
-            key={`${m.section}:${m.tab}`}
+            key={`${m.section}:${m.tab}/${m.sub ?? ""}`}
             type="button"
             onClick={() => {
-              navigate(m.section, m.tab);
+              navigate(m.section, m.tab, null, m.sub);
               setScreenQuery("");
               onNavigate?.();
             }}
@@ -1078,7 +1079,17 @@ export default function AdminShell({
               const activeSubKey = subByTab[key] ?? t.visibleSubs[0].key;
               return (
                 <div key={key} className={shown ? "" : "hidden"}>
-                  {t.visibleSubs.length > 1 && (
+                  {t.menu && activeSubKey !== MENU_LIST && (
+                    <button
+                      type="button"
+                      onClick={() => navigate(section.key, t.key, null, MENU_LIST)}
+                      className="mb-4 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-teal-700 hover:underline"
+                    >
+                      <i aria-hidden className="fa-solid fa-arrow-left text-xs" />
+                      Back to {t.label}
+                    </button>
+                  )}
+                  {!t.menu && t.visibleSubs.length > 1 && (
                     <div className="-mx-4 mb-5 overflow-x-auto px-4 sm:mx-0 sm:px-0">
                       <div role="group" aria-label={`${t.label} screens`} className="flex w-max items-center gap-2 pb-1" data-testid="admin-sub-chips">
                         {t.visibleSubs.map((x) => {
@@ -1106,7 +1117,15 @@ export default function AdminShell({
                   )}
                   {t.visibleSubs.filter((x) => opened.has(`${key}/${x.key}`)).map((x) => (
                     <div key={x.key} className={x.key === activeSubKey ? "" : "hidden"}>
-                      {screens[`${key}/${x.key}`] ?? null}
+                      {t.menu && x.key === MENU_LIST ? (
+                        <ScreenMenu
+                          subs={t.visibleSubs.filter((y) => y.key !== MENU_LIST)}
+                          waiting={(subKey) => badges[`${key}/${subKey}`] ?? 0}
+                          onOpen={(subKey) => navigate(section.key, t.key, null, subKey)}
+                        />
+                      ) : (
+                        screens[`${key}/${x.key}`] ?? null
+                      )}
                     </div>
                   ))}
                 </div>

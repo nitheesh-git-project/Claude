@@ -5,7 +5,7 @@ import Fold from "@/components/admin/Fold";
 import SettingRows, { SettingSwitch } from "@/components/admin/SettingRows";
 
 /**
- * Settings -> Programmes & home visits: what happens to a course of sessions
+ * Settings -> Programme & visit rules: what happens to a course of sessions
  * a therapist recommends.
  */
 export default function RecommendationSettingsForm({

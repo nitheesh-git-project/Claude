@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ADMIN_SECTIONS, LEGACY_SCREENS, adminScreenKey, findTab, pickScreens, screenScope, visibleScreenKeys } from "@/lib/adminNav";
+import { ADMIN_SECTIONS, LEGACY_SCREENS, MENU_LIST, adminScreenKey, findTab, pickScreens, screenScope, visibleScreenKeys } from "@/lib/adminNav";
 import { sectionsForScope, scopeCanManage } from "@/lib/adminScope";
 
 function keysFor(scope: "full" | "finance" | "operations" | "clinical") {
@@ -40,9 +40,9 @@ describe("visibleScreenKeys", () => {
   });
 
   it("keeps the log Master Admin only, now that it sits under Settings", () => {
-    expect(keysFor("full").has("settings:history/all")).toBe(true);
+    expect(keysFor("full").has("settings:more/activity")).toBe(true);
     for (const scope of ["finance", "operations", "clinical"] as const) {
-      expect([...keysFor(scope)].some((k) => k.startsWith("settings:history"))).toBe(false);
+      expect([...keysFor(scope)].some((k) => k.startsWith("settings:more"))).toBe(false);
     }
   });
 });
@@ -91,7 +91,7 @@ const OLD_SCREENS = [
   "sessions:schedule", "sessions:all", "sessions:roster", "sessions:delivery", "sessions:new",
   "programmes:all", "programmes:review",
   "people:patients", "people:therapists", "people:partners", "people:declined", "people:abandoned", "people:data-requests",
-  "money:summary", "money:health", "money:transactions", "money:refunds", "money:payouts", "money:hospital-payouts", "money:owing", "money:costs", "money:breakdown", "money:inputs",
+  "money:summary", "money:health", "money:transactions", "money:refunds", "money:payouts", "money:owing", "money:costs", "money:breakdown", "money:inputs",
   "catalog:conditions", "catalog:areas", "catalog:countries",
   "logs:all", "logs:signed-in-as", "logs:retention",
   "settings:brand", "settings:public", "settings:cookies", "settings:booking", "settings:offers", "settings:programmes",
@@ -111,15 +111,51 @@ describe("the Morning Brief layout keeps every old screen", () => {
       expect(keys.has(key), `${old} -> ${key}`).toBe(true);
       landed.add(key);
     }
-    // 48 old addresses (Today -> Activity is the limited desks' own) on 48
-    // different screens: two old screens never collapse into one.
+    // Every old address (Today -> Activity is the limited desks' own) on its
+    // own screens: two old screens never collapse into one.
     expect(landed.size).toBe(OLD_SCREENS.length);
+  });
+
+  // Two later merges: everyone to pay in one list, and the rarely used
+  // settings behind one tab. Their addresses were live, so they still open.
+  it("sends the addresses the last two merges retired to the same screens", () => {
+    const all = sectionsForScope("full");
+    const at = (section: string, tab: string, sub: string | null = null) => {
+      const f = findTab(section, tab, all, all, false, sub);
+      return `${f.section}:${f.tab}${f.sub ? `/${f.sub}` : ""}`;
+    };
+    expect(at("money", "hospital-payouts")).toBe("money:payouts");
+    expect(at("settings", "technical")).toBe("settings:more/list");
+    expect(at("settings", "history")).toBe("settings:more/activity");
+    expect(at("settings", "history", "all")).toBe("settings:more/activity");
+    for (const sub of ["signed-in-as", "retention"]) expect(at("settings", "history", sub)).toBe(`settings:more/${sub}`);
+    for (const sub of ["health", "emails", "whatsapp", "advanced", "reachouts"]) {
+      expect(at("settings", "technical", sub)).toBe(`settings:more/${sub}`);
+    }
+    expect(at("settings", "website", "cookies")).toBe("settings:more/cookies");
+    expect(at("settings", "clinic", "profile-layout")).toBe("settings:more/profile-layout");
+  });
+
+  it("opens a menu tab on its list, and puts every other screen under a heading", () => {
+    for (const tab of ADMIN_SECTIONS.flatMap((s) => s.tabs).filter((t) => t.menu)) {
+      expect(tab.subs![0].key, tab.key).toBe(MENU_LIST);
+      for (const sub of tab.subs!.slice(1)) {
+        expect(sub.group, `${tab.key}/${sub.key}`).toBeTruthy();
+        expect(sub.blurb, `${tab.key}/${sub.key}`).toBeTruthy();
+      }
+    }
+  });
+
+  it("gives no two screens one name", () => {
+    // A menu's own list is named after its tab, which it is the front of.
+    const names = ADMIN_SECTIONS.flatMap((s) => [s.label, ...s.tabs.flatMap((t) => [t.label, ...(t.subs ?? []).slice(t.menu ? 1 : 0).map((x) => x.label)])]);
+    expect(names.filter((n, i) => names.indexOf(n) !== i)).toEqual([]);
   });
 
   it("sends a retired section's bare or unknown link to its first screen, as before", () => {
     const all = sectionsForScope("full");
-    expect(findTab("logs", null, all)).toEqual({ section: "settings", tab: "history", sub: "all" });
-    expect(findTab("logs", "activity", all)).toEqual({ section: "settings", tab: "history", sub: "all" });
+    expect(findTab("logs", null, all)).toEqual({ section: "settings", tab: "more", sub: "activity" });
+    expect(findTab("logs", "activity", all)).toEqual({ section: "settings", tab: "more", sub: "activity" });
     expect(findTab("programmes", "nonsense", all)).toEqual({ section: "sessions", tab: "programmes", sub: "all" });
   });
 
@@ -143,7 +179,7 @@ describe("adminScreenKey", () => {
     expect(adminScreenKey(q("section=programmes&tab=all"))).toBe(
       adminScreenKey(q("section=sessions&tab=programmes&sub=all"))
     );
-    expect(adminScreenKey(q("section=logs&tab=all"))).toBe(adminScreenKey(q("section=settings&tab=history&sub=all")));
+    expect(adminScreenKey(q("section=logs&tab=all"))).toBe(adminScreenKey(q("section=settings&tab=more&sub=activity")));
   });
   it("still tells two different screens apart", () => {
     expect(adminScreenKey(q("section=sessions&tab=programmes&sub=all"))).not.toBe(

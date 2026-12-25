@@ -14,7 +14,7 @@ import {
 } from "@/lib/impersonationLog";
 
 /**
- * Logs -> Signed in as: every time an admin opened somebody's dashboard as
+ * Settings -> Rarely used -> Signed in as: every time an admin opened somebody's dashboard as
  * them -- who, whose, the reason they typed, when, for how long, and each
  * change made while inside. Filters by admin, by the kind of account, by
  * words in the name or the reason, by day, and to only the windows in which

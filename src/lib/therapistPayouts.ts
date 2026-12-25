@@ -1,5 +1,5 @@
 // What a therapist is owed, and what one delivered session pays them -- the
-// one implementation. Money -> Pay therapists, the therapist's admin profile, the
+// one implementation. Money -> Who to pay, the therapist's admin profile, the
 // therapist's own Earnings and Overview, the payout request route and the
 // settle route all read it, so the figure a therapist is shown, the figure
 // they can request and the figure the Pay button transfers cannot disagree.
@@ -120,7 +120,7 @@ export type TherapistPayoutSummary = {
  * Exported because two screens outside this module were computing it inline,
  * and both had the same two holes -- `amount_paid_paise * revenue_share_percent`
  * with **no home-visit branch and no travel fee**, so a therapist who does
- * visits was quoted a figure that disagreed with Money -> Pay therapists and with
+ * visits was quoted a figure that disagreed with Money -> Who to pay and with
  * what the Pay button transfers. It is the therapist's *own* profile bug
  * (fixed before this audit) surviving on a second screen, which is exactly
  * what happens to arithmetic that lives in more than one place.

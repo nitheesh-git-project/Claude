@@ -5,7 +5,7 @@
 // is holding company funds on nothing but their own assertion that they
 // collected it. This module turns those two timestamps
 // (cash_collected_at / cash_remitted_at) into the numbers the therapist's
-// Earnings tab and the admin Pay therapists screen both need, and into the net-off
+// Earnings tab and the admin Who to pay screen both need, and into the net-off
 // that keeps the exposure bounded: what the business owes a therapist is
 // reduced by the cash they are already holding.
 
@@ -104,7 +104,7 @@ export function computeNetPayout({
 }
 
 // Oldest un-remitted collection per therapist, in whole days. Drives the
-// admin Pay therapists screen's ageing column -- a therapist holding ₹500 for two
+// admin Who to pay screen's ageing column -- a therapist holding ₹500 for two
 // days is normal, the same ₹500 for three weeks is the thing this whole
 // module exists to make visible.
 export function oldestUnremittedAgeDays(

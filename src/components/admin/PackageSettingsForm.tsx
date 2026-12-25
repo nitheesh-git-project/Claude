@@ -5,7 +5,7 @@ import Fold from "@/components/admin/Fold";
 import SettingRows, { SettingSwitch } from "@/components/admin/SettingRows";
 
 /**
- * Settings -> Programmes & home visits: who gives a programme's sessions, and
+ * Settings -> Programme & visit rules: who gives a programme's sessions, and
  * how long a patient has to use them. Each rule is one value for video
  * sessions and one for home visits, side by side.
  */

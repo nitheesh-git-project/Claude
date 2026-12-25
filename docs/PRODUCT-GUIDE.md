@@ -680,12 +680,12 @@ scope wherever it sits in the menu.
 
 | Section | Tabs (chips) | Answers |
 | --- | --- | --- |
-| **Home** | Today · Approvals (Sign-ups & changes, Health Profile reviews) · Risk & safety · Your desk's activity | What is waiting on me right now. **Today** opens on one sentence with one number, the To-do list that number adds up (urgent first, each opening the exact rows), today's sessions, then a few figures and the latest activity. **Your desk's activity** is shown to the three limited desks only; a Master Admin reads the whole log under Settings → History. |
+| **Home** | Today · Approvals (Sign-ups & changes, Health Profile reviews) · Risk & safety · Your desk's activity | What is waiting on me right now. **Today** opens on one sentence with one number, the To-do list that number adds up (urgent first, each opening the exact rows), today's sessions, then a few figures and the latest activity. **Your desk's activity** is shown to the three limited desks only; a Master Admin reads the whole log under Settings → Rarely used → All activity. |
 | **Sessions** | Calendar · All sessions · Programmes (All programmes, Recommendations) · Therapist rota · How it's going · Book a session | What is being delivered, by whom, and how it is going. Programmes keeps its own `programmes` scope: All programmes is the pipeline with IDs such as `PED_PKG001-2/6`; Recommendations is the review queue (manage desks only). |
 | **People** | Patients · Therapists · Hospitals · Requests (Data requests, Abandoned checkouts, Declined) | Who is this person, their whole history, and who asked for something or left half-way. |
-| **Money** | Overview (Where it went, By treatment & therapist) · Pay therapists · Pay hospitals · Patients owe · Payments & refunds (Payments, Refunds) · Costs & offers · For your accountant (Business health, Your numbers) | Overview opens on one sentence and a bar of where every rupee of net revenue went (therapists, partners, payment fees, running costs, kept), each part tappable for what it means, above the same figures as before. |
+| **Money** | Overview (Where it went, By treatment & therapist) · Who to pay (therapists and hospitals together) · Patients owe · Payments & refunds (Payments, Refunds) · Costs & offers · For your accountant (Business health, Your numbers) | Overview opens on one sentence and a bar of where every rupee of net revenue went (therapists, partners, payment fees, running costs, kept), each part tappable for what it means, above the same figures as before. |
 | **Prices & areas** | Conditions & prices · Home-visit areas · Other countries | What we sell, at what price, where. |
-| **Settings** | Your website (Brand & contact, Public site, Cookie consent) · How the clinic runs (Booking rules, Offers & discounts, Programmes & home visits, Clinical questions, Health Profile layout, Notifications) · Who gets in (User access, Sign-in & security) · Technical (System health, Emails, WhatsApp, Advanced, Developer messages) · History (All activity, Signed in as, Archive & clear) | How the product behaves, and the record of who did what. Everything here is Master Admin only; History keeps the `logs` scope. |
+| **Settings** | Your website (Brand & contact, Public site) · How the clinic runs (Booking rules, Programme & visit rules, Clinical questions, Send a notification) · Who gets in (User access, Sign-in & security) · Rarely used, a list (System health, All activity, Signed in as, Cookie consent, Emails, WhatsApp, Health Profile layout, Advanced, Developer messages, Archive & clear) | How the product behaves, and the record of who did what. Everything here is Master Admin only; the log's screens keep the `logs` scope. |
 
 Three admin records have a route of their own as well as a place on that
 grid - `/admin/dashboard/patients/[id]`, `/therapists/[id]` and
@@ -1382,7 +1382,7 @@ closed.
 The queue is ordered **oldest first** and each card says how long it has been
 waiting rather than the date it arrived, plus how many sessions that patient
 already has unused - the commonest reason to turn a recommendation down, and
-one an admin previously had to leave the queue to find out. The switch is **Settings → Programmes & home visits →
+one an admin previously had to leave the queue to find out. The switch is **Settings → Programme & visit rules →
 When a therapist recommends a course → I approve it before the patient sees it**, on by default; with
 it off a submission publishes on save, as it did before. An admin writing a
 recommendation on a therapist's behalf publishes directly - they are the
@@ -1461,10 +1461,10 @@ on the clinic or turned down by it; the clinician's shows both, because a
 recommendation of theirs sitting in a queue is exactly what they need to
 see. `care_plan_requires_approval`, `care_plan_default_expiry_days` and
 `care_plan_max_frequency_per_week` are all editable on Settings →
-Programmes & home visits.
+Programme & visit rules.
 
 Which of the two the app believes is an admin switch - **Settings →
-Technical → Advanced**, off by
+Rarely used → Advanced**, off by
 default. While it is off,
 every balance comes from the older `sessions_used` / `visits_used` counters
 and the ledger is written beside them as a shadow, so the two can be
@@ -1788,7 +1788,7 @@ Assigning the wrong clinician is far worse than the wait this removes, so the
 tie-break is deliberately "don't". It never throws - a booking must not fail
 because an optional convenience could not be computed.
 
-It is one admin switch, **Settings → Programmes & home visits → Choosing the
+It is one admin switch, **Settings → Programme & visit rules → Choosing the
 therapist → Pick the therapist for me when only one is free** (`auto_assign_therapist_enabled`), off for its first release
 and read failing-closed. **It does not change what times a patient is
 offered:** the roster still deliberately does not filter the booking picker.
@@ -2007,7 +2007,7 @@ a patient actually has that kind of session.
   business can reasonably want more notice. A cash visit has no Razorpay
   payment to reverse; if cash was already collected and the cancellation is
   still eligible, `refund_status` is set to `'manual_pending'` and surfaced
-  on the **Money → Pay therapists** screen as an action queue until the cash is
+  on the **Money → Who to pay** screen as an action queue until the cash is
   physically handed back (`/api/admin/mark-cash-refund-returned`). A home
   visit paid on the appointment itself - which is only ever a hospital
   home-visit referral, since every other one is paid on its purchase - is
@@ -2038,7 +2038,7 @@ a patient actually has that kind of session.
   link and no address on a home visit. Cash collection
   (`/api/therapist/record-cash-collection`) and remittance
   (`/api/admin/mark-cash-remitted`) are tracked as two separate timestamps
-  on the appointment, reconciled on the **Money → Pay therapists** screen; a therapist's
+  on the appointment, reconciled on the **Money → Who to pay** screen; a therapist's
   payout nets off any cash they're currently holding
   (`src/lib/therapistCashLedger.ts`), so a settlement only ever moves the
   money that actually needs to change hands. `profiles.home_visit_revenue_share_percent`
@@ -2249,7 +2249,7 @@ pay-later terms) by `src/lib/therapistPayouts.ts`, which the therapist's own
 Earnings and Overview read through `src/lib/therapistEarnings.ts`; therapists request payouts
 (`therapist_payout_requests`), and the admin reviews, settles, and batches
 them (`therapist_payout_batches`) with downloadable receipts. The therapist's admin
-profile, Money -> Pay therapists, the therapist's own pending figure and what the Pay
+profile, Money -> Who to pay, the therapist's own pending figure and what the Pay
 button transfers are one number. Two screens used to compute their own: the
 admin profile (ordinary share alone, no travel fee) and the therapist's Earnings
 screen, which counted a session carrying no recorded amount at the standard
@@ -2355,7 +2355,7 @@ length, and each condition's own price or "Clinic-wide" (saved through
 are followed on **Programmes → All Programmes**, and the programme-wide settings -
 default validity, the therapist-lock switch, the bulk-scheduler limit, the
 expiry reminder window - sit with every other rule under **Settings →
-Programmes & home visits**; see "Session packages" above.
+Programme & visit rules**; see "Session packages" above.
 
 **Admin scopes, activity log, and admin-created bookings.** `profiles.
 admin_scope` is one of `full`, `operations`, `finance`, `clinical` (see

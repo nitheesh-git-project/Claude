@@ -267,7 +267,7 @@ export const ADMIN_CAPABILITY_GROUPS: { section: AdminSectionKey; title: string;
   },
   {
     section: "logs",
-    title: "Settings → History",
+    title: "History",
     capabilities: [
       { label: "Read everything every admin has done", section: "logs", writes: false },
       { label: "Download and clear entries older than a cutoff", section: "logs", writes: true },

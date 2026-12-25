@@ -159,8 +159,8 @@ The revenue split and its two invariants, payouts, settlements, Business Health,
      to count every *paid* session at the *live* rate with no refunds
      netted, so it quoted a commission on sessions not yet held and on
      money already returned, at a rate the partner's screen correctly did
-     not use; its count now reads "Sessions delivered", as the partner's
-     does. Guard: `e2e/hospital-referral-revenue.spec.ts`.
+     not use. The card is one closed row (name, sessions done, what is to
+     pay); the shares are inside it. Guard: `e2e/hospital-referral-revenue.spec.ts`.
   Revenue and the split have **different eligibility**: gross, refunds and
   net count every paid session, while a session whose split is unknowable
   (no therapist share set, or a partner with no share configured) is
@@ -255,12 +255,17 @@ The revenue split and its two invariants, payouts, settlements, Business Health,
   `SessionNumbersTab` all read `moneyMonth.ts`, so adding a figure means
   choosing which question it answers, not duplicating a calculation.
 - **One job, one Money screen.** This month (summary, Your costs, By
-  treatment & therapist), Pay therapists (one row a therapist: They earned,
-  Cash they hold, You pay, with the cash visits and the payout request in the
-  same row), Pay hospitals (the same, for partners), Patients owe, Payments & refunds, For your accountant. Every
+  treatment & therapist), Who to pay (one list of therapists and hospitals,
+  one total, one row each with what to pay on the button and their request
+  beside it), Patients owe, Payments & refunds, For your accountant. Every
   refund that needs a person is one list, `refundJobs` in `refundQueue.ts`,
   on the Refunds screen and nowhere else. A rule changed once a year sits in
   a `Fold` (title, where it stands now, the control inside).
+- **Who to pay is one list, and one figure everywhere else.** Home and This
+  month show *You owe* (`owedOut`, `adminHome.ts`): therapists net of cash
+  plus hospitals, linking to that list. When what hospitals are owed can't be
+  read, the figure is the therapists' and says so, and the list names them as
+  missing; a clinic with no partner hospital is ₹0, not unreadable.
 - **The month a person sees and the accountant's page agree.** Both read
   `moneyLines`; `keptPaise(pl)` is "You kept" on both. Money that came in
   with no share set is named (`unsplitPaise`), never spread quietly.
@@ -298,7 +303,7 @@ The revenue split and its two invariants, payouts, settlements, Business Health,
   (`effectiveShare`), not the column, and it fell back to the standard
   session fee for a session carrying no amount where the payout maths counts
   nothing. A QA therapist read ₹9,232.80 pending on Earnings/Overview against
-  ₹4,435.20 on their admin profile and Money -> Pay therapists -- the gap a whole
+  ₹4,435.20 on their admin profile and Money -> Who to pay -- the gap a whole
   number of ₹1,999 fees at their share. **The admin figure is the right one**:
   it is what the request route lets them ask for, what the Pay button
   transfers, and what `session_settlements` records (`gross = coalesce(paid,
@@ -326,7 +331,7 @@ The revenue split and its two invariants, payouts, settlements, Business Health,
   isolated read merged by id -- an unmigrated column reads as nothing frozen
   (the live rate, as before); any other failure makes the request and settle
   routes answer 503 rather than pay at a rate nobody could check, and is
-  best-effort on screens. Money -> Pay therapists, Summary and Business Health were
+  best-effort on screens. Money -> Who to pay, Summary and Business Health were
   also built from the raw appointments select, which carried neither this
   column nor the pay-later ones; `appointmentsForPayouts` is built from the
   merged array now. **No SQL change**: the settle function is a writer and
@@ -345,7 +350,7 @@ The revenue split and its two invariants, payouts, settlements, Business Health,
   the `session_credit_ledger` playbook and the whole reason it could land
   without a migration: historical sessions have no row and need no backfill,
   every money figure is unchanged, and `verify_settlement_agreement()` reports
-  disagreement on Settings -> Technical -> System health -> Settlement record. Making it
+  disagreement on Settings -> Rarely used -> System health -> Settlement record. Making it
   authoritative is a later change behind a switch, and the precondition is that
   reconciliation staying green on real data.
   Four rules. It **never fails the completion** -- closing a session is what
@@ -378,7 +383,7 @@ The revenue split and its two invariants, payouts, settlements, Business Health,
   the remittance, so recording the deduction and then failing to close the
   collections let the next run net the same rupees off again -- and still only
   fires when the payout fully absorbs the cash, since a therapist holding more
-  than they are owed keeps that difference on the Pay therapists screen as a real debt
+  than they are owed keeps that difference on the Who to pay screen as a real debt
   the other way. The compare-and-swap is unchanged: only rows still
   `therapist_payout_paid_at is null` are claimed and the claimed ids come back,
   so the response is what this request won rather than a phantom total.
@@ -405,8 +410,8 @@ The revenue split and its two invariants, payouts, settlements, Business Health,
   therapist is told they were paid only when a payout was recorded.
 - **A hospital is paid like a therapist: when it asks, or whenever an admin
   likes.** Its share is earned when a referred patient's session is completed;
-  Earnings shows *To be paid to you* with *Request payout*, and Money -> Pay
-  hospitals records the payment (cash or online, already sent outside the app).
+  Earnings shows *To be paid to you* with *Request payout*, and Money -> Who
+  to pay records the payment (cash or online, already sent outside the app).
   `hospitalBalance` (`src/lib/hospitalPayouts.ts`) is the one sum, read by both
   screens, `/api/hospital/request-payout` and
   `/api/admin/settle-hospital-payout`. Four rules hold it:
@@ -431,11 +436,11 @@ The revenue split and its two invariants, payouts, settlements, Business Health,
 - **Netting cash off a payout is a remittance.** `settle-therapist-payout`
   reduces the transfer by the cash a therapist is holding, so it marks
   exactly those visits `cash_remitted_at` in the same run. Without that the
-  same rupees were deducted again on the next payout and the Pay therapists screen
+  same rupees were deducted again on the next payout and the Who to pay screen
   went on asking someone to chase money already recovered. The one
   exception is a therapist holding **more** than they are owed: the transfer
   floors at zero, the difference stays as `stillOwedToBusinessPaise`, and
-  those collections deliberately stay open on the Pay therapists screen for a person
+  those collections deliberately stay open on the Who to pay screen for a person
   to chase.
 - **A figure a screen reads must have a screen that writes it, and a therapist's
   home-visit share had none.** `profiles.home_visit_revenue_share_percent` is
@@ -458,7 +463,7 @@ The revenue split and its two invariants, payouts, settlements, Business Health,
   **The same change corrected the profile's own arithmetic**, which is the
   sharper half: that page computed `owedPaise` and each row's payout from
   `revenue_share_percent` alone, with no home-visit branch and no travel fee --
-  so a therapist's own profile disagreed with Money -> Pay therapists and with what the
+  so a therapist's own profile disagreed with Money -> Who to pay and with what the
   Pay button actually transfers. It routes through
   `computeTherapistPayoutSummary` now, which already held the rule. A figure on
   a profile that disagrees with the Pay button is worse than a missing field.

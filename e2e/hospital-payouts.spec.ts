@@ -95,13 +95,13 @@ async function earnings(page: Page) {
 
 async function payRow(page: Page) {
   await page.context().addCookies(await browserCookiesFor(QA_EMAILS.admin));
-  await page.goto(`${BASE}/admin/dashboard?section=money&tab=hospital-payouts`);
+  await page.goto(`${BASE}/admin/dashboard?section=money&tab=payouts`);
   await waitForSplashToClear(page);
-  const pay = page.getByTestId("pay-hospitals");
+  const pay = page.getByTestId("pay-people");
   await expect(pay).toBeVisible();
   await pay.getByRole("button", { name: /^Everyone/ }).click();
   const row = pay.getByTestId("pay-hospital-row").filter({ hasText: organization });
-  expect(await pageUntilVisible(page, "hospitals", row), `${organization} on Pay hospitals`).toBe(true);
+  expect(await pageUntilVisible(page, "people", row), `${organization} on Who to pay`).toBe(true);
   return row;
 }
 
@@ -127,7 +127,7 @@ test("HPO-001: a completed session's share is waiting for the hospital, and it c
   expect(again.status(), "a second request while one is open").toBe(409);
 });
 
-test("HPO-002: the admin pays it from Pay hospitals, and both sides say so", async ({ browser }) => {
+test("HPO-002: the admin pays it from Who to pay, and both sides say so", async ({ browser }) => {
   test.setTimeout(120_000);
   const owed = cut(FIRST_PAISE) + cut(SECOND_PAISE);
   const adminPage = await browser.newPage();

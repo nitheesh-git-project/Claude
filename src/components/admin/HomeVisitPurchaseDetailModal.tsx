@@ -372,7 +372,7 @@ export default function HomeVisitPurchaseDetailModal({
               {data.purchase.payment_mode === "cash_on_visit" && (
                 <p className="text-slate-500">
                   Cash-on-visit programmes have no single payment to refund - cancel visits individually
-                  from the Visits queue; any cash already collected shows on Money → Pay therapists.
+                  from the Visits queue; any cash already collected shows on Money → Who to pay.
                 </p>
               )}
             </div>

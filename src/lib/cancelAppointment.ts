@@ -226,7 +226,7 @@ export async function cancelAppointmentAndRefund(
   // Cash has no Razorpay payment to reverse. If it was already collected
   // and the cancellation isn't late, the business owes that cash back --
   // flagged for a human to actually hand over, via refund_status
-  // 'manual_pending' surfaced on the admin Pay therapists screen. Without this a
+  // 'manual_pending' surfaced on the admin Who to pay screen. Without this a
   // cancelled cash booking with money already collected would silently
   // strand: no refund record, no reminder, no trace.
   const willRefundCashManually = (cashAlreadyCollected || paidByHand) && !isLateCancellation;

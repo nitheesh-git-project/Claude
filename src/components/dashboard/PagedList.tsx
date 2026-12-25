@@ -21,6 +21,12 @@ export type PagedListItem = {
   group?: string;
 };
 
+/** A focused row that folds (`data-opens-on-focus`) opens by itself: somebody
+ *  followed a link to it, so what they came for must not be a tap away. */
+function openFocused(row: HTMLLIElement | null) {
+  row?.querySelector<HTMLDetailsElement>("details[data-opens-on-focus]")?.setAttribute("open", "");
+}
+
 export default function PagedList({
   items,
   noun = "item",
@@ -150,7 +156,9 @@ export default function PagedList({
       ) : (
         <List className={className}>
           {rows.map((item) => (
-            <li key={item.id}>{item.node}</li>
+            <li key={item.id} ref={focused ? openFocused : undefined}>
+              {item.node}
+            </li>
           ))}
         </List>
       )}

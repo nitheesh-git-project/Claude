@@ -166,7 +166,7 @@ function CorrectCashButton({
 
 /**
  * The cash one therapist has collected and not handed over, visit by visit,
- * inside their row on Money -> Pay therapists. Paying them takes it off what
+ * inside their row on Money -> Who to pay. Paying them takes it off what
  * you transfer; this is for when they hand it over instead.
  */
 export default function TherapistCashVisits({ visits, nowMs }: { visits: HomeVisitRow[]; nowMs: number }) {

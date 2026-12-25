@@ -534,7 +534,7 @@ A trusted patient treated first and settling afterwards: the grant, the booking 
        is deliberately left alone -- it has no figure of its own that an
        unrecorded hand-back would falsify.
      - **`manual_refunds` splits in two.** It counted every `manual_pending`
-       row and linked to Money -> Pay therapists, whose cash list lists home
+       row and linked to Money -> Who to pay, whose cash list lists home
        visits -- so a pay-later refund would be counted there and actionable
        nowhere. `pay_later_refunds` is its own key linking to Owed by
        Patients; the two sum to the old total, so no count moved.

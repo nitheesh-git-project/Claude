@@ -16,7 +16,7 @@ A delivery mode rather than a parallel booking system: service areas, the travel
   or, far the commonest cause, the OAuth consent screen left in **Testing**,
   where Google expires refresh tokens after seven days -- every session fails
   at once with `invalid_grant`. Nothing said so. Each failure appeared as its
-  own row in Settings -> Technical -> System health -> Session Links with a raw error string
+  own row in Settings -> Rarely used -> System health -> Session Links with a raw error string
   and a Retry button that could never succeed, so the screen read "a few
   sessions failed" when the truth was "no session will get a link again". The
   one line naming the fix was a `console.error` no clinic owner reads.
@@ -121,7 +121,7 @@ A delivery mode rather than a parallel booking system: service areas, the travel
   visit on purpose: there is nothing to join, the therapist is coming to the
   address. Three readers nonetheless used `meet_link is null` as their
   definition of an unsynced session, and every confirmed home visit therefore
-  (1) sat in Settings -> Technical -> System health -> Session Links for ever, (2) was
+  (1) sat in Settings -> Rarely used -> System health -> Session Links for ever, (2) was
   answered `502 "Retry failed"` by the Retry button -- whose success test was
   also `meet_link` -- on the runs where the event had in fact been created,
   and (3) got a **brand new calendar event on every click**, because
@@ -272,7 +272,7 @@ A delivery mode rather than a parallel booking system: service areas, the travel
   cancel -- a separate read rather than a sum of the per-area map, because it
   has to count a purchase whose address carries **no** area, which the map
   must skip and which is exactly the purchase most likely to be forgotten.
-  Settings -> How the clinic runs -> Programmes & home visits states it beside the switch and asks
+  Settings -> How the clinic runs -> Programme & visit rules states it beside the switch and asks
   before it goes off; the confirmation is on the **off** direction only, since
   turning a service on takes nothing from anybody and a prompt there is the
   dialog nobody reads. `describeHomeVisitCommitment` answers three ways rather
@@ -304,7 +304,7 @@ A delivery mode rather than a parallel booking system: service areas, the travel
   what a therapist's payout actually transfers
   (`src/lib/therapistCashLedger.ts`), and a cash refund with no Razorpay
   payment behind it becomes `refund_status: 'manual_pending'`, surfaced on
-  the admin Pay therapists screen until an admin confirms the cash was handed back.
+  the admin Who to pay screen until an admin confirms the cash was handed back.
   `visits_used` counts visits **claimed** (scheduled or completed), never
   completed - identical rule to `sessions_used`, see the counter-semantics
   comment beside `home_visit_package_purchases` in `schema.sql`. See the

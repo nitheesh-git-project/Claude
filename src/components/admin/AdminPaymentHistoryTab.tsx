@@ -772,7 +772,7 @@ export default function AdminPaymentHistoryTab({
         id="money-by-therapist"
         icon="fa-user-doctor"
         title="Total paid to each therapist"
-        now={`${formatInr(totalTherapistPaidOutPaise)} so far. What is still owed is on Pay therapists.`}
+        now={`${formatInr(totalTherapistPaidOutPaise)} so far. What is still owed is on Who to pay.`}
       >
         <div className="mb-3 flex justify-end">
             <DataExportButtons

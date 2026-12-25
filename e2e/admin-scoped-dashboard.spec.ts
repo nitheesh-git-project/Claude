@@ -73,7 +73,7 @@ const SECTIONS_BY_SCOPE: Record<string, string[]> = {
 // on "Sessions today".
 const LEAD_FIGURE: Record<string, string> = {
   operations: "Next 7 days",
-  finance: "You owe therapists",
+  finance: "You owe",
   clinical: "Next 7 days",
 };
 

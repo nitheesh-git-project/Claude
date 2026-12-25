@@ -8,7 +8,7 @@ import { serverError } from "@/lib/apiError";
 // Admin confirming that money owed back to a patient has actually been handed
 // over. Two things reach `refund_status: 'manual_pending'` and this route
 // clears both: a cancelled cash-on-visit booking, flagged by
-// cancelAppointmentAndRefund and worked on the Pay therapists screen, and a session a
+// cancelAppointmentAndRefund and worked on the Who to pay screen, and a session a
 // trusted patient had already settled, refunded through
 // refund-session-partial and worked on Money → Patients owe. Neither has
 // a Razorpay payment on the appointment to reverse, so nothing can refund

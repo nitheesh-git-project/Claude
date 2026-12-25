@@ -361,7 +361,7 @@ export const MONEY_TERMS = {
       "What the clinic owns that is cash, or turns into cash within the year - the bank balance, money owed to you, cash a therapist is holding on your behalf.",
     formula: "Your latest snapshot + the balances this app already knows",
     source:
-      "Your numbers → What you own and owe, for the bank balance and anything else. The cash therapists are holding comes from Money → Pay therapists.",
+      "Your numbers → What you own and owe, for the bank balance and anything else. The cash therapists are holding comes from Money → Who to pay.",
     scope: "now",
   },
   current_liabilities: {

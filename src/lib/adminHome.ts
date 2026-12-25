@@ -34,9 +34,11 @@ export type AdminHomeCounts = {
   sessionsNextWeek: number;
   /** `todoTotal` of the list this desk is shown. */
   todoTotal: number;
-  /** All-time and net of cash held: what Pay therapists shows and the Pay
+  /** All-time and net of cash held: what Who to pay shows and the Pay
    *  button sends, never date-scoped. Null when this desk cannot open Money. */
   owedToTherapistsPaise: number | null;
+  /** Hospitals' share earned and not paid. Null when it could not be read. */
+  owedToHospitalsPaise: number | null;
   /** What patients owe right now: the total on Money -> Patients owe. Null
    *  when this desk cannot open Money. */
   patientsOwePaise: number | null;
@@ -107,14 +109,38 @@ function nextWeekCell(scope: AdminScope, counts: AdminHomeCounts): AdminHomeCell
   };
 }
 
-function owedCell(scope: AdminScope, counts: AdminHomeCounts): AdminHomeCell {
-  const owed = counts.owedToTherapistsPaise;
-  return {
-    label: "You owe therapists",
+/**
+ * Everyone the clinic owes, as one figure: Home and This month both show it,
+ * and both open the one list it adds up. A hospitals' balance that could not
+ * be read is said, never counted as nothing owed.
+ */
+export function owedOut(
+  therapistsPaise: number | null,
+  hospitalsPaise: number | null
+): { value: string; note: string; accent: string } {
+  if (therapistsPaise === null) {
     // A dash, not ₹0, when it could not be worked out: zero is an answer.
-    value: owed === null ? "-" : money(owed),
-    note: owed === null ? "Couldn't be worked out" : "Right now, less any cash they are holding",
-    accent: owed === null ? "bg-slate-400" : owed > 0 ? "bg-amber-500" : "bg-emerald-500",
+    return { value: "-", note: "Couldn't be worked out", accent: "bg-slate-400" };
+  }
+  const hospitals = hospitalsPaise ?? 0;
+  const total = therapistsPaise + hospitals;
+  const note =
+    hospitalsPaise === null
+      ? "To therapists. What hospitals are owed couldn't be worked out"
+      : total === 0
+        ? "Everyone is paid"
+        : hospitals === 0
+          ? "To therapists, less any cash they hold"
+          : therapistsPaise === 0
+            ? "To hospitals, their share of sessions done"
+            : `${money(therapistsPaise)} to therapists, ${money(hospitals)} to hospitals`;
+  return { value: money(total), note, accent: total > 0 || hospitalsPaise === null ? "bg-amber-500" : "bg-emerald-500" };
+}
+
+function owedCell(scope: AdminScope, counts: AdminHomeCounts): AdminHomeCell {
+  return {
+    label: "You owe",
+    ...owedOut(counts.owedToTherapistsPaise, counts.owedToHospitalsPaise),
     href: link(scope, "money", "payouts", "owed"),
   };
 }

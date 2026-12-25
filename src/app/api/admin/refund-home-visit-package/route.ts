@@ -32,7 +32,7 @@ const MAX_REASON_LENGTH = 500;
 // Razorpay payment behind the whole programme to reverse (money was
 // collected, or not, one visit at a time). Cancel those visit by visit --
 // cancelAppointmentAndRefund already flags any cash actually collected as
-// refund_status 'manual_pending' on the Pay therapists screen.
+// refund_status 'manual_pending' on the Who to pay screen.
 export async function POST(request: NextRequest) {
   const adminUser = await requireAdminScope("money");
   if (!adminUser) {

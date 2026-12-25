@@ -368,7 +368,7 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
   has sessions or visits unused (the commonest refusal, read through the same
   ledger helpers as the queue's "already has N unused" line). With
   `care_plan_requires_approval` on and **`care_plan_fast_track_enabled` on
-  (default off - the owner opts in, Settings -> Programmes & home visits ->
+  (default off - the owner opts in, Settings -> Programme & visit rules ->
   When a therapist recommends a course)**, `/api/therapist/care-plan/submit` calls
   `tryFastTrackCarePlan` (`carePlanFastTrackServer.ts`) after the version is
   written; `fastTrackVerdict` (`carePlanFastTrack.ts`, tested) publishes only
@@ -2554,7 +2554,7 @@ Per-specialty intake, the Pain Map, care plans and their review, session notes, 
   stay on the clinician's graph and are named), and the admin's record draws
   everything with the hidden ones named. One patient's own layout is set
   from either door with the same panel and route: their record (People) or
-  **Settings -> How the clinic runs -> Health Profile layout -> Sections for one patient**, which
+  **Settings -> Rarely used -> Health Profile layout -> Sections for one patient**, which
   finds a patient by name or patient ID (`GET
   /api/admin/profile-widgets/patient?q=`, the text through
   `cleanPatientSearch()` before it reaches a filter), lists only their own

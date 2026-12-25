@@ -90,7 +90,7 @@ export default function AdminFeatureControlTab({
               settingKey: "online_booking_lead_time_hours",
               title: "Earliest: book at least",
               label: "Online booking lead time, in hours",
-              help: "For a video session. Home visits have their own, under Programmes & home visits.",
+              help: "For a video session. Home visits have their own, under Programme & visit rules.",
               value: settings.onlineBookingLeadTimeHours,
               unit: "hours ahead",
             },

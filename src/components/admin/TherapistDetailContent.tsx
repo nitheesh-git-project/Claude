@@ -199,7 +199,7 @@ export default async function TherapistDetailContent({ id }: { id: string }) {
         "id, visit_mode, travel_fee_paise, cash_collected_at, cash_collected_amount_paise, cash_remitted_at"
       )
       .eq("therapist_id", id),
-    // Pay later, isolated for the same reason. Money -> Pay therapists, the payout
+    // Pay later, isolated for the same reason. Money -> Who to pay, the payout
     // request and the settle route all read these two; this page did not, so
     // a delivered pay-later session counted towards what those screens owe
     // and not towards the figure here. Absent (an unmigrated database), every
@@ -301,7 +301,7 @@ export default async function TherapistDetailContent({ id }: { id: string }) {
   //
   // This page used to compute it inline off `revenue_share_percent` alone,
   // with no home-visit branch and no travel term -- so for any therapist who
-  // does home visits the figure here, the figure on Money -> Pay therapists and the
+  // does home visits the figure here, the figure on Money -> Who to pay and the
   // amount the Pay button actually transfers were three different numbers.
   // `computeTherapistPayoutSummary` is what the Payouts screen and
   // `settle-therapist-payout` already agree on: a visit pays the home-visit

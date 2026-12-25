@@ -149,7 +149,7 @@ test.describe("Suite G: money", () => {
 
   test("G-011: the therapist's own pending payout is the figure admin owes and the Pay button transfers", async () => {
     // QA F-21: the therapist's Earnings/Overview read ₹9,232.80 pending where
-    // their admin profile and Money -> Pay therapists read ₹4,435.20, because the
+    // their admin profile and Money -> Who to pay read ₹4,435.20, because the
     // Earnings maths priced a session carrying no amount at the standard fee.
     // Mixed on purpose: amounts, a session with none, a pay-later session, a
     // home visit with travel, a settled one and an upcoming one.

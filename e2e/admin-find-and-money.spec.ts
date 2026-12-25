@@ -60,7 +60,7 @@ test.describe("finding things in the admin dashboard", () => {
     await expect(page.getByRole("searchbox", { name: "Filter by session, programme or payment ID" })).toHaveValue(payId);
   });
 
-  test("FIND-003 Logs → Signed in as and Money → Payments & refunds → Refunds open, with their filters", async ({ page }) => {
+  test("FIND-003 Settings → Rarely used → Signed in as and Money → Payments & refunds → Refunds open, with their filters", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`${BASE}/admin/dashboard?section=logs&tab=signed-in-as`);
     // Scoped to main: while the page streams, Next parks the screen in a
@@ -80,10 +80,10 @@ test.describe("finding things in the admin dashboard", () => {
     await page.screenshot({ path: `${SHOTS}/refunds-phone.png`, fullPage: false });
   });
 
-  test("FIND-004 Money → Pay therapists has one row a therapist: what to pay, what they asked for, when they were last paid", async ({ page }) => {
+  test("FIND-004 Money → Who to pay has one row a person: what to pay, what they asked for, when they were last paid", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`${BASE}/admin/dashboard?section=money&tab=payouts`);
-    const pay = page.getByTestId("pay-therapists");
+    const pay = page.getByTestId("pay-people");
     await expect(pay).toBeVisible({ timeout: 90_000 });
     await expect(pay.getByRole("button", { name: /Asked to be paid/ })).toBeVisible();
     await pay.getByRole("button", { name: /^Everyone/ }).click();

@@ -34,7 +34,7 @@ export async function POST(request: NextRequest) {
   // have a payout behind it. It used to be a bare status flip: an admin
   // could complete a request with no batch and no settled sessions, and the
   // therapist got a "payment sent" notification for money nobody recorded.
-  // Settling from Money -> Pay therapists closes the request itself; this route is
+  // Settling from Money -> Who to pay closes the request itself; this route is
   // for the case where that link did not land, and it links the batch that
   // paid the request (one created since the request was raised and not
   // already answering another request).
@@ -82,7 +82,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         error:
-          "No payout has been recorded for this therapist since they asked. Settle it from Money -> Pay therapists first -- that closes this request automatically.",
+          "No payout has been recorded for this therapist since they asked. Settle it from Money -> Who to pay first -- that closes this request automatically.",
       },
       { status: 400 }
     );

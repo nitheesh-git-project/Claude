@@ -3,7 +3,6 @@ import { refundsByPayment } from "@/lib/paymentRefunds";
 import type { Metadata } from "next";
 import { buildRecommendationPulse, type RecommendationPulseRow } from "@/lib/recommendationPulse";
 import AdminRecommendationPulse from "@/components/admin/AdminRecommendationPulse";
-import ActivityLogButton from "@/components/admin/ActivityLogButton";
 import { after } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -159,7 +158,6 @@ import LeadStatusButtons from "@/components/admin/LeadStatusButtons";
 import DeclineReferralButton from "@/components/admin/DeclineReferralButton";
 import ReferralCapacityNoteForm from "@/components/admin/ReferralCapacityNoteForm";
 import ResetHospitalPasswordButton from "@/components/admin/ResetHospitalPasswordButton";
-import EditRevenueShareForm from "@/components/admin/EditRevenueShareForm";
 import CopyInviteLinkButton from "@/components/admin/CopyInviteLinkButton";
 import TreatmentCategoryManager from "@/components/admin/TreatmentCategoryManager";
 import TrustedCodesManager, { type TrustedCodeRow } from "@/components/admin/TrustedCodesManager";
@@ -199,8 +197,9 @@ import AdminCalendarTab from "@/components/admin/AdminCalendarTab";
 import MoneyMonthTab from "@/components/admin/MoneyMonthTab";
 import MoneyBreakdownTab from "@/components/admin/MoneyBreakdownTab";
 import SessionNumbersTab from "@/components/admin/SessionNumbersTab";
-import PayHospitalsTab, { type PayHospitalRow } from "@/components/admin/PayHospitalsTab";
-import PayTherapistsTab from "@/components/admin/PayTherapistsTab";
+import type { PayHospital } from "@/components/admin/PayHospitalRow";
+import PayPeopleTab from "@/components/admin/PayPeopleTab";
+import HospitalPartnerCard from "@/components/admin/HospitalPartnerCard";
 import UnmatchedPayments from "@/components/admin/UnmatchedPayments";
 import DiscountsGiven from "@/components/admin/DiscountsGiven";
 import Fold from "@/components/admin/Fold";
@@ -596,7 +595,7 @@ export default async function AdminDashboardPage({
   // the link-age notes and the follow-up queue, never the referral list.
   // Null means unreadable, which the queue treats as "could not check".
   // What hospitals asked for and were paid. Its own read for the same reason:
-  // a database without the tables loses Pay hospitals alone.
+  // a database without the tables loses hospital payouts alone.
   const hospitalPayoutsPromise = readHospitalPayoutRecords(admin).catch(() => null);
 
   const inviteSentAtPromise: Promise<Map<string, string | null> | null> = (async () => {
@@ -2367,13 +2366,16 @@ export default async function AdminDashboardPage({
     hospitalRevenue.set(hospitalId, entry);
   }
 
-  // Money -> Pay hospitals, and every other place that says what a hospital is
+  // Money -> Who to pay, and every other place that says what a hospital is
   // owed: one row each, through hospitalBalance, the reading the Pay button and
   // the hospital's own Earnings screen use. Null when any read behind it
-  // failed, and built only for a desk that may open Money.
+  // failed (nobody to owe is an answer, not a failure), and built only for a
+  // desk that may open Money.
   const hospitalPayouts = await hospitalPayoutsPromise;
-  const payHospitalRows: PayHospitalRow[] | null =
-    canSeeMoney && hospitalPayouts && !appointmentsError && !appointmentsTruncated && !allProfilesError
+  const payHospitalRows: PayHospital[] | null =
+    canSeeMoney && !allProfilesError && !(allProfiles ?? []).some((p) => p.role === "hospital")
+      ? []
+      : canSeeMoney && hospitalPayouts && !appointmentsError && !appointmentsTruncated && !allProfilesError
       ? (allProfiles ?? [])
           .filter((p) => p.role === "hospital")
           .map((h) => {
@@ -3008,180 +3010,59 @@ export default async function AdminDashboardPage({
               { key: "suspended", label: "Suspended" },
             ]}
             items={hospitals.map((h) => {
-              const revenue = hospitalRevenue.get(h.id) ?? {
-                deliveredSessions: 0,
-                netRevenuePaise: 0,
-                partnerCutPaise: 0,
-              };
+              const revenue = hospitalRevenue.get(h.id);
               const sharePercent = h.revenue_share_percent ?? 0;
               const isSuspended = h.active === false;
-              const referralStats = hospitalReferralStats.get(h.id) ?? { total: 0, converted: 0 };
-              const conversionRate =
-                referralStats.total > 0 ? (referralStats.converted / referralStats.total) * 100 : null;
+              const partnerSharePaise = revenue?.partnerCutPaise ?? 0;
               return {
                 id: h.id,
                 group: isSuspended ? "suspended" : "active",
                 node: (
-                  <div className="p-4 rounded-xl border border-slate-200 text-xs space-y-2">
-                  <div className="flex items-center justify-between flex-wrap gap-2">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <p className="font-bold text-slate-900">
-                          {h.organization_name}
-                        </p>
-                        {isSuspended && (
-                          <span className="rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-semibold text-red-700">Suspended</span>
-                        )}
-                        {roleCodeMap.get(h.id)?.hospital_code && (
-                          <span className="text-[10px] font-mono font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full">
-                            {roleCodeMap.get(h.id)?.hospital_code}
-                          </span>
-                        )}
-                      </div>
-                      {/* Labelled rows rather than a run-on line. "Dr V.
-                          Sharma • dr.sharma@hospital.com" reads as one field
-                          somebody typed a bullet into, and the onboarding
-                          stamp had nothing naming it at all -- the same
-                          complaint the lead card above it answers.
-                          
-                          The creation stamp itself was missing entirely until
-                          now, although the query has always selected the
-                          column: "when did we onboard them" was answerable
-                          only from the audit log, since patients and
-                          therapists read theirs off the People directory and
-                          that has no Partners view. */}
-                      <dl className="mt-1 grid grid-cols-[5rem_1fr] gap-x-3 gap-y-1">
-                        <dt className="font-semibold text-slate-500">Contact</dt>
-                        <dd className="text-slate-800">{h.full_name ?? "-"}</dd>
-                        <dt className="font-semibold text-slate-500">Email</dt>
-                        <dd className="text-slate-800 break-all">{h.email ?? "-"}</dd>
-                        <dt className="font-semibold text-slate-500">Onboarded</dt>
-                        <dd className="text-slate-800">
-                          {formatClinicDateTimeWithZone(h.created_at)}
-                        </dd>
-                      </dl>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <ActivityLogButton personId={h.id} name={h.full_name ?? "Hospital"} />
-                      <span className="font-mono font-bold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-lg">
-                        {h.referral_code}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 pt-2 border-t border-slate-100">
-                    {/* Editing a partner's commercial terms is a money
-                        capability (update-hospital-revenue-share takes
-                        requireAdminScope("money")), but this card sits on
-                        People -- which operations and clinical scopes both
-                        open. Rendering it to them is the 403-with-nothing-
-                        to-explain-it case, the same reason
-                        TherapistDetailContent hides its own share form. */}
-                    {canSeeMoney && (
-                      <div>
-                        <p className="text-slate-500">Revenue Share</p>
-                        <EditRevenueShareForm
-                          hospitalId={h.id}
-                          currentPercent={sharePercent}
-                        />
-                      </div>
-                    )}
-                    <div>
-                      {/* "Sessions delivered", as on the partner's own
-                          screen: a commission is earned on delivery, so a
-                          paid session not yet held is not counted here. */}
-                      <p className="text-slate-500">Sessions delivered</p>
-                      <p className="font-bold text-slate-900">
-                        {revenue.deliveredSessions}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-slate-500">Conversion Rate</p>
-                      <p className="font-bold text-slate-900">
-                        {conversionRate === null ? "-" : `${conversionRate.toFixed(0)}%`}
-                      </p>
-                      <p className="text-slate-500">
-                        {referralStats.converted}/{referralStats.total} referrals
-                      </p>
-                    </div>
-                    {/* Same rule for the two figures the share produces:
-                        what a partner is owed and what the clinic keeps is
-                        the money a non-money scope is not shown on any
-                        other person's page either. The referral counts
-                        beside them are operational and stay. */}
-                    {canSeeMoney && (
-                      <>
-                        <div>
-                          <p className="text-slate-500">Partner&apos;s share</p>
-                          <p className="font-bold text-teal-700">
-                            ₹{formatRupees(revenue.partnerCutPaise)}
-                          </p>
-                          {(payHospitalById.get(h.id)?.toPayPaise ?? 0) > 0 && (
-                            <AdminScreenLink
-                              href={adminScreenHref("money", "hospital-payouts", "owed")}
-                              className="inline-flex min-h-11 items-center font-semibold text-teal-700 underline underline-offset-2"
-                            >
-                              {formatInr(payHospitalById.get(h.id)?.toPayPaise ?? 0)} to pay
-                            </AdminScreenLink>
+                  <HospitalPartnerCard
+                    id={h.id}
+                    name={h.organization_name ?? h.full_name ?? "Unnamed hospital"}
+                    suspended={isSuspended}
+                    contact={h.full_name}
+                    email={h.email}
+                    onboardedAt={h.created_at}
+                    hospitalCode={roleCodeMap.get(h.id)?.hospital_code ?? null}
+                    referralCode={h.referral_code}
+                    sessionsDone={revenue?.deliveredSessions ?? 0}
+                    referrals={hospitalReferralStats.get(h.id) ?? { total: 0, converted: 0 }}
+                    // A partner's terms and what they are owed are money: the
+                    // desks that open People without Money are sent none of it.
+                    money={
+                      canSeeMoney
+                        ? {
+                            sharePercent,
+                            partnerSharePaise,
+                            clinicSharePaise: (revenue?.netRevenuePaise ?? 0) - partnerSharePaise,
+                            toPayPaise: payHospitalRows ? payHospitalById.get(h.id)?.toPayPaise ?? 0 : null,
+                          }
+                        : null
+                    }
+                    manage={
+                      canManagePeople ? (
+                        <>
+                          {/* Opening their dashboard and deleting the account
+                              are Master Admin only, and the routes check
+                              again. */}
+                          {viewerScope === "full" && (
+                            <ViewAsUserButton userId={h.id} userName={h.full_name ?? "this hospital"} />
                           )}
-                          {isSuspended && (
-                            <p className="text-red-600">Stopped - suspended</p>
+                          <ResetHospitalPasswordButton hospitalId={h.id} />
+                          {viewerScope === "full" && (
+                            <DeleteAccountButton userId={h.id} name={h.full_name ?? "this hospital"} compact />
                           )}
-                        </div>
-                        <div>
-                          <p className="text-slate-500">Clinic&apos;s share</p>
-                          <p className="font-bold text-slate-900">
-                            ₹{formatRupees(revenue.netRevenuePaise - revenue.partnerCutPaise)}
-                          </p>
-                        </div>
-                      </>
-                    )}
-                  </div>
-                  {/* Rare, and two of them take something away: behind one
-                      word, so the card stays the partner's record. */}
-                  {canManagePeople && (
-                  <details className="group/manage border-t border-slate-100 pt-1">
-                  <summary
-                    aria-label={`Manage ${h.organization_name ?? h.full_name ?? "this hospital"}`}
-                    className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 text-xs font-semibold text-teal-700 hover:underline [&::-webkit-details-marker]:hidden"
-                  >
-                    Manage
-                    <i aria-hidden className="fa-solid fa-chevron-down text-[10px] transition group-open/manage:rotate-180" />
-                  </summary>
-                  <div className="flex flex-wrap items-start gap-3 pt-1">
-                    {/* A hospital's own dashboard is where their referrals
-                        and their earnings read from, so "the referral I sent
-                        is not showing" is a question about this screen and
-                        not about the Partners card. Master Admin only, and
-                        the route checks that again. */}
-                    {viewerScope === "full" && (
-                      <ViewAsUserButton
-                        userId={h.id}
-                        userName={h.full_name ?? "this hospital"}
-                      />
-                    )}
-                    {canManagePeople && <ResetHospitalPasswordButton hospitalId={h.id} />}
-                    {/* Same rule as the button above: Master Admin only,
-                        re-checked by the route. A partner with referrals on
-                        file is refused and offered the suspend toggle
-                        beside it. */}
-                    {viewerScope === "full" && (
-                      <DeleteAccountButton
-                        userId={h.id}
-                        name={h.full_name ?? "this hospital"}
-                        compact
-                      />
-                    )}
-                    {canManagePeople && (
-                      <HospitalActiveToggle
-                        hospitalId={h.id}
-                        active={h.active !== false}
-                        sharePercent={sharePercent}
-                      />
-                    )}
-                  </div>
-                  </details>
-                  )}
-                  </div>
+                          <HospitalActiveToggle
+                            hospitalId={h.id}
+                            active={h.active !== false}
+                            sharePercent={sharePercent}
+                          />
+                        </>
+                      ) : null
+                    }
+                  />
                 ),
               };
             })}
@@ -3748,7 +3629,7 @@ export default async function AdminDashboardPage({
     />
   );
 
-  // All-time and net of cash held -- the figure Pay therapists shows and
+  // All-time and net of cash held -- the figure Who to pay shows and
   // the Pay button transfers, never date-scoped (see the balance rule in
   // AGENTS.md). Computed only for a scope that may open Money: a pass over
   // every appointment to produce a number nobody on this dashboard may read
@@ -3828,7 +3709,7 @@ export default async function AdminDashboardPage({
           })),
       ]}
       owedToTherapistsPaise={owedToTherapistsPaise ?? 0}
-      owedToHospitalsPaise={hospitals.length > 0 ? owedToHospitalsPaise : undefined}
+      owedToHospitalsPaise={owedToHospitalsPaise}
       patientsOwePaise={payLaterBalances.totalPaise}
       unusedPaidSessionsPaise={unusedPaidSessionsPaise}
       nowMs={nowTimestamp()}
@@ -3858,10 +3739,11 @@ export default async function AdminDashboardPage({
     />
   );
 
-  // One row a therapist: what they earned, the cash they hold, what to pay and
-  // their request for it (PayTherapistsTab).
-  const payTherapistsTab = (
-    <PayTherapistsTab
+  // Everyone the clinic owes, one row each: what to pay, their request for it,
+  // the cash a therapist holds (PayPeopleTab).
+  const payPeopleTab = (
+    <PayPeopleTab
+      hospitals={payHospitalRows}
       therapists={allTherapists.map((t) => ({
         id: t.id,
         full_name: t.full_name,
@@ -3898,6 +3780,7 @@ export default async function AdminDashboardPage({
   const payoutRequestsBadgeCount = (payoutRequests ?? []).filter(
     (r) => r.status === "pending" || r.status === "reviewing"
   ).length;
+  const payRequestsCount = payoutRequestsBadgeCount + hospitalRequestsCount;
 
   // Every refund that needs a person, once each (refundQueue.ts): the Refunds
   // screen, its badge and Home's one row all count these. Both kinds of visit
@@ -4700,7 +4583,7 @@ export default async function AdminDashboardPage({
   ];
 
   // The technical shelf. One switch, deliberately alone: see
-  // AdminAdvancedTab for why it is not on Programmes & Home Visits.
+  // AdminAdvancedTab for why it is not on Programme & visit rules.
   const settingsAdvancedTab = (
     <AdminAdvancedTab ledgerAuthoritative={adminSettings.entitlementLedgerAuthoritative} />
   );
@@ -5999,20 +5882,12 @@ export default async function AdminDashboardPage({
       domain: "money",
       items: [
         {
-          label: "Therapists asking to be paid",
-          count: payoutRequestsBadgeCount,
+          label: "Requests to be paid",
+          count: payRequestsCount,
           section: "money",
           tab: "payouts",
           view: "requested",
-          hint: "Check the amount and pay them.",
-        },
-        {
-          label: "Hospitals asking to be paid",
-          count: hospitalRequestsCount,
-          section: "money",
-          tab: "hospital-payouts",
-          view: "requested",
-          hint: "Their share of the sessions their patients had. Check it and pay them.",
+          hint: "From therapists and hospitals. Check the amount and pay them.",
         },
         {
           label: "Payments to check in your bank",
@@ -6154,6 +6029,7 @@ export default async function AdminDashboardPage({
     sessionsNextWeek,
     todoTotal: inboxTotal,
     owedToTherapistsPaise,
+    owedToHospitalsPaise,
     patientsOwePaise: canSeeMoney ? payLaterBalances.totalPaise : null,
   });
 
@@ -6346,8 +6222,7 @@ export default async function AdminDashboardPage({
         {paymentHistoryTab}
       </>
     ),
-    "money:payouts": payTherapistsTab,
-    "money:hospital-payouts": <PayHospitalsTab hospitals={payHospitalRows} />,
+    "money:payouts": payPeopleTab,
     "money:owing": (
       <div className="space-y-8">
         <AdminOwingTab
@@ -6423,33 +6298,33 @@ export default async function AdminDashboardPage({
     "settings:website/brand": settingsBrandTab,
     "settings:website/public": settingsPublicSiteTab,
     // Self-fetching; its route is requireAdminScope("settings").
-    "settings:website/cookies": <CookieConsentStats />,
+    "settings:more/cookies": <CookieConsentStats />,
     "settings:clinic/booking": settingsBookingTab,
     "settings:clinic/programmes": settingsProgrammesTab,
     "settings:clinic/clinical": settingsClinicalTab,
     // Self-fetching; Settings is Master Admin only and its route is
     // requireAdminScope("settings").
-    "settings:clinic/profile-layout": <ProfileWidgetSettings canManagePeople={canManagePeople} />,
+    "settings:more/profile-layout": <ProfileWidgetSettings canManagePeople={canManagePeople} />,
     // Self-fetching, for the same reason; its routes are
     // requireAdminScope("settings") too.
     "settings:clinic/announcements": <AnnouncementSettings />,
     "settings:access/access": settingsAccessTab,
-    "settings:technical/health": settingsHealthTab,
+    "settings:more/health": settingsHealthTab,
     // Self-fetching; its routes are requireAdminScope("settings").
-    "settings:technical/emails": <EmailSettings />,
+    "settings:more/emails": <EmailSettings />,
     // Self-fetching; its route is requireAdminScope("settings").
-    "settings:technical/whatsapp": <WhatsAppSettings />,
-    "settings:technical/advanced": settingsAdvancedTab,
-    "settings:technical/reachouts": settingsDevReachoutsTab,
+    "settings:more/whatsapp": <WhatsAppSettings />,
+    "settings:more/advanced": settingsAdvancedTab,
+    "settings:more/reachouts": settingsDevReachoutsTab,
     // The three limited desks' own history, on Today because they cannot
     // open the Logs section at all -- without it, their record is whatever
     // fits in the Today feed. Hidden from a Master Admin, who reads the
     // whole log under Logs.
     "today:activity": activityLogTab,
-    "settings:history/all": logsTab,
-    "settings:history/retention": <AdminLogRetentionTab />,
+    "settings:more/activity": logsTab,
+    "settings:more/retention": <AdminLogRetentionTab />,
     // Self-fetching; Logs is Master Admin only.
-    "settings:history/signed-in-as": <ImpersonationLogSettings />,
+    "settings:more/signed-in-as": <ImpersonationLogSettings />,
     "settings:access/security": settingsSecurityTab,
   };
 
@@ -6467,8 +6342,7 @@ export default async function AdminDashboardPage({
     "today:todo/health-reviews": (conditionRequestsPendingCount ?? 0) + (conditionAccessPendingCount ?? 0),
     "people:partners": b2bBadgeCount,
     "people:requests/abandoned": abandonedCheckouts?.length ?? 0,
-    "money:payouts": payoutRequestsBadgeCount,
-    "money:hospital-payouts": hospitalRequestsCount,
+    "money:payouts": payRequestsCount,
     "money:transactions/transactions": accountingHealth.unmatchedPayments.length,
     "money:transactions/refunds": refundsNeedingYou,
     "catalog:areas": homeVisitWaitlist?.filter((w) => w.status === "new").length ?? 0,
@@ -6477,9 +6351,9 @@ export default async function AdminDashboardPage({
     // Counting rows hid the two failures with no rows behind them at all: a
     // missing webhook secret (money arriving against unpaid bookings) and a
     // dead Google credential both badged zero.
-    "settings:technical/health": summarizeHealth(systemHealthChecks).needsPerson,
+    "settings:more/health": summarizeHealth(systemHealthChecks).needsPerson,
     // Messages nobody has answered yet.
-    "settings:technical/reachouts": (devReachoutRows ?? []).filter((r) => r.status === "new").length,
+    "settings:more/reachouts": (devReachoutRows ?? []).filter((r) => r.status === "new").length,
   };
 
   // Only the screens this scope reaches leave the server. AdminShell hides

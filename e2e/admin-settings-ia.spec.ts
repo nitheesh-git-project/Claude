@@ -106,29 +106,48 @@ test.describe("CFG -- Settings information architecture", () => {
     await context.addCookies(await browserCookiesFor(QA_EMAILS.admin));
   });
 
-  test("CFG-001 Settings is five tabs, and every old screen is a chip inside one", async ({ page }) => {
+  test("CFG-001 Settings is three short tabs, and one list of the screens rarely opened", async ({ page }) => {
     // Six dashboard loads, each a full server render.
     test.setTimeout(300_000);
-    // The four captions the old Settings list was grouped under became its
-    // tabs (plus History, the log); each old screen is a chip of its tab.
+    // Eight screens an owner changes, as the chips of three tabs.
     const tabs: Record<string, string[]> = {
-      website: ["Brand & contact", "Public site", "Cookie consent"],
-      clinic: ["Booking rules", "Programmes & home visits", "Clinical questions", "Health Profile layout", "Notifications"],
+      website: ["Brand & contact", "Public site"],
+      clinic: ["Booking rules", "Programme & visit rules", "Clinical questions", "Send a notification"],
       access: ["User access", "Sign-in & security"],
-      technical: ["System health", "Emails", "WhatsApp", "Advanced", "Developer messages"],
-      history: ["All activity", "Signed in as", "Archive & clear"],
     };
     await openSettings(page, "website");
-    for (const label of ["Your website", "How the clinic runs", "Who gets in", "Technical", "History"]) {
+    for (const label of ["Your website", "How the clinic runs", "Who gets in", "Rarely used"]) {
       await expect(page.getByRole("button", { name: new RegExp(`^${label}`) }).filter({ visible: true }).first()).toBeVisible();
     }
     for (const [tab, chips] of Object.entries(tabs)) {
       await openSettings(page, tab);
       const row = page.getByTestId("admin-sub-chips").filter({ visible: true });
+      await expect(row.getByRole("button")).toHaveCount(chips.length);
       for (const chip of chips) {
         await expect(row.getByRole("button", { name: new RegExp(`^${chip}`) }), `${tab}: ${chip}`).toBeVisible();
       }
     }
+
+    // The other ten: a list with what each is for, one tap in and one back.
+    await openSettings(page, "more");
+    const menu = page.getByTestId("screen-menu").filter({ visible: true });
+    for (const name of [
+      "System health", "All activity", "Signed in as", "Cookie consent", "Emails", "WhatsApp",
+      "Health Profile layout", "Advanced", "Developer messages", "Archive & clear",
+    ]) {
+      await expect(menu.getByRole("button", { name: new RegExp(`^${name}`) }), name).toBeVisible();
+    }
+    await expect(page.getByTestId("admin-sub-chips").filter({ visible: true })).toHaveCount(0);
+    await menu.getByRole("button", { name: /^Emails/ }).click();
+    await expect(page).toHaveURL(/section=settings&tab=more&sub=emails/);
+    await expect(page.getByTestId("email-controls").filter({ visible: true })).toBeVisible({ timeout: 60_000 });
+    await page.getByRole("button", { name: "Back to Rarely used" }).click();
+    await expect(menu).toBeVisible();
+
+    // An address from before the list still opens its own screen.
+    await page.goto(`${SETTINGS}&tab=history&sub=signed-in-as`, { waitUntil: "domcontentloaded" });
+    await expect(page.getByTestId("impersonation-log").filter({ visible: true })).toBeVisible({ timeout: 60_000 });
+    await expect(page).toHaveURL(/tab=more&sub=signed-in-as/);
   });
 
   test("CFG-002 the sign-out rules are on Sign-in & Security, not Booking Rules", async ({

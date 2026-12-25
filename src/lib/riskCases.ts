@@ -491,8 +491,8 @@ function explainPatternRule(
         fixes: [
           {
             label: "Read the history",
-            href: adminScreenHref("settings", "history", undefined, "all"),
-            hint: "Settings - History lists each adjustment with the reason that was typed.",
+            href: adminScreenHref("settings", "more", undefined, "activity"),
+            hint: "All activity lists each adjustment with the reason that was typed.",
           },
         ],
       };

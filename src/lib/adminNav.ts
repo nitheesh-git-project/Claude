@@ -99,13 +99,23 @@ export type AdminTabDef = {
    * subs is visible when at least one of its subs is.
    */
   subs?: AdminSubDef[];
+  /**
+   * For a tab holding many screens nobody opens in a normal week: it opens on
+   * a plain list of them (its first sub, `list`, drawn by the shell), and a
+   * screen opened from it has a way back instead of a row of chips. Its other
+   * subs carry a `group`, the heading they sit under in that list.
+   */
+  menu?: true;
 };
 
 /** One chip inside a tab: an old screen, kept whole. Same access fields as a tab. */
 export type AdminSubDef = Pick<
   AdminTabDef,
-  "key" | "label" | "blurb" | "example" | "requiresManage" | "limitedScopesOnly" | "scope"
+  "key" | "label" | "blurb" | "example" | "requiresManage" | "limitedScopesOnly" | "scope" | "group"
 >;
+
+/** The first sub of a `menu` tab: the list of the others. */
+export const MENU_LIST = "list";
 
 export type AdminSectionDef = {
   key: AdminSectionKey;
@@ -252,7 +262,7 @@ export const ADMIN_SECTIONS: AdminSectionDef[] = [
         subs: [
           {
             key: "numbers",
-            label: "Numbers",
+            label: "Session numbers",
             blurb: "No-shows, cancellations, patients who came back, and sessions per therapist.",
             example: "See whether no-shows went down this month.",
           },
@@ -361,15 +371,9 @@ export const ADMIN_SECTIONS: AdminSectionDef[] = [
       },
       {
         key: "payouts",
-        label: "Pay therapists",
-        blurb: "What each therapist has earned and not been paid, less the cash they hold.",
-        example: "Pay Dr Arjun for this month's sessions.",
-      },
-      {
-        key: "hospital-payouts",
-        label: "Pay hospitals",
-        blurb: "What each hospital has earned from the patients it sent and not been paid yet.",
-        example: "Pay City Hospital its share of the sessions its patients had.",
+        label: "Who to pay",
+        blurb: "Everyone you owe, therapists and hospitals, in one list. Less the cash a therapist already holds.",
+        example: "Pay Dr Arjun for this month's sessions, and City Hospital its share.",
       },
       {
         key: "owing",
@@ -462,9 +466,9 @@ export const ADMIN_SECTIONS: AdminSectionDef[] = [
     label: "Settings",
     icon: "fa-sliders",
     blurb: "How your clinic, website and dashboard work.",
-    // The four captions the old Settings list was grouped under became its
-    // tabs, and each old screen is a chip inside one. History (the log) joins
-    // as a fifth, with its own `logs` scope, so it stays Master Admin only.
+    // Eight screens an owner changes, under three tabs, and one last tab that
+    // lists the ten they rarely open. The log is in that list with its own
+    // `logs` scope, so it stays Master Admin only.
     tabs: [
       {
         key: "website",
@@ -484,12 +488,6 @@ export const ADMIN_SECTIONS: AdminSectionDef[] = [
             blurb: "What visitors read on your website.",
             example: "Add a patient's story to the home page, or answer a new question on the FAQ page.",
           },
-          {
-            key: "cookies",
-            label: "Cookie consent",
-            blurb: "What visitors chose when the website asked about cookies.",
-            example: "See how many visitors accepted analytics in the last 30 days.",
-          },
         ],
       },
       {
@@ -506,7 +504,7 @@ export const ADMIN_SECTIONS: AdminSectionDef[] = [
           },
           {
             key: "programmes",
-            label: "Programmes & home visits",
+            label: "Programme & visit rules",
             blurb:
               "Rules for courses of sessions and for visits to a patient's home.",
             example: "Make a therapist's recommendation wait for your approval before the patient sees it.",
@@ -519,14 +517,8 @@ export const ADMIN_SECTIONS: AdminSectionDef[] = [
             example: "Reword the question that asks how long the pain has lasted, or switch on a scale once the clinic holds its licence.",
           },
           {
-            key: "profile-layout",
-            label: "Health Profile layout",
-            blurb: "What a patient sees on their own Health Profile.",
-            example: "Hide the measures table from every orthopaedic patient's page, while their physiotherapist still sees it.",
-          },
-          {
             key: "announcements",
-            label: "Notifications",
+            label: "Send a notification",
             blurb: "Send a message to the bell on everybody's dashboard, or to one person.",
             example: "Tell everybody the clinic is closed on the 25th, or ask one patient to finish their health profile.",
           },
@@ -553,32 +545,74 @@ export const ADMIN_SECTIONS: AdminSectionDef[] = [
         ],
       },
       {
-        key: "technical",
-        label: "Technical",
-        blurb: "System health, the emails and WhatsApp messages the clinic sends, and the advanced shelf.",
-        example: "Send every email to your own inbox while testing.",
+        key: "more",
+        label: "Rarely used",
+        menu: true,
+        blurb: "Things you will not need in a normal week. If something here breaks, Home tells you.",
+        example: "Find who refunded a session last Tuesday, or switch WhatsApp messages on.",
         subs: [
+          {
+            key: MENU_LIST,
+            label: "Rarely used",
+            blurb: "Things you will not need in a normal week. If something here breaks, Home tells you.",
+          },
           {
             key: "health",
             label: "System health",
+            group: "Check on things",
             blurb: "Warnings when something behind the scenes has failed. Nothing here is a setting.",
             example: "Find a booked session whose Google Meet link was never created, and try again.",
+          },
+          // The log: Master Admin only through its own `logs` scope, exactly
+          // as when it was a section of its own.
+          {
+            key: "activity",
+            label: "All activity",
+            group: "Check on things",
+            scope: "logs",
+            blurb: "Every change an admin has made, newest first: who, when, and what it changed from.",
+            example: "Find who refunded a session last Tuesday, and what reason they gave.",
+          },
+          {
+            key: "signed-in-as",
+            label: "Signed in as",
+            group: "Check on things",
+            scope: "logs",
+            blurb: "Every time an admin opened somebody's dashboard as them, with the reason they gave and what they changed.",
+            example: "See why somebody opened a patient's dashboard last week, and whether they changed anything.",
+          },
+          {
+            key: "cookies",
+            label: "Cookie consent",
+            group: "Check on things",
+            blurb: "What visitors chose when the website asked about cookies.",
+            example: "See how many visitors accepted analytics in the last 30 days.",
           },
           {
             key: "emails",
             label: "Emails",
+            group: "Set once",
             blurb: "Which emails the clinic sends, and what was sent.",
             example: "Send every email to your own inbox on staging, then press Send me a test email.",
           },
           {
             key: "whatsapp",
             label: "WhatsApp",
+            group: "Set once",
             blurb: "Session messages on WhatsApp for patients who said yes. Off until the clinic's WhatsApp Business account is set up.",
             example: "Once Meta has approved the templates, switch WhatsApp on and send every message to your own number first.",
           },
           {
+            key: "profile-layout",
+            label: "Health Profile layout",
+            group: "Set once",
+            blurb: "What a patient sees on their own Health Profile.",
+            example: "Hide the measures table from every orthopaedic patient's page, while their physiotherapist still sees it.",
+          },
+          {
             key: "advanced",
             label: "Advanced",
+            group: "For your developer",
             requiresManage: true,
             blurb:
               "For your developer. Leave these alone unless you are following instructions.",
@@ -587,40 +621,17 @@ export const ADMIN_SECTIONS: AdminSectionDef[] = [
           {
             key: "reachouts",
             label: "Developer messages",
+            group: "For your developer",
             blurb: "Messages left through the developer credit in the footer, and the switch that shows it.",
             example: "Read a note somebody left on the Say hello page, then mark it contacted.",
-          },
-        ],
-      },
-      // The log: Master Admin only through its own `logs` scope, exactly as
-      // when it was a section of its own.
-      {
-        key: "history",
-        label: "History",
-        scope: "logs",
-        blurb: "Every action taken in this dashboard, who took it, and who opened whose dashboard.",
-        example: "Find who refunded a session last Tuesday, and what reason they gave.",
-        subs: [
-          {
-            key: "all",
-            label: "All activity",
-            scope: "logs",
-            blurb: "Every change an admin has made, newest first: who, when, and what it changed from.",
-            example: "Find who refunded a session last Tuesday, and what reason they gave.",
-          },
-          {
-            key: "signed-in-as",
-            label: "Signed in as",
-            scope: "logs",
-            blurb: "Every time an admin opened somebody's dashboard as them, with the reason they gave and what they changed.",
-            example: "See why somebody opened a patient's dashboard last week, and whether they changed anything.",
           },
           {
             key: "retention",
             label: "Archive & clear",
+            group: "For your developer",
             scope: "logs",
             requiresManage: true,
-            blurb: "Download older entries and remove them, once you have a copy.",
+            blurb: "Download older activity entries and remove them, once you have a copy.",
             example: "Take a copy of everything older than a year, then clear it out.",
           },
         ],
@@ -660,22 +671,26 @@ export const LEGACY_SCREENS: Record<string, ScreenAddress> = {
   "money:inputs": { section: "money", tab: "health", sub: "inputs" },
   "settings:brand": { section: "settings", tab: "website", sub: "brand" },
   "settings:public": { section: "settings", tab: "website", sub: "public" },
-  "settings:cookies": { section: "settings", tab: "website", sub: "cookies" },
+  "settings:cookies": { section: "settings", tab: "more", sub: "cookies" },
   "settings:booking": { section: "settings", tab: "clinic", sub: "booking" },
   "settings:offers": { section: "catalog", tab: "offers" },
   "settings:programmes": { section: "settings", tab: "clinic", sub: "programmes" },
   "settings:clinical": { section: "settings", tab: "clinic", sub: "clinical" },
-  "settings:profile-layout": { section: "settings", tab: "clinic", sub: "profile-layout" },
+  "settings:profile-layout": { section: "settings", tab: "more", sub: "profile-layout" },
   "settings:announcements": { section: "settings", tab: "clinic", sub: "announcements" },
   "settings:security": { section: "settings", tab: "access", sub: "security" },
-  "settings:health": { section: "settings", tab: "technical", sub: "health" },
-  "settings:emails": { section: "settings", tab: "technical", sub: "emails" },
-  "settings:whatsapp": { section: "settings", tab: "technical", sub: "whatsapp" },
-  "settings:advanced": { section: "settings", tab: "technical", sub: "advanced" },
-  "settings:reachouts": { section: "settings", tab: "technical", sub: "reachouts" },
-  "logs:all": { section: "settings", tab: "history", sub: "all" },
-  "logs:signed-in-as": { section: "settings", tab: "history", sub: "signed-in-as" },
-  "logs:retention": { section: "settings", tab: "history", sub: "retention" },
+  "settings:health": { section: "settings", tab: "more", sub: "health" },
+  "settings:emails": { section: "settings", tab: "more", sub: "emails" },
+  "settings:whatsapp": { section: "settings", tab: "more", sub: "whatsapp" },
+  "settings:advanced": { section: "settings", tab: "more", sub: "advanced" },
+  "settings:reachouts": { section: "settings", tab: "more", sub: "reachouts" },
+  "logs:all": { section: "settings", tab: "more", sub: "activity" },
+  "logs:signed-in-as": { section: "settings", tab: "more", sub: "signed-in-as" },
+  "logs:retention": { section: "settings", tab: "more", sub: "retention" },
+  // One list of everyone to pay, and one tab for the rarely used settings.
+  "money:hospital-payouts": { section: "money", tab: "payouts" },
+  "settings:technical": { section: "settings", tab: "more", sub: "list" },
+  "settings:history": { section: "settings", tab: "more", sub: "activity" },
 };
 
 /**
@@ -746,9 +761,20 @@ export function visibleSections(
   );
 }
 
-/** Chips that left a tab which is still there, keyed "section:tab/sub". */
+/** Chips that left their tab, whether or not the tab is still there, keyed
+ *  "section:tab/sub". Read before LEGACY_SCREENS, so an address that named a
+ *  chip opens that chip and not the tab's first screen. */
 const LEGACY_SUBS: Record<string, ScreenAddress> = {
   "settings:clinic/offers": { section: "catalog", tab: "offers" },
+  "settings:clinic/profile-layout": { section: "settings", tab: "more", sub: "profile-layout" },
+  "settings:website/cookies": { section: "settings", tab: "more", sub: "cookies" },
+  "settings:technical/health": { section: "settings", tab: "more", sub: "health" },
+  "settings:technical/emails": { section: "settings", tab: "more", sub: "emails" },
+  "settings:technical/whatsapp": { section: "settings", tab: "more", sub: "whatsapp" },
+  "settings:technical/advanced": { section: "settings", tab: "more", sub: "advanced" },
+  "settings:technical/reachouts": { section: "settings", tab: "more", sub: "reachouts" },
+  "settings:history/signed-in-as": { section: "settings", tab: "more", sub: "signed-in-as" },
+  "settings:history/retention": { section: "settings", tab: "more", sub: "retention" },
 };
 
 /** Where an old `section:tab` lives now, or the address unchanged. */
@@ -782,7 +808,7 @@ export function adminScreenKey(params: { get(name: string): string | null }): st
 /** Where a retired section's own link lands: its first screen. */
 const RETIRED_SECTIONS: Record<string, ScreenAddress> = {
   programmes: { section: "sessions", tab: "programmes", sub: "all" },
-  logs: { section: "settings", tab: "history", sub: "all" },
+  logs: { section: "settings", tab: "more", sub: "activity" },
 };
 
 // Resolves whatever is in the URL to a real screen. A stale bookmark, a

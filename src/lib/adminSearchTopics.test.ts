@@ -29,7 +29,7 @@ describe("admin search: screens and topics", () => {
 
   it("finds a screen by its own name, its section, or its description", () => {
     expect(searchAdminScreens(all, "payouts").some((r) => r.section === "money" && r.tab === "payouts")).toBe(true);
-    expect(searchAdminScreens(all, "signed in as").some((r) => r.tab === "history" && r.sub === "signed-in-as")).toBe(true);
+    expect(searchAdminScreens(all, "signed in as").some((r) => r.tab === "more" && r.sub === "signed-in-as")).toBe(true);
     expect(searchAdminScreens(all, "pincode")[0]).toMatchObject({ section: "catalog", tab: "areas" });
   });
 

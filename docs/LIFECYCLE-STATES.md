@@ -201,7 +201,7 @@ A therapist requests, an admin reviews, the transfer is made net of cash the
 therapist is holding — and that netting marks exactly those visits
 `cash_remitted_at` in the same run, or the same rupees are deducted again next
 time. A therapist holding *more* than they are owed floors the transfer at
-zero and the difference stays open on the Pay therapists screen for a person to chase.
+zero and the difference stays open on the Who to pay screen for a person to chase.
 
 **The relationship is implied rather than modelled, and it is now total.** A
 payout batch references appointments rather than settlement rows (see

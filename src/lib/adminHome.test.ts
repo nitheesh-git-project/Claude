@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildAdminHome, buildTodo, healthTodoItem, todoTotal, type AdminHomeCounts } from "@/lib/adminHome";
+import { buildAdminHome, buildTodo, healthTodoItem, owedOut, todoTotal, type AdminHomeCounts } from "@/lib/adminHome";
 import { ADMIN_SCOPES, scopeCanManage, sectionsForScope, type AdminScope } from "@/lib/adminScope";
 import { ADMIN_SECTIONS, type AdminSectionKey, type InboxGroup, type InboxItem } from "@/lib/adminNav";
 import type { HealthCheck } from "@/lib/systemHealth";
@@ -10,6 +10,7 @@ const ZERO: AdminHomeCounts = {
   sessionsNextWeek: 0,
   todoTotal: 0,
   owedToTherapistsPaise: 0,
+  owedToHospitalsPaise: 0,
   patientsOwePaise: 0,
 };
 
@@ -19,6 +20,7 @@ const BUSY: AdminHomeCounts = {
   sessionsNextWeek: 31,
   todoTotal: 21,
   owedToTherapistsPaise: 4_250_00,
+  owedToHospitalsPaise: 750_00,
   patientsOwePaise: 1_200_00,
 };
 
@@ -38,8 +40,8 @@ describe("buildAdminHome", () => {
 
   it("repeats no job in the figures: they are sessions and balances only", () => {
     const labels = (scope: AdminScope) => buildAdminHome(scope, BUSY).cells.map((c) => c.label);
-    expect(labels("full")).toEqual(["Sessions today", "You owe therapists", "Patients owe you"]);
-    expect(labels("finance")).toEqual(["You owe therapists", "Patients owe you"]);
+    expect(labels("full")).toEqual(["Sessions today", "You owe", "Patients owe you"]);
+    expect(labels("finance")).toEqual(["You owe", "Patients owe you"]);
     expect(labels("operations")).toEqual(["Sessions today", "Next 7 days"]);
     expect(labels("clinical")).toEqual(["Sessions today", "Next 7 days"]);
   });
@@ -61,8 +63,22 @@ describe("buildAdminHome", () => {
     expect(cells.map((c) => c.value)).toEqual(["-", "-"]);
   });
 
+  it("adds therapists and hospitals into one figure, and says when hospitals are missing from it", () => {
+    expect(buildAdminHome("full", BUSY).cells[1]).toMatchObject({
+      value: "₹5,000",
+      note: "₹4,250 to therapists, ₹750 to hospitals",
+    });
+    expect(owedOut(0, 0)).toMatchObject({ value: "₹0", note: "Everyone is paid" });
+    expect(owedOut(4_250_00, 0).note).toBe("To therapists, less any cash they hold");
+    expect(owedOut(0, 750_00).note).toBe("To hospitals, their share of sessions done");
+    // Unreadable is not "nothing owed", even when therapists are all paid.
+    const missing = owedOut(0, null);
+    expect(missing.note).toContain("couldn't be worked out");
+    expect(missing.accent).toBe("bg-amber-500");
+  });
+
   it("groups a large balance the Indian way", () => {
-    const home = buildAdminHome("finance", { ...BUSY, owedToTherapistsPaise: 12_34_567_00 });
+    const home = buildAdminHome("finance", { ...BUSY, owedToTherapistsPaise: 12_34_567_00, owedToHospitalsPaise: 0 });
     expect(home.cells[0].value).toBe("₹12,34,567");
   });
 

@@ -17,7 +17,7 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   new group. The old grey caps in the sidebar, and no group at all in the
   strip, read as more screens (owner's report).
 - **A setting appears once, and says what it applies to.** Settings ->
-  Programmes & Home Visits used to repeat "Default programme validity" and
+  Programme & visit rules used to repeat "Default programme validity" and
   "Bulk scheduling limit" in the home-visit box under the programme ones
   (two settings each, read as one twice). Each now shows once under
   Programmes with a **Video sessions** row and a **Home visits** row
@@ -288,25 +288,34 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   level, manage never outruns open, every section has a capability group, and
   every group has at least one read-only row, without which a group cannot
   show the difference between `view` and `none`.
-- **Settings is five tabs, and each old screen is a chip inside one.** The
-  four captions it used to be grouped under became its tabs -- *Your website*,
-  *How the clinic runs*, *Who gets in*, *Technical* -- plus *History*, the
-  log (scope `logs`). A flat list of sixteen labels is one nobody reads top to
-  bottom; five tabs with a chip row each is read in two glances. Each chip
-  keeps its own blurb and example, shown under the heading when it is open.
-  Two screens moved in the same change, both because the label on the door
+- **Settings is three short tabs, and one list of what is rarely opened.**
+  *Your website*, *How the clinic runs* and *Who gets in* hold the eight
+  screens an owner changes, as chips. The ten nobody opens in a normal week
+  (System health, the log, Emails, WhatsApp, Cookie consent, Health Profile
+  layout, Advanced, Developer messages, Archive & clear, Signed in as) are
+  one tab, *Rarely used*: `menu: true` in `adminNav.ts`, which the shell draws
+  as a list under short headings (`ScreenMenu`), each row saying what it is
+  for and whether it needs somebody. A new settings screen goes in that list
+  unless an owner will open it most months; if something there can break, it also
+  gets a Home to-do (System health has one), because nobody looks in the list. The log keeps its
+  `logs` scope there. Old addresses open the same screens (`LEGACY_SUBS`).
+- **No two screens share a name.** *Programmes* is where programmes are
+  worked; the settings for them are *Programme & visit rules*. A test in
+  `adminNavScreens.test.ts` fails on a repeat.
+- **What moved between Settings screens, and why.**
+  Two screens moved, both because the label on the door
   was wrong about what was inside. **Sign-in & Security** (was *Account
   Security*, one button to email yourself a reset) now also carries the idle
   timeout and the sign-out banner, which sat on Booking Rules under a heading
   promising "when a patient may book, cancel, and join a video session".
   **Advanced** is the technical shelf: `entitlement_ledger_authoritative`
-  alone, taken off Programmes & Home Visits where it sat between two rules
+  alone, taken off Programme & visit rules where it sat between two rules
   about how a programme is sold. A switch belongs there when the clinic's own
   judgement cannot answer it *and* it is about how the app works inside rather
   than what it sells -- the test the ledger switch fails on both counts
   elsewhere, since its own help text sends the reader to System Health.
   Settings is `full` scope only, so Advanced needs no further gate.
-  **Cookie consent is a read-only screen under *Your website*.** It counts
+  **Cookie consent is a read-only screen under *Rarely used*.** It counts
   what visitors chose in the public site's cookie pop-up (`cookie_consents`,
   written by `/api/consent`) over 7, 30 or 90 days -- accepted all, rejected
   all (and "closed it"), chose their own, analytics and marketing allowed --
@@ -401,7 +410,7 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   change a refund window scrolled past the discount that decides what every
   new patient pays. It is three screens now: **Booking Rules** (one video
   session), **Offers & Discounts** (money off, to win a patient), and
-  **Programmes & Home Visits** (more than one appointment, arranged in
+  **Programme & visit rules** (more than one appointment, arranged in
   advance). Offers carries a note saying where promo codes and goodwill
   live, because "where did the promo screen go" is the question a split
   otherwise creates.
@@ -528,8 +537,8 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   `adminScreenHref(section, tab, view)` adds a third, optional `?view=`
   preset, and the target screen applies it to its own filters on arrival:
   `AdminAllSessionsTab` knows `unassigned`, `awaiting_payment`, `today`,
-  `cancelled`, `no_show`, `completed`, `home_visit` and `unpaid`; `PayTherapistsTab` knows `owed` and
-  `settled`. Three rules keep it honest. It is **one-shot**:
+  `cancelled`, `no_show`, `completed`, `home_visit` and `unpaid`; `PayPeopleTab` knows `owed`,
+  `requested` and `cash`. Three rules keep it honest. It is **one-shot**:
   `AdminShell.navigate()` deletes `view` on the next tab change, so a preset
   never becomes a filter an admin cannot find the source of, and a repeat
   tap on the same row re-applies it. It **clears the screen's other filters
@@ -873,13 +882,12 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   within 48 h of the slot" is said before the admin confirms. It explains the
   rule; the route stays the rule.
 - **The screens put work first.** Home reads: headline, To do, today's
-  sessions, figures, latest activity, at every width. Money -> Pay therapists opens on the open
-  payout requests with **Pay** on the row
-  (`PayoutButton`, `money`), then the balances table, then the
-  completed requests; the long how-it-is-worked-out paragraph is behind an
-  (i) (`InfoNote`). Global search opens the exact item:
+  sessions, figures, latest activity, at every width. Money -> Who to pay opens on
+  whoever is owed, those who asked first, with **Pay** on the row
+  (`PayoutButton`, `money`). Global search opens the exact item:
   `view=session:<code>` filters All Sessions to it and opens its drawer,
-  `view=partner:<id>` shows that partner alone.
+  `view=partner:<id>` shows that partner alone, unfolded
+  (`data-opens-on-focus`, which `PagedList` opens).
 - **All Sessions has one search box.** A patient, a therapist, a session ID
   or a programme ID (new, old SP/HS, or pasted with progress) in the same
   type-to-search field; the patient filter lists patients only (the screen
@@ -1277,7 +1285,7 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   and graph lines built from the measure registry (plain name, unit, which
   direction is better). `profileWidgetGuide.test.ts` fails if any option
   is left without one. Guard: `admin-dashboard-ui` K-HPL.
-- **Settings -> How the clinic runs -> Health Profile layout chooses what every patient of a
+- **Settings -> Rarely used -> Health Profile layout chooses what every patient of a
   condition kind sees; one patient's own choice is made on their record or
   from the same screen.** The
   Settings screen (`ProfileWidgetSettings`, self-fetching) lists every
@@ -1300,7 +1308,7 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   and hiding a locked one (400), and an unreadable setting is "we couldn't
   check" on the screen, never a row of switches. Rules: `clinical.md`.
 - **Announcements is a Settings screen, so only a Master Admin posts one.**
-  Settings -> How the clinic runs -> Announcements (`AnnouncementSettings`, self-fetching like the
+  Settings -> How the clinic runs -> Send a notification (`AnnouncementSettings`, self-fetching like the
   Health Profile layout; `AdminAnnouncementsManager`) lists what is live,
   scheduled, in draft and ended, and builds one with a live preview that
   opens the real pop-up component. Every route under
@@ -1329,7 +1337,7 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   live. A new screen or a moved control updates that list;
   `adminSearchTopics.test.ts` fails on a topic pointing at a screen that
   does not exist. Guard: `e2e/admin-find-and-money.spec.ts` FIND-001.
-- **Settings -> History -> Signed in as is the record of every session swap.** Each
+- **Settings -> Rarely used -> Signed in as is the record of every session swap.** Each
   `admin_impersonation_sessions` window joined to the `impersonation.action`
   rows written inside it (`src/lib/impersonationLog.ts`): who, whose
   dashboard, the reason typed, when, how long, whether it was exited or
@@ -1383,7 +1391,7 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   moment the case closes. The log records whether the email was `sent`,
   `skipped` or `failed`, never its text.
 
-- **Every email goes through Settings -> Technical -> Emails, and a test address is never
+- **Every email goes through Settings -> Rarely used -> Emails, and a test address is never
   mailed.** `sendEmail(to, email, { kind })` (`emailServer.ts`) asks
   `decideDelivery()` (`src/lib/emailControls.ts`, pure and unit-tested)
   before every send, in this order: a test address (`example.test`,
@@ -1499,7 +1507,7 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   usable number), stored append-only by trigger; a STOP reply through `POST
   /api/whatsapp/webhook` (HMAC over the raw body with `WHATSAPP_APP_SECRET`;
   GET is Meta's verify-token check) records a withdrawn row for every patient
-  with that number. Settings -> Technical -> WhatsApp (`POST /api/admin/whatsapp/settings`,
+  with that number. Settings -> Rarely used -> WhatsApp (`POST /api/admin/whatsapp/settings`,
   `requireAdminScope("settings")`, audit `whatsapp_controls.set` with a test
   number kept to its last three digits) shows set-up status, the consent
   count, the templates to submit and the last 100 attempts (`whatsapp_log`,

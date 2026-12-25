@@ -125,7 +125,7 @@ export function computeTherapistEarningRows(
 
 /**
  * What the therapist is shown as pending: the payout summary's `owedPaise`,
- * the same figure their admin profile prints and Money -> Pay therapists lists.
+ * the same figure their admin profile prints and Money -> Who to pay lists.
  * Cash they are holding is netted by the request and the Pay button
  * (`netOwedPaise`), exactly as on those screens.
  */

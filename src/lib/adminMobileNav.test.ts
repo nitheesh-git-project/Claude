@@ -76,6 +76,14 @@ describe("filterAdminScreens", () => {
     expect(filterAdminScreens(full, "sessions").map((m) => m.tab)).toEqual(["schedule", "all"]);
   });
 
+  it("finds a screen inside a tab by its own name, and only once", () => {
+    const more = [
+      { key: "settings", label: "Settings", icon: "fa-sliders", tabs: [{ key: "more", label: "Rarely used", visibleSubs: [{ key: "list", label: "Rarely used" }, { key: "emails", label: "Emails" }] }] },
+    ];
+    expect(filterAdminScreens(more, "email")).toMatchObject([{ tab: "more", sub: "emails", label: "Emails" }]);
+    expect(filterAdminScreens(more, "rarely")).toHaveLength(1);
+  });
+
   it("matches a screen by its group caption", () => {
     expect(filterAdminScreens(full, "clinic runs").map((m) => m.label)).toEqual(["Booking rules"]);
   });

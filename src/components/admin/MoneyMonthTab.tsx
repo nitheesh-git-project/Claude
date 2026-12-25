@@ -11,6 +11,7 @@ import StatStrip from "@/components/dashboard/StatStrip";
 import SurfaceCard from "@/components/dashboard/SurfaceCard";
 import ProgressLink from "@/components/system/ProgressLink";
 import { comparePeriod, unsplitGroups, type MetricsAppointment, type MoneyLine, type MoneyRates, type Person } from "@/lib/adminMetrics";
+import { owedOut } from "@/lib/adminHome";
 import { adminScreenHref } from "@/lib/adminNav";
 import { formatClinicDate } from "@/lib/formatDateTime";
 import { formatInr } from "@/lib/formatMoney";
@@ -94,8 +95,8 @@ export default function MoneyMonthTab({
   rates: MoneyRates;
   programmes: SoldProgramme[];
   owedToTherapistsPaise: number;
-  /** Null when it could not be worked out; left out with no hospital partners. */
-  owedToHospitalsPaise?: number | null;
+  /** Null when it could not be worked out; 0 with no hospital partners. */
+  owedToHospitalsPaise: number | null;
   patientsOwePaise: number;
   /** Paid for and not had yet, across programmes and home-visit packs. */
   unusedPaidSessionsPaise: number;
@@ -179,7 +180,7 @@ export default function MoneyMonthTab({
         return (
           <p className="flex flex-wrap gap-x-5">
             {sessions}
-            <AdminScreenLink href={adminScreenHref("money", "hospital-payouts")} className={LINK}>
+            <AdminScreenLink href={adminScreenHref("money", "payouts")} className={LINK}>
               Pay them {arrow}
             </AdminScreenLink>
           </p>
@@ -232,29 +233,10 @@ export default function MoneyMonthTab({
         <StatStrip
           cells={[
             {
-              label: "You owe therapists",
-              value: formatInr(owedToTherapistsPaise),
-              note: owedToTherapistsPaise > 0 ? "Less any cash they hold" : "Everyone is paid",
-              accent: owedToTherapistsPaise > 0 ? "bg-amber-500" : "bg-emerald-500",
-              href: adminScreenHref("money", "payouts"),
+              label: "You owe",
+              ...owedOut(owedToTherapistsPaise, owedToHospitalsPaise),
+              href: adminScreenHref("money", "payouts", "owed"),
             },
-            ...(owedToHospitalsPaise === undefined
-              ? []
-              : [
-                  {
-                    label: "You owe hospitals",
-                    value: owedToHospitalsPaise === null ? "-" : formatInr(owedToHospitalsPaise),
-                    note:
-                      owedToHospitalsPaise === null
-                        ? "Couldn't be worked out"
-                        : owedToHospitalsPaise > 0
-                          ? "Their share of sessions done"
-                          : "Everyone is paid",
-                    accent:
-                      owedToHospitalsPaise === null ? "bg-slate-400" : owedToHospitalsPaise > 0 ? "bg-amber-500" : "bg-emerald-500",
-                    href: adminScreenHref("money", "hospital-payouts"),
-                  },
-                ]),
             {
               label: "Patients owe you",
               value: formatInr(patientsOwePaise),

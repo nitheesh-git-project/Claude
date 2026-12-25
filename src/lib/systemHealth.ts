@@ -1029,7 +1029,7 @@ function refundsCheck(health: RefundHealth | null): HealthCheck {
  * but a scan report the patient believes they deleted is still in a bucket.
  */
 /**
- * Whether Logs -> All Activity is the complete history it presents itself
+ * Whether Settings -> Rarely used -> All activity is the complete history it presents itself
  * as. recordAdminActivity retries a failed write once and then records the
  * entry in admin_activity_gaps; this counts those. Amber, never red: the
  * actions themselves happened and nothing is being lost now -- but who did
@@ -1040,7 +1040,7 @@ function activityLogCheck(health: ActivityLogHealth | null): HealthCheck {
     id: "activity_log" as const,
     label: "Activity log",
     icon: "fa-clipboard-list",
-    what: "Whether every admin action was written to Logs -> All Activity. A write that fails twice is kept in a separate list so the history can say what it is missing.",
+    what: "Whether every admin action was written to Settings -> Rarely used -> All activity. A write that fails twice is kept in a separate list so the history can say what it is missing.",
     example:
       "An admin issues a refund while the database is struggling. The refund goes through, but its activity entry cannot be written - so the history shows no refund and nobody who authorised it. This counts those, and the activity screen lists them.",
   };
@@ -1069,7 +1069,7 @@ function activityLogCheck(health: ActivityLogHealth | null): HealthCheck {
     status: "attention",
     headline: `${plural(health.gapsLast30Days, "admin action", "admin actions")} in the last 30 days could not be written to the activity log.`,
     fix: [
-      "Open Logs -> All Activity: the missing entries are listed at the top, with who, what and when.",
+      "Open Settings -> Rarely used -> All activity: the missing entries are listed at the top, with who, what and when.",
       "Note anything that moved money somewhere you keep records - the log will not show it.",
     ],
     count: health.gapsLast30Days,

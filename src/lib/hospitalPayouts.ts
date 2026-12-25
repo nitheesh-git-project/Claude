@@ -3,7 +3,7 @@ import type { HospitalSessionLine } from "@/lib/hospitalEarnings";
 /**
  * What a referring hospital has earned, been paid and is still owed.
  *
- * Dependency-free. The hospital's Earnings screen, the admin's Pay hospitals
+ * Dependency-free. The hospital's Earnings screen, the admin's Who to pay
  * screen, the request route and the route that records a payment all read
  * `hospitalBalance`, so the figure a hospital asks for is the figure the Pay
  * button records.

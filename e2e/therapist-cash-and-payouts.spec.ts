@@ -149,20 +149,20 @@ function owedToYou(page: Page) {
   return page.getByTestId("earnings-summary").getByRole("heading");
 }
 
-/** The therapist's row on Money -> Pay therapists, found across the list's pages. */
+/** The therapist's row on Money -> Who to pay, found across the list's pages. */
 async function payoutsRow(page: Page) {
   await page.context().addCookies(await browserCookiesFor(QA_EMAILS.admin));
   await page.goto(`${BASE}/admin/dashboard?section=money&tab=payouts`);
   await waitForSplashToClear(page);
-  const pay = page.getByTestId("pay-therapists");
+  const pay = page.getByTestId("pay-people");
   await expect(pay).toBeVisible();
   await pay.getByRole("button", { name: /^Everyone/ }).click();
   const row = pay.getByTestId("pay-row").filter({ hasText: therapist.name });
-  expect(await pageUntilVisible(page, "therapists", row), `${therapist.name} on Pay therapists`).toBe(true);
+  expect(await pageUntilVisible(page, "people", row), `${therapist.name} on Who to pay`).toBe(true);
   return row;
 }
 
-test("TCP-001: the therapist's earnings screen and the admin's Pay therapists row owe the same amount", async ({ browser }) => {
+test("TCP-001: the therapist's earnings screen and the admin's Who to pay row owe the same amount", async ({ browser }) => {
   test.setTimeout(120_000);
   const therapistPage = await browser.newPage();
   const adminPage = await browser.newPage();
@@ -178,9 +178,8 @@ test("TCP-001: the therapist's earnings screen and the admin's Pay therapists ro
     const row = await payoutsRow(adminPage);
     // Two done, one of them paid out already; the upcoming one earns nothing yet.
     await expect(row.getByTestId("payout-last-paid")).toContainText("2 sessions done");
-    const figures = row.getByTestId("pay-figures");
-    await expect(figures.getByText("They earned").locator("..")).toContainText(formatInr(owed));
-    await expect(figures.getByText("You pay").locator("..")).toContainText(formatInr(owed));
+    // No cash held, so there is no sum to show: the button is the figure.
+    await expect(row.getByTestId("pay-figures")).toHaveCount(0);
     await expect(row.getByRole("button", { name: `Pay ${formatInr(owed)}` })).toBeVisible();
   } finally {
     await therapistPage.close();

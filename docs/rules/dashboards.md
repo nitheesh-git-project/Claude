@@ -1076,7 +1076,7 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
 - **Notifications are read once by the layout and drawn by the shell: a
   bell on every screen, a pop-up once if asked for, and a Home banner only
   if asked for.** An admin sends one on Settings -> How the clinic runs ->
-  Notifications (the rows are `announcements`, with `announcement_receipts`
+  Send a notification (the rows are `announcements`, with `announcement_receipts`
   and `announcement_recipients`; every judgement is in
   `src/lib/announcements.ts`). Each role's `dashboard/layout.tsx` mounts
   `DashboardExtrasGate`, which works out who is looking, reads what is live

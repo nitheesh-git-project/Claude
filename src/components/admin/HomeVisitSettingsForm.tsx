@@ -5,7 +5,7 @@ import type { AdminSettings } from "@/lib/adminSettings";
 import Fold from "@/components/admin/Fold";
 import SettingRows, { SettingSwitch } from "@/components/admin/SettingRows";
 
-/** Settings -> Programmes & home visits: the visit itself. A programme's rules
+/** Settings -> Programme & visit rules: the visit itself. A programme's rules
  *  for home visits sit beside the video ones in PackageSettingsForm. */
 export default function HomeVisitSettingsForm({
   settings,
@@ -57,7 +57,7 @@ export default function HomeVisitSettingsForm({
           <SettingSwitch
             settingKey="home_visit_cash_enabled"
             title="Let patients pay cash at the door"
-            help="The therapist keeps the cash until they hand it in. Money → Pay therapists counts it."
+            help="The therapist keeps the cash until they hand it in. Money → Who to pay counts it."
             value={settings.homeVisitCashEnabled}
           />
         </div>

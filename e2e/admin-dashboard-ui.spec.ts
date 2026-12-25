@@ -79,13 +79,13 @@ test.describe("Suites A/B/C/K: the admin dashboard in a browser", () => {
   test("B-002/B-004: a deep link lands on that screen, and a reload keeps it", async ({ page }) => {
     await page.goto(`${BASE}/admin/dashboard?section=money&tab=payouts`);
     await expect(page.getByRole("heading", { level: 1, name: /Money/ })).toBeVisible();
-    await expect(page.getByTestId("pay-therapists")).toBeVisible();
+    await expect(page.getByTestId("pay-people")).toBeVisible();
 
     await page.reload();
     // This is the fix for the old behaviour, where every action bounced the
     // admin back to the first tab.
     await expect(page).toHaveURL(/section=money&tab=payouts/);
-    await expect(page.getByTestId("pay-therapists")).toBeVisible();
+    await expect(page.getByTestId("pay-people")).toBeVisible();
   });
 
   test("B-003: Back walks the tab history", async ({ page }) => {
