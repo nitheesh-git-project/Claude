@@ -91,7 +91,7 @@ const OLD_SCREENS = [
   "sessions:schedule", "sessions:all", "sessions:roster", "sessions:delivery", "sessions:new",
   "programmes:all", "programmes:review",
   "people:patients", "people:therapists", "people:partners", "people:declined", "people:abandoned", "people:data-requests",
-  "money:summary", "money:health", "money:transactions", "money:refunds", "money:payouts", "money:owing", "money:costs", "money:breakdown", "money:inputs",
+  "money:summary", "money:health", "money:transactions", "money:refunds", "money:payouts", "money:hospital-payouts", "money:owing", "money:costs", "money:breakdown", "money:inputs",
   "catalog:conditions", "catalog:areas", "catalog:countries",
   "logs:all", "logs:signed-in-as", "logs:retention",
   "settings:brand", "settings:public", "settings:cookies", "settings:booking", "settings:offers", "settings:programmes",

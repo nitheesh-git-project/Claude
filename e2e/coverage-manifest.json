@@ -534,6 +534,22 @@
       "integration": "mocked",
       "destructive": false
     },
+    "hospital-payouts.spec.ts": {
+      "runner": "hospital",
+      "levels": [
+        "browser",
+        "api",
+        "db"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "rules": [
+        "docs/rules/money.md"
+      ],
+      "integration": "local",
+      "destructive": false
+    },
     "hospital-referral-revenue.spec.ts": {
       "runner": "hospital",
       "levels": [
@@ -4320,6 +4336,28 @@
       ]
     },
     {
+      "id": "hospital.payouts",
+      "runner": "hospital",
+      "title": "A hospital's share waits for it once a session is done, it asks to be paid or the admin pays directly, a later refund comes off the next payment, and nothing is paid twice",
+      "required": false,
+      "status": "covered",
+      "coverage": [
+        {
+          "spec": "hospital-payouts.spec.ts",
+          "tests": [
+            "HPO-001",
+            "HPO-002",
+            "HPO-003",
+            "HPO-004"
+          ],
+          "level": "browser"
+        }
+      ],
+      "rules": [
+        "docs/rules/money.md"
+      ]
+    },
+    {
       "id": "platform.public-navigation",
       "runner": "platform",
       "title": "The public pages' section rail, scroll arrow, and a tap acknowledged on real navigation",
@@ -4809,6 +4847,7 @@
         "scripts/booking-idempotency-sql-checks.sql",
         "scripts/care-plan-review-sql-checks.sql",
         "scripts/clinical-access-sql-checks.sql",
+        "scripts/hospital-payout-sql-checks.sql",
         "scripts/pay-later-sql-checks.sql",
         "scripts/payout-atomicity-sql-checks.sql",
         "scripts/promo-invite-sql-checks.sql",

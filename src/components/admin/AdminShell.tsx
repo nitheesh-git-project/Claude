@@ -49,6 +49,8 @@ const ADMIN_REALTIME_TABLES = [
   "session_suggestions",
   "appointments",
   "therapist_payout_requests",
+  "hospital_payout_requests",
+  "hospital_payout_batches",
   "patient_referrals",
   "b2b_leads",
   // The developer's own inbox (Settings -> Developer messages): a new message

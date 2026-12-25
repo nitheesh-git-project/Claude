@@ -6,13 +6,16 @@ import ProgressLink from "@/components/system/ProgressLink";
  * entries again. A partner who has sent nobody reads how it works instead of
  * four zeros.
  */
-export default function HospitalHomeCard({ total, withClinic, unread }: {
+export default function HospitalHomeCard({ total, withClinic, unread, hasSessions = false }: {
   total: number;
   withClinic: number;
   /** The list could not be read: say nothing about how many there are. */
   unread: boolean;
+  /** A patient who joined by their QR code has no referral row, and still came
+   *  from them. */
+  hasSessions?: boolean;
 }) {
-  const first = !unread && total === 0;
+  const first = !unread && total === 0 && !hasSessions;
   const headline = unread
     ? "Send a patient across"
     : first

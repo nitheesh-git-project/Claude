@@ -370,7 +370,7 @@ export const MONEY_TERMS = {
       "What the clinic owes within the year - bills, tax due, a loan repayment falling this year, what therapists are owed, and sessions patients have paid for and not yet had.",
     formula: "Your latest snapshot + the balances this app already knows",
     source:
-      "Your numbers → What you own and owe, for bills and tax. What is owed to therapists, refunds still to hand back and unused paid sessions come from this app's own records.",
+      "Your numbers → What you own and owe, for bills and tax. What is owed to therapists and hospitals, refunds still to hand back and unused paid sessions come from this app's own records.",
     scope: "now",
   },
   working_capital: {

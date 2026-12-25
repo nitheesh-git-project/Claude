@@ -36,7 +36,13 @@ export default function HospitalDashboardShell({
         userCode={data.hospitalCodeRow?.hospital_code ?? null}
         offsetTop={showDebugNav}
         sessionTimeoutMinutes={data.adminSettings.sessionTimeoutMinutes}
-        realtimeTables={["patient_referrals", "appointments", "site_settings"]}
+        realtimeTables={[
+          "patient_referrals",
+          "appointments",
+          "hospital_payout_batches",
+          "hospital_payout_requests",
+          "site_settings",
+        ]}
         headerTitle={title}
         headerSubtitle={subtitle}
       >

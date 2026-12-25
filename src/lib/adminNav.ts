@@ -366,6 +366,12 @@ export const ADMIN_SECTIONS: AdminSectionDef[] = [
         example: "Pay Dr Arjun for this month's sessions.",
       },
       {
+        key: "hospital-payouts",
+        label: "Pay hospitals",
+        blurb: "What each hospital has earned from the patients it sent and not been paid yet.",
+        example: "Pay City Hospital its share of the sessions its patients had.",
+      },
+      {
         key: "owing",
         label: "Patients owe",
         blurb: "Patients you have allowed to pay after their treatment, what they still owe, and settling it.",

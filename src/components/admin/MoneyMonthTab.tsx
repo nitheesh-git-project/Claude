@@ -79,6 +79,7 @@ export default function MoneyMonthTab({
   rates,
   programmes,
   owedToTherapistsPaise,
+  owedToHospitalsPaise,
   patientsOwePaise,
   unusedPaidSessionsPaise,
   nowMs,
@@ -93,6 +94,8 @@ export default function MoneyMonthTab({
   rates: MoneyRates;
   programmes: SoldProgramme[];
   owedToTherapistsPaise: number;
+  /** Null when it could not be worked out; left out with no hospital partners. */
+  owedToHospitalsPaise?: number | null;
   patientsOwePaise: number;
   /** Paid for and not had yet, across programmes and home-visit packs. */
   unusedPaidSessionsPaise: number;
@@ -172,6 +175,15 @@ export default function MoneyMonthTab({
             </AdminScreenLink>
           </p>
         );
+      case "partners":
+        return (
+          <p className="flex flex-wrap gap-x-5">
+            {sessions}
+            <AdminScreenLink href={adminScreenHref("money", "hospital-payouts")} className={LINK}>
+              Pay them {arrow}
+            </AdminScreenLink>
+          </p>
+        );
       case "costs":
         return (
           <AdminScreenLink href={adminScreenHref("money", "costs")} className={LINK}>
@@ -226,6 +238,23 @@ export default function MoneyMonthTab({
               accent: owedToTherapistsPaise > 0 ? "bg-amber-500" : "bg-emerald-500",
               href: adminScreenHref("money", "payouts"),
             },
+            ...(owedToHospitalsPaise === undefined
+              ? []
+              : [
+                  {
+                    label: "You owe hospitals",
+                    value: owedToHospitalsPaise === null ? "-" : formatInr(owedToHospitalsPaise),
+                    note:
+                      owedToHospitalsPaise === null
+                        ? "Couldn't be worked out"
+                        : owedToHospitalsPaise > 0
+                          ? "Their share of sessions done"
+                          : "Everyone is paid",
+                    accent:
+                      owedToHospitalsPaise === null ? "bg-slate-400" : owedToHospitalsPaise > 0 ? "bg-amber-500" : "bg-emerald-500",
+                    href: adminScreenHref("money", "hospital-payouts"),
+                  },
+                ]),
             {
               label: "Patients owe you",
               value: formatInr(patientsOwePaise),

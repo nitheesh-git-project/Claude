@@ -36,7 +36,7 @@ is taken, the figure gets renamed, not the word.
 | **Therapist share** | A clinician's cut of a delivered session, plus a home visit's travel fee in full. |
 | **Partner commission** | A referring hospital's cut of net revenue on their patients' delivered sessions. |
 | **Clinic share** | Net revenue less the therapist and partner shares. A *gross* figure. |
-| **Payout** | A transfer actually made to a therapist, net of cash they are holding. |
+| **Payout** | A transfer actually made: to a therapist, net of cash they are holding, or to a hospital, net of refunds on sessions already paid to it. |
 | **Gateway fee** | What the payment processor kept. Charged on gross, and kept through a refund. |
 | **Cost** | A hand-entered business expense, dated by when it was incurred. |
 | **Bad debt** | A pay-later session the clinic stopped chasing. A cost, never a revenue reduction. |

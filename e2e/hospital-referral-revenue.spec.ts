@@ -79,10 +79,10 @@ async function partnerScreen(page: Page) {
   await page.context().addCookies(await browserCookiesFor(hospital.email));
   await page.goto(`${BASE}/hospital/dashboard/revenue`);
   await waitForSplashToClear(page);
-  const card = page.locator("#revenue");
-  await expect(card.getByText("Your share", { exact: true })).toBeVisible();
-  const figure = (label: string) => card.getByText(label, { exact: true }).locator("xpath=following-sibling::p[1]");
-  return { delivered: figure("Sessions delivered"), share: figure("Your share") };
+  const card = page.getByTestId("hospital-balance");
+  await expect(card.getByText("Earned so far", { exact: true })).toBeVisible();
+  const figure = (label: string) => card.getByText(label, { exact: true }).locator("xpath=following-sibling::dd[1]");
+  return { delivered: figure("Sessions delivered"), share: figure("Earned so far") };
 }
 
 /** The same partner's card on the admin's People -> Partners. */

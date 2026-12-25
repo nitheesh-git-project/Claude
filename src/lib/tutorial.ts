@@ -545,7 +545,7 @@ const HOSPITAL: TutorialChapter[] = [
         id: "earnings",
         scene: "hospital-earnings",
         title: "Your share of referred patients' sessions",
-        body: "Every completed session for a patient you referred earns your agreed share. A session keeps the rate that applied on the day it was delivered.",
+        body: "Every completed session for a patient you referred earns your agreed share. A session keeps the rate that applied on the day it was delivered. Press Request payout whenever you want what is waiting; the clinic pays you and it shows under Payments to you.",
       },
     ],
   },

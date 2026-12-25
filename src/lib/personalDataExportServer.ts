@@ -403,6 +403,9 @@ async function hospitalDoc(admin: Admin, userId: string, p: Profile): Promise<Om
   const referrals = await read<{ created_at: string; status: string; visit_mode: string | null; treatment_needed: string | null }>(
     admin.from("patient_referrals").select("created_at, status, visit_mode, treatment_needed").eq("hospital_id", userId).order("created_at", { ascending: false }).limit(1000)
   );
+  const payments = await read<{ created_at: string; amount_paise: number; method: string | null }>(
+    admin.from("hospital_payout_batches").select("created_at, amount_paise, method").eq("hospital_id", userId).order("created_at", { ascending: false })
+  );
   const converted = referrals.rows.filter((r) => r.status === "converted" || r.status === "booked").length;
   return {
     personName: (p.organization_name as string | null) || p.full_name || p.email || "Your organisation",
@@ -410,6 +413,7 @@ async function hospitalDoc(admin: Admin, userId: string, p: Profile): Promise<Om
     figures: [
       { label: "Referrals made", value: referrals.failed ? "-" : String(referrals.rows.length) },
       { label: "Became patients", value: referrals.failed ? "-" : String(converted) },
+      { label: "Paid to you", value: payments.failed ? "-" : rupees(payments.rows.reduce((t, x) => t + (x.amount_paise ?? 0), 0)) },
       { label: "Partner since", value: date(p.created_at) },
     ],
     sections: [
@@ -440,6 +444,17 @@ async function hospitalDoc(admin: Admin, userId: string, p: Profile): Promise<Om
             { label: "Mode", width: 0.16 },
             { label: "Status", width: 0.2 },
           ], (r) => [date(r.created_at), r.treatment_needed ?? "-", r.visit_mode === "home_visit" ? "Home visit" : "Video", words(r.status)], "No referrals yet."),
+        ],
+      },
+      {
+        heading: "Payments to you",
+        intro: "What the clinic has paid your organisation as its share of completed sessions.",
+        blocks: [
+          tableOr(payments, [
+            { label: "Paid on", width: 0.4 },
+            { label: "Amount", width: 0.3 },
+            { label: "How", width: 0.3 },
+          ], (x) => [date(x.created_at), rupees(x.amount_paise), words(x.method)], "No payments yet."),
         ],
       },
     ],

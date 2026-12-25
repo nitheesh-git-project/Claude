@@ -494,6 +494,10 @@ would otherwise skip that table silently. A negative control was run before
 the file was trusted: a failed assertion has to reach the caller as an error,
 or a green run means nothing.
 
+`scripts/hospital-payout-sql-checks.sql` does the same for a payment to a
+hospital: it lands whole and answers the request, a stale second one pays
+nothing, a bad one leaves nothing, and a recorded one cannot be rewritten.
+
 `scripts/booking-idempotency-sql-checks.sql`,
 `scripts/payout-atomicity-sql-checks.sql` and
 `scripts/session-settlement-sql-checks.sql` are three more of the same shape,

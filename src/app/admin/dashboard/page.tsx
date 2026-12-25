@@ -199,6 +199,7 @@ import AdminCalendarTab from "@/components/admin/AdminCalendarTab";
 import MoneyMonthTab from "@/components/admin/MoneyMonthTab";
 import MoneyBreakdownTab from "@/components/admin/MoneyBreakdownTab";
 import SessionNumbersTab from "@/components/admin/SessionNumbersTab";
+import PayHospitalsTab, { type PayHospitalRow } from "@/components/admin/PayHospitalsTab";
 import PayTherapistsTab from "@/components/admin/PayTherapistsTab";
 import UnmatchedPayments from "@/components/admin/UnmatchedPayments";
 import DiscountsGiven from "@/components/admin/DiscountsGiven";
@@ -229,7 +230,9 @@ import AvatarThumbnail from "@/components/profile/AvatarThumbnail";
 import { formatSlotTime } from "@/lib/formatSlotTime";
 import { activitySubject } from "@/lib/adminActivityLog";
 import { formatReferralStatus } from "@/lib/referralStatus";
-import { hospitalSessionLine } from "@/lib/hospitalEarnings";
+import { hospitalSessionLine, type HospitalSessionLine } from "@/lib/hospitalEarnings";
+import { readHospitalPayoutRecords } from "@/lib/hospitalEarningsServer";
+import { hospitalBalance } from "@/lib/hospitalPayouts";
 import { PROFILE_FIELD_LABELS, profileChangeValueText } from "@/lib/profileFieldLabels";
 import { mergeSessionCodes } from "@/lib/sessionCode";
 import { mergeMeetLinks } from "@/lib/meetLink";
@@ -592,6 +595,10 @@ export default async function AdminDashboardPage({
   // Isolated like timeRequestsPromise: a database without the column loses
   // the link-age notes and the follow-up queue, never the referral list.
   // Null means unreadable, which the queue treats as "could not check".
+  // What hospitals asked for and were paid. Its own read for the same reason:
+  // a database without the tables loses Pay hospitals alone.
+  const hospitalPayoutsPromise = readHospitalPayoutRecords(admin).catch(() => null);
+
   const inviteSentAtPromise: Promise<Map<string, string | null> | null> = (async () => {
     const { data, error } = await readAllRowsAsData<{ id: string; invite_sent_at: string | null }>(() =>
       admin
@@ -2340,7 +2347,7 @@ export default async function AdminDashboardPage({
   );
   const hospitalRevenue = new Map<
     string,
-    { deliveredSessions: number; netRevenuePaise: number; partnerCutPaise: number }
+    { deliveredSessions: number; netRevenuePaise: number; partnerCutPaise: number; lines: HospitalSessionLine[] }
   >();
   for (const appt of appointmentsWithSessionCode) {
     const hospitalId = profileMap.get(appt.patient_id)?.referred_by_hospital_id;
@@ -2351,12 +2358,60 @@ export default async function AdminDashboardPage({
       deliveredSessions: 0,
       netRevenuePaise: 0,
       partnerCutPaise: 0,
+      lines: [],
     };
+    entry.lines.push(line);
     entry.deliveredSessions += 1;
     entry.netRevenuePaise += line.netPaise;
     entry.partnerCutPaise += line.partnerCutPaise;
     hospitalRevenue.set(hospitalId, entry);
   }
+
+  // Money -> Pay hospitals, and every other place that says what a hospital is
+  // owed: one row each, through hospitalBalance, the reading the Pay button and
+  // the hospital's own Earnings screen use. Null when any read behind it
+  // failed, and built only for a desk that may open Money.
+  const hospitalPayouts = await hospitalPayoutsPromise;
+  const payHospitalRows: PayHospitalRow[] | null =
+    canSeeMoney && hospitalPayouts && !appointmentsError && !appointmentsTruncated && !allProfilesError
+      ? (allProfiles ?? [])
+          .filter((p) => p.role === "hospital")
+          .map((h) => {
+            const lines = hospitalRevenue.get(h.id)?.lines ?? [];
+            const balance = hospitalBalance(lines, hospitalPayouts.lines.filter((l) => l.hospital_id === h.id));
+            const request = hospitalPayouts.openRequests.find((r) => r.hospital_id === h.id);
+            return {
+              id: h.id,
+              name: h.organization_name ?? h.full_name ?? "Unnamed hospital",
+              sharePercent: h.revenue_share_percent ?? null,
+              earnedPaise: balance.earnedPaise,
+              paidPaise: balance.paidPaise,
+              toPayPaise: balance.toPayPaise,
+              overpaidPaise: balance.overpaidPaise,
+              takenBackPaise: balance.takenBackPaise,
+              sessionsWithNoShare: lines.filter((l) => l.sharePercent === null).length,
+              request: request ? { amountPaise: request.requested_amount_paise, at: request.requested_at } : null,
+              payments: hospitalPayouts.batches
+                .filter((b) => b.hospital_id === h.id)
+                .map((b) => ({ id: b.id, amountPaise: b.amount_paise, via: describePayout(b.method, b.note), at: b.created_at })),
+              sessions: [...lines]
+                .sort((a, b) => (b.slotTime ?? "").localeCompare(a.slotTime ?? ""))
+                .map((l) => ({
+                  id: l.id,
+                  patient: profileMap.get(l.patientId)?.full_name ?? "Unnamed patient",
+                  when: l.slotTime ? formatSlotTime(l.slotTime, null) : "Date not recorded",
+                  code: l.sessionCode,
+                  sharePaise: l.partnerCutPaise,
+                  working: l.sharePercent === null ? "No share set" : `${l.sharePercent}% of ${formatInr(l.netPaise)}`,
+                  pay: balance.payBySession.get(l.id) ?? null,
+                })),
+            };
+          })
+      : null;
+  const payHospitalById = new Map((payHospitalRows ?? []).map((r) => [r.id, r]));
+  const owedToHospitalsPaise = payHospitalRows?.reduce((sum, r) => sum + r.toPayPaise, 0) ?? null;
+  // A request with nothing left to pay is nobody's job: a refund took it away.
+  const hospitalRequestsCount = (payHospitalRows ?? []).filter((r) => r.request && r.toPayPaise > 0).length;
 
   // Referral-to-registration conversion per hospital: how many of the
   // referrals a hospital has submitted actually turned into a registered
@@ -3060,6 +3115,14 @@ export default async function AdminDashboardPage({
                           <p className="font-bold text-teal-700">
                             ₹{formatRupees(revenue.partnerCutPaise)}
                           </p>
+                          {(payHospitalById.get(h.id)?.toPayPaise ?? 0) > 0 && (
+                            <AdminScreenLink
+                              href={adminScreenHref("money", "hospital-payouts", "owed")}
+                              className="inline-flex min-h-11 items-center font-semibold text-teal-700 underline underline-offset-2"
+                            >
+                              {formatInr(payHospitalById.get(h.id)?.toPayPaise ?? 0)} to pay
+                            </AdminScreenLink>
+                          )}
                           {isSuspended && (
                             <p className="text-red-600">Stopped - suspended</p>
                           )}
@@ -3667,6 +3730,7 @@ export default async function AdminDashboardPage({
       promoCodeIdByAppointmentId={promoCodeIdByAppointmentId}
       promoCodeNameById={promoCodeNameById}
       unusedPaidSessionsPaise={unusedPaidSessionsPaise}
+      owedToHospitalsPaise={owedToHospitalsPaise ?? 0}
       settings={financeSettings}
       canManageMoney={scopeCanManage(viewerScope, "money")}
       nowMs={nowTimestamp()}
@@ -3764,6 +3828,7 @@ export default async function AdminDashboardPage({
           })),
       ]}
       owedToTherapistsPaise={owedToTherapistsPaise ?? 0}
+      owedToHospitalsPaise={hospitals.length > 0 ? owedToHospitalsPaise : undefined}
       patientsOwePaise={payLaterBalances.totalPaise}
       unusedPaidSessionsPaise={unusedPaidSessionsPaise}
       nowMs={nowTimestamp()}
@@ -5942,6 +6007,14 @@ export default async function AdminDashboardPage({
           hint: "Check the amount and pay them.",
         },
         {
+          label: "Hospitals asking to be paid",
+          count: hospitalRequestsCount,
+          section: "money",
+          tab: "hospital-payouts",
+          view: "requested",
+          hint: "Their share of the sessions their patients had. Check it and pay them.",
+        },
+        {
           label: "Payments to check in your bank",
           count: payLaterSettlementRows?.length ?? 0,
           section: "money",
@@ -6274,6 +6347,7 @@ export default async function AdminDashboardPage({
       </>
     ),
     "money:payouts": payTherapistsTab,
+    "money:hospital-payouts": <PayHospitalsTab hospitals={payHospitalRows} />,
     "money:owing": (
       <div className="space-y-8">
         <AdminOwingTab
@@ -6394,6 +6468,7 @@ export default async function AdminDashboardPage({
     "people:partners": b2bBadgeCount,
     "people:requests/abandoned": abandonedCheckouts?.length ?? 0,
     "money:payouts": payoutRequestsBadgeCount,
+    "money:hospital-payouts": hospitalRequestsCount,
     "money:transactions/transactions": accountingHealth.unmatchedPayments.length,
     "money:transactions/refunds": refundsNeedingYou,
     "catalog:areas": homeVisitWaitlist?.filter((w) => w.status === "new").length ?? 0,

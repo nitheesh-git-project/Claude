@@ -683,7 +683,7 @@ scope wherever it sits in the menu.
 | **Home** | Today · Approvals (Sign-ups & changes, Health Profile reviews) · Risk & safety · Your desk's activity | What is waiting on me right now. **Today** opens on one sentence with one number, the To-do list that number adds up (urgent first, each opening the exact rows), today's sessions, then a few figures and the latest activity. **Your desk's activity** is shown to the three limited desks only; a Master Admin reads the whole log under Settings → History. |
 | **Sessions** | Calendar · All sessions · Programmes (All programmes, Recommendations) · Therapist rota · How it's going · Book a session | What is being delivered, by whom, and how it is going. Programmes keeps its own `programmes` scope: All programmes is the pipeline with IDs such as `PED_PKG001-2/6`; Recommendations is the review queue (manage desks only). |
 | **People** | Patients · Therapists · Hospitals · Requests (Data requests, Abandoned checkouts, Declined) | Who is this person, their whole history, and who asked for something or left half-way. |
-| **Money** | Overview (Where it went, By treatment & therapist) · Pay therapists · Patients owe · Payments & refunds (Payments, Refunds) · Costs & offers · For your accountant (Business health, Your numbers) | Overview opens on one sentence and a bar of where every rupee of net revenue went (therapists, partners, payment fees, running costs, kept), each part tappable for what it means, above the same figures as before. |
+| **Money** | Overview (Where it went, By treatment & therapist) · Pay therapists · Pay hospitals · Patients owe · Payments & refunds (Payments, Refunds) · Costs & offers · For your accountant (Business health, Your numbers) | Overview opens on one sentence and a bar of where every rupee of net revenue went (therapists, partners, payment fees, running costs, kept), each part tappable for what it means, above the same figures as before. |
 | **Prices & areas** | Conditions & prices · Home-visit areas · Other countries | What we sell, at what price, where. |
 | **Settings** | Your website (Brand & contact, Public site, Cookie consent) · How the clinic runs (Booking rules, Offers & discounts, Programmes & home visits, Clinical questions, Health Profile layout, Notifications) · Who gets in (User access, Sign-in & security) · Technical (System health, Emails, WhatsApp, Advanced, Developer messages) · History (All activity, Signed in as, Archive & clear) | How the product behaves, and the record of who did what. Everything here is Master Admin only; History keeps the `logs` scope. |
 
@@ -2264,7 +2264,11 @@ admin's Patient Referrals list: the clinic rings the patient to agree a time
 hospital's form. Assigning the slot uses the same compact calendar and the
 same 12-hour lead-time rule as the patient's own `/book` picker, re-checked
 server-side. Referred patients carry
-`referred_by_hospital_id`, which drives the hospital's revenue share. The
+`referred_by_hospital_id`, which drives the hospital's revenue share. That
+share is added to the hospital's Earnings when a session is completed; the
+hospital can press *Request payout*, or an admin can pay from Money -> Pay
+hospitals without being asked. Paying is recorded, not sent: the admin hands
+over the cash or makes the transfer first, exactly as for a therapist. The
 public `/hospitals` page also captures anonymous B2B leads into `b2b_leads`,
 which only the admin can read back. That form posts to
 `/api/hospitals/inquiry` rather than inserting from the browser, so it can be

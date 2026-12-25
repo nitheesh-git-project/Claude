@@ -8,7 +8,7 @@ import Fold from "@/components/admin/Fold";
 import type { HomeVisitRow } from "@/components/admin/HomeVisitVisitActions";
 import StartReviewPayoutRequestButton from "@/components/admin/StartReviewPayoutRequestButton";
 import TherapistCashVisits from "@/components/admin/TherapistCashVisits";
-import TherapistPayoutButton from "@/components/admin/TherapistPayoutButton";
+import PayoutButton from "@/components/admin/PayoutButton";
 import FilterChips from "@/components/dashboard/FilterChips";
 import ListPager from "@/components/dashboard/ListPager";
 import { EmptyState } from "@/components/dashboard/SurfaceCard";
@@ -308,8 +308,9 @@ export default function PayTherapistsTab({
                         </Link>
                       ) : (
                         summary.owedPaise > 0 && (
-                          <TherapistPayoutButton
-                            therapistId={therapist.id}
+                          <PayoutButton
+                            payee="therapist"
+                            payeeId={therapist.id}
                             owedPaise={summary.owedPaise}
                             cashHeldPaise={summary.cashHeldPaise}
                           />

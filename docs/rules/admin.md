@@ -875,7 +875,7 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
 - **The screens put work first.** Home reads: headline, To do, today's
   sessions, figures, latest activity, at every width. Money -> Pay therapists opens on the open
   payout requests with **Pay** on the row
-  (`TherapistPayoutButton`, `money`), then the balances table, then the
+  (`PayoutButton`, `money`), then the balances table, then the
   completed requests; the long how-it-is-worked-out paragraph is behind an
   (i) (`InfoNote`). Global search opens the exact item:
   `view=session:<code>` filters All Sessions to it and opens its drawer,

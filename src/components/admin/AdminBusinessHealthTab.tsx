@@ -136,6 +136,7 @@ export default function AdminBusinessHealthTab({
   promoCodeIdByAppointmentId,
   promoCodeNameById,
   unusedPaidSessionsPaise,
+  owedToHospitalsPaise,
   settings,
   canManageMoney,
   nowMs,
@@ -166,6 +167,8 @@ export default function AdminBusinessHealthTab({
    *  liability, computed from the purchase rows the Catalog screen already
    *  loads. */
   unusedPaidSessionsPaise: number;
+  /** Hospitals' share earned and not paid yet, as Pay hospitals shows it. */
+  owedToHospitalsPaise: number;
   settings: FinanceSettings;
   /** Whether this admin may change the readings in Your numbers. Finance and
    *  Master Admin can; a scope holding Money at `view` reads the figures and
@@ -390,6 +393,7 @@ export default function AdminBusinessHealthTab({
       owedToTherapistsPaise: Math.max(0, owedToTherapistsPaise),
       cashTherapistsHoldPaise,
       refundsToHandBackPaise,
+      owedToHospitalsPaise,
       unusedPaidSessionsPaise,
     };
   }, [
@@ -398,6 +402,7 @@ export default function AdminBusinessHealthTab({
     therapistSharePercent,
     therapistHomeVisitSharePercent,
     unusedPaidSessionsPaise,
+    owedToHospitalsPaise,
     nowMs,
   ]);
 

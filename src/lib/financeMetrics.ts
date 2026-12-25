@@ -839,6 +839,8 @@ export function computeWorkingCapital({
   asOfMs: number;
   derived: {
     owedToTherapistsPaise: number;
+    /** Hospitals' share earned and not paid yet. Optional, like the next. */
+    owedToHospitalsPaise?: number;
     cashTherapistsHoldPaise: number;
     refundsToHandBackPaise: number;
     unusedPaidSessionsPaise: number;
@@ -892,6 +894,13 @@ export function computeWorkingCapital({
         label: "Owed to therapists",
         amountPaise: derived.owedToTherapistsPaise,
         note: "What a payout run would transfer right now",
+      });
+    }
+    if ((derived.owedToHospitalsPaise ?? 0) > 0) {
+      liabilityLines.push({
+        label: "Owed to hospitals",
+        amountPaise: derived.owedToHospitalsPaise ?? 0,
+        note: "Their share of sessions already given, not paid to them yet",
       });
     }
     if (derived.refundsToHandBackPaise > 0) {

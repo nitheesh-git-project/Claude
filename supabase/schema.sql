@@ -10214,6 +10214,10 @@ begin
     home_visit_package_purchases,
     therapist_payout_requests,
     therapist_payout_batches,
+    -- What hospitals asked for and were paid (end of this file).
+    hospital_payout_requests,
+    hospital_payout_lines,
+    hospital_payout_batches,
     session_note_revisions,
     session_notes,
     -- The patient-facing summary beside each note, and its append-only
@@ -23148,3 +23152,203 @@ create policy "session_prep_answers_select_own" on session_prep_answers
   for select using ((select auth.uid()) = patient_id);
 
 revoke insert, update, delete on session_prep_answers from anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- What a referring hospital has been paid (docs/rules/money.md, "A hospital is
+-- paid like a therapist").
+--
+-- A hospital earns its share when a referred patient's session is delivered;
+-- that figure is derived (src/lib/hospitalEarnings.ts) and always was. What
+-- nothing recorded was the money going out to them. Three tables:
+--   hospital_payout_batches   one payment: how much, how, when, by whom
+--   hospital_payout_lines     what each session put into that payment
+--   hospital_payout_requests  a hospital asking to be paid
+--
+-- A session may have lines in more than one payment. Refunds come off a
+-- hospital's share even after it was paid, so what is left on a session is its
+-- share today less everything already paid on it, and a negative rest is
+-- taken off the next payment as a line of its own. That is why a payment is
+-- rows here rather than a "paid at" stamp on the appointment.
+-- ---------------------------------------------------------------------------
+create table if not exists hospital_payout_batches (
+  id uuid primary key default gen_random_uuid(),
+  hospital_id uuid not null references profiles(id),
+  amount_paise integer not null,
+  method text not null,
+  note text,
+  settled_by uuid references profiles(id),
+  created_at timestamptz not null default now(),
+  constraint hospital_payout_batches_amount_check check (amount_paise > 0),
+  constraint hospital_payout_batches_method_check check (method in ('cash', 'online'))
+);
+
+create table if not exists hospital_payout_lines (
+  batch_id uuid not null references hospital_payout_batches(id) on delete cascade,
+  appointment_id uuid not null references appointments(id) on delete cascade,
+  hospital_id uuid not null references profiles(id),
+  amount_paise integer not null,
+  primary key (batch_id, appointment_id),
+  constraint hospital_payout_lines_amount_check check (amount_paise <> 0)
+);
+
+create table if not exists hospital_payout_requests (
+  id uuid primary key default gen_random_uuid(),
+  hospital_id uuid not null references profiles(id) on delete cascade,
+  requested_amount_paise integer not null,
+  status text not null default 'pending',
+  requested_at timestamptz not null default now(),
+  completed_at timestamptz,
+  payout_batch_id uuid references hospital_payout_batches(id) on delete set null,
+  constraint hospital_payout_requests_amount_check check (requested_amount_paise > 0),
+  constraint hospital_payout_requests_status_check check (status in ('pending', 'completed'))
+);
+
+create index if not exists hospital_payout_batches_hospital_idx
+  on hospital_payout_batches (hospital_id, created_at desc);
+create index if not exists hospital_payout_lines_hospital_idx
+  on hospital_payout_lines (hospital_id);
+create index if not exists hospital_payout_lines_appointment_idx
+  on hospital_payout_lines (appointment_id);
+create index if not exists hospital_payout_requests_hospital_idx
+  on hospital_payout_requests (hospital_id, requested_at desc);
+create index if not exists hospital_payout_requests_batch_idx
+  on hospital_payout_requests (payout_batch_id)
+  where payout_batch_id is not null;
+-- One open request a hospital, enforced where two taps meet.
+create unique index if not exists hospital_payout_requests_one_open_idx
+  on hospital_payout_requests (hospital_id) where status = 'pending';
+
+alter table hospital_payout_batches enable row level security;
+alter table hospital_payout_lines enable row level security;
+alter table hospital_payout_requests enable row level security;
+
+drop policy if exists "hospital_payout_batches_select_own" on hospital_payout_batches;
+create policy "hospital_payout_batches_select_own" on hospital_payout_batches
+  for select using ((select auth.uid()) = hospital_id);
+drop policy if exists "hospital_payout_batches_select_admin" on hospital_payout_batches;
+create policy "hospital_payout_batches_select_admin" on hospital_payout_batches
+  for select using (is_money_admin());
+
+drop policy if exists "hospital_payout_lines_select_own" on hospital_payout_lines;
+create policy "hospital_payout_lines_select_own" on hospital_payout_lines
+  for select using ((select auth.uid()) = hospital_id);
+drop policy if exists "hospital_payout_lines_select_admin" on hospital_payout_lines;
+create policy "hospital_payout_lines_select_admin" on hospital_payout_lines
+  for select using (is_money_admin());
+
+drop policy if exists "hospital_payout_requests_select_own" on hospital_payout_requests;
+create policy "hospital_payout_requests_select_own" on hospital_payout_requests
+  for select using ((select auth.uid()) = hospital_id);
+drop policy if exists "hospital_payout_requests_select_admin" on hospital_payout_requests;
+create policy "hospital_payout_requests_select_admin" on hospital_payout_requests
+  for select using (is_money_admin());
+
+-- Written by the service role alone.
+revoke insert, update, delete on hospital_payout_batches from anon, authenticated;
+revoke insert, update, delete on hospital_payout_lines from anon, authenticated;
+revoke insert, update, delete on hospital_payout_requests from anon, authenticated;
+
+-- A payment that was made is never rewritten. By trigger, because every writer
+-- is the service role, which bypasses RLS.
+create or replace function public.hospital_payout_no_rewrite()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  raise exception '% cannot be changed: a payment that was made stays as it was recorded', tg_table_name;
+end $$;
+
+revoke all on function public.hospital_payout_no_rewrite() from public;
+revoke all on function public.hospital_payout_no_rewrite() from anon;
+revoke all on function public.hospital_payout_no_rewrite() from authenticated;
+
+drop trigger if exists hospital_payout_batches_no_rewrite on hospital_payout_batches;
+create trigger hospital_payout_batches_no_rewrite
+  before update on hospital_payout_batches
+  for each row execute function public.hospital_payout_no_rewrite();
+drop trigger if exists hospital_payout_lines_no_rewrite on hospital_payout_lines;
+create trigger hospital_payout_lines_no_rewrite
+  before update on hospital_payout_lines
+  for each row execute function public.hospital_payout_no_rewrite();
+
+-- Records one payment to a hospital: the payment, its sessions and the answer
+-- to the hospital's open request, all or nothing.
+--
+-- A writer, not a rule, like settle_therapist_payout_batch: the amounts come
+-- from hospitalBalance() (src/lib/hospitalPayouts.ts). What it owns is that
+-- two admins cannot pay the same money twice. The caller passes the total it
+-- had read as already paid; under the lock, any other total means somebody
+-- else paid in between, and nothing is written (null comes back). Every
+-- payment is above zero, so that total only ever rises.
+create or replace function public.settle_hospital_payout(
+  p_hospital_id uuid,
+  p_method text,
+  p_note text,
+  p_settled_by uuid,
+  p_expected_paid_paise bigint,
+  p_lines jsonb
+) returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_batch uuid;
+  v_paid bigint;
+  v_total bigint;
+begin
+  if p_hospital_id is null or p_expected_paid_paise is null then
+    raise exception 'settle_hospital_payout needs a hospital and what it has been paid so far';
+  end if;
+  if p_lines is null or jsonb_typeof(p_lines) <> 'array' or jsonb_array_length(p_lines) = 0 then
+    raise exception 'settle_hospital_payout needs the sessions being paid for';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended('hospital_payout:' || p_hospital_id::text, 0));
+
+  select coalesce(sum(l.amount_paise), 0) into v_paid
+    from hospital_payout_lines l
+   where l.hospital_id = p_hospital_id;
+  if v_paid <> p_expected_paid_paise then
+    return null;
+  end if;
+
+  select sum((e ->> 'amount_paise')::bigint) into v_total
+    from jsonb_array_elements(p_lines) e;
+  if v_total is null or v_total <= 0 then
+    raise exception 'a payment to a hospital must be more than zero';
+  end if;
+
+  insert into hospital_payout_batches (hospital_id, amount_paise, method, note, settled_by)
+  values (p_hospital_id, v_total::integer, p_method, p_note, p_settled_by)
+  returning id into v_batch;
+
+  insert into hospital_payout_lines (batch_id, appointment_id, hospital_id, amount_paise)
+  select v_batch, (e ->> 'appointment_id')::uuid, p_hospital_id, (e ->> 'amount_paise')::integer
+    from jsonb_array_elements(p_lines) e;
+
+  update hospital_payout_requests
+     set status = 'completed', completed_at = now(), payout_batch_id = v_batch
+   where hospital_id = p_hospital_id
+     and status = 'pending';
+
+  return v_batch;
+end $$;
+
+revoke all on function public.settle_hospital_payout(uuid, text, text, uuid, bigint, jsonb) from public;
+revoke all on function public.settle_hospital_payout(uuid, text, text, uuid, bigint, jsonb) from anon;
+revoke all on function public.settle_hospital_payout(uuid, text, text, uuid, bigint, jsonb) from authenticated;
+grant execute on function public.settle_hospital_payout(uuid, text, text, uuid, bigint, jsonb) to service_role;
+
+do $$
+begin
+  alter publication supabase_realtime add table hospital_payout_batches;
+exception when duplicate_object then null;
+end $$;
+do $$
+begin
+  alter publication supabase_realtime add table hospital_payout_requests;
+exception when duplicate_object then null;
+end $$;

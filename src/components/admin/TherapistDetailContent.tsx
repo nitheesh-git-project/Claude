@@ -24,7 +24,7 @@ import RichTextView from "@/components/RichTextView";
 import TherapistRevenueShareForm from "@/components/admin/TherapistRevenueShareForm";
 import ResetTherapistPasswordButton from "@/components/admin/ResetTherapistPasswordButton";
 import DeleteAccountButton from "@/components/admin/DeleteAccountButton";
-import TherapistPayoutButton from "@/components/admin/TherapistPayoutButton";
+import PayoutButton from "@/components/admin/PayoutButton";
 import Fold from "@/components/admin/Fold";
 import RatingManager from "@/components/admin/RatingManager";
 import ProfileSessionList from "@/components/admin/ProfileSessionList";
@@ -630,8 +630,9 @@ export default async function TherapistDetailContent({ id }: { id: string }) {
             )}
           </div>
           {sharePercent !== null && (
-            <TherapistPayoutButton
-              therapistId={therapist.id}
+            <PayoutButton
+              payee="therapist"
+              payeeId={therapist.id}
               owedPaise={owedPaise}
               cashHeldPaise={payoutSummary.cashHeldPaise}
             />

@@ -30,6 +30,7 @@ export const ADMIN_SEARCH_TOPICS: AdminSearchTopic[] = [
   { label: "Refunds", section: "money", tab: "refunds", keywords: ["refund", "rfnd_", "money back", "refunded on razorpay"] },
   { label: "Payments", section: "money", tab: "transactions", keywords: ["payment", "razorpay", "pay_", "order_", "transaction", "receipt", "captured"] },
   { label: "Therapist payouts", section: "money", tab: "payouts", keywords: ["payout", "pay therapist", "therapist owed", "settle", "bank transfer"] },
+  { label: "Hospital payouts", section: "money", tab: "hospital-payouts", keywords: ["pay hospital", "hospital payout", "partner payout", "hospital owed", "commission", "hospital share"] },
   { label: "Pay later and what patients owe", section: "money", tab: "owing", keywords: ["pay later", "owed", "due", "credit", "write off", "unpaid"] },
   { label: "Booking lead time", section: "settings", tab: "booking", keywords: ["lead time", "how far ahead", "advance booking", "notice"] },
   { label: "Cancellation and refund window", section: "settings", tab: "booking", keywords: ["cancellation", "cancel window", "refund window", "free cancellation", "cut off"] },

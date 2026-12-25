@@ -217,6 +217,11 @@ the relationship — or none of them was. The cash remittance is inside that sam
 statement for the same reason. A failure part-way is now a clean "try again"
 rather than a partial payout to unpick by hand (audit items 8 and 9).
 
+**A hospital's** is shorter: `hospital_payout_requests` goes `pending` ->
+`completed`, only ever by a payment (`settle_hospital_payout`), and an admin may
+pay with no request at all. The payment holds one row a session
+(`hospital_payout_lines`), so a refund after it is a negative row on the next.
+
 ---
 
 ## Pay-later settlement

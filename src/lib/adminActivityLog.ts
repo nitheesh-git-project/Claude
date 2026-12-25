@@ -71,6 +71,7 @@ export type AdminActivityAction =
   | "package.reassign_therapist"
   // money
   | "payout.settle"
+  | "payout.settle_hospital"
   | "payout_request.start_review"
   | "payout_request.complete"
   | "refund.issue"
@@ -376,6 +377,7 @@ export const ADMIN_ACTIVITY_LABELS: Record<AdminActivityAction, string> = {
   "package.extend_expiry": "Extended programme expiry",
   "package.reassign_therapist": "Reassigned programme therapist",
   "payout.settle": "Settled payout",
+  "payout.settle_hospital": "Paid a hospital",
   "payout_request.start_review": "Started payout review",
   "payout_request.complete": "Completed payout request",
   "refund.issue": "Issued refund",

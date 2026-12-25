@@ -5,13 +5,16 @@ import { useToast } from "@/lib/toast";
 import { useRouter } from "@/lib/useRouter";
 import Spinner from "@/components/system/Spinner";
 
-/** On the Earnings page's teal "Owed to you" card, so it is drawn for it. */
+/** On the Earnings page's teal card, so it is drawn for it. A therapist and a
+ *  hospital ask the same way; only the route differs. */
 export default function RequestPayoutButton({
   owedPaise,
   requestStatus,
+  payee = "therapist",
 }: {
   owedPaise: number;
   requestStatus: "none" | "pending" | "reviewing";
+  payee?: "therapist" | "hospital";
 }) {
   const [loading, setLoading] = useState(false);
   const { show } = useToast();
@@ -21,7 +24,7 @@ export default function RequestPayoutButton({
   async function handleRequest() {
     setLoading(true);
     setError(null);
-    const res = await fetch("/api/therapist/request-payout", { method: "POST" });
+    const res = await fetch(`/api/${payee}/request-payout`, { method: "POST" });
     const data = await res.json().catch(() => ({}));
     setLoading(false);
     if (!res.ok) {

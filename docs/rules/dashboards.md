@@ -79,7 +79,10 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   two screens agree by construction, at the rate frozen at completion
   (`hospital_share_percent_at_completion`) and on pay-later sessions from
   delivery. A session whose completion snapshot names no partner or a
-  different one earns this partner nothing. Every read is paged
+  different one earns this partner nothing. Earnings opens on what is still to
+  be paid and the button to ask for it, then the payments received, then the
+  sessions, each marked *Paid* or *To be paid* (`docs/rules/money.md`, "A
+  hospital is paid like a therapist"). Every read is paged
   (`readAllRows` / `readAllRowsByIds`), and a failed read shows the load
   banner instead of "no referrals" or "₹0".
 - **The therapist's headline is a "Next up" card** (`renderTherapistNextUp`,

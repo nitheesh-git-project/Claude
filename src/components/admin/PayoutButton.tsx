@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "@/lib/useRouter";
+import { useToast } from "@/lib/toast";
 import { useConfirm } from "@/lib/useConfirm";
 import Spinner from "@/components/system/Spinner";
 import { formatRupees } from "@/lib/formatMoney";
@@ -15,12 +16,19 @@ const NOTE_PLACEHOLDER: Record<PayoutMethod, string> = {
   online: "Optional note (e.g. UPI reference / UTR number, date sent)",
 };
 
-export default function TherapistPayoutButton({
-  therapistId,
+/**
+ * Records that a therapist or a hospital has been paid. It sends no money: the
+ * admin pays them outside the app first. Each route works the amount out again
+ * itself; what is passed here is only what the button says.
+ */
+export default function PayoutButton({
+  payee,
+  payeeId,
   owedPaise,
   cashHeldPaise = 0,
 }: {
-  therapistId: string;
+  payee: "therapist" | "hospital";
+  payeeId: string;
   owedPaise: number;
   // Cash the therapist is already holding from home-visit collections,
   // netted off what this button actually transfers -- the server computes
@@ -39,6 +47,7 @@ export default function TherapistPayoutButton({
   );
   const router = useRouter();
   const { confirm, dialog } = useConfirm();
+  const { show } = useToast();
 
   function openConfirm(m: PayoutMethod) {
     setMethod(m);
@@ -48,17 +57,17 @@ export default function TherapistPayoutButton({
   async function handleConfirm() {
     const confirmMessage =
       cashHeldPaise > 0
-        ? `Mark ₹${formatRupees(netPayablePaise)} as paid via ${METHOD_LABEL[method]} to this therapist? (₹${formatRupees(owedPaise)} owed, minus ₹${formatRupees(cashHeldPaise)} they're already holding in cash.) This can't be undone.`
-        : `Mark ₹${formatRupees(netPayablePaise)} as paid via ${METHOD_LABEL[method]} to this therapist? This can't be undone.`;
+        ? `Mark ₹${formatRupees(netPayablePaise)} as paid via ${METHOD_LABEL[method]} to this ${payee}? (₹${formatRupees(owedPaise)} owed, minus ₹${formatRupees(cashHeldPaise)} they're already holding in cash.) This can't be undone.`
+        : `Mark ₹${formatRupees(netPayablePaise)} as paid via ${METHOD_LABEL[method]} to this ${payee}? This can't be undone.`;
     if (!(await confirm(confirmMessage))) {
       return;
     }
     setLoading(true);
     setError(null);
-    const res = await fetch("/api/admin/settle-therapist-payout", {
+    const res = await fetch(`/api/admin/settle-${payee}-payout`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ therapistId, method, note: note.trim() || undefined }),
+      body: JSON.stringify({ [`${payee}Id`]: payeeId, method, note: note.trim() || undefined }),
     });
     const data = await res.json().catch(() => ({}));
     setLoading(false);
@@ -86,6 +95,10 @@ export default function TherapistPayoutButton({
       // a place anybody looks.
       warning: typeof data.warning === "string" ? data.warning : null,
     });
+    // On a pay list the row leaves the "To pay" filter with this button in it,
+    // so what happened is also said above the page.
+    show(`Recorded: ₹${formatRupees(data.settledAmountPaise)} paid by ${METHOD_LABEL[method]}.`);
+    if (typeof data.warning === "string") show(data.warning, "error");
     setView("closed");
     setNote("");
     router.refresh();
@@ -174,7 +187,7 @@ export default function TherapistPayoutButton({
         )}
         . It does not send any money, so pay them first.
       </p>
-      <textarea data-draft={`admin-payout-note:${therapistId}`}
+      <textarea data-draft={`admin-payout-note:${payeeId}`}
         value={note}
         onChange={(e) => setNote(e.target.value)}
         placeholder={NOTE_PLACEHOLDER[method]}

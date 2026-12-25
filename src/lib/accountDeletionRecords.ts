@@ -65,6 +65,7 @@ export type MoneyRecordKind =
   | "refund"
   | "payout"
   | "payout_request"
+  | "hospital_payout"
   | "settlement";
 
 export type MoneyRecord = {
@@ -86,6 +87,7 @@ export const MONEY_KIND_LABEL: Record<MoneyRecordKind, string> = {
   refund: "Refund",
   payout: "Payout to therapist",
   payout_request: "Payout request",
+  hospital_payout: "Payment to hospital",
   settlement: "Session earnings",
 };
 
@@ -105,6 +107,7 @@ const KIND_ORDER: MoneyRecordKind[] = [
   "settlement",
   "payout",
   "payout_request",
+  "hospital_payout",
 ];
 
 export function summariseMoneyRecords(records: MoneyRecord[]): MoneySummary {

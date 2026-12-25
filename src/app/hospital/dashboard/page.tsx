@@ -25,6 +25,7 @@ export default async function HospitalDashboardPage() {
               total={d.referrals.length}
               withClinic={d.pendingReferrals}
               unread={d.loadIssues.missing.includes("your referrals")}
+              hasSessions={d.deliveredSessions.length > 0}
             />
           }
           cells={d.overviewCells}

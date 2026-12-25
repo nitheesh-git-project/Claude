@@ -2,7 +2,7 @@
 
 The revenue split and its two invariants, payouts, settlements, Business Health, costs, cash, and one word per figure.
 
-**Mostly lives in:** src/lib/adminMetrics.ts · therapistPayouts.ts · financeMetrics.ts · sessionSettlement.ts · moneyTerms.ts
+**Mostly lives in:** src/lib/adminMetrics.ts · therapistPayouts.ts · hospitalPayouts.ts · financeMetrics.ts · sessionSettlement.ts · moneyTerms.ts
 
 > Part of `docs/rules/`. `CLAUDE.md` says which file a task needs; this one
 > is the detail. Keep it current in the same change that makes it wrong --
@@ -257,7 +257,7 @@ The revenue split and its two invariants, payouts, settlements, Business Health,
 - **One job, one Money screen.** This month (summary, Your costs, By
   treatment & therapist), Pay therapists (one row a therapist: They earned,
   Cash they hold, You pay, with the cash visits and the payout request in the
-  same row), Patients owe, Payments & refunds, For your accountant. Every
+  same row), Pay hospitals (the same, for partners), Patients owe, Payments & refunds, For your accountant. Every
   refund that needs a person is one list, `refundJobs` in `refundQueue.ts`,
   on the Refunds screen and nowhere else. A rule changed once a year sits in
   a `Fold` (title, where it stands now, the control inside).
@@ -403,7 +403,29 @@ The revenue split and its two invariants, payouts, settlements, Business Health,
   (`linkOpenPayoutRequest`); `/api/admin/complete-payout-request` refuses
   unless a batch created since the request was raised exists to link, so a
   therapist is told they were paid only when a payout was recorded.
-- **Every Pay button is told the cash held.** `TherapistPayoutButton` takes
+- **A hospital is paid like a therapist: when it asks, or whenever an admin
+  likes.** Its share is earned when a referred patient's session is completed;
+  Earnings shows *To be paid to you* with *Request payout*, and Money -> Pay
+  hospitals records the payment (cash or online, already sent outside the app).
+  `hospitalBalance` (`src/lib/hospitalPayouts.ts`) is the one sum, read by both
+  screens, `/api/hospital/request-payout` and
+  `/api/admin/settle-hospital-payout`. Four rules hold it:
+  1. **What is left on a session is its share today less what was already paid
+     on it** (`hospital_payout_lines`), never a "paid" stamp. A refund or a
+     reopened session after the payment makes that negative: it comes off the
+     next payment, and the hospital is never asked for money back.
+  2. **One payment is one call.** `settle_hospital_payout` writes the payment,
+     its sessions and the answer to the open request together, under a lock, and
+     only if the total already paid is still the one the caller read. A second
+     admin gets a 409, not a second payment.
+  3. **Every read is whole or the figure is not shown.** A failed read of what
+     was paid would otherwise pay it all again: 503 on the routes, a sentence
+     instead of an amount on the screens.
+  4. **A payment is never rewritten** (a trigger on both tables). A request
+     with nothing left to pay is not counted as anybody's job.
+  Guards: `hospitalPayouts.test.ts`, `scripts/hospital-payout-sql-checks.sql`,
+  `e2e/hospital-payouts.spec.ts`.
+- **Every Pay button is told the cash held.** `PayoutButton` takes
   `cashHeldPaise`; a caller that leaves it out shows a bigger amount than the
   server pays (the therapist's page did).
 - **Netting cash off a payout is a remittance.** `settle-therapist-payout`

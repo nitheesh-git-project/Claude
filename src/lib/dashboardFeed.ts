@@ -675,10 +675,26 @@ export function buildTherapistFeed({
   return sortFeed(items);
 }
 
-/** A hospital's feed: the referrals they sent and what happened to them. */
-export function buildHospitalFeed({ referrals }: { referrals: FeedReferral[] }): FeedItem[] {
-  return sortFeed(
-    referrals.map((r) => {
+/** A hospital's feed: the referrals they sent, what happened to them, and what
+ *  they were paid. */
+export function buildHospitalFeed({
+  referrals,
+  payments = [],
+}: {
+  referrals: FeedReferral[];
+  /** What the clinic has paid them. */
+  payments?: { id: string; amount_paise: number; created_at: string }[];
+}): FeedItem[] {
+  return sortFeed([
+    ...payments.map((p): FeedItem => ({
+      id: `payout-${p.id}`,
+      at: p.created_at,
+      icon: "fa-money-bill-transfer",
+      tone: "good",
+      title: `The clinic paid you ${money(p.amount_paise)}`,
+      href: "/hospital/dashboard/revenue",
+    })),
+    ...referrals.map((r): FeedItem => {
       // The column holds pending_review, therapist_assigned, invite_sent,
       // converted, declined and withdrawn (referralStatus.ts). This used to
       // test "accepted" and "rejected", which it can never hold, so a referral
@@ -706,8 +722,8 @@ export function buildHospitalFeed({ referrals }: { referrals: FeedReferral[] }):
         title: r.patient_name ? `${title} - ${r.patient_name}` : title,
         href: "/hospital/dashboard/referrals",
       };
-    })
-  );
+    }),
+  ]);
 }
 
 export type FeedActivityRow = {
