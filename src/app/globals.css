@@ -687,6 +687,12 @@ body:has(.dash-readable) > [data-overlay] {
   :where(button, a, [role="button"])[aria-disabled="true"] {
     cursor: not-allowed;
   }
+  /* A label that wraps to two lines keeps clear of the button's edge. One
+     line still fits inside the 44px, so nothing else changes height. */
+  :where(button, a)[class*="min-h-1"][class*="px-"]:where(:not([data-debug-bar] *)),
+  :where(button, a)[class*="min-h-[4"][class*="px-"]:where(:not([data-debug-bar] *)) {
+    padding-block: 0.375rem;
+  }
   /* The press: everything that looks like a button gives a little under the
      finger. A switch slides instead, and a plain text link has nothing to press. */
   @media (prefers-reduced-motion: no-preference) {

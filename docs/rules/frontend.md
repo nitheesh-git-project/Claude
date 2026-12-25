@@ -975,7 +975,8 @@ is invisible to any tooling here.
   `globals.css` sets it for every button in the app: the hand cursor (Tailwind's
   reset takes it away, and 14,000 of the controls an audit walked had the plain
   arrow), a 150ms fade on any colour change, a small press (`scale: 0.98`), and
-  the "not allowed" cursor when it is off. `hover:` is redefined there to skip a
+  the "not allowed" cursor when it is off, and 6px above and below a label that
+  wraps. `hover:` is redefined there to skip a
   disabled control. So a new button writes its colours and nothing else.
   - **A hover never moves the thing under the pointer.** No `whileHover`, no
     `hover:-translate-y`, no hover scale on a button or a clickable card: it
