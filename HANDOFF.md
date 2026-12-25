@@ -54,4 +54,4 @@
 
 **What failed / do not repeat.** Do not touch /team. Do not flip `auto_assign_therapist_enabled` (owner's switch: it is what would confirm a booking at once).
 
-**Next step.** Full CI run on the five simplifications, then the owner uses the admin for a few days and says where they get stuck. The owner looks at the before and after on the canvas and tries the knee bend and straightening on a real Meet call; other joints only with real footage to prove them on. Our own video call: the owner said no. Owner said no PR yet (24 Dec). Open one into `staging` only when asked. `git rm` this file before that merge.
+**Next step.** Full CI on the five simplifications (`651862ab`) is green. The owner uses the admin for a few days and says where they get stuck. The owner looks at the before and after on the canvas and tries the knee bend and straightening on a real Meet call; other joints only with real footage to prove them on. Our own video call: the owner said no. Owner said no PR yet (24 Dec). Open one into `staging` only when asked. `git rm` this file before that merge.
