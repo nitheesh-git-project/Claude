@@ -232,12 +232,12 @@ export default function Navbar({
             {/* The full name and the tagline at every width, never the short
                 name and never an ellipsis: the brand is the one thing in the
                 bar that must read whole. On a phone it scales with the screen
-                (15px at 360, 18px from 430); from 1024 to 1279px, where five
+                (13.4px at 320, 15px at 360, 18px from 430); from 1024 to 1279px, where five
                 links and two buttons share the bar, it is 16px and the bar's
                 gaps tighten instead. */}
             <div className="min-w-0">
               <span
-                className="font-display block whitespace-nowrap text-[clamp(15px,4.2vw,18px)] font-bold leading-tight tracking-tight text-slate-800 lg:text-base xl:text-lg"
+                className="font-display block whitespace-nowrap text-[clamp(13px,4.2vw,18px)] font-bold leading-tight tracking-tight text-slate-800 lg:text-base xl:text-lg"
               >
                 {siteName}
               </span>

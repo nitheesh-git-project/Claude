@@ -982,6 +982,10 @@ is invisible to any tooling here.
     `hover:-translate-y`, no hover scale on a button or a clickable card: it
     slides out from under the cursor at its edge and flickers. Change its
     colour, border or shadow. A picture or an arrow *inside* it may move.
+  - **A button that covers its whole card with an `::after` takes
+    `scale: none` on `:active`.** A scaled box becomes the frame its own
+    `::after` is placed in, so the card-wide target shrank to the words mid-tap
+    and the tap was lost (the stats page's folded cards; spec SD-017).
   - **On and off is `SwitchButton`**, never a hand-drawn track. Its knob moves
     by `translate`; five of the twelve copies it replaced moved `left`, which
     Tailwind's `transition` does not animate, so the knob jumped.

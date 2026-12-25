@@ -502,6 +502,10 @@
 .bx-fold { position: relative; }
 .bx-foldbtn { display: inline-block; min-height: 24px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .bx-foldbtn::after { content: ""; position: absolute; inset: 0; border-radius: 24px; }
+/* No press shrink here: a scaled button becomes the frame its ::after is
+   placed in, so the card-wide target collapses under the finger and the tap
+   is lost. */
+.bx-foldbtn:active { scale: none; }
 .bx-fold.bx-open .bx-foldbtn::after { bottom: auto; height: 60px; }
 .bx-fold.bx-open .bx-cardbtns { position: relative; z-index: 1; pointer-events: none; }
 .bx-fold.bx-open .bx-menuwrap { pointer-events: auto; }
