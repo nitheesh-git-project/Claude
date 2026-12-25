@@ -39,6 +39,34 @@
   --app-bottom-inset: 0px;
 }
 
+/* The dashboards' side menu (SideNav): its width, which the page beside it and
+   the loaders read too, and `nav-mini:` for "only the icons are showing".
+   Icons only when the person chose it, or on a small laptop when nobody has
+   chosen. src/lib/navWidth.ts owns the choice. */
+:root {
+  --nav-w: 15.5rem;
+}
+@media (max-width: 1279.98px) {
+  html:not([data-nav="wide"]) {
+    --nav-w: 4.8125rem;
+  }
+}
+html[data-nav="mini"] {
+  --nav-w: 4.8125rem;
+}
+@custom-variant nav-mini {
+  @media (min-width: 64rem) {
+    html[data-nav="mini"] & {
+      @slot;
+    }
+  }
+  @media (min-width: 64rem) and (max-width: 1279.98px) {
+    html:not([data-nav="wide"]) & {
+      @slot;
+    }
+  }
+}
+
 /* Chart colours. SVG presentation attributes (fill, stroke) are not reached
    by Tailwind classes, so the charts read these; dark-theme.css swaps them
    when the app is dark. */

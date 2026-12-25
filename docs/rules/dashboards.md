@@ -13,8 +13,8 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
 - **Patient, therapist and hospital dashboard sections are real routes**, not
   anchors on one long scroll. Each nav item has an `href`
   (`/patient/dashboard/sessions`, `/therapist/dashboard/earnings`, ...) and
-  its own `page.tsx`; the scroll-spy path in `DashboardShell` now only
-  serves Edit Profile's sub-sections. The reason is UX: spy-highlighting
+  its own `page.tsx`, and no entry lists a page's own sections under itself:
+  Edit Profile is a list of rows already. The reason is UX: spy-highlighting
   made the sidebar appear to change its mind while you read. Each dashboard
   has one server-only loader (`src/lib/patientDashboardData.ts`,
   `therapistDashboardData.ts`, `hospitalDashboardData.ts`) that every one of
@@ -438,8 +438,10 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   `NAV_HIDDEN_ROUTES`, so the public `Navbar` never renders there; without an
   explicit link the only exit is Log Out, which also ends the session. Both
   shells (`dashboard/DashboardShell.tsx`, `admin/AdminShell.tsx`) carry a
-  **Back to Home** entry in every render (sidebar, icon rail, phone More
-  sheet / admin menu). It is a plain `<a>`, not
+  **Go to website** entry (`WebsiteLink` in `dashboard/SideNav.tsx`) in every
+  render (side menu, phone More sheet / admin menu). It is not called Back to
+  Home: the menu's first entry is Home, and two of one name with one icon
+  were taken for each other. It is a plain `<a>`, not
   `next/link`: client-side transitions into a differently-chromed route were
   silently not completing.
 - **Switching tabs is instant, the way the admin dashboard's screens are.**
@@ -452,7 +454,7 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   the background as the entry comes on screen and keeps it in the client
   cache (five minutes), so the tap swaps the content in with no request and
   no loader. It is safe because the destination shares this chrome -- the
-  reason above is about *leaving* it -- so Back to Home, the hospital's
+  reason above is about *leaving* it -- so Go to website, the hospital's
   sign-out and anything that is not under `basePath` stay plain anchors with
   `useLeavingPage`. Fresh by construction: every `router.refresh()` (a save,
   a realtime event via `RealtimeRefresh`) empties that cache -- **so a flow
@@ -491,7 +493,7 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   opens most (`TABS_BY_BASE_PATH` in `src/lib/dashboardNavItems.ts`, split by
   `splitTabs` in `src/lib/dashboardTabs.ts`), with Book / Refer raised in
   the middle, and **More** opening a sheet with every other entry, the
-  person's identity, Back to Home and Log Out. An entry a person does not
+  person's identity, Go to website and Log Out. An entry a person does not
   have yet (Sessions before their first booking) is skipped, never a gap.
   **The raised button is always in the exact middle**: with More on the end
   that takes two entries or four, never three, so a skipped entry's place
@@ -504,17 +506,24 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   out of the same slot, and a label too wide for its column ("My progress"
   at 360px) wraps downward at its space. Guard: `src/lib/dashboardTabs.test.ts`
   (every combination keeps the centre in the middle), HS-007.
-  From `lg` to `2xl` it is an **88px icon rail** with a one-word label
-  (`short`) under each icon; from `2xl` the **full sidebar**. The full label
-  stays the accessible name in every form, so a link is found by the same
-  words at any width, and the active entry carries `aria-current="page"` --
-  assert on that, not on a colour class. There is no Collapse button: the
-  rail is what a laptop gets. The admin shell follows the same widths: on a
+  From `lg` up it is **one side menu for all four dashboards** (`SideNav`):
+  the name beside its icon, and a button at the foot, *Show icons only* /
+  *Show names*. The choice is kept on the device (`src/lib/navWidth.ts`) and
+  put on `<html data-nav>` before the first paint, so the page never shifts;
+  with no choice made, a window under 1280px starts with icons only. Three
+  rules hold it. **One set of elements**: names are hidden with
+  `nav-mini:sr-only`, never left out, so a link is found by the same words
+  either way. **Icons only still says its name**: anything in the menu carries
+  `data-nav-tip`, shown beside it on hover and on keyboard focus. **Its width
+  is `--nav-w`** (`globals.css`), which the page, `DashboardLoading` and
+  `NavigationLoader` all read; never write the number again. The active entry
+  carries `aria-current="page"` -- assert on that, not on a colour class.
+  Guards: `navWidth.test.ts`, CHROME-013. The admin shell follows the same widths: on a
   phone two shortcuts (`adminShortcuts` in `src/lib/adminMobileNav.ts`,
   only screens this scope can open), Search and **All sections**, which opens
-  a menu with a **Find a screen** filter (`filterAdminScreens`); the rail
-  keeps the scope label under the logo; below `2xl` a section's screens are a
-  strip above its content instead of nested in the sidebar. Anything else
+  a menu with a **Find a screen** filter (`filterAdminScreens`); from `lg`
+  the side menu names the sections only, and the open section's screens are
+  the row of pills above its content at every width. Anything else
   pinned to the bottom of the screen (toasts, the live-update banner, the
   scroll hint) adds `--app-bottom-inset`, which a `data-tabbar` element sets
   in `globals.css` (the guided check's action bar sets it to its own height),

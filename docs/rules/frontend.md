@@ -293,7 +293,7 @@ Dates in the clinic's zone, voice, no browser default ever speaking to a person,
     the *same* dashboard (see `dashboards.md`, "Switching tabs is instant").
     Those are prefetched, so the reporter usually resolves inside the bar's
     appear delay and draws nothing; `useLeavingPage` is kept for the entries
-    that leave the chrome (Back to Home, another role's page). Next's
+    that leave the chrome (Go to website, another role's page). Next's
     `useLinkStatus` only works *inside* a Link, so the reporter is a child
     component rendering nothing rather than a hook the wrapper could call.
   **And the wait is the word-roll loader: over the old page while the next
@@ -301,8 +301,8 @@ Dates in the clinic's zone, voice, no browser default ever speaking to a person,
   Each dashboard has a `loading.tsx` rendering `DashboardLoading` (the
   therapist's per screen, never above a page that answers 404 -- see
   `dashboards.md`)
-  (`src/components/dashboard/`): the phone top bar and tab bar, the laptop
-  rail and the desktop sidebar as blank outlines in the shell's exact sizes
+  (`src/components/dashboard/`): the phone top bar and tab bar, and
+  the side menu as blank outlines in the shell's exact sizes
   and places, with `WordRollLoader` in the content area. It is streamed
   before any of the page's reads finish, so a slow dashboard shows its frame
   within the first round trips instead of a frozen screen. A plain loader
@@ -413,8 +413,8 @@ Dates in the clinic's zone, voice, no browser default ever speaking to a person,
   the failure; on a white or `slate-50` card the floor is `text-slate-500`,
   and on a `slate-100` fill -- a segmented-control track, a neutral pill --
   it is `text-slate-600`, since slate-500 there is 4.34:1 and just misses.
-  Every dashboard's sidebar and rail - the admin's included - is white:
-  its active entry is `bg-teal-50` with `text-teal-800`, and the brand
+  Every dashboard's side menu - the admin's included - is white:
+  its active entry is `bg-teal-50` with `text-teal-800` and a `bg-teal-700` icon, and the brand
   tile is `bg-teal-700`, not `-600`: white on teal-600 is 3.66:1. The same split applies to the chart constants in
   `src/components/admin/TrendCharts.tsx` (where the Money and Business Health
   screens both read them from) -- they are drawn as lines *and* printed as

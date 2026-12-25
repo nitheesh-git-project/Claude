@@ -122,14 +122,6 @@ export function buildPatientNavItems({
       short: "Profile",
       icon: "fa-user-pen",
       href: "/patient/dashboard/profile",
-      children: [
-        { id: "profile-photo", label: "Photo", icon: "fa-image" },
-        { id: "personal-details", label: "Personal details", icon: "fa-id-card" },
-        { id: "contact-details", label: "Emergency contact", icon: "fa-address-book" },
-        { id: "my-addresses", label: "My addresses", icon: "fa-map-pin" },
-        { id: "account-security", label: "Sign-in and password", icon: "fa-lock" },
-        { id: "your-data", label: "Your data", icon: "fa-file-shield" },
-      ],
     },
   ];
 }
@@ -142,7 +134,7 @@ export function buildTherapistNavItems(): ShellNavItem[] {
 }
 
 export const THERAPIST_NAV_ITEMS: ShellNavItem[] = [
-  { id: "overview", label: "Overview", short: "Home", icon: "fa-gauge-high", href: "/therapist/dashboard" },
+  { id: "overview", label: "Home", icon: "fa-gauge-high", href: "/therapist/dashboard" },
   {
     id: "availability",
     label: "Availability",
@@ -174,17 +166,11 @@ export const THERAPIST_NAV_ITEMS: ShellNavItem[] = [
     short: "Profile",
     icon: "fa-user-pen",
     href: "/therapist/dashboard/profile",
-    children: [
-      { id: "profile-photo", label: "Photo", icon: "fa-image" },
-      { id: "public-details", label: "What patients see", icon: "fa-address-card" },
-      { id: "credentials", label: "Qualifications and contact", icon: "fa-graduation-cap" },
-      { id: "account-security", label: "Sign-in and password", icon: "fa-lock" },
-    ],
   },
 ];
 
 export const HOSPITAL_NAV_ITEMS: ShellNavItem[] = [
-  { id: "overview", label: "Overview", short: "Home", icon: "fa-gauge-high", href: "/hospital/dashboard" },
+  { id: "overview", label: "Home", icon: "fa-gauge-high", href: "/hospital/dashboard" },
   { id: "refer", label: "Refer a Patient", short: "Refer", icon: "fa-user-plus", href: "/hospital/dashboard/refer" },
   {
     id: "referrals",
@@ -212,12 +198,6 @@ export const HOSPITAL_NAV_ITEMS: ShellNavItem[] = [
     short: "Profile",
     icon: "fa-user-pen",
     href: "/hospital/dashboard/profile",
-    children: [
-      { id: "profile-photo", label: "Logo", icon: "fa-image" },
-      { id: "organisation-details", label: "Organisation details", icon: "fa-hospital" },
-      { id: "contact-details", label: "Preferred language", icon: "fa-language" },
-      { id: "account-security", label: "Sign-in and password", icon: "fa-lock" },
-    ],
   },
 ];
 

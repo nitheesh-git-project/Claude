@@ -5312,7 +5312,7 @@
     {
       "id": "platform.chrome-and-loader",
       "runner": "platform",
-      "title": "Navigation stays put while a page loads: spine loader, light sidebars, sign-in nav, /conditions order; Sign In, Get Started and Book fit the header from 1024px",
+      "title": "Navigation stays put while a page loads: spine loader, light side menus that show names or icons only and stay as left, sign-in nav, /conditions order; Sign In, Get Started and Book fit the header from 1024px",
       "required": true,
       "status": "covered",
       "coverage": [
@@ -5324,7 +5324,8 @@
             "CHROME-003",
             "CHROME-004",
             "CHROME-007",
-            "CHROME-012"
+            "CHROME-012",
+            "CHROME-013"
           ],
           "level": "browser"
         }

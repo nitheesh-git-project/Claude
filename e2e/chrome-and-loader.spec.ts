@@ -94,7 +94,7 @@ test("CHROME-002: a slow dashboard tab shows the word-roll loader with the sideb
   // Health Profile, by address: it is on every patient's sidebar, where
   // Sessions only appears once the patient has some -- on the gate's fresh
   // stack this patient has none, and the case waited on a link that was
-  // never drawn. The rail also shortens labels, so not by name.
+  // never drawn.
   await rail.locator('a[href="/patient/dashboard/health-profile"]').first().click({ noWaitAfter: true });
   const report = await seen;
   // Waits its 150ms before appearing -- a fast tab never flashes it.
@@ -125,6 +125,61 @@ test("CHROME-003: the admin sidebar is the same light sidebar as the other dashb
     await page.screenshot({ path: `${SHOT}/chrome-admin-${width}.png` });
     await ctx.close();
   }
+});
+
+test("CHROME-013: the side menu shows names beside icons, shrinks to icons from the button at its foot, and stays as it was left", async ({
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  for (const [email, path, landmark, entry] of [
+    [QA_EMAILS.admin, "/admin/dashboard", "Admin sections", "Money"],
+    [QA_EMAILS.hospital, "/hospital/dashboard", /navigation$/, /Home|Overview/],
+  ] as const) {
+    if (email !== QA_EMAILS.admin) await markDashboardTourSeen(email);
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    await ctx.addCookies(await browserCookiesFor(email));
+    const page = await ctx.newPage();
+    await page.goto(`${BASE}${path}`);
+    await waitForSplashToClear(page);
+    const nav = page.getByRole("navigation", { name: landmark }).and(page.getByTestId("side-nav"));
+    const item = nav.locator("[data-nav-tip]").filter({ hasText: entry }).first();
+    const width = async () => Math.round((await nav.boundingBox())!.width);
+    const nameWidth = async () => (await item.getByText(entry).first().boundingBox())!.width;
+
+    // Names from the start on a normal laptop.
+    await expect.poll(width).toBe(248);
+    expect(await nameWidth()).toBeGreaterThan(20);
+
+    await nav.getByRole("button", { name: "Show icons only" }).click();
+    await expect.poll(width).toBe(77);
+    // The name is gone from sight, not from the link; pointing at it says it.
+    expect(await nameWidth()).toBeLessThanOrEqual(1);
+    await expect(item).toHaveAccessibleName(typeof entry === "string" ? new RegExp(`^${entry}`) : entry);
+    await item.hover();
+    await expect(page.getByTestId("nav-tip")).toHaveText(entry);
+
+    // Kept, and already in place in the first HTML painted.
+    await page.reload({ waitUntil: "commit" });
+    await expect(nav).toBeVisible({ timeout: 60_000 });
+    expect(await width()).toBe(77);
+    // The page beside it moved over with it.
+    const h1 = page.getByRole("heading", { level: 1 }).first();
+    await expect(h1).toBeVisible();
+    expect((await h1.boundingBox())!.x).toBeLessThan(140);
+    await waitForSplashToClear(page);
+    await nav.getByRole("button", { name: "Show names" }).click();
+    await expect.poll(width).toBe(248);
+    await ctx.close();
+  }
+
+  // A small laptop has no room to spare, so it starts with icons only.
+  const small = await browser.newContext({ viewport: { width: 1100, height: 760 } });
+  await small.addCookies(await browserCookiesFor(QA_EMAILS.admin));
+  const page = await small.newPage();
+  await page.goto(`${BASE}/admin/dashboard`);
+  await expect(page.getByTestId("side-nav")).toBeVisible({ timeout: 60_000 });
+  expect(Math.round((await page.getByTestId("side-nav").boundingBox())!.width)).toBe(77);
+  await small.close();
 });
 
 test("CHROME-004: /how-it-works runs the four steps, the goals, the health profile, then the course", async ({ page }) => {
