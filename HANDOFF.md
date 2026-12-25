@@ -50,4 +50,4 @@
 
 **What failed / do not repeat.** Do not touch /team. Do not flip `auto_assign_therapist_enabled` (owner's switch: it is what would confirm a booking at once).
 
-**Next step.** Read the full CI run on the newest commit and fix anything red. The owner looks at the before and after on the canvas and tries the knee bend and straightening on a real Meet call; other joints only with real footage to prove them on. Our own video call: the owner said no. Owner said no PR yet (24 Dec). Open one into `staging` only when asked. `git rm` this file before that merge.
+**Next step.** The admin revamp is finished and the full CI run on `56e21ca5` is green; ask the owner how and when hospitals are paid. The owner looks at the before and after on the canvas and tries the knee bend and straightening on a real Meet call; other joints only with real footage to prove them on. Our own video call: the owner said no. Owner said no PR yet (24 Dec). Open one into `staging` only when asked. `git rm` this file before that merge.
