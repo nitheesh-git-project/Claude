@@ -108,9 +108,7 @@ async function expectBothScreens(page: Page, { delivered, sharePaise }: { delive
   await expect(partner.share).toHaveText(formatInr(sharePaise));
   const admin = await adminCard(page);
   await expect(admin.delivered).toHaveText(String(delivered));
-  // The admin card prints paise always (₹12.00); the partner's screen drops
-  // a whole-rupee .00 -- the same amount either way.
-  await expect(admin.share).toHaveText(`₹${(sharePaise / 100).toFixed(2)}`);
+  await expect(admin.share).toHaveText(formatInr(sharePaise));
 }
 
 test("HRR-001: a paid session earns the partner nothing until it is delivered, on either screen", async ({ page }) => {
