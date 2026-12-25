@@ -482,7 +482,7 @@ export const BENTO_WIDGET_TITLES: Record<BentoWidgetId, string> = {
   moneyIn: "Revenue from patients",
   moneyStatus: "Every money status",
   refunds: "Refunds",
-  abandoned: "Abandoned checkouts",
+  abandoned: "Signed up, didn't pay",
   trusted: "Trusted patient codes",
   recs: "Session recommendations",
   clinical: "Clinical outcomes",

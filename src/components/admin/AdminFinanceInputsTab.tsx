@@ -1206,7 +1206,7 @@ function ReadingsPanel({ settings }: { settings: FinanceSettings }) {
               aria-label="Save the break-even price of a session"
               disabled={busyKey === "finance_break_even_price_paise"}
               onClick={() => saveOverride("finance_break_even_price_paise", price)}
-              className="rounded-xl bg-slate-800 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-900 disabled:opacity-50"
+              className="rounded-xl bg-teal-700 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
             >
               Save
             </button>
@@ -1236,7 +1236,7 @@ function ReadingsPanel({ settings }: { settings: FinanceSettings }) {
               aria-label="Save the break-even cost of delivering one session"
               disabled={busyKey === "finance_break_even_variable_cost_paise"}
               onClick={() => saveOverride("finance_break_even_variable_cost_paise", cost)}
-              className="rounded-xl bg-slate-800 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-900 disabled:opacity-50"
+              className="rounded-xl bg-teal-700 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
             >
               Save
             </button>

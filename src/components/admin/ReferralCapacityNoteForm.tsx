@@ -43,11 +43,11 @@ export default function ReferralCapacityNoteForm({
     return optimisticNote ? (
       <div className="flex items-center gap-2 flex-wrap">
         <span className="text-amber-700 bg-amber-50 px-2.5 py-1 rounded-full">
-          No capacity: {optimisticNote}
+          You told the hospital: {optimisticNote}
         </span>
         <button
           onClick={() => setEditing(true)}
-          className="text-slate-500 hover:text-slate-700 font-semibold"
+          className="min-h-11 font-semibold text-slate-600 hover:text-slate-900"
         >
           Edit
         </button>
@@ -55,9 +55,9 @@ export default function ReferralCapacityNoteForm({
     ) : (
       <button
         onClick={() => setEditing(true)}
-        className="text-slate-500 hover:text-slate-800 font-semibold"
+        className="min-h-11 font-semibold text-slate-600 hover:text-slate-900"
       >
-        + Flag no capacity
+        No room right now? Tell the hospital
       </button>
     );
   }
@@ -68,7 +68,7 @@ export default function ReferralCapacityNoteForm({
         type="text"
         value={note}
         onChange={(e) => setNote(e.target.value)}
-        placeholder="e.g. no capacity right now - will follow up"
+        placeholder="For example: full this week, we will call them on Monday"
         maxLength={200}
         className="p-2 rounded-lg border border-slate-300 text-xs flex-1 min-w-[200px]"
       />
@@ -85,7 +85,7 @@ export default function ReferralCapacityNoteForm({
           setNote(optimisticNote ?? "");
           setError(null);
         }}
-        className="text-slate-500 hover:text-slate-700 font-semibold"
+        className="min-h-11 font-semibold text-slate-600 hover:text-slate-900"
       >
         Cancel
       </button>

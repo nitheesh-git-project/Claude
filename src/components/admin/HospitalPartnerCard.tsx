@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import ActivityLogButton from "@/components/admin/ActivityLogButton";
 import AdminScreenLink from "@/components/admin/AdminScreenLink";
+import FoldRow from "@/components/admin/FoldRow";
 import EditRevenueShareForm from "@/components/admin/EditRevenueShareForm";
 import { adminScreenHref } from "@/lib/adminNav";
 import { formatClinicDateTimeWithZone } from "@/lib/formatDateTime";
@@ -13,8 +14,7 @@ import { formatInr } from "@/lib/formatMoney";
  *
  * `money` is null for a desk that may not see money, so nothing about it is
  * sent; the referral counts are operational and stay. A link that names this
- * hospital (`?view=partner:<id>`) opens the card: PagedList finds the
- * `data-opens-on-focus` below.
+ * hospital (`?view=partner:<id>`) opens the card (FoldRow).
  */
 export default function HospitalPartnerCard({
   id,
@@ -52,12 +52,10 @@ export default function HospitalPartnerCard({
 }) {
   const toPay = money?.toPayPaise ?? 0;
   return (
-    <details
-      data-testid="partner-card"
-      data-opens-on-focus
-      className="group/partner rounded-xl border border-slate-200 bg-white"
-    >
-      <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-xl px-4 py-3 transition hover:bg-slate-50 [&::-webkit-details-marker]:hidden">
+    <FoldRow
+      testId="partner-card"
+      summary={
+        <>
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-2">
             <span className="font-semibold text-slate-900 [overflow-wrap:anywhere]">{name}</span>
@@ -74,10 +72,9 @@ export default function HospitalPartnerCard({
             {money.toPayPaise === null ? "Couldn't be worked out" : toPay > 0 ? `${formatInr(toPay)} to pay` : "Nothing to pay"}
           </span>
         )}
-        <i aria-hidden className="fa-solid fa-chevron-down shrink-0 text-xs text-slate-400 transition group-open/partner:rotate-180" />
-      </summary>
-
-      <div className="space-y-5 border-t border-slate-100 px-4 py-4 text-sm">
+        </>
+      }
+    >
         {money && (
           <section className="space-y-3">
             <div className="flex flex-wrap gap-x-8 gap-y-3">
@@ -116,7 +113,7 @@ export default function HospitalPartnerCard({
           <dd className="text-slate-800">{contact ?? "-"}</dd>
           <dt className="text-slate-500">Email</dt>
           <dd className="break-all text-slate-800">{email ?? "-"}</dd>
-          <dt className="text-slate-500">Onboarded</dt>
+          <dt className="text-slate-500">Partner since</dt>
           <dd className="text-slate-800">{formatClinicDateTimeWithZone(onboardedAt)}</dd>
           <dt className="text-slate-500">Referral code</dt>
           <dd className="font-mono font-semibold text-slate-800">{referralCode ?? "-"}</dd>
@@ -132,7 +129,6 @@ export default function HospitalPartnerCard({
           <ActivityLogButton personId={id} name={name} />
           {manage}
         </div>
-      </div>
-    </details>
+    </FoldRow>
   );
 }

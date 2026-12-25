@@ -75,7 +75,7 @@ export default function HospitalActiveToggle({
             : "bg-teal-700 hover:bg-teal-800 text-white"
         }`}
       >
-        {optimisticActive ? "Suspend Partner" : "Restore Partner"}
+        {optimisticActive ? "Suspend partner" : "Bring them back"}
       </button>
       {error && <span className="text-[11px] text-red-600">{error}</span>}
       {dialog}

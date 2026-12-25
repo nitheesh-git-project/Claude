@@ -12,8 +12,8 @@ import { getAdminContextResult } from "@/lib/supabase/requireAdmin";
 import AdminAccessUnavailable from "@/components/admin/AdminAccessUnavailable";
 import ApproveAccountButton from "@/components/admin/ApproveAccountButton";
 import DeclineAccountButton from "@/components/admin/DeclineAccountButton";
-import OnboardHospitalForm from "@/components/admin/OnboardHospitalForm";
-import AssignReferralForm from "@/components/admin/AssignReferralForm";
+import ReferralRow from "@/components/admin/ReferralRow";
+import HospitalEnquiryRow, { ENQUIRY_STATUS_LABELS } from "@/components/admin/HospitalEnquiryRow";
 import AdminShell, { type AdminScreens } from "@/components/admin/AdminShell";
 import DashboardOverview from "@/components/dashboard/DashboardOverview";
 import StatStrip from "@/components/dashboard/StatStrip";
@@ -154,11 +154,7 @@ import { groupSearchRefs } from "@/lib/paymentSearch";
 import { loadAdminProgrammes } from "@/lib/adminProgrammesServer";
 import AdminRosterTab from "@/components/admin/AdminRosterTab";
 import SpecialtyChip from "@/components/SpecialtyChip";
-import LeadStatusButtons from "@/components/admin/LeadStatusButtons";
-import DeclineReferralButton from "@/components/admin/DeclineReferralButton";
-import ReferralCapacityNoteForm from "@/components/admin/ReferralCapacityNoteForm";
 import ResetHospitalPasswordButton from "@/components/admin/ResetHospitalPasswordButton";
-import CopyInviteLinkButton from "@/components/admin/CopyInviteLinkButton";
 import TreatmentCategoryManager from "@/components/admin/TreatmentCategoryManager";
 import TrustedCodesManager, { type TrustedCodeRow } from "@/components/admin/TrustedCodesManager";
 import PromoClaimsList from "@/components/admin/PromoClaimsList";
@@ -228,7 +224,6 @@ import AdminFeatureControlTab from "@/components/admin/AdminFeatureControlTab";
 import AvatarThumbnail from "@/components/profile/AvatarThumbnail";
 import { formatSlotTime } from "@/lib/formatSlotTime";
 import { activitySubject } from "@/lib/adminActivityLog";
-import { formatReferralStatus } from "@/lib/referralStatus";
 import { hospitalSessionLine, type HospitalSessionLine } from "@/lib/hospitalEarnings";
 import { readHospitalPayoutRecords } from "@/lib/hospitalEarningsServer";
 import { hospitalBalance } from "@/lib/hospitalPayouts";
@@ -292,7 +287,6 @@ import { countAwaitingFirstBooking } from "@/lib/unscheduledPurchases";
 import { readUnassignedRescueHours } from "@/lib/rescueHoursServer";
 import { readBookingHindiEnabled } from "@/lib/bookingHindiServer";
 import { readForgivenPaise } from "@/lib/payLaterForgivenServer";
-import { referralIsAssignable, referralNotAssignableMessage } from "@/lib/referralAssignable";
 import {
   readHomeVisitAreaCommitments,
   readHomeVisitCommitmentTotal,
@@ -1012,7 +1006,7 @@ export default async function AdminDashboardPage({
         .order("id", { ascending: true })
     ),
     // Which areas are actually referenced by a booked visit. Drives whether
-    // the Service Areas row offers Delete at all -- deleting an area that a
+    // the Home-visit areas row offers Delete at all -- deleting an area that a
     // past visit points at would strip the fee context off that visit, so
     // the UI offers Deactivate instead. The route enforces this too (on the
     // foreign key); this is only so the button isn't shown to be refused.
@@ -2451,7 +2445,7 @@ export default async function AdminDashboardPage({
             patient who starts a booking is never here: their account is
             unlocked by a payment or by running out of tries (see
             approvePatientAfterPayment and /api/patient/payment-try), and
-            until then it is listed under People -> Abandoned checkouts. */}
+            until then it is listed under People -> Signed up, didn't pay. */}
         <p className="-mt-2 mb-4 max-w-2xl text-xs leading-relaxed text-slate-500">
           Therapists here are waiting on a credentials check. Patients here registered without
           booking. A patient who starts a booking is unlocked by paying (or after their payment
@@ -2637,7 +2631,7 @@ export default async function AdminDashboardPage({
   );
 
   // The three counts a partner desk opens People -> Partners to find, ahead of
-  // three long lists: new leads, partners, and referrals nobody has triaged.
+  // three lists: new enquiries, partners, and referrals nobody has answered.
   // The two that are work link to the rows they counted (?view=); the screen's
   // lists apply the preset on arrival.
   const newLeadCount = b2bLeads?.filter((l) => l.status === "new").length ?? 0;
@@ -2658,7 +2652,7 @@ export default async function AdminDashboardPage({
                 : undefined,
           },
           {
-            label: "New leads",
+            label: "New enquiries",
             value: String(newLeadCount),
             accent: newLeadCount > 0 ? "bg-amber-500" : "bg-slate-300",
             note: "Organisations that asked about partnering",
@@ -2687,7 +2681,7 @@ export default async function AdminDashboardPage({
       {!canManagePeople && <ReadOnlyDeskNote className="mb-6" />}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 mb-8">
         <h2 className="font-display font-bold text-lg text-slate-800 mb-4 flex items-center gap-2">
-          Patient Referrals
+          Referrals
           {referrals &&
             referrals.filter((r) => r.status === "pending_review").length >
               0 && (
@@ -2705,6 +2699,7 @@ export default async function AdminDashboardPage({
           <PagedList
             noun="referral"
             storageKey="admin-referrals"
+            compactFilters
             className="space-y-3"
             viewPresets={{ triage: "pending_review", link_unused: "invite_unused" }}
             filters={[
@@ -2729,149 +2724,50 @@ export default async function AdminDashboardPage({
                 (r.status === "invite_sent" || r.status === "converted") &&
                 !!r.assigned_slot_time &&
                 new Date(r.assigned_slot_time).getTime() < nowForReferrals;
-              const referralPhone = referralPhoneMap.get(r.id) ?? null;
+              const facts = referralFacts.get(r.id);
+              const linkUnused = referralLinkStale(r);
               return {
                 id: r.id,
                 // The status is the group, which is what makes the chips
-                // above this list appear at all: the filters were declared
-                // and no row carried a group, so they never rendered.
-                // A link out longer than the reminder threshold gets its own
-                // chip, so "Referral links not used" opens exactly the rows
-                // it counted (referralReminder.ts).
-                group: referralLinkStale(r) ? "invite_unused" : r.status,
+                // above this list appear at all. A link out longer than the
+                // reminder threshold gets its own chip, so "Referral links
+                // nobody has used" opens exactly the rows it counted
+                // (referralReminder.ts).
+                group: linkUnused ? "invite_unused" : r.status,
                 node: (
-                <div className="p-4 rounded-xl border border-slate-200 text-xs space-y-2">
-                  <div className="flex items-center justify-between flex-wrap gap-2">
-                    <div>
-                      <p className="font-bold text-slate-900">
-                        {r.patient_name}
-                      </p>
-                      {/* Beside the name, not buried under the medical issue:
-                          an admin rings this patient to agree a time BEFORE
-                          the registration link goes out, so the number and
-                          the language they want to be spoken to in are part
-                          of identifying the referral, not detail about it.
-                          Referrals taken before the hospital form asked for a
-                          number say so rather than rendering an empty line. */}
-                      <p className="flex items-center gap-2 flex-wrap">
-                        {referralPhone ? (
-                          <a
-                            href={`tel:${referralPhone}`}
-                            className="font-semibold text-teal-700 hover:underline"
-                          >
-                            <i
-                              aria-hidden="true"
-                              className="fa-solid fa-phone text-[10px] mr-1"
-                            />
-                            {referralPhone}
-                          </a>
-                        ) : (
-                          <span className="text-slate-500">No phone on file</span>
-                        )}
-                        <span className="text-slate-500">
-                          <i
-                            aria-hidden="true"
-                            className="fa-solid fa-language text-[10px] mr-1"
-                          />
-                          {r.preferred_language?.trim() || "Language not stated"}
-                        </span>
-                      </p>
-                      {(() => {
-                        const facts = referralFacts.get(r.id);
-                        return (
-                          <p className="text-slate-500 flex flex-wrap gap-x-3">
-                            {facts?.patient_age !== null && facts?.patient_age !== undefined && (
-                              <span>Age {facts.patient_age}</span>
-                            )}
-                            {facts?.patient_email && <span>{facts.patient_email}</span>}
-                            <span className={facts?.patient_consent_at ? "text-teal-700" : "text-amber-700"}>
-                              {facts?.patient_consent_at
-                                ? `Patient consent confirmed by the hospital, ${formatClinicDate(facts.patient_consent_at)}`
-                                : "No consent recorded - referred before the form asked"}
-                            </span>
-                          </p>
-                        );
-                      })()}
-                      <p className="text-slate-500">
-                        Referred by:{" "}
-                        {hospital?.full_name ?? "Unknown partner"}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {r.visit_mode === "home_visit" && (
-                        <span className="font-semibold text-teal-700 bg-teal-50 px-3 py-1 rounded-full">
-                          Home Visit{r.pincode ? ` · ${r.pincode}` : ""}
-                        </span>
-                      )}
-                      <span className="font-semibold text-blue-700 bg-blue-50 px-3 py-1 rounded-full">
-                        {formatReferralStatus(r.status)}
-                      </span>
-                    </div>
-                  </div>
-                  <p className="text-slate-600">
-                    <strong>{r.medical_issue}</strong>
-                    {r.treatment_needed && <> - {r.treatment_needed}</>}
-                  </p>
-                  {assignedTherapist ? (
-                    <div className="flex items-center justify-between flex-wrap gap-2">
-                      <p className="text-slate-500 flex items-center gap-2 flex-wrap">
-                        Assigned to:{" "}
-                        <strong>{assignedTherapist.full_name}</strong> -{" "}
-                        {formatSlotTime(r.assigned_slot_time, "Asia/Kolkata")}
-                        {slotHasPassed && (
-                          <span className="font-bold uppercase text-red-700 bg-red-100 px-2 py-0.5 rounded-full text-[10px]">
-                            Slot Passed
-                          </span>
-                        )}
-                      </p>
-                      {r.status === "invite_sent" && inviteSentAtMap && (() => {
-                        const note = adminReferralLinkNote(
-                          referralLinkAge(r.status, inviteSentAtMap.get(r.id) ?? null, nowForReferrals),
-                          referralReminderDaysSetting
-                        );
-                        return note ? (
-                          <span
-                            data-testid="admin-referral-link-age"
-                            className={`text-[11px] ${referralLinkStale(r) ? "font-semibold text-amber-800" : "text-slate-500"}`}
-                          >
-                            {note}
-                          </span>
-                        ) : null;
-                      })()}
-                      {r.status === "invite_sent" && r.invite_token && canManagePeople && (
-                        <CopyInviteLinkButton inviteToken={r.invite_token} />
-                      )}
-                    </div>
-                  ) : canManagePeople && !referralIsAssignable(r.status) ? (
-                    // Declined (or past the invite): nothing to assign, and
-                    // no form that the route would only refuse.
-                    <p className="text-slate-500" data-testid="referral-not-assignable">
-                      {referralNotAssignableMessage(r.status)}
-                    </p>
-                  ) : canManagePeople ? (
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-3 flex-wrap">
-                        <AssignReferralForm
-                          referralId={r.id}
-                          therapists={activeApprovedTherapists}
-                          leadTimeHours={adminSettings.onlineBookingLeadTimeHours}
-                        />
-                        {r.status !== "declined" && (
-                          <DeclineReferralButton referralId={r.id} />
-                        )}
-                      </div>
-                      {r.status === "pending_review" && (
-                        <ReferralCapacityNoteForm
-                          referralId={r.id}
-                          currentNote={capacityNoteMap.get(r.id) ?? null}
-                        />
-                      )}
-                    </div>
-                  ) : (
-                    <p className="text-slate-500">Not assigned to a therapist yet.</p>
-                  )}
-                </div>
-              ),
+                  <ReferralRow
+                    id={r.id}
+                    patientName={r.patient_name}
+                    hospitalName={hospital?.organization_name ?? hospital?.full_name ?? "a hospital we no longer have"}
+                    status={r.status}
+                    issue={r.medical_issue}
+                    treatment={r.treatment_needed}
+                    phone={referralPhoneMap.get(r.id) ?? null}
+                    language={r.preferred_language}
+                    age={facts?.patient_age ?? null}
+                    email={facts?.patient_email ?? null}
+                    consentAt={facts?.patient_consent_at ?? null}
+                    homeVisit={r.visit_mode === "home_visit"}
+                    pincode={r.pincode}
+                    therapistName={assignedTherapist ? assignedTherapist.full_name ?? "A therapist" : null}
+                    slotTime={r.assigned_slot_time}
+                    slotHasPassed={slotHasPassed}
+                    linkNote={
+                      r.status === "invite_sent" && inviteSentAtMap
+                        ? adminReferralLinkNote(
+                            referralLinkAge(r.status, inviteSentAtMap.get(r.id) ?? null, nowForReferrals),
+                            referralReminderDaysSetting
+                          )
+                        : null
+                    }
+                    linkUnused={linkUnused}
+                    inviteToken={r.status === "invite_sent" && canManagePeople ? r.invite_token : null}
+                    capacityNote={capacityNoteMap.get(r.id) ?? null}
+                    therapists={activeApprovedTherapists}
+                    leadTimeHours={adminSettings.onlineBookingLeadTimeHours}
+                    canManage={canManagePeople}
+                  />
+                ),
               };
             })}
           />
@@ -2894,105 +2790,49 @@ export default async function AdminDashboardPage({
           </p>
         ) : (
           <PagedList
-            noun="lead"
+            noun="enquiry"
+            nounPlural="enquiries"
+            compactFilters
             storageKey="admin-leads"
             viewPresets={{ new_leads: "new" }}
             className="space-y-3"
             filters={[
-              { key: "new", label: "New" },
-              { key: "contacted", label: "Contacted" },
-              { key: "onboarded", label: "Onboarded" },
-              { key: "declined", label: "Declined" },
+              { key: "new", label: ENQUIRY_STATUS_LABELS.new },
+              { key: "contacted", label: ENQUIRY_STATUS_LABELS.contacted },
+              { key: "onboarded", label: ENQUIRY_STATUS_LABELS.onboarded },
+              { key: "declined", label: ENQUIRY_STATUS_LABELS.declined },
             ]}
-            items={b2bLeads.map((lead) => ({
-              id: lead.id,
-              group: lead.status,
-              node: (
-              <div className="p-4 rounded-xl border border-slate-200 text-xs space-y-3">
-                <div className="flex items-start justify-between flex-wrap gap-2">
-                  <p className="font-bold text-slate-900">{lead.name}</p>
-                  <span className="capitalize font-semibold text-teal-700 bg-teal-50 px-3 py-1 rounded-full">
-                    {lead.status}
-                  </span>
-                </div>
-                {/* Each answer on its own labelled row, and the enquiry itself
-                    with its line breaks intact.
-                    
-                    `org_details` is written by a **textarea** on the public
-                    form, so somebody typing an organisation, a role and an
-                    official email on three lines had all three joined onto one
-                    with "Source:" in front of them -- the whole enquiry read as
-                    a single run-on sentence on the screen the clinic decides
-                    whether to onboard them from. `whitespace-pre-line` is what
-                    keeps what they typed. */}
-                <dl className="grid grid-cols-[5.5rem_1fr] gap-x-3 gap-y-1.5">
-                  <dt className="font-semibold text-slate-500">Phone</dt>
-                  <dd className="text-slate-800">{lead.phone || "-"}</dd>
-                  <dt className="font-semibold text-slate-500">Email</dt>
-                  <dd className="text-slate-800 break-all">{lead.email || "-"}</dd>
-                  <dt className="font-semibold text-slate-500">Source</dt>
-                  <dd className="text-slate-800">{lead.source}</dd>
-                  <dt className="font-semibold text-slate-500">Received</dt>
-                  <dd className="text-slate-800">
-                    {formatClinicDateTimeWithZone(lead.created_at)}
-                  </dd>
-                  {lead.org_details && (
-                    <>
-                      <dt className="font-semibold text-slate-500">Details</dt>
-                      <dd className="whitespace-pre-line text-slate-800">{lead.org_details}</dd>
-                    </>
-                  )}
-                  {/* Why it was declined, from the record People -> Declined
-                      lists. A lead declined before reasons were asked has
-                      none, and shows none. */}
-                  {(() => {
-                    const own =
-                      lead.status === "declined"
-                        ? declinedApplications?.find(
-                            (d) => d.kind === "hospital" && d.source_id === lead.id
-                          )
-                        : undefined;
-                    return own ? (
-                      <>
-                        <dt className="font-semibold text-slate-500">Declined</dt>
-                        <dd className="text-slate-800">
-                          {declineReasonLabel(own.reason_code)}
-                          {own.reason_note ? ` - ${own.reason_note}` : ""}
-                        </dd>
-                      </>
-                    ) : null;
-                  })()}
-                </dl>
-                {lead.status !== "declined" &&
-                  (() => {
-                    const prior = declinedApplications
-                      ? findPriorDecline(lead, declinedApplications, ["hospital"])
-                      : null;
-                    return prior ? <PriorDeclineChip decline={prior} /> : null;
-                  })()}
-                {lead.status !== "onboarded" && canManagePeople && (
-                  <div className="flex items-center gap-3 flex-wrap">
-                    <OnboardHospitalForm
-                      lead={{
-                        id: lead.id,
-                        name: lead.name,
-                        email: lead.email,
-                        org_details: lead.org_details,
-                      }}
-                    />
-                    <LeadStatusButtons leadId={lead.id} status={lead.status} name={lead.name} />
-                  </div>
-                )}
-              </div>
-              ),
-            }))}
+            items={b2bLeads.map((lead) => {
+              const own =
+                lead.status === "declined"
+                  ? declinedApplications?.find((d) => d.kind === "hospital" && d.source_id === lead.id)
+                  : undefined;
+              const prior =
+                lead.status !== "declined" && declinedApplications
+                  ? findPriorDecline(lead, declinedApplications, ["hospital"])
+                  : null;
+              return {
+                id: lead.id,
+                group: lead.status,
+                node: (
+                  <HospitalEnquiryRow
+                    lead={lead}
+                    declinedWhy={
+                      own ? `${declineReasonLabel(own.reason_code)}${own.reason_note ? ` - ${own.reason_note}` : ""}` : null
+                    }
+                    priorDecline={prior ? <PriorDeclineChip decline={prior} /> : null}
+                    canManage={canManagePeople}
+                  />
+                ),
+              };
+            })}
           />
         )}
       </div>
 
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 mb-8">
         <h2 className="font-display font-bold text-lg text-slate-800 mb-4">
-          Hospital Partners
+          Partner hospitals
         </h2>
         {hospitals.length === 0 ? (
           <p className="text-xs text-slate-500 py-4 text-center">
@@ -4032,7 +3872,7 @@ export default async function AdminDashboardPage({
 
   const catalogAreasTab = (
     <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-      <h2 className="font-display font-bold text-lg text-slate-800 mb-1">Service Areas</h2>
+      <h2 className="font-display font-bold text-lg text-slate-800 mb-1">Home-visit areas</h2>
       <p className="text-xs text-slate-500 mb-4">
         Which pincodes home visits can be sold in, and the travel fee each one carries. The
         waitlist below is demand from outside those areas - a request for this list to grow.
@@ -4111,7 +3951,7 @@ export default async function AdminDashboardPage({
             accent: clinicWideVisit && adminSettings.homeVisitEnabled ? "bg-amber-500" : "bg-slate-400",
           },
           {
-            label: "Service areas",
+            label: "Home-visit areas",
             value: String((homeVisitAreas ?? []).length),
             note: adminSettings.homeVisitEnabled ? "Pincodes a therapist will travel to" : "Home visits are switched off",
             accent: adminSettings.homeVisitEnabled ? "bg-emerald-500" : "bg-slate-400",
@@ -5732,6 +5572,7 @@ export default async function AdminDashboardPage({
             unassignedAtRiskTotal > 0
               ? `${unassignedAtRiskTotal} start${unassignedAtRiskTotal === 1 ? "s" : ""} within ${unassignedRescueHours} hours - the patient is being offered a refund or a new time. Assign now to keep it.`
               : "Booked and nobody is assigned to run them yet. Programme sessions have their therapist pre-picked - one tap to assign.",
+          urgency: 1,
           urgent: unassignedToday > 0 || unassignedAtRiskTotal > 0,
         },
         {
@@ -5744,6 +5585,7 @@ export default async function AdminDashboardPage({
           tab: "all",
           view: "time_request",
           hint: "The patient picked up to three times that suit them. Move the visit, or reply if none can work.",
+          urgency: 1,
           urgent: homeVisitTimeRequestCount > 0 && homeVisitTimeRequestSoon,
         },
         {
@@ -5753,6 +5595,7 @@ export default async function AdminDashboardPage({
           tab: "all",
           view: "missed_unassigned",
           hint: "Their time passed with nobody on them. The patient can take a refund or a new time; refund or move it here if they haven't.",
+          urgency: 2,
           urgent: missedUnassignedTotal > 0,
         },
         {
@@ -5771,6 +5614,7 @@ export default async function AdminDashboardPage({
                   payLaterApprovalOverdue === 1 ? "is" : "are"
                 } past the ${confirmPromiseHours}-hour promise.`
               : "A patient asked to pay after the session. Open it to approve or decline.",
+          urgency: 2,
           urgent: payLaterApprovalOverdue > 0,
         },
         {
@@ -5786,6 +5630,7 @@ export default async function AdminDashboardPage({
                   needsConfirmingOverdue === 1 ? "is" : "are"
                 } past the ${confirmPromiseHours}-hour promise.`
               : "A therapist is on it but nobody confirmed it. Open the session and tap Confirm.",
+          urgency: 2,
           urgent: needsConfirmingOverdue > 0,
         },
         {
@@ -5922,6 +5767,7 @@ export default async function AdminDashboardPage({
           section: "money",
           tab: "refunds",
           hint: "Give it back by hand, or send again one the bank refused.",
+          urgency: 2,
           urgent: true,
         },
         {
@@ -5959,6 +5805,7 @@ export default async function AdminDashboardPage({
           hint: dataCases[0]
             ? `Each has a legal deadline. The next: ${dataCases[0].label.charAt(0).toLowerCase()}${dataCases[0].label.slice(1)}.`
             : "Each has a legal deadline.",
+          urgency: dataCases.some((d) => d.overdue) ? 1 : 2,
           urgent: dataCases.some((d) => d.overdue || d.daysLeft <= 2),
         },
         {
@@ -5989,6 +5836,7 @@ export default async function AdminDashboardPage({
           section: "settings",
           tab: "health",
           hint: "Confirmed, but the Google Meet link was never made, so the patient has no way in.",
+          urgency: 1,
           urgent: true,
         },
         ...(healthItem ? [healthItem] : []),

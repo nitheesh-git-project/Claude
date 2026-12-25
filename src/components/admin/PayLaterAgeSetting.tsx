@@ -280,7 +280,7 @@ export default function PayLaterAgeSetting({
           <button
             onClick={handleSave}
             disabled={isPending || !optimisticEnabled}
-            className="rounded-lg bg-slate-800 px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-slate-900 disabled:opacity-60"
+            className="rounded-lg bg-teal-700 px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60"
           >
             Save
           </button>

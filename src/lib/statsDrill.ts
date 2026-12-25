@@ -54,7 +54,7 @@ export const STATS_DRILL: Partial<Record<BentoWidgetId, StatsDrillTarget>> = {
   risk: { section: "today", tab: "risk", label: "Risk & safety" },
   people: { section: "people", tab: "patients", label: "Patients" },
   referrals: { section: "people", tab: "partners", label: "Hospitals" },
-  abandoned: { section: "people", tab: "requests", sub: "abandoned", label: "Abandoned checkouts" },
+  abandoned: { section: "people", tab: "requests", sub: "abandoned", label: "Signed up, didn't pay" },
   declined: { section: "people", tab: "requests", sub: "declined", label: "Declined" },
   deletions: { section: "people", tab: "requests", sub: "data-requests", label: "Data requests" },
   downloads: { section: "people", tab: "requests", sub: "data-requests", label: "Data requests" },

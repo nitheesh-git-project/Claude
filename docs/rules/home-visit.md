@@ -257,7 +257,7 @@ A delivery mode rather than a parallel booking system: service areas, the travel
   is an admin's call per purchase, on the screen that already does refunds.
   The other half is that turning an area off used to say nothing about what
   it did not cancel: `src/lib/homeVisitAreaCommitments.ts` counts the paid
-  visits still to deliver in each area, the row states it, and Deactivate
+  visits still to deliver in each area, the row states it, and Switch off
   asks first and names the number. A count it could not read says so rather
   than showing zero -- on the one screen where a zero reads as permission.
   **The master switch is the same shape one level wider, and
@@ -313,7 +313,7 @@ A delivery mode rather than a parallel booking system: service areas, the travel
 - **A home visit is one visit of a condition, at one of two prices.**
   Prices & areas -> Conditions & prices -> Home visits holds one **clinic-wide** price and,
   for any condition, its **own** price; there is no visit count, no validity
-  and no days to set, and travel is still added per visit from Service Areas.
+  and no days to set, and travel is still added per visit from Home-visit areas.
   They are `home_visit_packages` rows -- `visit_count = 1`,
   `care_plan_course = false`, `category_id is null` for the clinic-wide one
   -- because both purchase tables need a `package_id` and every booking

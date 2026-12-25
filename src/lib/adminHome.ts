@@ -224,9 +224,15 @@ const QUEUE_ORDER: Record<AdminScope, AdminQueueDomain[]> = {
   clinical: ["clinical", "scheduling", "approvals", "money", "growth", "risk", "health"],
 };
 
+/** How many jobs may say "Do first". Eight did at once, and a list where
+ *  everything is first says nothing about where to start. */
+export const DO_FIRST_LIMIT = 3;
+
 /**
- * Every job waiting on this desk, as one flat list: the urgent ones first,
- * then this desk's own kind of work, otherwise the page's order.
+ * Every job waiting on this desk, as one flat list: the urgent ones first
+ * (soonest harm on top), then this desk's own kind of work, otherwise the
+ * page's order. Only the first few keep `urgent`: the rest stay next in line,
+ * and their own sentence still says what is late.
  *
  * A row is in it only when something is waiting and this desk can clear it.
  * Workable rather than merely openable: Finance reads Sessions and cannot
@@ -249,10 +255,11 @@ export function buildTodo(
     .sort(
       (a, b) =>
         Number(Boolean(b.item.urgent)) - Number(Boolean(a.item.urgent)) ||
+        (a.item.urgent ? (a.item.urgency ?? 3) - (b.item.urgency ?? 3) : 0) ||
         a.rank - b.rank ||
         a.index - b.index
     )
-    .map(({ item }) => item);
+    .map(({ item }, at) => (item.urgent && at >= DO_FIRST_LIMIT ? { ...item, urgent: false } : item));
 }
 
 /** What the list adds up to: the headline, the Home badge and the phone's
@@ -280,5 +287,6 @@ export function healthTodoItem(checks: HealthCheck[], listedAlready: readonly He
     tab: "health",
     hint: waiting.length === 1 ? waiting[0].headline : `${waiting.map((c) => c.label).join(", ")}.`,
     urgent: waiting[0].status === "broken",
+    urgency: 1,
   };
 }

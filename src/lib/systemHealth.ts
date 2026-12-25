@@ -782,7 +782,7 @@ function referralAttributionCheck(
       status: "attention",
       headline: `${plural(unlinked, "referral is", "referrals are")} marked registered with no patient linked to ${unlinked === 1 ? "it" : "them"}, so nobody can tell which account the partner should be credited on.`,
       fix: [
-        "Open People -> Partners -> Patient Referrals and find the referral marked Registered.",
+        "Open People -> Hospitals and find the referral marked Registered.",
         "Find the patient it converted to (same name and phone) and set the referring partner on their profile.",
       ],
       count: unlinked,
@@ -810,7 +810,7 @@ function referralAttributionCheck(
         ? `${plural(health.orphanedCount, "referred patient", "referred patients")} have no partner recorded, and ${plural(delivered, "has", "have")} already had a session delivered - so a commission has been worked out without them.`
         : `${plural(health.orphanedCount, "referred patient", "referred patients")} have no partner recorded. No sessions have been delivered yet, so no money has been mis-split.`,
     fix: [
-      "Open People -> Partners -> Patient Referrals and find the referral marked Registered.",
+      "Open People -> Hospitals and find the referral marked Registered.",
       "Open the patient it converted to, and set the partner that referred them on their profile.",
       "Their commission then applies to sessions from that point. Sessions already delivered keep the split that was recorded on the day.",
     ],

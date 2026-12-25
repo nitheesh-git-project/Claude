@@ -185,7 +185,7 @@ export default function AdminLogRetentionTab() {
   return (
     <div className="space-y-6">
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h2 className="font-display text-lg font-bold text-slate-800">Archive &amp; Clear</h2>
+        <h2 className="font-display text-lg font-bold text-slate-800">Save and clear old entries</h2>
         <p className="mt-1 text-xs text-slate-500">
           The log keeps every action for ever unless you clear it. Clearing removes
           entries older than a cutoff you choose, and never anything from the last{" "}

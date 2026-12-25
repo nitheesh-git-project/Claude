@@ -142,6 +142,26 @@ describe("buildTodo", () => {
     ]);
   });
 
+  it("says do first for three jobs at most, soonest harm on top, and keeps the rest next in line", () => {
+    const late = (label: string, urgency?: 1 | 2 | 3) => item(label, "sessions", 1, { urgent: true, urgency });
+    const list = buildTodo(
+      [
+        {
+          title: "Any",
+          icon: "i",
+          domain: "scheduling",
+          items: [late("d"), late("b", 2), item("calm", "sessions", 1), late("c", 2), late("a", 1)],
+        },
+      ],
+      workable("full"),
+      "full"
+    );
+    expect(list.map((i) => i.label)).toEqual(["a", "b", "c", "d", "calm"]);
+    expect(list.map((i) => Boolean(i.urgent))).toEqual([true, true, true, false, false]);
+    // Not lost from the count: only the red label is rationed.
+    expect(todoTotal(list)).toBe(5);
+  });
+
   it("lists a job only for a desk that can clear it", () => {
     // Finance reads Sessions and People and changes neither.
     expect(todo("finance").map((i) => i.label)).toEqual(["failed refund", "payouts"]);

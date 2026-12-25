@@ -19,9 +19,9 @@ export default function CopyInviteLinkButton({
   return (
     <button
       onClick={handleCopy}
-      className="text-[11px] text-teal-700 font-semibold hover:underline"
+      className="min-h-11 text-sm font-semibold text-teal-700 hover:underline"
     >
-      {copied ? "Copied!" : "Copy Registration Link"}
+      {copied ? "Copied!" : "Copy their sign-up link"}
     </button>
   );
 }

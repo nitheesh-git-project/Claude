@@ -77,8 +77,8 @@ const LEAD_FIGURE: Record<string, string> = {
   clinical: "Next 7 days",
 };
 
-// What each dashboard calls itself, in the sidebar brand and the header
-// eyebrow (ADMIN_SCOPE_LABELS). Four dashboards that all said "Admin Panel"
+// What each dashboard calls itself, in the side menu, or over the page
+// title while that menu shows icons only (ADMIN_SCOPE_LABELS). Four dashboards that all said "Admin Panel"
 // left an admin working out which one they were on from which sidebar
 // entries were missing.
 const DASHBOARD_NAME: Record<string, string> = {
@@ -127,9 +127,8 @@ test.describe("Suite S: scoped admin dashboards", () => {
         // The scope reached the render at all: its own figure is on screen.
         await expect(onScreen(page, LEAD_FIGURE[scope]).first()).toBeVisible({ timeout: 60_000 });
 
-        // ...and the dashboard says which one it is, in both places: the
-        // sidebar brand and the header eyebrow above the section title.
-        await expect(onScreen(page, DASHBOARD_NAME[scope])).toHaveCount(2);
+        // ...and the dashboard says which one it is, once: in the side menu.
+        await expect(onScreen(page, DASHBOARD_NAME[scope])).toHaveCount(1);
 
         // Every job and figure lands somewhere this scope may go.
         for (const target of await homeLinkSections(page)) {
@@ -167,9 +166,9 @@ test.describe("Suite S: scoped admin dashboards", () => {
       await expect(onScreen(page, "Sessions today")).toHaveCount(1, { timeout: 60_000 });
       // A full admin's dashboard names itself too -- "Master Admin", not a
       // generic "Admin Panel" that says nothing about which of the four
-      // this is. Two on screen; the copy in Team & Access's scope picker is
+      // this is. Once on screen, in the side menu; the copy in Team & Access's scope picker is
       // on a screen nobody has opened and does not count.
-      await expect(onScreen(page, DASHBOARD_NAME.full)).toHaveCount(2);
+      await expect(onScreen(page, DASHBOARD_NAME.full)).toHaveCount(1);
       // Nothing is withheld, so there is nothing to account for -- a card
       // saying "you can open everything" is a line nobody needs to read.
       await expect(page.getByRole("heading", { name: "Your access" })).toHaveCount(0);
@@ -284,7 +283,7 @@ test.describe("Suite S: scoped admin dashboards", () => {
       // Back on a known screen, the dashboard still names itself exactly
       // twice -- not zero (unmounted), not four (duplicated).
       await sectionButton("Home").click({ timeout: 15_000 });
-      await expect(onScreen(page, "Operations")).toHaveCount(2);
+      await expect(onScreen(page, "Operations")).toHaveCount(1);
       await expect(onScreen(page, "Next 7 days").first()).toBeVisible();
 
       // The URL agrees with what is on screen, rather than trailing the
@@ -473,7 +472,7 @@ test.describe("Suite S: scoped admin dashboards", () => {
           page.getByRole("heading", { name: "All Activity", exact: true })
         ).toHaveCount(0);
         // And nothing of the log itself came with it.
-        await expect(page.getByRole("heading", { name: /Archive & Clear/ })).toHaveCount(0);
+        await expect(page.getByRole("heading", { name: /Save and clear old entries/ })).toHaveCount(0);
 
         const cookie = await cookieHeaderFor(QA_EMAILS.admin);
         for (const route of ["/api/admin/activity-log", "/api/admin/clear-activity-log"]) {

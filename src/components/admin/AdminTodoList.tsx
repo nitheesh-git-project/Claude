@@ -4,19 +4,17 @@ import { useState } from "react";
 import AdminScreenLink from "@/components/admin/AdminScreenLink";
 import { adminScreenHref, type InboxItem } from "@/lib/adminNav";
 
-/** Rows shown before "Show all": a morning's worth, and every urgent one. */
+/** Rows shown before "Show more": a morning's worth. */
 const SHOWN = 7;
 
 /**
  * Home's one list of jobs (buildTodo). Every row is a link to the screen
- * already filtered to what it counted, urgent ones first in red. It is the
+ * already filtered to what it counted, the few to do first in red. It is the
  * only list of what needs the reader: the headline and the badges are its sum.
  */
 export default function AdminTodoList({ items }: { items: InboxItem[] }) {
   const [all, setAll] = useState(false);
-  const urgent = items.filter((i) => i.urgent).length;
-  const limit = Math.max(SHOWN, urgent);
-  const shown = all ? items : items.slice(0, limit);
+  const shown = all ? items : items.slice(0, SHOWN);
 
   return (
     <section
@@ -63,14 +61,14 @@ export default function AdminTodoList({ items }: { items: InboxItem[] }) {
               </li>
             ))}
           </ul>
-          {items.length > limit && (
+          {items.length > SHOWN && (
             <button
               type="button"
               onClick={() => setAll((v) => !v)}
               aria-expanded={all}
               className="mt-2 inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-teal-700 transition hover:bg-teal-50"
             >
-              {all ? "Show fewer" : `Show ${items.length - limit} more`}
+              {all ? "Show fewer" : `Show ${items.length - SHOWN} more`}
             </button>
           )}
         </>

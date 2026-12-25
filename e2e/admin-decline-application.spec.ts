@@ -127,6 +127,7 @@ test.describe("Declining an application", () => {
       await page.goto(`${BASE}/admin/dashboard?section=people&tab=partners`);
       const row = page.locator("li", { hasText: name }).filter({ visible: true }).first();
       await expect(row).toBeVisible({ timeout: 60_000 });
+      await row.getByTestId("enquiry-row").locator("> summary").click();
       await row.getByRole("button", { name: "Decline" }).click();
 
       const dialog = page.getByRole("dialog", { name: `Decline ${name}` });

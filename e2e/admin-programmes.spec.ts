@@ -320,7 +320,7 @@ test("PRG-004: the drawer tells the programme's story", async ({ page }) => {
   // Money is a Master Admin's to read here.
   await expect(drawer).toContainText("List price");
   // The controls that belong to a bought programme.
-  await expect(drawer.getByRole("button", { name: "Change therapist or extend expiry" })).toBeVisible();
+  await expect(drawer.getByRole("button", { name: "Change therapist or give more time" })).toBeVisible();
   await expect(drawer.getByRole("button", { name: "Refund what is left" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(drawer).toHaveCount(0);

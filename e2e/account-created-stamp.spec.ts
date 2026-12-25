@@ -101,10 +101,10 @@ test.describe("account creation stamp", () => {
     await open(page, `${BASE}/admin/dashboard?section=people&tab=partners`);
 
     // Behind the card's tap. The identity block is a labelled `<dl>`, so
-    // the stamp sits in the `<dd>` after the `Onboarded` label rather than in a
+    // the stamp sits in the `<dd>` after the `Partner since` label rather than in a
     // paragraph beginning with the word.
     await page.getByTestId("partner-card").filter({ visible: true }).first().locator("> summary").click();
-    const label = page.locator("dt:visible").filter({ hasText: /^Onboarded$/ }).first();
+    const label = page.locator("dt:visible").filter({ hasText: /^Partner since$/ }).first();
     await expect(label).toBeVisible({ timeout: 60_000 });
     const onboarded = label.locator("+ dd");
     await expect(onboarded).toHaveText(STAMP);

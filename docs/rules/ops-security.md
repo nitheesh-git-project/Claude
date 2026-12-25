@@ -162,11 +162,10 @@ screen that reads as "nothing happened". What a queue
 work, and finance reads Sessions without being able to assign one, so an
 unassigned session is not waiting on them - counting it there would put a
 figure on their Today screen that nothing they could do would ever bring
-down. **Every dashboard names itself**, in the sidebar brand (above "Admin Panel")
-and again as the eyebrow over the section heading -- `Master Admin`,
-`Operations`, `Finance`, `Clinical`, from `ADMIN_SCOPE_LABELS`. Twice
-because the sidebar collapses to icons and is a closed drawer on a phone,
-while the header is on every screen at every width. Four dashboards that all
+down. **Every dashboard names itself, once, at every width** -- `Master Admin`,
+`Operations`, `Finance`, `Clinical`, from `ADMIN_SCOPE_LABELS`: at the top of
+the side menu, over the page title while that menu shows icons only, and in
+the bar on top of a phone. It used to say so twice on a laptop. Four dashboards that all
 said "Admin Panel" and differed only in which sidebar entries were missing
 made an admin infer which one they were on from an absence. That label set
 is **one set, doing three jobs** -- the entries in User Access's Account

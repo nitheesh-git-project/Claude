@@ -60,7 +60,7 @@ export default function ConfirmAssignedSessionButton({
           type="button"
           onClick={handleConfirm}
           disabled={loading}
-          className="bg-slate-800 hover:bg-slate-900 disabled:opacity-60 text-white text-xs font-semibold px-3 py-2 rounded-lg transition"
+          className="bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-xs font-semibold px-3 py-2 rounded-lg transition"
         >
           {loading ? (
             <span className="inline-flex items-center gap-1.5">

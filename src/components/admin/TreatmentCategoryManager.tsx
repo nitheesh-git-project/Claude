@@ -94,7 +94,7 @@ function DeleteButton({ id, title }: { id: string; title: string }) {
               <button
                 type="button"
                 onClick={() => setRefusal(null)}
-                className="rounded-lg bg-slate-800 px-4 py-2 text-xs font-semibold text-white transition hover:bg-slate-900"
+                className="rounded-lg bg-teal-700 px-4 py-2 text-xs font-semibold text-white transition hover:bg-teal-800"
               >
                 Got it
               </button>
@@ -556,7 +556,7 @@ export default function TreatmentCategoryManager({
       ) : (
         <button
           onClick={startAddNew}
-          className="bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-4 py-2 rounded-xl transition"
+          className="bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold px-4 py-2 rounded-xl transition"
         >
           + Add Category
         </button>

@@ -266,6 +266,10 @@ test("REF-007: a link unused for days is said to the partner and queued for the 
     await page.goto(`${BASE}/admin/dashboard?section=people&tab=partners&view=link_unused`);
     await waitForSplashToClear(page);
     const card = page.locator("li").filter({ hasText: name }).filter({ visible: true }).first();
+    // Its row says so before it is opened; the days and the link are inside.
+    const row = card.getByTestId("referral-row").locator("> summary");
+    await expect(row).toContainText("Link not used", { timeout: 60_000 });
+    await row.click();
     await expect(card.getByTestId("admin-referral-link-age")).toContainText("Link sent 5 days ago and not used", {
       timeout: 60_000,
     });

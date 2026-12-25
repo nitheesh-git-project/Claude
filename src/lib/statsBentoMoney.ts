@@ -511,10 +511,10 @@ function humanReason(reason: string): string {
 }
 
 export function abandoned(c: BentoCtx): BentoWidgetData {
-  if (!c.inputs.payments || !c.inputs.failures) return unreadableWidget("abandoned", "Abandoned checkouts");
+  if (!c.inputs.payments || !c.inputs.failures) return unreadableWidget("abandoned", "Signed up, didn't pay");
   return {
     id: "abandoned",
-    title: "Abandoned checkouts",
+    title: "Signed up, didn't pay",
     subtitle: "Started paying and did not finish",
     panes: [
       { label: "7D", blocks: abandonedPane(c, 7) },

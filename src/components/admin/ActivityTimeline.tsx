@@ -173,7 +173,7 @@ export default function ActivityTimeline({
                   onClick={() => toggle(actors, r, setActors)}
                   className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
                     actors.includes(r)
-                      ? "border-slate-700 bg-slate-800 text-white"
+                      ? "border-teal-700 bg-teal-700 text-white"
                       : "border-slate-200 bg-white text-slate-600 hover:border-slate-400"
                   }`}
                 >

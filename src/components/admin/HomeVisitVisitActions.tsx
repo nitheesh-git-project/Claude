@@ -145,7 +145,7 @@ export function HomeVisitTimeRequestCard({
               type="button"
               onClick={handleReply}
               disabled={isPending || reply.trim().length < HOME_VISIT_TIME_REQUEST_REPLY_MIN}
-              className="rounded-lg bg-slate-800 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-slate-900 disabled:opacity-60"
+              className="rounded-lg bg-teal-700 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
             >
               Send reply
             </button>
@@ -320,7 +320,7 @@ export function HomeVisitAssignForm({
         <button
           onClick={handleAssign}
           disabled={isPending || !therapistId}
-          className="rounded-lg bg-slate-800 px-3 py-2 text-[11px] font-semibold text-white transition hover:bg-slate-900 disabled:opacity-60"
+          className="rounded-lg bg-teal-700 px-3 py-2 text-[11px] font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60"
         >
           {visit.therapist_id ? "Reassign" : "Assign & Confirm"}
         </button>

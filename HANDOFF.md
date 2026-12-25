@@ -56,4 +56,6 @@
 
 **What failed / do not repeat.** Do not touch /team. Do not flip `auto_assign_therapist_enabled` (owner's switch: it is what would confirm a booking at once).
 
+**Admin: six design fixes (owner said yes, 25 Dec).** No dots in the side menu, only Home's number; "Do first" on at most three jobs (`DO_FIRST_LIMIT`, `urgency` in `adminHome.ts`); People -> Hospitals is one-line rows that open (`FoldRow`, `ReferralRow`, `HospitalEnquiryRow`); every main button teal; plainer words ("Assign and get their link", "Home-visit areas", "Signed up, didn't pay"); the dashboard's name is shown once. The side bar's full CI had one red, CHROME-013: `next dev`'s own badge covered the button, so the spec now presses it by keyboard.
+
 **Next step.** Full CI on the side menu, then the owner uses the admin for a few days and says where they get stuck. The owner looks at the before and after on the canvas and tries the knee bend and straightening on a real Meet call; other joints only with real footage to prove them on. Our own video call: the owner said no. Owner said no PR yet (24 Dec). Open one into `staging` only when asked. `git rm` this file before that merge.

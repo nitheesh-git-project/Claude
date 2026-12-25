@@ -90,9 +90,9 @@ export default function OnboardHospitalForm({
     return (
       <button
         onClick={() => setOpen(true)}
-        className="bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-4 py-2 rounded-xl transition"
+        className="min-h-11 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white transition hover:bg-teal-800"
       >
-        Onboard as Hospital
+        Add as a partner
       </button>
     );
   }
@@ -175,7 +175,7 @@ export default function OnboardHospitalForm({
           disabled={loading}
           className="bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white font-semibold px-3 py-2 rounded-lg transition"
         >
-          {loading ? "Creating..." : "Create Hospital Account"}
+          {loading ? "Creating..." : "Create their account"}
         </button>
       </div>
     </form>

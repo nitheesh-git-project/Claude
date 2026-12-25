@@ -37,7 +37,7 @@ export default function SplashScreenForm({
   enabled: boolean;
   /** The override as stored - blank means the splash follows siteName. */
   brandLine: string;
-  /** Brand & Contact Details' site name, shown as the placeholder so the
+  /** Brand & contact's site name, shown as the placeholder so the
    *  admin can see what blank actually renders as. */
   siteName: string;
   phrase: string;
@@ -179,7 +179,7 @@ export default function SplashScreenForm({
             className="w-full max-w-sm text-xs px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-600"
           />
           <p className="text-[11px] text-slate-500 mt-1">
-            Leave this blank to use the site name from Brand &amp; Contact Details (
+            Leave this blank to use the site name from Brand &amp; contact (
             {siteName}), so the greeting and the header always agree. Fill it in only when the
             splash should say something different. It prints in capitals, so keep it short.
           </p>

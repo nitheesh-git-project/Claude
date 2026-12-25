@@ -323,7 +323,7 @@ export const ADMIN_SECTIONS: AdminSectionDef[] = [
           },
           {
             key: "abandoned",
-            label: "Abandoned checkouts",
+            label: "Signed up, didn't pay",
             blurb: "People who signed up while booking and have not paid. Leads worth a call.",
             example: "Call Arun, who stopped at the payment step yesterday.",
           },
@@ -940,6 +940,9 @@ export type InboxItem = {
   hint: string;
   /** Money at stake, real exposure rather than a queue. Renders red. */
   urgent?: boolean;
+  /** Which urgent job comes first: 1 is a patient about to go without their
+   *  session, 2 somebody already kept waiting, 3 (or none) the rest. */
+  urgency?: 1 | 2 | 3;
 };
 
 /** What kind of work a queue group is. Named rather than inferred from the

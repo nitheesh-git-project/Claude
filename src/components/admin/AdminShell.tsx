@@ -237,9 +237,8 @@ export default function AdminShell({
   // including full: four different dashboards that all say "Admin Panel"
   // and differ only in which sidebar entries are missing leave an admin
   // working out which one they are looking at from an absence. It is shown
-  // at the top of the side menu and again in the page header, because the
-  // menu can be showing icons only and the header is the one thing
-  // on screen at every width and on every screen.
+  // at the top of the side menu, or in the page header while that menu
+  // shows icons only: once, at every width.
   scopeLabel: string;
   // Which sections this admin's scope may open (see adminScope.ts). The
   // sidebar hides the rest -- but hiding is presentation only; every route
@@ -454,14 +453,6 @@ export default function AdminShell({
     return t.visibleSubs.reduce((sum, x) => sum + (badges[`${sectionKeyArg}:${t.key}/${x.key}`] ?? 0), 0);
   }
 
-  // One number in the whole menu: what Home's To-do list adds up to. Every
-  // job is on that list already, so another section with something waiting
-  // shows a dot, never a second count to add up in your head.
-  function sectionWaiting(key: string) {
-    const section = sections.find((s) => s.key === key);
-    return !!section && section.tabs.some((t) => tabBadge(key, t) > 0);
-  }
-
   const shortcuts = adminShortcuts(sections);
   const totalBadge = badges["today:overview"] ?? 0;
   const screenMatches = filterAdminScreens(sections, screenQuery);
@@ -522,14 +513,11 @@ export default function AdminShell({
     );
   }
 
+  // One number in the whole menu: what Home's To-do list adds up to. Every
+  // job is on that list, so no other section carries a mark: five of six once
+  // had a dot, which told nobody anything.
   function sectionMark(key: string, className = "") {
-    if (key === "today") return count(totalBadge, className);
-    if (!sectionWaiting(key)) return null;
-    return (
-      <span className={`inline-flex h-2.5 w-2.5 rounded-full bg-amber-400 ${className}`}>
-        <span className="sr-only">something is waiting</span>
-      </span>
-    );
+    return key === "today" ? count(totalBadge, className) : null;
   }
 
   // One section entry in the side menu (SideNav). Only the sections: the open
@@ -866,10 +854,10 @@ export default function AdminShell({
         <div className="px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
           <div className="mb-6 flex flex-wrap items-start justify-between gap-4 sm:mb-8">
             <div className="min-w-0">
-              {/* Which dashboard this is, above what part of it you are
-                  looking at -- a question a scoped admin has on every
-                  screen and at every width. */}
-              <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-teal-700">
+              {/* Which dashboard this is, only while nothing else says so: the
+                  side menu's name is hidden when it shows icons only, and a
+                  phone has it in the bar on top. */}
+              <p className="hidden items-center nav-mini:flex gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-teal-700">
                 <i aria-hidden className="fa-solid fa-shield-halved text-[10px]" />
                 {scopeLabel}
               </p>

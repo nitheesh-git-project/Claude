@@ -569,7 +569,7 @@ pages (the home-visit pages only while home visits are switched on, `/team`
 only while someone is published) and keeps dashboards, the API and one-time
 links out of crawling. Everywhere else robots.txt refuses every crawler, the
 sitemap is empty and every page is `noindex`. Tab titles are "Page |
-Clinic name", the clinic's name from Settings -> Brand & Contact Details.
+Clinic name", the clinic's name from Settings -> Clinic name and contact details.
 A shared link shows a generated preview card (`src/app/opengraph-image.tsx`,
 `twitter-image.tsx`): a small copy of the home page's hero -- the mark and
 clinic name, the hero's headline (home visits mentioned only while they are
@@ -682,7 +682,7 @@ scope wherever it sits in the menu.
 | --- | --- | --- |
 | **Home** | Today · Approvals (Sign-ups & changes, Health Profile reviews) · Risk & safety · Your desk's activity | What is waiting on me right now. **Today** opens on one sentence with one number, the To-do list that number adds up (urgent first, each opening the exact rows), today's sessions, then a few figures and the latest activity. **Your desk's activity** is shown to the three limited desks only; a Master Admin reads the whole log under Settings → Rarely used → All activity. |
 | **Sessions** | Calendar · All sessions · Programmes (All programmes, Recommendations) · Therapist rota · How it's going · Book a session | What is being delivered, by whom, and how it is going. Programmes keeps its own `programmes` scope: All programmes is the pipeline with IDs such as `PED_PKG001-2/6`; Recommendations is the review queue (manage desks only). |
-| **People** | Patients · Therapists · Hospitals · Requests (Data requests, Abandoned checkouts, Declined) | Who is this person, their whole history, and who asked for something or left half-way. |
+| **People** | Patients · Therapists · Hospitals · Requests (Data requests, Signed up, didn't pay, Declined) | Who is this person, their whole history, and who asked for something or left half-way. |
 | **Money** | Overview (Where it went, By treatment & therapist) · Who to pay (therapists and hospitals together) · Patients owe · Payments & refunds (Payments, Refunds) · Costs & offers · For your accountant (Business health, Your numbers) | Overview opens on one sentence and a bar of where every rupee of net revenue went (therapists, partners, payment fees, running costs, kept), each part tappable for what it means, above the same figures as before. |
 | **Prices & areas** | Conditions & prices · Home-visit areas · Other countries | What we sell, at what price, where. |
 | **Settings** | Your website (Brand & contact, Public site) · How the clinic runs (Booking rules, Programme & visit rules, Clinical questions, Send a notification) · Who gets in (User access, Sign-in & security) · Rarely used, a list (System health, All activity, Signed in as, Cookie consent, Emails, WhatsApp, Health Profile layout, Advanced, Developer messages, Archive & clear) | How the product behaves, and the record of who did what. Everything here is Master Admin only; the log's screens keep the `logs` scope. |
@@ -2259,7 +2259,7 @@ pending payout larger than anything they could request or be paid.
 **Hospital referrals.** Hospitals submit referrals from their dashboard or
 share a registration link / referral code. A referral carries the patient's
 **phone number and preferred language**, both shown under their name on the
-admin's Patient Referrals list: the clinic rings the patient to agree a time
+admin's Referrals list: the clinic rings the patient to agree a time
 *before* the registration link is sent, so the number is required on the
 hospital's form. Assigning the slot uses the same compact calendar and the
 same 12-hour lead-time rule as the patient's own `/book` picker, re-checked
@@ -2302,7 +2302,7 @@ rather than here.
 testimonials, feature toggles (Meet on/off, join without
 approval, join window, idle-timeout
 minutes, the Session Completed cutoff, booking languages), and
-**Brand & Contact Details** (website name,
+**Clinic name and contact details** (website name,
 tagline, description, contact email, WhatsApp number, contact phone, footer
 copyright text - the strings the public Navbar and Footer render) are all
 editable under **Settings** (Brand & Contact, Public Site, Booking rules),
@@ -2343,7 +2343,7 @@ the columns); a bare `instagram.com/clinic` gets `https://` added, and
 saving an empty box removes the icon. The footer's WhatsApp contact number
 also opens in a new tab now, rather than replacing the page.
 
-Brand & Contact Details fields save individually (click Edit on a field,
+Clinic name and contact details fields save individually (click Edit on a field,
 change it, Save) via `/api/admin/update-setting`, same as every other
 `site_settings` column; the root layout reads them on every request to pass
 into `Navbar`/`Footer`, so a change is live everywhere those render, not
@@ -2494,7 +2494,7 @@ buried in the screen list an owner opens least often. Two screens:
   and would split a renamed patient's history in half. The log answers "what
   did this admin do" well; that is the other question, the one asked when
   somebody complains.
-- **Archive & Clear** - the only way a row ever leaves the table. Four steps,
+- **Save and clear old entries** - the only way a row ever leaves the table. Four steps,
   each one closing a particular mistake: pick a cutoff from a fixed set,
   see the count server-side, download a copy (the Clear button stays locked
   until a download has actually been produced), and type `CLEAR LOGS`.

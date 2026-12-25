@@ -122,15 +122,15 @@ export default function AdminSlotPicker({
     <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 space-y-2">
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="min-w-0">
-          <p className="text-[11px] font-bold text-slate-700">{label}</p>
-          <p className="text-[11px] text-slate-600 truncate">{chosen}</p>
+          <p className="text-[13px] font-bold text-slate-700">{label}</p>
+          <p className="text-[13px] text-slate-600">{chosen}</p>
         </div>
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}
           disabled={disabled}
           aria-expanded={open}
-          className="text-[11px] font-semibold text-teal-700 hover:underline disabled:opacity-60"
+          className="min-h-11 text-[13px] font-semibold text-teal-700 hover:underline disabled:opacity-60"
         >
           {open ? "Hide calendar" : dateKey && hour !== null ? "Change" : "Pick a time"}
         </button>

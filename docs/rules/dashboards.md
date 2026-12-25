@@ -1324,8 +1324,11 @@ Real routes rather than anchors, the shared Overview, the derived feed, realtime
   number beside Home in the menu and the phone's menu button all read that
   figure. The same work used to be counted seven ways (a headline, a "Needs
   you" figure, Most urgent, Queues, a feed pin, a red health line, a strip on
-  every Money screen). So: another section with something waiting shows a dot,
-  never a second number; the figures under the list are sessions and balances,
+  every Money screen). So: no other section of the menu carries a mark (five
+  of six once had a dot, which told nobody anything); at most three jobs say
+  "Do first" (`DO_FIRST_LIMIT`), picked by `urgency`: 1 a patient about to go
+  without their session, 2 somebody already kept waiting, 3 the rest. A late
+  fourth job stays next in line and its sentence still says so; the figures under the list are sessions and balances,
   never jobs; Latest activity is history and pins nothing; and a new kind of
   waiting work is a new row in `inboxGroups`, never a card, strip or banner of
   its own. A patient mid-checkout is not a job and is not listed.

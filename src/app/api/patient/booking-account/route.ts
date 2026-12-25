@@ -19,7 +19,7 @@ import { validateBookingAccountDetails } from "@/lib/bookingAccountDetails";
 // Two answers, both only for an account that is still nothing but a booking
 // in progress -- made by the wizard, not yet approved, and with nothing the
 // clinic would keep it for (`abandoned_checkout_kept_reason`, the same rule
-// the nightly purge and People -> Abandoned checkouts use):
+// the nightly purge and People -> Signed up, didn't pay use):
 //
 //   update   -- correct the name, email or phone. Every field stays editable
 //               until the patient pays (owner's decision, Dec 2026).

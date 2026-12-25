@@ -555,7 +555,7 @@ export default async function TherapistDetailContent({ id }: { id: string }) {
         {/* Same rule as the Money section -- see canSeeMoney above. */}
         {canSeeMoney && (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-          <h2 className="font-bold text-sm text-slate-800 mb-3">Revenue Share</h2>
+          <h2 className="font-bold text-sm text-slate-800 mb-3">Their share</h2>
           <TherapistRevenueShareForm
             therapistId={therapist.id}
             currentPercent={therapist.revenue_share_percent}
@@ -566,7 +566,7 @@ export default async function TherapistDetailContent({ id }: { id: string }) {
               answer here and means "no separate rate", which is why the form
               takes `clearable`. */}
           <div className="mt-4 pt-4 border-t border-slate-100">
-            <h2 className="font-bold text-sm text-slate-800 mb-1">Home-visit Revenue Share</h2>
+            <h2 className="font-bold text-sm text-slate-800 mb-1">Their share of home visits</h2>
             <p className="text-[11px] text-slate-500 mb-3">
               A home visit can pay a different rate. Travel is reimbursed in full on top of
               whichever share applies.
@@ -733,7 +733,7 @@ export default async function TherapistDetailContent({ id }: { id: string }) {
       <div className="space-y-3">
         {/* Admin notes are a People capability (update-therapist-notes asks for
             the people scope), not a money one: they used to sit at the foot of
-            the Revenue Share card, so Operations and Clinical -- who write them
+            the share card, so Operations and Clinical -- who write them
             -- never saw the card they live in. Read-only text for a desk that
             can only read. */}
         <Fold title="Admin notes" icon="fa-note-sticky" now={note?.note?.trim() ? "Private, only admins see them" : "Nothing written yet"} defaultOpen={!!note?.note?.trim()}>

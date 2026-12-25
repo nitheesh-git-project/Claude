@@ -131,9 +131,9 @@ export default function AssignReferralForm({
 
   if (inviteLink) {
     return (
-      <div className="bg-teal-50 border border-teal-200 rounded-xl p-3 text-xs space-y-2">
+      <div className="bg-teal-50 border border-teal-200 rounded-xl p-3 text-sm space-y-2">
         <p className="font-bold text-teal-900">
-          Invite ready - send this link to the patient:
+          Assigned. Send this link to the patient so they can sign up:
         </p>
         <p className="break-all font-mono bg-white border border-teal-200 rounded-lg p-2">
           {inviteLink}
@@ -144,7 +144,7 @@ export default function AssignReferralForm({
             onClick={() => navigator.clipboard.writeText(inviteLink)}
             className="bg-teal-700 hover:bg-teal-800 text-white font-semibold px-3 py-1.5 rounded-lg transition"
           >
-            Copy Link
+            Copy link
           </button>
           <button
             type="button"
@@ -160,20 +160,21 @@ export default function AssignReferralForm({
 
   if (therapists.length === 0) {
     return (
-      <p className="text-[11px] text-slate-500">
-        No approved therapists yet - approve one above first.
+      <p className="text-slate-500">
+        No approved therapists yet. Approve one on Home → Approvals first.
       </p>
     );
   }
 
   return (
-    <form onSubmit={handleAssign} className="w-full space-y-2">
-      <div className="flex items-center gap-2 flex-wrap">
+    <form onSubmit={handleAssign} className="w-full space-y-3">
+      <label className="block">
+        <span className="mb-1 block font-semibold text-slate-700">Therapist</span>
         <select
           aria-label="Therapist to assign"
           value={therapistId}
           onChange={(e) => setTherapistId(e.target.value)}
-          className="min-w-0 max-w-full flex-1 truncate text-xs p-2 rounded-lg border border-slate-300"
+          className="min-h-11 w-full max-w-md truncate rounded-lg border border-slate-300 bg-white px-3 text-sm"
         >
           {therapists.map((t) => (
             <option key={t.id} value={t.id}>
@@ -183,15 +184,7 @@ export default function AssignReferralForm({
             </option>
           ))}
         </select>
-        <button
-          type="submit"
-          disabled={loading}
-          className="bg-slate-800 hover:bg-slate-900 disabled:opacity-60 text-white text-xs font-semibold px-3 py-2 rounded-lg transition"
-        >
-          {loading ? "Assigning..." : "Assign & Create Registration Link"}
-        </button>
-        {error && <span className="text-[11px] text-red-600">{error}</span>}
-      </div>
+      </label>
       {/* Inline rather than a dialog: the slot is being chosen for the
           referral this form sits inside, and a pop-up would cover the
           medical issue and the patient's number it is chosen against. */}
@@ -218,6 +211,14 @@ export default function AssignReferralForm({
           openHoursChecked={openHoursChecked}
         />
       )}
+      {error && <p className="text-sm text-red-700">{error}</p>}
+      <button
+        type="submit"
+        disabled={loading}
+        className="min-h-11 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60"
+      >
+        {loading ? "Assigning..." : "Assign and get their link"}
+      </button>
       {unavailableDialog}
     </form>
   );

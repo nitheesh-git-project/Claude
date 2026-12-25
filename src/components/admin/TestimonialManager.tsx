@@ -174,7 +174,7 @@ export default function TestimonialManager({ testimonials }: { testimonials: Tes
       ) : (
         <button
           onClick={() => setAddingNew(true)}
-          className="bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-4 py-2 rounded-xl transition"
+          className="bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold px-4 py-2 rounded-xl transition"
         >
           + Add Testimonial
         </button>

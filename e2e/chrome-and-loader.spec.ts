@@ -167,7 +167,9 @@ test("CHROME-013: the side menu shows names beside icons, shrinks to icons from 
     await expect(h1).toBeVisible();
     expect((await h1.boundingBox())!.x).toBeLessThan(140);
     await waitForSplashToClear(page);
-    await nav.getByRole("button", { name: "Show names" }).click();
+    // By keyboard: `next dev` floats its own badge over this corner, and a
+    // click there would wait for it for ever. No visitor has that badge.
+    await nav.getByRole("button", { name: "Show names" }).press("Enter");
     await expect.poll(width).toBe(248);
     await ctx.close();
   }

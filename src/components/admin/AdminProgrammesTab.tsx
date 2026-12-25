@@ -279,7 +279,7 @@ export default function AdminProgrammesTab({
                 title={STAGE_HINT[stage]}
                 onClick={() => set("stage", selected ? "" : stage)}
                 className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 transition ${
-                  selected ? "bg-slate-800 text-white ring-slate-800" : "bg-white text-slate-700 ring-slate-200 hover:bg-slate-50"
+                  selected ? "bg-teal-700 text-white ring-teal-700" : "bg-white text-slate-700 ring-slate-200 hover:bg-slate-50"
                 }`}
               >
                 {STAGE_LABEL[stage]} <span className="tabular-nums">{counts[stage]}</span>
@@ -802,7 +802,7 @@ function ProgrammeDrawer({
                       onClick={onManagePurchase}
                       className="rounded-lg border border-slate-300 px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
                     >
-                      Change therapist or extend expiry
+                      Change therapist or give more time
                     </button>
                   )}
                   {/* Money's own control, on its own route (refund-package /
@@ -860,7 +860,7 @@ function ProgrammeDrawer({
                               )
                             : post("/api/admin/withdraw-care-plan", { carePlanId: row.carePlanId, reason })
                       }
-                      className="rounded-lg bg-slate-800 px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-60"
+                      className="rounded-lg bg-teal-700 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
                     >
                       {busy ? "Saving…" : mode === "reject" ? "Turn it down" : mode === "refund" ? "Refund" : "Withdraw"}
                     </button>

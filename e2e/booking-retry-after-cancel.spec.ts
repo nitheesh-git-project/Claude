@@ -280,7 +280,7 @@ test.describe("abandoned checkouts in the back office", () => {
       await page.goto(`${BASE}/admin/dashboard?section=people&tab=abandoned`, {
         waitUntil: "domcontentloaded",
       });
-      const list = page.getByRole("region", { name: "Abandoned checkouts" }).filter({ visible: true });
+      const list = page.getByRole("region", { name: "Signed up, didn't pay" }).filter({ visible: true });
       await expect(list.getByText("E2E Abandoned Lead")).toBeVisible({ timeout: 90_000 });
       await expect(list.getByText(/payment tr(y|ies)/).first()).toBeVisible();
       await expect(list.getByText(/Removed on/).first()).toBeVisible();

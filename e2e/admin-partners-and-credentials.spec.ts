@@ -8,7 +8,7 @@
 //   decides whether to onboard somebody from.
 // - **PC-002** a partner hospital is one closed row (name, sessions, what is
 //   owed), and opens to labelled rows.
-// - **PC-003** Onboard as Hospital is a labelled grid, and its share field
+// - **PC-003** Add as a partner is a labelled grid, and its share field
 //   states what the clinic keeps.
 // - **PC-004/005** the created-account panel closes, its Copy button stops
 //   reading "Copied" for ever, and Reset password exists on a back-office row
@@ -68,6 +68,11 @@ test.describe("partner surfaces and back-office credentials", () => {
     // and `:visible` keeps it off other opened screens, mounted behind `hidden`.
     const card = page.locator("li:visible").filter({ hasText: LEAD_NAME }).last();
     await expect(card).toBeVisible({ timeout: 60_000 });
+    // One line until it is opened: who asked, when, and that it is new.
+    const row = card.getByTestId("enquiry-row").locator("> summary");
+    await expect(row).toContainText(/Asked on .*New/);
+    await expect(card.getByText("Details", { exact: true })).toHaveCount(0);
+    await row.click();
     // The labels are the fix: one line reading `Source: ... - Details: ...` is
     // the defect.
     for (const label of ["Phone", "Email", "Source", "Received", "Details"]) {
@@ -106,7 +111,7 @@ test.describe("partner surfaces and back-office credentials", () => {
     await expect(card.getByText("Contact", { exact: true })).toBeHidden();
 
     await row.click();
-    for (const label of ["Patients sent", "Contact", "Email", "Onboarded", "Referral code"]) {
+    for (const label of ["Patients sent", "Contact", "Email", "Partner since", "Referral code"]) {
       await expect(card.locator("dt").filter({ hasText: new RegExp(`^${label}$`) })).toBeVisible();
     }
     await expect(card.getByText("Partner's share", { exact: true })).toBeVisible();
@@ -120,7 +125,7 @@ test.describe("partner surfaces and back-office credentials", () => {
     await expect(only).toHaveAttribute("open", "");
   });
 
-  test("PC-003: Onboard as Hospital is a labelled grid that states the clinic's share", async ({
+  test("PC-003: Add as a partner is a labelled grid that states the clinic's share", async ({
     page,
     context,
   }) => {
@@ -146,7 +151,8 @@ test.describe("partner surfaces and back-office credentials", () => {
     // lands on a screen behind `hidden` and waits for a form nobody can see.
     const card = page.locator("li:visible").filter({ hasText: ONBOARD_LEAD_NAME }).last();
     await expect(card).toBeVisible({ timeout: 60_000 });
-    await card.getByRole("button", { name: "Onboard as Hospital" }).click();
+    await card.getByTestId("enquiry-row").locator("> summary").click();
+    await card.getByRole("button", { name: "Add as a partner" }).click();
 
     const share = page.getByLabel(/revenue share/i).first();
     await expect(share).toBeVisible({ timeout: 30_000 });

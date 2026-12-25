@@ -155,7 +155,7 @@ export default function PayLaterWriteOffForm({
         <button
           onClick={submit}
           disabled={saving || reason.trim().length < WRITE_OFF_REASON_MIN_CHARS}
-          className="inline-flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-slate-900 disabled:opacity-60"
+          className="inline-flex items-center gap-2 rounded-lg bg-teal-700 px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60"
         >
           {saving && <Spinner />}
           {writtenOff ? "Ask for it again" : "Write it off"}

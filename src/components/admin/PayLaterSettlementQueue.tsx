@@ -172,7 +172,7 @@ export default function PayLaterSettlementQueue({
                       disabled={
                         isPending || reason.trim().length < SETTLEMENT_REJECTION_MIN_CHARS
                       }
-                      className="inline-flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-slate-900 disabled:opacity-60"
+                      className="inline-flex items-center gap-2 rounded-lg bg-teal-700 px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60"
                     >
                       {isPending && <Spinner />}
                       Turn it down

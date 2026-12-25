@@ -157,7 +157,7 @@ export default function PayoutButton({
         </button>
         <button
           onClick={() => openConfirm("online")}
-          className="min-h-11 text-sm font-semibold px-4 rounded-xl bg-slate-700 hover:bg-slate-800 text-white transition"
+          className="min-h-11 text-sm font-semibold px-4 rounded-xl bg-teal-700 hover:bg-teal-800 text-white transition"
         >
           I sent it online
         </button>

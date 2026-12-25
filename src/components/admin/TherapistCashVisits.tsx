@@ -148,7 +148,7 @@ function CorrectCashButton({
           type="button"
           onClick={submit}
           disabled={isPending}
-          className="rounded-lg bg-slate-800 px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-60"
+          className="rounded-lg bg-teal-700 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
         >
           {isPending ? "Saving…" : "Save correction"}
         </button>

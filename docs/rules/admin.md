@@ -102,7 +102,7 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   replaced the drawer's reassignment-only history and the dashboard query
   that fed it. A new kind of action needs a line here only if it leaves a
   row nothing above reads.
-- **People -> Requests -> Abandoned checkouts is a list of leads, never approvals.** It
+- **People -> Requests -> Signed up, didn't pay is a list of leads, never approvals.** It
   reads `abandoned_booking_accounts()` (service role only): patients who
   signed up inside a booking wizard and have not paid, so their account is
   locked (`booking.md`). Each card names the contact details, the session
@@ -748,7 +748,7 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
      export carries every one of those columns.
   6. **A half-read feed says so.** If the user table cannot be read the
      screen shows admins only *with a notice saying so*, never as if it were
-     complete. The Archive & Clear export and purge are the admin log's
+     complete. The "Save and clear old entries" export and purge are the admin log's
      alone.
 - **An audit write is tried twice, and a write that still fails is not
   lost.** `recordAdminActivity` stays best-effort - the action it records
@@ -998,7 +998,7 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   holds, and the ceiling on sessions a week a clinician may ask for - the nine `home_visit_*` settings - master switch, cash on/off,
   lead time, cancellation refund window, default validity, bulk-scheduler
   limit, travel buffer minutes, and the public page's heading/subheading -
-  and Brand & Contact Details - site name, tagline, description, contact
+  and Clinic name and contact details - site name, tagline, description, contact
   email, WhatsApp number, contact phone, footer copyright text, and the five
   optional social links (`social_*_url`, see `src/lib/socialLinks.ts`, where
   blank means "no icon" rather than a default, and which are read in their
@@ -1028,7 +1028,7 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   Every dashboard page must select `SITE_SETTINGS_SELECT` from that module
   rather than its own column list, or a new setting silently reads as its
   default on whichever page forgot it. The root layout is the one place
-  that reads Brand & Contact Details (via a public/anon client, so
+  that reads those contact details (via a public/anon client, so
   ISR-cached pages under it aren't forced dynamic) and passes it into
   `Navbar`/`Footer` as props - those two components take the strings as
   props rather than hardcoding or fetching their own copy.
@@ -1353,7 +1353,7 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   request ("Asked to be paid", with a filter) and their last payout with how
   it was paid; the therapist's own Earnings rows show the date and the payout
   each paid session went out in (`describePayout`).
-- **People -> Requests -> Abandoned checkouts removes what it says it removes.** The
+- **People -> Requests -> Signed up, didn't pay removes what it says it removes.** The
   list (`abandoned_checkout_accounts`) and the purge share one rule,
   `abandoned_checkout_kept_reason()`: money taken, something bought, a
   session paid, assigned or under way, or every payment try used. Anything

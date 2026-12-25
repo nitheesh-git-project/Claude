@@ -135,7 +135,7 @@ wrong are exactly the things a restore drill finds:
 
 | Data | Kept | Removed by |
 | --- | --- | --- |
-| `admin_activity_log` | Indefinitely | Archive & Clear only, never within `MIN_RETENTION_DAYS` (30) |
+| `admin_activity_log` | Indefinitely | Save and clear old entries only, never within `MIN_RETENTION_DAYS` (30) |
 | `payments`, `payment_webhook_events` | Indefinitely | Nothing. Append-only, never deletable. |
 | `session_credit_ledger` | Indefinitely | Nothing. Append-only. |
 | `care_plan_versions`, `care_plan_reviews` | Indefinitely | Nothing. Append-only. |
@@ -163,7 +163,7 @@ wrong are exactly the things a restore drill finds:
 The audit asked for one. It is:
 
 **The log is not archived automatically, and clearing it is a deliberate act
-with four gates.** Archive & Clear is the only path a row has ever left that
+with four gates.** Save and clear old entries is the only path a row has ever left that
 table by, it is Master Admin only, it cannot reach the last 30 days at any
 setting (checked in the module, in the route, *and* inside
 `purge_admin_activity_log()`, because that function is reachable from the SQL

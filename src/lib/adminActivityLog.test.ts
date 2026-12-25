@@ -3,7 +3,7 @@ import { activitySubject } from "./adminActivityLog";
 
 describe("activitySubject", () => {
   it("says a setting in words, never its column name", () => {
-    expect(activitySubject("setting.update", "online_booking_lead_time_hours")).toBe("Online booking lead time hours");
+    expect(activitySubject("setting.update", "online_booking_lead_time_hours")).toBe("How far ahead patients must book online");
     expect(activitySubject("setting.update", "home_visit_enabled")).toBe("Home visit");
   });
   it("leaves every other subject, and an empty one, alone", () => {

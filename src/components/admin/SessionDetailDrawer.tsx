@@ -1098,7 +1098,7 @@ export default function SessionDetailDrawer({
                   )}
                   {a.refund_id && (
                     <div className="flex gap-2">
-                      <dt className="shrink-0 text-slate-500">Gateway ref</dt>
+                      <dt className="shrink-0 text-slate-500">Razorpay ref</dt>
                       <dd className="font-mono text-slate-600">{a.refund_id}</dd>
                     </div>
                   )}

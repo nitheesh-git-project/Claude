@@ -3,7 +3,7 @@
 // The owner's model, from Catalog -> Conditions -> Home visits: there is ONE
 // clinic-wide home-visit price, and any condition may set its own price
 // instead. Always one visit -- no visit count, no validity, no days. Travel
-// is added per visit from Service Areas, unless the price row says it is
+// is added per visit from Home-visit areas, unless the price row says it is
 // included.
 //
 // It is stored on `home_visit_packages` rather than in a new table, because

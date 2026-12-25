@@ -280,7 +280,7 @@ export default function AdminCountryPricingTab({ rows, roundingAvailable, settin
             type="button"
             onClick={refreshRates}
             disabled={!canManage || refreshing}
-            className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60"
+            className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60"
           >
             <i aria-hidden="true" className={`fa-solid fa-rotate ${refreshing ? "animate-spin" : ""}`}></i>
             {refreshing ? "Refreshing…" : "Refresh rates"}
@@ -318,7 +318,7 @@ export default function AdminCountryPricingTab({ rows, roundingAvailable, settin
                           type="button"
                           onClick={() => decidePending(r.code, "apply")}
                           disabled={deciding !== null}
-                          className="min-h-9 rounded-lg bg-slate-900 px-3 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+                          className="min-h-9 rounded-lg bg-teal-700 px-3 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
                         >
                           {deciding === r.code ? "Saving…" : "Use the new rate"}
                         </button>

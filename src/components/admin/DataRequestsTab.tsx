@@ -262,7 +262,7 @@ export default function DataRequestsTab({ canManage }: { canManage: boolean }) {
       </section>
 
       <section>
-        <h3 className="mb-2 font-display text-base font-bold text-slate-900">Grievances</h3>
+        <h3 className="mb-2 font-display text-base font-bold text-slate-900">Complaints</h3>
         {grievances.length === 0 ? (
           <p className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600">No grievances{showClosed ? "" : " waiting"}.</p>
         ) : (

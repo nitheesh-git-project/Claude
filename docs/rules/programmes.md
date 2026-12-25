@@ -74,7 +74,7 @@ Consultation first, how a course of treatment is bought, the therapist lock, wha
   in the URL as `pg_*`. The drawer is the programme's whole story
   (`buildProgrammeTimeline`), its sessions, its money (Money scope only)
   and the controls its scope can call: approve / turn down, withdraw,
-  change therapist or extend expiry (the existing purchase modals), refund
+  change therapist or give more time (the existing purchase modals), refund
   what is left (Money's own route), and a link to its sessions in All
   Sessions. **Recommendations** (manage only) is the approval queue that
   used to be on Sessions, unchanged apart from carrying the ID.
@@ -347,8 +347,8 @@ Consultation first, how a course of treatment is bought, the therapist lock, wha
   links.** `patient_referrals.patient_phone` is collected on the hospital's
   own form (required, validated through `PhoneNumberField` /
   `isValidStoredPhone` like every other number in the app) and rendered with
-  `preferred_language` directly under the patient's name on Admin → People →
-  Partners → Patient Referrals. A referral is the one flow where the clinic
+  `preferred_language` first in the opened row on Admin → People → Hospitals →
+  Referrals. A referral is the one flow where the clinic
   must reach someone who has no account yet: the admin agrees a time with
   them and only then sends the registration link. The column is nullable -
   every referral already on file predates it - and is read in its **own
@@ -452,3 +452,12 @@ Consultation first, how a course of treatment is bought, the therapist lock, wha
   uuid is refused with the same "invalid or already used" answer as an
   unknown one, instead of "we couldn't check this invite, try again" (503).
   `e2e/money-referral-edge-cases.spec.ts` MR-001 and MR-003.
+
+- **People -> Hospitals is three lists of one-line rows** (`FoldRow`):
+  referrals, enquiries, partners. A closed row says who, from where and what it
+  is waiting for; the phone number, the consent and the one form that answers
+  are a tap away. Every referral used to stand open with its form, its calendar
+  and four buttons, so ten of them were a very long phone screen. What is
+  inside is drawn on the first opening, because `AssignReferralForm` asks the
+  server for free hours as it appears, and stays drawn after that so nothing
+  half-typed is lost. A new control for one of these goes inside the row.

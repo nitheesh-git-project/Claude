@@ -970,3 +970,10 @@ is invisible to any tooling here.
   back, and the banner's tooltip / console carry the status the server gave. A
   session pop-up shows "Updating this session…" while any refresh is in flight
   (`usePendingWork`); the wait itself is the server's distance from the database.
+
+- **The one main button on a card is teal, in the back office too.** Admin
+  buttons were a mix of teal and near-black for the same kind of action, so
+  the colour said nothing. Main action: `bg-teal-700`. Second choice: slate or
+  a white outline. Taking something away: red. A selected chip or a Grid/List
+  switch is teal like the pills above it. `bg-slate-900` is left for a bar that
+  floats over the page.

@@ -152,7 +152,7 @@ export default function AdminCalendarTab({
     <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
       <div className="flex items-center justify-between mb-1 flex-wrap gap-3">
         <div>
-          <h2 className="font-display font-bold text-lg text-slate-800">Calendar &amp; Session Log</h2>
+          <h2 className="font-display font-bold text-lg text-slate-800">Calendar</h2>
           <p className="text-xs text-slate-500 mt-1">
             Select a date to see every session booked that day.
           </p>
@@ -229,9 +229,9 @@ export default function AdminCalendarTab({
             <tr className="text-left text-slate-500 border-b border-slate-200">
               <th className="py-2 pr-3 font-semibold">Session ID</th>
               <th className="py-2 pr-3 font-semibold">Therapist</th>
-              <th className="py-2 pr-3 font-semibold">Slot</th>
+              <th className="py-2 pr-3 font-semibold">Time</th>
               <th className="py-2 pr-3 font-semibold">Patient</th>
-              <th className="py-2 pr-3 font-semibold">Category</th>
+              <th className="py-2 pr-3 font-semibold">Treatment</th>
               <th className="py-2 pr-3 font-semibold">Status</th>
               <th className="py-2 pr-3 font-semibold">Join</th>
             </tr>
