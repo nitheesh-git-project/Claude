@@ -31,9 +31,9 @@ export function TherapistFeedScene() {
     <Frame title="Home">
       <p className="mb-2 text-[11px] font-semibold text-slate-700">Good evening, {F.therapistShort}</p>
       <div className="space-y-2">
-        <FeedRow icon="fa-clipboard-question" tone="warn" title={`${F.patient} needs onboarding`} detail="Their Health Profile stays locked to them until it is done." needsYou highlight={phase === 0} />
-        <FeedRow icon="fa-calendar-check" tone="good" title={`Video session booked with ${F.patient}`} detail={F.when} highlight={phase === 1} delay={0.1} />
-        <FeedRow icon="fa-clipboard-check" tone="warn" title="Video session finished - mark it complete" detail="Mon 7 Oct, 6:00 PM" needsYou highlight={phase === 2} delay={0.2} />
+        <FeedRow icon="fa-video" tone="good" title={`Next up: ${F.patient}`} detail={F.when} highlight={phase === 0} />
+        <FeedRow icon="fa-file-pen" tone="warn" title="1 session note to write" detail="Write it while it's fresh." needsYou highlight={phase === 1} delay={0.1} />
+        <FeedRow icon="fa-clipboard-question" tone="warn" title="1 patient needs onboarding" detail="Fill it in with them during the session." needsYou highlight={phase === 2} delay={0.2} />
         <FeedRow icon="fa-indian-rupee-sign" tone="good" title="Payout of ₹5,400 sent" highlight={phase === 3} delay={0.3} />
       </div>
     </Frame>
@@ -311,7 +311,7 @@ export function TherapistEarningsScene() {
         ))}
       </div>
       <div className="mt-2.5 flex items-center justify-between border-t border-slate-100 pt-2">
-        <span className="text-[11px] text-slate-600">Owed to you <motion.strong key={total} initial={{ scale: 1.3, color: "#0d9488" }} animate={{ scale: 1, color: "#0f172a" }} className="ml-1 inline-block text-sm">{total}</motion.strong></span>
+        <span className="text-[11px] text-slate-600">Your next pay <motion.strong key={total} initial={{ scale: 1.3, color: "#0d9488" }} animate={{ scale: 1, color: "#0f172a" }} className="ml-1 inline-block text-sm">{total}</motion.strong></span>
         <AnimatePresence mode="wait">
           <motion.span key={phase < 3 ? "a" : phase === 3 ? "b" : "c"} {...swap}>
             {phase < 3 && <TapButton tapping={phase === 2} icon="fa-money-bill-transfer">Request payout</TapButton>}
@@ -343,7 +343,7 @@ export function TherapistProfileScene() {
         <p className="mt-2">
           <AnimatePresence mode="wait">
             <motion.span key={phase} {...swap} className="inline-block">
-              {phase === 0 ? <Chip tone="neutral" icon="fa-user-shield">Needs clinic approval</Chip> : <Chip tone="warn" icon="fa-hourglass-half">Pending Review</Chip>}
+              {phase === 0 ? <Chip tone="neutral" icon="fa-user-shield">Needs clinic approval</Chip> : <Chip tone="warn" icon="fa-hourglass-half">Clinic is checking</Chip>}
             </motion.span>
           </AnimatePresence>
         </p>

@@ -147,7 +147,7 @@ export async function POST(request: NextRequest) {
   await recordAdminActivity(admin, adminUser.id, {
     action: "catalog.create",
     targetId: null,
-    targetLabel: "Service areas",
+    targetLabel: "Home-visit areas",
   });
 
   return NextResponse.json({

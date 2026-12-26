@@ -35,7 +35,7 @@ function payoutNote(
   if (net.cashHeldPaise <= 0) return note || null;
   return `${note ? `${note} - ` : ""}Gross owed ₹${formatRupees(grossPaise)}, netted against ₹${formatRupees(net.cashHeldPaise)} cash already held.${
     net.stillOwedToBusinessPaise > 0
-      ? ` ₹${formatRupees(net.stillOwedToBusinessPaise)} of that cash is still owed back to the clinic and stays on the Cash Ledger.`
+      ? ` ₹${formatRupees(net.stillOwedToBusinessPaise)} of that cash is still owed back to the clinic and stays on Money → Who to pay.`
       : " That cash is now recorded as remitted."
   }`;
 }
@@ -236,7 +236,7 @@ export async function POST(request: NextRequest) {
   // deduction without closing the collections let the next run net the same
   // rupees off again. Only when the payout fully absorbs the cash -- if the
   // therapist holds more than they are owed, `computeNetPayout` floors the
-  // transfer at zero and the difference stays on the Cash Ledger as a real
+  // transfer at zero and the difference stays on Money → Who to pay as a real
   // debt the other way, which clearing these rows would erase.
   const willRemitCash =
     cashHeldPaise > 0 && cashHeldIds.length > 0
@@ -347,7 +347,7 @@ export async function POST(request: NextRequest) {
   // cash *is* the remittance, so a settlement that recorded the deduction and
   // then failed to close the collections let the very next payout run net the
   // same rupees off again -- the therapist paying for the same cash twice,
-  // with the Cash Ledger still asking an admin to chase money the business had
+  // with the Who to pay screen still asking an admin to chase money the business had
   // already taken back.
   //
   // `willRemitCash` above carries the one condition that has not changed: only
@@ -356,7 +356,7 @@ export async function POST(request: NextRequest) {
   // the difference as `stillOwedToBusinessPaise` -- a real debt the other way
   // that a person has to chase, and clearing those collections would erase the
   // only record of it. There is no honest way to part-remit an indivisible
-  // per-visit amount, so that case stays on the Cash Ledger.
+  // per-visit amount, so that case stays on Money → Who to pay.
 
   // The single largest money-moving action in the app, and until now the
   // only one that left no trace of who ran it beyond

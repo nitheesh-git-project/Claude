@@ -283,7 +283,9 @@ Eight pages from one design system, the word budgets, why every photograph carri
   card's foot, so a row of cards ends on one baseline. The patient
   dashboard's Book page (`PatientBookingHub`) uses them too: a signed-in
   patient came to book, and full cards ran that page past 20,000px on a
-  phone. `/conditions` keeps the full card.
+  phone. There, and only there, each is a list row on a phone (`phoneRow`: a
+  small picture beside the name, length and price, with Book and Details on
+  one line) and has a shorter picture on a laptop. `/conditions` keeps the full card.
 - **The header and the sticky bar never cut a word off.** The header keeps
   the full brand name and tagline at every width (see the header rule
   below); from 1024 to 1279px Our team moves into More to make room, where
@@ -326,7 +328,11 @@ Eight pages from one design system, the word budgets, why every photograph carri
   (`readPublicSectionVisibility`), never `SITE_SETTINGS_SELECT`: a missing
   column or a failed read shows all three. Guard:
   `e2e/public-section-visibility.spec.ts`.
-- **The patient's Book a session screen uses the public cards.**
+- **The patient's Book a session screen asks how first, then shows cards.**
+  With both kinds on sale, `BookingModeSwitch` puts Video session and Home
+  visit side by side at the top and lists only the chosen kind (video first);
+  the two lists used to follow each other, so every condition was on the page
+  twice. The cards are the public ones.
   `PatientBookingHub` renders `ProgramCards` and `HomeVisitConditions`, so a
   tap on a consultation opens the same detail pop-up as `/conditions` and
   `/home-visit`; it used to draw the bare cards, and a tap did nothing.
@@ -345,6 +351,9 @@ Eight pages from one design system, the word budgets, why every photograph carri
   unfindable.
 
 - **A section rail entry must match a section that renders, in DOM order.**
+  Its label opens on hover and keyboard focus; the lit section spells its
+  own out only from 1760px wide, because below that the page leaves the rail
+  no more room than its icons and a standing label covered the words.
   Each public page still passes `SectionNav` a list built from what actually
   rendered - several bands are conditional on admin-controlled catalog data -
   and the bottom-right scroll arrow walks that list top to bottom, so an
@@ -434,7 +443,12 @@ Eight pages from one design system, the word budgets, why every photograph carri
      either shape later would mean re-uploading the whole catalogue; two
      percentages are correct at every ratio, including ratios added after the
      upload. Default 50/50 is exactly what `object-fit` already does, so the
-     migration moves no existing pixel.
+     migration moves no existing pixel. **Thumbnails honour it too** (Chat to
+     book, the "Suggested for you" line, the care plan's condition picker): a
+     square cut from the middle of a landscape photo loses the face. A cover
+     is best uploaded at 3:2 with the face inside the middle two thirds, and
+     the dialog's cross carries its own dark disc, since these photos are pale
+     (`Modal` `closeTone="dark"`; guard: `catalog-cover-image` CI-008).
   3. **`clampFocal` checks null and `""` before `Number()`.** Both become `0`
      rather than `NaN`, so without that an unset column would not centre a
      picture -- it would pin it to the top-left corner. That is the precise
@@ -1043,6 +1057,16 @@ Eight pages from one design system, the word budgets, why every photograph carri
   stops under reduced motion. The patient and therapist doors swap to a
   second photo on their register tab. Guard: AUTH-UI-001.
 
+- **The public site says where home visits happen, and only offers them where
+  they do.** With one or two cities the home headline names them
+  (`homeVisitHeadline`: "by video, or at home in Puttur"); past that it is
+  "at your home" and the pincode box answers. For a visitor in a country we
+  do not visit, `HomeVisitOnly` / `homeVisitsOffered` drop the headline line,
+  the home page's Home visit band, the closing button, the Explore tile and
+  the condition picker's choice, the way the nav and footer already did.
+  Payment copy on a page everybody reads says "online", never "UPI" or "in ₹":
+  the price beside it may be in dollars.
+
 - **Home visits are sold only when they can be booked.** The master switch
   alone is not "bookable": switched on with no active service area, or with no
   condition priced, the first step ("check my pincode") could only answer no.
@@ -1051,7 +1075,7 @@ Eight pages from one design system, the word budgets, why every photograph carri
   `loadHomeVisitSupply()`) answers `live` (switch + >=1 active area + >=1
   price), `coming` (switch on, one of the others missing) or `off`. Every
   public list - the nav, the footer, the Explore tiles, the sticky bar, the
-  home page's "Option two" band - treats only `live` as bookable. `coming`
+  home page's "Home visit" band - treats only `live` as bookable. `coming`
   says "Home visits are coming to <cities>" (or "soon") with no button to
   nowhere; `/home-visit` in that state is a short notice offering a video
   session, and when `live` its hero says "We visit: <areas>" and carries an
@@ -1277,8 +1301,19 @@ Eight pages from one design system, the word budgets, why every photograph carri
 (see `admin.md`, "Home page"). Order, as the owner assembled it on the
 design canvas: the "What do you need help with?" picker, a numbers band,
 How it works in three steps, the dark progress card, What changes for you,
-In their own words, Before you book, the closing band, Explore. Footer and
-the phone's bottom bar are the layout's, as on every page.
+In their own words, Before you book, the closing band. Footer and the
+phone's bottom bar are the layout's, as on every page. It carries no Explore
+band: that repeated the menu above it and the footer right below it.
+
+- **The page says who it is before it asks anything.** The first line, above
+  the question, is "Licensed physiotherapy for you or your parent" and how:
+  `homeVisitHeadline()` names the served towns while a visit can be booked
+  and is offered in the visitor's country, otherwise "by video, wherever you
+  are" (`mix-intro`).
+- **It asks what the visitor needs once.** The tiles are the question; the
+  booking card only names the pick beside its price, and "Change" in "You
+  picked" goes back to the picked tile and focuses it. The card used to ask
+  again as chips, which put its button three screens down on a phone.
 
 - **Everything on it is live, and a section with nothing real is not
   drawn.** The picker's tiles are the catalogue (`pickHeroConditions`:
@@ -1304,19 +1339,19 @@ the phone's bottom bar are the layout's, as on every page.
   click on a tile (`event.detail > 0`) scrolls the panel's top to just under
   the sticky header: 12px below it under 1024px, 16px from there.
   `panelScroll.ts` does the maths: the debug bar is included, and so is the
-  new home's bar easing from 64px to 56px, which lifts the page under it.
-  After the glide, one settling pass puts the panel on the exact spot (browsers
-  differ on absorbing that lift), but only if the visitor did not scroll during
-  it. The page stays put when the whole panel is already on screen, and for
+  new home's bar easing from 64px to 56px (it gives the 8px back as a margin,
+  so the page under it never moves and "Back to top" ends at 0). After the
+  glide, one settling pass puts the panel on the exact spot, but only if the
+  visitor did not scroll during it. The page stays put when the whole panel is already on screen, and for
   arrow keys and keyboard Enter/Space, so keyboard browsing never jumps away
-  from the focused tile. Reduced motion jumps instead of gliding. A chip in
-  the booking card never scrolls: it is already in the panel.
+  from the focused tile. Reduced motion jumps instead of gliding.
 - **The quick-start card never books or prices anything itself.** It is the
-  canvas's booking card (`QuickStartCard`): 1 how to be seen (video "From
+  canvas's booking card (`QuickStartCard`): how to be seen (video "From
   anywhere", or a home visit naming the served cities, offered only while
-  `homeVisitBookable`), 2 the condition as chips kept in step with the tiles,
-  3 the next step. A video session's time is picked in the real wizard, so
-  the card says that and shows **no example times**. A home visit asks for
+  `homeVisitBookable`), then the next step. A video session's time is picked
+  in the real wizard, so the card shows **no example times** and its button
+  says what opens, "Choose a time": it used to say "Continue to pay", which
+  is not the next screen. A home visit asks for
   the pincode and runs the real `check-area` route: served opens
   `/book-home-visit?category=&pincode=` (the wizard's box arrives filled and
   checks again itself), not served offers the video session, and a check
@@ -1352,9 +1387,11 @@ the phone's bottom bar are the layout's, as on every page.
   reviews" is the one timer, stepping the four reviews once and stopping at
   any other touch. Reduced motion turns the movement off (`MotionConfig`).
   Which kinds appear follows `enabledShowcaseProfiles`, as the showcase.
-- **Each "How it works" step has its clip: V7 booking on a phone, V5 an
-  assessment over video, V6 a doctor writing up the plan at home** (the
-  owner's Pexels picks, listed in `src/lib/homeClips.ts`). A step whose
+- **Each "How it works" step has its clip: V7 booking on a phone, V5 a
+  physiotherapist explaining over a video call, V6 a man doing his exercises
+  at home** (from Pexels, listed in `src/lib/homeClips.ts`). A clip must
+  look like what we do: the first V5 showed a patient wincing beside a jar of
+  pills and the first V6 a doctor in a white coat, a hospital visit. A step whose
   clip is taken out shows a plain teal block naming it in the admin preview
   only; the live page then lays the three steps out as cards, and the page
   cannot go live without all three (`MIX_HOME_VIDEOS_READY`). Because the

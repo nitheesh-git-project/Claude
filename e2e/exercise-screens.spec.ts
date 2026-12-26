@@ -68,18 +68,14 @@ test.afterAll(async ({ request }) => {
   await deleteFixtureAccount(patient?.id);
 });
 
-test("ES-001: before any plan the card is calm and has nothing to fill in", async ({ browser }) => {
+test("ES-001: before any plan there is no exercises card at all", async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 800 } });
   await context.addCookies(await browserCookiesFor(patient!.email));
   const page = await context.newPage();
   await page.goto(`${BASE}/patient/dashboard/health-profile`);
   await openProfileBlocks(page);
-  const card = page.getByTestId("home-exercises");
-  await expect(card).toBeVisible(SEEN);
-  await expect(card).toHaveAttribute("data-state", "empty");
-  await expect(card).toContainText("Your physiotherapist will teach you your exercises in your video session");
-  await expect(card.locator("input, textarea, select, button")).toHaveCount(0);
-  await expect(card).not.toContainText(/care plan/i);
+  await expect(page.getByTestId("share-profile-card")).toBeVisible(SEEN);
+  await expect(page.getByTestId("home-exercises")).toHaveCount(0);
   await context.close();
 });
 
@@ -104,6 +100,9 @@ test("ES-002: the plan card shows each exercise with its dose and steps, read on
   const card = page.getByTestId("home-exercises");
   await expect(card).toHaveAttribute("data-state", "plan", SEEN);
   await expect(card.getByRole("heading", { name: "Your home exercises" })).toBeVisible();
+  // What to do comes before how it is going.
+  const top = async (id: string) => (await page.getByTestId(id).filter({ visible: true }).boundingBox())!.y;
+  expect(await top("home-exercises")).toBeLessThan(await top("progress-summary"));
   await expect(sit).toContainText("Sit to stand");
   await expect(sit).toContainText("2 sets of 8. Once a day, 5 days a week.");
   await expect(sit.getByRole("img")).toBeVisible();
@@ -112,10 +111,64 @@ test("ES-002: the plan card shows each exercise with its dose and steps, read on
   await expect(sit.getByRole("listitem").first()).toBeVisible();
   await expect(sit).toContainText("Hold the kitchen counter.");
   await expect(page.getByTestId("home-exercise-practised-sit_to_stand")).toContainText("Your physiotherapist will go through this with you");
-  // Nothing to tick, type or press.
-  await expect(card.locator("input, textarea, select, button, a")).toHaveCount(0);
+  // Opened, its picture is large and moves, and can be paused.
+  const toggle = sit.getByTestId("exercise-movie-toggle");
+  const movie = sit.locator("[data-moving=true]");
+  await expect(movie).toHaveCount(1);
+  await toggle.click();
+  await expect(movie).toHaveCount(0);
+  await expect(toggle).toHaveText("Play");
+  // Nothing to type or send: the buttons are the language, the picture's and
+  // the patient's own "done today", which is kept on this device only.
+  await expect(card.locator("input, textarea, select, a")).toHaveCount(0);
+  await expect(card.getByRole("button")).toHaveCount(3);
+  const done = card.getByTestId("exercises-done");
+  const sent: string[] = [];
+  page.on("request", (r) => {
+    if (r.method() !== "GET" && r.url().startsWith(BASE)) sent.push(r.url());
+  });
+  await done.getByRole("button", { name: "I've done these today" }).click();
+  await expect(done).toContainText("Well done. That's today finished");
+  await expect(done).toContainText("Your physiotherapist doesn't see it");
+  expect(sent.filter((u) => /exercise|assessment/.test(u))).toEqual([]);
+  await done.getByRole("button", { name: "Undo" }).click();
+  await expect(done.getByRole("button", { name: "I've done these today" })).toBeVisible();
+  // Another one opened: only that one moves.
+  const heel = page.getByTestId("home-exercise-heel_raise");
+  await heel.evaluate((d) => ((d as HTMLDetailsElement).open = false));
+  await heel.locator("summary").click();
+  await expect(card.locator("[data-moving=true]")).toHaveCount(1);
+  await expect(sit.getByTestId("exercise-movie-toggle")).toHaveCount(0);
   await expect(page.locator("body")).not.toHaveCSS("overflow-x", "scroll");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await context.close();
+});
+
+test("ES-006: the plan reads in Hindi when asked, and stays so", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 800 } });
+  await context.addCookies(await browserCookiesFor(patient!.email));
+  const page = await context.newPage();
+  await page.goto(`${BASE}/patient/dashboard/health-profile`);
+  const sit = page.getByTestId("home-exercise-sit_to_stand");
+  await expect(sit).toHaveCount(1, SEEN);
+  await openProfileBlocks(page);
+  const language = page.getByTestId("home-exercises-language");
+  await expect(language).toHaveText("हिन्दी");
+  await language.click();
+  await expect(sit).toContainText("कुर्सी से उठना-बैठना");
+  // The English name stays, so it can be named on a call; the note is as typed.
+  await expect(sit).toContainText("Sit to stand");
+  await expect(sit).toContainText("8-8 के 2 सेट। दिन में 1 बार, हफ़्ते में 5 दिन।");
+  await expect(sit).toContainText("Hold the kitchen counter.");
+  await expect(sit.getByRole("listitem").first()).not.toContainText(/[a-z]/i);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  await page.reload();
+  await expect(sit).toContainText("कुर्सी से उठना-बैठना", SEEN);
+  await openProfileBlocks(page);
+  await expect(language).toHaveText("English");
+  await language.click();
+  await expect(sit).not.toContainText("कुर्सी");
   await context.close();
 });
 
@@ -144,8 +197,23 @@ test("ES-003: the companion shows the exercise demo, with no controls and no clo
   await expect(page.getByTestId("companion-counter")).toHaveText("Exercise 1 of 2");
   await expect(page.getByTestId("companion-line")).toHaveText("Watch how it is done.");
   await expect(page.getByTestId("companion-steps").getByRole("listitem")).not.toHaveCount(0);
+  // In Hindi each step is large, with the physiotherapist's English under it.
+  const step = page.getByTestId("companion-steps").getByRole("listitem").first();
+  const english = (await step.innerText()).replace(/^\d+\s*/, "").trim();
+  await page.getByTestId("companion-language").click();
+  await expect(step.locator("[lang=hi]")).toHaveText(/[\u0900-\u097f]/);
+  await expect(step).toContainText(english);
+  await page.getByTestId("companion-language").click();
+  await expect(step.locator("[lang=hi]")).toHaveCount(0);
   await expect(page.getByTestId("companion-live").getByRole("img").first()).toBeVisible();
-  await expect(page.getByTestId("companion").getByRole("button")).toHaveCount(0);
+  // The language and pausing the picture are the patient's own choice; nothing here works the exercise.
+  await expect(page.getByTestId("companion").getByRole("button")).toHaveCount(2);
+  await expect(page.getByTestId("companion-language")).toBeVisible();
+  const picture = page.getByTestId("companion-live").locator("[data-picture=sit_to_stand]");
+  await expect(picture).toHaveAttribute("data-moving", "true");
+  await page.getByRole("button", { name: "Pause the picture" }).click();
+  await expect(picture).toHaveAttribute("data-moving", "false");
+  await expect(page.getByRole("button", { name: "Play the picture" })).toBeVisible();
 
   await context.close();
 });

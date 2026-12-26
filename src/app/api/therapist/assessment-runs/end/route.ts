@@ -6,6 +6,7 @@ import { ASSESSMENT_RUN_SELECT, endedLiveDisplay, parseRunRow, validateEndReques
 import { assessmentSummaryDraft } from "@/lib/assessmentSummaryDraft";
 import {
   loadRunMeasurements,
+  loadRunPainScore,
   refusalResponse,
   requireOpenRun,
   requireRunToAbandon,
@@ -86,7 +87,11 @@ export async function POST(request: NextRequest) {
   let draftReadable = true;
   const protocol = gate.protocol;
   if (protocol) {
-    const [measurements, teaching] = await Promise.all([loadRunMeasurements(gate.admin, gate.events), loadTeachingEvents(gate.admin, run.id)]);
+    const [measurements, teaching, painScore] = await Promise.all([
+      loadRunMeasurements(gate.admin, gate.events),
+      loadTeachingEvents(gate.admin, run.id),
+      loadRunPainScore(gate.admin, gate.events),
+    ]);
     draftReadable = measurements.status === "ok" && teaching.status !== "unreadable";
     summaryDraft =
       measurements.status === "ok" && draftReadable
@@ -98,6 +103,7 @@ export async function POST(request: NextRequest) {
             profileKind: run.profileKind,
             voice: "patient",
             teaching: teaching.status === "ok" ? teaching.events : [],
+            painScore,
           })
         : null;
   }

@@ -60,7 +60,7 @@ export default function AdminAccessCard({ note }: { note: AdminAccessNote }) {
       </dl>
 
       <p className="mt-3 border-t border-slate-100 pt-3 text-[11px] leading-relaxed text-slate-500">
-        A Master Admin can change this on Settings → User Access.
+        A Master Admin can change this on Settings → User access.
       </p>
     </SurfaceCard>
   );

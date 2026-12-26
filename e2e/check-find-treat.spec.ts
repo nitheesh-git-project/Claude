@@ -32,6 +32,7 @@ import {
   insertPastFixtureAppointment,
   profileIdFor,
 } from "./helpers";
+import { openFold } from "./foldHelpers";
 
 test.setTimeout(240_000);
 
@@ -88,7 +89,7 @@ test.describe("today's tests", () => {
     await expect(page.getByTestId("start-protocol")).toContainText("Knee pain");
     const line = page.getByTestId("todays-tests-line");
     await expect(line).toContainText("Step down from a stair");
-    await expect(page.getByTestId("todays-tests-minutes")).toContainText("6 tests");
+    await expect(page.getByTestId("todays-tests-minutes")).toContainText("5 tests");
     await expect(page.getByTestId("todays-tests-minutes")).toContainText("min");
 
     await page.getByTestId("change-tests").click();
@@ -96,10 +97,10 @@ test.describe("today's tests", () => {
     const stepDown = page.getByTestId("test-step_down_control");
     await expect(stepDown).toBeChecked();
     await stepDown.uncheck();
-    await expect(page.getByTestId("todays-tests-minutes")).toContainText("5 tests");
+    await expect(page.getByTestId("todays-tests-minutes")).toContainText("4 tests");
     await expect(line).not.toContainText("Step down from a stair");
     await page.getByTestId("reset-tests").click();
-    await expect(page.getByTestId("todays-tests-minutes")).toContainText("6 tests");
+    await expect(page.getByTestId("todays-tests-minutes")).toContainText("5 tests");
     await expect(page.getByTestId("test-step_down_control")).toBeChecked();
   });
 
@@ -117,7 +118,7 @@ test.describe("today's tests", () => {
     await expect(results).toContainText("found");
     await expect(results).toContainText("Neck");
     await page.getByTestId("test-chin_tuck_hold").check();
-    await expect(page.getByTestId("todays-tests-minutes")).toContainText("7 tests");
+    await expect(page.getByTestId("todays-tests-minutes")).toContainText("6 tests");
     await search.fill("zzzz");
     await expect(results).toContainText("No test matches that");
     await search.fill("");
@@ -125,7 +126,7 @@ test.describe("today's tests", () => {
     // The ticked neck test opens its group; back to the suggested list.
     await expect(page.getByTestId("test-chin_tuck_hold")).toBeChecked();
     await page.getByTestId("reset-tests").click();
-    await expect(page.getByTestId("todays-tests-minutes")).toContainText("6 tests");
+    await expect(page.getByTestId("todays-tests-minutes")).toContainText("5 tests");
   });
 
   test("CFT-002: the start route refuses a test that is not offered, and opens no run", async ({ request }) => {
@@ -143,7 +144,7 @@ test.describe("today's tests", () => {
     await startPanel(page);
     await page.getByTestId("change-tests").click();
     await page.getByTestId("test-step_down_control").uncheck();
-    await expect(page.getByTestId("todays-tests-minutes")).toContainText("5 tests");
+    await expect(page.getByTestId("todays-tests-minutes")).toContainText("4 tests");
     await page.getByRole("button", { name: "Start guided check" }).click(SEEN);
     await expect(page.getByTestId("session-cockpit")).toBeVisible(SEEN);
 
@@ -155,11 +156,11 @@ test.describe("today's tests", () => {
       .single();
     expect(run.data?.protocol_key).toBe("ortho_knee");
     runId = run.data!.id as string;
-    expect(run.data?.chosen_tests).toEqual(["function", "knee_bend", "knee_straightening", "chair_stand", "walk"]);
+    expect(run.data?.chosen_tests).toEqual(["function", "knee_bend", "knee_straightening", "chair_stand"]);
 
     // Safety and pain stay first, the summary and Home exercises last.
     const steps = page.getByTestId("step-bar").getByRole("button");
-    await expect(steps).toHaveCount(9);
+    await expect(steps).toHaveCount(8);
     await expect(page.getByTestId("step-bar")).not.toContainText("Step down");
   });
 });
@@ -175,6 +176,7 @@ test.describe("the clinic's switches", () => {
   test("CFT-004: Settings -> Clinical Questions shows the sternal rule and the switch lists", async ({ page }) => {
     await page.context().addCookies(await browserCookiesFor(QA_EMAILS.admin));
     await page.goto(settings, { waitUntil: "domcontentloaded" });
+    await openFold(page, "clinical-library");
     const control = page.getByTestId("check-library-settings");
     await expect(control).toBeVisible(SEEN);
     await expect(control).toContainText("After open-heart surgery");

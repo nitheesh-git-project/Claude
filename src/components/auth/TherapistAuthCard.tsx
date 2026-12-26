@@ -199,10 +199,10 @@ export default function TherapistAuthCard({
               setRegisterPassword("");
               setRegisterConfirmPassword("");
             }}
-            className={`flex-1 pb-2 font-bold text-xs ${
+            className={`flex-1 min-h-11 pb-2 font-bold text-sm ${
               tab === "login"
                 ? "text-teal-700 border-b-2 border-teal-700"
-                : "text-slate-500"
+                : "text-slate-600 hover:text-slate-900"
             }`}
           >
             Sign In
@@ -216,10 +216,10 @@ export default function TherapistAuthCard({
               setRegisterPassword("");
               setRegisterConfirmPassword("");
             }}
-            className={`flex-1 pb-2 font-bold text-xs ${
+            className={`flex-1 min-h-11 pb-2 font-bold text-sm ${
               tab === "register"
                 ? "text-teal-700 border-b-2 border-teal-700"
-                : "text-slate-500"
+                : "text-slate-600 hover:text-slate-900"
             }`}
           >
             Apply to Join
@@ -289,7 +289,7 @@ export default function TherapistAuthCard({
               <button
                 type="submit"
                 disabled={forgotSubmitting}
-                className="w-full bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white font-bold py-3 rounded-xl transition"
+                className="w-full bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-sm font-bold min-h-12 px-4 rounded-xl transition"
               >
                 {forgotSubmitting ? "Sending..." : "Send Reset Link"}
               </button>
@@ -354,7 +354,7 @@ export default function TherapistAuthCard({
               <button
                 type="button"
                 onClick={() => setForgotMode(true)}
-                className="text-teal-700 font-semibold mt-1.5 hover:underline"
+                className="inline-flex min-h-11 items-center text-teal-700 font-semibold hover:underline"
               >
                 Forgot password?
               </button>
@@ -362,7 +362,7 @@ export default function TherapistAuthCard({
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white font-bold py-3 rounded-xl transition"
+              className="w-full bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-sm font-bold min-h-12 px-4 rounded-xl transition"
             >
               {loading ? "Signing in..." : "Sign In"}
             </button>
@@ -464,7 +464,7 @@ export default function TherapistAuthCard({
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white font-bold py-3 rounded-xl transition"
+              className="w-full bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-sm font-bold min-h-12 px-4 rounded-xl transition"
             >
               {loading ? "Submitting..." : "Submit Application"}
             </button>

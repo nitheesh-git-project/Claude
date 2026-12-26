@@ -74,18 +74,15 @@ export default function SixMinuteWalkEquationPicker({
       />
       <span className="min-w-0">
         <span className="block text-sm font-semibold text-slate-800">{title}</span>
-        <span className="mt-0.5 block text-[11px] leading-relaxed text-slate-500">{detail}</span>
+        <span className="mt-0.5 block text-sm text-slate-500">{detail}</span>
       </span>
     </label>
   );
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4">
-      <h3 className="text-sm font-bold text-slate-700">Six-minute walk: predicted distance</h3>
-      <p className="mt-0.5 text-xs text-slate-500">
-        The walk&apos;s &quot;% of predicted&quot; is worked out from one published equation, named under the
-        figure. Pick the one your senior physiotherapist has chosen and keep to it, so results stay comparable.
-        Until one is picked, no percentage is shown; the distance walked is always recorded.
+    <div>
+      <p className="text-sm text-slate-600">
+        Which published formula works out the “% of predicted”. Ask your senior physiotherapist, then keep to one so results stay comparable.
       </p>
       {!readable ? (
         <p className="mt-3 text-xs font-semibold text-amber-700" role="status">
@@ -98,7 +95,7 @@ export default function SixMinuteWalkEquationPicker({
           {options.map((o) => row(o.key, o.label, o.population))}
         </div>
       )}
-      {pending && <p className="mt-2 text-[11px] text-slate-500">Saving...</p>}
+      {pending && <p className="mt-2 text-sm text-slate-500">Saving...</p>}
       {error && <p className="mt-2 text-xs font-semibold text-red-600">{error}</p>}
     </div>
   );

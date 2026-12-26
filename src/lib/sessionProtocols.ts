@@ -840,6 +840,32 @@ const ORTHO_GENERAL: SessionProtocol = {
   ],
 };
 
+/** The neurological examination, watched while they walk. In both neurological
+ *  checks: a session with a neurological patient is not Done without one
+ *  (requiredSessionExam), and the Parkinson's check used to leave it out, so
+ *  the physiotherapist met the demand only at the note, after the call. */
+const WALKING_CHECK: ProtocolStep = {
+  id: "walking_check",
+  title: "Walking and balance",
+  short: "Walking",
+  script: "Walk at your normal pace along the path. Your helper stays right beside you.",
+  patientLine: "Walk at your normal pace. Your helper stays beside you.",
+  patientPicture: "walking",
+  setup: [
+    { id: "path_marked", label: "A 14-metre path is marked out", tip: true },
+    HELPER,
+    { id: "usual_aid", label: "Usual shoes, splints and walking aid", tip: true },
+  ],
+  tool: "neuro_exam",
+  measures: [],
+  layer: "neuro_exam",
+  needsHelper: true,
+  exertion: true,
+  skippable: true,
+  clock: { kind: "count_up" },
+  review: R,
+};
+
 const NEURO: SessionProtocol = {
   key: "neuro",
   version: SESSION_PROTOCOLS_VERSION,
@@ -859,27 +885,7 @@ const NEURO: SessionProtocol = {
       ],
       setup: [CLEAR_SPACE, { id: "someone_home", label: "Another adult is at home and can help" }],
     }),
-    {
-      id: "walking_check",
-      title: "Walking and balance",
-      short: "Walking",
-      script: "Walk at your normal pace along the path. Your helper stays right beside you.",
-      patientLine: "Walk at your normal pace. Your helper stays beside you.",
-      patientPicture: "walking",
-      setup: [
-        { id: "path_marked", label: "A 14-metre path is marked out", tip: true },
-        HELPER,
-        { id: "usual_aid", label: "Usual shoes, splints and walking aid", tip: true },
-      ],
-      tool: "neuro_exam",
-      measures: [],
-      layer: "neuro_exam",
-      needsHelper: true,
-      exertion: true,
-      skippable: true,
-      clock: { kind: "count_up" },
-      review: R,
-    },
+    WALKING_CHECK,
     {
       id: "walking_ability",
       title: "Getting about",
@@ -918,6 +924,7 @@ const NEURO_PARKINSONS: SessionProtocol = {
       ],
       setup: [CLEAR_SPACE, MEDICATION_NOTED, { id: "someone_home", label: "Another adult is at home and can help" }],
     }),
+    WALKING_CHECK,
     {
       id: "up_and_go",
       title: "Stand, walk and sit",
@@ -941,7 +948,7 @@ const NEURO_PARKINSONS: SessionProtocol = {
     {
       id: "walk",
       title: "Walking speed",
-      short: "Walking",
+      short: "Walking speed",
       script: "Walk at your normal pace until I say stop.",
       patientLine: "Walk at your normal pace until we say stop.",
       patientPicture: "walking",
@@ -1355,14 +1362,19 @@ export type PatientAreaHints = {
   intakeAreas?: readonly { region: string; pain: number }[];
   /** The intake's own words for where it hurts ("Right knee"). */
   painLocation?: string | null;
+  /** The intake's main problem in their words ("Right knee pain on stairs").
+   *  The body-map question is optional, so this is often all there is. */
+  mainProblem?: string | null;
   /** The booking's own words ("Neck pain after a fall"). */
   concern?: string | null;
 };
 
-/** Words in a booking's concern that name an area, for when nothing else does. */
+/** Words in the main problem or a booking's concern that name an area, for
+ *  when nothing else does. "Back" is the one that is often not a body part:
+ *  "the pain came back", "the back of my knee", "get back to running". */
 const CONCERN_WORDS: readonly [RegExp, string][] = [
   [/\b(neck|cervical|whiplash)\b/i, "neck"],
-  [/\b(back|backache|spine|spinal|lumbar|sciatica|disc)\b/i, "lower_back"],
+  [/\b(backache|spine|spinal|lumbar|sciatica|disc|back(?= (?:pain|ache|strain|spasm|injury)\b)|(?<!\b(?:come|comes|came|coming|get|gets|getting|got|go|going|went|been|be|am|is|are) )back(?! (?:of|to|at)\b))\b/i, "lower_back"],
   [/\b(shoulder|frozen shoulder|rotator cuff)\b/i, "shoulder"],
   [/\b(elbow|tennis elbow|golfer'?s elbow)\b/i, "elbow"],
   [/\b(wrist|hand|hands|finger|fingers|carpal)\b/i, "wrist_hand"],
@@ -1372,14 +1384,18 @@ const CONCERN_WORDS: readonly [RegExp, string][] = [
 ];
 
 /** The Pain Map region the record points at, or null: the latest exam, the
- *  worst intake area, the intake's words, then the booking's. */
+ *  worst intake area, the intake's words (where it hurts, then the main
+ *  problem), then the booking's. */
 export function patientRegion(hints: PatientAreaHints): string | null {
   if (hints.examRegion) return hints.examRegion;
   const worst = [...(hints.intakeAreas ?? [])].sort((a, b) => b.pain - a.pain)[0];
   if (worst) return worst.region;
-  for (const words of [hints.painLocation, hints.concern]) {
-    if (!words) continue;
-    for (const [pattern, region] of CONCERN_WORDS) if (pattern.test(words)) return region;
+  for (const words of [hints.painLocation, hints.mainProblem, hints.concern]) {
+    // The area named first is the one they came about.
+    const named = CONCERN_WORDS.map(([pattern, region]) => ({ region, at: words ? words.search(pattern) : -1 }))
+      .filter((n) => n.at >= 0)
+      .sort((a, b) => a.at - b.at)[0];
+    if (named) return named.region;
   }
   return null;
 }

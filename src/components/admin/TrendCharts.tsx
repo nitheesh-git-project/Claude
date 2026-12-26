@@ -5,7 +5,7 @@ import { EmptyState } from "@/components/dashboard/SurfaceCard";
 
 // The admin dashboard's charts, in one place.
 //
-// They were written inside AdminMetricsTab and were private to it, so the
+// They were written inside MoneyMonthTab and were private to it, so the
 // Business Health screen had the choice of importing a 1,700-line screen or
 // drawing its own -- and a second set of charts is a second set of colours, a
 // second empty state and a second answer to "what does a gap in this line
@@ -54,7 +54,7 @@ export type ChartBucket = { label: string; startMs: number; endMs: number };
  * server-rendered HTML shows *before* the observer has run, and it is a fixed
  * 640 -- so on a phone the chart was 640px wide inside a 360px page with
  * nothing clipping it, and the whole document scrolled sideways until
- * hydration measured the container. Money -> Summary overflowed by 321px,
+ * hydration measured the container. Money -> This month overflowed by 321px,
  * which is exactly 640 plus the card and page padding less the viewport.
  * Clipping cannot cost anything after hydration, because the observer reads
  * `contentRect.width`, which an overflow rule does not change; and shrinking
@@ -122,7 +122,9 @@ export function TrendBarChart({
   const max = Math.max(...values, 1);
   const min = Math.min(...values, 0);
   const span = max - min || 1;
-  const zeroY = ((max - 0) / span) * (chartHeight - 24) + 12;
+  // Room above the tallest bar for its own figure, which used to be cut off.
+  const plotHeight = chartHeight - 32;
+  const zeroY = (max / span) * plotHeight + 20;
 
   return (
     <div ref={ref} className="w-full overflow-x-hidden">
@@ -130,7 +132,7 @@ export function TrendBarChart({
         <line x1={0} y1={zeroY} x2={width} y2={zeroY} stroke="var(--chart-grid)" strokeWidth={1} />
         {buckets.map((b, i) => {
           const value = values[i] ?? 0;
-          const h = (Math.abs(value) / span) * (chartHeight - 24);
+          const h = (Math.abs(value) / span) * plotHeight;
           const x = i * slotWidth + (slotWidth - barWidth) / 2;
           const y = value >= 0 ? zeroY - h : zeroY;
           return (
@@ -425,7 +427,7 @@ export function TargetBar({
     <div className="space-y-2">
       <div className="relative h-10 overflow-hidden rounded-xl bg-slate-100">
         <div
-          className={`h-10 rounded-xl transition-all ${covered ? "bg-emerald-500" : "bg-amber-500"}`}
+          className={`h-10 pointer-coarse:h-11 rounded-xl transition-all ${covered ? "bg-emerald-500" : "bg-amber-500"}`}
           style={{ width: `${actualPercent}%` }}
         />
         {/* The threshold as a line across the bar rather than a second bar:
@@ -462,14 +464,14 @@ export function CompositionBars({
       {rows.map((row) => (
         <li key={row.label} className="text-xs">
           <div className="flex items-center gap-3">
-            <span className="w-40 shrink-0 truncate font-semibold text-slate-700">{row.label}</span>
-            <div className="h-4 flex-1 overflow-hidden rounded-full bg-slate-100">
+            <span className="w-28 shrink-0 font-semibold text-slate-700 sm:w-40">{row.label}</span>
+            <div className="h-4 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-100">
               <div
                 className="h-4 rounded-full"
                 style={{ width: `${(row.amountPaise / max) * 100}%`, backgroundColor: color }}
               />
             </div>
-            <span className="w-28 text-right font-bold tabular-nums text-slate-900">
+            <span className="min-w-20 text-right font-bold tabular-nums text-slate-900 sm:w-28">
               {formatValue(row.amountPaise)}
             </span>
           </div>

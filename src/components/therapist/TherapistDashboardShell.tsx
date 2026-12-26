@@ -32,7 +32,6 @@ export default function TherapistDashboardShell({
     >
       <DashboardShell
         brandLabel="Therapist Panel"
-        brandIcon="fa-user-doctor"
         basePath="/therapist/dashboard"
         navItems={data.navItems}
         userName={data.profile?.full_name ?? "Therapist"}
@@ -60,12 +59,15 @@ export default function TherapistDashboardShell({
         {/* A session finished elsewhere on this device (the guided check,
             a card) must not still be offered here as Next up. */}
         <FinishedSessionSync openIds={data.appointments.filter((a) => a.status === "confirmed").map((a) => a.id)} />
-        {data.loadIssues.missing.length > 0 && (
-          <div className="mb-6">
-            <AdminDataLoadBanner missing={data.loadIssues.missing} />
-          </div>
-        )}
-        {children}
+        {/* The same text floor as the patient's dashboard (globals.css). */}
+        <div className="dash-readable">
+          {data.loadIssues.missing.length > 0 && (
+            <div className="mb-6">
+              <AdminDataLoadBanner missing={data.loadIssues.missing} />
+            </div>
+          )}
+          {children}
+        </div>
       </DashboardShell>
     </JoinWindowProvider>
   );

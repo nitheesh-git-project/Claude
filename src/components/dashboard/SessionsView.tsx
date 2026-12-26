@@ -23,6 +23,12 @@ export default function SessionsView({
   emptyBody,
   nowMs,
   showMotivation,
+  openOnPast,
+  open = false,
+  writeUpIds,
+  startOnWriteUp,
+  onlyId,
+  actions,
 }: {
   sessions: FilterableSession[];
   cardsById: Record<string, ReactNode>;
@@ -30,6 +36,18 @@ export default function SessionsView({
   emptyBody: string;
   nowMs: number;
   showMotivation?: boolean;
+  /** See SessionFilterList. */
+  openOnPast?: boolean;
+  /** Straight on the page rather than inside a card (the patient's Sessions):
+   *  the calendar then brings its own card, and an empty Cancelled tab is
+   *  left out. */
+  open?: boolean;
+  /** See SessionFilterList. */
+  writeUpIds?: string[];
+  startOnWriteUp?: boolean;
+  onlyId?: string | null;
+  /** Beside the List / Calendar switch. */
+  actions?: ReactNode;
 }) {
   const [view, setView] = useState<"list" | "calendar">("list");
 
@@ -49,7 +67,8 @@ export default function SessionsView({
 
   return (
     <div>
-      <div className="mb-4 inline-flex rounded-xl bg-slate-100 p-1">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <div className={`inline-flex rounded-xl p-1 ${open ? "bg-slate-200/70" : "bg-slate-100"}`}>
         {(
           [
             ["list", "List", "fa-list"],
@@ -61,7 +80,7 @@ export default function SessionsView({
             type="button"
             aria-pressed={view === key}
             onClick={() => setView(key)}
-            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+            className={`min-h-11 rounded-lg px-3 text-xs font-semibold transition lg:min-h-9 ${
               view === key ? "bg-white text-slate-800 shadow-sm" : "text-slate-600 hover:text-slate-900"
             }`}
           >
@@ -69,6 +88,8 @@ export default function SessionsView({
             {label}
           </button>
         ))}
+      </div>
+      {actions}
       </div>
 
       {view === "list" ? (
@@ -78,14 +99,21 @@ export default function SessionsView({
           nowMs={nowMs}
           emptyTitle={emptyTitle}
           emptyBody={emptyBody}
+          openOnPast={openOnPast}
+          open={open}
+          writeUpIds={writeUpIds}
+          startOnWriteUp={startOnWriteUp}
+          onlyId={onlyId}
         />
       ) : (
-        <SessionCalendarTab
-          sessions={calendarSessions}
-          cardsById={cardsById}
-          showMotivation={showMotivation}
-          nowMs={nowMs}
-        />
+        <div className={open ? "rounded-2xl border border-slate-200 bg-white p-4 sm:p-6" : undefined}>
+          <SessionCalendarTab
+            sessions={calendarSessions}
+            cardsById={cardsById}
+            showMotivation={showMotivation}
+            nowMs={nowMs}
+          />
+        </div>
       )}
     </div>
   );

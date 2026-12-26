@@ -56,7 +56,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         error:
-          "This cost is a written-off session, so it cannot be removed on its own. Bring the session back on Money → Owed by Patients and this goes with it.",
+          "This cost is a written-off session, so it cannot be removed on its own. Bring the session back on Money → Patients owe and this goes with it.",
       },
       { status: 409 }
     );

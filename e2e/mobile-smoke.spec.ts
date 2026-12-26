@@ -86,7 +86,7 @@ test("MOB-003: the phone home page leads with the right things", async ({ page }
   await expect(tagline).not.toHaveText(/^\s*$/);
   expect(await tagline.evaluate((el) => el.scrollWidth > el.clientWidth + 1), "the tagline is cut off").toBe(false);
 
-  // Programmes come straight after "Two ways to start" (when any are live).
+  // Programmes come straight after "How you are seen" (when any are live).
   const programs = page.locator("section#programs");
   if (await programs.count()) {
     const twoWays = await page.locator("section#two-ways").boundingBox();

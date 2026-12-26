@@ -11,6 +11,7 @@ import TutorialInfoButton from "@/components/tutorial/TutorialInfoButton";
 import type { CareGoal, MilestoneView } from "@/lib/careGoals";
 import type { MeasureSeries, MeasureTableRow, MeasurementPoint } from "@/lib/outcomeSeries";
 import type { ProfileKind } from "@/lib/outcomeMeasures";
+import { hasLineToDraw, patientGraphLines } from "@/lib/patientProgress";
 import type { Voice } from "@/lib/progressView";
 import type { ReactNode } from "react";
 import type { OxygenStopLimit } from "@/lib/cardioSafety";
@@ -22,7 +23,7 @@ const ACTION =
 
 /**
  * The progress half of a Health Profile (orthopaedic or neurological): the
- * graph ("Are you getting better?"), the plan's steps, and the first / now /
+ * graph, the plan's steps, and the first / now /
  * goal table.
  *
  * Who may do what is decided by the page and passed in, so a control the
@@ -61,12 +62,11 @@ export default function ProfileProgressSection({
   planner,
   reopen,
   riskOverrides,
-  title,
   recordExtras,
   stepsExtra,
   parts,
   hiddenGraphKeys,
-  liveSession,
+  quotedAbove = null,
 }: {
   profileKind: ProfileKind;
   /** Measure keys whose lines come from a store other than the recorded
@@ -100,8 +100,6 @@ export default function ProfileProgressSection({
   reopen: boolean;
   /** A person-specific risk line for a measure, by key (ProgressGraph). */
   riskOverrides?: Record<string, { value: number; label: string }>;
-  /** The patient's heading for the graph ("Are you getting steadier?"). */
-  title?: { patient: string; clinician?: string };
   /** A card that sits with the plan's steps but is not one of them (the
    *  surgeon's precautions end date, on the heart and lung page). */
   stepsExtra?: ReactNode;
@@ -110,10 +108,8 @@ export default function ProfileProgressSection({
   parts?: { graph?: boolean; steps?: boolean; measures?: boolean };
   /** Graph lines the clinic hides from the patient's page (measure keys). */
   hiddenGraphKeys?: readonly string[];
-  /** The assigned therapist's started video session with this patient (B11):
-   *  "Record a test" leads with the guided check, where a reading taken
-   *  over video belongs. The routes' own gates are unchanged. */
-  liveSession?: { href: string; patientName: string } | null;
+  /** The measure the patient's card has already quoted (ProgressGraph). */
+  quotedAbove?: string | null;
   /** What the six-minute walk in Record a test needs (heart and lung). */
   recordExtras?: {
     patient: { sex?: "female" | "male" | null; ageYears?: number | null; heightCm?: number | null; weightKg?: number | null };
@@ -130,29 +126,42 @@ export default function ProfileProgressSection({
   const surviving = survivingKeys ?? ["pain_nprs"];
   const painOnly = (graphSeries ?? series).filter((s) => surviving.includes(s.measureKey));
   const hiddenLines = new Set(hiddenGraphKeys ?? []);
-  const drawn = (measuresFailed ? painOnly : (graphSeries ?? series)).filter((s) => !hiddenLines.has(s.measureKey));
+  // The patient's lines (patientProgress.ts): never a yes-or-no sign, and only
+  // those with two readings while any has them -- a row of tabs that each say
+  // "once it has been recorded twice" is not an answer.
+  const lines = (measuresFailed ? painOnly : (graphSeries ?? series)).filter((s) => !hiddenLines.has(s.measureKey));
+  const readable = clinician ? lines : patientGraphLines(profileKind, lines, []);
+  const drawn = clinician || !hasLineToDraw(readable) ? readable : readable.filter((s) => s.points.length >= 2);
   const showGraph = parts?.graph !== false;
-  const showSteps = parts?.steps !== false;
-  const showMeasures = parts?.measures !== false;
+  // Nothing to draw, for someone who can record: the card is its title and
+  // its two buttons. The header has already said nothing is on file.
+  const onlyButtons = clinician && !!record && drawn.length === 0 && !measuresFailed;
+  // A clinician's empty chart is the Progress card with its two buttons
+  // (Record a test, Goal and steps). The Steps and Measures cards join it once
+  // they hold something; a read that failed still says so in its own card.
+  const showSteps = parts?.steps !== false && !(planner && !goal && views.length === 0 && !goalsFailed && !stepsExtra);
+  const showMeasures = parts?.measures !== false && !(clinician && tableRows.length === 0 && !measuresFailed);
 
   return (
     <>
       {showGraph && (
-      <section aria-label="Progress" className={CARD}>
-        <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+      // The patient's page asks "Am I getting better?" once, at the top of the
+      // card this sits in, so here the graph has no card or question of its own.
+      <section aria-label="Progress" className={clinician ? CARD : undefined}>
+        <div className={`flex flex-wrap justify-between gap-3 ${onlyButtons ? "items-center" : "mb-3 items-start"}`}>
           <div className="min-w-0">
-            <h2 className="flex items-center gap-2 font-display text-lg font-bold text-slate-900">
-              {clinician ? (title?.clinician ?? "Progress") : title ? title.patient : profileKind === "neuro_parkinsons" ? "Is it holding, or getting better?" : subject === "child"
-                  ? "Is your child getting better?"
-                  : "Are you getting better?"}
-              <TutorialInfoButton section="card:health-profile" label="your progress" size="sm" />
-            </h2>
-            <p className="mt-0.5 text-sm text-slate-700">One dot per review. The green band is where we are aiming.</p>
+            {clinician && (
+              <h2 className="flex items-center gap-2 font-display text-lg font-bold text-slate-900">
+                Progress
+                <TutorialInfoButton section="card:health-profile" label="your progress" size="sm" />
+              </h2>
+            )}
+            {!onlyButtons && <p className="mt-0.5 text-sm text-slate-700">One dot per review.{(clinician || targets.length > 0) && " The green band is where we are aiming."}</p>}
           </div>
           {(record || planner) && (
             <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row print:hidden">
               {record && (
-                <button type="button" onClick={() => setRecording(true)} className={`${ACTION} bg-teal-700 text-white hover:bg-teal-800`}>
+                <button type="button" onClick={() => setRecording(true)} className={`${ACTION} border border-slate-300 bg-white text-slate-800 hover:bg-slate-50`}>
                   <i aria-hidden className="fa-solid fa-ruler text-xs" />
                   Record a test
                 </button>
@@ -170,20 +179,6 @@ export default function ProfileProgressSection({
             </div>
           )}
         </div>
-        {record && liveSession && (
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 print:hidden" data-testid="record-in-guided-assessment">
-            <p className="min-w-0 text-sm font-semibold text-slate-900">
-              You&apos;re in a video session with {liveSession.patientName} - record it in the guided check.
-            </p>
-            <a
-              href={liveSession.href}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
-            >
-              <i aria-hidden className="fa-solid fa-clipboard-check text-xs" />
-              Open the guided check
-            </a>
-          </div>
-        )}
         {notice && (
           <p role="status" className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
             {notice}
@@ -194,7 +189,7 @@ export default function ProfileProgressSection({
             {profileKind === "ortho" ? "We couldn't load the movement, strength and score readings just now." : "We couldn't load the recorded test readings just now."} Only {survivingName ?? "the Pain Map line"} {survivingName ? "are" : "is"} drawn. They are not missing - please try again in a moment.
           </p>
         )}
-        <ProgressGraph
+        {!onlyButtons && <ProgressGraph
           series={drawn}
           milestones={targets}
           profileKind={profileKind}
@@ -202,7 +197,8 @@ export default function ProfileProgressSection({
           subject={subject}
           loadFailed={measuresFailed && painOnly.length === 0}
           riskOverrides={riskOverrides}
-        />
+          quotedAbove={quotedAbove}
+        />}
       </section>
       )}
 
@@ -225,7 +221,7 @@ export default function ProfileProgressSection({
       {showMeasures && (
       <section aria-label="Measures" className={CARD}>
         <div className="mb-3">
-          <h2 className="font-display text-lg font-bold text-slate-900">{clinician ? "Measures" : subject === "child" ? "Your child's measures" : "Your measures"}</h2>
+          <h2 className="details-title font-display text-lg font-bold text-slate-900">{clinician ? "Measures" : subject === "child" ? "Your child's measures" : "Your measures"}</h2>
           <p className="mt-0.5 text-sm text-slate-700">First reading, latest reading and goal for each.</p>
         </div>
         {measuresFailed && tableRows.length === 0 ? (

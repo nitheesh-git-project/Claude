@@ -35,7 +35,7 @@ export default function TutorialInfoButton({
   if (key === null) return null;
   const chapter = chapterForSection(tutorial.role, key);
   if (!chapter) return null;
-  const dims = size === "sm" ? "h-5 w-5 text-[9px]" : "h-7 w-7 text-[11px]";
+  const dims = size === "sm" ? "h-5 w-5 text-[9px] before:-inset-y-3 before:-left-6 before:right-0" : "h-7 w-7 text-[11px] before:-inset-2";
   return (
     <button
       type="button"
@@ -43,7 +43,9 @@ export default function TutorialInfoButton({
       aria-label={`How ${label ?? chapter.title} works`}
       title={`How ${label ?? chapter.title} works`}
       data-testid="tutorial-info"
-      className={`group inline-flex shrink-0 items-center justify-center rounded-full bg-teal-50 text-teal-700 ring-1 ring-inset ring-teal-200 transition hover:scale-110 hover:bg-teal-600 hover:text-white hover:ring-teal-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 ${dims} ${className}`}
+      // The ::before is the tap area: 44px round a small mark. The small one
+      // grows leftwards, over the title it follows, never past the heading.
+      className={`group relative before:absolute before:content-[''] inline-flex shrink-0 items-center justify-center rounded-full bg-teal-50 text-teal-700 ring-1 ring-inset ring-teal-200 transition hover:bg-teal-600 hover:text-white hover:ring-teal-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 ${dims} ${className}`}
     >
       <i className="fa-solid fa-info" aria-hidden="true" />
     </button>

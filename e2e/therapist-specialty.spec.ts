@@ -36,7 +36,7 @@ test.describe("therapist specialisation", () => {
       await page.goto(`${BASE}/admin/dashboard?section=people&tab=therapists`);
       await settleNetwork(page);
 
-      // Every admin screen stays mounted behind `hidden`, so an unscoped
+      // Every opened admin screen stays mounted behind `hidden`, so an unscoped
       // locator matches the same chip on four screens nobody is looking at.
       // `:visible` is the scope that matters here -- the one screen on show.
       const filter = page.getByLabel("Filter by specialisation");

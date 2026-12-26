@@ -195,17 +195,23 @@ export default function SessionCalendarTab<T extends CalendarSession>({
       <div className="cal-month">
       <div className="flex items-center justify-between mb-3">
         <button
+          type="button"
           onClick={() => goToMonth(-1)}
-          className="text-slate-500 hover:text-slate-800 px-2 py-1 text-xs font-semibold"
+          aria-label="Previous Month"
+          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-800"
         >
-          <i className="fa-solid fa-chevron-left mr-1.5"></i>Previous Month
+          <i aria-hidden className="fa-solid fa-chevron-left sm:mr-1.5"></i>
+          <span className="max-sm:hidden">Previous Month</span>
         </button>
         <p className="font-bold text-slate-800 text-sm">{monthLabel}</p>
         <button
+          type="button"
           onClick={() => goToMonth(1)}
-          className="text-slate-500 hover:text-slate-800 px-2 py-1 text-xs font-semibold"
+          aria-label="Next Month"
+          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-800"
         >
-          Next Month<i className="fa-solid fa-chevron-right ml-1.5"></i>
+          <span className="max-sm:hidden">Next Month</span>
+          <i aria-hidden className="fa-solid fa-chevron-right sm:ml-1.5"></i>
         </button>
       </div>
 

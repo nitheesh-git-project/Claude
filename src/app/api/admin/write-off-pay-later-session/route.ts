@@ -332,7 +332,7 @@ async function reverse({
     return NextResponse.json(
       {
         error:
-          "The cost recorded for this write-off could not be removed, so nothing was changed. Check Money → Costs for a Bad debt row against this session.",
+          "The cost recorded for this write-off could not be removed, so nothing was changed. Check Money → Your costs for a Bad debt row against this session.",
       },
       { status: 500 }
     );

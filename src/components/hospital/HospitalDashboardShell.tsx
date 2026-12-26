@@ -27,7 +27,6 @@ export default function HospitalDashboardShell({
     >
       <DashboardShell
         brandLabel="Partner Panel"
-        brandIcon="fa-hospital"
         basePath="/hospital/dashboard"
         navItems={data.navItems}
         userName={data.profile?.organization_name ?? data.profile?.full_name ?? "Partner"}
@@ -36,10 +35,17 @@ export default function HospitalDashboardShell({
         userCode={data.hospitalCodeRow?.hospital_code ?? null}
         offsetTop={showDebugNav}
         sessionTimeoutMinutes={data.adminSettings.sessionTimeoutMinutes}
-        realtimeTables={["patient_referrals", "appointments", "site_settings"]}
+        realtimeTables={[
+          "patient_referrals",
+          "appointments",
+          "hospital_payout_batches",
+          "hospital_payout_requests",
+          "site_settings",
+        ]}
         headerTitle={title}
         headerSubtitle={subtitle}
       >
+        <div className="dash-readable">
         {/* A failed read is said out loud rather than rendered as "no
             referrals" or "₹0 earned" -- see AdminDataLoadBanner. */}
         {(data.loadIssues.missing.length > 0 || data.loadIssues.truncated.length > 0) && (
@@ -51,6 +57,7 @@ export default function HospitalDashboardShell({
           </div>
         )}
         {children}
+        </div>
       </DashboardShell>
     </JoinWindowProvider>
   );

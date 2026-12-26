@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import type { LiveDisplayText, LiveDisplayView } from "@/lib/assessmentRun";
 import { clockShown, type CompanionSeen } from "@/lib/companionScreen";
 import { screenStatusLine } from "@/lib/cockpit";
+import { shownPicture } from "@/lib/stepPictures";
+import StepPicture from "@/components/patient/session/StepPicture";
 import ExercisePicture from "@/components/exercises/ExercisePicture";
 import SendScreenLink from "@/components/therapist/assessment/SendScreenLink";
 
@@ -26,6 +28,7 @@ export default function PatientPreview({
   onRetry,
   seen = null,
   ended = false,
+  onCall = false,
 }: {
   firstName: string;
   text: LiveDisplayText;
@@ -37,6 +40,8 @@ export default function PatientPreview({
   seen?: CompanionSeen | null;
   /** The run has ended: no status line. */
   ended?: boolean;
+  /** The patient view is open to share in Meet: they need no screen of their own. */
+  onCall?: boolean;
 }) {
   // The mini clock reads the same server-corrected time as the patient's own
   // screen. Read in an effect, never during render.
@@ -69,7 +74,7 @@ export default function PatientPreview({
             status === "failed" ? "bg-red-900 text-red-100" : "bg-[#1e293b] text-blue-200"
           }`}
         >
-          {ended ? "All done" : line.text}
+          {ended ? "All done" : onCall && status !== "failed" ? "Patient view is open" : line.text}
         </span>
       </div>
 
@@ -79,7 +84,12 @@ export default function PatientPreview({
         </div>
         {text.exercise && (
           <div className="mx-auto mt-2 w-28" data-testid="preview-exercise">
-            <ExercisePicture picture={text.exercise.picture} name={text.title} tone="dark" />
+            <ExercisePicture picture={text.exercise.picture} name={text.title} />
+          </div>
+        )}
+        {!text.exercise && view && (
+          <div className={`mx-auto mt-2 ${shownPicture(text, view.phase).scale ? "w-full" : "max-w-[15rem]"}`} data-testid="preview-picture">
+            <StepPicture text={text} phase={view.phase} playing={false} />
           </div>
         )}
         <div className="mt-1.5 font-display text-xl font-bold leading-snug">{text.line}</div>
@@ -103,14 +113,19 @@ export default function PatientPreview({
         </p>
       )}
 
-      <p className="mt-3 text-[13px] leading-relaxed text-slate-300">
-        <strong className="text-white">Optional bigger screen.</strong> {firstName} can open{" "}
-        <span data-testid="preview-short-link" className="font-semibold text-white [overflow-wrap:anywhere]">{link?.display ?? "…"}</span> on a laptop, tablet or TV,
-        signed in as themselves. It follows this page by itself; nothing on it can be pressed.
-      </p>
-      <div className="mt-2" data-testid="open-patient-screen">
-        <SendScreenLink firstName={firstName} tone="dark" onLink={setLink} />
-      </div>
+      <details className="mt-2">
+        <summary className="flex min-h-[44px] cursor-pointer items-center text-sm font-semibold text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300">
+          Send {firstName} the screen link
+        </summary>
+        <p className="text-[13px] leading-relaxed text-slate-300">
+          {firstName} can open{" "}
+          <span data-testid="preview-short-link" className="font-semibold text-white [overflow-wrap:anywhere]">{link?.display ?? "…"}</span> on a laptop, tablet or TV,
+          signed in as themselves. It follows this page by itself; nothing on it can be pressed.
+        </p>
+        <div className="mt-2" data-testid="open-patient-screen">
+          <SendScreenLink firstName={firstName} onLink={setLink} />
+        </div>
+      </details>
     </section>
   );
 }

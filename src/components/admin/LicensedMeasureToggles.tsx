@@ -64,12 +64,9 @@ export default function LicensedMeasureToggles({
   }
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4">
-      <h3 className="text-sm font-bold text-slate-700">Licensed outcome scales</h3>
-      <p className="mt-0.5 text-xs text-slate-500">
-        These scales are copyrighted. Switch one on only once the clinic holds its licence - your
-        therapists can then record it on a patient&apos;s Health Profile. Switching one off stops new
-        recordings; scores already recorded stay on the patient&apos;s record.
+    <div>
+      <p className="text-sm text-slate-600">
+        These scales are copyrighted. Switch one on only once the clinic holds its licence. Scores already recorded stay.
       </p>
       {!readable ? (
         <p className="mt-3 text-xs font-semibold text-amber-700" role="status">
@@ -96,9 +93,9 @@ export default function LicensedMeasureToggles({
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold text-slate-800">
                     {o.label}
-                    {saving && <span className="ml-2 text-[11px] font-normal text-slate-500">Saving...</span>}
+                    {saving && <span className="ml-2 text-sm font-normal text-slate-500">Saving...</span>}
                   </span>
-                  <span className="mt-0.5 block text-[11px] leading-relaxed text-slate-500">
+                  <span className="mt-0.5 block text-sm text-slate-500">
                     {o.plainName} · {o.usedOn}
                   </span>
                 </span>

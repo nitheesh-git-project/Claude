@@ -3,12 +3,12 @@
 import type { HomeVisitAddressForm } from "@/lib/homeVisitPayment";
 
 function inputCls() {
-  return "w-full p-3 rounded-xl border border-slate-300 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-100";
+  return "w-full min-h-12 p-3 rounded-xl border border-slate-300 text-base focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-100";
 }
 
 /**
- * The address fields for a home visit, plus a placeholder where the map pin
- * will go.
+ * The address fields for a home visit. A map pin will join them later; nothing
+ * on screen says so, because a patient cannot use "coming soon".
  *
  * The map is deliberately not built yet: it needs Maps JavaScript + Places
  * enabled on the Google Cloud project and a referrer-restricted
@@ -43,7 +43,7 @@ export default function AddressForm({
   return (
     <div className="space-y-4">
       <label className="block">
-        <span className="text-sm font-semibold text-slate-700">
+        <span className="mb-1.5 block font-semibold text-slate-900">
           Flat / house number and street
         </span>
         <input
@@ -57,8 +57,8 @@ export default function AddressForm({
       </label>
 
       <label className="block">
-        <span className="text-sm font-semibold text-slate-700">
-          Area / locality <span className="font-normal text-slate-500">(optional)</span>
+        <span className="mb-1.5 block font-semibold text-slate-900">
+          Area / locality <span className="text-sm font-normal text-slate-600">(optional)</span>
         </span>
         <input
           value={value.line2 ?? ""}
@@ -69,7 +69,7 @@ export default function AddressForm({
       </label>
 
       <label className="block">
-        <span className="text-sm font-semibold text-slate-700">Nearest landmark</span>
+        <span className="mb-1.5 block font-semibold text-slate-900">Nearest landmark</span>
         <input
           value={value.landmark ?? ""}
           onChange={(e) => set("landmark", e.target.value)}
@@ -77,14 +77,14 @@ export default function AddressForm({
           className={inputCls()}
           placeholder="Opposite the SBI branch"
         />
-        <span className="mt-1 block text-[13px] text-slate-500">
+        <span className="mt-1 block text-sm text-slate-600">
           This is what actually helps your therapist find you.
         </span>
       </label>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block">
-          <span className="text-sm font-semibold text-slate-700">City</span>
+          <span className="mb-1.5 block font-semibold text-slate-900">City</span>
           <input
             value={value.city ?? ""}
             onChange={(e) => set("city", e.target.value)}
@@ -93,7 +93,7 @@ export default function AddressForm({
           />
         </label>
         <label className="block">
-          <span className="text-sm font-semibold text-slate-700">State</span>
+          <span className="mb-1.5 block font-semibold text-slate-900">State</span>
           <input
             value={value.state ?? ""}
             onChange={(e) => set("state", e.target.value)}
@@ -103,25 +103,10 @@ export default function AddressForm({
         </label>
       </div>
 
-      {/* Placeholder for the Google Maps pin picker. See this file's header
-          comment: the fields above already carry everything a booking needs,
-          so this is additive precision rather than a missing requirement. */}
-      <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-5 text-center">
-        <i className="fa-solid fa-map-location-dot text-2xl text-slate-300" />
-        <p className="mt-2 text-sm font-semibold text-slate-600">
-          Map pin coming soon
-        </p>
-        <p className="mt-1 text-[13px] leading-relaxed text-slate-500">
-          Soon you&apos;ll be able to drop a pin on the exact spot. For now, the
-          landmark above is what your therapist will navigate by - please make
-          it as specific as you can.
-        </p>
-      </div>
-
       <label className="block">
-        <span className="text-sm font-semibold text-slate-700">
+        <span className="mb-1.5 block font-semibold text-slate-900">
           Phone to call on arrival{" "}
-          <span className="font-normal text-slate-500">(optional)</span>
+          <span className="text-sm font-normal text-slate-600">(optional)</span>
         </span>
         <input
           value={value.contactPhone ?? ""}
@@ -133,7 +118,7 @@ export default function AddressForm({
       </label>
 
       <label className="block">
-        <span className="text-sm font-semibold text-slate-700">
+        <span className="mb-1.5 block font-semibold text-slate-900">
           How to get in
         </span>
         <textarea data-draft={"address:access-notes"}
@@ -144,7 +129,7 @@ export default function AddressForm({
           className={inputCls()}
           placeholder="2nd floor, no lift. Ring the bell twice. Friendly dog in the yard."
         />
-        <span className="mt-1 block text-[13px] text-slate-500">
+        <span className="mt-1 block text-sm text-slate-600">
           Floor, lift, gate code, parking, pets - anything that saves a phone
           call at your door.
         </span>

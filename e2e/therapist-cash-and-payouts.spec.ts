@@ -140,45 +140,47 @@ async function earningsScreen(page: Page) {
   await page.goto(`${BASE}/therapist/dashboard/earnings`);
   await waitForSplashToClear(page);
   const card = page.locator("#earnings");
-  await expect(card.getByText("Pending Payout")).toBeVisible();
+  await expect(page.getByTestId("earnings-summary")).toBeVisible();
   return card;
 }
 
-/** The figure printed under "Pending Payout" on the therapist's screen. */
-function pendingPayout(card: ReturnType<Page["locator"]>) {
-  return card.getByText("Pending Payout", { exact: true }).locator("xpath=following-sibling::p[1]");
+/** "Your next pay", the one place the therapist's screen says the figure. */
+function owedToYou(page: Page) {
+  return page.getByTestId("earnings-summary").getByRole("heading");
 }
 
-/** The therapist's row on Money -> Payouts, found across the list's pages. */
+/** The therapist's row on Money -> Who to pay, found across the list's pages. */
 async function payoutsRow(page: Page) {
   await page.context().addCookies(await browserCookiesFor(QA_EMAILS.admin));
   await page.goto(`${BASE}/admin/dashboard?section=money&tab=payouts`);
   await waitForSplashToClear(page);
-  await expect(page.getByRole("heading", { name: /Therapist Payouts/ }).filter({ visible: true })).toBeVisible();
-  const row = page.getByRole("row").filter({ hasText: therapist.name }).filter({ visible: true });
-  expect(await pageUntilVisible(page, "therapists", row), `${therapist.name} on Payouts`).toBe(true);
+  const pay = page.getByTestId("pay-people");
+  await expect(pay).toBeVisible();
+  await pay.getByRole("button", { name: /^Everyone/ }).click();
+  const row = pay.getByTestId("pay-row").filter({ hasText: therapist.name });
+  expect(await pageUntilVisible(page, "people", row), `${therapist.name} on Who to pay`).toBe(true);
   return row;
 }
 
-test("TCP-001: the therapist's earnings screen and the admin's Payouts row owe the same amount", async ({ browser }) => {
+test("TCP-001: the therapist's earnings screen and the admin's Who to pay row owe the same amount", async ({ browser }) => {
   test.setTimeout(120_000);
   const therapistPage = await browser.newPage();
   const adminPage = await browser.newPage();
   try {
     const card = await earningsScreen(therapistPage);
-    await expect(pendingPayout(card)).toHaveText(formatInr(owed));
+    await expect(owedToYou(therapistPage)).toHaveText(formatInr(owed));
+    await expect(therapistPage.getByTestId("earnings-summary").getByRole("button", { name: "Request payout" })).toBeVisible();
     // The two delivered sessions, the settled one marked as paid out.
     await expect(card.getByText("2 sessions", { exact: true })).toBeVisible();
-    await expect(card.getByText(formatInr(owed), { exact: true }).nth(1)).toBeVisible();
+    await expect(card.getByText(formatInr(owed), { exact: true }).filter({ visible: true }).first()).toBeVisible();
     await expect(card.getByText(formatInr(settledCut), { exact: true }).first()).toBeVisible();
 
     const row = await payoutsRow(adminPage);
-    const cells = row.getByRole("cell");
-    await expect(cells.nth(1)).toHaveText("2"); // completed
-    await expect(cells.nth(2)).toHaveText("1"); // upcoming
-    await expect(cells.nth(3)).toHaveText(formatInr(DELIVERED_PAISE + SETTLED_PAISE + UPCOMING_PAISE)); // revenue billed
-    await expect(cells.nth(4)).toHaveText(formatInr(owed + settledCut)); // therapist's share
-    await expect(cells.nth(6)).toHaveText(`${formatInr(owed)} owed`);
+    // Two done, one of them paid out already; the upcoming one earns nothing yet.
+    await expect(row.getByTestId("payout-last-paid")).toContainText("2 sessions done");
+    // No cash held, so there is no sum to show: the button is the figure.
+    await expect(row.getByTestId("pay-figures")).toHaveCount(0);
+    await expect(row.getByRole("button", { name: `Pay ${formatInr(owed)}` })).toBeVisible();
   } finally {
     await therapistPage.close();
     await adminPage.close();
@@ -228,9 +230,10 @@ test("TCP-002: cash at the door is recorded once, by the visit's own therapist, 
   const adminPage = await browser.newPage();
   try {
     const row = await payoutsRow(adminPage);
-    await expect(row.getByRole("cell").nth(6)).toHaveText(
-      `${formatInr(net)} net (${formatInr(owed)} owed − ${formatInr(cashAtDoor)} held)`
-    );
+    const figures = row.getByTestId("pay-figures");
+    await expect(figures.getByText("They earned").locator("..")).toContainText(formatInr(owed));
+    await expect(figures.getByText("Cash they hold").locator("..")).toContainText(formatInr(cashAtDoor));
+    await expect(figures.getByText("You pay").locator("..")).toContainText(formatInr(net));
   } finally {
     await adminPage.close();
   }
@@ -260,8 +263,16 @@ test("TCP-003: a payout request asks for the net figure once, and settling it cl
 
   const therapistPage = await browser.newPage();
   try {
-    const card = await earningsScreen(therapistPage);
-    await expect(card.getByRole("button", { name: "Request Pending" })).toBeVisible();
+    await earningsScreen(therapistPage);
+    // The figure they will be sent, and how the cash they hold got it there.
+    await expect(owedToYou(therapistPage)).toHaveText(formatInr(net));
+    await expect(therapistPage.getByTestId("earnings-summary")).toContainText(
+      `${formatInr(owed)} earned, less the ${formatInr(cashAtDoor)} cash you already hold.`
+    );
+    // Asked for: the card says so, and there is no button left to press.
+    const summary = therapistPage.getByTestId("earnings-summary");
+    await expect(summary).toContainText("Your payout request has been sent to the clinic.");
+    await expect(summary.getByRole("button", { name: "Request payout" })).toHaveCount(0);
   } finally {
     await therapistPage.close();
   }
@@ -293,11 +304,11 @@ test("TCP-003: a payout request asks for the net figure once, and settling it cl
   const afterTherapist = await browser.newPage();
   const afterAdmin = await browser.newPage();
   try {
-    const card = await earningsScreen(afterTherapist);
-    await expect(pendingPayout(card)).toHaveText(formatInr(0));
+    await earningsScreen(afterTherapist);
+    await expect(owedToYou(afterTherapist)).toHaveText(formatInr(0));
     await expect(afterTherapist.locator("#receipts").getByText(formatInr(net), { exact: true }).first()).toBeVisible();
     const row = await payoutsRow(afterAdmin);
-    await expect(row.getByRole("cell").nth(6)).toHaveText("Paid");
+    await expect(row.getByTestId("pay-figures")).toHaveText("Paid up");
   } finally {
     await afterTherapist.close();
     await afterAdmin.close();

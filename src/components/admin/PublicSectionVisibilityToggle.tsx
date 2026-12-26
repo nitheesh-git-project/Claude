@@ -5,6 +5,7 @@ import { useConfirm } from "@/lib/useConfirm";
 import { useRouter } from "@/lib/useRouter";
 import { useSaveSetting } from "@/lib/useSaveSetting";
 import { PUBLIC_SECTION_TOGGLES, type PublicSectionKey } from "@/lib/publicSectionVisibility";
+import SwitchButton from "@/components/SwitchButton";
 
 /**
  * Show or hide one public section (What We Promise, What We Will Not Do,
@@ -64,19 +65,15 @@ export default function PublicSectionVisibilityToggle({
         </p>
         {error && <p className="mt-1 text-red-600">{error}</p>}
       </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={optimistic}
-        aria-label={`Show ${toggle.label} on the website`}
-        onClick={() => void handleToggle()}
-        disabled={isPending}
-        className={`rounded-lg px-4 py-2 text-xs font-semibold transition disabled:opacity-60 ${
-          optimistic ? "bg-teal-700 text-white hover:bg-teal-800" : "bg-slate-200 text-slate-800 hover:bg-slate-300"
-        }`}
-      >
-        {isPending ? "Saving…" : optimistic ? "Shown" : "Hidden"}
-      </button>
+      <div className="flex shrink-0 items-center gap-2">
+        <span aria-hidden="true" className="text-sm font-semibold text-slate-700">{isPending ? "Saving…" : optimistic ? "Shown" : "Hidden"}</span>
+        <SwitchButton
+          on={optimistic}
+          aria-label={`Show ${toggle.label} on the website`}
+          onClick={() => void handleToggle()}
+          disabled={isPending}
+        />
+      </div>
       {dialog}
     </div>
   );

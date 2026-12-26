@@ -65,7 +65,7 @@ export default function Modal({
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="text-slate-500 hover:text-slate-700 text-2xl leading-none shrink-0"
+              className="-mr-2 -mt-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-2xl leading-none text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
             >
               &times;
             </button>

@@ -37,7 +37,7 @@ async function openDrawer(browser: Browser, sessionCode: string) {
   await ctx.addCookies(await browserCookiesFor(QA_EMAILS.admin));
   const page = await ctx.newPage();
   await page.goto(`${BASE}/admin/dashboard?section=sessions&tab=all`, { waitUntil: "domcontentloaded" });
-  // Exact: every screen stays mounted, so a substring match also finds the
+  // Exact: every opened screen stays mounted, so a substring match also finds the
   // global search and Payment History's own filter.
   await page.getByPlaceholder(/Search patient, therapist, session ID/).filter({ visible: true }).fill(sessionCode);
   const row = page.getByRole("row").filter({ hasText: sessionCode }).filter({ visible: true });

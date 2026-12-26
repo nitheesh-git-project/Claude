@@ -59,11 +59,9 @@ export default function AppearanceForm({ mode }: { mode: ThemeMode }) {
   }
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6" data-testid="appearance">
-      <h2 className="font-bold text-lg text-slate-800 mb-1">Appearance</h2>
-      <p className="max-w-2xl text-xs text-slate-500">
-        How the whole app looks to every visitor - the website, booking and every dashboard. Printed pages,
-        receipts, exports and emails always stay light.
+    <div data-testid="appearance">
+      <p className="text-sm text-slate-600">
+        The whole app, for every visitor. Printed pages, receipts and emails always stay light.
       </p>
 
       <div role="radiogroup" aria-label="Appearance" className="mt-5 grid gap-3 sm:grid-cols-3">

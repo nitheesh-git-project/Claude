@@ -760,6 +760,8 @@ export type PlanItemView = {
   picture: Exercise["picture"];
   steps: readonly string[];
   dose: string;
+  /** The dose's own numbers, for the same line in Hindi (exerciseHindi.ts). */
+  amount: ExerciseDose;
   note: string | null;
   safety: string;
   /** "Do this with another adult beside you." for an exercise that needs one. */
@@ -769,6 +771,14 @@ export type PlanItemView = {
 };
 
 export type PlanView = { planId: string; version: number; publishedAt: string; items: PlanItemView[] };
+
+export type HomeExercisesRead = { status: "ok"; view: PlanView | null } | { status: "not_migrated" } | { status: "unreadable" };
+
+/** Whether there is a card at all: exercises to do, or a failed read to own
+ *  up to. With none taught yet the page has nothing here, not an empty box. */
+export function hasHomeExercises(read: HomeExercisesRead): boolean {
+  return read.status === "unreadable" || (read.status === "ok" && !!read.view && read.view.items.length > 0);
+}
 
 export const HELPER_LINE = { patient: "Do this with another adult beside you.", parent: "Do this together with your child." } as const;
 
@@ -794,6 +804,7 @@ export function exercisePlanView(plan: ExercisePlan, events: readonly TeachingEv
       picture: ex.picture,
       steps: ex.steps,
       dose: doseText(item.dose),
+      amount: item.dose,
       note: item.dose.note,
       safety: ex.safety,
       helperLine: ex.needsHelper ? (opts.parent ? HELPER_LINE.parent : HELPER_LINE.patient) : null,

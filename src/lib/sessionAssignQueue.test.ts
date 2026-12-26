@@ -5,6 +5,8 @@ import {
   confirmationIsOverdue,
   confirmsOnAssign,
   needsConfirming,
+  neverClosed,
+  NEVER_CLOSED_AFTER_MS,
   needsTherapist,
   programmePickWarning,
   programmeTherapistFor,
@@ -163,5 +165,23 @@ describe("pay-later bookings wait for approval", () => {
     expect(awaitsPayLaterApproval({ ...pending, pay_later_approval: "approved" })).toBe(false);
     expect(awaitsPayLaterApproval({ ...pending, status: "cancelled" })).toBe(false);
     expect(needsTherapist({ ...pending, pay_later_approval: "approved" }, false)).toBe(true);
+  });
+});
+
+describe("neverClosed", () => {
+  const now = Date.parse("2026-12-24T12:00:00Z");
+  const at = (ms: number) => new Date(now - ms).toISOString();
+  const open: AssignQueueRow = { ...draft, status: "confirmed", therapist_id: "t1" };
+
+  it("waits the rest of the therapist's day before it is a job", () => {
+    expect(neverClosed({ ...open, slot_time: at(NEVER_CLOSED_AFTER_MS - 60_000) }, now)).toBe(false);
+    expect(neverClosed({ ...open, slot_time: at(NEVER_CLOSED_AFTER_MS + 60_000) }, now)).toBe(true);
+  });
+
+  it("is only a confirmed session with a therapist", () => {
+    const slot_time = at(3 * NEVER_CLOSED_AFTER_MS);
+    expect(neverClosed({ ...open, slot_time, status: "completed" }, now)).toBe(false);
+    expect(neverClosed({ ...open, slot_time, therapist_id: null }, now)).toBe(false);
+    expect(neverClosed({ ...open, slot_time: null }, now)).toBe(false);
   });
 });

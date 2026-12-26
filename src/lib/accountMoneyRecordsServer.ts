@@ -28,7 +28,7 @@ export async function readAccountMoneyRecords(
     reference: typeof reference === "string" && reference ? reference : null,
   });
 
-  const [payments, payLater, programmes, homeVisits, refunds, payouts, requests, settlements] = await Promise.all([
+  const [payments, payLater, programmes, homeVisits, refunds, payouts, requests, settlements, hospitalPayouts, hospitalRequests] = await Promise.all([
     admin
       .from("payments")
       .select("amount_paise, captured_amount_paise, status, razorpay_payment_id, razorpay_order_id, created_at")
@@ -77,12 +77,25 @@ export async function readAccountMoneyRecords(
       .or(`therapist_id.eq.${userId},hospital_id.eq.${userId}`)
       .order("recognised_at", { ascending: false })
       .limit(CAP),
+    admin
+      .from("hospital_payout_batches")
+      .select("amount_paise, method, created_at")
+      .eq("hospital_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(CAP),
+    admin
+      .from("hospital_payout_requests")
+      .select("requested_amount_paise, status, requested_at")
+      .eq("hospital_id", userId)
+      .order("requested_at", { ascending: false })
+      .limit(CAP),
   ]);
 
-  // razorpay_refunds is new; a database without it has no refunds to show.
+  // Newer tables; a database without them has nothing of theirs to show.
   const missing = (e: { code?: string } | null) => !!e && (e.code === "42P01" || e.code === "PGRST205");
   const reads = [payments, payLater, programmes, homeVisits, payouts, requests, settlements];
-  if (reads.some((r) => r.error) || (refunds.error && !missing(refunds.error))) return { ok: false };
+  const newer = [refunds, hospitalPayouts, hospitalRequests];
+  if (reads.some((r) => r.error) || newer.some((r) => r.error && !missing(r.error))) return { ok: false };
 
   const records: MoneyRecord[] = [];
   for (const p of payments.data ?? []) {
@@ -104,6 +117,12 @@ export async function readAccountMoneyRecords(
     records.push(rec("payout", p.amount_paise, p.method, p.created_at, null));
   }
   for (const p of requests.data ?? []) {
+    records.push(rec("payout_request", p.requested_amount_paise, p.status, p.requested_at, null));
+  }
+  for (const p of hospitalPayouts.data ?? []) {
+    records.push(rec("hospital_payout", p.amount_paise, p.method, p.created_at, null));
+  }
+  for (const p of hospitalRequests.data ?? []) {
     records.push(rec("payout_request", p.requested_amount_paise, p.status, p.requested_at, null));
   }
   for (const p of settlements.data ?? []) {

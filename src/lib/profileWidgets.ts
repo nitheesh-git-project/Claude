@@ -131,7 +131,7 @@ const SECTIONS: readonly ProfileWidget[] = [
   {
     key: "progress_graph",
     label: "Progress graph",
-    description: "\"Are you getting better?\" - one dot per review against the goal band.",
+    description: "\"Am I getting better?\" - one dot per review against the goal band.",
     kinds: ALL,
     defaultVisible: true,
     locked: false,

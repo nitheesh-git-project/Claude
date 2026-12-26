@@ -160,7 +160,7 @@ test("NTR-006: Home lists a session waiting for payment, and cancelling it clear
   await row.getByRole("button", { name: "Cancel Session" }).click();
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toContainText("nothing to refund");
-  await dialog.getByRole("button", { name: "OK" }).click();
+  await dialog.getByRole("button", { name: "Cancel session" }).click();
   await expect(page.getByTestId("home-awaiting-payment-row").filter({ hasText: concern })).toHaveCount(0, {
     timeout: 30_000,
   });

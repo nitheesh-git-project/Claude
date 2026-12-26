@@ -28,7 +28,14 @@ describe("sessionsSummary", () => {
       NOW
     );
     expect(s).toMatchObject({ upcoming: 3, done: 1, cancelled: 1 });
-    expect(s.next?.id).toBe("f");
+    // Two hours in, it waits to be marked done: not the next session.
+    expect(s.next?.id).toBe("b");
+  });
+
+  it("keeps a session that has just started as the next one", () => {
+    const running = { id: "now", status: "confirmed", slotTime: at(-0.5) };
+    const later = { id: "later", status: "confirmed", slotTime: at(5) };
+    expect(sessionsSummary([later, running], NOW).next?.id).toBe("now");
   });
 
   it("has no next session when nothing is ahead", () => {
@@ -128,16 +135,17 @@ describe("availabilitySummary", () => {
 
 
 describe("progressHeadline", () => {
-  it("waits for the first session before saying anything", () => {
-    expect(progressHeadline({ verdict: "better" }, { awaitingTherapist: true, parent: false })).toMatch(/first session/);
-  });
   it("speaks in the parent's voice for a child's record", () => {
-    expect(progressHeadline({ verdict: "better" }, { awaitingTherapist: false, parent: true })).toBe("Yes, your child is improving");
+    expect(progressHeadline({ verdict: "better" }, { parent: true })).toBe("Yes, your child is improving");
   });
   it("never alarms on a reading that went the wrong way", () => {
-    expect(progressHeadline({ verdict: "worse" }, { awaitingTherapist: false, parent: false })).toBe("Worth raising at your next session");
+    expect(progressHeadline({ verdict: "worse" }, { parent: false })).toBe("Worth raising at your next session");
+  });
+  it("points at the other results when only they have moved", () => {
+    expect(progressHeadline(null, { parent: false, otherResults: true })).toBe("See how each result is changing");
+    expect(progressHeadline({ verdict: "better" }, { parent: false, otherResults: true })).toMatch(/^Yes/);
   });
   it("asks for two readings before it reads a trend", () => {
-    expect(progressHeadline(null, { awaitingTherapist: false, parent: false })).toMatch(/two readings/);
+    expect(progressHeadline(null, { parent: false })).toMatch(/two readings/);
   });
 });

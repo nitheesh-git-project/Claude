@@ -96,7 +96,7 @@ export default function AdminLoginCard({
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-slate-800 hover:bg-slate-900 disabled:opacity-60 text-white font-bold py-3 rounded-xl transition"
+            className="w-full bg-slate-800 hover:bg-slate-900 disabled:opacity-60 text-white text-sm font-bold min-h-12 px-4 rounded-xl transition"
           >
             {loading ? "Signing in..." : "Sign In"}
           </button>

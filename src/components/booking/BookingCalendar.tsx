@@ -154,7 +154,7 @@ export default function BookingCalendar({
           disabled={!canGoBack}
           aria-label="Previous month"
           className={`${
-            compact ? "w-7 h-7 text-xs" : "w-11 h-11"
+            compact ? "size-9 text-xs pointer-coarse:size-11" : "w-11 h-11"
           } rounded-xl text-slate-600 hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-transparent transition focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600`}
         >
           <i className="fa-solid fa-chevron-left" aria-hidden="true"></i>
@@ -173,7 +173,7 @@ export default function BookingCalendar({
           disabled={!canGoForward}
           aria-label="Next month"
           className={`${
-            compact ? "w-7 h-7 text-xs" : "w-11 h-11"
+            compact ? "size-9 text-xs pointer-coarse:size-11" : "w-11 h-11"
           } rounded-xl text-slate-600 hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-transparent transition focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600`}
         >
           <i className="fa-solid fa-chevron-right" aria-hidden="true"></i>
@@ -244,7 +244,6 @@ export default function BookingCalendar({
               })} ${compact ? BOOKING_DAY_CELL_COMPACT : BOOKING_DAY_CELL}`}
               initial={showCue ? { scale: 0.85 } : false}
               animate={showCue ? { scale: 1 } : undefined}
-              whileTap={cell.bookable && !reduceMotion ? { scale: 0.94 } : undefined}
               transition={{ duration: 0.28, ease: "easeOut" }}
             >
               {cell.dayOfMonth}

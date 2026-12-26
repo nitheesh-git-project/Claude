@@ -99,21 +99,21 @@ export function therapistReadiness(input: TherapistReadinessInput): ReadinessIte
     {
       key: "roster",
       label: "Working hours on the roster",
-      why: "With no hours, nothing can offer them a session - the automatic assigner reads the roster, and so does the Day view an admin answers the phone from.",
+      why: "With no hours, patients are never offered a time with them.",
       met: input.weeklyHourCount > 0,
       blocksAutoAssign: true,
     },
     {
       key: "revenue_share",
       label: "Revenue share set",
-      why: "Their pay is worked out from this. With it unset a completed session contributes nothing to what they are owed, and no screen says why.",
+      why: "Their pay is worked out from this, so without it they are owed nothing.",
       met: shareSet,
       blocksAutoAssign: true,
     },
     {
       key: "specialisation",
       label: "Specialisation recorded",
-      why: "It is what a patient reads on /team and what an admin filters by when a referral needs a particular clinician.",
+      why: "Patients read it on the team page, and it decides who they are matched with.",
       met: !!input.specialization?.trim(),
       // Advisory only. A missing specialisation costs a patient a sentence
       // on a profile page; it does not make an assignment wrong, and

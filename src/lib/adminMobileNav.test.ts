@@ -8,7 +8,7 @@ const full: NavSection[] = [
     icon: "fa-inbox",
     tabs: [
       { key: "overview", label: "Today" },
-      { key: "todo", label: "To-do" },
+      { key: "todo", label: "Approvals" },
       { key: "risk", label: "Risk" },
     ],
   },
@@ -39,8 +39,8 @@ const full: NavSection[] = [
 ];
 
 describe("adminShortcuts", () => {
-  it("offers Today and the To-do list to a Master Admin", () => {
-    expect(adminShortcuts(full).map((s) => s.label)).toEqual(["Today", "To-do"]);
+  it("offers Today and Approvals to a Master Admin", () => {
+    expect(adminShortcuts(full).map((s) => s.label)).toEqual(["Today", "Approvals"]);
   });
 
   it("skips a screen the scope cannot open", () => {
@@ -74,6 +74,14 @@ describe("filterAdminScreens", () => {
 
   it("matches every screen of a section by the section's name", () => {
     expect(filterAdminScreens(full, "sessions").map((m) => m.tab)).toEqual(["schedule", "all"]);
+  });
+
+  it("finds a screen inside a tab by its own name, and only once", () => {
+    const more = [
+      { key: "settings", label: "Settings", icon: "fa-sliders", tabs: [{ key: "more", label: "Rarely used", visibleSubs: [{ key: "list", label: "Rarely used" }, { key: "emails", label: "Emails" }] }] },
+    ];
+    expect(filterAdminScreens(more, "email")).toMatchObject([{ tab: "more", sub: "emails", label: "Emails" }]);
+    expect(filterAdminScreens(more, "rarely")).toHaveLength(1);
   });
 
   it("matches a screen by its group caption", () => {

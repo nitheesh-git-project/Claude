@@ -6,6 +6,7 @@ import type { CockpitFailure, PatientControl } from "@/lib/cockpit";
 import { serverOffsetMs } from "@/lib/companionScreen";
 import { createLatestWins, type LatestWins } from "@/lib/latestWins";
 import type { SessionProtocol } from "@/lib/sessionProtocols";
+import type { AnsweredBefore } from "@/lib/sessionPrepServer";
 import { postDisplay } from "@/components/therapist/assessment/api";
 import type { PreviewStatus } from "@/components/therapist/assessment/PatientPreview";
 
@@ -24,9 +25,11 @@ export function useDisplaySender(input: {
   runId: string;
   protocol: SessionProtocol;
   startingText: LiveDisplayText;
+  /** Questionnaires the patient answered before the call, by measure. */
+  answeredBefore?: AnsweredBefore;
   onFailure: (failure: CockpitFailure) => void;
 }) {
-  const { runId, protocol } = input;
+  const { runId, protocol, answeredBefore } = input;
   const [view, setView] = useState<LiveDisplayView | null>(null);
   const [offsetMs, setOffsetMs] = useState(0);
   const [status, setStatus] = useState<PreviewStatus>("idle");
@@ -62,7 +65,7 @@ export function useDisplaySender(input: {
     (stepId: string, control: PatientControl, immediate = false) => {
       const target = protocol.steps.find((s) => s.id === stepId);
       if (!target) return;
-      const built = buildLiveDisplay({ protocol, step: target, phase: control.phase, startClock: control.startClock });
+      const built = buildLiveDisplay({ protocol, step: target, phase: control.phase, startClock: control.startClock, answered: (target.measures ?? []).some((m) => !!answeredBefore?.[m.measureKey]) });
       if (built.ok) setText(built.write.display);
       setActiveControl(control.key);
       setStatus("sending");
@@ -71,7 +74,7 @@ export function useDisplaySender(input: {
       senderRef.current?.push(req);
       if (immediate) senderRef.current?.flush();
     },
-    [protocol]
+    [protocol, answeredBefore]
   );
 
   const retry = useCallback(() => {

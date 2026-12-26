@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useToast } from "@/lib/toast";
 import { useRouter } from "@/lib/useRouter";
+import { PROFILE_SECONDARY } from "@/components/profile/profileButtons";
 
 export default function RequestConditionAccessButton({ patientId }: { patientId: string }) {
   const [isPending, startTransition] = useTransition();
@@ -19,7 +20,7 @@ export default function RequestConditionAccessButton({ patientId }: { patientId:
         body: JSON.stringify({ patientId }),
       });
       if (res.ok) {
-        show("Access requested. An admin will review it.");
+        show("Access requested. The clinic will review it.");
         router.refresh();
       } else {
         const data = await res.json().catch(() => ({}));
@@ -33,7 +34,7 @@ export default function RequestConditionAccessButton({ patientId }: { patientId:
       <button
         onClick={handleRequest}
         disabled={isPending}
-        className="bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-sm font-semibold px-4 py-2.5 rounded-lg transition"
+        className={PROFILE_SECONDARY}
       >
         {isPending ? "Requesting..." : "Request access to edit"}
       </button>

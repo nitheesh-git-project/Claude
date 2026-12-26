@@ -3,7 +3,6 @@ import {
   buildSystemHealth,
   copyTextFor,
   formatCheckedAgo,
-  healthBannerText,
   needsPerson,
   summarizeHealth,
   STATUS_LABEL,
@@ -575,38 +574,6 @@ describe("summarizeHealth", () => {
   });
 });
 
-describe("healthBannerText", () => {
-  it("says nothing when nothing is red", () => {
-    // Amber is "look at this today", and a banner on Today for it is a
-    // banner an admin learns to dismiss without reading.
-    expect(healthBannerText(buildSystemHealth(ALL_WELL))).toBeNull();
-    const amber = buildSystemHealth({
-      ...ALL_WELL,
-      google: { state: "connected", meetScope: false },
-    });
-    expect(healthBannerText(amber)).toBeNull();
-  });
-
-  it("names the red check and carries its own headline", () => {
-    const banner = healthBannerText(
-      buildSystemHealth({ ...ALL_WELL, webhookSecretConfigured: false })
-    )!;
-    expect(banner.title).toBe("Payment Confirmations needs you");
-    expect(banner.detail).toContain("browser alone");
-  });
-
-  it("reads as a list when more than one is red", () => {
-    const banner = healthBannerText(
-      buildSystemHealth({
-        ...ALL_WELL,
-        webhookSecretConfigured: false,
-        google: { state: "broken", deadToken: true, detail: "invalid_grant", credential: null, clientId: null },
-      })
-    )!;
-    expect(banner.title).toBe("Payment Confirmations and Google Connection need you");
-  });
-});
-
 describe("formatCheckedAgo", () => {
   it("rounds down to whole minutes and reads as English", () => {
     expect(formatCheckedAgo(0)).toBe("just now");
@@ -628,7 +595,7 @@ describe("copyTextFor", () => {
   it("carries the status, the headline and every step", () => {
     const check = buildSystemHealth({ ...ALL_WELL, webhookSecretConfigured: false })[0];
     const text = copyTextFor(check);
-    expect(text).toContain("Payment Confirmations - Needs you now");
+    expect(text).toContain("Payment confirmations - Needs you now");
     expect(text).toContain(check.headline);
     for (const step of check.fix) expect(text).toContain(step);
     expect(text).toContain("1.");

@@ -279,7 +279,7 @@ export default function AdminProgrammesTab({
                 title={STAGE_HINT[stage]}
                 onClick={() => set("stage", selected ? "" : stage)}
                 className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 transition ${
-                  selected ? "bg-slate-800 text-white ring-slate-800" : "bg-white text-slate-700 ring-slate-200 hover:bg-slate-50"
+                  selected ? "bg-teal-700 text-white ring-teal-700" : "bg-white text-slate-700 ring-slate-200 hover:bg-slate-50"
                 }`}
               >
                 {STAGE_LABEL[stage]} <span className="tabular-nums">{counts[stage]}</span>
@@ -514,11 +514,11 @@ function ProgrammeListRow({ row, canSeeMoney, onOpen }: { row: ProgrammeRow; can
         </p>
       </div>
       <div className="min-w-0">
-        <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 xl:hidden">Patient</p>
+        <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 xl:hidden">Patient</p>
         <p className="font-bold text-slate-900 [overflow-wrap:anywhere]">{row.patientName}</p>
       </div>
       <div className="min-w-0">
-        <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 xl:hidden">Therapist</p>
+        <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 xl:hidden">Therapist</p>
         <p className="text-slate-700 [overflow-wrap:anywhere]">{row.therapistName ?? "Not chosen yet"}</p>
         {row.nextSession && (
           <p className="mt-0.5 text-[11px] text-slate-500">
@@ -533,7 +533,11 @@ function ProgrammeListRow({ row, canSeeMoney, onOpen }: { row: ProgrammeRow; can
         {canSeeMoney && row.money ? (
           <>
             <p className="font-semibold text-slate-800">
-              {row.money.paidPaise != null ? inr(row.money.paidPaise) : `${inr(row.money.listPricePaise)} offered`}
+              {row.money.paidPaise != null
+                ? inr(row.money.paidPaise)
+                : row.paymentMode === "cash_on_visit"
+                  ? "Cash at each visit"
+                  : `${inr(row.money.listPricePaise)} offered`}
             </p>
             {row.money.discountPaise > 0 && (
               <p className="text-[11px] text-emerald-700">
@@ -690,7 +694,7 @@ function ProgrammeDrawer({
                 </p>
               )}
             </div>
-            <button type="button" onClick={onClose} aria-label="Close" className="text-xl leading-none text-slate-500 hover:text-slate-700">
+            <button type="button" onClick={onClose} aria-label="Close" className="-mr-2 -mt-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-2xl leading-none text-slate-600 transition hover:bg-slate-100 hover:text-slate-900">
               {"×"}
             </button>
           </div>
@@ -798,7 +802,7 @@ function ProgrammeDrawer({
                       onClick={onManagePurchase}
                       className="rounded-lg border border-slate-300 px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
                     >
-                      Change therapist or extend expiry
+                      Change therapist or give more time
                     </button>
                   )}
                   {/* Money's own control, on its own route (refund-package /
@@ -856,7 +860,7 @@ function ProgrammeDrawer({
                               )
                             : post("/api/admin/withdraw-care-plan", { carePlanId: row.carePlanId, reason })
                       }
-                      className="rounded-lg bg-slate-800 px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-60"
+                      className="rounded-lg bg-teal-700 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
                     >
                       {busy ? "Saving…" : mode === "reject" ? "Turn it down" : mode === "refund" ? "Refund" : "Withdraw"}
                     </button>

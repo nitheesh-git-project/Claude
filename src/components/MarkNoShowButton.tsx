@@ -10,8 +10,11 @@ import { debugNow, debugNowHeaders } from "@/lib/debugNow";
 export default function MarkNoShowButton({
   appointmentId,
   slotTime,
+  large = false,
 }: {
   appointmentId: string;
+  /** The therapist's session card: a full-size target beside Done. */
+  large?: boolean;
   /** The session's start. Before it a no-show cannot be marked (the route
    *  refuses it, and so does this button -- it used to open its confirmation
    *  for a session still ahead and only fail afterwards). */
@@ -85,7 +88,9 @@ export default function MarkNoShowButton({
         type="button"
         onClick={handleMarkNoShow}
         disabled={isPending}
-        className="bg-slate-100 hover:bg-slate-200 disabled:opacity-60 text-slate-700 text-[11px] font-semibold px-3 py-1.5 rounded-lg transition"
+        className={`bg-slate-100 hover:bg-slate-200 disabled:opacity-60 text-slate-700 font-semibold rounded-lg transition ${
+          large ? "min-h-[44px] px-4 text-sm" : "px-3 py-1.5 text-[11px]"
+        }`}
       >
         No-Show
       </button>

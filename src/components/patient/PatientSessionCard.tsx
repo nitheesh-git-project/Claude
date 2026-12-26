@@ -1,4 +1,6 @@
+import { sessionStatusStyle } from "@/lib/sessionStatusStyle";
 import RescheduleSessionButton from "@/components/patient/RescheduleSessionButton";
+import { clinicMessageLink } from "@/lib/contactLinks";
 import { patientRescheduleBlock } from "@/lib/patientReschedule";
 import type { ReactNode } from "react";
 import Link from "next/link";
@@ -30,15 +32,6 @@ import { formatRupees } from "@/lib/formatMoney";
 import PatientSessionSummary from "@/components/patient/PatientSessionSummary";
 import { patientSummaryState, summaryPlanHref } from "@/lib/sessionSummary";
 
-const STATUS_STYLES: Record<string, string> = {
-  requested: "text-amber-700 bg-amber-50",
-  confirmed: "text-teal-700 bg-teal-50",
-  completed: "text-slate-600 bg-slate-100",
-  cancelled: "text-red-700 bg-red-50",
-};
-
-const NO_SHOW_STYLE = "text-orange-700 bg-orange-50";
-
 /** The columns sessionPatientActions.ts reads, from the dashboard's row. */
 export function sessionActionRowOf(
   data: PatientDashboardData,
@@ -65,7 +58,9 @@ export function sessionActionRowOf(
 export function renderPatientSessionCard(
   data: PatientDashboardData,
   a: PatientDashboardData["appointments"][number],
-  visit: ReturnType<PatientDashboardData["visitDetailById"]["get"]> | null = null
+  visit: ReturnType<PatientDashboardData["visitDetailById"]["get"]> | null = null,
+  /** The session coming up next: marked, and the one teal-edged card. */
+  { lead = false }: { lead?: boolean } = {}
 ): ReactNode {
   const { profile, therapistMap, categoryPriceMap, purchaseCodeById, programmeTagByPurchase, adminSettings } = data;
     // The programme this session was drawn from, by its ID and progress
@@ -89,6 +84,10 @@ export function renderPatientSessionCard(
     const paymentView = patientPaymentView(actionRow, data.nowMs, data.unassignedRescueHours);
     const joinHeld = joinHeldForPayment(actionRow);
     const isHomeVisit = visit?.visit_mode === "home_visit";
+    // Bought as one visit, so cancelling in time sends the money back.
+    const visitRefunds =
+      a.payment_status === "paid" && !!visitPurchaseId && data.refundableVisitPurchaseIds.has(visitPurchaseId);
+    const sessionKept = Boolean(a.package_purchase_id || visitPurchaseId) && !visitRefunds;
     // Whether the patient may move this session themselves
     // (patientReschedule.ts), judged on the page's request clock; the route
     // re-checks on the debug-aware one. Null means movable.
@@ -101,6 +100,12 @@ export function renderPatientSessionCard(
       rescheduleCount: a.patient_reschedule_count ?? 0,
       noShow: a.no_show,
     });
+    const messageUs = clinicMessageLink({
+      whatsappNumber: adminSettings.whatsappNumber,
+      contactEmail: adminSettings.contactEmail,
+      subject: `Change my session${a.session_code ? ` ${a.session_code}` : ""}`,
+      text: `Hello, I'd like to change my session on ${formatSlotTime(a.slot_time, a.timezone)}${a.session_code ? ` (Ref ${a.session_code})` : ""}.`,
+    });
     const cancelProps = {
       appointmentId: a.id,
       paid: a.payment_status === "paid",
@@ -110,6 +115,8 @@ export function renderPatientSessionCard(
         : adminSettings.onlineCancellationRefundHours,
       payLater: a.payment_terms === "pay_later",
       viaProgramme: Boolean(a.package_purchase_id || visit?.home_visit_purchase_id),
+      homeVisit: Boolean(visit?.home_visit_purchase_id),
+      visitRefunds,
       refundablePaise:
         a.payment_status === "paid"
           ? Math.max(0, (a.amount_paid_paise ?? 0) - (a.refund_amount_paise ?? 0))
@@ -118,7 +125,11 @@ export function renderPatientSessionCard(
       serverNowMs: data.nowMs,
     };
     return (
-      <div className="p-4 rounded-xl border border-slate-200 text-sm space-y-3">
+      <div
+        {...(lead ? { "data-testid": "next-session" } : {})}
+        className={`p-4 rounded-xl border bg-white text-sm space-y-3 ${lead ? "border-teal-600 ring-1 ring-teal-600" : "border-slate-200"}`}
+      >
+        {lead && <p className="text-[13px] font-semibold uppercase tracking-wide text-teal-700">Your next session</p>}
         {visit?.visit_mode === "home_visit" && (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-2.5 py-1 text-[13px] font-bold uppercase tracking-wide text-teal-700">
             <i className="fa-solid fa-house-medical" /> Home visit
@@ -172,7 +183,7 @@ export function renderPatientSessionCard(
                 clinic's (patientSessionStatus). */}
             <span
               className={`font-semibold px-3 py-1 rounded-full ${
-                a.no_show ? NO_SHOW_STYLE : STATUS_STYLES[a.status] ?? "text-slate-600 bg-slate-100"
+                sessionStatusStyle(a.status, a.no_show)
               }`}
             >
               {patientSessionStatus({
@@ -367,7 +378,7 @@ export function renderPatientSessionCard(
             </p>
             <p className="text-amber-900">
               We&apos;re sorry. {a.payment_status === "paid"
-                ? a.package_purchase_id || visit?.home_visit_purchase_id
+                ? sessionKept
                   ? "You can cancel it and have the session back on your programme, or pick a new time."
                   : "You can cancel it for a full refund, or pick a new time."
                 : "You can cancel it - nothing has been charged - or pick a new time."}{" "}
@@ -391,6 +402,8 @@ export function renderPatientSessionCard(
                 noTherapistInTime
                 payLater={a.payment_terms === "pay_later"}
                 viaProgramme={Boolean(a.package_purchase_id || visit?.home_visit_purchase_id)}
+                homeVisit={Boolean(visit?.home_visit_purchase_id)}
+                visitRefunds={visitRefunds}
                 refundablePaise={
                   a.payment_status === "paid"
                     ? Math.max(0, (a.amount_paid_paise ?? 0) - (a.refund_amount_paise ?? 0))
@@ -398,7 +411,7 @@ export function renderPatientSessionCard(
                 }
                 cutoffMinutes={null}
                 serverNowMs={data.nowMs}
-                label={a.payment_status === "paid" && !a.package_purchase_id && !visit?.home_visit_purchase_id ? "Cancel and refund" : "Cancel session"}
+                label={a.payment_status === "paid" && !sessionKept ? "Cancel and refund" : "Cancel session"}
               />
             </div>
           </div>
@@ -502,9 +515,20 @@ export function renderPatientSessionCard(
             // nobody hunts for a Reschedule that is not there.
             const ahead = (a.status === "requested" || a.status === "confirmed") && !!a.slot_time && Date.parse(a.slot_time) > data.nowMs;
             return ahead ? (
-              <p data-testid="reschedule-unavailable" className="basis-full text-xs text-slate-600">
-                Reschedule isn&apos;t available: {block}
-              </p>
+              <div data-testid="reschedule-unavailable" className="basis-full text-sm text-slate-700">
+                <p>{block}</p>
+                {messageUs && (
+                  <a
+                    href={messageUs.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-base font-semibold text-slate-800 transition hover:border-teal-500"
+                  >
+                    <i className={`fa-solid ${messageUs.icon} text-teal-700`} aria-hidden="true" />
+                    {messageUs.label}
+                  </a>
+                )}
+              </div>
             ) : null;
           })()}
           {rescue === "none" && moveBlock !== null && (a.status === "requested" || a.status === "confirmed") && (

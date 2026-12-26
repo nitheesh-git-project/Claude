@@ -136,14 +136,16 @@ const variantClasses: Record<NonNullable<MotionButtonProps["variant"]>, string> 
   primary:
     "bg-teal-700 text-white shadow-lg shadow-teal-900/15 hover:bg-teal-800",
   secondary:
-    "bg-white text-slate-700 border border-slate-200 hover:border-slate-300 shadow-sm",
+    "bg-white text-slate-700 border border-slate-200 hover:border-slate-400 hover:bg-slate-50 shadow-sm",
   dark: "bg-slate-900 text-white hover:bg-slate-800 shadow-lg shadow-slate-900/20",
   ghost: "bg-white/10 text-white border border-white/25 hover:bg-white/15 backdrop-blur",
   purple:
     "bg-purple-700 text-white shadow-lg shadow-purple-900/15 hover:bg-purple-800",
 };
 
-/** A CTA link with a spring press/hover response and a sliding-arrow micro-interaction. */
+/** The public site's main button link. It answers with its colour and the
+ *  shared press (globals.css); it does not grow or lift, because a button that
+ *  moves on hover slides out from under the pointer at its edge and flickers. */
 export function MotionButton({
   href,
   children,
@@ -153,20 +155,15 @@ export function MotionButton({
   fullWidth = false,
 }: MotionButtonProps) {
   return (
-    <motion.div
-      whileHover={{ scale: 1.03, y: -2 }}
-      whileTap={{ scale: 0.97, y: 0 }}
-      transition={{ type: "spring", stiffness: 400, damping: 22 }}
-      className={fullWidth ? "block w-full" : "inline-block"}
+    <Link
+      href={href}
+      onClick={onClick}
+      className={`group inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-6 py-3 text-center text-sm font-semibold transition ${
+        fullWidth ? "w-full" : ""
+      } ${variantClasses[variant]} ${className}`}
     >
-      <Link
-        href={href}
-        onClick={onClick}
-        className={`group inline-flex items-center gap-2 font-semibold rounded-xl px-6 py-3.5 text-sm transition-colors ${variantClasses[variant]} ${className}`}
-      >
-        {children}
-      </Link>
-    </motion.div>
+      {children}
+    </Link>
   );
 }
 
@@ -198,7 +195,7 @@ export function FloatingOrbs({ className = "" }: { className?: string }) {
   );
 }
 
-/** Fades/scales a whole card in on view, plus a gentle hover lift - used for grid cards. */
+/** Fades a whole card in on view - used for grid cards. */
 export function AnimatedCard({
   children,
   className = "",
@@ -209,12 +206,7 @@ export function AnimatedCard({
   href?: string;
 }) {
   const inner = (
-    <motion.div
-      variants={fadeUpVariants}
-      whileHover={{ y: -6 }}
-      transition={{ type: "spring", stiffness: 300, damping: 24 }}
-      className={className}
-    >
+    <motion.div variants={fadeUpVariants} className={className}>
       {children}
     </motion.div>
   );

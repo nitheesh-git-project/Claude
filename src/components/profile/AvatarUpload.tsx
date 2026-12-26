@@ -4,15 +4,22 @@ import { useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { compressImage } from "@/lib/compressImage";
 import AvatarThumbnail from "@/components/profile/AvatarThumbnail";
+import { PROFILE_PRIMARY, PROFILE_SECONDARY } from "@/components/profile/profileButtons";
 
 export default function AvatarUpload({
   userId,
   currentUrl,
   name,
+  showName = false,
+  noun = "photo",
 }: {
   userId: string;
   currentUrl: string | null;
   name: string;
+  /** The person's name beside their photo, where the page does not say it. */
+  showName?: boolean;
+  /** What the buttons call it: a hospital has a logo. */
+  noun?: "photo" | "logo";
 }) {
   const [avatarUrl, setAvatarUrl] = useState(currentUrl);
   const [pendingFile, setPendingFile] = useState<Blob | null>(null);
@@ -94,14 +101,15 @@ export default function AvatarUpload({
       ) : (
         <AvatarThumbnail url={avatarUrl} name={name} size={64} className="text-lg" />
       )}
-      <div>
+      <div className="min-w-0 flex-1 basis-48">
+        {showName && <p className="mb-1.5 text-lg font-bold leading-snug text-slate-900 [overflow-wrap:anywhere]">{name}</p>}
         {pendingFile ? (
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
               onClick={handleCancel}
               disabled={uploading}
-              className="bg-slate-200 hover:bg-slate-300 disabled:opacity-60 text-slate-800 text-xs font-semibold px-3 py-2 rounded-lg transition"
+              className={PROFILE_SECONDARY}
             >
               Cancel
             </button>
@@ -109,18 +117,18 @@ export default function AvatarUpload({
               type="button"
               onClick={handleSave}
               disabled={uploading}
-              className="bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-xs font-semibold px-3 py-2 rounded-lg transition"
+              className={PROFILE_PRIMARY}
             >
-              {uploading ? "Saving..." : "Save Photo"}
+              {uploading ? "Saving…" : `Save ${noun}`}
             </button>
           </div>
         ) : (
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-semibold px-3 py-2 rounded-lg transition"
+            className={PROFILE_SECONDARY}
           >
-            Change Photo
+            {avatarUrl ? `Change ${noun}` : `Add a ${noun}`}
           </button>
         )}
         <input
@@ -131,8 +139,7 @@ export default function AvatarUpload({
           onChange={handleFileChange}
           className="hidden"
         />
-        <p className="text-[11px] text-slate-500 mt-1">JPG or PNG, up to 5MB</p>
-        {error && <p className="text-[11px] text-red-600 mt-1">{error}</p>}
+        {error && <p role="alert" className="mt-1 text-sm text-red-700">{error}</p>}
       </div>
     </div>
   );

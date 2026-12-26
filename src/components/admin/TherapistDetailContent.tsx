@@ -24,7 +24,8 @@ import RichTextView from "@/components/RichTextView";
 import TherapistRevenueShareForm from "@/components/admin/TherapistRevenueShareForm";
 import ResetTherapistPasswordButton from "@/components/admin/ResetTherapistPasswordButton";
 import DeleteAccountButton from "@/components/admin/DeleteAccountButton";
-import TherapistPayoutButton from "@/components/admin/TherapistPayoutButton";
+import PayoutButton from "@/components/admin/PayoutButton";
+import Fold from "@/components/admin/Fold";
 import RatingManager from "@/components/admin/RatingManager";
 import ProfileSessionList from "@/components/admin/ProfileSessionList";
 import { PROFILE_FIELD_LABELS, profileChangeValueText } from "@/lib/profileFieldLabels";
@@ -191,14 +192,14 @@ export default async function TherapistDetailContent({ id }: { id: string }) {
     // merged by id rather than added to the select above -- that select feeds
     // the session list, the ratings and the reassignment log too, so an
     // unknown column there would blank the whole page. Exactly the split
-    // admin/dashboard/page.tsx already makes for AdminPayoutsTab.
+    // admin/dashboard/page.tsx already makes for PayTherapistsTab.
     admin
       .from("appointments")
       .select(
         "id, visit_mode, travel_fee_paise, cash_collected_at, cash_collected_amount_paise, cash_remitted_at"
       )
       .eq("therapist_id", id),
-    // Pay later, isolated for the same reason. Money -> Payouts, the payout
+    // Pay later, isolated for the same reason. Money -> Who to pay, the payout
     // request and the settle route all read these two; this page did not, so
     // a delivered pay-later session counted towards what those screens owe
     // and not towards the figure here. Absent (an unmigrated database), every
@@ -300,7 +301,7 @@ export default async function TherapistDetailContent({ id }: { id: string }) {
   //
   // This page used to compute it inline off `revenue_share_percent` alone,
   // with no home-visit branch and no travel term -- so for any therapist who
-  // does home visits the figure here, the figure on Money -> Payouts and the
+  // does home visits the figure here, the figure on Money -> Who to pay and the
   // amount the Pay button actually transfers were three different numbers.
   // `computeTherapistPayoutSummary` is what the Payouts screen and
   // `settle-therapist-payout` already agree on: a visit pays the home-visit
@@ -554,7 +555,7 @@ export default async function TherapistDetailContent({ id }: { id: string }) {
         {/* Same rule as the Money section -- see canSeeMoney above. */}
         {canSeeMoney && (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-          <h2 className="font-bold text-sm text-slate-800 mb-3">Revenue Share</h2>
+          <h2 className="font-bold text-sm text-slate-800 mb-3">Their share</h2>
           <TherapistRevenueShareForm
             therapistId={therapist.id}
             currentPercent={therapist.revenue_share_percent}
@@ -565,7 +566,7 @@ export default async function TherapistDetailContent({ id }: { id: string }) {
               answer here and means "no separate rate", which is why the form
               takes `clearable`. */}
           <div className="mt-4 pt-4 border-t border-slate-100">
-            <h2 className="font-bold text-sm text-slate-800 mb-1">Home-visit Revenue Share</h2>
+            <h2 className="font-bold text-sm text-slate-800 mb-1">Their share of home visits</h2>
             <p className="text-[11px] text-slate-500 mb-3">
               A home visit can pay a different rate. Travel is reimbursed in full on top of
               whichever share applies.
@@ -588,88 +589,10 @@ export default async function TherapistDetailContent({ id }: { id: string }) {
         )}
       </div>
 
-      {/* Admin notes are a People capability (update-therapist-notes asks for
-          the people scope), not a money one: they used to sit at the foot of
-          the Revenue Share card, so Operations and Clinical -- who write them
-          -- never saw the card they live in. Read-only text for a desk that
-          can only read. */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 mb-6">
-        <h2 className="font-bold text-sm text-slate-800 mb-1">Admin Notes</h2>
-        <p className="text-[11px] text-slate-500 mb-3">Private - never shown to the therapist.</p>
-        {canManagePeople ? (
-          <TherapistNotesForm therapistId={therapist.id} currentNote={note?.note ?? ""} />
-        ) : (
-          <p className="whitespace-pre-line text-xs text-slate-700">
-            {note?.note?.trim() ? note.note : "No notes yet."}
-          </p>
-        )}
-      </div>
-
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 mb-6">
-        <h2 className="font-bold text-sm text-slate-800 mb-1">Public Display Content</h2>
-        <p className="text-[11px] text-slate-500 mb-3">
-          Shown to visitors in this therapist&apos;s /team profile popup, alongside their own bio.
-        </p>
-        {canManagePeople ? (
-          <RichTextField
-            label="Public display content"
-            storedValue={displayContentRow?.public_display_note ?? null}
-            endpoint="/api/admin/update-therapist-display-content"
-            body={{ therapistId: therapist.id }}
-            emptyText="Nothing set - the popup shows their own bio only."
-            placeholder="A highlight, focus area or welcome note for visitors..."
-            viewHref="/team"
-            testId="display-content"
-          />
-        ) : displayContentRow?.public_display_note ? (
-          <RichTextView value={displayContentRow.public_display_note} className="text-xs text-slate-700" />
-        ) : (
-          <p className="text-xs text-slate-500">Nothing set - the popup shows their own bio only.</p>
-        )}
-      </div>
-
-      <RatingManager
-        title="Patient Ratings of This Therapist"
-        average={ratingAggregate.average}
-        count={ratingAggregate.count}
-        excludedCount={ratingAggregate.excludedCount}
-        distribution={ratingAggregate.distribution}
-        visible={therapist.rating_visible}
-        onToggleVisible={canManagePeople ? { therapistId: therapist.id } : undefined}
-      />
-
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 mb-6">
-        <h2 className="font-bold text-sm text-slate-800 mb-3">Session Performance</h2>
-        <p className="text-[11px] text-slate-500 -mt-2 mb-3">
-          All-time, this therapist only. Same math as the fleet-wide rates on the Metrics tab.
-        </p>
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <p className="text-slate-500">No-Show Rate</p>
-            <p className="font-bold text-slate-900 text-lg">
-              {noShowStats.rate === null ? "-" : `${noShowStats.rate.toFixed(1)}%`}
-            </p>
-            <p className="text-slate-500">
-              {noShowStats.noShowCount} of {noShowStats.completedCount} completed sessions
-            </p>
-          </div>
-          <div>
-            <p className="text-slate-500">Cancellation Rate</p>
-            <p className="font-bold text-slate-900 text-lg">
-              {cancellationStats.rate === null ? "-" : `${cancellationStats.rate.toFixed(1)}%`}
-            </p>
-            <p className="text-slate-500">
-              {cancellationStats.cancelledCount} cancelled ({cancellationStats.refundedCount} refunded,{" "}
-              {cancellationStats.forfeitedCount} forfeited)
-            </p>
-          </div>
-        </div>
-      </div>
-
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 mb-6">
         <h2 className="font-bold text-sm text-slate-800 mb-3">Assigned Sessions</h2>
         <p className="text-[11px] text-slate-500 -mt-2 mb-3">
-          Click a session to see its full detail, including rating &amp; feedback.
+          Tap one to see everything about it.
         </p>
         <ProfileSessionList
           canSeeMoney={canSeeMoney}
@@ -693,15 +616,26 @@ export default async function TherapistDetailContent({ id }: { id: string }) {
             <h2 className="font-bold text-sm text-slate-800">Payout History</h2>
             {sharePercent !== null && (
               <p className="text-xs text-slate-500 mt-1">
-                Owed:{" "}
-                <strong className="text-teal-700">
-                  ₹{formatRupees(owedPaise)}
-                </strong>
+                {payoutSummary.cashHeldPaise > 0 ? (
+                  <>
+                    {`Earned and not paid yet ₹${formatRupees(owedPaise)}, minus ₹${formatRupees(payoutSummary.cashHeldPaise)} visit cash already with them. `}
+                    To pay: <strong className="text-teal-700">₹{formatRupees(payoutSummary.netOwedPaise)}</strong>
+                  </>
+                ) : (
+                  <>
+                    To pay: <strong className="text-teal-700">₹{formatRupees(owedPaise)}</strong>
+                  </>
+                )}
               </p>
             )}
           </div>
           {sharePercent !== null && (
-            <TherapistPayoutButton therapistId={therapist.id} owedPaise={owedPaise} />
+            <PayoutButton
+              payee="therapist"
+              payeeId={therapist.id}
+              owedPaise={owedPaise}
+              cashHeldPaise={payoutSummary.cashHeldPaise}
+            />
           )}
         </div>
         {sharePercent === null ? (
@@ -794,8 +728,78 @@ export default async function TherapistDetailContent({ id }: { id: string }) {
       </div>
       )}
 
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-        <h2 className="font-bold text-sm text-slate-800 mb-3">Profile Change Request History</h2>
+      {/* Needed once in a while: one line each that says where it stands, so
+          they stop standing between an admin and this person's sessions. */}
+      <div className="space-y-3">
+        {/* Admin notes are a People capability (update-therapist-notes asks for
+            the people scope), not a money one: they used to sit at the foot of
+            the share card, so Operations and Clinical -- who write them
+            -- never saw the card they live in. Read-only text for a desk that
+            can only read. */}
+        <Fold title="Admin notes" icon="fa-note-sticky" now={note?.note?.trim() ? "Private, only admins see them" : "Nothing written yet"} defaultOpen={!!note?.note?.trim()}>
+        <p className="text-[11px] text-slate-500 mb-3">Private - never shown to the therapist.</p>
+        {canManagePeople ? (
+          <TherapistNotesForm therapistId={therapist.id} currentNote={note?.note ?? ""} />
+        ) : (
+          <p className="whitespace-pre-line text-xs text-slate-700">
+            {note?.note?.trim() ? note.note : "No notes yet."}
+          </p>
+        )}
+        </Fold>
+        <Fold title="Extra words on the team page" icon="fa-globe" now={displayContentRow?.public_display_note ? "Shown with their own bio" : "None, only their own bio shows"}>
+        <p className="text-[11px] text-slate-500 mb-3">
+          Shown to visitors in this therapist&apos;s /team profile popup, alongside their own bio.
+        </p>
+        {canManagePeople ? (
+          <RichTextField
+            label="Public display content"
+            storedValue={displayContentRow?.public_display_note ?? null}
+            endpoint="/api/admin/update-therapist-display-content"
+            body={{ therapistId: therapist.id }}
+            emptyText="Nothing set - the popup shows their own bio only."
+            placeholder="A highlight, focus area or welcome note for visitors..."
+            viewHref="/team"
+            testId="display-content"
+          />
+        ) : displayContentRow?.public_display_note ? (
+          <RichTextView value={displayContentRow.public_display_note} className="text-xs text-slate-700" />
+        ) : (
+          <p className="text-xs text-slate-500">Nothing set - the popup shows their own bio only.</p>
+        )}
+        </Fold>
+        <Fold title="Ratings and attendance" icon="fa-star" now={`${ratingAggregate.average === null ? "No ratings yet" : `Rated ${ratingAggregate.average.toFixed(1)}`} · ${cancellationStats.cancelledCount} cancelled · ${noShowStats.noShowCount} no-show${noShowStats.noShowCount === 1 ? "" : "s"}`}>
+      <RatingManager
+        title="Patient Ratings of This Therapist"
+        average={ratingAggregate.average}
+        count={ratingAggregate.count}
+        excludedCount={ratingAggregate.excludedCount}
+        distribution={ratingAggregate.distribution}
+        visible={therapist.rating_visible}
+        onToggleVisible={canManagePeople ? { therapistId: therapist.id } : undefined}
+      />
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <p className="text-slate-500">No-Show Rate</p>
+            <p className="font-bold text-slate-900 text-lg">
+              {noShowStats.rate === null ? "-" : `${noShowStats.rate.toFixed(1)}%`}
+            </p>
+            <p className="text-slate-500">
+              {noShowStats.noShowCount} of {noShowStats.completedCount} completed sessions
+            </p>
+          </div>
+          <div>
+            <p className="text-slate-500">Cancellation Rate</p>
+            <p className="font-bold text-slate-900 text-lg">
+              {cancellationStats.rate === null ? "-" : `${cancellationStats.rate.toFixed(1)}%`}
+            </p>
+            <p className="text-slate-500">
+              {cancellationStats.cancelledCount} cancelled ({cancellationStats.refundedCount} refunded,{" "}
+              {cancellationStats.forfeitedCount} forfeited)
+            </p>
+          </div>
+        </div>
+        </Fold>
+        <Fold title="Profile change requests" icon="fa-user-pen" now={changeRequests?.length ? `${changeRequests.length} so far` : "None"}>
         {!changeRequests || changeRequests.length === 0 ? (
           <p className="text-xs text-slate-500 py-4 text-center">No requests submitted.</p>
         ) : (
@@ -838,6 +842,7 @@ export default async function TherapistDetailContent({ id }: { id: string }) {
             })}
           </ul>
         )}
+        </Fold>
       </div>
 
       {/* Everything done by or to this person, with filters -- see

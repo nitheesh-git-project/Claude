@@ -16,6 +16,7 @@ import {
   cookieHeaderFor,
   createFixtureAccount,
   deleteFixtureAccount,
+  insertPastFixtureAppointment,
   profileIdFor,
   waitForSplashToClear,
 } from "./helpers";
@@ -25,6 +26,7 @@ const HOUR = 3_600_000;
 
 let fresh: { id: string; email: string; name: string };
 let returning: { id: string; email: string; name: string };
+let booked: { id: string; email: string; name: string };
 let category: { id: string; title: string };
 /** How Chat to book's link names the category: its readable slug, or its id
  *  on a database without the slug column yet (serviceOptions.ts). */
@@ -34,6 +36,7 @@ let pastSessionId: string;
 test.beforeAll(async () => {
   fresh = await createFixtureAccount("home shortcuts fresh");
   returning = await createFixtureAccount("home shortcuts returning");
+  booked = await createFixtureAccount("home shortcuts booked");
   const { data: cats, error: catError } = await db
     .from("treatment_categories")
     .select("id, title")
@@ -63,11 +66,27 @@ test.beforeAll(async () => {
   }).select("id").single();
   if (error || !past) throw new Error(`could not seed the past session: ${error?.message ?? "no row"}`);
   pastSessionId = past.id as string;
+  const { error: aheadError } = await db.from("appointments").insert({
+    patient_id: booked.id,
+    therapist_id: therapistId,
+    // No category: a session Home cannot offer again (no "Need another
+    // session?" card), the one case that used to say "your first".
+    slot_time: new Date(slot.getTime() + 98 * HOUR).toISOString(),
+    status: "confirmed",
+    payment_status: "paid",
+    paid_at: new Date().toISOString(),
+    amount_paid_paise: 120000,
+    visit_mode: "online",
+    duration_minutes: 30,
+    concern: "E2E home shortcuts ahead",
+  });
+  if (aheadError) throw new Error(`could not seed the booked session: ${aheadError.message}`);
 });
 
 test.afterAll(async () => {
   await deleteFixtureAccount(fresh?.id);
   await deleteFixtureAccount(returning?.id);
+  await deleteFixtureAccount(booked?.id);
 });
 
 test("HS-001: nothing booked yet -- Home offers the first session and Chat to book", async ({ page }) => {
@@ -78,6 +97,22 @@ test("HS-001: nothing booked yet -- Home offers the first session and Chat to bo
   await expect(page.getByRole("heading", { name: "Book your first session" })).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole("link", { name: /Chat to book/ }).first()).toBeVisible();
   await expect(page.getByText("Same again?")).toHaveCount(0);
+  // One booking button on the page itself, and no list of links the phone
+  // bar and the sidebar already hold.
+  await expect(page.getByRole("main").locator('a[href^="/book"]').filter({ visible: true })).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: "Quick actions" })).toHaveCount(0);
+  // Nothing has happened yet, so nothing says that nothing has happened.
+  await expect(page.getByRole("heading", { name: "What's happening" })).toHaveCount(0);
+  await expect(page.getByTestId("home-progress")).toHaveCount(0);
+});
+
+test("HS-009: a first session already booked -- Home shows it, not Book your first session", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.context().addCookies(await browserCookiesFor(booked.email));
+  await page.goto(`${BASE}/patient/dashboard`, { waitUntil: "domcontentloaded" });
+  await waitForSplashToClear(page);
+  await expect(page.getByRole("link", { name: /Book another/ })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("Book your first session")).toHaveCount(0);
 });
 
 test("HS-002: a past session -- Home offers the same care with the same physiotherapist", async ({ page }) => {
@@ -88,6 +123,8 @@ test("HS-002: a past session -- Home offers the same care with the same physioth
   const card = page.getByRole("region", { name: category.title });
   await expect(card).toBeVisible({ timeout: 60_000 });
   await expect(card).toContainText("Same again?");
+  // That session was never marked completed, so it is not counted as done.
+  await expect(page.getByTestId("home-progress")).toHaveCount(0);
   const book = card.getByRole("link", { name: "Another time" });
   await expect(book).toHaveAttribute("href", new RegExp(`^/book\\?from=dashboard&category=${category.id}&therapist=[^&]+$`));
   // Same day and time: the last slot rides along, and the wizard opens on
@@ -157,7 +194,7 @@ test("HS-008: consent given on an earlier booking of this service is not asked a
   }
   await expect(payScreen).toBeVisible({ timeout: 30_000 });
   await expect(payScreen).toHaveText("You");
-  await expect(page.getByRole("button", { name: /^(Request Booking|Pay .* Now|Confirm booking)/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^(Pay .* Now|Confirm booking)/ })).toBeVisible();
   await expect(page.locator("#bw-consent")).toHaveCount(0);
 });
 
@@ -195,6 +232,47 @@ test("HS-004: the therapist's Home lists today", async ({ page }) => {
   await expect(today.getByRole("link", { name: "All sessions" })).toHaveAttribute("href", "/therapist/dashboard/sessions");
 });
 
+// What waits on a therapist is one card, said once, and each line in it goes
+// to the place where the job is done.
+test("HS-012: the therapist's To do card opens the notes still to write", async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const patient = await createFixtureAccount("home todo patient");
+  try {
+    const tid = await profileIdFor(db, QA_EMAILS.therapistA);
+    const id = await insertPastFixtureAppointment(
+      db,
+      { patient_id: patient.id, therapist_id: tid, status: "completed", payment_status: "paid", amount_paid_paise: 100000, concern: "e2e home todo" },
+      { daysAgo: 2 }
+    );
+    await page.context().addCookies(await browserCookiesFor(QA_EMAILS.therapistA));
+    await page.goto(`${BASE}/therapist/dashboard`, { waitUntil: "domcontentloaded" });
+    await waitForSplashToClear(page);
+    const job = page.getByTestId("therapist-jobs").filter({ visible: true }).locator('[data-job="notes"]');
+    await expect(job).toContainText(/session notes? to write/, { timeout: 60_000 });
+    await expect(page.getByText("Quick actions")).toHaveCount(0);
+    // Nothing in the feed asks for the same thing again.
+    await expect(page.getByText("mark it complete")).toHaveCount(0);
+
+    await job.getByRole("link").first().click();
+    await expect(page).toHaveURL(/\/sessions\?show=notes/, { timeout: 60_000 });
+    await expect(page.getByRole("button", { name: /^To write/ })).toHaveAttribute("aria-pressed", "true", { timeout: 60_000 });
+
+    // One session on its own, with a way back to the list.
+    await page.goto(`${BASE}/therapist/dashboard/sessions?session=${id}`, { waitUntil: "domcontentloaded" });
+    await waitForSplashToClear(page);
+    const card = page.locator("div.rounded-xl", { hasText: "e2e home todo" }).filter({ visible: true });
+    await expect(card).toHaveCount(1, { timeout: 60_000 });
+    // The note is the card's job; the rating waits behind a line.
+    await expect(card.getByRole("button", { name: "Add session note" })).toBeVisible();
+    await expect(card.getByRole("form", { name: "Rate this session" })).toBeHidden();
+    await page.getByRole("button", { name: "All sessions" }).click();
+    await expect(page.getByRole("button", { name: /^To write/ })).toBeVisible();
+  } finally {
+    await deleteFixtureAccount(patient.id);
+  }
+});
+
 // Every tab opens with its answer (TabSummary). The summary's figures are
 // unit-tested in src/lib/tabSummaries.test.ts; here, that each tab's real
 // page renders one, on a phone, without pushing the page sideways.
@@ -216,7 +294,8 @@ test("HS-005: each patient tab opens with its answer", async ({ page }) => {
     await page.goto(`${BASE}${path}`, { waitUntil: "domcontentloaded" });
     await waitForSplashToClear(page);
     if (testId) await expect(page.getByTestId(testId).filter({ visible: true }), path).toBeVisible({ timeout: 60_000 });
-    else await expect(page.getByRole("navigation", { name: "On this page" })).toBeVisible({ timeout: 60_000 });
+    // The profile is a list of rows, each saying what is on file.
+    else await expect(page.locator("details#personal-details, #personal-details").filter({ visible: true }).first()).toBeVisible({ timeout: 60_000 });
     const sideways = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(sideways, `${path} scrolls sideways`).toBeLessThanOrEqual(1);
   }
@@ -225,7 +304,11 @@ test("HS-005: each patient tab opens with its answer", async ({ page }) => {
   // Upcoming, on both the card and the list (sessionBucket).
   await page.goto(`${BASE}/patient/dashboard/sessions`, { waitUntil: "domcontentloaded" });
   await waitForSplashToClear(page);
-  await expect(page.getByTestId("sessions-summary").filter({ visible: true })).toContainText("Nothing coming up", { timeout: 60_000 });
+  const summary = page.getByTestId("sessions-summary").filter({ visible: true });
+  await expect(summary).toContainText("Nothing coming up", { timeout: 60_000 });
+  // The counts are on the list's tabs, once, and it opens where the session is.
+  await expect(summary.locator("dl")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Past\s*1$/ })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("HS-006: each therapist tab opens with its answer", async ({ page }) => {
@@ -233,7 +316,8 @@ test("HS-006: each therapist tab opens with its answer", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.context().addCookies(await browserCookiesFor(QA_EMAILS.therapistA));
   for (const [path, testId] of [
-    ["/therapist/dashboard/sessions", "therapist-sessions-summary"],
+    // The next session's own card when there is one, or a line saying none.
+    ["/therapist/dashboard/sessions", /^(therapist-sessions-summary|next-session)$/],
     ["/therapist/dashboard/availability", "availability-summary"],
     ["/therapist/dashboard/earnings", "earnings-summary"],
     ["/therapist/dashboard/health-profile", "patients-summary"],
@@ -246,8 +330,20 @@ test("HS-006: each therapist tab opens with its answer", async ({ page }) => {
   }
   await page.goto(`${BASE}/therapist/dashboard/profile`, { waitUntil: "domcontentloaded" });
   await waitForSplashToClear(page);
-  await page.getByRole("navigation", { name: "On this page" }).getByRole("link", { name: "Credentials" }).click();
-  await expect(page.locator("#credentials")).toBeInViewport();
+  // The profile is a list of closed rows, each saying what is on file; a row
+  // opens to read, and its fields come only after Edit.
+  const row = page.locator("details#credentials").filter({ visible: true });
+  await expect(row).not.toHaveAttribute("open", "", { timeout: 60_000 });
+  await row.locator("summary").click();
+  await expect(row.getByText("Years of experience")).toBeVisible();
+  await expect(row.getByRole("textbox")).toHaveCount(0);
+  await row.getByRole("button", { name: "Edit" }).click();
+  await expect(row.getByRole("textbox", { name: "Full name" })).toBeVisible();
+  // Arriving from another page at one part of the profile opens its row.
+  await page.goto(`${BASE}/therapist/dashboard/earnings`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${BASE}/therapist/dashboard/profile#account-security`, { waitUntil: "domcontentloaded" });
+  await waitForSplashToClear(page);
+  await expect(page.locator("details#account-security").filter({ visible: true })).toHaveAttribute("open", "", { timeout: 60_000 });
 });
 
 // A new patient has no Sessions entry. The phone bar used to be Home, Book,
@@ -272,4 +368,115 @@ test("HS-007: a new patient's phone tab bar keeps Book in the middle, labels in 
     els.map((el) => Math.round(el.querySelector("[data-tab-label]")!.getBoundingClientRect().top))
   );
   expect(new Set(tops).size, `label tops ${tops.join(",")}`).toBe(1);
+});
+
+test("HS-010: with a session booked, it leads Sessions, empty tabs point to it, and rows open", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.context().addCookies(await browserCookiesFor(booked.email));
+
+  // Sessions: the next one is the first card, marked, and no summary repeats it.
+  await page.goto(`${BASE}/patient/dashboard/sessions`, { waitUntil: "domcontentloaded" });
+  await waitForSplashToClear(page);
+  await expect(page.getByTestId("next-session").filter({ visible: true })).toHaveCount(1, { timeout: 60_000 });
+  await expect(page.getByTestId("sessions-summary")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Book another" }).filter({ visible: true })).toHaveCount(1);
+  // Nothing was cancelled, so there is no empty tab for it.
+  await expect(page.getByRole("button", { name: /^Cancelled/ })).toHaveCount(0);
+
+  // An empty tab sends them to the session they have, never to another empty tab.
+  for (const [path, testId] of [["packages", "programme-empty"], ["suggested", "recommendations-empty"]]) {
+    await page.goto(`${BASE}/patient/dashboard/${path}`, { waitUntil: "domcontentloaded" });
+    await waitForSplashToClear(page);
+    const card = page.getByTestId(testId).filter({ visible: true });
+    await expect(card.getByRole("link", { name: "See your session" })).toHaveAttribute("href", "/patient/dashboard/sessions", { timeout: 60_000 });
+  }
+
+  // Payments: one line each, details on a tap.
+  await page.goto(`${BASE}/patient/dashboard/payments`, { waitUntil: "domcontentloaded" });
+  await waitForSplashToClear(page);
+  const receipt = page.getByTestId("receipt-row").filter({ visible: true });
+  await expect(receipt).toHaveCount(1, { timeout: 60_000 });
+  await expect(receipt).toContainText("Paid");
+  await expect(async () => {
+    await receipt.click();
+    await expect(page.getByRole("dialog")).toContainText("Session time", { timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+
+  // Profile: read first; the fields come with Edit.
+  await page.goto(`${BASE}/patient/dashboard/profile#personal-details`, { waitUntil: "domcontentloaded" });
+  await waitForSplashToClear(page);
+  const personal = page.locator("#personal-details").filter({ visible: true }).first();
+  await expect(personal.getByRole("button", { name: "Edit" })).toBeVisible({ timeout: 60_000 });
+  await expect(personal.getByLabel("Full name")).toHaveCount(0);
+  await expect(async () => {
+    await personal.getByRole("button", { name: "Edit" }).click({ timeout: 2_000 });
+    await expect(personal.getByLabel("Full name")).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+});
+
+test("HS-011: sessions already paid for are said once, with one button, and Home never sells another first", async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const owner = await createFixtureAccount("home shortcuts owner");
+  const madePackages: { table: "treatment_category_packages" | "home_visit_packages"; id: string }[] = [];
+  const seedPackage = async (table: (typeof madePackages)[number]["table"], row: Record<string, unknown>) => {
+    const { data, error } = await db.from(table).insert(row).select("id").single();
+    if (error || !data) throw new Error(`could not seed ${table}: ${error?.message ?? "no row"}`);
+    madePackages.push({ table, id: data.id as string });
+    return data.id as string;
+  };
+  try {
+    const paidAt = new Date().toISOString();
+    const visitPackage = await seedPackage("home_visit_packages", {
+      title: "E2E home shortcuts visits", visit_count: 3, price_paise: 300000, active: false,
+    });
+    const { error: visitError } = await db.from("home_visit_package_purchases").insert({
+      patient_id: owner.id, package_id: visitPackage, visit_count: 3, visits_used: 1, amount_paid_paise: 300000,
+      travel_fee_paise: 0, payment_mode: "prepaid", payment_status: "paid", status: "active", paid_at: paidAt,
+    });
+    if (visitError) throw new Error(`could not seed the visits: ${visitError.message}`);
+
+    // Only home visits left: Home offers those, not a new booking.
+    await page.context().addCookies(await browserCookiesFor(owner.email));
+    await page.goto(`${BASE}/patient/dashboard`, { waitUntil: "domcontentloaded" });
+    await waitForSplashToClear(page);
+    const home = page.getByTestId("home-booking").filter({ visible: true });
+    await expect(home.getByRole("heading", { name: "2 home visits left to book" })).toBeVisible({ timeout: 60_000 });
+    await expect(home.getByRole("link", { name: "Book your next visit" })).toHaveAttribute("href", "/patient/dashboard/packages#your-packages");
+    await expect(home.locator('a[href="/book?from=dashboard"]')).toHaveCount(0);
+
+    const onlinePackage = await seedPackage("treatment_category_packages", {
+      category_id: category.id, title: "E2E home shortcuts programme", session_count: 5, price_paise: 500000, active: false, recommendable: false,
+    });
+    const { error: onlineError } = await db.from("patient_package_purchases").insert({
+      patient_id: owner.id, package_id: onlinePackage, category_id: category.id, session_count: 5, amount_paid_paise: 500000,
+      payment_status: "paid", paid_at: paidAt,
+    });
+    if (onlineError) throw new Error(`could not seed the programme: ${onlineError.message}`);
+
+    // A programme: its count is on Home's card and nowhere else on the page.
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await waitForSplashToClear(page);
+    await expect(home.getByText("5 paid sessions left to book")).toBeVisible({ timeout: 60_000 });
+    // By the name My programme gives it.
+    await expect(home.getByRole("heading", { name: "E2E home shortcuts programme" })).toBeVisible();
+    await expect(page.locator("main").getByText(/left to book|still to book/).filter({ visible: true })).toHaveCount(1);
+
+    // My programme: a card each, each count and each booking button once.
+    await page.goto(`${BASE}/patient/dashboard/packages`, { waitUntil: "domcontentloaded" });
+    await waitForSplashToClear(page);
+    const main = page.locator("main");
+    await expect(page.getByTestId("owned-programme").filter({ visible: true })).toHaveCount(2, { timeout: 60_000 });
+    await expect(main.getByText("E2E home shortcuts programme", { exact: true }).filter({ visible: true })).toHaveCount(1);
+    await expect(main.getByText("5 sessions left to book").filter({ visible: true })).toHaveCount(1);
+    await expect(main.getByText("2 visits left to book").filter({ visible: true })).toHaveCount(1);
+    await expect(main.getByRole("button", { name: "Book your next session" })).toHaveCount(1);
+    await expect(main.getByRole("button", { name: "Book your next visit" })).toHaveCount(1);
+  } finally {
+    await db.from("patient_package_purchases").delete().eq("patient_id", owner.id);
+    await db.from("home_visit_package_purchases").delete().eq("patient_id", owner.id);
+    for (const made of madePackages) await db.from(made.table).delete().eq("id", made.id);
+    await deleteFixtureAccount(owner.id);
+  }
 });

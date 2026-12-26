@@ -25,7 +25,7 @@ export default function LeadStatusButtons({
   const router = useRouter();
 
   // Declining asks why (DeclineApplicationDialog) and lands the inquiry on
-  // People -> Declined; "Mark Contacted" stays one tap.
+  // People -> Declined; "I've contacted them" stays one tap.
   function setStatus(newStatus: "contacted") {
     setError(null);
     startTransition(async () => {
@@ -54,16 +54,16 @@ export default function LeadStatusButtons({
         <button
           onClick={() => setStatus("contacted")}
           disabled={isPending}
-          className="bg-slate-200 hover:bg-slate-300 disabled:opacity-60 text-slate-800 text-xs font-semibold px-3 py-1.5 rounded-lg transition"
+          className="min-h-11 rounded-xl bg-slate-100 px-4 text-sm font-semibold text-slate-800 transition hover:bg-slate-200 disabled:opacity-60"
         >
-          Mark Contacted
+          I&apos;ve contacted them
         </button>
       )}
       <button
         type="button"
         onClick={() => setDeclineOpen(true)}
         disabled={isPending}
-        className="bg-red-50 hover:bg-red-100 disabled:opacity-60 text-red-700 text-xs font-semibold px-3 py-1.5 rounded-lg transition"
+        className="min-h-11 rounded-xl bg-red-50 px-4 text-sm font-semibold text-red-700 transition hover:bg-red-100 disabled:opacity-60"
       >
         Decline
       </button>

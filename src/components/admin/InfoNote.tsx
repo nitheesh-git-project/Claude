@@ -20,7 +20,7 @@ export default function InfoNote({ label, children }: { label: string; children:
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-controls={id}
-        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-500 transition hover:border-teal-500 hover:text-teal-700"
+        className="relative before:absolute before:-inset-1.5 before:content-[''] inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-500 transition hover:border-teal-500 hover:text-teal-700"
       >
         <span className="sr-only">{label}</span>
         <i aria-hidden className="fa-solid fa-info text-[11px]" />

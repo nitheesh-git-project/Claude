@@ -10,6 +10,9 @@ import {
   failRefundAttempt,
   refundRefusalForAdmin,
 } from "@/lib/refundAttempt";
+import { visitRefundsOnCancel } from "@/lib/homeVisitRefund";
+import { refundSingleVisitPurchase } from "@/lib/homeVisitRefundServer";
+import { countDeliveredSessions } from "@/lib/packageRefundServer";
 import { decrementUsedCounter } from "@/lib/purchaseCounter";
 import { describeRefundPosition } from "@/lib/refundState";
 import {
@@ -109,6 +112,48 @@ export async function cancelAppointmentAndRefund(
   const isPrepaidHomeVisit = isHomeVisit && appointment.payment_status === "paid";
   const isCashHomeVisit = isHomeVisit && appointment.payment_method === "cash";
   const cashAlreadyCollected = isCashHomeVisit && !!appointment.cash_collected_at;
+  // A video session an admin marked paid by cash. No gateway payment, no
+  // programme to give it back to: the money is in the clinic's hands, so it
+  // is handed back the same way a visit's cash is. It used to be cancelled
+  // with only a line of small print asking for that, and nothing recorded.
+  const paidByHand =
+    !isHomeVisit &&
+    appointment.payment_status === "paid" &&
+    appointment.payment_method === "cash" &&
+    !appointment.razorpay_payment_id &&
+    !appointment.package_purchase_id &&
+    (appointment.amount_paid_paise ?? 0) > 0;
+
+  // A visit bought on its own is refunded when it is cancelled in time, like a
+  // video session (homeVisitRefund.ts); a visit from a pack goes back on the
+  // pack. Read before anything is claimed: "we couldn't check" must not
+  // cancel the visit and then guess at the money.
+  let visitPurchaseToRefund: {
+    id: string;
+    status: string;
+    razorpay_payment_id: string | null;
+    razorpay_order_id: string | null;
+  } | null = null;
+  if (isHomeVisitPurchaseBacked && isPrepaidHomeVisit) {
+    const purchaseId = appointment.home_visit_purchase_id as string;
+    const [{ data: purchase, error: purchaseError }, delivered] = await Promise.all([
+      admin
+        .from("home_visit_package_purchases")
+        .select(
+          "id, status, visit_count, payment_mode, payment_status, amount_paid_paise, razorpay_payment_id, razorpay_order_id"
+        )
+        .eq("id", purchaseId)
+        .maybeSingle(),
+      countDeliveredSessions(admin, "home_visit_purchase_id", purchaseId),
+    ]);
+    if (purchaseError || !purchase || delivered === null) {
+      return {
+        error: "We couldn't check the payment for this visit just now, so nothing was cancelled. Please try again.",
+        status: 503,
+      };
+    }
+    if (visitRefundsOnCancel(purchase, delivered)) visitPurchaseToRefund = purchase;
+  }
 
   // Both windows are admin-configurable now, and they are separate on
   // purpose: a therapist has to physically travel to a home visit, so the
@@ -165,7 +210,7 @@ export async function cancelAppointmentAndRefund(
   const clinicMissedIt = unassignedRescueState(appointment, nowMs ?? Date.now(), rescueHours) !== "none";
   const isLateCancellation =
     !clinicMissedIt &&
-    (isDirectPayment || isPackagePayment || isHomeVisitPurchaseBacked) &&
+    (isDirectPayment || isPackagePayment || isHomeVisitPurchaseBacked || paidByHand) &&
     hoursUntilSlot !== null &&
     hoursUntilSlot < refundWindowHours;
 
@@ -175,14 +220,16 @@ export async function cancelAppointmentAndRefund(
   // purchase balance (no money moves, same as a package session), and a
   // cash visit gives its slot back regardless of whether cash was ever
   // collected -- the counter tracks claimed visits, not paid ones.
-  const willRestoreHomeVisit = isHomeVisitPurchaseBacked && !isLateCancellation;
+  // A single visit that is being refunded is not also given back.
+  const willRefundVisit = !!visitPurchaseToRefund && !isLateCancellation;
+  const willRestoreHomeVisit = isHomeVisitPurchaseBacked && !isLateCancellation && !willRefundVisit;
   // Cash has no Razorpay payment to reverse. If it was already collected
   // and the cancellation isn't late, the business owes that cash back --
   // flagged for a human to actually hand over, via refund_status
-  // 'manual_pending' surfaced on the admin Cash Ledger. Without this a
+  // 'manual_pending' surfaced on the admin Who to pay screen. Without this a
   // cancelled cash booking with money already collected would silently
   // strand: no refund record, no reminder, no trace.
-  const willRefundCashManually = cashAlreadyCollected && !isLateCancellation;
+  const willRefundCashManually = (cashAlreadyCollected || paidByHand) && !isLateCancellation;
 
   // Atomically claim the cancellation - only succeeds if the appointment is
   // still in an upcoming state. Closes the race where two concurrent cancel
@@ -241,7 +288,7 @@ export async function cancelAppointmentAndRefund(
       appointmentId,
       actorId: cancelledBy,
       actorRole: "system",
-      reason: reason?.trim() || "Cancelled outside the refund window",
+      reason: reason?.trim() || "Cancelled in time",
     });
   }
 
@@ -261,7 +308,7 @@ export async function cancelAppointmentAndRefund(
       appointmentId,
       actorId: cancelledBy,
       actorRole: "system",
-      reason: reason?.trim() || "Cancelled outside the refund window",
+      reason: reason?.trim() || "Cancelled in time",
     });
   }
 
@@ -363,13 +410,37 @@ export async function cancelAppointmentAndRefund(
     }
   }
 
+  // The visit bought on its own. A refusal leaves the purchase active and the
+  // visit used, so it cannot be booked again while the clinic is sending the
+  // money back; the clinic finishes it from the purchase
+  // (refund-home-visit-package), which also settles this session's record.
+  let visitRefundPaise: number | null = null;
+  let visitRefunded = false;
+  if (willRefundVisit && visitPurchaseToRefund) {
+    const outcome = await refundSingleVisitPurchase(admin, {
+      purchase: visitPurchaseToRefund,
+      appointmentId,
+      requestedBy: cancelledBy,
+      reason: reason?.trim() || null,
+    });
+    if (outcome.kind === "refunded") {
+      visitRefunded = true;
+      refundId = outcome.refundId;
+      visitRefundPaise = outcome.amountPaise;
+    } else if (outcome.kind === "failed") {
+      refundFailed = true;
+      refundFailureForAdmin = outcome.forAdmin;
+      visitRefundPaise = outcome.amountPaise;
+    }
+  }
+
   // The isLateCancellation check above was broadened to cover any
   // home-visit purchase-backed appointment regardless of payment mode, so
   // it can be true for a cash visit that never collected anything -- that
   // case has no money to be "not eligible" for, so this final write only
   // records a forfeiture where money was actually on the line.
   const isLateWithMoneyAtStake =
-    isLateCancellation && (isDirectPayment || isPackagePayment || isPrepaidHomeVisit || cashAlreadyCollected);
+    isLateCancellation && (isDirectPayment || isPackagePayment || isPrepaidHomeVisit || cashAlreadyCollected || paidByHand);
 
   // Stamped on every outcome that records one, including the two that are
   // not a payout -- a failure and a forfeiture are both decisions, and "when
@@ -396,7 +467,15 @@ export async function cancelAppointmentAndRefund(
         ? {
             refund_status: "failed",
             refunded_at: decidedAt,
-            refund_reason: refundReasonFor("Cancelled outside the refund window"),
+            refund_reason: refundReasonFor("Cancelled in time"),
+          }
+        : visitRefunded
+        ? {
+            refund_id: refundId,
+            refund_status: "processed",
+            refund_amount_paise: visitRefundPaise,
+            refunded_at: decidedAt,
+            refund_reason: refundReasonFor("Cancelled in time"),
           }
         : sendsRefund
         ? {
@@ -407,15 +486,19 @@ export async function cancelAppointmentAndRefund(
             refund_amount_paise:
               refundablePaise === null ? null : alreadyRefundedPaise + refundablePaise,
             refunded_at: decidedAt,
-            refund_reason: refundReasonFor("Cancelled outside the refund window"),
+            refund_reason: refundReasonFor("Cancelled in time"),
           }
         : willRefundCashManually
         ? {
             refund_status: "manual_pending",
-            refund_amount_paise: appointment.cash_collected_amount_paise ?? 0,
+            refund_amount_paise: paidByHand
+              ? appointment.amount_paid_paise ?? 0
+              : appointment.cash_collected_amount_paise ?? 0,
             refunded_at: decidedAt,
             refund_reason: refundReasonFor(
-              "Cancelled outside the refund window - cash was collected at the visit, so there is no card payment to reverse"
+              paidByHand
+                ? "Cancelled in time - it was paid in cash, so there is no card payment to reverse"
+                : "Cancelled in time - cash was collected at the visit, so there is no card payment to reverse"
             ),
           }
         : isLateWithMoneyAtStake
@@ -448,10 +531,14 @@ export async function cancelAppointmentAndRefund(
       success: true,
       refunded: false,
       refundFailed: true,
-      refundPaise: refundablePaise,
+      refundPaise: willRefundVisit ? visitRefundPaise : refundablePaise,
       refundFailureForAdmin,
     };
   }
 
-  return { success: true, refunded: sendsRefund };
+  return {
+    success: true,
+    refunded: sendsRefund || visitRefunded,
+    refundPaise: visitRefunded ? visitRefundPaise : sendsRefund ? refundablePaise : null,
+  };
 }

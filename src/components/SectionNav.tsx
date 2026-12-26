@@ -11,9 +11,11 @@ export type SectionNavItem = { id: string; label: string; icon: string };
 /**
  * Floating "jump to section" rail for the public marketing pages --
  * collapsed to icon
- * pills, expands to show the label on hover/active, click smooth-scrolls to
- * the matching section and the active pill stays in sync while the visitor
- * scrolls normally.
+ * pills, expands to show the label on hover and keyboard focus, click
+ * smooth-scrolls to the matching section and the active pill stays in sync
+ * while the visitor scrolls normally. The active pill spells its label out by
+ * itself only from 1760px: the widest pages leave the rail no more than its
+ * own icons below that, and a standing label sat on top of the words.
  *
  * Nothing is active until the visitor has scrolled and a section actually
  * reaches the middle of the viewport, so a freshly opened page shows bare
@@ -99,7 +101,7 @@ export default function SectionNav({ items }: { items: SectionNavItem[] }) {
             type="button"
             onClick={() => scrollToSection(item.id)}
             aria-current={active ? "true" : undefined}
-            className={`group relative flex items-center gap-3 rounded-full py-1.5 pl-1.5 pr-1.5 text-left transition-colors ${
+            className={`group relative flex items-center rounded-full py-1.5 pl-1.5 pr-1.5 text-left transition-colors ${
               active ? "text-teal-800" : "text-slate-500 hover:text-teal-700"
             }`}
           >
@@ -120,8 +122,8 @@ export default function SectionNav({ items }: { items: SectionNavItem[] }) {
               <i aria-hidden="true" className={`fa-solid ${item.icon} text-xs`} />
             </span>
             <span
-              className={`relative max-w-0 overflow-hidden whitespace-nowrap text-xs font-semibold opacity-0 transition-all duration-200 group-hover:max-w-[10rem] group-hover:pr-3 group-hover:opacity-100 ${
-                active ? "max-w-[10rem] pr-3 opacity-100" : ""
+              className={`relative max-w-0 overflow-hidden whitespace-nowrap text-xs font-semibold opacity-0 transition-all duration-200 group-hover:max-w-[10rem] group-hover:px-3 group-hover:opacity-100 group-focus-visible:max-w-[10rem] group-focus-visible:px-3 group-focus-visible:opacity-100 ${
+                active ? "min-[1760px]:max-w-[10rem] min-[1760px]:px-3 min-[1760px]:opacity-100" : ""
               }`}
             >
               {item.label}

@@ -365,7 +365,7 @@ export default function DiaryPanel({
   const header = (
     <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
-        <h2 className="font-display text-lg font-bold text-slate-900">{heading ? heading[clinician ? "clinician" : "patient"] : clinician ? "Patient diary" : "Your diary"}</h2>
+        <h2 className="details-title font-display text-lg font-bold text-slate-900">{heading ? heading[clinician ? "clinician" : "patient"] : clinician ? "Patient diary" : "Your diary"}</h2>
         <p className="mt-0.5 text-sm text-slate-700">
           {clinician
             ? "What the patient (or their family) wrote down between sessions. It is their own account until you confirm you have seen it."
@@ -441,7 +441,12 @@ export default function DiaryPanel({
           </p>
           <div className={`grid gap-x-8 gap-y-3 ${triggers.length > 0 ? "lg:grid-cols-[minmax(0,34rem)_minmax(0,1fr)]" : ""}`}>
           <div className="min-w-0 max-w-xl">
-            <FreezingChart bars={bars} voice={voice} />
+            {/* Twelve empty weeks are a sentence, not a drawing. */}
+            {bars.some((b) => b.written) ? (
+              <FreezingChart bars={bars} voice={voice} />
+            ) : (
+              <p className="text-sm text-slate-700">Nothing written down in the last twelve weeks.</p>
+            )}
           </div>
           {triggers.length > 0 && (
             <div className="min-w-0">

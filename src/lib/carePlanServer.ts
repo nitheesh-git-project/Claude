@@ -42,7 +42,7 @@ export async function loadRecommendableRates(admin: AdminClient): Promise<Recomm
   };
 
   type CategoryRow = { id: string; title: string; price_paise: number; duration_minutes: number | null; active: boolean };
-  const [categories, imageRows, specialtyRows, settings] = await Promise.all([
+  const [categories, imageRows, focalRows, specialtyRows, settings] = await Promise.all([
     soften(
       async () =>
         (
@@ -57,6 +57,10 @@ export async function loadRecommendableRates(admin: AdminClient): Promise<Recomm
     soften(
       async () => (await admin.from("treatment_categories").select("id, image_url")).data,
       null as { id: string; image_url: string | null }[] | null
+    ),
+    soften(
+      async () => (await admin.from("treatment_categories").select("id, image_focal_x, image_focal_y")).data,
+      null as { id: string; image_focal_x: number | null; image_focal_y: number | null }[] | null
     ),
     soften(
       async () => (await admin.from("treatment_categories").select("id, specialty")).data,
@@ -86,6 +90,7 @@ export async function loadRecommendableRates(admin: AdminClient): Promise<Recomm
   const visits = homeVisitEnabled ? await loadHomeVisitPriceRows(admin) : null;
 
   const imageById = new Map((imageRows ?? []).map((c) => [c.id, c.image_url ?? null]));
+  const focalById = new Map((focalRows ?? []).map((c) => [c.id, c]));
   const specialtyById = new Map((specialtyRows ?? []).map((c) => [c.id, c.specialty ?? null]));
 
   const out: RecommendableRate[] = [];
@@ -94,12 +99,16 @@ export async function loadRecommendableRates(admin: AdminClient): Promise<Recomm
     const raw = specialtyById.get(c.id) ?? null;
     const specialty = isConditionSpecialty(raw) ? raw : null;
     const imageUrl = imageById.get(c.id) ?? null;
+    const focalX = focalById.get(c.id)?.image_focal_x ?? null;
+    const focalY = focalById.get(c.id)?.image_focal_y ?? null;
     out.push({
       id: `session_package:${c.id}`,
       kind: "session_package",
       categoryId: c.id,
       categoryTitle: c.title,
       imageUrl,
+      focalX,
+      focalY,
       perSessionPaise: c.price_paise,
       sessionDurationMinutes: c.duration_minutes ?? null,
       validityDays: settings?.package_default_validity_days ?? null,
@@ -114,6 +123,8 @@ export async function loadRecommendableRates(admin: AdminClient): Promise<Recomm
         categoryId: c.id,
         categoryTitle: c.title,
         imageUrl,
+        focalX,
+        focalY,
         perSessionPaise: visit.pricePaise,
         sessionDurationMinutes: visit.durationMinutes,
         validityDays: settings?.home_visit_default_validity_days ?? null,
@@ -362,8 +373,18 @@ export type CarePlanHistoryVersion = {
 export async function loadCarePlanHistory(
   admin: AdminClient,
   patientId: string,
-  { includeUnapproved = false }: { includeUnapproved?: boolean } = {}
+  options: { includeUnapproved?: boolean } = {}
 ): Promise<CarePlanHistoryVersion[]> {
+  return (await readCarePlanHistory(admin, patientId, options)).versions;
+}
+
+/** The same, saying when it could not be read: an empty list is then not
+ *  "nothing recommended". */
+export async function readCarePlanHistory(
+  admin: AdminClient,
+  patientId: string,
+  { includeUnapproved = false }: { includeUnapproved?: boolean } = {}
+): Promise<{ versions: CarePlanHistoryVersion[]; failed: boolean }> {
   try {
     let plansQuery = admin
       .from("care_plans")
@@ -372,11 +393,12 @@ export async function loadCarePlanHistory(
     if (!includeUnapproved) {
       plansQuery = plansQuery.not("status", "in", "(pending_review,rejected)");
     }
-    const { data: plans } = await plansQuery;
-    if (!plans || plans.length === 0) return [];
+    const { data: plans, error: plansError } = await plansQuery;
+    if (plansError || !plans) return { versions: [], failed: true };
+    if (plans.length === 0) return { versions: [], failed: false };
 
     const statusById = new Map(plans.map((p) => [p.id, p.status]));
-    const { data: versions } = await admin
+    const { data: versions, error: versionsError } = await admin
       .from("care_plan_versions")
       .select(
         "id, care_plan_id, version_no, authored_by, authored_at, offer_snapshot, hands_on_required, frequency_per_week, clinical_rationale, instructions, is_current"
@@ -386,8 +408,9 @@ export async function loadCarePlanHistory(
         plans.map((p) => p.id)
       )
       .order("authored_at", { ascending: false });
+    if (versionsError || !versions) return { versions: [], failed: true };
 
-    return (versions ?? []).map((v) => ({
+    const shaped = versions.map((v) => ({
       id: v.id,
       planId: v.care_plan_id,
       planStatus: statusById.get(v.care_plan_id) ?? "active",
@@ -401,8 +424,9 @@ export async function loadCarePlanHistory(
       instructions: v.instructions,
       isCurrent: v.is_current,
     }));
+    return { versions: shaped, failed: false };
   } catch {
-    return [];
+    return { versions: [], failed: true };
   }
 }
 

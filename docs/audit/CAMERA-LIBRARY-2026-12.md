@@ -17,6 +17,10 @@ Reprint the tables after a change there.
   as "Measure from an image"). Only the number leaves the device: no video,
   photo or body point is sent or saved. The physiotherapist sees the number
   and saves it, corrects it, or ignores it.
+- **The physiotherapist's laptop measures too** (added 24 December, a trial
+  of the knee bend): "Measure on the call" reads the Meet tab they are
+  watching, so the patient does nothing. `docs/rules/clinical.md`,
+  "Measuring on the call".
 - **One phone or two.** Phones give the camera to one app at a time. With a
   second device the patient opens the check there (the `/screen` link or its
   QR code) and keeps Meet on the phone. With one phone the screen says "Turn
@@ -161,6 +165,7 @@ is fewer taps rather than a new measurement. Not built yet.
 | Home exercises (`ortho_general.exercises`) | - |  |
 | Walking and balance (`neuro.walking_check`) | - | yes |
 | Home exercises (`neuro.exercises`) | - |  |
+| Walking and balance (`neuro_parkinsons.walking_check`) | - | yes |
 | Stand, walk and sit (`neuro_parkinsons.up_and_go`) | - | yes |
 | Walking speed (`neuro_parkinsons.walk`) | - | yes |
 | Five stands from a chair (`neuro_parkinsons.five_stands`) | - | yes |

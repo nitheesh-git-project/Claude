@@ -102,7 +102,8 @@ coverage-ledger.json
 *.sarif
 security-audit-out/
 
-# Cloudflare (OpenNext) build output and local secrets
-.open-next/
-.wrangler/
-.dev.vars
+# Cloudflare (OpenNext build output, wrangler's local state, generated types)
+/.open-next/
+/.wrangler/
+/.dev.vars*
+/cloudflare-env.d.ts

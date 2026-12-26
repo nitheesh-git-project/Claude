@@ -11,8 +11,8 @@ import {
   type BentoMode,
   type BentoWidgetId,
 } from "./statsBento";
-import { formatInrCompact } from "./statsOverview";
 import { unreadableWidget, type BentoWidgetData } from "./statsBentoBlocks";
+import { tidyWidget } from "./statsBentoCards";
 import type { BentoCtx } from "./statsBentoCommon";
 import type { BentoInputs } from "./statsBentoInputs";
 import * as live from "./statsBentoLive";
@@ -52,17 +52,14 @@ const BUILDERS: Record<BentoWidgetId, (c: BentoCtx) => BentoWidgetData> = {
   healthReviews: ops.healthReviews,
   declined: ops.declined,
   referrals: ops.referrals,
-  trusted: ops.trusted,
   trustedPatients: ops.trustedPatients,
   ratings: ops.ratings,
   liveNow: live.liveNow,
   locations: live.locations,
-  countries: live.countries,
   sources: live.sources,
   actions: live.actions,
   dashboards: live.dashboards,
   feed: live.feed,
-  funnel: live.funnel,
   dashRecords: live.dashRecords,
   risk: live.risk,
   grievances: live.grievances,
@@ -79,7 +76,6 @@ const BUILDERS: Record<BentoWidgetId, (c: BentoCtx) => BentoWidgetData> = {
   messages: live.messages,
   ops: live.ops,
   announcements: live.announcements,
-  settings: live.settings,
   searchOverview: search.searchOverview,
   searchQueries: search.searchQueries,
   searchPages: search.searchPages,
@@ -117,7 +113,7 @@ export function buildBentoWidget(
   const own = overrides[id];
   const f: BentoFilters = own ? { ...filters, mode: own.mode, country: own.country } : filters;
   try {
-    return BUILDERS[id]({ inputs, f, nowMs, names });
+    return tidyWidget(BUILDERS[id]({ inputs, f, nowMs, names }));
   } catch {
     return unreadableWidget(id, BENTO_WIDGET_TITLES[id]);
   }
@@ -136,27 +132,24 @@ export function buildAllBentoWidgets(
   return out;
 }
 
-/** The sidebar's small counts: what needs a look in each section. */
-export function bentoBadges(w: Record<BentoWidgetId, BentoWidgetData>, inputs: BentoInputs, nowMs: number): Partial<Record<string, string>> {
+/** The sidebar's small counts: how many in each section wait for somebody. A section with nothing waiting, or whose count could not be read, carries none. Live View's is who is there now. */
+export function bentoBadges(inputs: BentoInputs, nowMs: number): Partial<Record<string, string>> {
   const pulse = live.livePulse({ inputs, nowMs });
-  const n = (v: number | undefined) => (v === undefined ? undefined : v.toLocaleString("en-IN"));
-  const pendingPeople = inputs.profiles?.filter((p) => (p.role === "therapist" || p.role === "hospital") && p.approved === false && !p.deleted_at).length;
-  const unassigned = inputs.appointments?.filter((a) => a.status !== "cancelled" && a.status !== "completed" && a.payment_status === "paid" && !a.therapist_id && Date.parse(a.slot_time ?? "") > nowMs).length;
-  const openRisk = inputs.risks?.filter((r) => r.status === "open").length;
-  const openGrievances = inputs.grievances?.filter((g) => g.status === "new").length;
-  const failures = inputs.failures?.filter((f) => Date.parse(f.created_at) >= nowMs - 86_400_000).length;
-  void w;
-  const dayStart = Math.floor((nowMs + 19_800_000) / 86_400_000) * 86_400_000 - 19_800_000;
-  const todayIn = inputs.payments
-    ?.filter((p) => (p.status === "captured" || p.status === "refunded" || p.status === "partially_refunded") && Date.parse(p.captured_at ?? "") >= dayStart)
-    .reduce((s, p) => s + (p.captured_amount_paise ?? p.amount_paise), 0);
+  const n = (v: number | undefined) => (v ? v.toLocaleString("en-IN") : undefined);
+  // One of the counts unreadable is no count, never a smaller one.
+  const all = (...counts: (number | undefined)[]) => counts.reduce((sum, x) => (sum === undefined || x === undefined ? undefined : sum + x), 0);
   return {
-    money: todayIn === undefined ? undefined : formatInrCompact(todayIn),
     liveview: pulse ? n(pulse.now) : undefined,
-    people: n(pendingPeople),
-    sessions: n(unassigned),
-    trust: openRisk === undefined || openGrievances === undefined ? undefined : n(openRisk + openGrievances),
-    catalog: n(inputs.categories?.filter((c) => c.active).length),
-    health: n(failures),
+    people: n(
+      all(
+        inputs.profiles?.filter((p) => (p.role === "therapist" || p.role === "hospital") && p.approved === false && !p.deleted_at).length,
+        inputs.profileChanges?.filter((r) => r.status === "pending").length,
+        inputs.conditionProfiles?.filter((p) => p.status === "pending_review").length,
+        inputs.conditionChanges?.filter((r) => r.status === "pending").length
+      )
+    ),
+    sessions: n(inputs.appointments?.filter((a) => ops.needsTherapist(a, nowMs)).length),
+    money: n(inputs.payoutRequests?.filter((r) => r.status === "pending" || r.status === "reviewing").length),
+    trust: n(all(inputs.risks?.filter((r) => r.status === "open").length, inputs.grievances?.filter((g) => g.status === "new").length)),
   };
 }

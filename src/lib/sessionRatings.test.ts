@@ -81,6 +81,6 @@ describe("the ratings screen's route and tab", () => {
     expect(route).toContain('requireAdminScope("sessions")');
     expect(route).not.toMatch(/export async function (POST|PUT|PATCH|DELETE)/);
     expect(readFileSync("src/lib/adminNav.ts", "utf8")).toContain('key: "ratings"');
-    expect(readFileSync("src/app/admin/dashboard/page.tsx", "utf8")).toContain('"sessions:ratings"');
+    expect(readFileSync("src/app/admin/dashboard/page.tsx", "utf8")).toContain('"sessions:delivery/ratings"');
   });
 });

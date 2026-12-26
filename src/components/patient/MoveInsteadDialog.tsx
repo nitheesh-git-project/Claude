@@ -42,28 +42,31 @@ export default function MoveInsteadDialog({
           className="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6"
           onClick={(e) => e.stopPropagation()}
         >
-          <p id={messageId} className="text-sm text-slate-700 leading-relaxed">
+          <h2 id={messageId} className="mb-2 font-display text-xl font-bold text-slate-900">
+            Move it instead?
+          </h2>
+          <p className="text-base text-slate-700 leading-relaxed">
             {message}
           </p>
           <div className="mt-5 flex flex-col gap-2">
             <button
               type="button"
               onClick={onMove}
-              className="min-h-11 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800"
+              className="min-h-11 rounded-xl bg-teal-700 px-4 text-base font-semibold text-white hover:bg-teal-800"
             >
-              Move it instead
+              Pick a new time
             </button>
             <button
               type="button"
               onClick={onCancelAnyway}
-              className="min-h-11 rounded-xl px-4 text-sm font-semibold text-red-700 hover:bg-red-50"
+              className="min-h-11 rounded-xl px-4 text-base font-semibold text-red-700 hover:bg-red-50"
             >
               No, cancel it
             </button>
             <button
               type="button"
               onClick={onKeep}
-              className="min-h-11 rounded-xl bg-slate-100 px-4 text-sm font-semibold text-slate-800 hover:bg-slate-200"
+              className="min-h-11 rounded-xl bg-slate-100 px-4 text-base font-semibold text-slate-800 hover:bg-slate-200"
             >
               Keep my session as it is
             </button>

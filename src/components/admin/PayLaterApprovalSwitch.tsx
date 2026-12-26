@@ -3,6 +3,7 @@
 import { useOptimistic, useState, useTransition } from "react";
 import { useRouter } from "@/lib/useRouter";
 import { useSaveSetting } from "@/lib/useSaveSetting";
+import SwitchButton from "@/components/SwitchButton";
 
 /**
  * Whether every pay-later booking waits for an admin's approval
@@ -51,22 +52,13 @@ export default function PayLaterApprovalSwitch({ required }: { required: boolean
           </p>
         )}
       </div>
-      <button
-        type="button"
+      <SwitchButton
+        on={optimistic}
+        semantics="pressed"
         onClick={handleToggle}
         disabled={isPending}
-        className={`relative h-6 w-11 shrink-0 rounded-full transition disabled:opacity-60 ${
-          optimistic ? "bg-teal-600" : "bg-slate-300"
-        }`}
-        aria-pressed={optimistic}
         aria-label="Approve each pay-later booking"
-      >
-        <span
-          className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${
-            optimistic ? "left-[22px]" : "left-0.5"
-          }`}
-        />
-      </button>
+      />
     </div>
   );
 }

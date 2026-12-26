@@ -4,6 +4,7 @@ import {
   type HomeVisitTimeRequestRow,
 } from "@/lib/homeVisitTimeRequest";
 import { hasBeenSeen, pickHomeProgramme, pickSameAgain } from "@/lib/patientHomeCards";
+import { visitRefundsOnCancel } from "@/lib/homeVisitRefund";
 import { startEarly } from "@/lib/startEarly";
 import "server-only";
 import { readProgrammeCodes, tagsForPurchases } from "@/lib/programmeTagsServer";
@@ -11,7 +12,7 @@ import { readAllRowsAsData } from "@/lib/supabase/readAllRows";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadActiveCarePlan, loadCarePlanHistory } from "@/lib/carePlanServer";
-import { summariseVersion } from "@/lib/carePlans";
+import { parseOfferSnapshot, summariseVersion } from "@/lib/carePlans";
 import { buildSuggestedTeaser } from "@/lib/suggestedTeaser";
 import { loadLiveCheckSession, loadLiveDisplay } from "@/lib/assessmentRunServer";
 import { liveCheckBanner } from "@/lib/liveCheckBanner";
@@ -32,11 +33,14 @@ import { loadPatientPrep } from "@/lib/sessionPrepServer";
 import { sessionRecap, type Recap } from "@/lib/sessionRecap";
 import { exercisePlanView } from "@/lib/exercisePlan";
 import { isBookedAwaitingTherapist } from "@/lib/sessionRowStatus";
+import { countPaidSessions } from "@/lib/paidSessions";
 import { computePackageCounts } from "@/lib/packageProgress";
 import { buildPatientNavItems } from "@/lib/dashboardNavItems";
 import { expireDueHomeVisitPurchases } from "@/lib/expireHomeVisitPurchases";
 import { expireDuePackagePurchases } from "@/lib/expirePackagePurchases";
-import type { StatCell } from "@/components/dashboard/StatStrip";
+import { painTrendSeries } from "@/lib/healthProfileSummary";
+import type { PainAssessmentRow } from "@/lib/painMap";
+import { trendSentence } from "@/lib/tabSummaries";
 import { homeVisitRatesFor, type HomeVisitPriceRow } from "@/lib/homeVisitRates";
 import { loadHomeVisitPriceRows } from "@/lib/homeVisitRatesServer";
 import { readInviteSettings } from "@/lib/acquisitionSettings";
@@ -48,7 +52,7 @@ import type { ReceiptSettlement } from "@/lib/receipts";
 import { loadConditionCovers } from "@/lib/catalogImageServer";
 import { programmeDisplay, type ProgrammeDisplay } from "@/lib/programmeDisplay";
 import { SESSION_SUMMARY_SELECT, type SessionSummaryRow } from "@/lib/sessionSummary";
-import { hasBookingHistory, noNextSessionNote } from "@/lib/patientOverviewCopy";
+import { hasBookingHistory } from "@/lib/patientOverviewCopy";
 import { pickJoinSession } from "@/lib/joinHeadline";
 
 // Everything the patient dashboard's screens read, loaded once per
@@ -118,6 +122,8 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
   const needReceipts = screen === "receipts";
   const needPackageDetail = screen === "packages";
   const needFeed = screen === "overview";
+  // Home names the programme too, by the same name as My programme.
+  const needProgrammeNames = needPackageDetail || needFeed;
   // Session cards name their therapist; so does the Overview's feed.
   const needTherapistNames =
     screen === "overview" || screen === "sessions" || screen === "home-visits" || screen === "chat";
@@ -161,6 +167,11 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
     supabase.from("patient_condition_profiles").select("specialty").eq("patient_id", user.id).maybeSingle()
   );
   const exercisePlanEarly = needFeed ? startEarly(loadActiveExercisePlan(supabase, user.id)) : null;
+  // Their own pain scores (RLS), for Home's progress line. Started before the
+  // condition is known; an unreadable one shows no figure.
+  const painExamsEarly = needFeed
+    ? startEarly(supabase.from("pain_assessments").select("region, side, pain_percent, created_at, submitted_by_role").eq("patient_id", user.id))
+    : null;
   // The get-ready list before a video session (guided check, phase 2, P1).
   const sessionPrepEarly = needFeed ? startEarly(loadPatientPrep(supabase, user.id, Date.now())) : null;
   // The newest summary shared with the patient, for the recap card (P6): the
@@ -464,7 +475,7 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
     supabase
       .from("home_visit_package_purchases")
       .select(
-        "id, package_id, purchase_code, visit_count, visits_used, status, locked_therapist_id, expires_at, travel_fee_paise, payment_mode"
+        "id, package_id, purchase_code, visit_count, visits_used, status, locked_therapist_id, expires_at, travel_fee_paise, payment_mode, payment_status, amount_paid_paise"
       )
       .eq("patient_id", user.id)
       .or("payment_status.eq.paid,payment_mode.eq.cash_on_visit")
@@ -526,6 +537,13 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
   // errors, so a database without the tables loses the recommendation
   // rather than the dashboard.
   const activeCarePlan = await activeCarePlanEarly;
+  // Its condition's cover as it is today, for that line's thumbnail: the plan's
+  // own copy of the picture is a frozen address with no position.
+  const suggestedCategoryId =
+    screen === "suggested" ? null : parseOfferSnapshot(activeCarePlan?.version?.offerSnapshot)?.categoryId ?? null;
+  const suggestedCover = suggestedCategoryId
+    ? loadConditionCovers(admin, [suggestedCategoryId]).then((c) => c.get(suggestedCategoryId) ?? null).catch(() => null)
+    : Promise.resolve(null);
   const carePlanHistory = carePlanHistoryEarly ? await carePlanHistoryEarly : [];
 
   // What came off a session, for the Receipts screen only.
@@ -721,7 +739,7 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
       therapistIds.length > 0 && needTherapistNames
         ? admin.from("profiles").select("id, full_name").in("id", therapistIds as string[])
         : Promise.resolve({ data: [] as { id: string; full_name: string }[] }),
-      ownedPackageIds.length > 0 && needPackageDetail
+      ownedPackageIds.length > 0 && needProgrammeNames
         ? admin
             .from("treatment_category_packages")
             // The two scheduling rules come along with the title: the
@@ -740,7 +758,7 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
               max_sessions_per_week: number | null;
             }[],
           }),
-      ownedHomeVisitPackageIds.length > 0 && needPackageDetail
+      ownedHomeVisitPackageIds.length > 0 && needProgrammeNames
         ? admin
             .from("home_visit_packages")
             .select("id, title, image_url, category_id")
@@ -763,7 +781,7 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
   // newer than the rest of these columns, and a database one apply behind
   // should lose the friendlier name, not the screen.
   const programmeDisplayByPurchase = new Map<string, ProgrammeDisplay>();
-  if (needPackageDetail && (ownedPackageIds.length > 0 || ownedHomeVisitPackageIds.length > 0)) {
+  if (needProgrammeNames && (ownedPackageIds.length > 0 || ownedHomeVisitPackageIds.length > 0)) {
     const [{ data: courseSessionRows }, { data: courseVisitRows }, covers] = await Promise.all([
       ownedPackageIds.length > 0
         ? admin.from("treatment_category_packages").select("id, care_plan_course").in("id", ownedPackageIds as string[])
@@ -872,7 +890,7 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
         note: (row.note as string) ?? null,
         therapistName: therapistMap.get(row.therapist_id as string) ?? "Your therapist",
         packageTitle:
-          ownedPackageInfoMap.get(purchase.package_id)?.title ??
+          programmeDisplayByPurchase.get(purchase.id)?.title ??
           activeCategoryMap.get(purchase.category_id) ??
           "Your programme",
         // The session this would become: one past what is already claimed.
@@ -944,6 +962,14 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
       );
     }
   }
+
+  // Visits bought on their own: cancelling one in time refunds it, so the
+  // card and its Cancel dialog say so (homeVisitRefund.ts).
+  const refundableVisitPurchaseIds = new Set(
+    ownedHomeVisitPackagesForDisplay
+      .filter((p) => visitRefundsOnCancel(p, completedCountByHomeVisitPurchase.get(p.id) ?? 0))
+      .map((p) => p.id)
+  );
 
   // Each programme's ID with its progress (PED_PKG001-2/6): the reference
   // the patient quotes to the clinic, the same one the admin searches. Its
@@ -1026,11 +1052,6 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
   // Whether "nothing booked" would be true, or a returning patient's
   // history being talked over -- see patientOverviewCopy.ts.
   const bookingHistory = hasBookingHistory(appointments);
-  const completedCount = appointments.filter((a) => a.status === "completed").length;
-  const sessionsLeftInPackages = ownedPackagesForDisplay.reduce(
-    (sum, p) => sum + Math.max(0, (p.session_count ?? 0) - (p.sessions_used ?? 0)),
-    0
-  );
   // Covers merged onto the hub's rows here rather than in the component, so
   // the booking screen and the public pages read a photograph the same way.
   const hubCategoryImageById = new Map(
@@ -1069,7 +1090,7 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
         {
           purchaseId: p.id,
           title:
-            ownedPackageInfoMap.get(p.package_id)?.title ??
+            programmeDisplayByPurchase.get(p.id)?.title ??
             activeCategoryMap.get(p.category_id) ??
             "Your programme",
           pending: counts.pending,
@@ -1077,6 +1098,15 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
         },
       ];
     });
+
+  // The same count, home-visit programmes included, for every screen that
+  // offers a booking: it goes to the programme before a page that charges.
+  const leftToBook =
+    unscheduled.reduce((sum, u) => sum + u.pending, 0) +
+    ownedHomeVisitPackagesForDisplay.reduce(
+      (sum, p) => sum + (p.status === "active" ? Math.max(p.visit_count - p.visits_used, 0) : 0),
+      0
+    );
 
   // Home exercises for the Overview row: the patient's OWN client, so RLS is
   // the gate; its own call, and anything but a readable plan shows nothing.
@@ -1139,6 +1169,7 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
         package_purchase_id: a.package_purchase_id,
         home_visit_purchase_id: visitDetailById.get(a.id)?.home_visit_purchase_id ?? null,
       }),
+      from_programme: !!(a.package_purchase_id ?? visitDetailById.get(a.id)?.home_visit_purchase_id),
       pay_later_approval: a.pay_later_approval,
       refund_status: a.refund_status,
       ...refundDetailById.get(a.id),
@@ -1148,6 +1179,7 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
       status: r.status,
       created_at: r.created_at,
       admin_notes: r.admin_notes,
+      submitted_by_role: r.submitted_by_role,
     })),
     carePlan:
       activeCarePlan?.version
@@ -1172,68 +1204,20 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
     homeExercises,
   });
 
-  const overviewCells: StatCell[] = [
-    {
-      label: "Next session",
-      value: nextSession?.slot_time
-        ? new Date(nextSession.slot_time).toLocaleDateString(undefined, { timeZone: "Asia/Kolkata", day: "numeric", month: "short" })
-        : "-",
-      note: nextSession?.slot_time
-        ? `${new Date(nextSession.slot_time).toLocaleTimeString([], { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" })}${
-            nextSession.therapist_id ? ` · ${therapistMap.get(nextSession.therapist_id) ?? "physiotherapist"}` : ""
-          }`
-        : noNextSessionNote(bookingHistory),
-      accent: "bg-teal-500",
-      href: "/patient/dashboard/sessions",
-    },
-    {
-      label: "Sessions done",
-      value: String(completedCount),
-      unit: completedCount === 1 ? "session" : "sessions",
-      note: completedCount === 0 ? "Your history builds up here" : "Completed with your physiotherapist",
-      accent: "bg-emerald-500",
-      href: "/patient/dashboard/sessions",
-    },
-    // Only for a patient who owns a programme. "0 sessions left - you don't
-    // own a package yet" was a tile that told most patients about something
-    // they had never been offered; with none to count, it is not on screen.
-    ...(hasOwnedPackages
-      ? [
-          {
-            label: "Programme sessions left",
-            value: String(sessionsLeftInPackages),
-            unit: sessionsLeftInPackages === 1 ? "session" : "sessions",
-            note: "Across your programme",
-            accent: "bg-blue-500",
-            href: "/patient/dashboard/packages",
-          } satisfies StatCell,
-        ]
-      : []),
-    // Before a therapist has filled it in, this deliberately reads "-" on
-    // a slate accent rather than "0%" on amber: an amber zero asserts the
-    // patient is behind on something nobody has asked them for. Same
-    // label and href either way, so the strip keeps its shape.
-    intakeGate.reason === "awaiting_therapist"
-      ? {
-          label: "Health profile",
-          value: "-",
-          note: "Your physiotherapist fills this in at your first session",
-          accent: "bg-slate-400",
-          href: "/patient/dashboard/health-profile",
-        }
-      : {
-          label: "Health profile",
-          value: `${intakeTotal === 0 ? 0 : Math.round((intakeAnswered / intakeTotal) * 100)}%`,
-          note:
-            intakeAnswered === intakeTotal
-              ? "Your physiotherapist has your answers"
-              : `${intakeTotal - intakeAnswered} question${
-                  intakeTotal - intakeAnswered === 1 ? "" : "s"
-                } left`,
-          accent: intakeAnswered === intakeTotal ? "bg-emerald-500" : "bg-amber-500",
-          href: "/patient/dashboard/health-profile",
-        },
-  ];  const navItems = buildPatientNavItems({
+  // How they are doing, for the line on Home that opens My progress: sessions
+  // they have had (a no-show is not one) and their pain then and now, from
+  // the same series and rule as My progress, only once it has come down.
+  const sessionsDone = appointments.filter((a) => a.status === "completed" && !a.no_show).length;
+  let homePain: { from: number; to: number } | null = null;
+  if (needFeed && intakeSpecialty === "ortho") {
+    const { data: exams, error: examsError } = await (painExamsEarly as NonNullable<typeof painExamsEarly>);
+    if (!examsError) {
+      const values = painTrendSeries((exams ?? []) as PainAssessmentRow[]).map((p) => Math.round(p.percent) / 10);
+      if (trendSentence(values, "down")?.verdict === "better") homePain = { from: values[0], to: values[values.length - 1] };
+    }
+  }
+
+ const navItems = buildPatientNavItems({
     hasOwnedPackages,
     hasOnlineSessions: onlineAppointments.length > 0,
     hasHomeVisits: homeVisitAppointments.length > 0,
@@ -1360,7 +1344,7 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
   // Home's two shortcut cards (patientHomeCards.ts). Overview only: no other
   // screen draws them, so no other screen pays for them.
   const homeSameAgain = needFeed || screen === "chat"
-    ? pickSameAgain(appointments ?? [], activeCategoryMap, therapistMap as Map<string, string>)
+    ? pickSameAgain(appointments ?? [], activeCategoryMap, therapistMap as Map<string, string>, nowMs)
     : null;
   const homeSeenBefore = hasBeenSeen(appointments ?? []);
   const homeProgramme = needFeed
@@ -1369,7 +1353,7 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
         completedCountByPurchase,
         scheduledCountByPurchase,
         (p) =>
-          (p.package_id ? ownedPackageInfoMap.get(p.package_id)?.title : undefined) ??
+          programmeDisplayByPurchase.get(p.id)?.title ??
           (p.category_id ? activeCategoryMap.get(p.category_id) : undefined) ??
           "Your programme",
         therapistMap as Map<string, string>
@@ -1390,6 +1374,7 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
     onlineAppointments,
     homeVisitAppointments,
     visitDetailById,
+    refundableVisitPurchaseIds,
     allPackagePurchases,
     paymentFailures,
     // The substituted rows, not the raw ones -- the Packages screen and the
@@ -1405,12 +1390,17 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
     carePlanHistory,
     // The one-line nudge every screen but Suggested Sessions carries.
     suggestedTeaser:
-      screen === "suggested" ? null : buildSuggestedTeaser(activeCarePlan, pendingSuggestions.length, nowTimestamp()),
+      screen === "suggested"
+        ? null
+        : buildSuggestedTeaser(activeCarePlan, pendingSuggestions.length, nowTimestamp(), await suggestedCover),
     // The physiotherapist has a guided check open for this patient right
     // now: every screen carries the live check banner. A read that could not
     // be run offers nothing (the companion screen itself is the check).
     liveCheck,
     liveCheckServerNow: new Date(liveNowMs).toISOString(),
+    leftToBook,
+    // What the Book screens say before they charge for another.
+    paidSessions: countPaidSessions(ownedPackagesForDisplay, ownedHomeVisitPackagesForDisplay, nowMs),
     ownedPackages: ownedPackagesForDisplay,
     ownedHomeVisitPackages: ownedHomeVisitPackagesForDisplay,
     bookableCategories: hubCategoriesWithCovers,
@@ -1446,7 +1436,8 @@ export async function loadPatientDashboard(screen: PatientScreen = "overview") {
     homeProgramme,
     bookingHistory,
     patientFeed,
-    overviewCells,
+    sessionsDone,
+    homePain,
     sessionPrep: sessionPrepEarly ? await sessionPrepEarly : ({ status: "none" } as const),
     recap,
     nowMs: nowMsForPackages,

@@ -19,6 +19,16 @@
 @import "@fortawesome/fontawesome-free/css/fontawesome.min.css";
 @import "@fortawesome/fontawesome-free/css/solid.min.css";
 
+/* A control that is off does not answer the pointer: `hover:` skips anything
+   disabled, everywhere, so a greyed button never darkens as if it worked. */
+@custom-variant hover {
+  @media (hover: hover) {
+    &:hover:where(:not(:disabled, [aria-disabled="true"])) {
+      @slot;
+    }
+  }
+}
+
 :root {
   --background: #f8fafc;
   --foreground: #1e293b;
@@ -37,6 +47,34 @@
    presence, so a page without one pays nothing. */
 :root {
   --app-bottom-inset: 0px;
+}
+
+/* The dashboards' side menu (SideNav): its width, which the page beside it and
+   the loaders read too, and `nav-mini:` for "only the icons are showing".
+   Icons only when the person chose it, or on a small laptop when nobody has
+   chosen. src/lib/navWidth.ts owns the choice. */
+:root {
+  --nav-w: 15.5rem;
+}
+@media (max-width: 1279.98px) {
+  html:not([data-nav="wide"]) {
+    --nav-w: 4.8125rem;
+  }
+}
+html[data-nav="mini"] {
+  --nav-w: 4.8125rem;
+}
+@custom-variant nav-mini {
+  @media (min-width: 64rem) {
+    html[data-nav="mini"] & {
+      @slot;
+    }
+  }
+  @media (min-width: 64rem) and (max-width: 1279.98px) {
+    html:not([data-nav="wide"]) & {
+      @slot;
+    }
+  }
 }
 
 /* Chart colours. SVG presentation attributes (fill, stroke) are not reached
@@ -533,6 +571,10 @@ input::-ms-clear {
     grid-template-columns: minmax(0, 1fr) 380px;
   }
 }
+/* Nothing for the side column (the patient's Home): the feed takes the row. */
+@media (min-width: 1024px) {
+  .overview-grid.overview-grid-single { grid-template-columns: minmax(0, 1fr); grid-template-areas: "banner" "head" "lead" "brief" "strip" "feed"; grid-template-rows: none; }
+}
 
 /* SessionCalendarTab: stacked below 2xl; month beside the chosen day from
    2xl, the month's motivation card under the month. */
@@ -600,6 +642,119 @@ input::-ms-clear {
 .dash-content [id] { scroll-margin-top: 5rem; }
 @media (min-width: 1024px) {
   .dash-content [id] { scroll-margin-top: 1.5rem; }
+}
+
+/* Everything a person reads on any dashboard keeps
+   the text floor (docs/rules/dashboards.md): smallest words 14px, secondary
+   15px, and no size written by hand under 13px. Set once here, on the three
+   shells. The back office has it too, from its layout.
+   Tailwind's sizes read these variables, so a new card keeps the floor
+   without being told. Icons are left alone. A dialog is drawn on the body
+   (OverlayPortal), so it is named here too. The grey for notes is one step
+   darker than the shared one. */
+.dash-readable,
+body:has(.dash-readable) > [data-overlay] {
+  --text-xs: 0.875rem;
+  --text-xs--line-height: 1.4;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.5;
+  --color-slate-500: var(--color-slate-600);
+}
+:is(.dash-readable, body:has(.dash-readable) > [data-overlay])
+  :is([class*="text-[9px]"], [class*="text-[10px]"], [class*="text-[11px]"], [class*="text-[12px]"]):not(i) {
+  font-size: 0.8125rem;
+}
+
+/* How every button answers, set once (docs/rules/frontend.md, "One way for a
+   button to look, move and answer"). Tailwind's reset leaves a button with
+   the plain arrow cursor, and about one in five was written with a hover
+   colour and no transition, so it snapped. In the base layer: a class on one
+   control still wins. `transform` and `opacity` are left out of the list on
+   purpose, because Motion drives those frame by frame and a CSS transition on
+   top of it lags behind. The debug bar keeps its own look. */
+@layer base {
+  :where(button, summary, [role="button"], [role="tab"], select, a[href]):where(:not([data-debug-bar] *)) {
+    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, box-shadow, scale, translate;
+    transition-duration: 150ms;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  :where(button, summary, [role="button"], [role="tab"], select):where(:not([data-debug-bar] *)) {
+    cursor: pointer;
+  }
+  :where(button, select):disabled:where(:not([data-debug-bar] *)),
+  :where(button, a, [role="button"])[aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+  /* A label that wraps to two lines keeps clear of the button's edge. One
+     line still fits inside the 44px, so nothing else changes height. */
+  :where(button, a)[class*="min-h-1"][class*="px-"]:where(:not([data-debug-bar] *)),
+  :where(button, a)[class*="min-h-[4"][class*="px-"]:where(:not([data-debug-bar] *)) {
+    padding-block: 0.375rem;
+  }
+  /* The press: everything that looks like a button gives a little under the
+     finger. A switch slides instead, and a plain text link has nothing to press. */
+  @media (prefers-reduced-motion: no-preference) {
+    :where(button:not(:disabled, [aria-disabled="true"], [data-switch]), [role="button"], a[class*="rounded-"][class*="px-"]):where(:not([data-debug-bar] *)):active {
+      scale: 0.98;
+    }
+  }
+}
+/* Outside the layers: `transition-colors` would leave the press to snap. */
+:where(button, a).transition-colors {
+  transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, box-shadow, scale, translate;
+}
+
+/* The back office's controls are easy to hit: boxes 44px tall, buttons 40px
+   (44px under a finger). Set once, because its forms were written small and
+   there are hundreds of them. A button with a height of its own (a dot,
+   an (i)) keeps it. In the base layer, so a height written on one control
+   still wins. */
+@layer base {
+:where(.dash-tap, body:has(.dash-tap) > [data-overlay])
+  :is(select, textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"])) {
+  min-height: 2.75rem;
+}
+:where(.dash-tap, body:has(.dash-tap) > [data-overlay])
+  button:not([class^="h-"], [class*=" h-"], [class*="size-"], [class*="min-h-"], [class*="inset-0"]) {
+  min-height: 2.5rem;
+}
+@media (pointer: coarse) {
+  :where(.dash-tap, body:has(.dash-tap) > [data-overlay])
+    button:not([class^="h-"], [class*=" h-"], [class*="size-"], [class*="min-h-"], [class*="inset-0"]) {
+    min-height: 2.75rem;
+  }
+}
+}
+
+/* An opened row of the patient's record (ProfileDetails) is one surface: the
+   shared cards inside it lose their own border, shadow and padding, and a
+   thin line separates two of them. A heading that only repeats the row's
+   title (`details-title`) is kept for a screen reader and not drawn. */
+.details-flat section.rounded-2xl {
+  border-width: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+}
+.details-flat section.rounded-2xl + section.rounded-2xl {
+  border-top: 1px solid var(--color-slate-200);
+  padding-top: 1.25rem;
+}
+/* A tile inside an open row: tinted, not outlined, so it is not one more box. */
+.details-flat .details-tile {
+  border-color: transparent;
+  background: var(--color-slate-50);
+}
+.details-flat .details-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* The notebook button's first-visits tip (NotebookLauncher): slides in from
@@ -799,7 +954,17 @@ input::-ms-clear {
 
 /* The new home page's header (MixHome, html[data-home="mix"] set by
    HomeMixMarker): the bar eases from 64px to 56px once the page scrolls.
-   Every other page leaves these attributes unread. */
+   Every other page leaves these attributes unread. The bar gives the 8px back
+   as a margin, on the same curve, so the page under it never moves: when it
+   did, "Back to top" stopped 8px short of the top. */
+html[data-home="mix"] [data-site-nav] {
+  transition:
+    margin-bottom 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+}
+html[data-home="mix"] [data-site-nav][data-scrolled] {
+  margin-bottom: 0.5rem;
+}
 html[data-home="mix"] [data-site-nav-row] {
   transition: height 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -807,6 +972,7 @@ html[data-home="mix"] [data-site-nav][data-scrolled] [data-site-nav-row] {
   height: 3.5rem;
 }
 @media (prefers-reduced-motion: reduce) {
+  html[data-home="mix"] [data-site-nav],
   html[data-home="mix"] [data-site-nav-row] {
     transition: none;
   }
@@ -833,6 +999,8 @@ html[data-home="mix"] [data-site-nav][data-scrolled] [data-site-nav-row] {
   position: absolute;
   inset: -4%;
   width: 108%;
+  /* The reset caps media at 100%, which left a bare strip down the right. */
+  max-width: none;
   height: 108%;
   object-fit: cover;
   filter: saturate(1.05);
@@ -916,4 +1084,27 @@ html:has([data-debug-bar]) [data-page-hero="video"] { --hero-top: calc(4.0625rem
       linear-gradient(to right, rgba(3, 22, 26, 0.55) 0%, rgba(3, 22, 26, 0.3) 38%, rgba(3, 22, 26, 0) 62%),
       linear-gradient(to top, rgba(3, 22, 26, 0.9) 0%, rgba(3, 22, 26, 0.74) 30%, rgba(3, 22, 26, 0.36) 55%, rgba(3, 22, 26, 0.08) 78%, rgba(3, 22, 26, 0.04) 100%);
   }
+}
+
+/* The partner hospital's QR poster (QrPoster): on paper it is the only thing
+   on the page; on screen it is never drawn. */
+.print-poster { display: none; }
+@media print {
+  body:has(> .print-poster) > *:not(.print-poster) { display: none !important; }
+  body:has(> .print-poster) { background: #fff; }
+  .print-poster {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 8mm 0 0;
+    color: #0f172a;
+    text-align: center;
+    break-inside: avoid;
+  }
+  .print-poster-brand { font-size: 16pt; font-weight: 700; color: #0f766e; }
+  .print-poster-title { margin-top: 10mm; font-size: 38pt; font-weight: 800; line-height: 1.1; }
+  .print-poster-lead { margin: 4mm 0 8mm; font-size: 18pt; }
+  .print-poster-steps { margin-top: 8mm; list-style: decimal inside; font-size: 15pt; line-height: 1.7; text-align: left; }
+  .print-poster-link { margin-top: 7mm; font-size: 12pt; font-weight: 600; overflow-wrap: anywhere; }
+  .print-poster-from { margin-top: 4mm; font-size: 12pt; }
 }

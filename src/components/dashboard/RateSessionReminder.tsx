@@ -80,6 +80,7 @@ export default function RateSessionReminder({
           counterpartName={current.counterpartName}
           viewerName={viewerName}
           onSent={() => setSent(true)}
+          bare
         />
       </div>
       {!sent && current.more > 0 && (

@@ -42,9 +42,10 @@ export default function OrthoProfileTop({
   enabledLicensed,
   licenceUnreadable,
   only,
-  liveSession,
+  nameInTitle = false,
   testId,
   hiddenGraphKeys,
+  quotedAbove = null,
   headerExtra,
   clinicPhone,
 }: {
@@ -67,13 +68,16 @@ export default function OrthoProfileTop({
   /** The widgets this rendering draws (profileWidgets.ts); every one when
    *  left out. A page draws the profile in slices, or whole. */
   only?: WidgetPick;
-  /** The assigned therapist's started video session (B11), for "Record a test". */
-  liveSession?: { href: string; patientName: string } | null;
+  /** The page's own title is already the patient's name (the therapist's
+   *  chart), so the card leads with what they came in with instead. */
+  nameInTitle?: boolean;
   /** The root's test id; null for none (a page that wraps its slices in its
    *  own root). Left out: the kind's id on the slice with the status. */
   testId?: string | null;
   /** Graph lines the clinic hides from the patient's page. */
   hiddenGraphKeys?: readonly string[];
+  /** The measure the patient's page has already quoted (ProgressGraph). */
+  quotedAbove?: string | null;
   /** Inside the status card, under the pill (the patient's page: the intake
    *  status and the call line). */
   headerExtra?: ReactNode;
@@ -90,7 +94,7 @@ export default function OrthoProfileTop({
         clinicPhone={clinicPhone}
         voice={voice}
         profileKind="ortho"
-        name={patientName}
+        name={nameInTitle ? null : patientName}
         conditionLine={conditionLine}
         chipLabel={chipLabel}
         computed={view.computed}
@@ -100,6 +104,7 @@ export default function OrthoProfileTop({
         statusFailed={view.statusFailed}
         stand={view.stand}
         lastReviewAt={view.lastReviewAt}
+        recordEmpty={view.series.length === 0 && !view.measuresFailed && view.areas.length === 0}
         controls={
           canSetStatus && (
           <ProfileStatusControls
@@ -138,8 +143,8 @@ export default function OrthoProfileTop({
       {(progressParts.graph || progressParts.steps || progressParts.measures) && (
       <ProfileProgressSection
         parts={progressParts}
-        liveSession={liveSession}
         hiddenGraphKeys={hiddenGraphKeys}
+        quotedAbove={quotedAbove}
         profileKind="ortho"
         patientId={patientId}
         patientName={patientName}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  anotherReadingLabel,
   RUN_REFUSAL_CODES,
   cockpitFailure,
   failureText,
@@ -230,6 +231,8 @@ describe("today's results", () => {
   it("shows a layer step as recorded", () => {
     const state = runStateFromEvents([clear, ev("pain", "saved", { details: { layer: "pain_map", recordId: "x" } })]);
     expect(resultRows(knee, state, []).find((r) => r.id === "pain")).toMatchObject({ value: "Recorded", tone: "done" });
+    // The score itself, once it is known (it lives on the Pain Map).
+    expect(resultRows(knee, state, [], 6).find((r) => r.id === "pain")).toMatchObject({ value: "6 out of 10", tone: "done" });
   });
 });
 
@@ -424,5 +427,20 @@ describe("Stop test's reasons (T5)", () => {
   });
   it("keeps the key hint to one short line", () => {
     expect(COCKPIT_KEY_HINT).toBe("N next · Esc stop · Space counts");
+  });
+});
+
+describe("a second reading of the same step", () => {
+  const label = (protocolKey: string, stepId: string) => anotherReadingLabel(sessionProtocol(protocolKey)!.steps.find((s) => s.id === stepId)!);
+  it("is offered where a step has sides or several movements, and nowhere else", () => {
+    const knee = sessionProtocol("ortho_knee")!;
+    const bend = knee.steps.find((s) => s.measures.some((m) => m.variants?.includes("knee_flexion_active")))!;
+    expect(label("ortho_knee", bend.id)).toBe("Save, then the other side");
+    const hip = sessionProtocol("ortho_hip")!;
+    const several = hip.steps.find((s) => s.measures.some((m) => m.measureKey === "joint_range" && (m.variants?.length ?? 0) > 2))!;
+    expect(label("ortho_hip", several.id)).toBe("Save, then another movement or side");
+    expect(label("ortho_knee", knee.steps[0].id)).toBeNull();
+    const stands = knee.steps.find((s) => s.measures.some((m) => m.measureKey === "chair_stand_30s"));
+    expect(anotherReadingLabel(stands!)).toBeNull();
   });
 });

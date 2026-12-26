@@ -29,7 +29,6 @@ export type QuickAction = {
 export default function DashboardOverview({
   banner,
   greeting,
-  headId,
   headline,
   lead,
   brief,
@@ -37,8 +36,11 @@ export default function DashboardOverview({
   stripFooter,
   feed,
   feedTitle = "What's happening",
+  feedSubtitle = "Newest first. Anything waiting on you is pinned to the top.",
   feedEmptyBody,
-  actions,
+  feedPageSize,
+  hideEmptyFeed = false,
+  actions = [],
   aside,
   queues,
   spotlight,
@@ -48,12 +50,6 @@ export default function DashboardOverview({
    *  under the figures is a warning below the fold on a phone. */
   banner?: ReactNode;
   greeting?: string;
-  /** An anchor on the greeting card itself, for a link that should land on
-   *  it whole -- the patient's "Go to the join button" lands here, so the
-   *  card's title, the session sentence and the button below it are read
-   *  together instead of the jump stopping at the button and leaving it
-   *  under the sticky header with the next block in view. */
-  headId?: string;
   /** One sentence naming the single most important fact right now - the
    *  next session, the next payout, the queue that is longest. */
   headline?: ReactNode;
@@ -65,8 +61,16 @@ export default function DashboardOverview({
   stripFooter?: ReactNode;
   feed: FeedItem[];
   feedTitle?: string;
+  feedSubtitle?: string;
   feedEmptyBody?: string;
-  actions: QuickAction[];
+  /** Rows of the feed before its pager. */
+  feedPageSize?: number;
+  /** The patient's Home: with no updates there is no card, rather than a card
+   *  saying there is nothing in it. */
+  hideEmptyFeed?: boolean;
+  /** Left out by the patient, whose bar and sidebar already hold them all:
+   *  the feed then takes the full width. */
+  actions?: QuickAction[];
   /** Anything role-specific that belongs beside the feed rather than in
    *  its own section - the admin's queue counts, a patient's next visit. */
   aside?: ReactNode;
@@ -81,19 +85,21 @@ export default function DashboardOverview({
    *  column, so it is read before the log of what happened. */
   spotlight?: ReactNode;
   /** Under the headline, in the same card: the admin's Morning Brief (most
-   *  urgent jobs and today's sessions). Other dashboards leave it out. */
+   *  urgent jobs and today's sessions), the patient's one line on how they
+   *  are doing (HomeProgressCard). Other dashboards leave it out. */
   brief?: ReactNode;
 }) {
+  const hasSide = actions.length > 0 || !!aside || !!queues;
   return (
     // One set of blocks, placed by width (`.overview-grid` in globals.css):
     // stacked on a phone; on a laptop the feed and the actions side by side
     // under the figures; on a desktop the headline and the actions become a
     // panel on the right, so the figures and the feed get the middle
     // column's full width. Nothing is rendered twice.
-    <section id="overview" className="overview-grid scroll-mt-24">
+    <section id="overview" className={`overview-grid scroll-mt-24 ${hasSide ? "" : "overview-grid-single"}`}>
       {banner && <div className="ov-banner">{banner}</div>}
       {(greeting || headline) && (
-        <div id={headId} className="ov-head scroll-mt-24 rounded-2xl border border-slate-200 bg-gradient-to-br from-teal-50/80 via-white to-white p-5 shadow-sm sm:p-6">
+        <div className="ov-head scroll-mt-24 rounded-2xl border border-slate-200 bg-gradient-to-br from-teal-50/80 via-white to-white p-5 shadow-sm sm:p-6">
           {greeting && (
             <p className="text-[13px] font-semibold uppercase tracking-wide text-teal-700">{greeting}</p>
           )}
@@ -109,20 +115,26 @@ export default function DashboardOverview({
 
       {brief && <div className="ov-brief">{brief}</div>}
 
-      <div className="ov-strip">
-        <StatStrip cells={cells} footer={stripFooter} />
-      </div>
+      {cells.length > 0 && (
+        <div className="ov-strip">
+          <StatStrip cells={cells} footer={stripFooter} />
+        </div>
+      )}
 
       {queues && <div className="ov-queues space-y-5">{queues}</div>}
 
+      {(spotlight || feed.length > 0 || !hideEmptyFeed) && (
       <div className="ov-feed space-y-5">
         {spotlight}
-        <SurfaceCard title={feedTitle} icon="fa-bell" subtitle="Newest first. Anything waiting on you is pinned to the top.">
-          <ActivityFeed items={feed} emptyBody={feedEmptyBody} />
+        <SurfaceCard title={feedTitle} icon="fa-bell" subtitle={feedSubtitle}>
+          <ActivityFeed items={feed} emptyBody={feedEmptyBody} pageSize={feedPageSize} />
         </SurfaceCard>
       </div>
+      )}
 
+      {(actions.length > 0 || aside) && (
       <div className="ov-side space-y-5">
+        {actions.length > 0 && (
         <SurfaceCard title="Quick actions" icon="fa-bolt">
           <ul className="space-y-2">
             {actions.map((action) => (
@@ -162,9 +174,11 @@ export default function DashboardOverview({
             ))}
           </ul>
         </SurfaceCard>
+        )}
 
         {aside}
       </div>
+      )}
     </section>
   );
 }

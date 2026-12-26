@@ -1,11 +1,20 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import AdminRefundsTab, { type RefundListRow } from "@/components/admin/AdminRefundsTab";
+import type { RefundSession } from "@/lib/refundQueue";
 
-// Money -> Refunds. Self-fetching like the other single-screen readers;
-// Money scope (the route behind its one button is requireAdminScope("money")).
-// Every refund Razorpay has reported, newest first, with the names and the
-// session codes it touches. An unreadable table says so.
-export default async function RefundsSettings({ canManage }: { canManage: boolean }) {
+// Money -> Payments & refunds -> Refunds. Reads what Razorpay reported itself;
+// the sessions with a refund still to give back come from the page, which has
+// them. Money scope, as is every route behind its buttons. An unreadable table
+// says so, and what has to be handed back is listed either way.
+export default async function RefundsSettings({
+  canManage,
+  sessions,
+  patientNames,
+}: {
+  canManage: boolean;
+  sessions: RefundSession[];
+  patientNames: Record<string, string>;
+}) {
   const admin = createAdminClient();
   const { data, error } = await admin
     .from("razorpay_refunds")
@@ -14,14 +23,6 @@ export default async function RefundsSettings({ canManage }: { canManage: boolea
     )
     .order("first_seen_at", { ascending: false })
     .limit(1000);
-  if (error) {
-    return (
-      <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">
-        <p className="font-semibold">We couldn&apos;t load the refunds just now.</p>
-        <p className="mt-1">Nothing has been changed. Refresh the page to try again.</p>
-      </div>
-    );
-  }
   const rows = data ?? [];
   const patientIds = [...new Set(rows.map((r) => r.patient_id).filter((id): id is string => !!id))];
   const apptIds = [...new Set(rows.map((r) => r.appointment_id).filter((id): id is string => !!id))];
@@ -37,6 +38,7 @@ export default async function RefundsSettings({ canManage }: { canManage: boolea
     amountPaise: r.amount_paise,
     status: r.status,
     source: r.source,
+    appointmentId: r.appointment_id,
     patientId: r.patient_id,
     patientName: r.patient_id ? nameById.get(r.patient_id) ?? "Unknown patient" : null,
     sessionCode: r.appointment_id ? codeById.get(r.appointment_id) ?? null : null,
@@ -46,5 +48,7 @@ export default async function RefundsSettings({ canManage }: { canManage: boolea
     at: r.processed_at ?? r.failed_at ?? r.gateway_created_at ?? r.first_seen_at,
     reviewedAt: r.reviewed_at,
   }));
-  return <AdminRefundsTab rows={list} canManage={canManage} />;
+  return (
+    <AdminRefundsTab rows={list} sessions={sessions} patientNames={patientNames} canManage={canManage} unreadable={!!error} />
+  );
 }

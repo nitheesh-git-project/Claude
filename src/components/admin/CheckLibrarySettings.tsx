@@ -2,6 +2,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { CHECK_MENU_LABELS, CHECK_TESTS } from "@/lib/checkLibrary";
 import { BODY_AREAS, EXERCISE_LIBRARY } from "@/lib/exerciseLibrary";
 import { loadCheckSettings } from "@/lib/checkSettingsServer";
+import Fold from "@/components/admin/Fold";
 import CheckLibraryToggles, { type SwitchGroup } from "@/components/admin/CheckLibraryToggles";
 
 // Settings -> Clinical Questions: which library tests the guided check
@@ -27,14 +28,22 @@ export default async function CheckLibrarySettings() {
     exerciseGroups.set(e.bodyArea, group);
   }
 
+  const offCount = read.status === "ok" ? read.settings.testsOff.size + read.settings.exercisesOff.size : 0;
   return (
-    <CheckLibraryToggles
-      readable={read.status === "ok"}
-      testGroups={[...testGroups.values()]}
-      exerciseGroups={[...exerciseGroups.values()]}
-      testsOff={read.status === "ok" ? [...read.settings.testsOff].sort() : []}
-      exercisesOff={read.status === "ok" ? [...read.settings.exercisesOff].sort() : []}
-      sternalRule={read.status === "ok" ? read.settings.sternalRule : "strict"}
-    />
+    <Fold
+      id="clinical-library"
+      icon="fa-dumbbell"
+      title="Tests and exercises you use"
+      now={read.status !== "ok" ? "Couldn't be checked just now" : offCount === 0 ? "All on" : `${offCount} switched off`}
+    >
+      <CheckLibraryToggles
+        readable={read.status === "ok"}
+        testGroups={[...testGroups.values()]}
+        exerciseGroups={[...exerciseGroups.values()]}
+        testsOff={read.status === "ok" ? [...read.settings.testsOff].sort() : []}
+        exercisesOff={read.status === "ok" ? [...read.settings.exercisesOff].sort() : []}
+        sternalRule={read.status === "ok" ? read.settings.sternalRule : "strict"}
+      />
+    </Fold>
   );
 }

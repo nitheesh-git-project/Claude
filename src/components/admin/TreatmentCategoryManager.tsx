@@ -1,5 +1,6 @@
 "use client";
 
+import { formatRupees } from "@/lib/formatMoney";
 import { useOptimistic, useState, useTransition } from "react";
 import { useRouter } from "@/lib/useRouter";
 import TreatmentCategoryForm from "./TreatmentCategoryForm";
@@ -7,6 +8,7 @@ import { countFeatured, FEATURED_LIMIT } from "@/lib/catalogFeatured";
 import { useConfirm } from "@/lib/useConfirm";
 import { isOrderChanged, moveIdOnePlace } from "@/lib/listOrdering";
 import Modal from "@/components/admin/Modal";
+import SwitchButton from "@/components/SwitchButton";
 
 type Category = {
   id: string;
@@ -93,7 +95,7 @@ function DeleteButton({ id, title }: { id: string; title: string }) {
               <button
                 type="button"
                 onClick={() => setRefusal(null)}
-                className="rounded-lg bg-slate-800 px-4 py-2 text-xs font-semibold text-white transition hover:bg-slate-900"
+                className="rounded-lg bg-teal-700 px-4 py-2 text-xs font-semibold text-white transition hover:bg-teal-800"
               >
                 Got it
               </button>
@@ -123,7 +125,7 @@ function MoveButtons({
         onClick={() => onMove("up")}
         disabled={isFirst || isPending}
         title="Move up"
-        className="w-6 h-6 flex items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-transparent"
+        className="size-9 pointer-coarse:size-11 flex items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-transparent"
       >
         <i className="fa-solid fa-chevron-up text-[10px]"></i>
       </button>
@@ -131,7 +133,7 @@ function MoveButtons({
         onClick={() => onMove("down")}
         disabled={isLast || isPending}
         title="Move down"
-        className="w-6 h-6 flex items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-transparent"
+        className="size-9 pointer-coarse:size-11 flex items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-transparent"
       >
         <i className="fa-solid fa-chevron-down text-[10px]"></i>
       </button>
@@ -209,24 +211,13 @@ function DefaultSwitch({
           : "The service the booking pages open on. Only one at a time."
       }
     >
-      <button
-        type="button"
-        role="switch"
-        aria-checked={optimistic}
+      <SwitchButton
+        on={optimistic}
         aria-label={`Default on booking: ${title}`}
         onClick={toggle}
         disabled={disabled}
         data-testid="default-on-booking"
-        className={`relative h-6 w-10 shrink-0 rounded-full transition disabled:opacity-50 ${
-          optimistic ? "bg-teal-700" : "bg-slate-300"
-        }`}
-      >
-        <span
-          className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${
-            optimistic ? "left-[18px]" : "left-0.5"
-          }`}
-        />
-      </button>
+      />
       <span className={`font-semibold ${optimistic ? "text-teal-800" : "text-slate-600"}`}>
         Default on booking
       </span>
@@ -471,8 +462,7 @@ export default function TreatmentCategoryManager({
                 )}
                 <div className="flex items-center justify-between pt-2 border-t border-slate-100">
                   <p className="text-slate-500">
-                    ₹{(cat.price_paise / 100).toFixed(2)} •{" "}
-                    {cat.duration_minutes} min • &quot;{cat.cta_label}&quot;
+                    ₹{formatRupees(cat.price_paise)} · {cat.duration_minutes} min · &quot;{cat.cta_label}&quot;
                   </p>
                   <div className="flex items-center gap-3">
                     <button
@@ -556,7 +546,7 @@ export default function TreatmentCategoryManager({
       ) : (
         <button
           onClick={startAddNew}
-          className="bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-4 py-2 rounded-xl transition"
+          className="bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold px-4 py-2 rounded-xl transition"
         >
           + Add Category
         </button>

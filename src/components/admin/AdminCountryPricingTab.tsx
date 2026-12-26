@@ -22,6 +22,7 @@ import {
   type PriceRounding,
 } from "@/lib/countryPricing";
 import { rateMovePercent } from "@/lib/exchangeRatePlan";
+import SwitchButton from "@/components/SwitchButton";
 
 export type CountryPricingRow = {
   code: string;
@@ -70,7 +71,7 @@ export default function AdminCountryPricingTab({ rows, roundingAvailable, settin
   const [switches, setSwitches] = useState(settings);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<Filter>("all");
+  const [filter, setFilter] = useState<Filter>("on");
   const [sampleId, setSampleId] = useState(samples[0]?.id ?? "");
   const [refreshing, setRefreshing] = useState(false);
   const [saving, startSaving] = useTransition();
@@ -109,7 +110,10 @@ export default function AdminCountryPricingTab({ rows, roundingAvailable, settin
   const q = query.trim().toLowerCase();
   const visible = COUNTRIES.filter((c) => {
     if (q && !`${c.name} ${c.code} ${c.currency}`.toLowerCase().includes(q)) return false;
-    const on = current(c.code).enabled;
+    // A search looks through every country, whichever list is open.
+    if (q) return true;
+    // By what is saved: switching one off must not make it vanish unsaved.
+    const on = (byCode.get(c.code)?.enabled ?? false) || current(c.code).enabled;
     return filter === "all" || (filter === "on" ? on : !on);
   });
   const onCount = COUNTRIES.filter((c) => current(c.code).enabled).length;
@@ -207,14 +211,17 @@ export default function AdminCountryPricingTab({ rows, roundingAvailable, settin
     <div className="space-y-5">
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <h2 className="font-display text-lg font-bold text-slate-800">Countries &amp; currency</h2>
-        <p className="mt-1 max-w-3xl text-xs leading-relaxed text-slate-500">
-          Visitors outside India can see prices in their own currency, raised by the percentage you
-          set and rounded up - to .99, or for a high-value currency such as the Omani rial to the next
-          0.10 or 0.50 if you choose. Rates refresh by themselves once a day; a new rate that would move
-          a switched-on country&apos;s price more than 10% waits for you. Razorpay still charges in rupees - the exact rupee amount of the
-          price they saw - so refunds, payouts and every report stay in INR. India always sees the
-          prices you set in Catalog.
+        <p className="mt-1 max-w-3xl text-sm text-slate-600">
+          Visitors outside India can see prices in their own money, raised by a percentage you choose. You are always paid in rupees.
         </p>
+        <details className="mt-1 max-w-3xl">
+          <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-teal-700 hover:underline">How the price is worked out</summary>
+          <p className="text-sm text-slate-600">
+            Your Indian price, plus the percentage, turned into their currency and rounded up to .99 (or 0.10 or 0.50 for a high-value
+            currency). Rates refresh once a day. If a new rate would move a price more than 10%, it waits for you. Razorpay charges the
+            exact rupee amount of the price they saw, so refunds and reports stay in rupees.
+          </p>
+        </details>
 
         <div className="mt-5 grid gap-3 lg:grid-cols-3">
           {(
@@ -229,23 +236,12 @@ export default function AdminCountryPricingTab({ rows, roundingAvailable, settin
                 <p className="text-sm font-semibold text-slate-800">{label}</p>
                 <p className="mt-0.5 text-[11px] leading-snug text-slate-500">{hint}</p>
               </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={switches[key]}
+              <SwitchButton
+                on={switches[key]}
                 aria-label={label}
                 disabled={!canManage}
                 onClick={() => saveSwitch(key, !switches[key])}
-                className={`relative h-7 w-12 shrink-0 rounded-full transition disabled:opacity-60 ${
-                  switches[key] ? "bg-teal-700" : "bg-slate-300"
-                }`}
-              >
-                <span
-                  className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${
-                    switches[key] ? "left-[22px]" : "left-0.5"
-                  }`}
-                />
-              </button>
+              />
             </div>
           ))}
         </div>
@@ -274,7 +270,7 @@ export default function AdminCountryPricingTab({ rows, roundingAvailable, settin
             type="button"
             onClick={refreshRates}
             disabled={!canManage || refreshing}
-            className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60"
+            className="inline-flex min-h-10 pointer-coarse:min-h-11 items-center gap-2 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60"
           >
             <i aria-hidden="true" className={`fa-solid fa-rotate ${refreshing ? "animate-spin" : ""}`}></i>
             {refreshing ? "Refreshing…" : "Refresh rates"}
@@ -312,7 +308,7 @@ export default function AdminCountryPricingTab({ rows, roundingAvailable, settin
                           type="button"
                           onClick={() => decidePending(r.code, "apply")}
                           disabled={deciding !== null}
-                          className="min-h-9 rounded-lg bg-slate-900 px-3 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+                          className="min-h-9 pointer-coarse:min-h-11 rounded-lg bg-teal-700 px-3 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
                         >
                           {deciding === r.code ? "Saving…" : "Use the new rate"}
                         </button>
@@ -320,7 +316,7 @@ export default function AdminCountryPricingTab({ rows, roundingAvailable, settin
                           type="button"
                           onClick={() => decidePending(r.code, "keep")}
                           disabled={deciding !== null}
-                          className="min-h-9 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                          className="min-h-9 pointer-coarse:min-h-11 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
                         >
                           Keep the current rate
                         </button>
@@ -369,12 +365,12 @@ export default function AdminCountryPricingTab({ rows, roundingAvailable, settin
             ))}
           </div>
           {samples.length > 0 && (
-            <label className="text-xs font-semibold text-slate-600">
+            <label className="min-w-0 max-w-full text-xs font-semibold text-slate-600">
               <span className="mb-1 block">Preview with</span>
               <select
                 value={sample?.id ?? ""}
                 onChange={(e) => setSampleId(e.target.value)}
-                className="h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm font-medium text-slate-800"
+                className="h-11 w-full max-w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-medium text-slate-800"
               >
                 {samples.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -406,7 +402,7 @@ export default function AdminCountryPricingTab({ rows, roundingAvailable, settin
           <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-bold text-slate-600">IN</span>
           <span className="font-semibold text-slate-800">India</span>
           <span className="text-xs text-slate-500">
-            Always the Catalog price{sample ? `: ${formatInr(sample.pricePaise)}` : ""}, in rupees.
+            Always your own price{sample ? `: ${formatInr(sample.pricePaise)}` : ""}, in rupees.
           </span>
         </div>
 
@@ -448,24 +444,13 @@ export default function AdminCountryPricingTab({ rows, roundingAvailable, settin
 
                 <div className="flex items-center gap-2">
                   <span className="text-[11px] font-semibold text-slate-500 xl:hidden">Local price</span>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={d.enabled}
+                  <SwitchButton
+                    on={d.enabled}
                     aria-label={`Local prices for ${c.name}`}
                     disabled={!canManage || (!rate && !d.enabled)}
                     title={!rate ? "Refresh the rates first" : undefined}
                     onClick={() => edit(c.code, { enabled: !d.enabled })}
-                    className={`relative h-6 w-10 shrink-0 rounded-full transition disabled:opacity-50 ${
-                      d.enabled ? "bg-teal-700" : "bg-slate-300"
-                    }`}
-                  >
-                    <span
-                      className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${
-                        d.enabled ? "left-[18px]" : "left-0.5"
-                      }`}
-                    />
-                  </button>
+                  />
                 </div>
 
                 <div className="flex flex-col gap-1.5">
@@ -537,7 +522,20 @@ export default function AdminCountryPricingTab({ rows, roundingAvailable, settin
             );
           })}
           {visible.length === 0 && (
-            <li className="px-6 py-10 text-center text-sm text-slate-500">No country matches “{query}”.</li>
+            <li className="px-6 py-10 text-center text-sm text-slate-600">
+              {q ? (
+                `No country matches “${query}”.`
+              ) : (
+                <>
+                  <span className="block">{filter === "on" ? "No country is switched on yet. Search for one above, or" : "Every country is switched on."}</span>
+                  {filter === "on" && (
+                    <button type="button" onClick={() => setFilter("all")} className="mt-1 min-h-11 px-2 font-semibold text-teal-700 hover:underline">
+                      Show all {COUNTRIES.length}
+                    </button>
+                  )}
+                </>
+              )}
+            </li>
           )}
         </ul>
       </section>
@@ -554,7 +552,7 @@ export default function AdminCountryPricingTab({ rows, roundingAvailable, settin
                 setDrafts({});
                 setError(null);
               }}
-              className="min-h-10 rounded-xl px-3 text-sm font-semibold text-slate-300 hover:text-white"
+              className="min-h-10 pointer-coarse:min-h-11 rounded-xl px-3 text-sm font-semibold text-slate-300 hover:text-white"
             >
               Discard
             </button>
@@ -562,7 +560,7 @@ export default function AdminCountryPricingTab({ rows, roundingAvailable, settin
               type="button"
               onClick={saveRows}
               disabled={saving}
-              className="min-h-10 rounded-xl bg-teal-500 px-4 text-sm font-bold text-teal-950 hover:bg-teal-400 disabled:opacity-60"
+              className="min-h-10 pointer-coarse:min-h-11 rounded-xl bg-teal-500 px-4 text-sm font-bold text-teal-950 hover:bg-teal-400 disabled:opacity-60"
             >
               {saving ? "Saving…" : "Save changes"}
             </button>

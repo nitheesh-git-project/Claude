@@ -14,9 +14,11 @@ export default function AdminDashboardLayout({
   modal: ReactNode;
 }) {
   return (
-    <>
+    // Readable text and controls that are easy to hit, for every screen,
+    // record and dialog of the back office (globals.css).
+    <div className="dash-readable dash-tap">
       {children}
       {modal}
-    </>
+    </div>
   );
 }

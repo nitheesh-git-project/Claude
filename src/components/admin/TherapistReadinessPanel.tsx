@@ -46,10 +46,10 @@ export default function TherapistReadinessPanel({
         Not ready for patients yet
       </h2>
       <p className="text-xs text-amber-800 mt-1">
-        {name} is approved, and {missing.length === 1 ? "one thing is" : `${missing.length} things are`}{" "}
-        still to set up. You can assign them anyway - this is a reminder, not a
-        block - but sessions will not be handed to them automatically until the
-        roster and the revenue share are in place.
+        {missing.length === 1 ? "One thing is" : `${missing.length} things are`} still to set up for {name}.{" "}
+        {missing.some((item) => item.blocksAutoAssign)
+          ? "You can give them sessions yourself. They won't get any automatically until then."
+          : "They can still be given sessions."}
       </p>
       <ul className="mt-3 space-y-2">
         {missing.map((item) => (
@@ -59,7 +59,7 @@ export default function TherapistReadinessPanel({
             </span>
             <span>
               <span className="font-semibold text-amber-900">{item.label}</span>
-              <span className="text-amber-800"> — {item.why}</span>
+              <span className="text-amber-800"> - {item.why}</span>
             </span>
           </li>
         ))}

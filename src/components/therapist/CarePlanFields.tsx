@@ -8,6 +8,7 @@ import {
   offerKindFor,
   type RecommendableRate,
 } from "@/lib/carePlans";
+import { focalPosition } from "@/lib/catalogImage";
 import { formatRupees } from "@/lib/formatMoney";
 
 /** One condition at one delivery mode's per-session price. Loaded on the
@@ -144,15 +145,15 @@ export default function CarePlanFields({
             type="button"
             onClick={start}
             disabled={conditions.length === 0}
-            className="rounded-lg bg-slate-200 px-3 py-2 text-xs font-semibold text-slate-800 transition hover:bg-slate-300 disabled:opacity-60"
+            className="min-h-[44px] rounded-lg bg-slate-200 px-3 py-2 text-xs font-semibold text-slate-800 transition hover:bg-slate-300 disabled:opacity-60"
           >
             {awaitingClinic ? "Replace it" : "Add a recommendation"}
           </button>
         </div>
         {conditions.length === 0 && (
           <p className="mt-2 text-[11px] text-slate-500">
-            No condition has a price set yet, so there is nothing to recommend. An admin
-            sets them on Catalog → Conditions.
+            No condition has a price set yet, so there is nothing to recommend. The clinic
+            sets the prices.
           </p>
         )}
       </div>
@@ -220,6 +221,7 @@ export default function CarePlanFields({
             src={condition.imageUrl}
             alt=""
             className="hidden h-16 w-16 shrink-0 rounded-lg object-cover sm:block"
+            style={{ objectPosition: focalPosition({ image_focal_x: condition.focalX, image_focal_y: condition.focalY }) }}
           />
         )}
         <div className="flex-1">

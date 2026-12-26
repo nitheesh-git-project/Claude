@@ -74,6 +74,10 @@ describe("describeRefundPosition, every state", () => {
     expect(describeCancellationRefund(position, { noRefundDue: NO_REFUND_DUE })).toBe(
       "The refund of ₹1,999 failed - refund it from this session"
     );
+    // A home visit's money is on its purchase, so that is where it is retried.
+    expect(
+      describeCancellationRefund(position, { noRefundDue: NO_REFUND_DUE, refundFrom: "the visit's purchase" })
+    ).toBe("The refund of ₹1,999 failed - refund it from the visit's purchase");
   });
 
   it("a forfeiture keeps what earlier refunds returned", () => {

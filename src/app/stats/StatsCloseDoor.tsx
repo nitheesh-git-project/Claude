@@ -4,13 +4,15 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 
 // The one thing a person on the stats page can change: close the door again,
-// which drops this browser's pass and shows the door on the next render.
-export default function StatsCloseDoor() {
+// which drops this browser's pass and shows the door on the next render. The
+// button on a wide screen and the page menu on a phone both use it.
+export function useCloseDoor(): { closing: boolean; problem: string; close: () => void } {
   const router = useRouter();
   const [closing, setClosing] = useState(false);
   const [problem, setProblem] = useState("");
 
-  async function closeDoor() {
+  async function close() {
+    if (closing) return;
     setClosing(true);
     setProblem("");
     try {
@@ -23,23 +25,19 @@ export default function StatsCloseDoor() {
     }
   }
 
+  return { closing, problem, close: () => void close() };
+}
+
+export default function StatsCloseDoor({ closing, onClose }: { closing: boolean; onClose: () => void }) {
   return (
-    <div className="flex flex-col items-end">
-      <button
-        type="button"
-        onClick={closeDoor}
-        disabled={closing}
-        className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-300 bg-white px-3.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal-200 disabled:opacity-60"
-      >
-        <i aria-hidden="true" className={`fa-solid ${closing ? "fa-circle-notch fa-spin" : "fa-door-closed"}`}></i>
-        {/* On a phone the words are read aloud but not drawn, so the header keeps to one row. */}
-        <span className="bx-closetext">{closing ? "Closing…" : "Close the door"}</span>
-      </button>
-      {problem && (
-        <p role="alert" className="mt-2 text-sm text-rose-700">
-          {problem}
-        </p>
-      )}
-    </div>
+    <button
+      type="button"
+      onClick={onClose}
+      disabled={closing}
+      className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-300 bg-white px-3.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal-200 disabled:opacity-60"
+    >
+      <i aria-hidden="true" className={`fa-solid ${closing ? "fa-circle-notch fa-spin" : "fa-door-closed"}`}></i>
+      {closing ? "Closing…" : "Close the door"}
+    </button>
   );
 }

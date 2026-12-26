@@ -6,6 +6,7 @@
 // script that decides light or dark is rendered.
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { BASE, QA_EMAILS, adminClient, browserCookiesFor, cookieHeaderFor } from "./helpers";
+import { openFold } from "./foldHelpers";
 
 const SHOT = "/tmp/claude-0/-home-user-Claude/92352852-44c7-581f-b775-ee8d1b4f4c9d/scratchpad/shots";
 const LIGHT_PAGE = "rgb(248, 250, 252)";
@@ -143,6 +144,7 @@ test.describe("appearance: light, dark, or the device", () => {
     await ctx.addCookies(await browserCookiesFor(QA_EMAILS.admin));
     const page = await ctx.newPage();
     await page.goto(`${BASE}/admin/dashboard?section=settings&tab=public`);
+    await openFold(page, "public-appearance");
     const group = page.getByRole("radiogroup", { name: "Appearance" });
     await group.scrollIntoViewIfNeeded();
     await expect(group.getByRole("radio")).toHaveCount(3);

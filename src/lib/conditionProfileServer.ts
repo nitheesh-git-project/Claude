@@ -74,6 +74,38 @@ export async function loadConditionProfileCore(
   };
 }
 
+/**
+ * Writes an autosaved draft without ever undoing a submission that landed
+ * while it was on its way. `existing` is what the caller read before it
+ * decided who may write; the row is only touched if nothing has been
+ * submitted since (`updated_at` moves with a submission, never with a
+ * draft). It used to be one upsert that also carried a status, so an autosave
+ * a moment behind Save put a finished profile back to "draft" and the patient
+ * was told they had started it and never sent it in.
+ */
+export async function saveIntakeDraft(
+  admin: AnyClient,
+  patientId: string,
+  existing: Pick<ConditionProfileCore, "exists" | "updatedAt" | "status">,
+  draft: Record<string, unknown>
+): Promise<{ status: "saved" | "superseded" } | { status: "error"; error: { message: string; code?: string } }> {
+  if (!existing.exists) {
+    const { error } = await admin.from("patient_condition_profiles").insert({ patient_id: patientId, ...draft, status: "draft" });
+    if (!error) return { status: "saved" };
+    // 23505: the row appeared since the read - a submission, or another draft.
+    return error.code === "23505" ? { status: "superseded" } : { status: "error", error };
+  }
+  const { data: won, error } = await admin
+    .from("patient_condition_profiles")
+    .update(existing.status === "not_started" ? { ...draft, status: "draft" } : draft)
+    .eq("patient_id", patientId)
+    .eq("updated_at", existing.updatedAt ?? "")
+    .select("patient_id")
+    .maybeSingle();
+  if (error) return { status: "error", error };
+  return { status: won ? "saved" : "superseded" };
+}
+
 /** The specialty's question list with the admin's wording and
  *  required-ness overrides applied. */
 export async function loadMergedIntakeQuestions(

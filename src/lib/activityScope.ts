@@ -113,6 +113,7 @@ export const ACTION_DOMAIN: Record<string, ActionDomain> = {
   "pay_later.reverse_write_off": "money",
   "payment.goodwill_discount": "money",
   "payout.settle": "money",
+  "payout.settle_hospital": "money",
   "payout_request.start_review": "money",
   "payout_request.complete": "money",
   "refund.issue": "money",

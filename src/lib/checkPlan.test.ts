@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CHECK_TESTS, CHECK_MENU_LABELS } from "@/lib/checkLibrary";
 import {
   CHOSEN_TESTS_MAX,
+  byPosition,
   checkChoices,
   chosenMinutes,
   chosenTestsProblem,
@@ -129,14 +130,14 @@ describe("checkChoices", () => {
     expect(c.recommended).not.toContain("one_leg_stand");
     expect(c.options.find((o) => o.id === "one_leg_stand")?.caution).toMatch(/fall risk/);
     const wheelchair = checkChoices(protocol("neuro"), { flags: new Set(["cannot_stand"]), intake: { neuro_subtype: "Spinal cord injury" } });
-    expect(wheelchair.recommended).toEqual(["walking_ability", "sitting_reach", "bed_to_chair", "seat_lift"]);
+    expect(wheelchair.recommended).toEqual(["sitting_reach", "bed_to_chair", "seat_lift", "walking_ability"]);
   });
 
   it("ticks by the condition group the intake names", () => {
     expect(checkChoices(protocol("neuro"), { intake: { neuro_subtype: "Multiple sclerosis" } }).recommended).toEqual([
-      "walking_ability",
-      "five_chair_stands",
       "tiredness_now",
+      "five_chair_stands",
+      "walking_ability",
       "walk_25_foot",
     ]);
     expect(checkChoices(protocol("neuro")).recommended).toEqual(["walking_ability"]);
@@ -145,6 +146,37 @@ describe("checkChoices", () => {
   it("opens with last time's list, less anything no longer offered", () => {
     const c = checkChoices(protocol("ortho_knee"), { lastChosen: ["knee_bend", "gone", "mini_squat_pain"] });
     expect(c.initial).toEqual(["knee_bend", "mini_squat_pain"]);
+  });
+
+  it("runs sitting, then lying, then up, whatever order they were chosen in", () => {
+    const { options, recommended } = checkChoices(protocol("ortho_knee"));
+    expect(recommended.slice(0, 4)).toEqual(["function", "knee_bend", "knee_straightening", "chair_stand"]);
+    expect(byPosition(options, ["walk", "chair_stand", "knee_bend", "function"])).toEqual(["function", "knee_bend", "chair_stand", "walk"]);
+    for (const p of SESSION_PROTOCOLS) {
+      const c = checkChoices(p);
+      const positions = byPosition(c.options, c.options.map((o) => o.id)).map((id) => c.options.find((o) => o.id === id)!.position);
+      expect(positions, p.key).toEqual([...positions].sort((a, b) => a - b));
+    }
+  });
+
+  it("marks how much help walking needs only after they have been watched walking", () => {
+    const { options } = checkChoices(protocol("neuro"));
+    expect(byPosition(options, ["walking_ability", "sitting_reach"])).toEqual(["sitting_reach", "walking_ability"]);
+  });
+
+  it("offers the 14-metre walk in an orthopaedic check without ticking it, and keeps it once chosen", () => {
+    const c = checkChoices(protocol("ortho_knee"));
+    expect(c.options.map((o) => o.id)).toContain("walk");
+    expect(c.recommended).not.toContain("walk");
+    expect(checkChoices(protocol("ortho_knee"), { lastChosen: ["walk", "knee_bend"] }).initial).toEqual(["knee_bend", "walk"]);
+    expect(checkChoices(protocol("neuro_parkinsons")).recommended).toContain("walk");
+  });
+
+  it("counts a minute for questions already answered before the call", () => {
+    const asked = checkChoices(protocol("ortho_knee"));
+    const answered = checkChoices(protocol("ortho_knee"), { answered: new Set(["function"]) });
+    expect(chosenMinutes(asked.options, ["function"])).toBe(5);
+    expect(chosenMinutes(answered.options, ["function"])).toBe(1);
   });
 
   it("hides a test switched off in Settings", () => {

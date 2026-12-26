@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { PAGE_SIZE_OPTIONS, type Pager } from "@/lib/usePagedList";
+import { PAGE_SIZE_OPTIONS, pagerIsUseful, type Pager } from "@/lib/usePagedList";
 
 // The one paging control, used under every list in the app: how many rows
 // to show, which page you are on, and a step either side. Both step
@@ -36,6 +36,8 @@ export default function ListPager({
     setDraft(String(pageSize));
   }
 
+  if (!pagerIsUseful(pager)) return null;
+
   function commit(value: string) {
     const parsed = Number(value);
     if (!Number.isFinite(parsed) || parsed < 1) {
@@ -46,7 +48,7 @@ export default function ListPager({
   }
 
   const stepClass =
-    "flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-teal-300 hover:text-teal-700 disabled:cursor-not-allowed disabled:border-slate-100 disabled:bg-slate-50 disabled:text-slate-300 disabled:hover:border-slate-100 disabled:hover:text-slate-300";
+    "flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-teal-300 hover:text-teal-700 disabled:cursor-not-allowed disabled:border-slate-100 disabled:bg-slate-50 disabled:text-slate-300 disabled:hover:border-slate-100 disabled:hover:text-slate-300";
 
   return (
     <div
@@ -69,7 +71,7 @@ export default function ListPager({
             }
           }}
           aria-label={`How many ${plural} to show per page`}
-          className="w-16 rounded-lg border border-slate-200 px-2 py-1.5 text-xs font-semibold text-slate-800 focus:border-teal-400 focus:outline-none"
+          className="min-h-11 w-20 rounded-lg border border-slate-200 px-2 py-1.5 text-xs font-semibold text-slate-800 focus:border-teal-400 focus:outline-none"
         />
         <span className="hidden font-normal text-slate-500 sm:inline">per page</span>
         {/* Datalist rather than a select: the field takes any number, and
@@ -81,7 +83,7 @@ export default function ListPager({
         </datalist>
       </label>
 
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="text-xs text-slate-500">
           {total === 0 ? `No ${plural}` : `${from}-${to} of ${total} ${total === 1 ? noun : plural}`}
         </span>
@@ -96,7 +98,7 @@ export default function ListPager({
             <i aria-hidden className="fa-solid fa-chevron-left text-[10px]" />
             Previous
           </button>
-          <span className="px-1 text-xs font-semibold text-slate-500">
+          <span className="whitespace-nowrap px-1 text-xs font-semibold text-slate-500">
             {page + 1} / {pageCount}
           </span>
           <button

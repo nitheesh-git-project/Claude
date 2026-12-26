@@ -23,7 +23,7 @@ export default function WithdrawReferralButton({
   const { confirm, dialog } = useConfirm();
 
   async function handleWithdraw() {
-    if (!(await confirm("Withdraw this referral? The clinic will no longer act on it."))) {
+    if (!(await confirm("Withdraw this referral? The clinic will no longer act on it.", { confirmLabel: "Withdraw", cancelLabel: "Keep it" }))) {
       return;
     }
     setError(null);
@@ -64,15 +64,16 @@ export default function WithdrawReferralButton({
   }
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       <button
+        type="button"
         onClick={handleWithdraw}
         disabled={isPending}
-        className="text-red-600 hover:text-red-800 disabled:opacity-60 font-semibold"
+        className="min-h-11 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 transition hover:border-red-400 hover:text-red-700 disabled:opacity-60"
       >
         Withdraw
       </button>
-      {error && <span className="text-[11px] text-red-600">{error}</span>}
+      {error && <span className="text-sm text-red-700">{error}</span>}
       {dialog}
     </div>
   );

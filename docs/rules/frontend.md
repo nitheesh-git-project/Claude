@@ -118,7 +118,9 @@ Dates in the clinic's zone, voice, no browser default ever speaking to a person,
 - **Every list pages, and every list that has a dimension filters.**
   A list of rows ends with `ListPager` (`src/components/dashboard/`), the
   one control: a "Show N per page" number field, Previous/Next that grey
-  out when there is nothing in that direction, and an "x-y of n" count. It
+  out when there is nothing in that direction, and an "x-y of n" count. It draws nothing under a
+  list that fits one default page (`pagerIsUseful`): "Show 10 per page,
+  Previous, 1 / 1, Next" under one row was more controls than content. It
   is driven by `usePagedList` (`src/lib/usePagedList.ts`), which pages the
   rows the screen already has -- these lists filter in the browser and the
   export buttons read the same filtered array, so fetching per page would
@@ -132,7 +134,8 @@ Dates in the clinic's zone, voice, no browser default ever speaking to a person,
   rendered element can) plus an optional `group` per item and a `filters`
   list, and works the counts out itself. Filter chips are `FilterChips`,
   and `PagedList` hides them unless two of them would actually have rows
-  behind them -- a filter nobody can act on is noise. Don't cap a list at
+  behind them -- a filter nobody can act on is noise -- but never while one
+  is applied, or a search could take away the way back to All. Don't cap a list at
   an arbitrary number with a "Show all" escape hatch: that was what All
   Sessions did, and "Show all" then painted every row anyway.
 - **A control is disabled by its own work, never by a background read.** The
@@ -290,7 +293,7 @@ Dates in the clinic's zone, voice, no browser default ever speaking to a person,
     the *same* dashboard (see `dashboards.md`, "Switching tabs is instant").
     Those are prefetched, so the reporter usually resolves inside the bar's
     appear delay and draws nothing; `useLeavingPage` is kept for the entries
-    that leave the chrome (Back to Home, another role's page). Next's
+    that leave the chrome (Go to website, another role's page). Next's
     `useLinkStatus` only works *inside* a Link, so the reporter is a child
     component rendering nothing rather than a hook the wrapper could call.
   **And the wait is the word-roll loader: over the old page while the next
@@ -298,8 +301,8 @@ Dates in the clinic's zone, voice, no browser default ever speaking to a person,
   Each dashboard has a `loading.tsx` rendering `DashboardLoading` (the
   therapist's per screen, never above a page that answers 404 -- see
   `dashboards.md`)
-  (`src/components/dashboard/`): the phone top bar and tab bar, the laptop
-  rail and the desktop sidebar as blank outlines in the shell's exact sizes
+  (`src/components/dashboard/`): the phone top bar and tab bar, and
+  the side menu as blank outlines in the shell's exact sizes
   and places, with `WordRollLoader` in the content area. It is streamed
   before any of the page's reads finish, so a slow dashboard shows its frame
   within the first round trips instead of a frozen screen. A plain loader
@@ -347,7 +350,10 @@ Dates in the clinic's zone, voice, no browser default ever speaking to a person,
   same way: no boundary, the loader over the page below the nav.
   **Every dashboard carries one Refresh button**
   (`src/components/dashboard/RefreshButton.tsx`), in the header of both
-  shells -- so all four get the same control in the same place. It re-runs
+  shells -- so all four get the same control in the same place. Below `lg` it
+  is the icon alone (44px, same accessible name, same badge): the page keeps
+  itself up to date, so the fallback does not get a labelled button on every
+  phone screen. It re-runs
   the Server Component and nothing else: a browser reload throws away the
   client state these shells keep on purpose (an open row, a half-typed
   filter, the collapsed sidebar) and re-downloads the bundle, and
@@ -407,8 +413,8 @@ Dates in the clinic's zone, voice, no browser default ever speaking to a person,
   the failure; on a white or `slate-50` card the floor is `text-slate-500`,
   and on a `slate-100` fill -- a segmented-control track, a neutral pill --
   it is `text-slate-600`, since slate-500 there is 4.34:1 and just misses.
-  Every dashboard's sidebar and rail - the admin's included - is white:
-  its active entry is `bg-teal-50` with `text-teal-800`, and the brand
+  Every dashboard's side menu - the admin's included - is white:
+  its active entry is `bg-teal-50` with `text-teal-800` and a `bg-teal-700` icon, and the brand
   tile is `bg-teal-700`, not `-600`: white on teal-600 is 3.66:1. The same split applies to the chart constants in
   `src/components/admin/TrendCharts.tsx` (where the Money and Business Health
   screens both read them from) -- they are drawn as lines *and* printed as
@@ -518,7 +524,7 @@ Dates in the clinic's zone, voice, no browser default ever speaking to a person,
   and nothing else -- no tab stop, no key handler, and in every one of the nine
   no focusable child doing the same job -- so the detail dialog behind them
   could not be opened without a pointing device at all. That is the whole of
-  Settings -> History -> All activity (the dialog saying what changed from what), All Sessions
+  Settings -> Rarely used -> All activity (the dialog saying what changed from what), All Sessions
   and the Calendar (the drawer that assigns, reschedules and refunds),
   Sessions -> Programmes -> All programmes, Money -> Overview -> By treatment & therapist's two ledgers, and the session list on every
   patient and therapist profile. The helper returns props rather than a
@@ -964,3 +970,36 @@ is invisible to any tooling here.
   back, and the banner's tooltip / console carry the status the server gave. A
   session pop-up shows "Updating this session…" while any refresh is in flight
   (`usePendingWork`); the wait itself is the server's distance from the database.
+
+- **One way for a button to look, move and answer.** The base layer of
+  `globals.css` sets it for every button in the app: the hand cursor (Tailwind's
+  reset takes it away, and 14,000 of the controls an audit walked had the plain
+  arrow), a 150ms fade on any colour change, a small press (`scale: 0.98`), and
+  the "not allowed" cursor when it is off, and 6px above and below a label that
+  wraps. `hover:` is redefined there to skip a
+  disabled control. So a new button writes its colours and nothing else.
+  - **A hover never moves the thing under the pointer.** No `whileHover`, no
+    `hover:-translate-y`, no hover scale on a button or a clickable card: it
+    slides out from under the cursor at its edge and flickers. Change its
+    colour, border or shadow. A picture or an arrow *inside* it may move.
+  - **A button that covers its whole card with an `::after` takes
+    `scale: none` on `:active`.** A scaled box becomes the frame its own
+    `::after` is placed in, so the card-wide target shrank to the words mid-tap
+    and the tap was lost (the stats page's folded cards; spec SD-017).
+  - **On and off is `SwitchButton`**, never a hand-drawn track. Its knob moves
+    by `translate`; five of the twelve copies it replaced moved `left`, which
+    Tailwind's `transition` does not animate, so the knob jumped.
+    `src/lib/buttonFeel.test.ts` fails on a new copy, and on a lift.
+  - **44px under a finger, everywhere.** A denser desktop height is written
+    `min-h-9 pointer-coarse:min-h-11`; a small (i) keeps its size and grows an
+    invisible edge (`before:absolute before:-inset-3`). A closing cross is a
+    44px square.
+  - **Hidden words inside a table that scrolls need `relative` on the scroll
+    box**, or they escape it and the whole page scrolls sideways.
+  `e2e/button-feel.spec.ts` (BTN-001, BTN-002) checks the public pages.
+- **The one main button on a card is teal, in the back office too.** Admin
+  buttons were a mix of teal and near-black for the same kind of action, so
+  the colour said nothing. Main action: `bg-teal-700`. Second choice: slate or
+  a white outline. Taking something away: red. A selected chip or a Grid/List
+  switch is teal like the pills above it. `bg-slate-900` is left for a bar that
+  floats over the page.

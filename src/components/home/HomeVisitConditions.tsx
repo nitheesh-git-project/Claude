@@ -33,10 +33,13 @@ export type PublicHomeVisitCondition = HomeVisitConditionRow & {
 export default function HomeVisitConditions({
   conditions,
   filterable = false,
+  phoneRow = false,
 }: {
   conditions: PublicHomeVisitCondition[];
   /** Filter chips over the grid by what hurts (/home-visit). */
   filterable?: boolean;
+  /** A list row each on a phone (the patient's Book page). */
+  phoneRow?: boolean;
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const selected = conditions.find((c) => c.id === openId) ?? null;
@@ -59,7 +62,7 @@ export default function HomeVisitConditions({
           idPrefix="home-visit"
         />
       )}
-      <Stagger className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+      <Stagger className={`grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 ${phoneRow ? "gap-3 sm:gap-6" : "gap-6"}`}>
         {visible.map((condition) => {
           const option = homeVisitConditionOption(condition);
           return (
@@ -82,7 +85,8 @@ export default function HomeVisitConditions({
                   icon: option.icon,
                 }}
                 onOpenDetails={() => setOpenId(condition.id)}
-                compact={filterable}
+                compact={filterable || phoneRow}
+                phoneRow={phoneRow}
               />
             </StaggerItem>
           );
@@ -160,7 +164,7 @@ function HomeVisitConditionDetail({
               <Link
                 href={homeVisitBookHref(categoryLinkKey(condition))}
                 onClick={onClose}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-teal-900/15 transition hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2"
+                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-2.5 text-center text-sm font-semibold text-white shadow-lg shadow-teal-900/15 transition hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2"
               >
                 <i aria-hidden="true" className="fa-solid fa-calendar-check" />
                 Book a home visit

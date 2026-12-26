@@ -1,4 +1,4 @@
-// Suite ALL -- Logs -> All Activity shows everyone's actions.
+// Suite ALL -- Settings -> Rarely used -> All activity shows everyone's actions.
 //
 // The admin log only ever recorded admins. A patient cancelling a session, a
 // therapist recommending a programme, a payment arriving: none of it was in

@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { parseJsonBody } from "@/lib/parseJsonBody";
 import { hasApprovedConditionAccess, isTherapistAssignedToPatient } from "@/lib/conditionAccess";
 import { findContradictoryMultiSelects, questionKeysForSpecialty } from "@/lib/conditionIntake";
-import { loadConditionProfileCore } from "@/lib/conditionProfileServer";
+import { loadConditionProfileCore, saveIntakeDraft } from "@/lib/conditionProfileServer";
 import {
   isConditionSpecialty,
   sanitiseTriageAnswers,
@@ -106,19 +106,18 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: TRIAGE_CONTRADICTION_ERROR }, { status: 400 });
   }
 
-  const { error } = await admin.from("patient_condition_profiles").upsert(
-    {
-      patient_id: patientId,
-      draft_data: answers,
-      draft_saved_by_role: "therapist",
-      draft_specialty: draftSpecialty,
-      ...(triageData ? { draft_triage_data: triageData } : {}),
-      status: !existing.exists || existing.status === "not_started" ? "draft" : existing.status,
-    },
-    { onConflict: "patient_id" }
-  );
-  if (error) {
-    return serverError("therapist/condition-profile/save-draft", error);
+  const saved = await saveIntakeDraft(admin, patientId, existing, {
+    draft_data: answers,
+    draft_saved_by_role: "therapist",
+    draft_specialty: draftSpecialty,
+    ...(triageData ? { draft_triage_data: triageData } : {}),
+  });
+  if (saved.status === "error") {
+    return serverError("therapist/condition-profile/save-draft", saved.error);
+  }
+  // The answers were saved for real while this autosave was on its way.
+  if (saved.status === "superseded") {
+    return NextResponse.json({ error: "These answers were saved a moment ago, so this draft was not kept." }, { status: 409 });
   }
 
   return NextResponse.json({ success: true });

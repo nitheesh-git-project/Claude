@@ -135,7 +135,7 @@ test.describe("Only a patient account can book", () => {
   });
 });
 
-test.describe("Back to Home on the dashboards", () => {
+test.describe("Go to website on the dashboards", () => {
   const DASHBOARDS = [
     { email: QA_EMAILS.patientA, path: "/patient/dashboard" },
     { email: QA_EMAILS.therapistA, path: "/therapist/dashboard" },
@@ -151,8 +151,8 @@ test.describe("Back to Home on the dashboards", () => {
     for (const { email, path } of DASHBOARDS) {
       await signInAs(page, email);
       await page.goto(`${BASE}${path}`);
-      const home = page.locator('nav a[href="/"]', { hasText: "Back to Home" }).first();
-      await expect(home, `${path} should have a Back to Home link`).toBeVisible({
+      const home = page.locator('nav a[href="/"]', { hasText: "Go to website" }).first();
+      await expect(home, `${path} should have a Go to website link`).toBeVisible({
         timeout: 60_000,
       });
     }
@@ -174,7 +174,7 @@ test.describe("Back to Home on the dashboards", () => {
     // A cold open shows the brand splash over the dashboard first, and it
     // takes every click until it clears.
     await waitForSplashToClear(page);
-    await page.locator('nav a[href="/"]', { hasText: "Back to Home" }).first().click();
+    await page.locator('nav a[href="/"]', { hasText: "Go to website" }).first().click();
     await page.waitForURL(`${BASE}/`);
     // Still signed in: the nav offers the dashboard rather than Sign In,
     // which is what makes "go home, then book" work as the same patient.

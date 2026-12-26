@@ -17,6 +17,8 @@ describe("describePhase", () => {
   });
   it("keeps Phase not set when nothing can be inferred", () => {
     expect(describePhase({ phase: null, suggested: false, voice: "clinician" }).headline).toBe("Phase not set");
+    // A patient can do nothing about it, so it is not mentioned to them.
+    expect(describePhase({ phase: null, suggested: false, voice: "patient" }).headline).toBeNull();
   });
 });
 

@@ -45,7 +45,7 @@ Do this on **staging first** (with your own number), then production.
 
 ## 2. Switch it on
 
-**Settings -> Sign-in & Security -> Phone sign-in**: switch on (it asks to
+**Settings -> Sign-in & security -> Sign in with a phone code**: switch on (it asks to
 confirm). The sign-in pages then offer "Sign in with a phone code instead",
 and profiles offer "Link my number".
 

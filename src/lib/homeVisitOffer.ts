@@ -5,7 +5,7 @@
 // before it has a single service area or a single price, and every public
 // surface then advertised a mode whose first step ("check my pincode") could
 // only answer no -- a dead end with a button on it. The nav item, the home
-// page's "Option two" band and the /home-visit call to action now show as
+// page's "Home visit" band and the /home-visit call to action now show as
 // bookable only when all three hold: the switch is on, at least one area is
 // active, and at least one condition has a price. Anything short of that is
 // said honestly ("Home visits are coming to Chennai") with no button to
@@ -79,6 +79,18 @@ export function homeVisitComingLine(offer: HomeVisitOffer): string {
   return offer.cities.length > 0
     ? `Home visits are coming to ${listPlaces(offer.cities)}.`
     : "Home visits are coming soon.";
+}
+
+/**
+ * The home page headline's second line while visits are bookable. One or two
+ * cities are named: "at your home" over a service that only covers one town
+ * is a promise most readers would find out is not for them at the pincode
+ * box. More than two, and the pincode box is the better answer.
+ */
+export function homeVisitHeadline(offer: HomeVisitOffer): string {
+  return offer.cities.length > 0 && offer.cities.length <= 2
+    ? `by video, or at home in ${listPlaces(offer.cities)}`
+    : "by video, or at your home";
 }
 
 /** Largest number of named areas worth printing before the cities say it. */

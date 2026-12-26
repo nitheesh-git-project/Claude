@@ -76,7 +76,7 @@ test.afterAll(async () => {
   await admin.from("appointments").delete().eq("concern", MARKER);
 });
 
-test("OG-001: Home leads with who needs onboarding, and the guide walks every condition type", async ({ browser }) => {
+test("OG-001: Home says who needs onboarding, and the guide walks every condition type", async ({ browser }) => {
   const page = await openAs(browser, "/therapist/dashboard");
   try {
     const banner = page.getByRole("region", { name: "Patients who need onboarding" });
@@ -87,7 +87,7 @@ test("OG-001: Home leads with who needs onboarding, and the guide walks every co
     if (await row.count()) {
       // No button on Home: the owner wants it read as "do it in the first
       // session". The session card (OG-002) carries the way in.
-      await expect(row.getByText("Fill in during the first session")).toBeVisible();
+      await expect(banner.getByText("Fill it in with them during the session.")).toBeVisible();
       await expect(row.getByRole("link", { name: /onboarding/i })).toHaveCount(0);
     }
 
@@ -154,7 +154,7 @@ test("OG-003: once onboarded, the banner row and the card's strip are gone", asy
     expect(await pageUntilVisible(page, "sessions", card, { timeout: 60_000 })).toBe(true);
     await expect(card.getByText("Onboarding needed")).toHaveCount(0);
     await page.goto(`${BASE}/therapist/dashboard`, { waitUntil: "domcontentloaded" });
-    await expect(page.getByRole("heading", { name: /Your practice today|Welcome/ }).first()).toBeVisible({
+    await expect(page.getByRole("heading", { name: /Welcome/ }).first()).toBeVisible({
       timeout: 60_000,
     });
     await expect(

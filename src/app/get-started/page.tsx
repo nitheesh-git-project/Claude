@@ -17,7 +17,7 @@ const PATHS = [
     lede: "You have pain or a recent surgery and want a specialist to assess it.",
     points: [
       "Slots shown in your own timezone",
-      "Instant UPI payment in ₹",
+      "Price shown before you pay",
       "Upload X-rays / MRI before the call",
     ],
     href: "/book",
@@ -129,7 +129,7 @@ export default function GetStartedPage() {
             return (
               <StaggerItem key={p.key} className="h-full">
                 <div
-                  className={`relative flex h-full flex-col justify-between rounded-2xl bg-white p-7 transition-all hover:-translate-y-1.5 hover:shadow-xl hover:shadow-slate-900/5 ${
+                  className={`relative flex h-full flex-col justify-between rounded-2xl bg-white p-7 transition-all hover:shadow-xl hover:shadow-slate-900/5 ${
                     p.featured
                       ? "border-2 border-teal-600 shadow-md"
                       : "border border-slate-200 shadow-sm"
@@ -170,7 +170,7 @@ export default function GetStartedPage() {
                         href={p.newHereHref}
                         variant="primary"
                         fullWidth
-                        className="justify-center text-base"
+                        className="max-sm:px-4"
                       >
                         {p.newHereCta} <i className="fa-solid fa-arrow-right text-xs" />
                       </MotionButton>
@@ -179,7 +179,7 @@ export default function GetStartedPage() {
                       href={p.href}
                       variant={p.variant}
                       fullWidth
-                      className={`justify-center ${p.newHereHref ? "text-base" : "text-xs"}`}
+                      className="max-sm:px-4"
                     >
                       {p.cta} <i className="fa-solid fa-arrow-right text-[10px]" />
                     </MotionButton>

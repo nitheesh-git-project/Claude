@@ -11,6 +11,7 @@ import {
   type GrievanceCategory,
   type GrievanceStatus,
 } from "@/lib/dataRequests";
+import { refundsByPayment, withRefunds, type MirrorRefundRow, type SessionRefundRow } from "@/lib/paymentRefunds";
 import type { PersonalDataBlock, PersonalDataDoc, PersonalDataSection } from "@/lib/personalDataPdf";
 
 // What goes into "Your data" for each role. Every read is the person's own
@@ -147,15 +148,18 @@ async function categoryTitles(admin: Admin, ids: (string | null)[]): Promise<Map
 }
 
 async function patientDoc(admin: Admin, userId: string, p: Profile): Promise<Omit<PersonalDataDoc, "siteName" | "reference" | "generatedAtLabel" | "contactEmail" | "tagline" | "contactPhone" | "clinicEmail" | "personCode">> {
-  const [addresses, sessions, payments, packages, homePackages, documents, health] = await Promise.all([
+  const [addresses, sessions, paymentRows, refunds, packages, homePackages, documents, health] = await Promise.all([
     read<{ label: string | null; line1: string; line2: string | null; city: string | null; pincode: string | null; is_default: boolean }>(
       admin.from("patient_addresses").select("label, line1, line2, city, pincode, is_default").eq("patient_id", userId).eq("active", true)
     ),
-    read<{ slot_time: string; category_id: string | null; visit_mode: string | null; status: string; payment_status: string | null; amount_paid_paise: number | null; session_code: string | null }>(
-      admin.from("appointments").select("slot_time, category_id, visit_mode, status, payment_status, amount_paid_paise, session_code").eq("patient_id", userId).order("slot_time", { ascending: false }).limit(500)
+    read<{ slot_time: string; category_id: string | null; visit_mode: string | null; status: string; payment_status: string | null; amount_paid_paise: number | null; session_code: string | null } & SessionRefundRow>(
+      admin.from("appointments").select("slot_time, category_id, visit_mode, status, payment_status, amount_paid_paise, session_code, razorpay_payment_id, refund_status, refund_amount_paise, refund_id").eq("patient_id", userId).order("slot_time", { ascending: false }).limit(500)
     ),
-    read<{ created_at: string; purpose: string | null; amount_paise: number | null; refunded_paise: number | null; status: string }>(
-      admin.from("payments").select("created_at, purpose, amount_paise, refunded_paise, status").eq("patient_id", userId).order("created_at", { ascending: false }).limit(500)
+    read<{ created_at: string; purpose: string | null; amount_paise: number | null; captured_amount_paise: number | null; refunded_paise: number | null; razorpay_payment_id: string | null; status: string }>(
+      admin.from("payments").select("created_at, purpose, amount_paise, captured_amount_paise, refunded_paise, razorpay_payment_id, status").eq("patient_id", userId).order("created_at", { ascending: false }).limit(500)
+    ),
+    read<Omit<MirrorRefundRow, "at"> & { processed_at: string | null }>(
+      admin.from("razorpay_refunds").select("razorpay_refund_id, razorpay_payment_id, amount_paise, status, source, processed_at").eq("patient_id", userId).limit(500)
     ),
     read<{ purchase_code: string | null; session_count: number; sessions_used: number; amount_paid_paise: number | null; status: string; expires_at: string | null }>(
       admin.from("patient_package_purchases").select("purchase_code, session_count, sessions_used, amount_paid_paise, status, expires_at").eq("patient_id", userId).order("created_at", { ascending: false })
@@ -171,14 +175,18 @@ async function patientDoc(admin: Admin, userId: string, p: Profile): Promise<Omi
     ),
   ]);
   const titles = await categoryTitles(admin, sessions.rows.map((s) => s.category_id));
-  const paid = payments.rows.filter((x) => x.status === "captured" || x.status === "paid").reduce((t, x) => t + (x.amount_paise ?? 0), 0);
+  // What went back is on the refund records, not on the payment itself, so a
+  // list without them would say nothing was refunded.
+  const refundMap = refundsByPayment(refunds.rows.map((x) => ({ ...x, at: x.processed_at })), sessions.rows);
+  const payments = { failed: paymentRows.failed || refunds.failed || sessions.failed, rows: paymentRows.rows.map((x) => withRefunds(x, refundMap)) };
+  const paid = paymentRows.rows.filter((x) => x.status === "captured" || x.status === "paid").reduce((t, x) => t + (x.amount_paise ?? 0), 0);
 
   return {
     personName: p.full_name || p.email || "You",
     roleLabel: "Patient",
     figures: [
       { label: "Sessions booked", value: sessions.failed ? "-" : String(sessions.rows.length) },
-      { label: "Paid to date", value: payments.failed ? "-" : rupees(paid) },
+      { label: "Paid to date", value: paymentRows.failed ? "-" : rupees(paid) },
       { label: "Documents uploaded", value: documents.failed ? "-" : String(documents.rows.length) },
       { label: "Member since", value: date(p.created_at) },
     ],
@@ -224,7 +232,7 @@ async function patientDoc(admin: Admin, userId: string, p: Profile): Promise<Omi
             { label: "Status", width: 0.14 },
             { label: "Payment", width: 0.12 },
             { label: "Paid", width: 0.13, align: "right" },
-          ], (s) => [dateTime(s.slot_time), (s.category_id && titles.get(s.category_id)) || "-", s.visit_mode === "home" ? "Home visit" : "Video", words(s.status), words(s.payment_status), rupees(s.amount_paid_paise)], "No sessions yet."),
+          ], (s) => [dateTime(s.slot_time), (s.category_id && titles.get(s.category_id)) || "-", s.visit_mode === "home_visit" ? "Home visit" : "Video", words(s.status), words(s.payment_status), rupees(s.amount_paid_paise)], "No sessions yet."),
         ],
       },
       {
@@ -355,7 +363,7 @@ async function therapistDoc(admin: Admin, userId: string, p: Profile): Promise<O
             { label: "Mode", width: 0.14 },
             { label: "Status", width: 0.16 },
             { label: "Your payout", width: 0.16, align: "right" },
-          ], (s) => [dateTime(s.slot_time), (s.category_id && titles.get(s.category_id)) || "-", s.visit_mode === "home" ? "Home visit" : "Video", words(s.status), rupees(s.therapist_payout_amount_paise)], "No sessions yet."),
+          ], (s) => [dateTime(s.slot_time), (s.category_id && titles.get(s.category_id)) || "-", s.visit_mode === "home_visit" ? "Home visit" : "Video", words(s.status), rupees(s.therapist_payout_amount_paise)], "No sessions yet."),
         ],
       },
       {
@@ -395,6 +403,9 @@ async function hospitalDoc(admin: Admin, userId: string, p: Profile): Promise<Om
   const referrals = await read<{ created_at: string; status: string; visit_mode: string | null; treatment_needed: string | null }>(
     admin.from("patient_referrals").select("created_at, status, visit_mode, treatment_needed").eq("hospital_id", userId).order("created_at", { ascending: false }).limit(1000)
   );
+  const payments = await read<{ created_at: string; amount_paise: number; method: string | null }>(
+    admin.from("hospital_payout_batches").select("created_at, amount_paise, method").eq("hospital_id", userId).order("created_at", { ascending: false })
+  );
   const converted = referrals.rows.filter((r) => r.status === "converted" || r.status === "booked").length;
   return {
     personName: (p.organization_name as string | null) || p.full_name || p.email || "Your organisation",
@@ -402,6 +413,7 @@ async function hospitalDoc(admin: Admin, userId: string, p: Profile): Promise<Om
     figures: [
       { label: "Referrals made", value: referrals.failed ? "-" : String(referrals.rows.length) },
       { label: "Became patients", value: referrals.failed ? "-" : String(converted) },
+      { label: "Paid to you", value: payments.failed ? "-" : rupees(payments.rows.reduce((t, x) => t + (x.amount_paise ?? 0), 0)) },
       { label: "Partner since", value: date(p.created_at) },
     ],
     sections: [
@@ -431,7 +443,18 @@ async function hospitalDoc(admin: Admin, userId: string, p: Profile): Promise<Om
             { label: "Treatment needed", width: 0.4 },
             { label: "Mode", width: 0.16 },
             { label: "Status", width: 0.2 },
-          ], (r) => [date(r.created_at), r.treatment_needed ?? "-", r.visit_mode === "home" ? "Home visit" : "Video", words(r.status)], "No referrals yet."),
+          ], (r) => [date(r.created_at), r.treatment_needed ?? "-", r.visit_mode === "home_visit" ? "Home visit" : "Video", words(r.status)], "No referrals yet."),
+        ],
+      },
+      {
+        heading: "Payments to you",
+        intro: "What the clinic has paid your organisation as its share of completed sessions.",
+        blocks: [
+          tableOr(payments, [
+            { label: "Paid on", width: 0.4 },
+            { label: "Amount", width: 0.3 },
+            { label: "How", width: 0.3 },
+          ], (x) => [date(x.created_at), rupees(x.amount_paise), words(x.method)], "No payments yet."),
         ],
       },
     ],

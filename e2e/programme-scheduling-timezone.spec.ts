@@ -153,17 +153,25 @@ test("PST-003: a patient picks a time in the scheduler and it books", async ({ p
   test.setTimeout(120_000);
   const { id, code } = await freshPurchase();
   await page.context().addCookies(await browserCookiesFor(QA_EMAILS.patientB));
+  // Sessions already paid for are what Sessions offers, not a page that
+  // would charge for another.
+  await page.goto(`${BASE}/patient/dashboard/sessions`);
+  await expect(page.locator('main a[href="/patient/dashboard/packages#your-packages"]').filter({ visible: true }).first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('main a[href="/book?from=dashboard"]').filter({ visible: true })).toHaveCount(0);
+
   await page.goto(`${BASE}/patient/dashboard/packages`);
   await waitForSplashToClear(page);
   const card = page.locator("div", { has: page.getByText(code ?? "", { exact: false }) }).filter({
-    has: page.getByRole("button", { name: "Schedule sessions" }),
+    has: page.getByRole("button", { name: "Book your next session" }),
   }).last();
+  // Said once: the card is the page's answer, with nothing above it.
+  await expect(card.getByRole("heading", { name: /left to book$/ })).toHaveCount(1);
   // The scheduler drops a suggested time no physiotherapist can take once
   // the open hours arrive -- and if they arrive after its give-up wait (a
   // slow server), that narrowing lands late. Wait for the answer itself, so
   // the rows counted below are the ones that stay.
   const openHours = page.waitForResponse((r) => r.url().includes("/api/appointments/open-hours"), { timeout: 60_000 });
-  await card.getByRole("button", { name: "Schedule sessions" }).click();
+  await card.getByRole("button", { name: "Book your next session" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
   await openHours;
@@ -215,4 +223,27 @@ test("PST-003: a patient picks a time in the scheduler and it books", async ({ p
     expect(new Date(r.slot_time).getUTCMinutes()).toBe(30);
   }
   await dialog.screenshot({ path: "test-results/programme-scheduler-booked.png" });
+});
+
+test("PST-004: somebody with paid sessions left is told so before any screen charges for another", async ({ page }) => {
+  test.setTimeout(150_000);
+  await freshPurchase();
+  const anonymous = await request.newContext();
+  expect((await anonymous.get(`${BASE}/api/patient/paid-sessions`)).status()).toBe(401);
+  await anonymous.dispose();
+  const res = await patient.get(`${BASE}/api/patient/paid-sessions`);
+  expect(res.status()).toBe(200);
+  const { sessions } = (await res.json()) as { sessions: number };
+  expect(sessions).toBeGreaterThanOrEqual(3);
+
+  await page.context().addCookies(await browserCookiesFor(QA_EMAILS.patientB));
+  for (const path of ["/patient/dashboard/book", "/patient/dashboard/chat", "/book?from=dashboard", "/book-home-visit?from=dashboard"]) {
+    await page.goto(`${BASE}${path}`);
+    await waitForSplashToClear(page);
+    const notice = page.getByTestId("paid-sessions-notice").filter({ visible: true });
+    await expect(notice, path).toBeVisible({ timeout: 60_000 });
+    await expect(notice, path).toContainText(`${sessions} paid sessions`);
+    // It offers the free way in and never blocks the paid one.
+    await expect(notice.getByRole("link", { name: "Use a paid one" }), path).toHaveAttribute("href", /\/patient\/dashboard\/packages/);
+  }
 });

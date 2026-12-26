@@ -268,7 +268,7 @@ test("PC-001: Accept & pay on the card goes to Review & pay, and nothing is char
   await page.waitForURL(new RegExp(`/patient/dashboard/suggested/checkout\\?plan=${versionId}`));
   await waitForSplashToClear(page);
   await expect(page.getByRole("heading", { name: `${CONDITION} programme` })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Back to Suggested" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Back to the plan" })).toBeVisible();
   expect(orders, "the card must not start a payment").toHaveLength(0);
   expect(await page.evaluate(() => (window as unknown as { __rzpAmount?: number }).__rzpAmount)).toBeUndefined();
 });
@@ -404,5 +404,5 @@ test("PC-005: a plan that is not open shows a way back, never a Pay button", asy
   await waitForSplashToClear(page);
   await expect(page.getByText("We couldn't find that recommendation")).toBeVisible();
   await expect(page.getByRole("button", { name: /^Pay/ })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Back to Suggested" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Back to the plan" }).first()).toBeVisible();
 });

@@ -17,7 +17,7 @@ export function referralIsAssignable(status: string | null | undefined): boolean
 /** Why it cannot be assigned, for the route's 409 and the screen. */
 export function referralNotAssignableMessage(status: string | null | undefined): string {
   if (status === "declined") return "This referral was declined, so it can't be assigned. The hospital can refer the patient again.";
-  if (status === "converted") return "This patient has already booked through their invite, so there's nothing left to assign.";
-  if (status === "invite_sent") return "An invite has already gone to this patient. Change the time from the session once they book.";
+  if (status === "converted") return "This patient has already signed up with their link, so there's nothing left to assign.";
+  if (status === "invite_sent") return "This patient already has their sign-up link. Change the time from the session once they book.";
   return "This referral can't be assigned in its current state. Refresh to see where it stands.";
 }

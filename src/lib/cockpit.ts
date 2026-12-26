@@ -1,8 +1,8 @@
+import { measureReading } from "@/lib/patientReading";
 import { splitJointVariant } from "@/lib/jointLandmarks";
 import { preExerciseCheck, resolveOxygenStopLimit, type OxygenStopLimit } from "@/lib/cardioSafety";
 import { outcomeMeasure } from "@/lib/outcomeMeasures";
 import type { MeasurementPoint } from "@/lib/outcomeSeries";
-import { formatReading } from "@/lib/progressChart";
 import { NETWORK_ERROR_MESSAGE, progressErrorMessage, type ProgressApiFailure } from "@/lib/progressErrors";
 import {
   SKIP_REASONS,
@@ -197,6 +197,19 @@ export function toolSlots(step: ProtocolStep): { key: string; measureKey: string
   }));
 }
 
+/**
+ * What a second reading of the same step would be, in the words of the button
+ * that saves and stays: a range step covers both sides and often several
+ * movements, and moving on after the first left the rest unmeasured. Null
+ * when one reading is the whole step.
+ */
+export function anotherReadingLabel(step: ProtocolStep): string | null {
+  const sided = step.measures.some((m) => outcomeMeasure(m.measureKey)?.sided === true);
+  const movements = new Set(step.measures.flatMap((m) => (m.measureKey === "joint_range" ? (m.variants ?? []).map((v) => splitJointVariant(v)?.movement ?? v) : [])));
+  if (movements.size > 1) return "Save, then another movement or side";
+  return sided ? "Save, then the other side" : null;
+}
+
 // --- The patient's screen -------------------------------------------------------------------
 
 export type PatientControl = { key: string; label: string; phase: LivePhase; startClock: boolean };
@@ -256,7 +269,7 @@ function readingValue(m: MeasurementPoint): string {
   if (!measure) return String(m.value);
   // A sign is there or not: "Yes" / "No", never "1 yes or no".
   if (measure.unit === "yes or no") return m.value >= 1 ? "Yes" : "No";
-  const text = formatReading(m.value, measure.decimals, measure.unit);
+  const text = measureReading(m.measureKey, m.value, measure.decimals, measure.unit);
   return /^0-(\d+)$/.test(measure.unit) ? `${text} out of ${measure.unit.slice(2)}` : text;
 }
 
@@ -276,8 +289,10 @@ function readingQualifier(m: MeasurementPoint): string {
  * per reading when a step takes several (the resting vitals), with
  * "Not done" until the step is saved, and the skipped or stopped state said
  * as such. Values come from the measurements the run's saved events point at.
+ * `painScore` is the pain step's own number, which is kept on the Pain Map and
+ * not among them; without it the row only says Recorded.
  */
-export function resultRows(protocol: SessionProtocol, state: RunState, measurements: readonly MeasurementPoint[]): ResultRow[] {
+export function resultRows(protocol: SessionProtocol, state: RunState, measurements: readonly MeasurementPoint[], painScore: number | null = null): ResultRow[] {
   const byId = new Map(measurements.map((m) => [m.id, m]));
   const rows: ResultRow[] = [];
   const flagged = redFlagsRaised(state);
@@ -306,7 +321,8 @@ export function resultRows(protocol: SessionProtocol, state: RunState, measureme
       continue;
     }
     if (outcome === "saved" && step.layer) {
-      rows.push({ id: step.id, label: step.title, value: "Recorded", tone: "done" });
+      const value = step.layer === "pain_map" && painScore !== null ? `${painScore} out of 10` : "Recorded";
+      rows.push({ id: step.id, label: step.title, value, tone: "done" });
       continue;
     }
     if (outcome === "saved" && saved.length > 0) {
@@ -620,7 +636,7 @@ export function summaryRows<T extends SummaryMilestoneRecord>(
           (s.side ?? null) === (m.side ?? null) &&
           (s.medicationState ?? null) === (typeof med === "string" ? med : null)
       );
-      const fmt = (v: number) => (line ? formatReading(v, line.decimals, line.unit) : measure ? formatReading(v, measure.decimals, measure.unit) : String(v));
+      const fmt = (v: number) => (line ?? measure ? measureReading(m.measureKey, v, (line ?? measure)!.decimals, (line ?? measure)!.unit) : String(v));
       const q = readingQualifier(m);
       const meets = milestones.find((ms) => ms.reachedAt === null && ms.status !== "reached" && proves(ms, m)) ?? null;
       rows.push({

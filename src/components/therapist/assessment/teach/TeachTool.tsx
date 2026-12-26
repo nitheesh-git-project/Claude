@@ -43,6 +43,7 @@ export default function TeachTool({
   onMark,
   onPreview,
   painRegion = null,
+  saveLabel,
 }: {
   runId: string;
   protocol: SessionProtocol;
@@ -66,6 +67,8 @@ export default function TeachTool({
   onPreview: (text: LiveDisplayText | null) => void;
   /** The orthopaedic patient's worst area on record, for the picker's starting area. */
   painRegion?: string | null;
+  /** What the cockpit's Save button says on this step. */
+  saveLabel: string;
 }) {
   const [editing, setEditing] = useState(false);
   const [publishing, setPublishing] = useState(false);
@@ -162,6 +165,7 @@ export default function TeachTool({
         ensureSetup={ensureSetup}
         onMark={onMark}
         onPreview={onPreview}
+        saveLabel={saveLabel}
         onChangePlan={() => {
           setFailure(null);
           setEditing(true);

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "@/lib/useRouter";
 import { useToast } from "@/lib/toast";
 import { useConfirm } from "@/lib/useConfirm";
+import SwitchButton from "@/components/SwitchButton";
 
 export default function PhoneLoginSwitch({ enabled }: { enabled: boolean }) {
   const router = useRouter();
@@ -47,19 +48,12 @@ export default function PhoneLoginSwitch({ enabled }: { enabled: boolean }) {
           <p className="text-sm font-semibold text-slate-900">Offer sign-in with a phone code</p>
           <p className="text-xs text-slate-600">{enabled ? "On. The sign-in pages and profiles offer it." : "Off. Nobody is offered it; email and password as usual."}</p>
         </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={enabled}
+        <SwitchButton
+          on={enabled}
           aria-label="Offer sign-in with a phone code"
           disabled={busy}
           onClick={() => void toggle()}
-          className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 disabled:opacity-60"
-        >
-          <span className={`relative inline-block h-6 w-11 rounded-full transition ${enabled ? "bg-teal-700" : "bg-slate-300"}`}>
-            <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition ${enabled ? "left-[22px]" : "left-0.5"}`} />
-          </span>
-        </button>
+        />
       </div>
       {error && (
         <p role="alert" className="mt-2 text-sm font-semibold text-red-700">

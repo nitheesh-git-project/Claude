@@ -22,7 +22,7 @@ import {
 // instead. One visit each: there is no visit count, no validity and no days
 // to set, because a course of visits is something a therapist recommends
 // after seeing the patient -- at exactly these prices. Travel is added per
-// visit from Service Areas.
+// visit from Home-visit areas.
 //
 // Everything saves through /api/admin/set-home-visit-price, which re-reads
 // the rows and decides the row itself; this screen sends a condition and a
@@ -69,7 +69,7 @@ export default function HomeVisitPriceList({
             href={adminScreenHref("settings", "programmes")}
             className="font-semibold text-amber-900 underline"
           >
-            Settings → Programmes &amp; Home Visits
+            Settings → Programme &amp; visit rules
           </AdminScreenLink>
           .
         </p>
@@ -127,7 +127,7 @@ export default function HomeVisitPriceList({
           href={adminScreenHref("catalog", "areas")}
           className="font-semibold text-teal-700 hover:underline"
         >
-          Service Areas
+          Home-visit areas
         </AdminScreenLink>
         {". Hands-on recommendations use these prices. A new price reaches new bookings only - what a patient already bought keeps the price they paid."}
       </p>

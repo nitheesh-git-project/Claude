@@ -32,7 +32,7 @@ type Preview = {
  * The third value is the whole point. `Preview.valid` is a boolean, so a
  * request that could not be answered -- a 429, a dropped connection, a 500 --
  * arrived as `valid: undefined`, read as falsy, and rendered
- * "Link Invalid or Already Used": a patient holding a perfectly good
+ * "This link no longer works": a patient holding a perfectly good
  * registration link was told it had expired and sent to ring the hospital.
  *
  * That is the "a check that could not be run is not a check that came back
@@ -61,6 +61,7 @@ export default function InviteRegisterCard({
   const [recheckCount, setRecheckCount] = useState(0);
   // The fee in the visitor's currency; the server charges its rupee equal.
   const { formatList } = usePricing();
+  const fee = formatList(SESSION_FEE_INR * 100);
   const [fullName, setFullName] = useState("");
   const [termsAgreed, setTermsAgreed] = useState(false);
   const [email, setEmail] = useState("");
@@ -124,12 +125,12 @@ export default function InviteRegisterCard({
   // them, which is an expensive thing to be wrong about.
   if (linkState === "unknown") {
     return (
-      <section className="py-16 max-w-md mx-auto px-4 text-center">
-        <div className="bg-white p-8 rounded-2xl border border-slate-200 shadow-lg">
-          <h1 className="text-xl font-bold text-slate-900">
+      <section className="py-8 sm:py-14 max-w-lg mx-auto px-4 text-center">
+        <div className="bg-white p-5 sm:p-8 rounded-2xl border border-slate-200 shadow-lg">
+          <h1 className="text-2xl font-bold text-slate-900">
             We couldn&apos;t check your link
           </h1>
-          <p className="text-xs text-slate-500 mt-2 leading-relaxed">
+          <p className="text-base text-slate-700 mt-2 leading-relaxed">
             {retryNotice ??
               "Something went wrong at our end, not with your link. Please try again."}
           </p>
@@ -140,7 +141,7 @@ export default function InviteRegisterCard({
               setRetryNotice(null);
               setRecheckCount((n) => n + 1);
             }}
-            className="mt-5 text-xs font-semibold px-4 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white transition"
+            className="mt-5 min-h-12 text-base font-semibold px-5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white transition"
           >
             Try again
           </button>
@@ -151,16 +152,16 @@ export default function InviteRegisterCard({
 
   if (!token || linkState === "checking") {
     return (
-      <section className="py-16 max-w-md mx-auto px-4 text-center">
-        <div className="bg-white p-8 rounded-2xl border border-slate-200 shadow-lg">
+      <section className="py-8 sm:py-14 max-w-lg mx-auto px-4 text-center">
+        <div className="bg-white p-5 sm:p-8 rounded-2xl border border-slate-200 shadow-lg">
           {!token ? (
             // No invite in the URL: somebody typed or bookmarked the bare
             // address to make an account. That is the patient sign-up on
             // /patient/login, so the effect above sends them there rather
             // than telling them their link is broken.
-            <p className="text-sm text-slate-500">Taking you to sign up...</p>
+            <p className="text-base text-slate-600">Taking you to sign up...</p>
           ) : (
-            <p className="text-sm text-slate-500">Checking your registration link...</p>
+            <p className="text-base text-slate-600">Checking your registration link...</p>
           )}
         </div>
       </section>
@@ -169,16 +170,23 @@ export default function InviteRegisterCard({
 
   if (linkState === "invalid") {
     return (
-      <section className="py-16 max-w-md mx-auto px-4 text-center">
-        <div className="bg-white p-8 rounded-2xl border border-slate-200 shadow-lg">
-          <h1 className="text-xl font-bold text-slate-900">
-            Link Invalid or Already Used
+      <section className="py-8 sm:py-14 max-w-lg mx-auto px-4 text-center">
+        <div className="bg-white p-5 sm:p-8 rounded-2xl border border-slate-200 shadow-lg">
+          <h1 className="text-2xl font-bold text-slate-900">
+            This link no longer works
           </h1>
-          <p className="text-xs text-slate-500 mt-2 leading-relaxed">
-            This registration link has expired or already been used to
-            create an account. Please contact the hospital that referred you,
-            or reach out to us directly for a new link.
+          <p className="text-base text-slate-700 mt-2 leading-relaxed">
+            It has already been used, or it has expired. If you signed up with
+            it, just sign in. If not, message us and we&apos;ll send a new one.
           </p>
+          <div className="mt-5 flex flex-wrap justify-center gap-3">
+            <Link href="/patient/login" className="inline-flex min-h-12 items-center rounded-xl bg-teal-700 px-5 text-base font-bold text-white transition hover:bg-teal-800">
+              Sign in
+            </Link>
+            <Link href="/contact" className="inline-flex min-h-12 items-center rounded-xl border border-slate-300 px-5 text-base font-semibold text-slate-800 transition hover:border-teal-500">
+              Message us
+            </Link>
+          </div>
         </div>
       </section>
     );
@@ -258,17 +266,17 @@ export default function InviteRegisterCard({
 
   if (done) {
     return (
-      <section className="py-16 max-w-md mx-auto px-4 text-center">
-        <div className="bg-white p-8 rounded-2xl border border-slate-200 shadow-lg">
+      <section className="py-8 sm:py-14 max-w-lg mx-auto px-4 text-center">
+        <div className="bg-white p-5 sm:p-8 rounded-2xl border border-slate-200 shadow-lg">
           <i className="fa-solid fa-circle-check text-teal-600 text-4xl mb-4"></i>
-          <h1 className="text-xl font-bold text-slate-900">Payment Confirmed</h1>
-          <p className="text-xs text-slate-500 mt-2 leading-relaxed">
+          <h1 className="text-2xl font-bold text-slate-900">Payment Confirmed</h1>
+          <p className="text-base text-slate-700 mt-2 leading-relaxed">
             Your account is set up and your session is booked and paid.{" "}
             {patientInviteLine("online_registered", inviteDelivery)}
           </p>
           <Link
             href="/patient/dashboard"
-            className="mt-6 inline-block bg-teal-700 hover:bg-teal-800 text-white font-bold py-3 px-6 rounded-xl text-sm transition"
+            className="mt-6 inline-block bg-teal-700 hover:bg-teal-800 text-white font-bold py-3 px-6 rounded-xl text-base transition"
           >
             Go to Dashboard
           </Link>
@@ -278,73 +286,77 @@ export default function InviteRegisterCard({
   }
 
   return (
-    <section className="py-16 max-w-md mx-auto px-4">
-      <div className="bg-white p-8 rounded-2xl border border-slate-200 shadow-lg">
-        <h1 className="text-xl font-bold text-slate-900 text-center">
-          Complete Your Registration
+    <section className="py-8 sm:py-14 max-w-lg mx-auto px-4">
+      <div className="bg-white p-5 sm:p-8 rounded-2xl border border-slate-200 shadow-lg">
+        <h1 className="text-2xl font-bold text-slate-900 text-center">
+          Your physiotherapy session is ready
         </h1>
-        <p className="text-xs text-slate-500 text-center mt-1">
-          You&apos;ve been referred for a virtual physical therapy session -
-          set up your account and complete payment to confirm it.
+        <p className="text-base text-slate-700 text-center mt-2">
+          Create your account and pay to confirm it. It takes about two minutes.
         </p>
 
         {preview && preview.valid && (
-          <div className="mt-4 bg-teal-50 border border-teal-100 rounded-xl p-3 text-xs text-teal-900 space-y-1">
-            <p>
-              Referred by <strong>{preview.hospitalName}</strong>
-            </p>
-            {preview.medicalIssue && (
-              <p>
-                Concern: <strong>{preview.medicalIssue}</strong>
-              </p>
+          <dl
+            data-testid="referral-summary"
+            className="mt-5 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-xl border border-teal-100 bg-teal-50 p-4 text-base text-slate-900"
+          >
+            {preview.assignedSlotTime && (
+              <>
+                <dt className="text-slate-600">When</dt>
+                <dd className="font-semibold">{formatSlotTime(preview.assignedSlotTime, "Asia/Kolkata")}</dd>
+              </>
             )}
             {preview.therapistName && (
-              <p>
-                Therapist: <strong>{preview.therapistName}</strong>
-              </p>
+              <>
+                <dt className="text-slate-600">With</dt>
+                <dd className="font-semibold">{preview.therapistName}</dd>
+              </>
             )}
-            {preview.assignedSlotTime && (
-              <p>
-                Scheduled for:{" "}
-                <strong>
-                  {formatSlotTime(preview.assignedSlotTime, "Asia/Kolkata")}
-                </strong>
-              </p>
+            {preview.medicalIssue && (
+              <>
+                <dt className="text-slate-600">For</dt>
+                <dd className="font-semibold [overflow-wrap:anywhere]">{preview.medicalIssue}</dd>
+              </>
             )}
-          </div>
+            <dt className="text-slate-600">Sent by</dt>
+            <dd className="font-semibold">{preview.hospitalName}</dd>
+            <dt className="text-slate-600">Price</dt>
+            <dd className="font-semibold" data-price="">
+              {fee}
+            </dd>
+          </dl>
         )}
 
         {preview && preview.valid && preview.isPastSlot && (
-          <div className="mt-3 bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900">
+          <div className="mt-3 bg-amber-50 border border-amber-200 rounded-xl p-3 text-base text-amber-900">
             This scheduled time has already passed - you can still register and
             pay below, and the clinic will follow up to reschedule your session.
           </div>
         )}
 
         {error && (
-          <div className="mt-4 text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
+          <div className="mt-4 text-base text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
             {error}
           </div>
         )}
 
         {appointmentId ? (
           <div className="mt-6 text-center">
-            <p className="text-xs text-slate-500 mb-4">
-              Your account is ready - complete payment to confirm your
-              session.
+            <p className="text-base text-slate-700 mb-4">
+              Your account is ready. Pay to confirm your session.
             </p>
             <button
               onClick={() => startPayment(appointmentId, concern)}
               disabled={loading}
-              className="w-full bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white font-bold py-3 rounded-xl transition"
+              className="w-full bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white min-h-12 text-base font-bold py-3 rounded-xl transition"
             >
               {loading
                 ? "Please wait..."
-                : `Pay ${formatList(SESSION_FEE_INR * 100)} Now`}
+                : `Pay ${fee} Now`}
             </button>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-4 text-xs mt-6">
+          <form onSubmit={handleSubmit} className="space-y-4 text-base mt-6">
             <label className="block">
               <span className="block font-semibold mb-1">Full Name</span>
               <input
@@ -377,9 +389,9 @@ export default function InviteRegisterCard({
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white font-bold py-3 rounded-xl transition"
+              className="w-full bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white min-h-12 text-base font-bold py-3 rounded-xl transition"
             >
-              {loading ? "Creating account..." : "Continue to Payment"}
+              {loading ? "Creating account..." : `Create account and pay ${fee}`}
             </button>
           </form>
         )}

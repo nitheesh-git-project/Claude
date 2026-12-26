@@ -58,7 +58,9 @@ test("PU-001: a past confirmed session is Past on the list and not coming up on 
 
   // The List: nothing upcoming, one past.
   await expect(page.getByRole("button", { name: /^Upcoming\s*0$/ })).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByRole("button", { name: /^Past\s*1$/ })).toBeVisible();
+  // With nothing ahead the list opens on Past, where the session is, not on
+  // an empty Upcoming under a summary that has just said so.
+  await expect(page.getByRole("button", { name: /^Past\s*1$/ })).toHaveAttribute("aria-pressed", "true");
 
   // The Calendar, over the same rows. Click until it says pressed -- a click
   // before hydration is dropped.
@@ -89,6 +91,8 @@ test("PU-002: a returning patient with nothing ahead is told so, not that nothin
   await expect(page.getByText(/^No upcoming sessions - book your next one/)).toBeVisible({
     timeout: 60_000,
   });
-  await expect(page.getByText("No upcoming sessions", { exact: true })).toBeVisible();
+  // Said once: the figures strip no longer has a "Next session" tile that
+  // repeats it.
+  await expect(page.getByText(/No upcoming sessions/).filter({ visible: true })).toHaveCount(1);
   await expect(page.getByText(/Nothing booked yet/)).toHaveCount(0);
 });

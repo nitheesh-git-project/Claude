@@ -161,7 +161,7 @@ export async function resolveCheckoutQuote(
   ]);
   const offerEligible = isFirstSessionEligible(priorPaid);
   // A new patient is offered a code only when an admin lets them have one
-  // (Money -> Costs, "New patients can use promo codes"). Refused here as
+  // (Money -> Your costs, "New patients can use promo codes"). Refused here as
   // well as hidden on screen: a hidden field is not a rule.
   const promoCodesEnabled = promoSwitchOn && (!offerEligible || firstTimerPromo.firstTimersEnabled);
 

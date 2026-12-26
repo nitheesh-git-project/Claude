@@ -16,7 +16,7 @@ A delivery mode rather than a parallel booking system: service areas, the travel
   or, far the commonest cause, the OAuth consent screen left in **Testing**,
   where Google expires refresh tokens after seven days -- every session fails
   at once with `invalid_grant`. Nothing said so. Each failure appeared as its
-  own row in Settings -> Technical -> System health -> Session Links with a raw error string
+  own row in Settings -> Rarely used -> System health -> Session Links with a raw error string
   and a Retry button that could never succeed, so the screen read "a few
   sessions failed" when the truth was "no session will get a link again". The
   one line naming the fix was a `console.error` no clinic owner reads.
@@ -121,7 +121,7 @@ A delivery mode rather than a parallel booking system: service areas, the travel
   visit on purpose: there is nothing to join, the therapist is coming to the
   address. Three readers nonetheless used `meet_link is null` as their
   definition of an unsynced session, and every confirmed home visit therefore
-  (1) sat in Settings -> Technical -> System health -> Session Links for ever, (2) was
+  (1) sat in Settings -> Rarely used -> System health -> Session Links for ever, (2) was
   answered `502 "Retry failed"` by the Retry button -- whose success test was
   also `meet_link` -- on the runs where the event had in fact been created,
   and (3) got a **brand new calendar event on every click**, because
@@ -257,7 +257,7 @@ A delivery mode rather than a parallel booking system: service areas, the travel
   is an admin's call per purchase, on the screen that already does refunds.
   The other half is that turning an area off used to say nothing about what
   it did not cancel: `src/lib/homeVisitAreaCommitments.ts` counts the paid
-  visits still to deliver in each area, the row states it, and Deactivate
+  visits still to deliver in each area, the row states it, and Switch off
   asks first and names the number. A count it could not read says so rather
   than showing zero -- on the one screen where a zero reads as permission.
   **The master switch is the same shape one level wider, and
@@ -272,7 +272,7 @@ A delivery mode rather than a parallel booking system: service areas, the travel
   cancel -- a separate read rather than a sum of the per-area map, because it
   has to count a purchase whose address carries **no** area, which the map
   must skip and which is exactly the purchase most likely to be forgotten.
-  Settings -> How the clinic runs -> Programmes & home visits states it beside the switch and asks
+  Settings -> How the clinic runs -> Programme & visit rules states it beside the switch and asks
   before it goes off; the confirmation is on the **off** direction only, since
   turning a service on takes nothing from anybody and a prompt there is the
   dialog nobody reads. `describeHomeVisitCommitment` answers three ways rather
@@ -304,7 +304,7 @@ A delivery mode rather than a parallel booking system: service areas, the travel
   what a therapist's payout actually transfers
   (`src/lib/therapistCashLedger.ts`), and a cash refund with no Razorpay
   payment behind it becomes `refund_status: 'manual_pending'`, surfaced on
-  the admin Cash Ledger until an admin confirms the cash was handed back.
+  the admin Who to pay screen until an admin confirms the cash was handed back.
   `visits_used` counts visits **claimed** (scheduled or completed), never
   completed - identical rule to `sessions_used`, see the counter-semantics
   comment beside `home_visit_package_purchases` in `schema.sql`. See the
@@ -313,7 +313,7 @@ A delivery mode rather than a parallel booking system: service areas, the travel
 - **A home visit is one visit of a condition, at one of two prices.**
   Prices & areas -> Conditions & prices -> Home visits holds one **clinic-wide** price and,
   for any condition, its **own** price; there is no visit count, no validity
-  and no days to set, and travel is still added per visit from Service Areas.
+  and no days to set, and travel is still added per visit from Home-visit areas.
   They are `home_visit_packages` rows -- `visit_count = 1`,
   `care_plan_course = false`, `category_id is null` for the clinic-wide one
   -- because both purchase tables need a `package_id` and every booking
@@ -411,3 +411,28 @@ A delivery mode rather than a parallel booking system: service areas, the travel
   trigger's message if a race reaches it. My Addresses shows that sentence in
   place of "+ Add an address" at five. Editing a saved address is unaffected.
   `e2e/home-visit-edge-cases.spec.ts` HV-005.
+- **A home visit bought on its own is refunded when it is cancelled in time; a
+  visit from a pack goes back on the pack.** Owner's rule (24 Dec 2026): the
+  refund page promises a full refund and the visit used to be kept as a credit
+  instead. `visitRefundsOnCancel` (`src/lib/homeVisitRefund.ts`) is the one
+  reading of which is which - one visit, prepaid, paid, none delivered - used
+  by `cancelAppointmentAndRefund` and by both Cancel dialogs, so the words and
+  the money cannot disagree. `refundSingleVisitPurchase`
+  (`homeVisitRefundServer.ts`) sends it:
+  - the figure is the **Razorpay order's** amount, which includes travel.
+    `amount_paid_paise` leaves travel out, and whether the price absorbed it is
+    not recorded on the purchase;
+  - the money is recorded on the purchase (`refunded`) **and** on the session's
+    `refund_*` columns, because every patient screen, the email and the
+    failed-refund queue read the session. Revenue takes off no more than the
+    visit's own price (`moneyLineFor`), since travel was never counted in;
+  - the visit is not also given back. If Razorpay refuses, the purchase goes
+    back to `active` with the visit still used, so it cannot be booked while
+    the money is owed. The session drawer's *Send the refund again* calls
+    `refund-home-visit-package`, which finishes the job and clears the
+    session's `failed`. The button is on the session because a single visit
+    is on no Programmes list (that holds programmes and packs);
+  - a purchase that cannot be read is a 503 before anything is cancelled.
+  Late cancellations and cash visits are unchanged. Guards:
+  `homeVisitRefund.test.ts`, `e2e/gateway-cancellation-refund.spec.ts`
+  CR-004 to CR-006.

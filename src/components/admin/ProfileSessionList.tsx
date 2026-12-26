@@ -20,6 +20,7 @@ import { describePriceBreakdown } from "@/lib/sessionPriceBreakdown";
 import { describeSessionPayment } from "@/lib/sessionPaymentState";
 import { sortSessionsNewestFirst } from "@/lib/sessionOrdering";
 import { rowActivationProps } from "@/lib/rowActivation";
+import { sessionStatusStyle } from "@/lib/sessionStatusStyle";
 import { formatRupees } from "@/lib/formatMoney";
 
 type Category = {
@@ -72,6 +73,9 @@ export default function ProfileSessionList({
   /** The programme each session came from (PED_PKG001-2/6), by appointment. */
   programmeTags?: Record<string, ProgrammeTag>;
 }) {
+  // The newest few answer most questions; a long history would push the money
+  // and the rest of the page out of reach.
+  const [shown, setShown] = useState(8);
   // The id, not the row: a copy taken when the pop-up opened kept showing the
   // old price and history after Approve, Assign or Goodwill refreshed the
   // page, until the screen was reloaded. The row is looked up in the props,
@@ -100,7 +104,7 @@ export default function ProfileSessionList({
   return (
     <>
       <ul className="space-y-3 text-xs">
-        {ordered.map((a) => {
+        {ordered.slice(0, shown).map((a) => {
           const category = a.category_id ? categoryMap.get(a.category_id) : null;
           const feePaise = sessionListPricePaise(a, category?.price_paise);
           const durationMinutes =
@@ -129,8 +133,10 @@ export default function ProfileSessionList({
                   <strong className="text-slate-900">{a.concern ?? "General Consultation"}</strong>
                 )}
                 <div className="flex gap-2">
-                  <span className="capitalize font-semibold text-teal-700 bg-teal-50 px-2.5 py-1 rounded-full">
-                    {a.status}
+                  <span
+                    className={`capitalize font-semibold px-2.5 py-1 rounded-full ${sessionStatusStyle(a.status, a.no_show)}`}
+                  >
+                    {a.no_show ? "No-show" : a.status}
                   </span>
                   {/* Read through the one module rather than printing the
                       column, or a trusted patient's delivered session says
@@ -198,7 +204,7 @@ export default function ProfileSessionList({
                   />
                 </div>
               )}
-              <div className="flex items-center gap-2 flex-wrap" onClick={(e) => e.stopPropagation()}>
+              <div className="flex items-center gap-2 flex-wrap empty:hidden" onClick={(e) => e.stopPropagation()}>
                 <JoinSessionButton
                   meetLink={a.meet_link}
                   slotTime={a.slot_time}
@@ -237,6 +243,15 @@ export default function ProfileSessionList({
           );
         })}
       </ul>
+      {ordered.length > shown && (
+        <button
+          type="button"
+          onClick={() => setShown(ordered.length)}
+          className="mt-3 min-h-11 text-sm font-semibold text-teal-700 hover:underline"
+        >
+          Show all {ordered.length}
+        </button>
+      )}
 
       {selectedAppointment && (
         <SessionDetailDrawer

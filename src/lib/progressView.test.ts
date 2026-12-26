@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changeWord, inferPhase, keyTile, seriesDelta, directionHint, pickHeadlineSeries, readingText, riskLineFor, scaleLine, seriesName } from "@/lib/progressView";
+import { changeWord, inferPhase, keyTile, seriesDelta, directionHint, pickHeadlineSeries, readingText, riskLineFor, scaleLine, seriesName, seriesTabLabel } from "@/lib/progressView";
 import { changeDirection } from "@/lib/outcomeMeasures";
 import type { MeasureSeries } from "@/lib/outcomeSeries";
 
@@ -41,6 +41,15 @@ describe("seriesName", () => {
   it("keeps variant, side and medication state in the name so two lines never look alike", () => {
     const s = line({ variantLabel: "Knee bend", side: "right", medicationState: "off" });
     expect(seriesName(s, "patient")).toBe("Everyday activities - Knee bend (right, OFF)");
+  });
+
+  it("says a sign to a patient as what was seen, with a yes or no", () => {
+    const s = line({ variant: "step_down_knee_in", side: "right", unit: "yes or no", better: "lower", label: "Movement signs", plainName: "What we saw on each side", variantLabel: "Knee drifts inwards stepping down" });
+    expect(seriesName(s, "patient")).toBe("Your right knee drifts inwards when you step down");
+    expect(seriesTabLabel(s, "patient")).toBe("Your right knee drifts inwards when you step down");
+    expect(seriesName(s, "clinician")).toBe("Movement signs - Knee drifts inwards stepping down (right)");
+    expect([readingText(1, 0, "yes or no"), readingText(0, 0, "yes or no")]).toEqual(["Yes", "No"]);
+    expect(keyTile(s, [], "ortho", "patient").deltaText).not.toMatch(/yes or no|from/);
   });
 });
 

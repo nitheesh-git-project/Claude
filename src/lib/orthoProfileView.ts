@@ -79,7 +79,7 @@ export type OrthoView = {
   statusFailed: boolean;
 };
 
-export function shapeOrthoView(reads: OrthoReads, voice: Voice, nowMs: number): OrthoView {
+export function shapeOrthoView(reads: OrthoReads, voice: Voice, nowMs: number, opts: { painSaidAbove?: boolean } = {}): OrthoView {
   const measuresFailed = reads.measurements.status !== "ok";
   const points = reads.measurements.status === "ok" ? parseMeasurementRows(reads.measurements.rows) : [];
   const recordedSeries = buildMeasureSeries(points, { profileKind: "ortho" });
@@ -117,7 +117,7 @@ export function shapeOrthoView(reads: OrthoReads, voice: Voice, nowMs: number): 
     stand: whereThingsStandView({
       written: careState.summary,
       authorName: reads.summaryAuthorName ?? null,
-      generated: standSummary(series, planMilestones, voice),
+      generated: standSummary(series, planMilestones, voice, opts),
       // The draft is for the patient to read, whoever is typing it.
       draft: standSummary(series, planMilestones, "patient"),
     }),

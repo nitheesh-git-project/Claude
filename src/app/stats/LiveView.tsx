@@ -157,7 +157,7 @@ export default function LiveView({
   const names = (dots: { label: string }[]) => (dots.length ? dots.slice(0, 8).map((d) => d.label).join("; ") : "none");
   return (
     <div className={`lv${full ? " full" : ""}`} ref={root} data-testid="live-view" data-state={feed.state}>
-      <section className="lv-stage" aria-label="Where visitors and orders are">
+      <section className="lv-stage" aria-label="Where visitors and payments are">
         <LiveGlobe
           ref={globe}
           mode={mode}
@@ -168,7 +168,7 @@ export default function LiveView({
           label={mode === "globe" ? "Globe. Arrow keys turn it, plus and minus zoom." : "World map. Arrow keys move it, plus and minus zoom."}
           onTaken={stopSpin}
         />
-        <p className="bx-srnote">{f ? `Recent visitors are in: ${names(f.visitorDots)}. Today's orders are from: ${names(f.orderDots)}.` : ""}</p>
+        <p className="bx-srnote">{f ? `Recent visitors are in: ${names(f.visitorDots)}. Today's payments are from: ${names(f.orderDots)}.` : ""}</p>
         <PlaceSearch onPick={goTo} />
         <div className="lv-tools">
           <span className="lv-group" role="group" aria-label="Show as">
@@ -213,7 +213,7 @@ export default function LiveView({
             <i className="lv-visitor" aria-hidden="true" /> Recent visitors
           </span>
           <span className="lv-key">
-            <i className="lv-order" aria-hidden="true" /> Orders
+            <i className="lv-order" aria-hidden="true" /> Payments today
           </span>
           <a className="lv-credit" href="https://www.geonames.org" target="_blank" rel="noopener noreferrer">
             Places: GeoNames<span className="bx-srnote"> (opens in a new tab)</span>
@@ -232,16 +232,16 @@ export default function LiveView({
           )}
         </div>
         <Kpi {...card} title="Visitors right now" value={number(f?.visitorsNow)} id="visitors" live />
-        <Kpi {...card} title="Total sales" value={f?.totalSales ?? null} id="sales" onReport={() => onSection("analytics")} />
-        <Kpi {...card} title="Total sessions" value={number(f?.sessions)} id="sessions" onReport={() => onSection("analytics")} />
-        <Kpi {...card} title="Total orders" value={number(f?.orders)} id="orders" onReport={() => onSection("analytics")} />
-        <Card title="Customer behaviour" sub="Last 10 minutes" id="behaviour" {...card} known={!!f?.behaviour}>
+        <Kpi {...card} title="Money in today" value={f?.totalSales ?? null} id="sales" onReport={() => onSection("analytics")} />
+        <Kpi {...card} title="Visits today" value={number(f?.sessions)} id="sessions" onReport={() => onSection("analytics")} />
+        <Kpi {...card} title="Payments today" value={number(f?.orders)} id="orders" onReport={() => onSection("analytics")} />
+        <Card title="What people are doing" sub="Last 10 minutes" id="behaviour" {...card} known={!!f?.behaviour}>
           <ol className="lv-steps">
             {(
               [
-                ["Active carts", "started a booking", f?.behaviour?.carts],
-                ["Checking out", "opened payment", f?.behaviour?.checkingOut],
-                ["Purchased", "paid", f?.behaviour?.purchased],
+                ["Booking", "started a booking", f?.behaviour?.carts],
+                ["Paying", "opened payment", f?.behaviour?.checkingOut],
+                ["Paid", "payment done", f?.behaviour?.purchased],
               ] as const
             ).map(([step, what, n]) => (
               <li key={step}>
@@ -252,17 +252,17 @@ export default function LiveView({
             ))}
           </ol>
         </Card>
-        <Card title="Top locations" sub="Visitors today" id="locations" {...card} known={!!f?.locations} onReport={() => onSection("live")}>
+        <Card title="Where visitors are" sub="Today" id="locations" {...card} known={!!f?.locations} onReport={() => onSection("live")}>
           <Shares rows={f?.locations ?? []} none="No visitors yet today." hide={hide} />
         </Card>
-        <Card title="Customers" sub="Who paid today" id="customers" {...card} known={!!f?.customers} onReport={() => onSection("analytics")}>
+        <Card title="Patients who paid" sub="Today" id="customers" {...card} known={!!f?.customers} onReport={() => onSection("analytics")}>
           {f?.customers && f.customers.fresh + f.customers.returning > 0 ? (
             <BentoBlocks blocks={[customersBlock(f.customers, hide)]} />
           ) : (
-            <p className="bx-label">No customers yet today.</p>
+            <p className="bx-label">Nobody has paid yet today.</p>
           )}
         </Card>
-        <Card title="Top products" sub="By sales today" id="products" {...card} known={!!f?.products} onReport={() => onSection("analytics")}>
+        <Card title="What sold most" sub="Today" id="products" {...card} known={!!f?.products} onReport={() => onSection("analytics")}>
           <Shares rows={f?.products ?? []} none="No sales yet today." hide={hide} />
         </Card>
       </div>
@@ -276,7 +276,7 @@ const number = (n: number | null | undefined) => (n === null || n === undefined 
 function customersBlock(c: { fresh: number; returning: number }, hide: boolean): BentoBlock {
   return {
     k: "stack",
-    label: "Customers today, new and returning",
+    label: "Patients who paid today, new and returning",
     parts: [
       { label: "New", value: hide ? HIDDEN : (number(c.fresh) ?? ""), weight: hide ? 1 : c.fresh, tone: "brand" },
       { label: "Returning", value: hide ? HIDDEN : (number(c.returning) ?? ""), weight: hide ? 1 : c.returning, tone: "indigo" },

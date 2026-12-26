@@ -9,13 +9,14 @@ import {
   isAgedBalance,
   type AgedAfterDays,
 } from "@/lib/patientBalances";
+import SwitchButton from "@/components/SwitchButton";
 
 // How long a trusted patient's balance may sit before the clinic calls it
 // worth chasing -- and whether it wants to be warned at all.
 //
-// It renders here, on Money -> Owed by Patients, rather than in Settings --
+// It renders here, on Money -> Patients owe, rather than in Settings --
 // beside the figure it colours, for the same reason promo_codes_enabled sits
-// on Money -> Costs beside the campaigns it governs. Somebody who has just
+// on Money -> Your costs beside the campaigns it governs. Somebody who has just
 // changed this number wants to watch the amber move on the list below it, not
 // navigate to a different section and take the result on trust.
 //
@@ -100,21 +101,13 @@ export function PayLaterMasterSwitch({ enabled }: { enabled: boolean }) {
         </p>
         {error && <p className="mt-1 text-[11px] text-red-600">{error}</p>}
       </div>
-      <button
+      <SwitchButton
+        on={optimistic}
+        semantics="pressed"
         onClick={handleToggle}
         disabled={isPending}
-        className={`relative h-6 w-11 shrink-0 rounded-full transition disabled:opacity-60 ${
-          optimistic ? "bg-teal-600" : "bg-slate-300"
-        }`}
-        aria-pressed={optimistic}
         aria-label="Let trusted patients pay after their treatment"
-      >
-        <span
-          className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${
-            optimistic ? "left-[22px]" : "left-0.5"
-          }`}
-        />
-      </button>
+      />
     </div>
   );
 }
@@ -204,21 +197,13 @@ export default function PayLaterAgeSetting({
               : "Off. You still see what every patient owes - nothing is flagged."}
           </p>
         </div>
-        <button
+        <SwitchButton
+          on={optimisticEnabled}
+          semantics="pressed"
           onClick={handleToggle}
           disabled={isPending}
-          className={`relative h-6 w-11 shrink-0 rounded-full transition disabled:opacity-60 ${
-            optimisticEnabled ? "bg-teal-600" : "bg-slate-300"
-          }`}
-          aria-pressed={optimisticEnabled}
           aria-label="Warn me when a balance gets old"
-        >
-          <span
-            className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${
-              optimisticEnabled ? "left-[22px]" : "left-0.5"
-            }`}
-          />
-        </button>
+        />
       </div>
 
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -280,7 +265,7 @@ export default function PayLaterAgeSetting({
           <button
             onClick={handleSave}
             disabled={isPending || !optimisticEnabled}
-            className="rounded-lg bg-slate-800 px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-slate-900 disabled:opacity-60"
+            className="rounded-lg bg-teal-700 px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60"
           >
             Save
           </button>

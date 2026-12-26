@@ -104,7 +104,7 @@ export default function PublicBookBar({
         )}
         <Link
           href={action.href}
-          className="inline-flex h-12 min-w-0 flex-1 items-center justify-center whitespace-nowrap rounded-xl bg-teal-700 px-3 text-[13px] font-bold text-white shadow-sm transition hover:bg-teal-800 sm:flex-none sm:px-4 sm:text-sm"
+          className="inline-flex h-12 min-w-0 flex-1 items-center justify-center whitespace-nowrap rounded-xl text-center leading-tight max-[374px]:whitespace-normal bg-teal-700 px-3 text-[13px] font-bold text-white shadow-sm transition hover:bg-teal-800 sm:flex-none sm:px-4 sm:text-sm"
         >
           {action.label}
         </Link>

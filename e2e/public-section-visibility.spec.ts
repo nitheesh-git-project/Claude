@@ -3,6 +3,7 @@
 // every switch it touches.
 import { test, expect } from "@playwright/test";
 import { BASE, QA_EMAILS, adminClient, browserCookiesFor, cookieHeaderFor } from "./helpers";
+import { openFold } from "./foldHelpers";
 
 const COLUMNS = ["promises_section_visible", "limits_section_visible", "testimonials_section_visible"] as const;
 
@@ -34,6 +35,7 @@ test.describe("public section switches", () => {
     await ctx.addCookies(await browserCookiesFor(QA_EMAILS.admin));
     const admin = await ctx.newPage();
     await admin.goto(`${BASE}/admin/dashboard?section=settings&tab=public`);
+    await openFold(admin, "public-limits");
     const card = admin.getByTestId("section-visibility-limits");
     await expect(card).toBeVisible({ timeout: 60_000 });
     const toggle = card.getByRole("switch", { name: "Show What We Will Not Do on the website" });

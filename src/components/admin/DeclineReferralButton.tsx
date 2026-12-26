@@ -77,7 +77,7 @@ export default function DeclineReferralButton({
     return (
       <button
         onClick={() => setOpen(true)}
-        className="bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold px-3 py-2 rounded-lg transition"
+        className="min-h-11 rounded-xl bg-red-50 px-4 text-sm font-semibold text-red-700 transition hover:bg-red-100"
       >
         Decline
       </button>

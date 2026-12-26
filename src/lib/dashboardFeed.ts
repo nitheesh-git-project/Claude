@@ -1,6 +1,6 @@
 import { describeRefundForPatient } from "@/lib/refundState";
 import { ADMIN_ACTIVITY_LABELS } from "@/lib/adminActivityLog";
-import { adminScreenHref, type AdminSectionKey } from "@/lib/adminNav";
+import { referralStatusTone } from "@/lib/referralStatus";
 import { formatClinicDate, formatClinicDateTime } from "@/lib/formatDateTime";
 import { formatRupees } from "@/lib/formatMoney";
 // The notification feed every dashboard shows, derived rather than stored.
@@ -34,6 +34,9 @@ export type FeedItem = {
   /** True when the viewer still has to do something about it. Drives the
    *  "N need you" count above the feed. */
   needsYou?: boolean;
+  /** `at` only orders the item: nothing records when this happened, so the
+   *  screen shows no time rather than somebody else's. */
+  undated?: boolean;
 };
 
 /**
@@ -108,6 +111,8 @@ export type FeedAppointment = {
    *  "waiting for a therapist" (isBookedAwaitingTherapist). Optional: a feed
    *  built without it keeps the old wording. */
   awaiting_programme_therapist?: boolean;
+  /** Drawn from a programme or a pack: no payment of its own to refund. */
+  from_programme?: boolean;
   /** `pending` while the clinic has yet to approve a pay-later booking. */
   pay_later_approval?: string | null;
   /** Optional, and read through describeRefundForPatient -- a feed built
@@ -144,6 +149,9 @@ export type FeedReferral = {
   status: string;
   created_at: string;
   patient_name?: string | null;
+  /** When it reached this status, where the table records it (a link sent, a
+   *  decline, a withdrawal); null or absent otherwise. */
+  changed_at?: string | null;
 };
 
 const money = (paise: number) => `₹${formatRupees(paise)}`;
@@ -188,7 +196,10 @@ export function buildPatientFeed({
   owedPayLaterIds = null,
 }: {
   appointments: FeedAppointment[];
-  conditionRequests: FeedRequest[];
+  /** Who sent it is not optional here: a read that dropped it told every
+   *  patient whose physiotherapist filled the record in that their own
+   *  answers had been approved. */
+  conditionRequests: (FeedRequest & { submitted_by_role: string | null })[];
   /**
    * The delivered pay-later sessions still owed (`isOpenPayLaterSession`), by
    * id. Null when that read failed or was not made: a completed session on
@@ -234,8 +245,9 @@ export function buildPatientFeed({
   const exerciseRow = homeExercisesFeedItem(homeExercises);
   if (exerciseRow) items.push(exerciseRow);
 
-  // Several programmes with sessions left read as one item, not a stack of
-  // near-identical rows.
+  // One programme with sessions left is Home's own card (PatientHomeLead),
+  // with the count and the button, so it is not said again here. Several are
+  // one item: the card can only name one of them.
   if (unscheduled.length > 1) {
     const total = unscheduled.reduce((n, u) => n + u.pending, 0);
     const titles = [...new Set(unscheduled.map((u) => u.title))];
@@ -250,19 +262,6 @@ export function buildPatientFeed({
       href: "/patient/dashboard/packages",
     });
   }
-  for (const u of unscheduled.length > 1 ? [] : unscheduled) {
-    items.push({
-      id: `unscheduled-${u.purchaseId}`,
-      at: u.since,
-      icon: "fa-calendar-plus",
-      tone: "warn",
-      needsYou: true,
-      title: `${u.pending} session${u.pending === 1 ? "" : "s"} still to book`,
-      detail: `${u.title} - you've paid for these. Pick your times whenever suits you.`,
-      href: "/patient/dashboard/packages",
-    });
-  }
-
   for (const a of appointments) {
     const when = a.slot_time ?? a.created_at ?? "";
     const mode = a.visit_mode === "home_visit" ? "Home visit" : "Video session";
@@ -342,7 +341,9 @@ export function buildPatientFeed({
         title: `${mode} cancelled`,
         detail:
           refund.state === "none"
-            ? "Any refund due follows the cancellation window."
+            ? a.from_programme
+              ? "It was part of your programme, so there was nothing to refund."
+              : "Any refund due follows the cancellation window."
             : refund.label,
         href: "/patient/dashboard/payments",
       });
@@ -446,6 +447,7 @@ export function buildPatientFeed({
   // land on them as a to-do they cannot act on.
   for (const r of conditionRequests) {
     const byTherapist = r.submitted_by_role === "therapist";
+    const byClinic = r.submitted_by_role === "admin";
     if (r.status === "pending") {
       items.push({
         id: `cond-${r.id}`,
@@ -481,14 +483,20 @@ export function buildPatientFeed({
         at: r.created_at,
         icon: "fa-circle-check",
         tone: "good",
-        title: byTherapist ? "Your health profile is ready" : "Health profile approved",
+        title: byTherapist
+          ? "Your health profile is ready"
+          : byClinic
+            ? "The clinic updated your health profile"
+            : "Health profile approved",
         // The unlock announcement, and the most useful item in this
         // flow: until a therapist fills the record in, the patient's own
         // Health Profile is read-only and there is nothing telling them
         // when that changes.
         detail: byTherapist
           ? "Your physiotherapist has filled it in - you can read it and add to it now."
-          : "Your physiotherapist can now read your answers.",
+          : byClinic
+            ? "Open it to see what it says now."
+            : "Your physiotherapist can now read your answers.",
         href: "/patient/dashboard/health-profile",
       });
     }
@@ -506,7 +514,6 @@ export function buildTherapistFeed({
   onboardingPatients = [],
   carePlanAnswers = [],
   carePlanDecisions = [],
-  awaitingRecommendation = [],
 }: {
   appointments: FeedAppointment[];
   payouts: FeedPayout[];
@@ -545,19 +552,6 @@ export function buildTherapistFeed({
    *  has written yet. Their own health profile is locked until it is
    *  done, which is why this is a needsYou item rather than a nicety. */
   onboardingPatients?: { id: string; name: string; assignedAt: string }[];
-  /** Sessions this therapist completed and has not recommended anything
-   *  after. Named, one per patient, rather than folded into a count:
-   *  every programme a patient can buy now comes from a recommendation
-   *  written here, so this is the only step between a delivered
-   *  consultation and a course of treatment -- and an aggregate figure on
-   *  the Overview is read as a score rather than as a list of people
-   *  waiting to hear. */
-  awaitingRecommendation?: {
-    appointmentId: string;
-    patientId: string;
-    patientName: string;
-    completedAt: string;
-  }[];
 }): FeedItem[] {
   const items: FeedItem[] = [];
   const now = Date.now();
@@ -576,7 +570,7 @@ export function buildTherapistFeed({
         : changed
           ? `The clinic approved your recommendation for ${decision.patientName}, with changes`
           : `The clinic approved your recommendation for ${decision.patientName}`,
-      detail: `${decision.title} - ${decision.reason}`,
+      detail: decision.reason?.trim() ? `${decision.title} - ${decision.reason.trim()}` : decision.title,
       // The patient's own chart, not a list: a rejection is rewritten from
       // the thread it sits beside. `/therapist/dashboard/patients` was a
       // route that has never existed -- My Patients is `health-profile` --
@@ -612,20 +606,6 @@ export function buildTherapistFeed({
       detail:
         "Four questions to set the condition type, then that type's own seven. Their Health Profile stays locked to them until it is done.",
       href: `/therapist/dashboard/health-profile/${p.id}`,
-      needsYou: true,
-    });
-  }
-
-  for (const pending of awaitingRecommendation) {
-    items.push({
-      id: `awaiting-recommendation-${pending.appointmentId}`,
-      at: pending.completedAt,
-      icon: "fa-notes-medical",
-      tone: "warn",
-      title: `${pending.patientName} is waiting to hear what next`,
-      detail:
-        "You saw them and haven't recommended anything yet. Open the session note to write one, or leave it - nothing is chased.",
-      href: `/therapist/dashboard/health-profile/${pending.patientId}`,
       needsYou: true,
     });
   }
@@ -699,28 +679,36 @@ export function buildTherapistFeed({
   return sortFeed(items);
 }
 
-/** A hospital's feed: the referrals they sent and what happened to them. */
-export function buildHospitalFeed({ referrals }: { referrals: FeedReferral[] }): FeedItem[] {
-  return sortFeed(
-    referrals.map((r) => {
+/** A hospital's feed: the referrals they sent, what happened to them, and what
+ *  they were paid. */
+export function buildHospitalFeed({
+  referrals,
+  payments = [],
+}: {
+  referrals: FeedReferral[];
+  /** What the clinic has paid them. */
+  payments?: { id: string; amount_paise: number; created_at: string }[];
+}): FeedItem[] {
+  return sortFeed([
+    ...payments.map((p): FeedItem => ({
+      id: `payout-${p.id}`,
+      at: p.created_at,
+      icon: "fa-money-bill-transfer",
+      tone: "good",
+      title: `The clinic paid you ${money(p.amount_paise)}`,
+      href: "/hospital/dashboard/revenue",
+    })),
+    ...referrals.map((r): FeedItem => {
       // The column holds pending_review, therapist_assigned, invite_sent,
       // converted, declined and withdrawn (referralStatus.ts). This used to
       // test "accepted" and "rejected", which it can never hold, so a referral
       // whose registration link had gone out, or that was declined, still read
       // "waiting on the clinic".
-      const tone: FeedTone =
-        r.status === "converted" || r.status === "invite_sent" || r.status === "therapist_assigned"
-          ? "good"
-          : r.status === "declined"
-            ? "bad"
-            : r.status === "withdrawn"
-              ? "neutral"
-              : "warn";
       const title =
         r.status === "converted"
           ? "Patient registered"
           : r.status === "invite_sent"
-            ? "Registration link sent"
+            ? "Accepted - waiting for the patient to sign up"
             : r.status === "therapist_assigned"
               ? "Referral accepted - a physiotherapist is on it"
               : r.status === "declined"
@@ -730,14 +718,16 @@ export function buildHospitalFeed({ referrals }: { referrals: FeedReferral[] }):
                   : "Referral waiting on the clinic";
       return {
         id: `ref-${r.id}`,
-        at: r.created_at,
+        // "Patient registered, 12 Dec" was the day the referral was sent.
+        at: r.changed_at ?? r.created_at,
+        undated: r.status !== "pending_review" && !r.changed_at,
         icon: "fa-hospital-user",
-        tone,
+        tone: referralStatusTone(r.status),
         title: r.patient_name ? `${title} - ${r.patient_name}` : title,
         href: "/hospital/dashboard/referrals",
       };
-    })
-  );
+    }),
+  ]);
 }
 
 export type FeedActivityRow = {
@@ -778,85 +768,17 @@ function humaniseAction(action: string): string {
   return `${words(subject).replace(/^./, (c) => c.toUpperCase())} ${words(past)}`;
 }
 
-/**
- * A queue rollup: how many are waiting, and **since when**.
- *
- * The two halves travel together on purpose. These three items used to take
- * a bare count and stamp themselves `new Date()` at render -- so every
- * refresh, and the admin dashboard refreshes on every realtime event, reset
- * "5 signups waiting for approval" to *Just now*. A signup that had been
- * waiting three days read as having just arrived, which is exactly backwards
- * for the one class of item that gets worse the longer it is ignored, and it
- * put the queue at the top of a feed sorted by date for a reason that had
- * nothing to do with the queue.
- *
- * `since` is the **oldest** waiting row's own timestamp -- how long the
- * clinic has actually been sitting on this, which is the question the feed
- * is being asked. Build one with `queueRollup()` rather than by hand; a
- * count with no date is how this regressed in the first place.
- */
-export type QueueRollup = { count: number; since: string };
-
-const EMPTY_QUEUE: QueueRollup = { count: 0, since: "" };
-
-/**
- * A rollup from the rows themselves.
- *
- * Takes the oldest `created_at` rather than the newest: a queue's age is the
- * age of the thing that has waited longest, not of the most recent arrival.
- * An empty list yields count 0, and the callers below never push an item for
- * that -- so an item on screen always has a real date behind it, and there
- * is no "unknown date" case to invent a fallback for.
- */
-export function queueRollup<T>(
-  rows: T[] | null | undefined,
-  // Which column dates the row. `created_at` for a queue of things that
-  // arrived; the failed-sync queue passes its slot time instead, because a
-  // session without a meeting link is urgent by when it is due rather than
-  // by when it was booked.
-  pick: (row: T) => string | null | undefined = (row) =>
-    (row as { created_at?: string | null }).created_at
-): QueueRollup {
-  const dates = (rows ?? []).map(pick).filter((d): d is string => !!d);
-  if ((rows ?? []).length === 0) return EMPTY_QUEUE;
-  return {
-    count: (rows ?? []).length,
-    // A row with no readable date cannot make the queue look newer than it
-    // is: with none readable at all the rollup still renders, sorted oldest.
-    since: dates.length > 0 ? dates.reduce((a, b) => (a < b ? a : b)) : "",
-  };
-}
-
+/** The admin Home's "Latest activity": what happened, newest first. */
 export function buildAdminFeed({
   activity,
-  pendingApprovals = EMPTY_QUEUE,
-  pendingRequests = EMPTY_QUEUE,
-  failedSyncs = EMPTY_QUEUE,
   recommendations = [],
-  allowedSections,
 }: {
   activity: FeedActivityRow[];
-  /** Recommendation events from buildRecommendationPulse, already dated
-   *  from their rows and already scoped (no href when the viewer cannot
-   *  open the screen). */
+  /** Recommendation events from buildRecommendationPulse, already dated from
+   *  their rows and already scoped (no href when the viewer cannot open the
+   *  screen). */
   recommendations?: FeedItem[];
-  pendingApprovals?: QueueRollup;
-  pendingRequests?: QueueRollup;
-  failedSyncs?: QueueRollup;
-  /** The sections this admin's scope may open (adminScope.ts). A feed item
-   *  is a link to work, so one pointing at a screen the viewer cannot open
-   *  is not a lighter version of the work -- it is a dead end that quietly
-   *  redirects (findTab falls back to the first allowed section). Omitted
-   *  means unrestricted, which is what every non-admin caller of the other
-   *  builders in this file is. */
-  allowedSections?: AdminSectionKey[];
 }): FeedItem[] {
-  const canOpen = (section: AdminSectionKey) =>
-    !allowedSections || allowedSections.includes(section);
-  // Bulk edits write one audit row per field, so a single "save settings"
-  // click can land ten identical-looking lines in a row. Collapse repeats
-  // of the same action+target into one item carrying the count -- the log
-  // itself (Settings > Activity) still has every individual row.
   const collapsed = new Map<string, { row: FeedActivityRow; count: number }>();
   for (const a of activity) {
     const key = `${a.action}::${a.summary ?? ""}`;
@@ -879,45 +801,8 @@ export function buildAdminFeed({
       .filter(Boolean)
       .join(" · ") || undefined,
   }));
-  items.push(...recommendations);
-
-  if (pendingApprovals.count > 0) {
-    items.push({
-      id: "queue-approvals",
-      at: pendingApprovals.since,
-      icon: "fa-user-check",
-      tone: "warn",
-      title: `${pendingApprovals.count} signup${pendingApprovals.count === 1 ? "" : "s"} waiting for approval`,
-      href: adminScreenHref("today", "approvals"),
-      needsYou: true,
-    });
-  }
-  if (pendingRequests.count > 0) {
-    items.push({
-      id: "queue-requests",
-      at: pendingRequests.since,
-      icon: "fa-file-pen",
-      tone: "warn",
-      title: `${pendingRequests.count} change request${pendingRequests.count === 1 ? "" : "s"} to review`,
-      href: adminScreenHref("today", "approvals"),
-      needsYou: true,
-    });
-  }
-  // Sync Health lives under Settings, which only a full admin opens -- and
-  // retrying a failed sync is a Settings route too, so for every other
-  // scope this is news about something they can neither reach nor fix.
-  if (failedSyncs.count > 0 && canOpen("settings")) {
-    items.push({
-      id: "queue-sync",
-      at: failedSyncs.since,
-      icon: "fa-triangle-exclamation",
-      tone: "bad",
-      title: `${failedSyncs.count} session${failedSyncs.count === 1 ? "" : "s"} without a meeting link`,
-      detail: "Google Calendar sync failed - retry from Sync Health.",
-      href: adminScreenHref("settings", "health"),
-      needsYou: true,
-    });
-  }
+  // Nothing in it is a job: those are on Home's To-do list, once.
+  items.push(...recommendations.map((r) => ({ ...r, needsYou: false })));
 
   return sortFeed(items, 14);
 }

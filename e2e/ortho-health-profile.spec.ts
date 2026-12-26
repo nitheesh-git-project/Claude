@@ -155,8 +155,11 @@ test("OHP-002: the page opens in the new order, and the First exam / Latest swit
   expect(at(/where things stand/i)).toBeGreaterThan(-1);
   expect(at(/where things stand/i)).toBeLessThan(at(/body map/i));
   expect(at(/body map/i)).toBeLessThan(at(/^progress$/i));
-  expect(at(/^progress$/i)).toBeLessThan(at(/^steps$/i));
-  expect(at(/^steps$/i)).toBeLessThan(at(/^measures$/i));
+  // Nobody has set a step, so there is no empty Steps card; the way to set
+  // one is the button on Progress.
+  expect(at(/^steps$/i)).toBe(-1);
+  await expect(root.getByRole("button", { name: "Goal and steps" })).toBeVisible();
+  expect(at(/^progress$/i)).toBeLessThan(at(/^measures$/i));
 
   // First exam shows what the first exam found; Latest the newest.
   await root.getByRole("button", { name: "First exam" }).click();
@@ -242,7 +245,7 @@ test("OHP-003: Record a test offers the orthopaedic tests, with the landmarks, t
 test("OHP-004: only the assigned therapist gets the controls; the patient and an outsider get none", async ({ browser }) => {
   // The patient: the same layout, none of the controls.
   const own = await pageAs(browser, patient!.email, "/patient/dashboard/health-profile");
-  await expect(own.page.getByTestId("ortho-profile")).toBeVisible(SEEN);
+  await expect(own.page.getByTestId("ortho-profile").filter({ visible: true })).toBeVisible(SEEN);
   await expect(own.page.getByRole("button", { name: "Record a test" })).toHaveCount(0);
   await expect(own.page.getByRole("button", { name: "Goal and steps" })).toHaveCount(0);
   await expect(own.page.getByRole("button", { name: "Phase and status" })).toHaveCount(0);
@@ -291,7 +294,7 @@ test("OHP-005: the phase and an overrule with a reason reach the patient's page 
   const clear = await post(request, "/api/therapist/care-status/set", QA_EMAILS.therapistA, { patientId: patient!.id, action: "clear_override" });
   expect(clear.status(), await clear.text()).toBe(200);
   const after = await pageAs(browser, patient!.email, "/patient/dashboard/health-profile");
-  await expect(after.page.getByTestId("ortho-profile")).toBeVisible(SEEN);
+  await expect(after.page.getByTestId("ortho-profile").filter({ visible: true })).toBeVisible(SEEN);
   await expect(after.page.getByText(reason)).toHaveCount(0);
   await after.context.close();
 });
@@ -303,7 +306,7 @@ test("OHP-006: no horizontal page scroll at phone, tablet and desktop widths", a
     const page = await context.newPage();
     await page.goto(`${BASE}/patient/dashboard/health-profile`);
     await openProfileBlocks(page);
-    await expect(page.getByTestId("ortho-profile")).toBeVisible(SEEN);
+    await expect(page.getByTestId("ortho-profile").filter({ visible: true })).toBeVisible(SEEN);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow, `width ${width}`).toBeLessThanOrEqual(0);
     await context.close();

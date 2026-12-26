@@ -1,35 +1,58 @@
+// Cloudflare Workers config for running this Next.js app with the OpenNext
+// adapter (@opennextjs/cloudflare). See docs/CLOUDFLARE.md for the whole move.
+//
+// Two Workers, one per branch, mirroring the Vercel setup:
+//   staging    -> staging.moverestorephysio.com (test data, debug bar on)
+//   production -> moverestorephysio.com          (real patients)
+//
+// Bindings are not inherited by an env, so each env lists its own. The R2
+// bucket and D1 database carry no ids on purpose: wrangler (>= 4.45) creates
+// them on the first deploy and keeps them linked afterwards.
+//
+// Secrets (Supabase service role, Razorpay, Google, Resend, WhatsApp, ...)
+// never go in this file. They are set per Worker in the Cloudflare dashboard
+// or with `wrangler secret put --env <env>`. NEXT_PUBLIC_* values are read at
+// BUILD time, so they also have to be build variables in Workers Builds.
 {
-	"$schema": "node_modules/wrangler/config-schema.json",
-	"main": ".open-next/worker.js",
-	"name": "moverestore-staging",
-	"compatibility_date": "2026-12-01",
-	"compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
-	"assets": {
-		"directory": ".open-next/assets",
-		"binding": "ASSETS"
-	},
-	"services": [
-		{
-			// Self-reference service binding, the service name must match the worker name
-			// see https://opennext.js.org/cloudflare/caching
-			"binding": "WORKER_SELF_REFERENCE",
-			"service": "moverestore-staging"
-		}
-	],
-	"r2_buckets": [
-		// Use R2 incremental cache
-		// See https://opennext.js.org/cloudflare/caching
-		{
-			"binding": "NEXT_INC_CACHE_R2_BUCKET",
-			// Create the bucket before deploying
-			// You can change the bucket name if you want
-			// See https://developers.cloudflare.com/workers/wrangler/commands/#r2-bucket-create
-			"bucket_name": "moverestore-staging-opennext-cache"
-		}
-	],
-	"images": {
-		// Enable image optimization
-		// see https://opennext.js.org/cloudflare/howtos/image
-		"binding": "IMAGES"
-	}
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "main": ".open-next/worker.js",
+  "name": "moverestore-staging",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "observability": { "enabled": true },
+  "upload_source_maps": true,
+
+  "env": {
+    "staging": {
+      "name": "moverestore-staging",
+      "vars": {
+        // The app's checks for "is this the live site?" read VERCEL_ENV
+        // (search indexing, email links, and the lock that refuses a fake
+        // Razorpay on production -- src/lib/razorpayApiBase.ts). Kept under
+        // the same name so none of that code changes in the move.
+        "VERCEL_ENV": "preview",
+        // Cloudflare overwrites CF-Connecting-IP on every request, so it is
+        // the visitor's address for rate limiting (src/lib/rateLimit.ts).
+        "RATE_LIMIT_TRUST_CF_CONNECTING_IP": "true",
+        "TZ": "UTC"
+      },
+      "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "moverestore-staging" }],
+      "r2_buckets": [{ "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "moverestore-staging-opennext-cache" }],
+      "d1_databases": [{ "binding": "NEXT_TAG_CACHE_D1", "database_name": "moverestore-staging-tag-cache" }],
+      "images": { "binding": "IMAGES" }
+    },
+    "production": {
+      "name": "moverestore-production",
+      "vars": {
+        "VERCEL_ENV": "production",
+        "RATE_LIMIT_TRUST_CF_CONNECTING_IP": "true",
+        "TZ": "UTC"
+      },
+      "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "moverestore-production" }],
+      "r2_buckets": [{ "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "moverestore-production-opennext-cache" }],
+      "d1_databases": [{ "binding": "NEXT_TAG_CACHE_D1", "database_name": "moverestore-production-tag-cache" }],
+      "images": { "binding": "IMAGES" }
+    }
+  }
 }

@@ -87,7 +87,7 @@ export default function DictateButton({ label, onText, disabled = false }: { lab
         aria-pressed={listening}
         aria-label={listening ? `Stop dictating ${label}` : `Dictate ${label}`}
         data-testid="dictate-button"
-        className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition disabled:opacity-60 ${
+        className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition disabled:opacity-60 ${
           listening ? "border-red-300 bg-red-50 text-red-700" : "border-slate-300 bg-white text-slate-700 hover:border-teal-400"
         }`}
       >

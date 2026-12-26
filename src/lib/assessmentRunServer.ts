@@ -226,6 +226,20 @@ export async function loadRunMeasurements(
   }
 }
 
+/** The pain score the run saved, 0 to 10, for the patient's draft. Null when
+ *  the step was not saved or the read failed: the draft then only says it was
+ *  noted, never a number it could not read. */
+export async function loadRunPainScore(client: AnyClient, events: readonly RunEvent[]): Promise<number | null> {
+  const saved = [...events].reverse().find((e) => e.kind === "saved" && e.details.layer === "pain_map" && typeof e.details.recordId === "string");
+  if (!saved) return null;
+  try {
+    const { data, error } = await client.from("pain_assessments").select("pain_percent").eq("id", saved.details.recordId as string).maybeSingle();
+    return !error && typeof data?.pain_percent === "number" ? data.pain_percent / 10 : null;
+  } catch {
+    return null;
+  }
+}
+
 // --- The pre-exercise check, re-derived ---------------------------------------------
 
 /**
@@ -652,15 +666,53 @@ export async function loadPatientAreaHints(
       return {
         areas: input.intakeAreas ?? parseAreaPain(typeof d.area_pain === "string" ? d.area_pain : null),
         location: typeof d.pain_location === "string" ? d.pain_location : null,
+        problem: typeof d.chief_complaint === "string" ? d.chief_complaint : null,
       };
-    }, { areas: (input.intakeAreas ?? []) as readonly AreaPainEntry[], location: null as string | null }),
+    }, { areas: (input.intakeAreas ?? []) as readonly AreaPainEntry[], location: null as string | null, problem: null as string | null }),
   ]);
   return {
     examRegion: exam?.region ?? null,
     intakeAreas: intake.areas.map((a) => ({ region: a.region, pain: a.pain })),
     painLocation: intake.location,
+    mainProblem: intake.problem,
     concern: appt && appt.patient_id === input.patientId ? appt.concern ?? null : null,
   };
+}
+
+// --- The session a check opened from the chart belongs to -----------------------------------------
+
+/** How long after its start an unfinished session still claims a check. */
+const OPEN_SESSION_HOURS = 12;
+
+/**
+ * This physiotherapist's own video session with this patient that is under
+ * way: confirmed, started (or inside the join window) and not finished yet,
+ * the latest one. The chart's "Start guided check" names no session, so a
+ * check started from it in the middle of a session was filed against none -
+ * no note, no summary, no Done at the end. Null when there is none, or when
+ * it could not be read: the check then runs unfiled, as before.
+ */
+export async function loadOpenSessionId(
+  admin: AdminClient,
+  input: { therapistId: string; patientId: string; joinWindowMinutes: number; nowMs: number }
+): Promise<string | null> {
+  try {
+    const { data, error } = await admin
+      .from("appointments")
+      .select("id")
+      .eq("patient_id", input.patientId)
+      .eq("therapist_id", input.therapistId)
+      .eq("status", "confirmed")
+      .neq("visit_mode", "home_visit")
+      .lte("slot_time", new Date(input.nowMs + Math.max(0, input.joinWindowMinutes) * 60_000).toISOString())
+      .gte("slot_time", new Date(input.nowMs - OPEN_SESSION_HOURS * 3_600_000).toISOString())
+      .order("slot_time", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    return error ? null : ((data?.id as string | undefined) ?? null);
+  } catch {
+    return null;
+  }
 }
 
 // --- "Finish this session" (B3) ----------------------------------------------------------------

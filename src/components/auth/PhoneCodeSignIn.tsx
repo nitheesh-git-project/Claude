@@ -13,7 +13,7 @@ import { useState } from "react";
 const RECOVERY_MARK = "mr-recovery-for";
 
 const INPUT = "w-full p-3 rounded-xl border border-slate-300";
-const PRIMARY = "w-full bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white font-bold py-3 rounded-xl transition";
+const PRIMARY = "w-full bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-sm font-bold min-h-12 px-4 rounded-xl transition";
 
 export default function PhoneCodeSignIn({
   purpose,

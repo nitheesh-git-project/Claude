@@ -20,7 +20,7 @@ import { BASE, browserCookiesFor, QA_EMAILS, adminClient, E2E_MARKERS, waitForSp
 const NAME = E2E_MARKERS.devReachoutName;
 const SCREEN = `${BASE}/admin/dashboard?section=settings&tab=reachouts`;
 
-/** Only what is on screen: AdminShell keeps every screen mounted behind
+/** Only what is on screen: AdminShell keeps every opened screen mounted behind
  *  `hidden`, so a bare locator matches controls on screens nobody opened. */
 function onScreen(page: Page, text: string | RegExp) {
   return page.getByText(text).filter({ visible: true });
@@ -211,7 +211,13 @@ test.describe("DEV -- the developer credit and its reachouts", () => {
           .order("created_at", { ascending: true });
       const thread = card.getByRole("list", { name: `Notes on ${NAME} Triage` });
 
-      await card.getByLabel("Add a note").fill("Replied by email on the 3rd.");
+      // Filled until Save takes it: words typed before the page has hydrated
+      // are on screen and nowhere else, and Save waits for them for ever.
+      await expect(async () => {
+        await card.getByLabel("Add a note").fill("");
+        await card.getByLabel("Add a note").fill("Replied by email on the 3rd.");
+        await expect(card.getByRole("button", { name: "Save note" })).toBeEnabled({ timeout: 1_000 });
+      }).toPass({ timeout: 30_000 });
       await card.getByRole("button", { name: "Save note" }).click();
       await expect(thread.getByRole("listitem")).toHaveCount(1, { timeout: 60_000 });
       // The composer clears, ready for the next note.

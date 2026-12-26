@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   homeVisitBookable,
   homeVisitComingLine,
+  homeVisitHeadline,
   homeVisitWeVisitLine,
   listPlaces,
   resolveHomeVisitOffer,
@@ -72,5 +73,24 @@ describe("what the site says instead of a dead-end button", () => {
   it("joins places the way a person would", () => {
     expect(listPlaces(["A"])).toBe("A");
     expect(listPlaces(["A", "B", "C"])).toBe("A, B and C");
+  });
+});
+
+describe("homeVisitHeadline", () => {
+  const offerIn = (...cities: string[]) =>
+    resolveHomeVisitOffer({ enabled: true, areas: cities.map((city) => ({ city })), hasPrice: true });
+
+  it("names the place while there are only one or two", () => {
+    expect(homeVisitHeadline(offerIn("Puttur"))).toBe("by video, or at home in Puttur");
+    expect(homeVisitHeadline(offerIn("Puttur", "Mangaluru"))).toBe(
+      "by video, or at home in Mangaluru and Puttur"
+    );
+  });
+
+  it("stops listing at three, and copes with areas it could not read", () => {
+    expect(homeVisitHeadline(offerIn("Puttur", "Mangaluru", "Udupi"))).toBe("by video, or at your home");
+    expect(homeVisitHeadline(resolveHomeVisitOffer({ enabled: true, areas: null, hasPrice: true }))).toBe(
+      "by video, or at your home"
+    );
   });
 });

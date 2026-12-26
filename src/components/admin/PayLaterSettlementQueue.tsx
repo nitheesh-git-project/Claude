@@ -92,18 +92,17 @@ export default function PayLaterSettlementQueue({
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="text-sm font-bold text-slate-900">Payments waiting</h3>
+        <h2 className="font-display text-lg font-bold text-slate-900">Payments waiting</h2>
         <span className="text-xs text-slate-500">
           {settlements.length} to check
         </span>
       </div>
       <p className="mt-1 text-xs text-slate-600">
-        A patient has told us they have paid. Until one of these is answered, what they
-        owe above still includes it - and they cannot tell whether anybody has looked.
+        These patients say they have paid. Check your bank, then answer: what they owe stays the same until you do.
       </p>
       {/* The rule an admin confirming a payment should know. */}
       <p className="mt-1 text-xs text-slate-600" data-testid="settlement-forgiveness-note">
-        {"Payments close whole sessions, oldest first. If what has been received is less than ₹1 short of a delivered session, that session still closes and the paise are forgiven - recorded on the session and in the patient's payment history."}
+        {"A payment settles their oldest sessions first. Up to ₹1 short still settles a session."}
       </p>
 
       <ul className="mt-4 space-y-3">
@@ -113,6 +112,7 @@ export default function PayLaterSettlementQueue({
           return (
             <li
               key={s.id}
+              data-testid="settlement-waiting"
               className={`rounded-xl border p-4 ${
                 stale ? "border-amber-200 bg-amber-50" : "border-slate-200 bg-slate-50"
               }`}
@@ -128,7 +128,7 @@ export default function PayLaterSettlementQueue({
               <p className="mt-0.5 text-xs text-slate-600">
                 {SETTLEMENT_METHOD_LABELS[s.method as SettlementMethod] ?? s.method}
                 {s.declared_at ? ` · told us ${formatClinicDate(s.declared_at)}` : ""}
-                {waited !== null ? ` · ${waited} day${waited === 1 ? "" : "s"} ago` : ""}
+                {waited ? ` · ${waited} day${waited === 1 ? "" : "s"} ago` : ""}
               </p>
               {s.reference && (
                 <p className="mt-1 text-xs text-slate-700">
@@ -172,7 +172,7 @@ export default function PayLaterSettlementQueue({
                       disabled={
                         isPending || reason.trim().length < SETTLEMENT_REJECTION_MIN_CHARS
                       }
-                      className="inline-flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-slate-900 disabled:opacity-60"
+                      className="inline-flex items-center gap-2 rounded-lg bg-teal-700 px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60"
                     >
                       {isPending && <Spinner />}
                       Turn it down

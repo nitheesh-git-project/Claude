@@ -1,9 +1,9 @@
 // A hospital referral whose registration link nobody has used yet
 // (owner-approved UX change, Dec 2026).
 //
-// Once the clinic sends the link (`invite_sent`) the next move is the
+// Once the clinic accepts them and has a link (`invite_sent`) the next move is the
 // patient's, and nothing said how long it had been: the partner read
-// "Registration link sent" indefinitely and the clinic had no list of links
+// one unchanging status indefinitely and the clinic had no list of links
 // that went nowhere. `patient_referrals.invite_sent_at` (stamped by trigger)
 // is the moment; this module turns it into the two readings the screens
 // need -- the partner's sentence and the clinic's follow-up queue -- so the
@@ -70,18 +70,28 @@ function daysAgo(days: number): string {
 export function hospitalReferralLinkNote(age: ReferralLinkAge, reminderDays: number): string | null {
   if (age.kind === "none") return null;
   if (age.kind === "unknown") {
-    return "The patient hasn't registered yet. The clinic will follow up with them.";
+    return "The patient hasn't signed up yet. The clinic will follow up with them.";
   }
-  const when = `Registration link sent ${daysAgo(age.days)}.`;
+  const when = `Accepted ${daysAgo(age.days)}.`;
   return referralLinkNeedsFollowUp(age, reminderDays)
-    ? `${when} The patient hasn't registered yet, so the clinic will follow up with them.`
-    : `${when} Waiting for the patient to register.`;
+    ? `${when} The patient hasn't signed up yet, so the clinic will follow up with them.`
+    : `${when} The clinic sends them a link to sign up and pay.`;
 }
 
 /** The clinic's line on the same referral. Null when there is nothing to say. */
 export function adminReferralLinkNote(age: ReferralLinkAge, reminderDays: number): string | null {
   if (age.kind === "none") return null;
-  if (age.kind === "unknown") return "Link sent before send dates were kept. Not registered - send it again?";
-  if (!referralLinkNeedsFollowUp(age, reminderDays)) return `Link sent ${daysAgo(age.days)}.`;
-  return `Link sent ${daysAgo(age.days)} and not used. Send it again?`;
+  if (age.kind === "unknown") return "Not signed up yet. Send their link again?";
+  if (!referralLinkNeedsFollowUp(age, reminderDays)) return `Link made ${daysAgo(age.days)}. Send it to them if you haven't yet.`;
+  return `Link made ${daysAgo(age.days)} and not used. Send it again?`;
+}
+
+/**
+ * What the clinic sends with the link, by WhatsApp or pasted anywhere. No
+ * health detail: a message can be forwarded or read on a shared phone.
+ */
+export function referralInviteMessage(input: { firstName: string; hospitalName: string | null; link: string }): string {
+  const name = input.firstName.trim();
+  const from = input.hospitalName?.trim();
+  return `Hello${name ? ` ${name}` : ""}, ${from ? `${from} referred you to us` : "you were referred to us"} for physiotherapy. Your session is ready: open this link to sign up and confirm it. ${input.link}`;
 }

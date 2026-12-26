@@ -53,9 +53,10 @@ export default function GeriatricProfileTop({
   enabledLicensed,
   licenceUnreadable,
   only,
-  liveSession,
+  nameInTitle = false,
   testId,
   hiddenGraphKeys,
+  quotedAbove = null,
   headerExtra,
   clinicPhone,
 }: {
@@ -78,13 +79,16 @@ export default function GeriatricProfileTop({
   /** The widgets this rendering draws (profileWidgets.ts); every one when
    *  left out. A page draws the profile in slices, or whole. */
   only?: WidgetPick;
-  /** The assigned therapist's started video session (B11), for "Record a test". */
-  liveSession?: { href: string; patientName: string } | null;
+  /** The page's own title is already the patient's name (the therapist's
+   *  chart), so the card leads with what they came in with instead. */
+  nameInTitle?: boolean;
   /** The root's test id; null for none (a page that wraps its slices in its
    *  own root). Left out: the kind's id on the slice with the status. */
   testId?: string | null;
   /** Graph lines the clinic hides from the patient's page. */
   hiddenGraphKeys?: readonly string[];
+  /** The measure the patient's card has already quoted (ProgressGraph). */
+  quotedAbove?: string | null;
   /** Inside the status card (the patient's page). */
   headerExtra?: ReactNode;
   /** The patient's page: the clinic's phone for the calm next step. */
@@ -105,7 +109,9 @@ export default function GeriatricProfileTop({
   const progressParts = { graph: show("progress_graph"), steps: show("steps"), measures: show("measures_table") };
   const showRisk = show("fall_risk");
   const showTests = show("steadi_tests");
-  const lowerCards = [show("daily_living"), show("home_safety"), show("orthostatic")];
+  const lowerCards = [show("daily_living"), show("home_safety"), show("orthostatic") && (clinician || view.orthostatic.status !== "not_recorded")];
+  // The dial's own sentence already explains the four tests.
+  const riskUnknown = showRisk && view.fallRisk.level === null && !view.fallRisk.saferRangeLine;
   const anyPicture = showRisk || showTests || lowerCards.some(Boolean);
 
   return (
@@ -116,7 +122,7 @@ export default function GeriatricProfileTop({
         clinicPhone={clinicPhone}
         voice={voice}
         profileKind={view.kind}
-        name={patientName}
+        name={nameInTitle ? null : patientName}
         conditionLine={conditionLine}
         chipLabel={chipLabel}
         provenance={provenance}
@@ -129,6 +135,7 @@ export default function GeriatricProfileTop({
         statusFailed={view.statusFailed}
         stand={view.stand}
         lastReviewAt={view.lastReviewAt}
+        recordEmpty={view.series.length === 0 && !view.measuresFailed}
         controls={
           canSetStatus && (
             <ProfileStatusControls
@@ -152,11 +159,13 @@ export default function GeriatricProfileTop({
       <section aria-label="Condition picture" className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6" data-testid="geriatric-picture">
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="font-display text-lg font-bold text-slate-900">{clinician ? "Fall risk and the four STEADI tests" : "How steady and strong you are"}</h2>
+            <h2 className="details-title font-display text-lg font-bold text-slate-900">{clinician ? "Fall risk and the four STEADI tests" : "How steady and strong you are"}</h2>
             <p className="mt-0.5 text-sm text-slate-700">
               {clinician
                 ? "The level is STEADI's, with the rule that decided it. The tests are measured by you; the falls are from the intake and the confirmed diary."
-                : "Four short tests of balance, strength and walking, and the falls you have told us about."}
+                : riskUnknown
+                  ? null
+                  : "Four short tests of balance, strength and walking, and the falls you have told us about."}
             </p>
           </div>
           {setup && (
@@ -221,8 +230,8 @@ export default function GeriatricProfileTop({
       {(progressParts.graph || progressParts.steps || progressParts.measures) && (
       <ProfileProgressSection
         parts={progressParts}
-        liveSession={liveSession}
         hiddenGraphKeys={hiddenGraphKeys}
+        quotedAbove={quotedAbove}
         profileKind={view.kind}
         survivingKeys={[]}
         graphSeries={graphSeries}
@@ -243,7 +252,6 @@ export default function GeriatricProfileTop({
         planner={planner}
         reopen={reopen}
         riskOverrides={riskOverrides}
-        title={{ patient: "Are you getting steadier?", clinician: "Progress" }}
       />
       )}
     </div>

@@ -93,7 +93,7 @@ export default function TherapistRevenueShareForm({
           }}
           className="text-teal-700 font-semibold hover:underline mt-1"
         >
-          {optimisticPercent !== null ? "Edit" : "Set Revenue Share"}
+          {optimisticPercent !== null ? "Edit" : "Set their share"}
         </button>
       </div>
     );

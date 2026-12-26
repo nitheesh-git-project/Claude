@@ -39,7 +39,7 @@ export async function POST() {
   }
   if (profile.revenue_share_percent === null) {
     return NextResponse.json(
-      { error: "Ask admin to set your revenue share % before requesting a payout." },
+      { error: "Ask the clinic to set your revenue share before you request a payout." },
       { status: 400 }
     );
   }
@@ -52,7 +52,7 @@ export async function POST() {
   // which is the same arithmetic the therapist's own profile carried and which
   // was corrected there: it has **no home-visit branch and no travel fee**, so
   // a therapist who does visits requested a figure that disagreed with what
-  // Money -> Payouts owes them and with what the Pay button transfers. It also
+  // Money -> Who to pay owes them and with what the Pay button transfers. It also
   // silently dropped a delivered **pay-later** session, since that filter asks
   // for `payment_status = 'paid'` and a session on terms never is -- so the one
   // therapist population the clinic deliberately carries the gap for was the

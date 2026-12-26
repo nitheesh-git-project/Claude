@@ -1,3 +1,4 @@
+import HomeVisitOnly from "@/components/pricing/HomeVisitOnly";
 import Image from "next/image";
 import { Reveal, MotionButton } from "@/components/motion/primitives";
 import { photo, type PhotoId } from "@/lib/marketingPhotos";
@@ -58,8 +59,20 @@ type CtaLink = { href: string; label: string; icon?: string };
 const DEFAULT_ASSURANCES = [
   { icon: "fa-user-check", label: "One-to-one, never a group" },
   { icon: "fa-file-medical", label: "Reports read before your session" },
-  { icon: "fa-lock", label: "Secure UPI payment" },
+  { icon: "fa-lock", label: "Secure online payment" },
 ];
+
+/** What the second button is for a visitor home visits are not offered to. */
+const HOW_IT_WORKS: CtaLink = { href: "/how-it-works", label: "See how it works" };
+
+function SecondaryButton({ link }: { link: CtaLink }) {
+  return (
+    <MotionButton href={link.href} variant="ghost">
+      {link.label}
+      <i className="fa-solid fa-arrow-right text-xs" aria-hidden="true" />
+    </MotionButton>
+  );
+}
 
 export default async function ClosingCta({
   id = "get-started",
@@ -131,12 +144,14 @@ export default async function ClosingCta({
               )}
               {primary.label}
             </MotionButton>
-            {secondary && (
-              <MotionButton href={secondary.href} variant="ghost">
-                {secondary.label}
-                <i className="fa-solid fa-arrow-right text-xs" />
-              </MotionButton>
-            )}
+            {secondary &&
+              (secondary.href === "/book-home-visit" ? (
+                <HomeVisitOnly fallback={<SecondaryButton link={HOW_IT_WORKS} />}>
+                  <SecondaryButton link={secondary} />
+                </HomeVisitOnly>
+              ) : (
+                <SecondaryButton link={secondary} />
+              ))}
           </div>
 
           <p className="mt-5">

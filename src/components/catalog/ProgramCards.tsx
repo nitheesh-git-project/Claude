@@ -68,6 +68,7 @@ export default function ProgramCards({
   programs,
   columns = "two",
   compact = false,
+  phoneRow = false,
   filterable = false,
 }: {
   programs: PublicProgram[];
@@ -76,6 +77,8 @@ export default function ProgramCards({
   filterable?: boolean;
   /** The home page's shorter cards (CatalogCard `compact`). */
   compact?: boolean;
+  /** A list row each on a phone (the patient's Book page). */
+  phoneRow?: boolean;
   /** /conditions runs a two-column grid; the home page matches it. */
   columns?: "two" | "three";
 }) {
@@ -115,7 +118,7 @@ export default function ProgramCards({
         />
       )}
       <Stagger
-        className={`grid grid-cols-1 gap-6 ${
+        className={`grid grid-cols-1 ${phoneRow ? "gap-3 sm:gap-6" : "gap-6"} ${
           columns === "three" ? "md:grid-cols-2 lg:grid-cols-3" : "md:grid-cols-2"
         }`}
       >
@@ -150,6 +153,7 @@ export default function ProgramCards({
                 }}
                 onOpenDetails={() => setSelected({ program, index: i })}
                 compact={compact}
+                phoneRow={phoneRow}
               />
             </StaggerItem>
           );
@@ -252,7 +256,7 @@ function ProgramDetail({
               <Link
                 href={`/book?category=${encodeURIComponent(categoryLinkKey(program))}`}
                 onClick={onClose}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-teal-900/15 transition hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2"
+                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-2.5 text-center text-sm font-semibold text-white shadow-lg shadow-teal-900/15 transition hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2"
               >
                 <i aria-hidden="true" className="fa-solid fa-calendar-check" />
                 {program.cta_label?.trim() || "Book this programme"}

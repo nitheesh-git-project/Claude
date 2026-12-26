@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { formatClinicDate, formatClinicDateTime } from "@/lib/formatDateTime";
 import type { Recap } from "@/lib/sessionRecap";
-import { BOOKING_FROM_DASHBOARD } from "@/components/BookingBackToSessions";
 
 /**
  * The recap after a session (guided check, phase 2, P6): for a week after
@@ -48,9 +47,9 @@ export default function SessionRecapCard({ recap }: { recap: Recap }) {
             {recap.nextSlotTime ? (
               formatClinicDateTime(recap.nextSlotTime)
             ) : (
-              <Link href={BOOKING_FROM_DASHBOARD} className="font-semibold text-teal-800 underline">
-                Book your next session
-              </Link>
+              // The booking card is just below: a second way in here was one
+              // more button for the same thing.
+              "Not booked yet"
             )}
           </dd>
         </div>

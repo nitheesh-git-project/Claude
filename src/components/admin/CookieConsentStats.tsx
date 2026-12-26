@@ -91,7 +91,7 @@ export default function CookieConsentStats() {
               type="button"
               aria-pressed={days === r}
               onClick={() => setDays(r)}
-              className={`min-h-9 rounded-full px-3 text-sm font-semibold transition ${
+              className={`min-h-9 pointer-coarse:min-h-11 rounded-full px-3 text-sm font-semibold transition ${
                 days === r ? "bg-white text-slate-900 shadow" : "text-slate-600 hover:text-slate-900"
               }`}
             >

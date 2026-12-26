@@ -263,7 +263,12 @@ export function buildPatientReceipts(
       title: a.concern ?? "General Consultation",
       slotTime: a.slot_time,
       slotTimezone: a.timezone,
-      amountPaise: a.package_purchase_id ? 0 : a.amount_paid_paise ?? 0,
+      // A home visit's travel is kept out of `amount_paid_paise` but comes
+      // back with the refund, and "₹2,000 paid, ₹2,499 refunded" reads as a
+      // mistake. What went back was certainly paid.
+      amountPaise: a.package_purchase_id
+        ? 0
+        : Math.max(a.amount_paid_paise ?? 0, a.refund_status === "processed" ? a.refund_amount_paise ?? 0 : 0),
       // Only where something actually came off, and never on a
       // package-covered session - that row charges nothing, so "₹700 off"
       // beside a zero would be nonsense.

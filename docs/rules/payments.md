@@ -213,6 +213,11 @@ Razorpay verification, the one capture path, booking idempotency, every refund s
   inferring one from `updated_at` would put a confident wrong date on a money
   record. They are the newest columns on `appointments`, so they are read in
   their own isolated query and merged, per the migration-dependent rule.
+  **Cash is recorded too.** A session paid in cash has nothing at the
+  gateway: cancelling it in time writes `manual_pending`, and
+  `refund-session-partial` takes it "by hand", so the money waits on the
+  Refunds list until somebody confirms it went back. It used to be a line of
+  small print and no record.
   **The patient reads the same refund in a different voice.**
   `describeRefundForPatient()` is the `voice` rule applied to money: the two
   readings differ in what they are *for*, not only in register. The admin
@@ -234,21 +239,18 @@ Razorpay verification, the one capture path, booking idempotency, every refund s
   stage rather than folded into it, or a delivered session would read
   "Refunded".
   **A refund that is owed is a queue, and both tables are in it.** Money ->
-  the alerts strip and Today's inbox count `manual_pending` across **cash
+  Home's To-do list count `manual_pending` across **cash
   visits and sessions alike** -- the count was home-visit rows only, so a
   session refunded by hand was work no screen could see -- and they count
   `failed` as its own row, which nothing in the app was watching at all. The
   two are separate because the work is: one is "go and hand over cash", the
   other is "find out why the gateway said no". A failed refund's row belongs
-  to **Sessions**, not Money, because that is where it is fixed, which is
-  also why `MoneyAlertsStrip` takes `workableSections` rather than
-  `allowedSections`: Finance reads Sessions without being able to change one,
-  so counting a failed session refund on their strip would put a figure on
-  their screen that nothing they could do would bring down -- the same rule
-  `visibleQueueTotal` already follows. Both counts run over the **appointments
+  to **Sessions**, not Money, because that is where it is fixed, and carries
+  `workSection: "money"` because that is who may send it: a row goes on a
+  desk's list only if that desk can bring its count down. Both counts run over the **appointments
   read alone**: `homeVisitRows` is that same table with a `visit_mode` filter,
   not a second table, so summing the two counted every cash home visit twice
-  and put a figure on the Money strip that the Cash Ledger beneath it
+  and put a figure on the Money strip that the cash list beneath it
   disagreed with -- the "a count agrees with the rows it counted" rule broken
   by arithmetic rather than by filtering. `refund_status` lives on the
   appointment for both delivery modes; nothing writes it on a purchase row.
@@ -299,7 +301,8 @@ Razorpay verification, the one capture path, booking idempotency, every refund s
   is gone, `refund_id` is null, and on every screen that is indistinguishable
   from a refund which was claimed and never sent. All four refund writers had
   that window -- `refund-session-partial`, `refund-package`,
-  `refund-home-visit-package` and `cancelAppointmentAndRefund` -- and in all
+  `refund-home-visit-package` and `cancelAppointmentAndRefund` (which now also
+  sends a single home visit's refund, `homeVisitRefundServer.ts`) -- and in all
   four the only thing that noticed was a `console.error`, which is not a
   place a clinic owner looks.
   `refund_attempts` closes it, through `src/lib/refundAttempt.ts`: a row
@@ -313,7 +316,10 @@ Razorpay verification, the one capture path, booking idempotency, every refund s
   `refundRefusalForAdmin()` -- Razorpay's own reason in quotes, plus "refunds
   come out of your Razorpay balance, wait for settlement or add funds" when
   the reason is the balance. It used to say "check Razorpay", so an unsettled
-  balance read the same as a broken key. The patient never sees the reason.
+  balance read the same as a broken key. Razorpay's own answer to a balance
+  that is too low can be only "invalid request sent" (seen live in test mode,
+  24 Dec 2026: ₹1,611 held, ₹1,650 owed), so that one names the balance as the
+  usual cause. The patient never sees the reason.
   Six rules:
   1. **A refund that cannot be recorded is not attempted.** The three admin
      routes put their claim back and answer 503 rather than calling Razorpay
@@ -385,8 +391,9 @@ Razorpay verification, the one capture path, booking idempotency, every refund s
   `site_settings.online_cancellation_refund_hours`, and a screen printing the
   constant quotes the wrong number at every patient the moment a clinic
   changes it. Home visits use their own window
-  instead (`home_visit_cancellation_refund_hours`, `cancelAppointmentAndRefund`) -
-  see the Home Visit bullet below.
+  instead (`home_visit_cancellation_refund_hours`, `cancelAppointmentAndRefund`),
+  and a visit bought on its own is refunded from its purchase, travel included -
+  see the last bullet of `home-visit.md`.
   **The payment screen names the deadline, not the rule**, and that is the
   difference between a policy and something a patient can act on.
   `describeCancellationWindow` (`src/lib/cancellationWindow.ts`) is

@@ -73,9 +73,15 @@ export default function FinishSessionButton({
   const [ahead, setAhead] = useState(
     () => Number.isFinite(slotMs) && serverNowMs !== undefined && slotMs > serverNowMs
   );
+  // Days ahead there is nothing to say about Done yet; the line comes in with
+  // the Join one, half a day before.
+  const [soon, setSoon] = useState(() => serverNowMs === undefined || slotMs - serverNowMs < 12 * 3_600_000);
   useEffect(() => {
     if (!Number.isFinite(slotMs)) return;
-    const check = () => setAhead(slotMs > debugNow());
+    const check = () => {
+      setAhead(slotMs > debugNow());
+      setSoon(slotMs - debugNow() < 12 * 3_600_000);
+    };
     check();
     const timer = window.setInterval(check, 30_000);
     return () => window.clearInterval(timer);
@@ -91,9 +97,10 @@ export default function FinishSessionButton({
     setOpen(true);
   }
 
+  if (ahead && !soon) return null;
   if (ahead) {
     return (
-      <p data-testid="finish-not-yet" className="flex items-center gap-2 text-[13px] text-slate-500">
+      <p data-testid="finish-not-yet" className="flex items-center gap-2 text-sm text-slate-600">
         <i aria-hidden className="fa-solid fa-clock" />
         Done and No Show open at the start time.
       </p>
@@ -102,13 +109,13 @@ export default function FinishSessionButton({
 
   return (
     <>
-      <span className="inline-flex items-center gap-2 whitespace-nowrap">
+      <span className="inline-flex max-w-full items-center gap-2 whitespace-nowrap">
         <button
           type="button"
           onClick={handleClick}
           aria-label="Done"
           aria-describedby={`finish-help-${appointmentId}`}
-          className="inline-flex min-h-[44px] flex-col items-start justify-center rounded-lg bg-teal-700 px-3.5 py-1.5 text-left text-white transition hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
+          className="inline-flex min-h-[44px] min-w-0 flex-col items-start justify-center rounded-lg bg-teal-700 px-3.5 py-1.5 text-left text-white transition hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
         >
           <span className="text-sm font-semibold leading-tight">Done</span>
           {/* What Done does, on the button: the note (and the condition

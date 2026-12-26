@@ -155,7 +155,9 @@ test("NE-001: record an exam, reopen the record, re-examine, and read the change
     await expect(card).toBeVisible({ timeout: 60_000 });
     // The deferred notice is gone for a neurological patient.
     await expect(page.getByText("is still being built")).toHaveCount(0);
-    await expect(card.getByText("No neurological examination recorded yet")).toBeVisible();
+    // Nothing recorded: the way to record one, not a box saying it is empty.
+    await expect(card.getByRole("button", { name: "Record an examination" })).toBeVisible();
+    await expect(card.getByText("No neurological examination recorded yet")).toHaveCount(0);
 
     // --- First examination ---
     await card.getByRole("button", { name: "Record an examination" }).click();

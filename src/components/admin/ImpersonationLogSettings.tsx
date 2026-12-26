@@ -7,7 +7,7 @@ import {
 } from "@/lib/impersonationLog";
 import AdminImpersonationLog from "@/components/admin/AdminImpersonationLog";
 
-// Logs -> Signed in as. Self-fetching like the other single-screen readers,
+// Settings -> Rarely used -> Signed in as. Self-fetching like the other single-screen readers,
 // so the dashboard's big batch does not grow for it; Logs is Master Admin
 // only (adminScope.ts) and this screen is rendered only there.
 //

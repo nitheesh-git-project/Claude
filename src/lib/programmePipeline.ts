@@ -46,7 +46,7 @@ export const ALL_STAGES: readonly ProgrammeStage[] = [...PIPELINE_STAGES, ...CLO
 export const STAGE_LABEL: Record<ProgrammeStage, string> = {
   waiting_approval: "Waiting approval",
   with_patient: "With patient",
-  paid_unbooked: "Paid - nothing booked",
+  paid_unbooked: "Bought - nothing booked",
   in_progress: "In progress",
   completed: "Completed",
   declined: "Declined",
@@ -61,7 +61,7 @@ export const STAGE_LABEL: Record<ProgrammeStage, string> = {
 export const STAGE_HINT: Record<ProgrammeStage, string> = {
   waiting_approval: "A therapist recommended it. The patient can't see it until you approve.",
   with_patient: "Approved and on the patient's dashboard, waiting for them to accept and pay.",
-  paid_unbooked: "Paid for, and not one session booked yet. Ring the patient.",
+  paid_unbooked: "Bought, and not one session booked yet. Ring the patient.",
   in_progress: "Sessions are booked or done, and some are still to come.",
   completed: "Every session bought has been done.",
   declined: "The patient said no.",

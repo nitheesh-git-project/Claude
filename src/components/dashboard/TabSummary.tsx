@@ -29,7 +29,8 @@ const DOT: Record<NonNullable<SummaryFact["tone"]>, string> = {
  *
  * `hero` is the teal card for a tab whose answer is an action (a session to
  * join, a programme to book); `plain` is white for a tab whose answer is a
- * fact (a total, a count). The figures rise in one after another.
+ * fact (a total, a count); `win` is the green card for good news, used only
+ * by My progress when the patient is improving. The figures rise in one after another.
  */
 export default function TabSummary({
   eyebrow,
@@ -40,6 +41,7 @@ export default function TabSummary({
   secondary,
   tone = "plain",
   testId,
+  control,
   children,
 }: {
   eyebrow: string;
@@ -48,27 +50,36 @@ export default function TabSummary({
   facts?: SummaryFact[];
   action?: SummaryAction | null;
   secondary?: SummaryAction | null;
-  tone?: "hero" | "plain";
+  tone?: "hero" | "plain" | "win";
   testId?: string;
+  /** A button that does something rather than goes somewhere (Request
+   *  payout), in the same place as `action`. */
+  control?: ReactNode;
   children?: ReactNode;
 }) {
   const hero = tone === "hero";
+  const win = tone === "win";
   return (
     <section
       aria-label={eyebrow}
       data-testid={testId}
       className={`mr-rise mb-6 rounded-2xl p-5 shadow-sm sm:p-6 ${
-        hero ? "bg-teal-700 text-white" : "border border-slate-200 bg-white text-slate-900"
+        hero
+          ? "bg-teal-700 text-white"
+          : win
+            ? "border border-emerald-300 bg-gradient-to-b from-emerald-50 via-white to-white text-slate-900"
+            : "border border-slate-200 bg-white text-slate-900"
       }`}
     >
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
-          <p className={`text-[13px] font-semibold uppercase tracking-wide ${hero ? "text-teal-100" : "text-teal-700"}`}>
+          <p className={`text-[13px] font-semibold uppercase tracking-wide ${hero ? "text-teal-100" : win ? "text-emerald-800" : "text-teal-700"}`}>
             {eyebrow}
           </p>
-          <h2 className="mt-1 text-xl font-bold leading-snug sm:text-2xl">{title}</h2>
+          <h2 className={`mt-1 font-bold leading-snug ${win ? "text-2xl sm:text-3xl" : "text-xl sm:text-2xl"}`}>{title}</h2>
           {detail && <p className={`mt-1 text-sm ${hero ? "text-teal-50" : "text-slate-600"}`}>{detail}</p>}
         </div>
+        {control}
         {(action || secondary) && (
           <div className="flex shrink-0 flex-wrap gap-2">
             {action && (

@@ -65,7 +65,7 @@ test("WAIT-AREA-001: declining marks served and opens nothing; agreeing opens th
     const requests = page.getByRole("list", { name: "Out-of-area requests" });
     const row = requests.getByRole("listitem").filter({ hasText: PIN }).first();
     await row.scrollIntoViewIfNeeded();
-    const serve = row.getByRole("button", { name: "served", exact: true });
+    const serve = row.getByRole("button", { name: "We go there now", exact: true });
     // The dashboard is a large server render, so the button can be painted
     // a beat before React has hydrated it -- a click then lands on nothing.
     await expect(serve).toBeEnabled();
@@ -101,7 +101,7 @@ test("WAIT-AREA-001: declining marks served and opens nothing; agreeing opens th
     await settleNetwork(page);
     const row2 = requests.getByRole("listitem").filter({ hasText: PIN }).first();
     await row2.scrollIntoViewIfNeeded();
-    const serve2 = row2.getByRole("button", { name: "served", exact: true });
+    const serve2 = row2.getByRole("button", { name: "We go there now", exact: true });
     await expect(serve2).toBeEnabled();
     await serve2.click();
     const dialog2 = page.getByRole("dialog");

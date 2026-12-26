@@ -132,30 +132,6 @@ export function noteEditHoursLeft(note: { created_at: string }, nowMs: number): 
   return Math.max(0, Math.ceil(msLeft / 3600_000));
 }
 
-export type SessionForNote = {
-  id: string;
-  slot_time: string | null;
-  status: string;
-  patient_id: string;
-};
-
-/** Sessions that happened and have no note yet -- the therapist's own
- *  to-do list, and the count behind the prep tab's badge. A session is
- *  only "owed" once it is actually delivered: a cancelled or no-showed
- *  session has nothing to write about. */
-export function sessionsAwaitingNote(
-  sessions: SessionForNote[],
-  noteByAppointmentId: Map<string, unknown>,
-  nowMs: number
-): SessionForNote[] {
-  return sessions.filter(
-    (s) =>
-      (s.status === "completed" ||
-        (s.status === "confirmed" && !!s.slot_time && new Date(s.slot_time).getTime() < nowMs)) &&
-      !noteByAppointmentId.has(s.id)
-  );
-}
-
 export type PatientPrepSummary = {
   patientId: string;
   lastNote: SessionNoteRow | null;

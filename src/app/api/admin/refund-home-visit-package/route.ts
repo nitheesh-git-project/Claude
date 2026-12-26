@@ -32,7 +32,7 @@ const MAX_REASON_LENGTH = 500;
 // Razorpay payment behind the whole programme to reverse (money was
 // collected, or not, one visit at a time). Cancel those visit by visit --
 // cancelAppointmentAndRefund already flags any cash actually collected as
-// refund_status 'manual_pending' on the Cash Ledger.
+// refund_status 'manual_pending' on the Who to pay screen.
 export async function POST(request: NextRequest) {
   const adminUser = await requireAdminScope("money");
   if (!adminUser) {
@@ -250,6 +250,27 @@ export async function POST(request: NextRequest) {
       },
       { status: 500 }
     );
+  }
+
+  // A visit cancelled in time whose automatic refund Razorpay refused is
+  // listed under "Refunds that need you" until the money goes back. It just
+  // did, so the visit's own record says so and the patient stops being told
+  // it is on its way. Only a one-visit purchase is ever refunded that way.
+  if (purchase.visit_count === 1) {
+    const { error: settleError } = await admin
+      .from("appointments")
+      .update({
+        refund_status: "processed",
+        refund_id: refundId,
+        refund_amount_paise: refundAmountPaise,
+        refunded_at: new Date().toISOString(),
+      })
+      .eq("home_visit_purchase_id", purchaseId)
+      .eq("status", "cancelled")
+      .eq("refund_status", "failed");
+    if (settleError) {
+      console.error("Refunded, but the cancelled visit still reads as a failed refund", purchaseId, settleError);
+    }
   }
 
   const { error: eventError } = await admin.from("home_visit_purchase_events").insert({

@@ -22,7 +22,7 @@ import type { ActivitySubjectFields } from "@/lib/userActivity";
 // A limited scope's own screen, on Today -> Activity: Operations, Finance
 // and Clinical cannot open the Logs section, and the rows reaching this
 // component were already filtered to their desk by activityScope.ts. A
-// Master Admin reads the whole log on Logs -> All Activity instead, which is
+// Master Admin reads the whole log on Settings -> Rarely used -> All activity instead, which is
 // the same entries with a search, a category filter and older pages behind
 // it.
 //

@@ -345,6 +345,9 @@ export type ProfitAndLoss = {
   operatingExpenseLines: MoneyLineItem[];
   depreciationPaise: number;
   amortizationPaise: number;
+  /** Wear on what you own, worked out from Your numbers. A cost typed in as
+   *  depreciation is not in here: it is an ordinary recorded cost. */
+  writeOffPaise: number;
   /** Gross profit less running costs and less the write-offs. The EBIT in
    *  EBITDA's name. */
   operatingIncomePaise: number;
@@ -381,6 +384,7 @@ export function profitAndLoss({
   netRevenuePaise,
   therapistCutPaise,
   partnerCutPaise,
+  unsplitPaise = 0,
   gatewayFeePaise,
   expenses,
   investments,
@@ -389,6 +393,10 @@ export function profitAndLoss({
   settings,
 }: {
   netRevenuePaise: number;
+  /** Revenue whose split is not known yet (no therapist, or no share set).
+   *  Held back until it is: counting all of it as profit is how this screen
+   *  and Money -> This month came to show two different profits. */
+  unsplitPaise?: number;
   therapistCutPaise: number;
   partnerCutPaise: number;
   gatewayFeePaise: number;
@@ -416,6 +424,13 @@ export function profitAndLoss({
       label: "Partners' share",
       amountPaise: partnerCutPaise,
       note: "A referring hospital's commission",
+    });
+  }
+  if (unsplitPaise > 0) {
+    cogsLines.push({
+      label: "Not shared out yet",
+      amountPaise: unsplitPaise,
+      note: "Sessions with no therapist, or no share set. Held back until you set it",
     });
   }
   if (settings.cogsIncludesPaymentFees && gatewayFeePaise > 0) {
@@ -496,6 +511,7 @@ export function profitAndLoss({
     operatingExpenseLines,
     depreciationPaise,
     amortizationPaise,
+    writeOffPaise: writeOffs.depreciationPaise + writeOffs.amortizationPaise,
     operatingIncomePaise,
     ebitdaPaise,
     interestPaise: byClass.interest,
@@ -503,6 +519,16 @@ export function profitAndLoss({
     netProfitPaise,
     netMarginPercent: percentOf(netProfitPaise, netRevenuePaise),
   };
+}
+
+/**
+ * "You kept" on Money -> This month: the same bottom line before anything is
+ * written off for wear, which is an accountant's figure and not money that
+ * left the clinic. The accountant's screen starts from it, so the two can be
+ * read against each other.
+ */
+export function keptPaise(pl: Pick<ProfitAndLoss, "netProfitPaise" | "writeOffPaise">): number {
+  return pl.netProfitPaise + pl.writeOffPaise;
 }
 
 /** A share of something, or null when there is nothing to take a share of.
@@ -813,6 +839,8 @@ export function computeWorkingCapital({
   asOfMs: number;
   derived: {
     owedToTherapistsPaise: number;
+    /** Hospitals' share earned and not paid yet. Optional, like the next. */
+    owedToHospitalsPaise?: number;
     cashTherapistsHoldPaise: number;
     refundsToHandBackPaise: number;
     unusedPaidSessionsPaise: number;
@@ -866,6 +894,13 @@ export function computeWorkingCapital({
         label: "Owed to therapists",
         amountPaise: derived.owedToTherapistsPaise,
         note: "What a payout run would transfer right now",
+      });
+    }
+    if ((derived.owedToHospitalsPaise ?? 0) > 0) {
+      liabilityLines.push({
+        label: "Owed to hospitals",
+        amountPaise: derived.owedToHospitalsPaise ?? 0,
+        note: "Their share of sessions already given, not paid to them yet",
       });
     }
     if (derived.refundsToHandBackPaise > 0) {

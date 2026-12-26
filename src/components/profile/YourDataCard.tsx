@@ -10,6 +10,7 @@ import {
   type DataRequestStatus,
 } from "@/lib/dataRequests";
 import { forgetDraft } from "@/lib/textDrafts";
+import { PROFILE_PRIMARY, PROFILE_SECONDARY } from "@/components/profile/profileButtons";
 
 export type OpenDeletion = { reference: string; status: DataRequestStatus; created_at: string } | null;
 
@@ -28,11 +29,14 @@ export default function YourDataCard({
   openDeletion,
   readFailed,
   keptRecords,
+  bare = false,
 }: {
   openDeletion: OpenDeletion;
   readFailed: boolean;
   /** What stays after deletion, in this role's words. */
   keptRecords: string;
+  /** Inside a row that already has the name and the frame. */
+  bare?: boolean;
 }) {
   const router = useRouter();
   const [downloading, setDownloading] = useState(false);
@@ -97,11 +101,15 @@ export default function YourDataCard({
   }
 
   return (
-    <div id="your-data" className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 mb-6">
-      <h2 className="font-display font-bold text-lg text-slate-800 mb-1">Your data</h2>
-      <p className="text-xs text-slate-600 mb-5">
-        See everything we hold about you, or ask us to delete your account.
-      </p>
+    <div id={bare ? undefined : "your-data"} className={bare ? undefined : "bg-white rounded-2xl border border-slate-200 shadow-sm p-6 mb-6"}>
+      {!bare && (
+        <>
+          <h2 className="font-display font-bold text-lg text-slate-800 mb-1">Your data</h2>
+          <p className="text-xs text-slate-600 mb-5">
+            See everything we hold about you, or ask us to delete your account.
+          </p>
+        </>
+      )}
 
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 pb-5">
         <div>
@@ -112,7 +120,7 @@ export default function YourDataCard({
           type="button"
           onClick={download}
           disabled={downloading}
-          className="min-h-11 shrink-0 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60"
+          className={bare ? `${PROFILE_SECONDARY} self-start sm:self-auto` : PROFILE_PRIMARY}
         >
           <i aria-hidden className="fa-solid fa-file-arrow-down mr-2" />
           {downloading ? "Preparing…" : "Download PDF"}

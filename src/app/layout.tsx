@@ -27,6 +27,7 @@ import NavigationLoader from "@/components/system/NavigationLoader";
 import DraftKeeper from "@/components/system/DraftKeeper";
 import DeviceThemeFollower from "@/components/system/DeviceThemeFollower";
 import { deviceThemeBootScript } from "@/lib/deviceTheme";
+import { NAV_WIDTH_BOOT_SCRIPT } from "@/lib/navWidth";
 import FormValidationChrome from "@/components/system/FormValidationChrome";
 import ErrorAutoScroll from "@/components/system/ErrorAutoScroll";
 import LinkProgress from "@/components/system/LinkProgress";
@@ -241,7 +242,8 @@ export default async function RootLayout({
 
   return (
     // suppressHydrationWarning covers this one element's own attributes
-    // (data-splash, and data-theme from the appearance script):
+    // (data-splash, data-theme from the appearance script and data-nav
+    // from the side menu's):
     // the splash boot script below writes data-splash onto <html> before
     // React hydrates, so the server's markup and the live DOM legitimately
     // differ by that attribute. It does not reach any descendant, so a real
@@ -275,6 +277,9 @@ export default async function RootLayout({
             switched "follow the device" on -- an effect would flash the
             light page first. src/lib/deviceTheme.ts. */}
         {themeScript && <script dangerouslySetInnerHTML={{ __html: themeScript }} />}
+        {/* The dashboards' side menu at the width this person left it, before
+            the first paint. src/lib/navWidth.ts. */}
+        <script dangerouslySetInnerHTML={{ __html: NAV_WIDTH_BOOT_SCRIPT }} />
         {/* The public site's clips autoplay straight from the HTML, before
             React loads; this holds them still for reduced motion and fades
             them in once moving. Tiny, and a no-op on pages without one.

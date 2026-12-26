@@ -42,6 +42,21 @@ export function siteOrigin(env: Env): string {
 }
 
 /**
+ * The origin a hospital's printed QR code opens.
+ *
+ * A poster on a wall cannot be corrected, so the live site always prints its
+ * own domain, whatever address the page was opened at (a Vercel link shows the
+ * same app). Anywhere else it is the address in use, so the code can be tried
+ * there; null when that is not known.
+ */
+export function printedLinkOrigin(host: string | null, proto: string | null, env: Env): string | null {
+  if (env.VERCEL_ENV === "production") return PRODUCTION_ORIGIN;
+  if (!host) return null;
+  const local = host.startsWith("localhost") || host.startsWith("127.");
+  return `${proto ?? (local ? "http" : "https")}://${host}`;
+}
+
+/**
  * Public pages listed in the sitemap: the marketing pages, the two booking
  * doors and the legal pages. A page that answers 404 under some setting
  * (`/home-visit` and `/book-home-visit` while home visits are off) is

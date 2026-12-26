@@ -39,6 +39,8 @@ const ACTOR_LABEL: Record<ActivityActorRole, string> = {
   system: "System",
 };
 
+/** A history this short is read whole, so it gets no filters. */
+const SHORT = 8;
 const PAGE = 50;
 
 /**
@@ -141,6 +143,8 @@ export default function ActivityTimeline({
         <p className="mt-4 text-xs text-slate-500">Nothing recorded yet.</p>
       ) : (
         <>
+          {/* Nine controls over four lines is more to read than the lines. */}
+          {(events.length > SHORT || filtering) && (
           <div className="mt-4 space-y-3">
             <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by what happened">
               {facets.categories.map((c) => (
@@ -169,7 +173,7 @@ export default function ActivityTimeline({
                   onClick={() => toggle(actors, r, setActors)}
                   className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
                     actors.includes(r)
-                      ? "border-slate-700 bg-slate-800 text-white"
+                      ? "border-teal-700 bg-teal-700 text-white"
                       : "border-slate-200 bg-white text-slate-600 hover:border-slate-400"
                   }`}
                 >
@@ -211,6 +215,7 @@ export default function ActivityTimeline({
               )}
             </div>
           </div>
+          )}
 
           {filtered.length === 0 ? (
             <p className="mt-5 text-xs text-slate-500">Nothing matches these filters.</p>
@@ -218,7 +223,7 @@ export default function ActivityTimeline({
             <ol className="mt-5 space-y-5">
               {groups.map((group) => (
                 <li key={group.day}>
-                  <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.15em] text-slate-400">
+                  <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.15em] text-slate-500">
                     {formatClinicDate(group.items[0].at)}
                   </p>
                   <ol className="relative space-y-3 border-l border-slate-200 pl-5">
@@ -241,7 +246,7 @@ export default function ActivityTimeline({
                           )}
                         </div>
                         {e.detail && <p className="mt-0.5 text-xs text-slate-600">{e.detail}</p>}
-                        <p className="mt-0.5 text-[11px] text-slate-400">
+                        <p className="mt-0.5 text-[11px] text-slate-500">
                           by {e.actorName ? `${e.actorName} (${ACTOR_LABEL[e.actorRole].toLowerCase()})` : ACTOR_LABEL[e.actorRole].toLowerCase()}
                         </p>
                       </li>

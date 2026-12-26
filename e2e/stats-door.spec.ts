@@ -8,7 +8,7 @@
 // next one. The door's row is saved first and put back at the end, the
 // identity included.
 import { test, expect, type Page } from "@playwright/test";
-import { BASE, QA_EMAILS, adminClient, answerCookieConsent, cookieHeaderFor, waitForSplashToClear } from "./helpers";
+import { BASE, QA_EMAILS, adminClient, answerCookieConsent, browserCookiesFor, cookieHeaderFor, waitForSplashToClear } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
@@ -147,7 +147,8 @@ test("SD-005 the right identity opens the stats page; closing the door drops the
   await expect(page.getByRole("status").filter({ hasText: "Welcome in." })).toBeVisible(SEEN);
   await boardReady(page);
   await expect(page.getByRole("heading", { level: 1, name: "Stats dashboard" })).toBeVisible();
-  // Home opens on money and orders, today's figures.
+  // Home opens on money and orders, over the last 30 days: one range for every card, no buttons of their own.
+  await expect(page.getByTestId("stats-range")).toContainText("Last 30 days");
   await expect(page.locator('[data-widget="moneyHero"]')).toContainText("₹");
   await expect(page.locator('[data-widget="orders"]')).toBeVisible();
   const cookies = await context.cookies();
@@ -164,6 +165,7 @@ test("SD-005 the right identity opens the stats page; closing the door drops the
   await expect(ranges).toBeHidden();
   await expect(page).toHaveURL(/range=7d/);
   await expect(page.getByTestId("stats-range")).toContainText("Last 7 days");
+  for (const own of ["7D", "24H", "30D"]) await expect(page.getByRole("button", { name: own, exact: true })).toHaveCount(0);
 
   // Every section from the sidebar, each with its own widgets.
   const nav = page.getByRole("navigation", { name: "Stats sections" });
@@ -173,10 +175,9 @@ test("SD-005 the right identity opens the stats page; closing the door drops the
     ["People", "people", "approvals"],
     ["Sessions", "sessions", "sessions"],
     ["Visitors & search", "live", "liveNow"],
-    ["Catalog & pricing", "catalog", "pricing"],
-    ["Trust & safety", "trust", "risk"],
-    ["Settings", "settings", "settings"],
-    ["System health", "health", "ops"],
+    ["Prices & areas", "catalog", "pricing"],
+    ["Safety & privacy", "trust", "risk"],
+    ["Messages & system", "health", "ops"],
   ] as const) {
     await nav.getByRole("button", { name: new RegExp(`^${label}`) }).click();
     await expect(page).toHaveURL(new RegExp(`s=${id}`));
@@ -205,7 +206,7 @@ test("SD-010 no section of the stats page names anybody", async () => {
   const { data, error } = await db.from("profiles").select("full_name, email").in("email", Object.values(QA_EMAILS));
   expect(error, error?.message).toBeNull();
   const names = (data ?? []).map((p) => String(p.full_name ?? "").trim()).filter((n) => n.length > 3);
-  for (const section of ["overview", "analytics", "liveview", "live", "people", "sessions", "money", "catalog", "trust", "settings", "health"]) {
+  for (const section of ["overview", "analytics", "liveview", "live", "people", "sessions", "money", "catalog", "trust", "health"]) {
     const html = await (await fetch(`${BASE}/stats?s=${section}&range=all`, { headers: { Cookie: cookie } })).text();
     expect(html, section).toContain("stats-board");
     for (const email of Object.values(QA_EMAILS)) expect(html, `${section} names ${email}`).not.toContain(email);
@@ -221,7 +222,10 @@ test("SD-012 the Google Analytics widgets say GA is not connected, never a zero"
   const html = await (await fetch(`${BASE}/stats?s=live&range=7d`, { headers: { Cookie: cookie } })).text();
   expect(html).toContain("Where visitors are");
   expect(html).toContain("How visitors found us");
+  // Said once, on one card that names every widget waiting for it.
+  expect(html).toContain("stats-not-connected");
   expect(html).toMatch(/Google Analytics isn(&#x27;|&#39;|')t connected to this page yet/);
+  for (const id of ["locations", "sources"]) expect(html).not.toContain(`data-widget="${id}"`);
 });
 
 test("SD-019 the Search Console widgets say Search Console is not connected, never a zero", async () => {
@@ -289,6 +293,39 @@ test("SD-011 only a signed-in admin can show names, every reveal is logged, and 
   expect(hidden.headers.get("set-cookie") ?? "").toMatch(/mr_stats_names=;/);
 });
 
+test("SD-022 what the clinic owes and is owed reads the same here as in the admin", async ({ page, context }) => {
+  // One sum, two screens: they used to disagree, and nobody could say which was right.
+  await context.addCookies(await browserCookiesFor(QA_EMAILS.admin));
+  await openDoor(page);
+  await page.getByLabel("Your identity", { exact: true }).fill("123456");
+  await page.getByRole("button", { name: "Enter" }).click();
+  await boardReady(page);
+  // With nothing owed the card closes to a sentence instead of a ₹0: that
+  // sentence, and no other, reads as nought.
+  const figure = async (id: string, nothingOwed: string) => {
+    const card = page.locator(`[data-widget="${id}"]`);
+    const said = card.locator(".bx-big, .bx-foldline").first();
+    await expect(said).toBeVisible();
+    const text = (await said.textContent()) ?? "";
+    return text.trim() === nothingOwed ? "₹0" : text;
+  };
+  const rupees = (text: string) => Number(/₹([\d,]+(?:\.\d+)?)/.exec(text)?.[1].replace(/,/g, "") ?? NaN);
+  const [youOwe, patientsOwe] = [rupees(await figure("owed", "Everyone is paid up.")), rupees(await figure("payLater", "Nobody owes you for a session."))];
+  expect(youOwe).not.toBeNaN();
+  expect(patientsOwe).not.toBeNaN();
+  await expect(page.locator('[data-widget="owed"]')).not.toContainText("We couldn't read this one");
+
+  await page.goto(`${BASE}/admin/dashboard`);
+  await waitForSplashToClear(page);
+  const main = page.getByRole("main");
+  await expect(main).toContainText("Patients owe you", { ...SEEN, ignoreCase: true });
+  const admin = (await main.innerText()).replace(/\s+/g, " ");
+  const said = (label: RegExp) => rupees(label.exec(admin)?.[1] ?? "");
+  // Home rounds to the rupee.
+  expect(Math.abs(said(/you owe (₹[\d,]+)/i) - youOwe)).toBeLessThanOrEqual(1);
+  expect(Math.abs(said(/patients owe you (₹[\d,]+)/i) - patientsOwe)).toBeLessThanOrEqual(1);
+});
+
 test("SD-013 Edit mode arranges Home, Done keeps it in this browser, Reset puts it back", async ({ page }) => {
   await openDoor(page);
   await page.getByLabel("Your identity", { exact: true }).fill("123456");
@@ -307,7 +344,7 @@ test("SD-013 Edit mode arranges Home, Done keeps it in this browser, Reset puts 
   await page.getByRole("button", { name: "Remove Live visitors from Home" }).click();
   await bar.getByRole("button", { name: "Add widgets" }).click();
   await page.getByRole("button", { name: "Add Refunds to Home" }).click();
-  await page.getByRole("group", { name: "Size of Orders" }).getByRole("button", { name: "Full width" }).click();
+  await page.getByRole("group", { name: "Size of Online payments" }).getByRole("button", { name: "Full width" }).click();
   await bar.getByRole("button", { name: "Done", exact: true }).click();
   await expect(bar).toBeHidden();
 
@@ -321,7 +358,7 @@ test("SD-013 Edit mode arranges Home, Done keeps it in this browser, Reset puts 
 
   // Cancel throws an edit away; Reset to default brings back the shipped Home.
   await page.getByTestId("stats-edit").click();
-  await page.getByRole("button", { name: "Remove Orders from Home" }).click();
+  await page.getByRole("button", { name: "Remove Online payments from Home" }).click();
   await page.getByTestId("stats-editbar").getByRole("button", { name: "Cancel" }).click();
   await expect(page.locator('[data-widget="orders"]')).toBeVisible();
   await page.getByTestId("stats-edit").click();
@@ -369,21 +406,27 @@ test("SD-015 Home compares each figure, reads every bar, and each widget's menu 
   // The headline says how it moved against the period before, in words too.
   const delta = page.locator('[data-widget="moneyHero"]').getByTestId("stats-delta");
   await expect(delta).toBeVisible();
-  await expect(delta).toContainText("vs the same day last week");
-  // Each of compareFigures' four wordings (statsCompare.ts). "New" is the day
-  // last week had nothing: it reads "New: none in ...", not "New vs ...", and
-  // which one shows depends on what the seed booked a week ago today.
+  await expect(delta).toContainText("vs the 30 days before");
+  // Each of compareFigures' four wordings (statsCompare.ts). "New" is a
+  // period before with nothing in it: it reads "New: none in ...", not "New
+  // vs ...", and which one shows depends on what the seed booked back then.
   await expect(delta.locator(".bx-srnote")).toHaveText(/^(Up|Down) \d+(%|×) vs|^No change vs|^New: none in /);
 
-  // A chart is read bar by bar from the keyboard, value and time together.
-  const bars = page.locator('[data-widget="moneyHero"] .bx-barswrap');
-  await bars.focus();
+  // A chart is read bar by bar from the keyboard, value and time together. The
+  // one about people: the seed always signs some up, and a chart of zeros is not drawn.
+  await page.goto(`${BASE}/stats?s=people`);
+  await boardReady(page);
+  const people = page.locator('[data-widget="people"]');
+  await people.locator(".bx-barswrap").focus();
   await page.keyboard.press("End");
-  const tip = page.locator('[data-widget="moneyHero"]').getByTestId("stats-bar-tip");
+  const tip = people.getByTestId("stats-bar-tip");
   await expect(tip).toBeVisible();
-  await expect(tip).toContainText("₹");
+  await expect(tip).toContainText(/Week of/);
+  await expect(tip).toContainText(/\d/);
   await page.keyboard.press("Escape");
   await expect(tip).toBeHidden();
+  await page.goto(`${BASE}/stats`);
+  await boardReady(page);
 
   // The menu holds everything one can do with a widget; Escape hands focus back.
   const menuButton = page.getByRole("button", { name: "More for Money in", exact: true });
@@ -401,7 +444,7 @@ test("SD-015 Home compares each figure, reads every bar, and each widget's menu 
   const download = page.waitForEvent("download");
   await menuButton.click();
   await menu.getByRole("button", { name: "Download as CSV" }).click();
-  expect((await download).suggestedFilename()).toMatch(/^moverestore-stats-[a-z]+-today-moneyHero\.csv$/);
+  expect((await download).suggestedFilename()).toMatch(/^moverestore-stats-[a-z]+-30d-moneyHero\.csv$/);
 
   await menuButton.click();
   await menu.getByRole("button", { name: "Expand" }).click();
@@ -411,8 +454,8 @@ test("SD-015 Home compares each figure, reads every bar, and each widget's menu 
   await expect(expanded).toBeHidden();
 
   // Remove from Home says where the widget still lives, and Undo brings it back.
-  await page.getByRole("button", { name: "More for Orders", exact: true }).click();
-  await page.getByRole("list", { name: "What you can do with Orders" }).getByRole("button", { name: "Remove from Home" }).click();
+  await page.getByRole("button", { name: "More for Online payments", exact: true }).click();
+  await page.getByRole("list", { name: "What you can do with Online payments" }).getByRole("button", { name: "Remove from Home" }).click();
   await expect(page.locator('[data-widget="orders"]')).toHaveCount(0);
   const undo = page.getByTestId("stats-home-undo");
   await expect(undo).toContainText("It is still in Money");
@@ -509,11 +552,12 @@ test("SD-019 a window of hours and a stretch to the minute count back from now, 
   await expect(picker).toBeHidden();
   await expect(page).toHaveURL(/to=now/);
 
-  // A hand-edited stretch that ends before it starts falls back to Today.
+  // A hand-edited stretch that ends before it starts falls back to Last 30 days.
   const door = passCookie(await tryDoor("123456", testAddress()));
   const bad = await (await fetch(`${BASE}/stats?range=custom&from=2026-12-12T10:00&to=2026-12-12T09:00`, { headers: { Cookie: door } })).text();
   expect(bad).toContain("stats-board");
   expect(bad).not.toContain("10:00 – 09:00");
+  expect(bad).toContain("Last 30 days");
 });
 
 test("SD-020 Analytics reads its charts point by point, adds the total up, and a phone gets the same cards", async ({ page }) => {
@@ -529,7 +573,7 @@ test("SD-020 Analytics reads its charts point by point, adds the total up, and a
   const cards = page.locator("[data-widget]");
   const ids = await cards.evaluateAll((all) => all.map((e) => (e as HTMLElement).dataset.widget));
   expect(ids.slice(0, 6)).toEqual(["anGross", "anReturning", "anCompleted", "anOrders", "anSales", "anBreakdown"]);
-  await expect(page.locator('[data-widget="anBreakdown"]')).toContainText(/Gross sales.*Discounts.*Refunds.*Total sales/);
+  await expect(page.locator('[data-widget="anBreakdown"]')).toContainText(/Sales before discounts.*Discounts.*Refunds.*Total sales/);
 
   // Seven days and the seven before: named in the legend, both read at once.
   const sales = page.locator('[data-widget="anSales"]');
@@ -546,7 +590,7 @@ test("SD-020 Analytics reads its charts point by point, adds the total up, and a
   await expect(sales.getByTestId("stats-line-tip")).toHaveCount(0);
 
   // No Google Analytics here: devices say so, and visits say what they count instead.
-  await expect(page.locator('[data-widget="anDevices"]')).toContainText("Google Analytics");
+  await expect(page.getByTestId("stats-not-connected")).toContainText(/Google Analytics.*Visits by device/);
   await expect(page.locator('[data-widget="anVisits"]')).toContainText("cookie banner");
 
   // A phone: the same cards, headline figures two across, nothing wider than its card.
@@ -589,7 +633,7 @@ test("SD-021 Live View shows today beside the globe, reads itself again, says so
   await expect(page.getByTestId("live-visitors")).toContainText(String(figures.visitorsNow));
   await expect(page.getByTestId("live-sales")).toContainText(figures.totalSales);
   await expect(page.getByTestId("stats-live-pill")).toContainText(`${figures.visitorsNow} active now`);
-  await expect(page.getByTestId("live-behaviour")).toContainText(/Active carts.*Checking out.*Purchased/);
+  await expect(page.getByTestId("live-behaviour")).toContainText(/Booking.*Paying.*Paid/);
   // Always today and everyone: no range and no filters to say otherwise.
   await expect(page.getByTestId("stats-range")).toHaveCount(0);
   await expect(page.getByTestId("stats-filters")).toHaveCount(0);
@@ -657,11 +701,47 @@ test("SD-017 Home shows the month against its goals, says plainly when none are 
   await page.getByRole("button", { name: "Enter" }).click();
   await boardReady(page);
   const shown = page.locator("[data-widget]:visible");
-  await expect(shown.nth(1)).toHaveAttribute("data-widget", "goals");
   await expect(shown.nth(0)).toHaveAttribute("data-widget", "moneyHero");
-  await expect(shown.nth(2)).toHaveAttribute("data-widget", "today");
-  await expect(page.getByRole("button", { name: "Close the door" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Report" })).toBeVisible();
+  await expect(shown.nth(1)).toHaveAttribute("data-widget", "today");
+  // Short enough to take in: eight cards, the same ones a computer shows.
+  expect(await shown.count()).toBeLessThanOrEqual(8);
+  // Above the sections: which site, a refresh, and one menu for the rest. The date sits beside the title.
+  await expect(page.getByTestId("stats-env")).toBeVisible();
+  await expect(page.getByTestId("stats-range")).toBeVisible();
+  await expect(page.getByTestId("stats-filters")).toBeHidden();
+  await expect(page.getByRole("button", { name: "Create report" })).toBeHidden();
+  const title = (await page.getByRole("heading", { level: 1 }).boundingBox())!;
+  const range = (await page.getByTestId("stats-range").boundingBox())!;
+  expect(Math.abs(title.y + title.height / 2 - range.y - range.height / 2)).toBeLessThan(6);
+  await page.getByTestId("stats-page-menu").click();
+  const menu = page.getByRole("list", { name: "What you can do with this page" });
+  for (const name of ["Filters", "Create report", "Edit Home", "Copy a link to this view", "Close the door"]) await expect(menu.getByRole("button", { name, exact: true })).toBeVisible();
+  await menu.getByRole("button", { name: "Filters", exact: true }).click();
+  await expect(page.getByTestId("stats-filters-panel")).toBeVisible();
+
+  // The page is as wide as the phone, never the phone's window onto a wider one: a tap would land on another card.
+  for (const id of ["analytics", "live", "people", "sessions", "catalog", "trust", "health", "money"]) {
+    await page.goto(`${BASE}/stats?s=${id}`);
+    await boardReady(page);
+    expect(await page.evaluate(() => window.innerWidth), id).toBe(375);
+  }
+
+  // A section opens on its first few cards; the rest are one line each, and open with a tap.
+  await page.goto(`${BASE}/stats?s=money`);
+  await boardReady(page);
+  const pl = page.locator('[data-widget="pl"]');
+  await expect(pl).not.toContainText("What is left once everyone is paid", SEEN);
+  const folded = page.locator(".bx-fold.bx-closed").first();
+  await expect(folded).toBeVisible();
+  const id = await folded.getAttribute("data-widget");
+  const closed = (await folded.boundingBox())!;
+  expect(closed.height).toBeLessThan(120);
+  await folded.click();
+  const opened = page.locator(`[data-widget="${id}"]`);
+  await expect(opened.locator(".bx-foldbtn")).toHaveAttribute("aria-expanded", "true");
+  expect((await opened.boundingBox())!.height).toBeGreaterThan(closed.height);
+  await opened.locator(".bx-foldbtn").click();
+  await expect(opened.locator(".bx-foldbtn")).toHaveAttribute("aria-expanded", "false");
   await phone.close();
 });
 

@@ -404,7 +404,7 @@ function cardio(profile: ShowcaseProfile): Built {
         unit: "/10",
         decimals: 0,
         fill: (v) => v / 10,
-        note: "After the walk · lower is easier",
+        note: "After exercise · lower is easier",
       }),
       measure("Resting heart rate", readings(seriesOf(view.series, "resting_heart_rate|||")), {
         unit: " bpm",

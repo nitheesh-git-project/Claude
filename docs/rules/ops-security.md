@@ -131,35 +131,20 @@ that reason -- Partners sits on People, which every scope opens, while
 `update-hospital-revenue-share` is a money route.
 
 **Every scope opens on its own dashboard, and one module decides all four.**
-`src/lib/adminHome.ts` returns the greeting, the four figures, the quick
-actions, the queue order and the access note for a given scope, and the
-dashboard page renders what it returns. Four scopes on one Today screen went
-wrong in three ways, and all three are the kind that look like a working
-screen:
-1. **A figure that disagrees with the list under it.** "Needs a person"
-   summed every queue while the queue list beside it was already filtered to
-   what the viewer could open, so a clinical admin read 23 over a list of
-   four. `visibleQueueTotal()` counts the same rows the list renders, and
-   the strip reads that. Same rule as the `?view=` presets: a count links to
-   -- and agrees with -- the rows it counted.
-2. **A link the viewer cannot follow.** The quick actions were hardcoded at
-   Sessions and Money for everybody, and `findTab` falls back to the first
-   section a scope *can* open -- so a finance admin's "All sessions" landed
-   back on Today, silently. Every href this module produces is built through
-   `scopeCanOpen`, and an action for an unreachable section is **dropped**
-   rather than written carefully, so a future change to the scope table
-   breaks the list rather than the admin. The dashboard's global search is
-   filtered the same way: a purchase code that opens Today is a code the
-   admin is told does not exist.
-3. **A role reading a different role's questions first.** Emphasis is
-   scope-shaped: operations leads with unassigned sessions, finance with
-   what is owed, clinical with the recommendation queue. A money figure is
-   not merely unlinked for a scope that cannot open Money -- the page does
-   not compute it.
-Ordering the queues is emphasis, never permission: `orderQueueGroups()`
-moves a scope's own domains to the top and **removes nothing**, because what
-a scope may work is the routes' decision and a UI that hid a reachable queue
-would be a second permission model to disagree with the first.
+`src/lib/adminHome.ts` returns the headline, the figures and the access note
+for a given scope, and the To-do list, and the dashboard page renders what it
+returns. Two rules hold it together:
+1. **The number is the list.** `todoTotal(buildTodo(...))` is the only count
+   of waiting work, over the rows this desk is shown. A total of every queue
+   once read 23 to a clinical admin over a list of four.
+2. **A desk is told only what it can clear, and linked only where it can go.**
+   A row counts by its `workSection`, every link is built through the scope
+   table, and a money figure is not merely unlinked for a scope that cannot
+   open Money: the page does not compute it. The dashboard's global search is
+   filtered the same way.
+Ordering is emphasis, never permission: a desk's own kind of work comes first
+among equally urgent rows and **nothing is removed**, because what a scope may
+work is the routes' decision.
 **Activity is the one exception, and it is deliberate.** A queue is work
 waiting on somebody, so hiding one would hide their job; a log is a record of
 what other people did, and the clinic's decision is that a desk reads its own.
@@ -177,12 +162,10 @@ screen that reads as "nothing happened". What a queue
 work, and finance reads Sessions without being able to assign one, so an
 unassigned session is not waiting on them - counting it there would put a
 figure on their Today screen that nothing they could do would ever bring
-down. `visibleQueueTotal`, the queue list and `reachableActions` all take the
-workable sections, so the three agree. **Every dashboard names itself**, in the sidebar brand (above "Admin Panel")
-and again as the eyebrow over the section heading -- `Master Admin`,
-`Operations`, `Finance`, `Clinical`, from `ADMIN_SCOPE_LABELS`. Twice
-because the sidebar collapses to icons and is a closed drawer on a phone,
-while the header is on every screen at every width. Four dashboards that all
+down. **Every dashboard names itself, once, at every width** -- `Master Admin`,
+`Operations`, `Finance`, `Clinical`, from `ADMIN_SCOPE_LABELS`: at the top of
+the side menu, over the page title while that menu shows icons only, and in
+the bar on top of a phone. It used to say so twice on a laptop. Four dashboards that all
 said "Admin Panel" and differed only in which sidebar entries were missing
 made an admin infer which one they were on from an absence. That label set
 is **one set, doing three jobs** -- the entries in User Access's Account
@@ -335,10 +318,13 @@ client is the only writer and the log is append-only from any session.
     door at all; the page and the route say nothing about who it is for.
     Off by default; recommended once the page shows real figures.
   - **Behind the door is the Bento board, and every figure is one the back
-    office already holds.** Eleven sections in a labelled sidebar (`?s=`:
+    office already holds.** Ten sections in a labelled sidebar (`?s=`:
     Overview, Analytics, Live View, Visitors & search (`?s=live`), People,
-    Sessions, Money, Catalog & pricing, Trust &
-    safety, Settings, System health), one set of filters for every widget
+    Sessions, Money, Prices & areas (`catalog`), Safety & privacy (`trust`),
+    Messages & system (`health`)); there is no Settings section, because the
+    admin already shows every setting. A section's small count is how many
+    wait for somebody (`bentoBadges`) and is not drawn at zero or when it
+    could not be read. One set of filters for every widget
     (a time range, `?mode=online|home`, `?country=india|abroad`; India is
     `pricing_country` null or `IN`) and a widget's own override
     (`?f_<widget>=mode.country`). The time range is one button
@@ -356,12 +342,18 @@ client is the only writer and the log is append-only from any session.
     else with as long just before. A custom range must start inside the
     last 90 days (`CUSTOM_RANGE_MAX_DAYS`, the logs' read window), end by
     the end of today and start before it ends; anything else, unreadable
-    or hand-edited, falls back to Today (`parseBentoFilters`), and the
+    or hand-edited, falls back to Last 30 days, the range the page opens on
+    (`DEFAULT_BENTO_RANGE`, `parseBentoFilters`), and the
     picker refuses it with the same check before Apply. Google Analytics
     and Search Console reports are kept per whole-day preset only
     (`bentoDayPreset`), so on a window of hours, Yesterday or a custom
     range their widgets say which ranges they need rather than show
     another range's figures, and the picker says so as it is chosen. The
+    **That button is the page's only date control:** a card whose figures are
+    about a stretch of time follows it (`bounds`, or `logBounds` for the logs,
+    which say so when they reach back less far) and never has Today / 7D /
+    30D buttons of its own. A figure that is a state rather than a stretch
+    (what is owed, who is waiting, still to refund) ignores it. The
     mode and country sit behind one "Filters" button and show as removable
     tags; "Copy link" copies the address, which
     already holds every filter (the link still asks for the identity).
@@ -383,12 +375,18 @@ client is the only writer and the log is append-only from any session.
     the goal columns of that row, never its secrets. On a phone, Home as
     shipped stacks its essentials most urgent first (`BENTO_HOME_COMPACT`,
     `bentoPhoneStack`): the elements move, not CSS `order`, so the keyboard
-    meets them as seen; the header keeps to two rows (the door button keeps
-    its name, drawn as an icon), and the open section stays in view in the
-    sideways section list. Chart colours come
+    meets them as seen. Above the sections a phone shows the site's name, a
+    refresh and one "More for this page" menu holding everything else
+    (filters, report, edit, copy link, names, dark mode, close the door);
+    the date sits beside the title. Only a section's first few cards stand
+    open (`phoneOpenCount`), the rest are closed lines a tap opens. The open
+    section stays in view in the sideways section list. Chart colours come
     from one palette checked for colour-blind separation in both themes
-    (`--c-*` in `stats-bento.css`), and every mark is named in text. Home leads with money and orders; the widgets listed in
-    `BENTO_NOT_HOME` are held back from the shipped Home. "Edit" (Home only)
+    (`--c-*` in `stats-bento.css`), and every mark is named in text. Home ships
+    eight cards (`BENTO_HOME`): money in, online payments, sessions today,
+    no therapist yet, live visitors, what you owe, what patients owe, and
+    the month's goals. Everything else is `BENTO_NOT_HOME`: one click away
+    in its section, or added with "Edit". "Edit" (Home only)
     arranges it on a copy -- drag or arrow buttons to move, S/M/L/Full,
     remove, "Add widgets" from any section, "Reset to default" -- and Done
     keeps it in that browser's `localStorage` (`mr-stats-home`; the older
@@ -426,17 +424,15 @@ client is the only writer and the log is append-only from any session.
     stretch.** `statsBentoAnalytics.ts` (its line charts' points and scale
     pure in `statsSeries.ts`) reads the page's range, filters and
     comparison like any section. Sales are money that arrived, by when it
-    arrived: captured online payments plus cash taken at the door. *Gross*
-    adds back what a promo code took off (`discount_paise`, once per
-    session however many payments it took); *total* is gross less
+    arrived: captured online payments plus cash taken at the door. *Sales before discounts* add back what a promo code took off (`discount_paise`, once per
+    session however many payments it took); *total* is that less
     discounts less processed refunds, so a point of the chart may go below
-    zero and is drawn there. An *order* is one such payment; the average is
-    what was received per order. *Returning* is a patient's second payment
+    zero and is drawn there; a figure below zero compares as "Higher" or
+    "Lower", with no percentage. The average is what was received per payment. *Returning* is a patient's second payment
     or later, within the filters that are on; *completed* leaves out
-    no-shows, as the goals do. *Conversion over time* is checkouts paid
-    over checkouts opened; a point with none is a gap, never 0%. A rate or
+    no-shows, as the goals do. *How many finish paying* is checkouts paid over checkouts opened; a point with none is a gap, never 0%. A rate or
     an average takes five to seven days to a point from 14 days up,
-    because one order a day is only ever 0% or 100%. Visits and devices are
+    because one payment a day is only ever 0% or 100%. Visits and devices are
     Google Analytics' daily report (180 days, date and device only) for a
     range of whole days; an hours window, or a site with no GA, counts new
     visitors who answered the cookie banner and its subtitle says so. The
@@ -458,7 +454,7 @@ client is the only writer and the log is append-only from any session.
     Visitors are the larger of Google's count and the site's own records
     (cookie answers, signed-in activity), never the sum, which would count
     some twice; someone who declines analytics and does not sign in is not
-    seen by either. *Customer behaviour* covers ten minutes, counts people from the
+    seen by either. *What people are doing* covers ten minutes, counts people from the
     site's own bookings and payments (Google's realtime report fails for a
     question by event), and each step is part of the one before it. A source that failed is "couldn't read",
     never a smaller figure (so if Google is connected and does not answer,
@@ -483,15 +479,49 @@ client is the only writer and the log is append-only from any session.
     widget's "couldn't read"), drawn by one renderer
     (`src/app/stats/BentoBlocks.tsx`). Profit & loss reuses
     `buildStatsSnapshot` (`src/lib/statsOverview.ts`) over
-    `src/lib/statsDataServer.ts`, so it matches Admin -> Money -> Summary
+    `src/lib/statsDataServer.ts`, given the page's own range as its span, so
+    it matches Admin -> Money -> This month
     for the same days to the paisa.
+  - **A balance here is the admin's balance, from the same sum.** *You owe*
+    is therapists net of the cash they hold plus hospitals' shares
+    (`statsOwed.ts`, over the payout and settlement maths the admin uses), so
+    it equals Admin Home's *You owe*; *Patients owe* is
+    `computeClinicReceivable`. Neither follows the page's range. *Money out*
+    is therapists and hospitals paid, expenses, and every refund that reached
+    a patient (`everyRefund`). One that cannot be worked out says so, never
+    ₹0. *Online payments* counts each time somebody went to pay, by how it
+    ended; cash at the door is money in and is not one of them. Every column
+    the page selects must be in `schema.sql` (`statsBentoColumns.test.ts`):
+    one that is not fails the whole read, which is how two money cards once
+    went blank.
+  - **A section closes its rows, and quiet cards go last.** `SECTION_ROWS`
+    sets which cards share a row, `bentoFillRows` widens the last so none is
+    left short, `bentoTabletSpans` does the same two across.
+  - **A card with little to show is one line, and a row of zeros is a
+    sentence** (`statsBentoCards.ts`). `tidyBlocks` drops figures, bars and
+    charts that are all nought, so a card left with only words is a plain
+    line ("Nobody is waiting", `isQuietWidget`). A small card, or one much
+    shorter than the card beside it (`closeHoles`), is closed to its title
+    and one sentence and opens with a press (`cardShape`, `widgetSummary`; a
+    builder's `brief` is that sentence when the first figure reads badly
+    alone). Closed ones come after the full ones, urgent first, then
+    waiting. Home's own cards, the headline figures and one that could not
+    be read are never closed. On a page of nothing but small cards they
+    stand open.
+  - **A colour on the stats page says something.** Rose is urgent, amber is
+    waiting, green is checked and fine; every other tile, dot and bar is
+    plain, or a chart's own palette colour telling series apart. Nothing to
+    check is grey, never green.
+  - Sources not connected are named once, on one "Not
+    connected yet" card, not on a card each. A Home somebody arranged keeps
+    their order and widths. No text under 13px, nothing to press under 44px.
   - **Names are initials, built on the server, unless an admin shows them --
     and every reveal is logged first.** A person reaches the page only
     through `person` / `therapist` (`src/lib/statsBentoCommon.ts`), which
     mask ("A••• R•••", "Dr. K••• S•••") unless the render was asked for names.
     It is asked only for a signed-in admin who can manage People
     (`scopeCanManage(scope, "people")`), and only that admin sees "Show
-    names" and the eye on each widget with names. Showing them is
+    names" on the page and in the ⋯ menu of each widget with names. Showing them is
     `POST /api/admin/stats-names` (`requireAdminScope("people")`, a valid
     door pass required): it writes `stats.names_revealed` to
     `admin_activity_log` (append-only by trigger) and gives the pass only
@@ -505,8 +535,7 @@ client is the only writer and the log is append-only from any session.
     email, phone, message, note, Meet link (reduced to "has one") or trusted
     code value is read for the page. Partner hospitals show their
     organisation's name and sessions their session code. A profile change
-    request shows which fields, never the new values; Settings hides the
-    clinic's contact values. Visitor locations and traffic sources come
+    request shows which fields, never the new values. Visitor locations and traffic sources come
     from Google Analytics through read-only access (a service account, or an OAuth refresh token for a person who can see the property)
     (`googleAnalyticsServer.ts`; `GA4_*`, server-only) and are aggregates
     only -- cities, countries, channels, counts; no user or client id is
@@ -542,7 +571,7 @@ client is the only writer and the log is append-only from any session.
     and Visitors & search re-read once a minute while the tab is visible.
   - The page stands alone (`isStatsRoute`: no Navbar, no Footer) but keeps
     the debug bar, and is `noindex`.
-  Tests: `statsDoor.test.ts` (the names pass too), `statsOverview.test.ts`, `statsBento.test.ts` (picked dates and the time range too), `statsRangePicker.test.ts`, `statsCompare.test.ts`, `statsDrill.test.ts`, `statsGoals.test.ts`, `statsWeekly.test.ts`; `e2e/stats-door.spec.ts`; `/stats` is in the
+  Tests: `statsDoor.test.ts` (the names pass too), `statsOverview.test.ts`, `statsBento.test.ts` (picked dates and the time range too), `statsBentoColumns.test.ts`, `statsBentoCards.test.ts`, `statsOwed.test.ts`, `statsRangePicker.test.ts`, `statsCompare.test.ts`, `statsDrill.test.ts`, `statsGoals.test.ts`, `statsWeekly.test.ts`; `e2e/stats-door.spec.ts`; `/stats` is in the
   accessibility scan's `PAGES`.
 - **Rate limiting is Postgres, not Redis, and it fails open.** 173 route
   handlers had nothing throttled. `src/lib/rateLimit.ts` holds the named
@@ -597,7 +626,10 @@ client is the only writer and the log is append-only from any session.
      on Vercel, on a dev server, or with `RATE_LIMIT_TRUST_X_REAL_IP=true`
      (`trustRealIp()` in `rateLimitServer.ts`). Elsewhere a caller sends their
      own on every request and would get a fresh bucket each time, so it is
-     ignored. Where it falls back to the
+     ignored. On Cloudflare Workers `cf-connecting-ip` comes first, and only with
+     `RATE_LIMIT_TRUST_CF_CONNECTING_IP=true` (wrangler.jsonc sets it):
+     Cloudflare overwrites that header, but off Cloudflare the caller picks
+     it, so the same rule holds. Where it falls back to the
      forwarded header it reads the list from the **right**. A proxy
      *appends* the address it saw, so the leftmost entry is whatever the
      original caller claimed and the rightmost is the only one a trusted hop

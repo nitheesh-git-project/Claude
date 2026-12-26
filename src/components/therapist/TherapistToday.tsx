@@ -22,7 +22,17 @@ const STATE: Record<TodayState, { label: string; className: string }> = {
  * Profile; the session's own controls (Join, Done, no-show) stay on the
  * Next up card and the Sessions screen, so nothing is offered twice.
  */
-export default function TherapistToday({ rows, names }: { rows: TodayRow[]; names: Map<string, string> }) {
+export default function TherapistToday({
+  rows,
+  names,
+  nextUpId = null,
+}: {
+  rows: TodayRow[];
+  names: Map<string, string>;
+  /** The session on the Next up card: when it is the whole of today, a list
+   *  of one row would only say it again. */
+  nextUpId?: string | null;
+}) {
   const progress = todayProgress(rows);
   const { settled, total } = progress;
   return (
@@ -36,9 +46,9 @@ export default function TherapistToday({ rows, names }: { rows: TodayRow[]; name
         </ProgressLink>
       </div>
       {total === 0 ? (
-        <p className="mt-2 text-sm text-slate-600">
-          No sessions today. Keep your availability open and the clinic assigns work to it.
-        </p>
+        <p className="text-sm text-slate-600">No sessions today.</p>
+      ) : total === 1 && rows[0].id === nextUpId ? (
+        <p className="text-sm text-slate-600">One session today, the one above.</p>
       ) : (
         <>
           <div className="mt-3 flex items-center gap-3">

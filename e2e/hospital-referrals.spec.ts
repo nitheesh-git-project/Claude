@@ -9,7 +9,7 @@
 //
 // Fixtures are marked by patient name and deleted before and after.
 import { test, expect } from "@playwright/test";
-import { BASE, QA_EMAILS, adminClient, browserCookiesFor, clinicSlot, cookieHeaderFor, profileIdFor, waitForSplashToClear } from "./helpers";
+import { BASE, QA_EMAILS, adminClient, browserCookiesFor, clinicSlot, cookieHeaderFor, createFixtureAccount, deleteFixtureAccount, profileIdFor, waitForSplashToClear } from "./helpers";
 
 const db = adminClient();
 const MARKER = "E2E Referral Rule";
@@ -253,7 +253,7 @@ test("REF-007: a link unused for days is said to the partner and queued for the 
     await page.goto(`${BASE}/hospital/dashboard/referrals`);
     await waitForSplashToClear(page);
     const note = page.locator("tr, li").filter({ hasText: name }).first().getByTestId("referral-link-age");
-    await expect(note).toContainText("Registration link sent 5 days ago", { timeout: 60_000 });
+    await expect(note).toContainText("Accepted 5 days ago", { timeout: 60_000 });
     await expect(note).toContainText("the clinic will follow up");
   } finally {
     await partner.close();
@@ -266,9 +266,16 @@ test("REF-007: a link unused for days is said to the partner and queued for the 
     await page.goto(`${BASE}/admin/dashboard?section=people&tab=partners&view=link_unused`);
     await waitForSplashToClear(page);
     const card = page.locator("li").filter({ hasText: name }).filter({ visible: true }).first();
-    await expect(card.getByTestId("admin-referral-link-age")).toContainText("Link sent 5 days ago and not used", {
+    // Its row says so before it is opened; the days and the link are inside.
+    const row = card.getByTestId("referral-row").locator("> summary");
+    await expect(row).toContainText("Link not used", { timeout: 60_000 });
+    await row.click();
+    await expect(card.getByTestId("admin-referral-link-age")).toContainText("Link made 5 days ago and not used", {
       timeout: 60_000,
     });
+    // The clinic sends it itself, so the row carries the way to.
+    await expect(card.getByRole("button", { name: "Send by WhatsApp" })).toBeVisible();
+    await expect(card.getByRole("button", { name: "Copy link" })).toBeVisible();
   } finally {
     await clinic.close();
   }
@@ -309,5 +316,164 @@ test("REF-QR: condition chips fill the issue, and the desk QR prefills sign-up",
     await expect(page.locator('[name="referralCode"]')).toHaveValue(code);
   } finally {
     await visitor.close();
+  }
+});
+
+test("REF-008: on a phone, a referral says it was sent, where the person is looking", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  try {
+    await context.addCookies(await browserCookiesFor(QA_EMAILS.hospital));
+    const page = await context.newPage();
+    await page.goto(`${BASE}/hospital/dashboard/refer`);
+    await waitForSplashToClear(page);
+    const issue = page.getByLabel("Medical issue");
+    // The words are the box's label: they used to press "Back pain".
+    await page.getByText("Medical issue", { exact: true }).click();
+    await expect(issue).toBeFocused();
+    await expect(issue).toHaveValue("");
+
+    await page.locator('[name="patient_name"]').fill(`${MARKER} phone`);
+    await page.locator('[name="patient_age"]').fill("61");
+    const phone = page.locator("input[type=tel]").first();
+    await phone.fill("98111");
+    // The unfinished number's own message must not move the chip away mid-tap.
+    await page.getByRole("button", { name: "+ Knee pain" }).click();
+    await expect(issue).toHaveValue("Knee pain");
+    await page.locator('[name="patient_consent"]').check();
+    await page.getByRole("button", { name: "Send referral" }).click();
+    // Beside the button just tapped, not at the top of a long form.
+    await expect(page.getByRole("alert").filter({ hasText: "It doesn't look complete" })).toBeInViewport();
+
+    await phone.fill("9811122335");
+    await page.getByRole("button", { name: "Send referral" }).click();
+    const sent = page.getByText("Referral sent", { exact: true });
+    await expect(sent).toBeInViewport({ timeout: 20_000 });
+    // Still there once the page's own refresh has landed.
+    await page.waitForTimeout(1500);
+    await expect(sent).toBeInViewport();
+    const box = (await sent.boundingBox())!;
+    expect(box.y, "clear of the sticky header").toBeGreaterThan(97);
+
+    await page.goto(`${BASE}/hospital/dashboard/referrals`);
+    await waitForSplashToClear(page);
+    const row = page.getByTestId("partner-referral").filter({ hasText: `${MARKER} phone` });
+    const withdraw = row.getByRole("button", { name: "Withdraw" });
+    expect((await withdraw.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await withdraw.click();
+    await page.getByRole("button", { name: "Withdraw" }).last().click();
+    await expect(row.getByText("Withdrawn", { exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(row.getByRole("button", { name: "Withdraw" })).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
+});
+
+test("REF-009: the QR prints as one poster, without the referral form", async ({ browser }) => {
+  const context = await browser.newContext();
+  try {
+    await context.addCookies(await browserCookiesFor(QA_EMAILS.hospital));
+    const page = await context.newPage();
+    // The real dialog would block the test; the poster goes on `afterprint`.
+    await page.addInitScript(() => {
+      window.print = () => {};
+    });
+    await page.goto(`${BASE}/hospital/dashboard/refer`);
+    await waitForSplashToClear(page);
+    await page.getByRole("button", { name: "Print the poster" }).click();
+    const poster = page.getByTestId("qr-poster");
+    await expect(poster).toBeAttached();
+    await expect(poster).toBeHidden();
+    await page.emulateMedia({ media: "print" });
+    await expect(poster).toBeVisible();
+    await expect(page.getByRole("button", { name: "Send referral" })).toBeHidden();
+    const pdf = (await page.pdf({ format: "A4" })).toString("latin1");
+    expect(pdf.match(/\/Type\s*\/Page\b/g)?.length, "pages").toBe(1);
+    await page.emulateMedia({ media: "screen" });
+    await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+    await expect(poster).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
+});
+
+test("REF-010: a new partner's Home is one thing to do, and their profile is a list of rows", async ({ browser }) => {
+  const partner = await createFixtureAccount("new partner", {
+    role: "hospital",
+    organization_name: `${MARKER} Clinic`,
+  });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  try {
+    await context.addCookies(await browserCookiesFor(partner.email));
+    const page = await context.newPage();
+    await page.goto(`${BASE}/hospital/dashboard`);
+    await waitForSplashToClear(page);
+    const home = page.getByTestId("partner-home").filter({ visible: true });
+    await expect(home.getByRole("heading", { name: "Refer your first patient" })).toBeVisible({ timeout: 30_000 });
+    await expect(home.getByRole("link", { name: "Refer a patient" })).toBeVisible();
+    await expect(page.getByText("Quick actions")).toHaveCount(0);
+    await expect(page.getByText("Referrals sent", { exact: true })).toHaveCount(0);
+
+    await page.goto(`${BASE}/hospital/dashboard/profile`);
+    await waitForSplashToClear(page);
+    const row = page.locator("#organisation-details").filter({ visible: true });
+    await expect(row).not.toHaveAttribute("open", /.*/);
+    await row.locator("summary").click();
+    await expect(row).toContainText(`${MARKER} Clinic`);
+    await expect(page.locator("main")).not.toContainText("admin");
+    const tiny = await page.locator("main").evaluate((main) =>
+      [...main.querySelectorAll<HTMLElement>("p,span,button,label,h1,h2,a")].filter(
+        (e) => !e.closest("nav") && e.offsetParent && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()) && parseFloat(getComputedStyle(e).fontSize) < 13
+      ).map((e) => e.textContent!.trim().slice(0, 30))
+    );
+    expect(tiny).toEqual([]);
+  } finally {
+    await context.close();
+    await deleteFixtureAccount(partner.id);
+  }
+});
+
+test("REF-011: on a phone the status filter is one line, and never leaves without a way back", async ({ browser }) => {
+  const partner = await createFixtureAccount("filter partner", { role: "hospital", organization_name: `${MARKER} Filters` });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  try {
+    const row = (name: string, status: string, n: number) => ({
+      hospital_id: partner.id,
+      patient_name: `${MARKER} ${name}`,
+      patient_phone: `+91 98111 2240${n}`,
+      medical_issue: "Back pain",
+      status,
+    });
+    const { error } = await db
+      .from("patient_referrals")
+      .insert([row("Asha", "pending_review", 1), row("Bala", "declined", 2), row("Charu", "converted", 3)]);
+    expect(error).toBeNull();
+    await context.addCookies(await browserCookiesFor(partner.email));
+    const page = await context.newPage();
+    await page.goto(`${BASE}/hospital/dashboard/referrals`);
+    await waitForSplashToClear(page);
+    const filter = page.getByRole("combobox", { name: "Filter referrals" });
+    await expect(filter.locator("option")).toHaveText(["All (3)", "Waiting on the clinic (1)", "Registered (1)", "Declined (1)"]);
+    await expect(page.getByRole("group", { name: "Filter referrals" })).toBeHidden();
+    const rows = page.getByTestId("partner-referral");
+    await filter.selectOption({ label: "Declined (1)" });
+    await expect(rows).toHaveCount(1);
+    await expect(rows).toContainText("Bala");
+
+    // A search with no declined patient in it: the filter still applies, so it
+    // must still be there to undo.
+    await page.getByRole("searchbox").fill("Asha");
+    await expect(rows).toHaveCount(0);
+    await filter.selectOption("all");
+    await expect(rows).toHaveCount(1);
+    await expect(rows).toContainText("Asha");
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.getByRole("searchbox").fill("");
+    await expect(page.getByRole("group", { name: "Filter referrals" }).getByRole("button")).toHaveCount(4);
+    await expect(filter).toBeHidden();
+  } finally {
+    await context.close();
+    await db.from("patient_referrals").delete().eq("hospital_id", partner.id);
+    await deleteFixtureAccount(partner.id);
   }
 });

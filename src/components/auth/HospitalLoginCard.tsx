@@ -120,7 +120,7 @@ export default function HospitalLoginCard({
               <button
                 type="submit"
                 disabled={forgotSubmitting}
-                className="w-full bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white font-bold py-3 rounded-xl transition"
+                className="w-full bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-sm font-bold min-h-12 px-4 rounded-xl transition"
               >
                 {forgotSubmitting ? "Sending..." : "Send Reset Link"}
               </button>
@@ -173,7 +173,7 @@ export default function HospitalLoginCard({
                 <button
                   type="button"
                   onClick={() => setForgotMode(true)}
-                  className="text-teal-700 font-semibold mt-1.5 hover:underline"
+                  className="inline-flex min-h-11 items-center text-teal-700 font-semibold hover:underline"
                 >
                   Forgot password?
                 </button>
@@ -181,7 +181,7 @@ export default function HospitalLoginCard({
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white font-bold py-3 rounded-xl transition"
+                className="w-full bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-sm font-bold min-h-12 px-4 rounded-xl transition"
               >
                 {loading ? "Signing in..." : "Sign In"}
               </button>

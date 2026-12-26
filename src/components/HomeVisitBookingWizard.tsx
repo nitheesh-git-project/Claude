@@ -18,6 +18,7 @@ import { PROGRAMME_NEEDS_RECOMMENDATION } from "@/lib/consultationFirst";
 import BookingCalendar from "@/components/booking/BookingCalendar";
 import SelectableChipGroup, { type ChipOption } from "@/components/booking/SelectableChipGroup";
 import AddressForm from "@/components/booking/AddressForm";
+import PaidSessionsNotice, { usePaidSessions } from "@/components/booking/PaidSessionsNotice";
 import PhoneNumberField from "@/components/PhoneNumberField";
 import WrongAccountForBooking, {
   type NonPatientRole,
@@ -25,7 +26,6 @@ import WrongAccountForBooking, {
 import {
   bookableHoursForDate,
   earliestBookableDateKey,
-  formatDateKeyLong,
   leadTimeMsFromHours,
   type SlotOpenCheck,
 } from "@/lib/bookingSlots";
@@ -60,6 +60,7 @@ import {
 import { MAX_NAME_LENGTH } from "@/lib/profileChangeValidation";
 import { forgetDraft } from "@/lib/textDrafts";
 import { useRouter } from "@/lib/useRouter";
+import { zoneName } from "@/lib/slotZones";
 
 // What the picker lists: each condition the clinic treats, as one visit at
 // its home-visit price (src/lib/homeVisitRates.ts). The price is a quote;
@@ -74,7 +75,7 @@ type AreaCheck =
   | { state: "error"; message: string };
 
 function inputCls() {
-  return "w-full p-3 rounded-xl border border-slate-300 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-100";
+  return "w-full min-h-12 p-3 rounded-xl border border-slate-300 text-base focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-100";
 }
 
 export default function HomeVisitBookingWizard({
@@ -130,6 +131,8 @@ export default function HomeVisitBookingWizard({
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [signedInRole, setSignedInRole] = useState<NonPatientRole | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  // Sessions and visits already paid for and not booked (never charged twice).
+  const paidSessions = usePaidSessions(isLoggedIn);
   const [loading, setLoading] = useState(false);
   // The Pay tap's progress overlay and its tap-to-sheet timing (see
   // checkoutTiming). Drawn only while `loading`.
@@ -807,13 +810,25 @@ export default function HomeVisitBookingWizard({
   }
 
   return (
-    <div ref={wizardRootRef} className="relative rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
+    // The same card as the video wizard (BookingWizard): one product, two ways
+    // to be seen.
+    <div ref={wizardRootRef} className="relative overflow-clip rounded-3xl border border-slate-200 bg-white shadow-xl">
       {loading && payStage && step === 4 && (
         <CheckoutProgress stage={payStage} includeAccount={payIncludesAccount} />
       )}
-      <p data-step-heading className="mb-6 text-xs font-semibold uppercase tracking-wide text-slate-500 outline-none">
-        Step {step} of 4
-      </p>
+      <div className="bg-slate-900 p-6 text-white">
+        <span data-step-heading className="mb-1 block text-[13px] font-bold uppercase tracking-wider text-teal-300 outline-none">
+          Step {step} of 4
+        </span>
+        <h2 className="text-xl font-bold">Book a physiotherapy visit at home</h2>
+        <p className="mt-1 text-sm text-slate-200">
+          {selectedCondition
+            ? `₹${formatRupees(selectedCondition.price_paise)} • ${selectedOption?.durationMinutes ?? selectedCondition.visit_duration_minutes} minutes with a physiotherapist, at your home`
+            : "A physiotherapist comes to you - the price is shown once you choose what the visit is for"}
+        </p>
+      </div>
+      <div className="space-y-5 p-5 text-base sm:p-8">
+      {(step === 1 || step === 4) && <PaidSessionsNotice paid={paidSessions} />}
 
       {step === 1 && (
         <div className="space-y-5">
@@ -830,7 +845,7 @@ export default function HomeVisitBookingWizard({
 
           <div className="flex flex-wrap items-end gap-3">
             <label className="min-w-[160px] flex-1">
-              <span className="text-xs font-semibold text-slate-700">Pincode</span>
+              <span className="mb-1.5 block font-semibold text-slate-900">Pincode</span>
               <input
                 value={pincode}
                 onChange={(e) => {
@@ -848,7 +863,7 @@ export default function HomeVisitBookingWizard({
               type="button"
               onClick={handleCheckArea}
               disabled={areaCheck.state === "checking"}
-              className="rounded-xl bg-slate-800 px-5 py-3 text-sm font-bold text-white transition hover:bg-slate-900 disabled:opacity-60"
+              className="min-h-12 rounded-xl bg-slate-800 px-5 text-base font-bold text-white transition hover:bg-slate-900 disabled:opacity-60"
             >
               {areaCheck.state === "checking" ? "Checking..." : "Check"}
             </button>
@@ -887,7 +902,7 @@ export default function HomeVisitBookingWizard({
               <button
                 type="button"
                 onClick={goToStep2}
-                className="w-full rounded-xl bg-teal-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-teal-700"
+                className="w-full rounded-xl min-h-12 bg-teal-700 px-5 py-3.5 text-base font-bold text-white transition hover:bg-teal-800"
               >
                 Continue
               </button>
@@ -900,7 +915,7 @@ export default function HomeVisitBookingWizard({
                 <p className="text-sm font-semibold text-amber-900">
                   We don&apos;t visit {normalizePincode(pincode)} yet.
                 </p>
-                <p className="mt-1 text-xs leading-relaxed text-amber-800">
+                <p className="mt-1 text-sm leading-relaxed text-amber-800">
                   Leave your number and we&apos;ll tell you the moment we do. Nothing has been
                   charged.
                 </p>
@@ -924,14 +939,14 @@ export default function HomeVisitBookingWizard({
                   <button
                     type="button"
                     onClick={handleJoinWaitlist}
-                    className="rounded-xl bg-amber-600 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-amber-700"
+                    className="rounded-xl min-h-11 bg-amber-600 px-5 text-base font-bold text-white transition hover:bg-amber-700"
                   >
                     Tell me when you do
                   </button>
                 </>
               )}
 
-              <p className="text-xs text-amber-800">
+              <p className="text-sm text-amber-800">
                 In the meantime, an{" "}
                 <Link href="/book" className="font-semibold underline">
                   online consultation
@@ -953,7 +968,7 @@ export default function HomeVisitBookingWizard({
               reach you.
             </p>
             {timezone && (
-              <p className="mt-1 text-xs text-slate-500">Times shown in {timezone}.</p>
+              <p className="mt-1 text-sm text-slate-600">Times shown in {zoneName(timezone)} time.</p>
             )}
           </div>
 
@@ -1001,7 +1016,7 @@ export default function HomeVisitBookingWizard({
             <button
               type="button"
               onClick={() => setStep(1)}
-              className="rounded-xl border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
+              className="w-1/3 min-h-12 rounded-xl bg-slate-200 px-5 py-3.5 text-base font-bold text-slate-800 transition hover:bg-slate-300"
             >
               Back
             </button>
@@ -1009,7 +1024,7 @@ export default function HomeVisitBookingWizard({
               type="button"
               onClick={goToStep3}
               disabled={openHoursLoading}
-              className="flex-1 rounded-xl bg-teal-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-teal-700 disabled:opacity-60"
+              className="flex-1 rounded-xl min-h-12 bg-teal-700 px-5 py-3.5 text-base font-bold text-white transition hover:bg-teal-800 disabled:opacity-60"
             >
               Continue
             </button>
@@ -1039,7 +1054,7 @@ export default function HomeVisitBookingWizard({
                 <button
                   type="button"
                   onClick={() => setStep(1)}
-                  className="rounded-lg border border-teal-200 bg-white px-3 py-1.5 text-xs font-bold text-teal-800 transition hover:border-teal-400 hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
+                  className="rounded-lg border border-teal-200 bg-white min-h-11 px-4 text-sm font-bold text-teal-800 transition hover:border-teal-400 hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
                 >
                   Change
                 </button>
@@ -1048,7 +1063,7 @@ export default function HomeVisitBookingWizard({
           )}
 
           <label className="block">
-            <span className="text-xs font-semibold text-slate-700">Full name</span>
+            <span className="mb-1.5 block font-semibold text-slate-900">Full name</span>
             <input
               id="hv-fullname"
               value={fullName}
@@ -1059,7 +1074,7 @@ export default function HomeVisitBookingWizard({
           </label>
 
           <label className="block">
-            <span className="text-xs font-semibold text-slate-700">Email</span>
+            <span className="mb-1.5 block font-semibold text-slate-900">Email</span>
             <input
               id="hv-email"
               type="email"
@@ -1075,7 +1090,7 @@ export default function HomeVisitBookingWizard({
               <PhoneNumberField value={phone} onChange={setPhone} />
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="block">
-                  <span className="text-xs font-semibold text-slate-700">Password</span>
+                  <span className="mb-1.5 block font-semibold text-slate-900">Password</span>
                   <PasswordInput
                     id="hv-password"
                     value={password}
@@ -1084,7 +1099,7 @@ export default function HomeVisitBookingWizard({
                   />
                 </label>
                 <label className="block">
-                  <span className="text-xs font-semibold text-slate-700">Confirm password</span>
+                  <span className="mb-1.5 block font-semibold text-slate-900">Confirm password</span>
                   <PasswordInput
                     id="hv-confirm-password"
                     value={confirmPassword}
@@ -1094,8 +1109,8 @@ export default function HomeVisitBookingWizard({
                 </label>
               </div>
               <label className="block">
-                <span className="text-xs font-semibold text-slate-700">
-                  Referral code <span className="font-normal text-slate-500">(optional)</span>
+                <span className="mb-1.5 block font-semibold text-slate-900">
+                  Referral code <span className="text-sm font-normal text-slate-600">(optional)</span>
                 </span>
                 <input
                   value={referralCode}
@@ -1104,12 +1119,12 @@ export default function HomeVisitBookingWizard({
                   className={inputCls()}
                 />
                 {referralCheck.status === "valid" && (
-                  <span className="mt-1 block text-[11px] text-teal-700">
+                  <span className="mt-1 block text-sm text-teal-700">
                     Referred by {referralCheck.hospitalName ?? "your hospital"}.
                   </span>
                 )}
                 {referralCheck.status === "invalid" && (
-                  <span className="mt-1 block text-[11px] text-amber-700">
+                  <span className="mt-1 block text-sm text-amber-700">
                     We don&apos;t recognise that code - you can still continue.
                   </span>
                 )}
@@ -1118,8 +1133,8 @@ export default function HomeVisitBookingWizard({
           )}
 
           <label className="block">
-            <span className="text-xs font-semibold text-slate-700">
-              What&apos;s going on? <span className="font-normal text-slate-500">(optional)</span>
+            <span className="mb-1.5 block font-semibold text-slate-900">
+              What&apos;s going on? <span className="text-sm font-normal text-slate-600">(optional)</span>
             </span>
             <input
               value={concern}
@@ -1130,9 +1145,9 @@ export default function HomeVisitBookingWizard({
           </label>
 
           <label className="block">
-            <span className="text-xs font-semibold text-slate-700">
+            <span className="mb-1.5 block font-semibold text-slate-900">
               Anything else we should know?{" "}
-              <span className="font-normal text-slate-500">(optional)</span>
+              <span className="text-sm font-normal text-slate-600">(optional)</span>
             </span>
             <textarea data-draft={"booking-home:notes"}
               value={notes}
@@ -1142,15 +1157,15 @@ export default function HomeVisitBookingWizard({
             />
           </label>
 
-          <label className="flex items-start gap-2">
+          <label className="flex min-h-11 items-start gap-3">
             <input
               id="hv-consent"
               type="checkbox"
               checked={consent}
               onChange={(e) => setConsent(e.target.checked)}
-              className="mt-1"
+              className="mt-0.5 h-5 w-5 shrink-0"
             />
-            <span className="text-xs leading-relaxed text-slate-600">
+            <span className="text-sm leading-relaxed text-slate-600">
               I confirm this address is correct and I&apos;m happy for a physiotherapist to visit
               me here at the time I selected.
             </span>
@@ -1167,14 +1182,14 @@ export default function HomeVisitBookingWizard({
             <button
               type="button"
               onClick={() => setStep(2)}
-              className="rounded-xl border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
+              className="w-1/3 min-h-12 rounded-xl bg-slate-200 px-5 py-3.5 text-base font-bold text-slate-800 transition hover:bg-slate-300"
             >
               Back
             </button>
             <button
               type="button"
               onClick={goToStep4}
-              className="flex-1 rounded-xl bg-teal-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-teal-700"
+              className="flex-1 rounded-xl min-h-12 bg-teal-700 px-5 py-3.5 text-base font-bold text-white transition hover:bg-teal-800"
             >
               Continue
             </button>
@@ -1188,44 +1203,44 @@ export default function HomeVisitBookingWizard({
             <h2 className="font-display text-lg font-bold text-slate-900">Review and pay</h2>
           </div>
 
-          <dl className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
+          <dl className="space-y-2 rounded-2xl border border-teal-100 bg-teal-50 p-5 text-base">
             <div className="flex justify-between gap-4">
-              <dt className="shrink-0 text-slate-500">Home visit for</dt>
+              <dt className="shrink-0 text-slate-600">Home visit for</dt>
               <dd className="min-w-0 text-right font-semibold text-slate-900 [overflow-wrap:anywhere]">
                 {selectedCondition.title}
               </dd>
             </div>
             <div className="flex justify-between gap-4">
-              <dt className="shrink-0 text-slate-500">Length</dt>
+              <dt className="shrink-0 text-slate-600">Length</dt>
               <dd className="min-w-0 text-right text-slate-700 [overflow-wrap:anywhere]">
                 {selectedOption?.durationMinutes ?? selectedCondition.visit_duration_minutes} min
               </dd>
             </div>
             <div className="flex justify-between gap-4">
-              <dt className="shrink-0 text-slate-500">When</dt>
+              <dt className="shrink-0 text-slate-600">When</dt>
               <dd className="min-w-0 text-right text-slate-700 [overflow-wrap:anywhere]">
-                {bookDate && formatDateKeyLong(bookDate)},{" "}
                 {slotDateTime && formatSlotTime(new Date(slotDateTime).toISOString(), timezone)}
               </dd>
             </div>
             <div className="flex justify-between gap-4">
-              <dt className="shrink-0 text-slate-500">Address</dt>
+              <dt className="shrink-0 text-slate-600">Address</dt>
               <dd className="min-w-0 max-w-[60%] text-right text-slate-700 [overflow-wrap:anywhere]">
                 {address.line1}
-                {address.landmark ? `, near ${address.landmark}` : ""}, {address.pincode}
+                {address.landmark ? `, ${address.landmark}` : ""}
+                {address.city ? `, ${address.city}` : ""} {address.pincode}
               </dd>
             </div>
           </dl>
 
-          <dl className="space-y-2 border-t border-slate-200 pt-4 text-sm">
+          <dl className="space-y-2 border-t border-slate-200 pt-4 text-base">
             <div className="flex justify-between gap-4">
-              <dt className="shrink-0 text-slate-500">Visit</dt>
+              <dt className="shrink-0 text-slate-600">Visit</dt>
               <dd className="text-slate-900">
                 ₹{formatRupees(total.packagePricePaise)}
               </dd>
             </div>
             <div className="flex justify-between gap-4">
-              <dt className="shrink-0 text-slate-500">Travel</dt>
+              <dt className="shrink-0 text-slate-600">Travel</dt>
               <dd className="text-slate-900">
                 {total.travelLabel === "included"
                   ? "Included"
@@ -1244,33 +1259,33 @@ export default function HomeVisitBookingWizard({
 
           {cashEnabled && (
             <div>
-              <p className="mb-2 text-xs font-semibold text-slate-700">How would you like to pay?</p>
+              <p className="mb-2 text-sm font-semibold text-slate-700">How would you like to pay?</p>
               <div className="grid grid-cols-2 gap-3">
                 <button
                   type="button"
                   onClick={() => setPaymentMode("prepaid")}
-                  className={`rounded-xl border p-3 text-left text-xs transition ${
+                  className={`rounded-xl border p-3 text-left text-sm transition ${
                     paymentMode === "prepaid"
                       ? "border-teal-500 bg-teal-50 ring-2 ring-teal-100"
                       : "border-slate-200 hover:border-slate-300"
                   }`}
                 >
                   <span className="block font-bold text-slate-900">Pay online now</span>
-                  <span className="mt-1 block text-slate-500">
-                    Confirmed faster - a locked-in therapist doesn&apos;t need admin approval.
+                  <span className="mt-1 block text-slate-600">
+                    Confirmed faster, and nothing to pay at the visit.
                   </span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setPaymentMode("cash")}
-                  className={`rounded-xl border p-3 text-left text-xs transition ${
+                  className={`rounded-xl border p-3 text-left text-sm transition ${
                     paymentMode === "cash"
                       ? "border-teal-500 bg-teal-50 ring-2 ring-teal-100"
                       : "border-slate-200 hover:border-slate-300"
                   }`}
                 >
                   <span className="block font-bold text-slate-900">Pay at the door</span>
-                  <span className="mt-1 block text-slate-500">
+                  <span className="mt-1 block text-slate-600">
                     Nothing charged now. Your therapist collects cash at the visit.
                   </span>
                 </button>
@@ -1285,7 +1300,7 @@ export default function HomeVisitBookingWizard({
           )}
 
           {escapeOpen && (
-            <p role="status" className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
+            <p role="status" className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">
               {justUnlocked
                 ? "Your account is ready."
                 : paymentMode === "cash"
@@ -1304,7 +1319,7 @@ export default function HomeVisitBookingWizard({
               type="button"
               onClick={() => setStep(3)}
               disabled={loading}
-              className="rounded-xl border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-60"
+              className="w-1/3 min-h-12 rounded-xl bg-slate-200 px-5 py-3.5 text-base font-bold text-slate-800 transition hover:bg-slate-300 disabled:opacity-60"
             >
               Back
             </button>
@@ -1312,7 +1327,7 @@ export default function HomeVisitBookingWizard({
               type="button"
               onClick={handleSubmit}
               disabled={loading}
-              className="flex-1 rounded-xl bg-teal-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-teal-700 disabled:opacity-60"
+              className="flex-1 rounded-xl min-h-12 bg-teal-700 px-5 py-3.5 text-base font-bold text-white transition hover:bg-teal-800 disabled:opacity-60"
             >
               {loading
                 ? paymentMode === "cash"
@@ -1325,6 +1340,7 @@ export default function HomeVisitBookingWizard({
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 }

@@ -3,6 +3,7 @@
 import { lockPageScroll } from "@/lib/pageScrollLock";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { createClient } from "@/lib/supabase/client";
+import SideNav, { LogOutButton, NavEntryFace, WebsiteLink, navEntryClass } from "@/components/dashboard/SideNav";
 import AvatarThumbnail from "@/components/profile/AvatarThumbnail";
 import RealtimeRefresh from "@/components/RealtimeRefresh";
 import { LiveUpdatesProvider } from "@/lib/liveUpdates";
@@ -10,8 +11,10 @@ import { AdminScreenNavigationProvider } from "@/lib/adminScreenNavigation";
 import AdminGlobalSearch, { type SearchEntity } from "@/components/admin/AdminGlobalSearch";
 import RefreshButton from "@/components/dashboard/RefreshButton";
 import { useLeavingPage } from "@/lib/useLeavingPage";
-import { ADMIN_SECTIONS, currentAddress, findTab, visibleSections, visibleSubs, type AdminSectionKey } from "@/lib/adminNav";
+import ScreenMenu from "@/components/admin/ScreenMenu";
+import { ADMIN_SECTIONS, MENU_LIST, currentAddress, findTab, visibleSections, visibleSubs, type AdminSectionKey } from "@/lib/adminNav";
 import { adminShortcuts, filterAdminScreens } from "@/lib/adminMobileNav";
+import BrandMark from "@/components/BrandMark";
 
 // Every base table this page's Promise.all queries (src/app/admin/dashboard/
 // page.tsx) -- so any change, whether from another admin screen, a therapist/
@@ -43,12 +46,14 @@ const ADMIN_REALTIME_TABLES = [
   // A refund made on the Razorpay website arrives by webhook; Money ->
   // Refunds and its badge should show it without a manual refresh.
   "razorpay_refunds",
-  // Trusted-patient codes on Money -> Costs: a patient redeeming one turns
+  // Trusted-patient codes on Money -> Your costs: a patient redeeming one turns
   // it to Redeemed while an admin may be looking at the list.
   "trusted_patient_codes",
   "session_suggestions",
   "appointments",
   "therapist_payout_requests",
+  "hospital_payout_requests",
+  "hospital_payout_batches",
   "patient_referrals",
   "b2b_leads",
   // The developer's own inbox (Settings -> Developer messages): a new message
@@ -104,7 +109,7 @@ const ADMIN_CATALOG_REALTIME_TABLES = [
   // right and the short operational one would be wasted rebuilds.
   "business_expenses",
   // Business Health's three input tables, on the same reasoning as costs
-  // above: an owner types into them on Your Numbers a few times a month and
+  // above: an owner types into them on Your numbers a few times a month and
   // sees their own change immediately, so what the long cooldown buys is a
   // second admin's screen catching up -- not a live feed worth a full
   // dashboard rebuild each keystroke's worth of work.
@@ -233,9 +238,8 @@ export default function AdminShell({
   // including full: four different dashboards that all say "Admin Panel"
   // and differ only in which sidebar entries are missing leave an admin
   // working out which one they are looking at from an absence. It is shown
-  // in the sidebar brand and again in the page header, because the
-  // collapsed rail hides the brand's text and the header is the one thing
-  // on screen at every width and on every screen.
+  // at the top of the side menu, or in the page header while that menu
+  // shows icons only: once, at every width.
   scopeLabel: string;
   // Which sections this admin's scope may open (see adminScope.ts). The
   // sidebar hides the rest -- but hiding is presentation only; every route
@@ -308,8 +312,7 @@ export default function AdminShell({
   );
   const markLeaving = useLeavingPage();
   // The phone's full menu (a modal sheet), and what has been typed into its
-  // "Find a screen" box. The 2xl sidebar has the same box, sharing state, so
-  // a half-typed filter is not lost when a window is resized across it.
+  // "Find a screen" box. From `lg` up the top search finds screens by name.
   const [menuOpen, setMenuOpen] = useState(false);
   const [screenQuery, setScreenQuery] = useState("");
   const menuRef = useRef<HTMLDivElement>(null);
@@ -355,7 +358,7 @@ export default function AdminShell({
       // A screen that moved (Sessions -> Recommendations, Catalog ->
       // Purchases) answers with where it lives now, in the address bar too,
       // so the link an admin copies next is the current one.
-      if (currentAddress(params.get("section") ?? "", params.get("tab") ?? "")) {
+      if (currentAddress(params.get("section") ?? "", params.get("tab") ?? "", params.get("sub"))) {
         params.set("section", found.section);
         params.set("tab", found.tab);
         if (found.sub) params.set("sub", found.sub);
@@ -370,10 +373,10 @@ export default function AdminShell({
 
   function navigate(nextSectionArg: string, nextTabArg: string, view?: string | null, nextSubArg?: string | null) {
     // A link written against an old address lands where that screen lives now.
-    const moved = currentAddress(nextSectionArg, nextTabArg);
+    const moved = currentAddress(nextSectionArg, nextTabArg, nextSubArg);
     const nextSection = moved?.section ?? nextSectionArg;
     const nextTab = moved?.tab ?? nextTabArg;
-    const nextSub = nextSubArg ?? moved?.sub ?? null;
+    const nextSub = (moved ? moved.sub : nextSubArg) ?? null;
     setSectionKey(nextSection);
     setTabKey(nextTab);
     const tabDef = sections.find((s) => s.key === nextSection)?.tabs.find((t) => t.key === nextTab);
@@ -406,8 +409,7 @@ export default function AdminShell({
     // linking to the rows it counted carries `view`, and it has to survive
     // into the URL for the target screen to read it -- `useSearchParams`
     // follows a pushState, so the screen applies it during its own render
-    // rather than after a mount it never has (every screen is already
-    // mounted).
+    // whether that is its first or it was opened before.
     if (view) params.set("view", view);
     window.history.pushState(null, "", `${window.location.pathname}?${params.toString()}`);
   }
@@ -418,7 +420,7 @@ export default function AdminShell({
     // A hard navigation so the browser sends a fresh request guaranteed to
     // carry the now-cleared auth cookies -- see SignOutButton for the same
     // reasoning, duplicated here since this sign-out control needs the
-    // sidebar's dark styling rather than that component's light one.
+    // menu's own look rather than that component's.
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load on purpose: the auth cookies just changed
     window.location.href = "/?farewell=1";
   }
@@ -432,6 +434,19 @@ export default function AdminShell({
 
   const activeSection = sections.find((s) => s.key === sectionKey) ?? firstSection;
 
+  // Only screens that have been opened are drawn. All of them used to be,
+  // hidden, on every visit: over twelve thousand elements on a clinic with
+  // twenty-nine sessions, for a page whose first screen needs a few hundred.
+  // Once opened a screen stays, hidden with CSS, so a half-typed filter or an
+  // open row survives a look at another one. Set during render, so a screen's
+  // first frame is itself and never a blank.
+  const activeTabDef = activeSection.tabs.find((t) => t.key === tabKey);
+  const activeScreenKey = activeTabDef?.visibleSubs.length
+    ? `${activeSection.key}:${tabKey}/${subByTab[`${activeSection.key}:${tabKey}`] ?? activeTabDef.visibleSubs[0].key}`
+    : `${activeSection.key}:${tabKey}`;
+  const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set([activeScreenKey]));
+  if (!opened.has(activeScreenKey)) setOpened(new Set([...opened, activeScreenKey]));
+
   // A tab with chips counts what its chips count; badges are keyed the same
   // way as `screens` ("<section>:<tab>" or "<section>:<tab>/<sub>").
   function tabBadge(sectionKeyArg: string, t: (typeof sections)[number]["tabs"][number]) {
@@ -439,21 +454,15 @@ export default function AdminShell({
     return t.visibleSubs.reduce((sum, x) => sum + (badges[`${sectionKeyArg}:${t.key}/${x.key}`] ?? 0), 0);
   }
 
-  function sectionBadge(key: string) {
-    const section = sections.find((s) => s.key === key);
-    if (!section) return 0;
-    return section.tabs.reduce((sum, t) => sum + tabBadge(key, t), 0);
-  }
-
   const shortcuts = adminShortcuts(sections);
-  const totalBadge = sections.reduce((n, s) => n + sectionBadge(s.key), 0);
+  const totalBadge = badges["today:overview"] ?? 0;
   const screenMatches = filterAdminScreens(sections, screenQuery);
   // Every screen this viewer can open, for the top search to find by name,
   // section, description or the words people use for it.
   const searchScreens = sections.flatMap((sec) =>
     sec.tabs.flatMap((t) =>
       t.visibleSubs.length
-        ? t.visibleSubs.map((x) => ({ section: sec.key, sectionLabel: sec.label, tab: t.key, sub: x.key, label: `${t.label}: ${x.label}`, blurb: x.blurb }))
+        ? t.visibleSubs.filter((x) => !(t.menu && x.key === MENU_LIST)).map((x) => ({ section: sec.key, sectionLabel: sec.label, tab: t.key, sub: x.key, label: `${t.label}: ${x.label}`, blurb: x.blurb }))
         : [{ section: sec.key, sectionLabel: sec.label, tab: t.key, label: t.label, blurb: t.blurb }]
     )
   );
@@ -505,63 +514,57 @@ export default function AdminShell({
     );
   }
 
-  // One section entry. "rail" is the laptop's icon-over-label button; the
-  // other two are the full-width row used by the 2xl sidebar and the phone
-  // menu. A plain render function, not a nested component, so React never
-  // treats it as its own component type.
-  function renderSectionButton(
-    section: (typeof sections)[number],
-    variant: "sidebar" | "rail" | "menu",
-    onNavigate?: () => void
-  ) {
+  // One number in the whole menu: what Home's To-do list adds up to. Every
+  // job is on that list, so no other section carries a mark: five of six once
+  // had a dot, which told nobody anything.
+  function sectionMark(key: string, className = "") {
+    return key === "today" ? count(totalBadge, className) : null;
+  }
+
+  // One section entry in the side menu (SideNav). Only the sections: the open
+  // section's screens are the row of pills above its content, at every width.
+  function renderSideSection(section: (typeof sections)[number]) {
     const active = section.key === activeSection.key;
-    const badge = sectionBadge(section.key);
-    if (variant === "rail") {
-      return (
-        <button
-          key={section.key}
-          type="button"
-          onClick={() => navigate(section.key, section.tabs[0].key)}
-          aria-current={active ? "page" : undefined}
-          title={section.label}
-          className={`relative mx-1.5 flex min-h-[60px] flex-col items-center justify-center gap-1 rounded-xl px-0.5 py-2 text-[11px] leading-tight tracking-tight transition ${
-            active ? "bg-teal-50 font-bold text-teal-800" : "font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-          }`}
-        >
-          <i aria-hidden="true" className={`fa-solid ${section.icon} text-base`}></i>
-          <span>{section.label}</span>
-          {count(badge, "absolute left-1/2 top-1 ml-2 ring-2 ring-white")}
-        </button>
-      );
-    }
+    return (
+      <button
+        key={section.key}
+        type="button"
+        onClick={() => navigate(section.key, section.tabs[0].key)}
+        aria-current={active ? "page" : undefined}
+        data-nav-tip={section.label}
+        className={navEntryClass(active)}
+      >
+        <NavEntryFace icon={section.icon} label={section.label} active={active} mark={sectionMark(section.key, "ring-2 ring-white")} />
+      </button>
+    );
+  }
+
+  // The same entry in the phone's menu, which has no pills on show behind it,
+  // so the open section lists its screens underneath.
+  function renderMenuSection(section: (typeof sections)[number]) {
+    const active = section.key === activeSection.key;
     return (
       <div key={section.key}>
         <button
           type="button"
           onClick={() => {
             navigate(section.key, section.tabs[0].key);
-            if (variant === "menu" && section.tabs.length <= 1) onNavigate?.();
+            if (section.tabs.length <= 1) closeMenu();
           }}
           aria-current={active ? "page" : undefined}
           aria-expanded={section.tabs.length > 1 ? active : undefined}
-          className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3.5 py-2.5 transition ${
-            active ? "bg-teal-50 text-teal-800" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-          }`}
+          className={navEntryClass(active)}
         >
-          <i aria-hidden="true" className={`fa-solid ${section.icon} w-4 text-center text-sm`}></i>
-          <span className="flex-1 text-left text-sm font-semibold">{section.label}</span>
-          {count(badge)}
+          <NavEntryFace icon={section.icon} label={section.label} active={active} mark={sectionMark(section.key)} />
         </button>
-        {/* Sub-tabs under their own section: an admin scanning for "where
-            do I do X" reads one list, not a list plus a hidden strip. */}
-        {active && section.tabs.length > 1 && renderSubTabs(section, onNavigate)}
+        {active && section.tabs.length > 1 && renderSubTabs(section, closeMenu)}
       </div>
     );
   }
 
   function renderSubTabs(section: (typeof sections)[number], onNavigate?: () => void) {
     return (
-      <div className="mb-1 ml-5 mt-1 space-y-0.5 border-l-2 border-slate-100 pl-2">
+      <div className="mb-1 ml-[21px] mt-1 space-y-0.5 border-l-2 border-slate-100 pl-3">
         {section.tabs.map((t, i) => {
           const tabCount = tabBadge(section.key, t);
           // A caption whenever the group changes, so Settings' screens read
@@ -591,7 +594,7 @@ export default function AdminShell({
                   onNavigate?.();
                 }}
                 aria-current={t.key === tabKey ? "page" : undefined}
-                className={`flex min-h-10 w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold transition ${
+                className={`flex min-h-10 pointer-coarse:min-h-11 w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm font-semibold transition ${
                   t.key === tabKey ? "bg-slate-100 text-teal-800" : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
                 }`}
               >
@@ -639,10 +642,10 @@ export default function AdminShell({
       <div className="space-y-0.5">
         {screenMatches.map((m) => (
           <button
-            key={`${m.section}:${m.tab}`}
+            key={`${m.section}:${m.tab}/${m.sub ?? ""}`}
             type="button"
             onClick={() => {
-              navigate(m.section, m.tab);
+              navigate(m.section, m.tab, null, m.sub);
               setScreenQuery("");
               onNavigate?.();
             }}
@@ -654,66 +657,6 @@ export default function AdminShell({
           </button>
         ))}
       </div>
-    );
-  }
-
-  function renderSections(variant: "sidebar" | "menu", onNavigate?: () => void) {
-    return screenQuery.trim()
-      ? renderMatches(onNavigate)
-      : <div className="space-y-1">{sections.map((s) => renderSectionButton(s, variant, onNavigate))}</div>;
-  }
-
-  // In every render. The admin dashboard is in NAV_HIDDEN_ROUTES like the
-  // other three, so without this the only way off it is Log Out -- which
-  // also ends the session. A plain anchor: this leaves the dashboard chrome
-  // for the public site's own layout, the transition DashboardShell's nav
-  // entries document as silently not completing client-side here.
-  function renderHomeLink(variant: "sidebar" | "rail" | "menu", onNavigate?: () => void) {
-    return (
-      // eslint-disable-next-line @next/next/no-html-link-for-pages
-      <a
-        href="/"
-        onClick={() => {
-          markLeaving();
-          onNavigate?.();
-        }}
-        className={
-          variant === "rail"
-            ? "mx-2 flex min-h-[60px] flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-center text-[11px] font-semibold leading-tight text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
-            : "flex min-h-11 items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-        }
-      >
-        <i aria-hidden="true" className={`fa-solid fa-house ${variant === "rail" ? "text-base" : "w-4 text-center text-sm"}`}></i>
-        <span>Back to Home</span>
-      </a>
-    );
-  }
-
-  function renderSignOut(variant: "sidebar" | "rail" | "menu") {
-    if (variant === "rail") {
-      return (
-        <button
-          type="button"
-          onClick={handleSignOut}
-          aria-label="Log Out"
-          title="Log Out"
-          className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
-        >
-          <i aria-hidden="true" className="fa-solid fa-arrow-right-from-bracket text-sm"></i>
-        </button>
-      );
-    }
-    return (
-      <button
-        type="button"
-        onClick={handleSignOut}
-        className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
-          variant === "menu" ? "text-red-700 hover:bg-red-50" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-        }`}
-      >
-        <i aria-hidden="true" className="fa-solid fa-arrow-right-from-bracket w-4 text-center text-sm"></i>
-        <span>Log Out</span>
-      </button>
     );
   }
 
@@ -737,9 +680,7 @@ export default function AdminShell({
   function renderBrand() {
     return (
       <div className="flex min-w-0 items-center gap-2.5 px-1 py-2">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-white">
-          <i aria-hidden="true" className="fa-solid fa-user-doctor text-sm"></i>
-        </div>
+        <BrandMark size={36} variant="flat" />
         <span className="min-w-0">
           <span className="block truncate text-sm font-bold leading-tight text-slate-900">{scopeLabel}</span>
           <span className="block text-[11px] leading-tight text-slate-500">Admin Panel</span>
@@ -748,8 +689,10 @@ export default function AdminShell({
     );
   }
 
-  const top = offsetTop ? "top-[41px] h-[calc(100vh-41px)]" : "top-0 h-screen";
   const activeTabLabel = activeSection.tabs.find((t) => t.key === tabKey)?.label ?? "";
+  // The heading names the screen that is open: the chip's own name, where the
+  // tab has chips.
+  const activeScreenLabel = activeTabDef?.visibleSubs.find((x) => x.key === (subByTab[`${activeSection.key}:${tabKey}`] ?? activeTabDef.visibleSubs[0].key))?.label ?? activeTabLabel;
 
   return (
     // Its own full-height app shell, in the same light chrome as the other
@@ -762,10 +705,8 @@ export default function AdminShell({
     // on. The other three dashboards still refresh themselves.
     //
     // Navigation by width, like DashboardShell's: a phone gets a top bar,
-    // two shortcuts plus Search and the full menu along the bottom;
-    // `lg` to `2xl` an 88px icon rail with this section's screens as a
-    // strip above the content; `2xl` up the full sidebar with sub-screens
-    // nested under their section.
+    // two shortcuts plus Search and the full menu along the bottom; `lg` up
+    // the side menu (SideNav), names beside icons or icons only.
     <AdminScreenNavigationProvider value={{ goToScreen: navigate }}>
     <LiveUpdatesProvider>
     <div className="min-h-screen bg-slate-50">
@@ -824,56 +765,37 @@ export default function AdminShell({
             </div>
             {renderScreenFilter("admin-menu-screen-filter")}
             <nav aria-label="Admin sections" className="flex-1">
-              {renderSections("menu", closeMenu)}
+              {screenQuery.trim() ? renderMatches(closeMenu) : <div className="space-y-1">{sections.map(renderMenuSection)}</div>}
               <div className="mt-3 space-y-1 border-t border-slate-100 pt-3">
-                {renderHomeLink("menu", closeMenu)}
+                <WebsiteLink
+                  onLeave={() => {
+                    markLeaving();
+                    closeMenu();
+                  }}
+                />
                 {renderIdentity()}
-                {renderSignOut("menu")}
+                <LogOutButton onSignOut={handleSignOut} danger />
               </div>
             </nav>
           </div>
         </div>
       )}
 
-      {/* Laptop icon rail */}
-      <nav
-        aria-label="Admin sections"
-        className={`fixed left-0 z-30 hidden w-[88px] flex-col border-r border-slate-200 bg-white py-3 lg:flex 2xl:hidden ${top}`}
+      {/* It keeps the dashboard's own name: a scoped admin asks "which one am
+          I on" at every width. */}
+      <SideNav
+        label="Admin sections"
+        offsetTop={offsetTop}
+        title={scopeLabel}
+        subtitle="Admin Panel"
+        name={adminName}
+        email={adminEmail}
+        avatarUrl={adminAvatarUrl}
+        onLeave={markLeaving}
+        onSignOut={handleSignOut}
       >
-        <div className="mb-3 flex flex-col items-center gap-1.5 px-2 text-center">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-700 text-white">
-            <i aria-hidden="true" className="fa-solid fa-user-doctor text-sm"></i>
-          </div>
-          {/* The rail keeps the dashboard's name: a scoped admin asks
-              "which one am I on" at every width. */}
-          <span className="text-[10px] font-bold leading-tight text-slate-700">{scopeLabel}</span>
-        </div>
-        <div className="flex-1 space-y-1 overflow-y-auto">
-          {sections.map((s) => renderSectionButton(s, "rail"))}
-        </div>
-        <div className="space-y-1 border-t border-slate-100 pt-2">
-          {renderHomeLink("rail")}
-          <div className="flex justify-center pt-1" title={`${adminName} · ${adminEmail}`}>
-            <AvatarThumbnail url={adminAvatarUrl} name={adminName} size={36} />
-          </div>
-          {renderSignOut("rail")}
-        </div>
-      </nav>
-
-      {/* Desktop sidebar */}
-      <nav
-        aria-label="Admin sections"
-        className={`fixed left-0 z-30 hidden w-64 flex-col border-r border-slate-200 bg-white p-4 2xl:flex ${top}`}
-      >
-        {renderBrand()}
-        <div className="mt-2">{renderScreenFilter("admin-sidebar-screen-filter")}</div>
-        <div className="flex-1 overflow-y-auto">{renderSections("sidebar")}</div>
-        <div className="mt-2 space-y-1 border-t border-slate-100 pt-3">
-          {renderHomeLink("sidebar")}
-          {renderIdentity()}
-          {renderSignOut("sidebar")}
-        </div>
-      </nav>
+        {sections.map(renderSideSection)}
+      </SideNav>
 
       {/* Phone shortcuts. data-tabbar lifts toasts and the live-update
           banner above it (--app-bottom-inset in globals.css). */}
@@ -926,14 +848,14 @@ export default function AdminShell({
         </button>
       </nav>
 
-      <div className="pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-0 lg:pl-[88px] 2xl:pl-64">
+      <div className="pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-0 motion-safe:transition-[padding] motion-safe:duration-200 lg:pl-[var(--nav-w)]">
         <div className="px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
           <div className="mb-6 flex flex-wrap items-start justify-between gap-4 sm:mb-8">
             <div className="min-w-0">
-              {/* Which dashboard this is, above what part of it you are
-                  looking at -- a question a scoped admin has on every
-                  screen and at every width. */}
-              <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-teal-700">
+              {/* Which dashboard this is, only while nothing else says so: the
+                  side menu's name is hidden when it shows icons only, and a
+                  phone has it in the bar on top. */}
+              <p className="hidden items-center nav-mini:flex gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-teal-700">
                 <i aria-hidden className="fa-solid fa-shield-halved text-[10px]" />
                 {scopeLabel}
               </p>
@@ -941,8 +863,8 @@ export default function AdminShell({
                 {activeSection.label}
                 {/* Suppressed when the screen's own name repeats the
                     section's -- "Today Today" reads as a rendering bug. */}
-                {activeSection.tabs.length > 1 && activeTabLabel && activeTabLabel !== activeSection.label && (
-                  <span className="ml-2 text-base font-semibold text-slate-500">{activeTabLabel}</span>
+                {activeSection.tabs.length > 1 && activeScreenLabel && activeScreenLabel !== activeSection.label && (
+                  <span className="ml-2 text-base font-semibold text-slate-500">{activeScreenLabel}</span>
                 )}
               </h1>
               {/* The screen's own sentence when it has one, the section's
@@ -954,31 +876,20 @@ export default function AdminShell({
                 if (!activeTab?.blurb) {
                   return <p className="text-xs text-slate-500 mt-1">{activeSection.blurb}</p>;
                 }
-                return (
-                  <div className="mt-1 max-w-2xl">
-                    <p className="text-xs text-slate-600">{activeTab.blurb}</p>
-                    {activeTab.example && (
-                      <p className="mt-0.5 text-xs text-slate-500">
-                        <span className="font-semibold text-slate-600">For example:</span>{" "}
-                        {activeTab.example}
-                      </p>
-                    )}
-                  </div>
-                );
+                return <p className="mt-1 max-w-2xl text-xs text-slate-600">{activeTab.blurb}</p>;
               })()}
             </div>
-            <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
+            <div className="flex w-full items-center gap-2 sm:w-auto sm:gap-3">
               <AdminGlobalSearch entities={searchEntities} screens={searchScreens} />
               {/* Beside the search: it acts on the screen in front of you. */}
               <RefreshButton />
             </div>
           </div>
 
-          {/* Below 2xl the rail has no room for a second level, so this
-              section's screens are a strip above its content instead -- one
-              tap between Schedule and All Sessions, at every width. */}
+          {/* This section's screens, one tap apart, in the same place at every
+              width. The side menu names sections only. */}
           {activeSection.tabs.length > 1 && (
-            <div className="-mx-4 mb-5 overflow-x-auto px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 2xl:hidden">
+            <div className="-mx-4 mb-5 overflow-x-auto px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
               <div role="group" aria-label={`${activeSection.label} screens`} className="flex w-max items-center gap-2 pb-1">
                 {activeSection.tabs.map((t, i) => {
                   const on = t.key === tabKey;
@@ -1005,7 +916,7 @@ export default function AdminShell({
                       type="button"
                       onClick={() => navigate(activeSection.key, t.key)}
                       aria-current={on ? "page" : undefined}
-                      className={`inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-full border px-4 text-sm font-semibold transition ${
+                      className={`inline-flex h-10 pointer-coarse:h-11 items-center gap-2 whitespace-nowrap rounded-full border px-4 text-sm font-semibold transition ${
                         on
                           ? "border-teal-700 bg-teal-700 text-white"
                           : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
@@ -1039,14 +950,14 @@ export default function AdminShell({
             </div>
           )}
 
-          {/* Every screen stays mounted and is hidden with CSS rather than
-              unmounted, so a half-typed filter or an open row survives a
-              look at another screen. */}
+          {/* Opened screens stay mounted and are hidden with CSS; the rest
+              are not drawn until somebody opens them (see `opened`). */}
           {sections.flatMap((section) =>
             section.tabs.map((t) => {
               const key = `${section.key}:${t.key}`;
               const shown = section.key === activeSection.key && t.key === tabKey;
               if (!t.visibleSubs.length) {
+                if (!opened.has(key)) return null;
                 return (
                   <div key={key} className={shown ? "" : "hidden"}>
                     {screens[key] ?? null}
@@ -1054,12 +965,23 @@ export default function AdminShell({
                 );
               }
               // A tab holding several old screens: a row of chips, then the
-              // chosen screen. Every chip's screen stays mounted, like every
-              // tab's, so a half-typed filter survives a look at another.
+              // chosen screen. A chip's screen follows the same rule as a
+              // tab's: drawn when first opened, then kept.
+              if (!t.visibleSubs.some((x) => opened.has(`${key}/${x.key}`))) return null;
               const activeSubKey = subByTab[key] ?? t.visibleSubs[0].key;
               return (
                 <div key={key} className={shown ? "" : "hidden"}>
-                  {t.visibleSubs.length > 1 && (
+                  {t.menu && activeSubKey !== MENU_LIST && (
+                    <button
+                      type="button"
+                      onClick={() => navigate(section.key, t.key, null, MENU_LIST)}
+                      className="mb-4 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-teal-700 hover:underline"
+                    >
+                      <i aria-hidden className="fa-solid fa-arrow-left text-xs" />
+                      Back to {t.label}
+                    </button>
+                  )}
+                  {!t.menu && t.visibleSubs.length > 1 && (
                     <div className="-mx-4 mb-5 overflow-x-auto px-4 sm:mx-0 sm:px-0">
                       <div role="group" aria-label={`${t.label} screens`} className="flex w-max items-center gap-2 pb-1" data-testid="admin-sub-chips">
                         {t.visibleSubs.map((x) => {
@@ -1071,7 +993,7 @@ export default function AdminShell({
                               type="button"
                               onClick={() => navigate(section.key, t.key, null, x.key)}
                               aria-pressed={on}
-                              className={`inline-flex min-h-10 items-center gap-2 whitespace-nowrap rounded-xl border px-3.5 text-sm font-semibold transition ${
+                              className={`inline-flex min-h-10 pointer-coarse:min-h-11 items-center gap-2 whitespace-nowrap rounded-xl border px-3.5 text-sm font-semibold transition ${
                                 on
                                   ? "border-teal-600 bg-teal-50 text-teal-800"
                                   : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900"
@@ -1085,9 +1007,17 @@ export default function AdminShell({
                       </div>
                     </div>
                   )}
-                  {t.visibleSubs.map((x) => (
+                  {t.visibleSubs.filter((x) => opened.has(`${key}/${x.key}`)).map((x) => (
                     <div key={x.key} className={x.key === activeSubKey ? "" : "hidden"}>
-                      {screens[`${key}/${x.key}`] ?? null}
+                      {t.menu && x.key === MENU_LIST ? (
+                        <ScreenMenu
+                          subs={t.visibleSubs.filter((y) => y.key !== MENU_LIST)}
+                          waiting={(subKey) => badges[`${key}/${subKey}`] ?? 0}
+                          onOpen={(subKey) => navigate(section.key, t.key, null, subKey)}
+                        />
+                      ) : (
+                        screens[`${key}/${x.key}`] ?? null
+                      )}
                     </div>
                   ))}
                 </div>

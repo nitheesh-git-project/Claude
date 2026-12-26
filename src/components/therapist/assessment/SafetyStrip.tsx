@@ -44,7 +44,7 @@ export default function SafetyStrip({
   const alarm = state === "flagged" || noExercise;
   const tone = alarm ? TONE.alarm : state === "clear" ? TONE.clear : TONE.not_asked;
   return (
-    <section aria-label="Safety" data-testid="safety-strip" className={`flex flex-col gap-1 rounded-xl border px-3 py-2 text-[13px] leading-snug sm:text-sm ${tone}`}>
+    <section aria-label="Safety" data-testid="safety-strip" className={`flex rounded-xl border ${alarm || needsHelper ? "flex-col gap-1" : "flex-wrap gap-x-3 gap-y-1"} px-3 py-2 text-[13px] leading-snug sm:text-sm ${tone}`}>
       <p className="flex flex-wrap items-center gap-x-2">
         <span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-full ${alarm ? "bg-red-600" : state === "clear" ? "bg-emerald-600" : "bg-slate-400"}`} />
         <strong data-testid="safety-chip">{HEADLINE[state]}</strong>

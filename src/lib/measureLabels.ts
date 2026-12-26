@@ -6,6 +6,7 @@
 
 import { JOINT_MOVEMENTS } from "@/lib/outcomeMeasures";
 import type { MeasureSeries } from "@/lib/outcomeSeries";
+import { signName } from "@/lib/patientReading";
 
 export type LabelVoice = "patient" | "clinician";
 
@@ -119,6 +120,8 @@ export function shortSeriesLabel(line: LabelLine, voice: LabelVoice, all: readon
     const name = voice === "patient" ? (PATIENT_JOINT[joint.movement] ?? joint.label) : joint.label;
     return `${name}${mode}${tail(line)}`;
   }
+  const sign = voice === "patient" ? signName(line.variant, line.side) : null;
+  if (sign) return sign;
   const strength = line.measureKey === "strength_symmetry" ? (line.variant ? SHORT_STRENGTH[line.variant] : "Strength") : null;
   if (strength) return `${strength}${tail(line)}`;
   const short = SHORT_MEASURE[line.measureKey]?.[voice];

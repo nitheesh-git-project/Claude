@@ -403,7 +403,7 @@ for a calendar event. So a leftover fixture appointment is a credit the
 ledger has reserved and the legacy counter has never heard of, which
 `verify_entitlement_balances()` reports for ever because nothing sweeps it,
 and it is also a session with no video link. Nine runs put nine of each on
-Settings -> Technical -> System health, permanently red, none of them describing anything
+Settings -> Rarely used -> System health, permanently red, none of them describing anything
 wrong with the product. The specs register and delete their own rows in an
 `afterAll` now (an afterAll rather than the end of each test, so a failed
 assertion still cleans up); this script clears what earlier runs already
@@ -437,7 +437,7 @@ triggers are now suspended for those statements alone and restored before
 the transaction commits, exactly as the ledger block does. **A new
 append-only table with restrict keys belongs here in the same change that
 adds it** -- residue that cannot be cleared is a permanent red row on
-Settings -> Technical -> System health describing nothing wrong with the product.
+Settings -> Rarely used -> System health describing nothing wrong with the product.
 
 **Pay later's fixture money is the second thing only `--apply` can clear,
 and for the same kind of reason.** `e2e/pay-later.spec.ts` writes its
@@ -493,6 +493,10 @@ session note** rather than finding one, since a database with no session notes
 would otherwise skip that table silently. A negative control was run before
 the file was trusted: a failed assertion has to reach the caller as an error,
 or a green run means nothing.
+
+`scripts/hospital-payout-sql-checks.sql` does the same for a payment to a
+hospital: it lands whole and answers the request, a stale second one pays
+nothing, a bad one leaves nothing, and a recorded one cannot be rewritten.
 
 `scripts/booking-idempotency-sql-checks.sql`,
 `scripts/payout-atomicity-sql-checks.sql` and
@@ -872,8 +876,8 @@ project but staging and any address but `qa.*@example.test`, and is deleted
 afterwards.
 
 **Four spec conventions, each learnt from a red gate:**
-- The admin dashboard keeps every section mounted and hides the inactive
-  ones, so an admin selector needs `.filter({ visible: true })` or an exact
+- The admin dashboard draws a screen when it is first opened and keeps it
+  mounted behind `hidden` after that, so an admin selector needs `.filter({ visible: true })` or an exact
   role and name; a loose `hasText` matches a hidden twin.
 - A spec that creates its own patient or therapist calls
   `markDashboardTourSeen(email)`, or the first-visit tutorial covers the page.
@@ -960,8 +964,8 @@ beside everything else).
 
 **Security headers ship from `next.config.ts`.** `X-Frame-Options: DENY`,
 `X-Content-Type-Options`, `Referrer-Policy: strict-origin-when-cross-origin`,
-`Permissions-Policy` (the camera for this site only, for the guided check's
-camera panel; everything else off) and HSTS, on every response. There were none, so the
+`Permissions-Policy` (the camera and tab capture for this site only, for the
+guided check's two ways of measuring; everything else off) and HSTS, on every response. There were none, so the
 admin dashboard and the patient's health profile were both framable by any
 site, and a referral token or an appointment id in a URL travelled as a full
 referrer to third parties. CSP is **report-only** on purpose and must not be

@@ -14,7 +14,7 @@ import {
 } from "@/lib/impersonationLog";
 
 /**
- * Logs -> Signed in as: every time an admin opened somebody's dashboard as
+ * Settings -> Rarely used -> Signed in as: every time an admin opened somebody's dashboard as
  * them -- who, whose, the reason they typed, when, for how long, and each
  * change made while inside. Filters by admin, by the kind of account, by
  * words in the name or the reason, by day, and to only the windows in which
@@ -133,7 +133,7 @@ export default function AdminImpersonationLog({
             <button
               type="button"
               onClick={() => setFilters(EMPTY_IMPERSONATION_FILTERS)}
-              className="min-h-10 rounded-xl px-3 font-semibold text-teal-700 hover:bg-teal-50"
+              className="min-h-10 pointer-coarse:min-h-11 rounded-xl px-3 font-semibold text-teal-700 hover:bg-teal-50"
             >
               Clear filters
             </button>
@@ -191,7 +191,7 @@ export default function AdminImpersonationLog({
                       type="button"
                       onClick={() => setOpenId(open ? null : e.id)}
                       aria-expanded={open}
-                      className="min-h-10 rounded-xl px-2 text-sm font-semibold text-teal-700 hover:bg-teal-50"
+                      className="min-h-10 pointer-coarse:min-h-11 rounded-xl px-2 text-sm font-semibold text-teal-700 hover:bg-teal-50"
                     >
                       {open ? "Hide" : "Show"} {e.actions.length} change{e.actions.length === 1 ? "" : "s"} made inside
                     </button>
