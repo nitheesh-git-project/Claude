@@ -17,16 +17,35 @@ same, because the domain does.
 | `RATE_LIMIT_TRUST_CF_CONNECTING_IP` | Rate limits keyed on `cf-connecting-ip`, which Cloudflare overwrites. Without it `x-real-ip` is not trusted off Vercel and limits fall back to the forwarded list. |
 | `VERCEL_ENV` kept, set as a Worker var | Search indexing (`seo.ts`), email links (`emailOrigin.ts`), the stats door and the lock that refuses a fake Razorpay on production (`razorpayApiBase.ts`) all read it. Same name, so none of that code moves. |
 
-Not changed, to check on the first Cloudflare build:
+Checked on a local Cloudflare build (26 Dec 2026, `npm run cf:build`, then
+`npm run cf:preview` against a disposable database and the fake Razorpay in
+`e2e/`):
 
-- `src/proxy.ts` is Next 16 Node.js middleware. The adapter runs it, but marks
-  that support experimental. If it misbehaves, the fallback is an edge
-  `middleware.ts` (the code it imports has no Node-only APIs).
-- `src/components/system/shareImage.tsx` reads its picture and fonts with
-  `fs`. The share images are built at build time; a re-render on the Worker
-  after an hour may fail and keep the old image.
-- Sentry (`@sentry/nextjs`) is inert without `NEXT_PUBLIC_SENTRY_DSN`; check
-  that server errors still report once it is set.
+- `src/proxy.ts` (Next 16 Node.js middleware, which the adapter marks
+  experimental) runs: sign-in, the dashboard guards and the redirects work.
+  If it ever misbehaves, the fallback is an edge `middleware.ts` (the code it
+  imports has no Node-only APIs).
+- Public pages, the share image, admin edits showing at once on the public
+  site (the R2 and D1 cache), booking, therapist hours, programme checkout,
+  payment capture, refunds and hospital payouts pass their specs.
+- Rate limits count the address Cloudflare saw. The stats door specs that send
+  their own `x-real-ip` (SD-004 on) therefore fail there by design.
+- The visitor's country arrives through `countryGeo.ts`. A preview run from a
+  machine outside India shows no home visits: that is the rule working.
+- The Worker is 38 MB, 8.3 MB compressed; Cloudflare's limit is 64 MB on
+  both plans.
+
+The local preview is not a load test. After a few hundred abandoned page loads
+its helper process (Node) fills its memory and every page stops answering,
+"not found" ones too. Restart it between specs.
+
+Still to check on a real Worker, because a local one cannot show it: CPU time
+per request (next section), memory (128 MB each), many visitors at once, real
+Razorpay and Google calls, and
+
+- a share image re-rendered after an hour (`shareImage.tsx` reads its picture
+  and fonts with `fs`; it may fail and keep the old image).
+- Sentry (`@sentry/nextjs`), inert without `NEXT_PUBLIC_SENTRY_DSN`.
 - `.github/workflows/staging-smoke.yml` runs on Vercel's deployment events,
   so it will not fire for Cloudflare deploys.
 
