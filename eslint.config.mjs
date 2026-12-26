@@ -24,6 +24,9 @@ const eslintConfig = defineConfig([
     // The body tracker's runtime, copied from node_modules before dev and
     // build (scripts/copy-pose-wasm.mjs): generated third-party code.
     "public/vendor/**",
+    // Cloudflare build output (opennextjs-cloudflare build) and wrangler state.
+    ".open-next/**",
+    ".wrangler/**",
   ]),
   {
     // docs/rules/testing.md: a bare networkidle wait hung the gate for whole

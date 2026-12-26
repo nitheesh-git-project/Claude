@@ -596,8 +596,19 @@ export type RateLimitName = keyof typeof RATE_LIMITS;
  */
 export function clientIdentifier(
   headers: { get(name: string): string | null },
-  options: { trustedProxyHops?: number; trustRealIp?: boolean } = {}
+  options: { trustedProxyHops?: number; trustRealIp?: boolean; trustCfConnectingIp?: boolean } = {}
 ): string | null {
+  // On Cloudflare Workers the platform overwrites CF-Connecting-IP on every
+  // request with the address it saw, so it is single-valued and cannot be
+  // padded -- the same property x-real-ip has on Vercel. Like x-real-ip it
+  // counts only when the caller says this deployment runs behind Cloudflare
+  // (RATE_LIMIT_TRUST_CF_CONNECTING_IP=true): anywhere else a caller could
+  // send their own and get a fresh bucket on every request.
+  if (options.trustCfConnectingIp) {
+    const cf = headers.get("cf-connecting-ip")?.trim();
+    if (cf) return cf;
+  }
+
   // x-real-ip is only an address when a trusted hop wrote it (Vercel
   // overwrites it). Anywhere else the caller can send their own value on
   // every request and get a fresh bucket each time, so it counts only when

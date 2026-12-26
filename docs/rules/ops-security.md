@@ -626,7 +626,10 @@ client is the only writer and the log is append-only from any session.
      on Vercel, on a dev server, or with `RATE_LIMIT_TRUST_X_REAL_IP=true`
      (`trustRealIp()` in `rateLimitServer.ts`). Elsewhere a caller sends their
      own on every request and would get a fresh bucket each time, so it is
-     ignored. Where it falls back to the
+     ignored. On Cloudflare Workers `cf-connecting-ip` comes first, and only with
+     `RATE_LIMIT_TRUST_CF_CONNECTING_IP=true` (wrangler.jsonc sets it):
+     Cloudflare overwrites that header, but off Cloudflare the caller picks
+     it, so the same rule holds. Where it falls back to the
      forwarded header it reads the list from the **right**. A proxy
      *appends* the address it saw, so the leftmost entry is whatever the
      original caller claimed and the rightmost is the only one a trusted hop
