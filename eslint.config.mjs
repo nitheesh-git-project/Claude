@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Cloudflare (OpenNext) build output and local Wrangler state.
+    ".open-next/**",
+    ".wrangler/**",
     // Vendored Claude Code skill tooling, not application source: plain
     // CommonJS scripts that legitimately use require(), which the Next
     // TypeScript preset flags. Linting them under the app's rules only
