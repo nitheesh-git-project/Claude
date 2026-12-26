@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { BentoBlock, BentoChip, BentoTone } from "@/lib/statsBentoBlocks";
 import { countText } from "@/lib/statsBentoBlocks";
 import type { BentoDelta } from "@/lib/statsCompare";
+import LineChart from "./LineChart";
 
 // Draws a widget's blocks. Every mark is named in text beside it (a legend,
 // a label, an aria-label), so no figure is told by colour alone.
@@ -143,6 +144,16 @@ function Delta({ d }: { d: BentoDelta }) {
   );
 }
 
+/** The same beside one row of a list: the arrow alone, the whole sentence for a reader. */
+function RowDelta({ d }: { d: BentoDelta }) {
+  return (
+    <span className={`bx-rowdelta ${d.sense}`} title={d.aria}>
+      <span aria-hidden="true">{d.dir === "flat" ? "–" : d.text}</span>
+      <span className="bx-srnote">{d.aria}</span>
+    </span>
+  );
+}
+
 function money(paise: number): string {
   return `₹${Math.round(paise / 100).toLocaleString("en-IN")}`;
 }
@@ -247,7 +258,10 @@ function Block({ b, onRetry, link }: { b: BentoBlock; onRetry?: () => void; link
             <div className="bx-meter" key={i}>
               <div className="bx-meterhd">
                 <span>{m.label}</span>
-                <span>{m.value}</span>
+                <span>
+                  {m.value}
+                  {m.delta && <RowDelta d={m.delta} />}
+                </span>
               </div>
               <div className="bx-track" aria-hidden="true">
                 <div className={`bx-fill ${toneClass(m.tone)}`} style={{ width: `${Math.max(0, Math.min(100, m.pct))}%` }} />
@@ -261,7 +275,7 @@ function Block({ b, onRetry, link }: { b: BentoBlock; onRetry?: () => void; link
       return (
         <div className="bx-rows">
           {b.items.map((r, i) => (
-            <div className="bx-kv" key={i}>
+            <div className={`bx-kv${r.total ? " total" : ""}`} key={i}>
               <span>
                 {r.tone && <span className={`bx-dot ${toneClass(r.tone)}`} aria-hidden="true" />}
                 <span>{r.label}</span>
@@ -269,6 +283,7 @@ function Block({ b, onRetry, link }: { b: BentoBlock; onRetry?: () => void; link
               <span>
                 {r.value}
                 {r.chip && <Chip chip={r.chip} />}
+                {r.delta && <RowDelta d={r.delta} />}
               </span>
             </div>
           ))}
@@ -386,6 +401,8 @@ function Block({ b, onRetry, link }: { b: BentoBlock; onRetry?: () => void; link
     }
     case "bars":
       return <Bars b={b} />;
+    case "line":
+      return <LineChart b={b} />;
     case "table":
       return (
         <div className="bx-tablewrap" tabIndex={0} role="region" aria-label={b.caption}>

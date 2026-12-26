@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
-import DateField from "@/components/system/DateField";
 
 const PHONE_QUERY = "(max-width: 639px)";
 function subscribePhone(onChange: () => void): () => void {
@@ -20,17 +20,16 @@ import {
   BENTO_MODES,
   BENTO_NOT_HOME,
   bentoPhoneStack,
-  BENTO_RANGES,
   BENTO_SECTION_WIDGETS,
   BENTO_SECTIONS,
   BENTO_WIDGET_TITLES,
   BENTO_HOME_COMPACT,
+  BENTO_KPI_WIDGETS,
   HOME_SIZES,
   addHomeItem,
   bentoFiltersLabel,
   bentoFiltersSlug,
   bentoTile,
-  customRangeLimits,
   bentoWidgetSection,
   defaultHomeLayout,
   homeSizeOf,
@@ -58,6 +57,13 @@ import { useDialogChrome } from "@/lib/useDialogChrome";
 import { formatClinicDateTime, formatClinicTime } from "@/lib/formatDateTime";
 import { BentoBlocks } from "./BentoBlocks";
 import StatsCloseDoor from "./StatsCloseDoor";
+import RangePicker, { type RangeChoice } from "./RangePicker";
+
+// Its globe and place names are large: read only when the section is opened.
+const LiveView = dynamic(() => import("./LiveView"), {
+  ssr: false,
+  loading: () => <p className="bx-label" role="status">Opening Live View…</p>,
+});
 
 // The stats page behind the door, as the chosen Bento canvas: a labelled
 // sidebar of sections, one set of filters for every widget (range, mode,
@@ -78,6 +84,8 @@ const REFRESH_GIVE_UP_MS = 20_000;
 
 const ICONS: Record<string, string> = {
   overview: "M3 11l9-7 9 7M5 9.5V20h14V9.5",
+  analytics: "M4 4v16h16M7.5 15l3.5-4.5 3 2.5L19 7",
+  liveview: "M12 21a9 9 0 100-18 9 9 0 000 18M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3",
   live: "M12 13a1.5 1.5 0 100-3 1.5 1.5 0 000 3M7.5 7.5a6.4 6.4 0 000 8M16.5 7.5a6.4 6.4 0 010 8M4.6 4.6a10.5 10.5 0 000 13.8M19.4 4.6a10.5 10.5 0 010 13.8",
   people: "M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.5a3.5 3.5 0 010 6.5M18 14.8c2 .7 3.2 2.4 3.5 5.2",
   sessions: "M4 6.5h16V20H4zM4 10.5h16M8.5 3v4M15.5 3v4",
@@ -116,7 +124,7 @@ function Icon({ d, size = 18 }: { d: string; size?: number }) {
   );
 }
 
-const REPORT_SECTIONS: Exclude<BentoSection, "overview">[] = ["money", "sessions", "people", "live", "catalog", "trust", "health", "settings"];
+const REPORT_SECTIONS: Exclude<BentoSection, "overview">[] = ["analytics", "money", "sessions", "people", "live", "catalog", "trust", "health", "settings"];
 
 function sectionWord(s: BentoSection): string {
   return BENTO_SECTIONS.find((x) => x.id === s)?.label ?? s;
@@ -166,10 +174,9 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
   const [showAdd, setShowAdd] = useState(false);
   const focusAfter = useRef<string | null>(null);
   const [refresh, setRefresh] = useState<{ state: "idle" | "busy" | "failed"; from: number; sawPending: boolean }>({ state: "idle", from: 0, sawPending: false });
+  /** What Live View last read, while it is open: the header says the same number. */
+  const [liveRead, setLiveRead] = useState<{ now: number | null; asOfMs: number } | null>(null);
   const [panel, setPanel] = useState<"" | "report" | "names" | "filters">("");
-  const limits = customRangeLimits(nowMs);
-  const [fromDay, setFromDay] = useState(filters.custom?.from ?? limits.max);
-  const [toDay, setToDay] = useState(filters.custom?.to ?? limits.max);
   const [linkNote, setLinkNote] = useState("");
   const [expanded, setExpanded] = useState<BentoWidgetId | null>(null);
   // "Removed from Home" from a widget's menu, with a way back.
@@ -267,6 +274,10 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
     startTransition(() => router.refresh());
   };
 
+  const keepLiveRead = useCallback((now: number | null, asOfMs: number) => setLiveRead({ now, asOfMs }), []);
+  // The page itself knows how to ask at the door.
+  const doorEnded = useCallback(() => router.refresh(), [router]);
+
   const goSection = (s: BentoSection) => {
     // Leaving Home mid-edit keeps the edit, as Done would.
     if (draft) saveHome(draft);
@@ -275,39 +286,28 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
     window.scrollTo({ top: 0 });
   };
 
-  const setFilter = (key: "range" | "mode" | "country", value: string, fallback: string) =>
+  const setFilter = (key: "mode" | "country", value: string, fallback: string) =>
     setUrl((p) => {
       if (value === fallback) p.delete(key);
       else p.set(key, value);
-      // A preset range replaces picked dates.
-      if (key === "range") {
-        p.delete("from");
-        p.delete("to");
-      }
     }, true);
 
-  // Picked dates, checked the same way the server checks them (parseCustomRange).
-  const datesProblem =
-    !fromDay || !toDay
-      ? "Pick both dates."
-      : fromDay > toDay
-        ? "The start date is after the end date."
-        : fromDay < limits.min || toDay > limits.max
-          ? `Pick dates from ${limits.min} to ${limits.max}.`
-          : "";
-
-  const applyDates = () => {
-    if (datesProblem) return;
+  // The time range picker's choice: a quick range, or a stretch of one's own (checked again on the server).
+  const pickRange = (c: RangeChoice) =>
     setUrl((p) => {
-      p.set("range", "custom");
-      p.set("from", fromDay);
-      p.set("to", toDay);
+      p.delete("from");
+      p.delete("to");
+      if (c.range === "custom") {
+        p.set("range", "custom");
+        p.set("from", c.from);
+        p.set("to", c.to);
+      } else if (c.range === "today") p.delete("range");
+      else p.set("range", c.range);
     }, true);
-  };
 
   const clearFilters = () =>
     setUrl((p) => {
-      for (const k of ["range", "from", "to", "mode", "country"]) p.delete(k);
+      for (const k of ["mode", "country"]) p.delete(k);
     }, true);
 
   // The view as a link: the address already holds every filter.
@@ -515,9 +515,6 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
   const scope = [envName, bentoFiltersLabel(filters), filterWords.join(" · ") || "every mode and country"].join(" · ");
   // The filters in force beyond the default, each one removable on its own.
   const activeFilters: { key: string; label: string; remove: () => void }[] = [
-    ...(filters.range === "custom" && filters.custom
-      ? [{ key: "dates", label: bentoFiltersLabel(filters), remove: () => setFilter("range", "today", "today") }]
-      : []),
     ...(filters.mode !== "all"
       ? [{ key: "mode", label: filters.mode === "online" ? "Online" : "Home visit", remove: () => setFilter("mode", "all", "all") }]
       : []),
@@ -525,6 +522,10 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
       ? [{ key: "country", label: filters.country === "india" ? "India" : "Outside India", remove: () => setFilter("country", "all", "all") }]
       : []),
   ];
+  // Live View is always today and everyone, so it takes no range, filter, name or report.
+  const onLive = section === "liveview";
+  const activeNow = onLive && liveRead ? liveRead.now : (live?.now ?? null);
+  const badge = (id: BentoSection) => (id === "liveview" && onLive && liveRead ? (liveRead.now?.toLocaleString("en-IN") ?? "") : badges[id]);
   const title = section === "overview" ? "Stats dashboard" : sectionWord(section);
 
   const makePdf = async (base: string) => {
@@ -615,7 +616,7 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
         data={widgets[id]}
         span={span}
         tint={tile.tint}
-        extraClass={[compactHidden ? "bx-wide-only" : "", dragId === id ? "bx-dragging" : "", dropId === id ? "bx-dropping" : ""].filter(Boolean).join(" ")}
+        extraClass={[BENTO_KPI_WIDGETS.includes(id) ? "bx-kpi" : "", compactHidden ? "bx-wide-only" : "", dragId === id ? "bx-dragging" : "", dropId === id ? "bx-dropping" : ""].filter(Boolean).join(" ")}
         showArrow={section === "overview"}
         onOpenSection={() => goSection(bentoWidgetSection(id))}
         override={overrides[id] ?? null}
@@ -668,19 +669,20 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
                   <span>Stats</span>
                 </span>
               </span>
-              <span className="bx-env" role="group" aria-label="Which site's figures these are">
-                <span aria-current={envName === "Staging" ? "true" : undefined}>Staging</span>
-                <span aria-current={envName === "Production" ? "true" : undefined}>Production</span>
+              {/* Only the site these figures come from: staging says its data is test data. */}
+              <span className={`bx-env ${envName === "Staging" ? "staging" : "live"}`} data-testid="stats-env">
+                <span className="bx-envdot" aria-hidden="true" />
+                <span className="bx-srnote">Figures from </span>
+                {envName === "Staging" ? "Staging · test data" : "Production"}
               </span>
-              {envName === "Staging" && <span className="bx-chip amber">Test data</span>}
             </div>
             <span className="bx-livepill" data-testid="stats-live-pill">
               <span className="bx-livedot" aria-hidden="true" />
-              {live ? `Live · ${live.now.toLocaleString("en-IN")} active now` : "Live · can't tell right now"}
+              {activeNow !== null ? `Live · ${activeNow.toLocaleString("en-IN")} active now` : "Live · can't tell right now"}
               {refresh.state === "failed" ? (
                 <span className="bx-chip amber" role="status">{`Couldn't refresh · figures from ${formatClinicTime(nowMs)}`}</span>
               ) : (
-                <UpdatedAgo key={nowMs} />
+                <UpdatedAgo key={onLive && liveRead ? liveRead.asOfMs : nowMs} />
               )}
             </span>
             <div className="bx-row" style={{ gap: 8 }}>
@@ -715,9 +717,9 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
                     <Icon d={ICONS[s.id]} />
                   </span>
                   <span className="bx-navlabel">{s.label}</span>
-                  {badges[s.id] && (
-                    <span className="bx-badge" title={`${badges[s.id]} ${BADGE_MEANINGS[s.id] ?? ""}`.trim()}>
-                      {badges[s.id]}
+                  {badge(s.id) && (
+                    <span className="bx-badge" title={`${badge(s.id)} ${BADGE_MEANINGS[s.id] ?? ""}`.trim()}>
+                      {badge(s.id)}
                       {BADGE_MEANINGS[s.id] && <span className="bx-srnote">{` ${BADGE_MEANINGS[s.id]}`}</span>}
                     </span>
                   )}
@@ -731,23 +733,15 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
                   <span className="bx-crumbs">
                     <span>Stats</span>
                     <span aria-hidden="true">→</span>
-                    <span>{envName}</span>
-                    <span aria-hidden="true">→</span>
-                    <span>{bentoFiltersLabel(filters)}</span>
+                    <span>{onLive ? "Today, everyone" : bentoFiltersLabel(filters)}</span>
                     <span aria-hidden="true">·</span>
                     <span>All times IST</span>
                     {namesOn && <span className="bx-chip amber" data-testid="stats-names-on">{`Names shown until ${formatClinicTime(namesUntil)}`}</span>}
                   </span>
                   <h1 className="bx-title">{title}</h1>
                 </div>
-                <div className="bx-controls">
-                  <div className="bx-seg" role="group" aria-label="Time range for every widget">
-                    {BENTO_RANGES.map((r) => (
-                      <button key={r.key} type="button" aria-pressed={filters.range === r.key} onClick={() => setFilter("range", r.key, "today")}>
-                        {r.label}
-                      </button>
-                    ))}
-                  </div>
+                {!onLive && <div className="bx-controls">
+                  <RangePicker key={`${filters.range}:${filters.custom?.from ?? ""}:${filters.custom?.to ?? ""}`} filters={filters} nowMs={nowMs} onPick={pickRange} />
                   <button
                     type="button"
                     className="bx-pillbtn"
@@ -789,10 +783,10 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
                     <span className="bx-wide-text">Create report</span>
                     <span className="bx-phone-text">Report</span>
                   </button>
-                </div>
+                </div>}
               </div>
 
-              {(activeFilters.length > 0 || linkNote) && (
+              {!onLive && (activeFilters.length > 0 || linkNote) && (
                 <div className="bx-activebar">
                   {activeFilters.length > 0 && (
                     <ul className="bx-fchips" aria-label="Filters on">
@@ -819,7 +813,7 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
                 </div>
               )}
 
-              {panel === "filters" && (
+              {!onLive && panel === "filters" && (
                 <section className="bx-panel bx-noprint" id="bx-filters" aria-labelledby="bx-filters-title" data-testid="stats-filters-panel">
                   <div className="bx-editbar-row">
                     <h2 id="bx-filters-title">Filters for every widget</h2>
@@ -827,24 +821,6 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
                       <Icon d={ICONS.close} size={16} />
                     </button>
                   </div>
-                  <fieldset className="bx-fieldset">
-                    <legend className="bx-label">Dates</legend>
-                    <div className="bx-dates">
-                      <div className="bx-datefield">
-                        <DateField value={fromDay} onChange={setFromDay} label="From" dialogTitle="From which day?" minDateKey={limits.min} maxDateKey={limits.max} clearable={false} placeholder="Pick a day" className="bx-datebtn" />
-                      </div>
-                      <div className="bx-datefield">
-                        <DateField value={toDay} onChange={setToDay} label="To" dialogTitle="To which day?" minDateKey={limits.min} maxDateKey={limits.max} clearable={false} placeholder="Pick a day" className="bx-datebtn" />
-                      </div>
-                      <button type="button" className="bx-pillbtn dark" onClick={applyDates} disabled={!!datesProblem} aria-describedby="bx-dates-help">
-                        <Icon d={ICONS.calendar} size={16} />
-                        Show these dates
-                      </button>
-                    </div>
-                    <p id="bx-dates-help" className="bx-sub">
-                      {datesProblem || "Any days in the last 90, compared with as many days just before. Google Analytics widgets follow the Today to All buttons."}
-                    </p>
-                  </fieldset>
                   <fieldset className="bx-fieldset">
                     <legend className="bx-label">Mode</legend>
                     <div className="bx-pillrow">
@@ -873,7 +849,7 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
                 </section>
               )}
 
-              {panel === "names" && canReveal && !namesOn && (
+              {!onLive && panel === "names" && canReveal && !namesOn && (
                 <section className="bx-panel bx-noprint" aria-labelledby="bx-names-title">
                   <h2 id="bx-names-title">Show full names?</h2>
                   <p>{`Full names replace initials for you, in this browser, for the next 15 minutes. Your name and the time go in the admin activity log.`}</p>
@@ -947,7 +923,7 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
                 </div>
               )}
 
-              {panel === "report" && (
+              {!onLive && panel === "report" && (
                 <section className="bx-panel bx-noprint" aria-labelledby="bx-rep-title">
                   <h2 id="bx-rep-title">Create a report</h2>
                   <p>{`The figures on this page, as they stand: ${scope}.`}</p>
@@ -980,7 +956,12 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
                 </section>
               )}
 
-              <div className={`bx-grid${editing ? " bx-editing" : ""}`} data-testid={`stats-section-${section}`}>
+              {onLive && (
+                <div data-testid="stats-section-liveview">
+                  <LiveView dark={dark} askAgain={nowMs} onSection={goSection} onFigures={keepLiveRead} onDoorEnded={doorEnded} />
+                </div>
+              )}
+              {!onLive && <div className={`bx-grid${editing ? " bx-editing" : ""}${section === "analytics" ? " bx-analytics" : ""}`} data-testid={`stats-section-${section}`}>
                 {stacked.map((id) => card(id, visible.indexOf(id)))}
                 {editing && (
                   <div
@@ -999,7 +980,7 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
                     {visible.length === 0 ? "Home is empty. Add widgets from the bar above." : "Drop a widget here to move it to the end"}
                   </div>
                 )}
-              </div>
+              </div>}
             </main>
           </div>
         </div>

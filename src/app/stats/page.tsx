@@ -37,7 +37,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * The stats page (/stats), behind its door. A browser with a valid pass sees
- * the Bento board: nine sections (`?s=`), one set of filters for every widget
+ * the Bento board: ten sections (`?s=`), one set of filters for every widget
  * (`?range=`, `?mode=`, `?country=`) and a widget's own override
  * (`?f_<widget>=mode.country`); anyone else sees the door. While "Also ask for an admin sign-in"
  * is on, a viewer who is not an admin with Money access gets a plain 404 --

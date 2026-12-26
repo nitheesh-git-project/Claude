@@ -12,7 +12,7 @@ import { formatClinicDateShort, formatClinicTime } from "./formatDateTime";
 import { promoCodeState } from "./promoCodes";
 import { RISK_SEVERITY_LABELS, type RiskSeverity } from "./riskSignals";
 import { isUserActivityAction, USER_ACTIVITY_META } from "./userActivity";
-import { bentoFiltersNoun, istDayStart } from "./statsBento";
+import { bentoDayPreset, bentoFiltersNoun, istDayStart } from "./statsBento";
 import {
   countText,
   pctOf,
@@ -45,17 +45,17 @@ import {
 } from "./statsBentoCommon";
 import type { BActivity } from "./statsBentoInputs";
 
-/** "Live" means active in the last quarter of an hour. */
-export const LIVE_WINDOW_MS = 15 * MINUTE_MS;
+/** "Now" means active in the last five minutes, here and in Live View (statsLive.ts). */
+export const LIVE_WINDOW_MS = 5 * MINUTE_MS;
 
 const ROLE_WORD: Record<string, string> = { patient: "Patient", therapist: "Therapist", hospital: "Hospital", system: "System" };
 // Four hues checked for colour-blind readers, in a fixed order; a fifth or
 // later item is slate, never a repeated or a near-duplicate hue (teal2 sat
 // too close to brand to tell apart). Every item is named beside its mark.
 const TONES: BentoTone[] = ["brand", "amber", "indigo", "rose", "slate"];
-const toneAt = (i: number): BentoTone => TONES[Math.min(i, TONES.length - 1)];
+export const toneAt = (i: number): BentoTone => TONES[Math.min(i, TONES.length - 1)];
 
-function countryName(code: string | null | undefined): string {
+export function countryName(code: string | null | undefined): string {
   if (!code) return "Unknown";
   return countryInfo(code)?.name ?? code.toUpperCase();
 }
@@ -66,7 +66,7 @@ export const GA_NOTE = "Google Analytics isn't connected to this page yet. The f
 
 export type LivePulse = { now: number; publicNow: number; signedIn: number; lastAtMs: number | null };
 
-/** Who is on the site now: signed-in people who did something, and visitors who answered the cookie banner, in the last 15 minutes. */
+/** Who is on the site now: signed-in people who did something, and visitors who answered the cookie banner, in the last 5 minutes. */
 export function livePulse(c: Pick<BentoCtx, "inputs" | "nowMs">): LivePulse | null {
   if (!c.inputs.activity || !c.inputs.cookies) return null;
   const since = c.nowMs - LIVE_WINDOW_MS;
@@ -112,7 +112,7 @@ export function liveNow(c: BentoCtx): BentoWidgetData {
   return {
     id: "liveNow",
     title: "Live visitors",
-    subtitle: "Active in the last 15 minutes",
+    subtitle: "Active in the last 5 minutes",
     panes: [
       pane("All", pulse.now, [...signedEvents, ...c.inputs.cookies], "on the site now"),
       pane("Public", pulse.publicNow, c.inputs.cookies, "visitors answering the cookie banner"),
@@ -124,7 +124,7 @@ export function liveNow(c: BentoCtx): BentoWidgetData {
 // ---------------------------------------------------------------- Google Analytics widgets
 
 /** What a Google Analytics widget says while the page shows picked dates. */
-export const GA_CUSTOM_NOTE = "Google Analytics figures follow the Today, 7D, 30D, 90D and All buttons. Pick one of those to see visits.";
+export const GA_CUSTOM_NOTE = "Google Analytics keeps whole-day reports for Today, the last 7, 30 or 90 days and All time. Pick one of those in the time range to see visits.";
 
 /** The GA figures for this widget's range, or the widget to show instead. */
 function gaWindow(c: BentoCtx, id: "locations" | "sources", title: string, subtitle: string) {
@@ -132,18 +132,19 @@ function gaWindow(c: BentoCtx, id: "locations" | "sources", title: string, subti
   if (!ga || ga.state === "not-set-up") {
     return { blocked: { id, title, subtitle, panes: [{ label: "", blocks: [{ k: "empty", text: GA_NOTE, tone: "off" }] }] } as BentoWidgetData };
   }
-  // Google Analytics' reports are fetched for the preset ranges only; picked
-  // dates say so rather than show another window's visits as theirs.
-  if (c.f.range === "custom") {
+  // Google Analytics' reports are fetched for the whole-day presets only; a
+  // window of hours, yesterday or a picked stretch says so rather than show
+  // another window's visits as its own.
+  const range = bentoDayPreset(c.f);
+  if (!range) {
     return { blocked: { id, title, subtitle, panes: [{ label: "", blocks: [{ k: "empty", text: GA_CUSTOM_NOTE, tone: "off" }] }] } as BentoWidgetData };
   }
-  const range = c.f.range;
   if (ga.state !== "ok" || !ga.data?.byRange?.[range]) return { blocked: unreadableWidget(id, title) };
   return { data: ga.data, window: ga.data.byRange[range] };
 }
 
 /** "From Google Analytics · as of 10:52 am IST" -- its reports are kept for minutes, so say how fresh. */
-function gaSubtitle(asOfMs: number | undefined): string {
+export function gaSubtitle(asOfMs: number | undefined): string {
   return asOfMs ? `From Google Analytics · as of ${formatClinicTime(asOfMs)} IST` : "From Google Analytics";
 }
 
@@ -257,21 +258,27 @@ export function countries(c: BentoCtx): BentoWidgetData {
 
 // ---------------------------------------------------------------- what visitors did
 
+// The public pages by name. A path not listed here is "Other": the banner is
+// answered on sign-in doors and on this page too, and this page's readers
+// are not all admins, so a path is never printed as it is.
 const PAGE_WORDS: [RegExp, string][] = [
   [/^\/$/, "Home"],
   [/^\/conditions/, "Conditions"],
+  [/^\/book-home-visit/, "Book a home visit"],
   [/^\/book|^\/get-started/, "Book a session"],
-  [/^\/pric/, "Prices"],
-  [/^\/blog/, "Blog"],
   [/^\/home-visit/, "Home visits"],
-  [/^\/about/, "About"],
+  [/^\/how-it-works/, "How it works"],
+  [/^\/hospitals/, "For hospitals"],
+  [/^\/mission/, "Mission"],
+  [/^\/team/, "Team"],
+  [/^\/faq/, "FAQ"],
   [/^\/contact/, "Contact"],
+  [/^\/(privacy|terms|refunds|cookies|medical-disclaimer|grievances)/, "Legal pages"],
 ];
 
-function pageWord(path: string | null): string {
-  if (!path) return "Other";
-  for (const [re, w] of PAGE_WORDS) if (re.test(path)) return w;
-  return path.split("?")[0].replace(/^\//, "").split("/")[0].replace(/-/g, " ") || "Other";
+export function pageWord(path: string | null): string {
+  const clean = (path ?? "").split(/[?#]/)[0];
+  return PAGE_WORDS.find(([re]) => re.test(clean))?.[1] ?? "Other";
 }
 
 export function actions(c: BentoCtx): BentoWidgetData {
@@ -383,8 +390,10 @@ export function feed(c: BentoCtx): BentoWidgetData {
 
 // ---------------------------------------------------------------- funnel
 
-function funnelPane(c: BentoCtx, mode: "all" | "online" | "home"): BentoBlock[] {
-  const b = { fromMs: istDayStart(c.nowMs) - 29 * DAY_MS, toMs: istDayStart(c.nowMs) + DAY_MS };
+export type FunnelSteps = { visited: number; signedUp: number; started: number; paid: number };
+
+/** New visitors, the patients who joined, those who booked and those who paid, in one stretch. */
+export function funnelSteps(c: BentoCtx, b: { fromMs: number; toMs: number }, mode: "all" | "online" | "home"): FunnelSteps {
   const visited = new Set((c.inputs.cookies ?? []).filter((x) => within(x.created_at, b)).map((x) => x.visitor_id)).size;
   const fresh = new Set((c.inputs.profiles ?? []).filter((p) => p.role === "patient" && within(p.created_at, b)).map((p) => p.id));
   const appts = (c.inputs.appointments ?? []).filter((a) => fresh.has(a.patient_id) && (mode === "all" || (mode === "home") === (a.visit_mode === "home_visit")));
@@ -393,9 +402,15 @@ function funnelPane(c: BentoCtx, mode: "all" | "online" | "home"): BentoBlock[] 
     (c.inputs.payments ?? []).filter((p) => isCaptured(p) && fresh.has(p.patient_id) && within(p.captured_at, b)).map((p) => p.patient_id)
   );
   const paid = mode === "all" ? paidIds.size : new Set(appts.filter((a) => paidIds.has(a.patient_id) && a.payment_status === "paid").map((a) => a.patient_id)).size;
+  return { visited, signedUp: fresh.size, started, paid };
+}
+
+function funnelPane(c: BentoCtx, mode: "all" | "online" | "home"): BentoBlock[] {
+  const b = { fromMs: istDayStart(c.nowMs) - 29 * DAY_MS, toMs: istDayStart(c.nowMs) + DAY_MS };
+  const { visited, signedUp, started, paid } = funnelSteps(c, b, mode);
   const steps = [
     { label: "Visited", v: visited },
-    { label: "Signed up", v: fresh.size },
+    { label: "Signed up", v: signedUp },
     { label: "Started booking", v: started },
     { label: "Paid", v: paid },
   ];

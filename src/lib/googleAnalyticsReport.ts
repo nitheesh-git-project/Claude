@@ -43,8 +43,13 @@ export function gaDateRanges(nowMs: number): { name: BentoRange; startDate: stri
 
 export const GA_ROW_LIMIT = 50;
 
+/** How many days of daily visits are read: the page's longest range (90
+ *  days) and as many before it, to compare with. */
+export const GA_DAILY_DAYS = 180;
+
 /** The body of one `batchRunReports` call: cities and channels, for the
- *  four windows and for all time. */
+ *  four windows and for all time, and visits per day and device. GA4 takes
+ *  five reports in one batch, so this is a full one. */
 export function gaBatchRequest(nowMs: number) {
   const windows = gaDateRanges(nowMs);
   const all = [{ name: "all", startDate: GA_EPOCH, endDate: istDate(nowMs) }];
@@ -62,7 +67,15 @@ export function gaBatchRequest(nowMs: number) {
     orderBys: [{ metric: { metricName: "sessions" }, desc: true }],
     limit: GA_ROW_LIMIT * windows.length,
   });
-  return { requests: [cities(windows), cities(all), channels(windows), channels(all)] };
+  const daily = {
+    dateRanges: [{ startDate: istDate(nowMs - (GA_DAILY_DAYS - 1) * DAY_MS), endDate: istDate(nowMs) }],
+    dimensions: [{ name: "date" }, { name: "deviceCategory" }],
+    metrics: [{ name: "sessions" }],
+    orderBys: [{ dimension: { dimensionName: "date" } }],
+    // Phone, tablet, desktop and TV, a row each per day.
+    limit: GA_DAILY_DAYS * 6,
+  };
+  return { requests: [cities(windows), cities(all), channels(windows), channels(all), daily] };
 }
 
 /** The body of one `runRealtimeReport` call: who is on the site in the last
@@ -76,11 +89,51 @@ export function gaRealtimeRequest() {
   };
 }
 
+// ---- Live View: who is on the site this moment, asked for on its own and
+// often, because the page above re-reads once a minute at most.
+
+/** Where people are: the last 5 minutes, and the last 30. */
+export function gaLiveRequest() {
+  return {
+    dimensions: [{ name: "city" }, { name: "country" }],
+    metrics: [{ name: "activeUsers" }],
+    minuteRanges: [
+      { name: "now", startMinutesAgo: 4, endMinutesAgo: 0 },
+      { name: "recent", startMinutesAgo: 29, endMinutesAgo: 0 },
+    ],
+    orderBys: [{ metric: { metricName: "activeUsers" }, desc: true }],
+    limit: 200,
+  };
+}
+
+export type GaLive = {
+  /** Active in the last 5 minutes. */
+  now: number;
+  /** Active in the last 30 minutes, by town. */
+  places: GaCity[];
+};
+export type GaLiveInput = { state: "not-set-up" } | { state: "unreadable" } | { state: "ok"; data: GaLive };
+
+export function parseGaLive(people: unknown): GaLive {
+  if (!people || typeof people !== "object") throw new Error("unexpected Google Analytics realtime answer");
+  let now = 0;
+  const places: GaCity[] = [];
+  for (const r of records(people as Report, "all")) {
+    if (r.dims.dateRange === "now") now += r.metric;
+    else if (r.metric > 0) places.push({ city: gaLabel(r.dims.city, ""), country: gaLabel(r.dims.country, ""), users: r.metric });
+  }
+  return { now, places };
+}
+
 export type GaCity = { city: string; country: string; users: number };
 export type GaChannel = { channel: string; sessions: number };
 export type GaWindow = { cities: GaCity[]; channels: GaChannel[]; users: number; sessions: number };
+/** One IST day's visits on one kind of device; `date` is "YYYY-MM-DD". */
+export type GaDay = { date: string; device: string; sessions: number };
 export type GaData = {
   byRange: Record<BentoRange, GaWindow>;
+  /** Visits per day and device, the last GA_DAILY_DAYS days, oldest first. */
+  daily: GaDay[];
   /** Active in the last 30 minutes; null when the realtime read failed. */
   now: { users: number; countries: { country: string; users: number }[] } | null;
   /** When Google answered the reports shown (they are kept for a while), so
@@ -132,7 +185,7 @@ export function gaLabel(value: string | undefined, fallback: string): string {
  *  shape: a half-read GA answer is shown as unreadable, never summed. */
 export function parseGa(batch: unknown, realtime: unknown): GaData {
   const reports = (batch as { reports?: Report[] } | null)?.reports;
-  if (!Array.isArray(reports) || reports.length !== 4) throw new Error("unexpected Google Analytics batch answer");
+  if (!Array.isArray(reports) || reports.length !== 5) throw new Error("unexpected Google Analytics batch answer");
   const byRange = Object.fromEntries(
     RANGES.map((r) => [r, { cities: [] as GaCity[], channels: [] as GaChannel[], users: 0, sessions: 0 }])
   ) as Record<BentoRange, GaWindow>;
@@ -167,13 +220,19 @@ export function parseGa(batch: unknown, realtime: unknown): GaData {
     w.sessions = w.channels.reduce((s, c) => s + c.sessions, 0);
   }
 
+  const daily: GaDay[] = [];
+  for (const rec of records(reports[4], "all")) {
+    const d = /^(\d{4})(\d{2})(\d{2})$/.exec(rec.dims.date ?? "");
+    if (d) daily.push({ date: `${d[1]}-${d[2]}-${d[3]}`, device: gaLabel(rec.dims.deviceCategory, "unknown").toLowerCase(), sessions: rec.metric });
+  }
+
   let now: GaData["now"] = null;
   const rt = records(realtime as Report | undefined, "today");
   if (realtime && typeof realtime === "object") {
     const countries = rt.map((r) => ({ country: gaLabel(r.dims.country, "Unknown"), users: r.metric })).filter((c) => c.users > 0);
     now = { users: countries.reduce((s, c) => s + c.users, 0), countries };
   }
-  return { byRange, now };
+  return { byRange, daily, now };
 }
 
 // How the stats page signs in to Google Analytics, read from the server's

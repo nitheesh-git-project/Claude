@@ -1,6 +1,6 @@
 import "server-only";
 import { googleRequest, type GoogleCredentials } from "@/lib/googleApi";
-import { gaBatchRequest, gaConfig, gaRealtimeRequest, istDate, parseGa, type GaAuth, type GaData, type GaInput } from "@/lib/googleAnalyticsReport";
+import { gaBatchRequest, gaConfig, gaLiveRequest, gaRealtimeRequest, istDate, parseGa, parseGaLive, type GaAuth, type GaData, type GaInput, type GaLiveInput } from "@/lib/googleAnalyticsReport";
 
 // Reads the stats page's Google Analytics figures through the GA4 Data API,
 // read-only, signed in one of two ways (see gaConfig in googleAnalyticsReport.ts):
@@ -77,4 +77,35 @@ export async function loadGaInput(nowMs: number): Promise<GaInput> {
     console.error("Google Analytics read failed:", error instanceof Error ? error.message : error);
     return { state: "unreadable" };
   }
+}
+
+// Live View asks every ten seconds while it is open. Google counts what one
+// property may ask in a day, so an answer is shared by everyone looking for
+// twenty seconds; a failure is kept as long as the reports' is.
+const LIVE_TTL_MS = 20_000;
+let keptLive: Kept<GaLiveInput> | null = null;
+
+/** Who is on the site this moment, for Live View (statsLive.ts). */
+export async function loadGaLive(): Promise<GaLiveInput> {
+  const config = gaConfig(process.env);
+  if (!config) return { state: "not-set-up" };
+  const now = Date.now();
+  const key = config.propertyId;
+  const ttl = keptLive?.value.state === "unreadable" ? FAILURE_TTL_MS : LIVE_TTL_MS;
+  if (fresh(keptLive, key, ttl, now)) return keptLive.value;
+  let value: GaLiveInput;
+  try {
+    const answer = await googleRequest(gaClient(config.auth), {
+      url: `${API}/properties/${config.propertyId}:runRealtimeReport`,
+      method: "POST",
+      data: gaLiveRequest(),
+      timeout: TIMEOUT_MS,
+    });
+    value = { state: "ok", data: parseGaLive(answer) };
+  } catch (error) {
+    console.error("Google Analytics live read failed:", error instanceof Error ? error.message : error);
+    value = { state: "unreadable" };
+  }
+  keptLive = { key, at: now, value };
+  return value;
 }

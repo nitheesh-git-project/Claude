@@ -48,11 +48,11 @@ import {
   within,
 } from "./statsBentoCommon";
 import type { BAppt, BentoInputs, BPayment } from "./statsBentoInputs";
-import { bentoFilterDays, bentoFiltersNoun, bentoRangeNoun, istDayStart } from "./statsBento";
+import { bentoDayPreset, bentoFilterDays, bentoFiltersNoun, bentoRangeNoun, istDayStart } from "./statsBento";
 import type { StatsSnapshot } from "./statsOverview";
 import { compareFigures } from "./statsCompare";
 
-function maps(inputs: BentoInputs) {
+export function maps(inputs: BentoInputs) {
   const apptById = new Map((inputs.appointments ?? []).map((a) => [a.id, a]));
   const packCountry = new Map((inputs.packages ?? []).map((p) => [p.id, p.pricing_country]));
   const names = new Map((inputs.profiles ?? []).map((p) => [p.id, p]));
@@ -61,7 +61,7 @@ function maps(inputs: BentoInputs) {
 }
 
 /** Captured payments in [from, to) that pass the widget's filters. */
-function capturedIn(c: BentoCtx, b: { fromMs: number; toMs: number }, f = c.f): BPayment[] {
+export function capturedIn(c: BentoCtx, b: { fromMs: number; toMs: number }, f = c.f): BPayment[] {
   const { apptById, packCountry } = maps(c.inputs);
   return (c.inputs.payments ?? []).filter(
     (p) => isCaptured(p) && within(p.captured_at, b) && paymentMatches(p, f, apptById, packCountry)
@@ -69,21 +69,21 @@ function capturedIn(c: BentoCtx, b: { fromMs: number; toMs: number }, f = c.f): 
 }
 
 /** Cash a therapist took at the door, in [from, to), for matching sessions. */
-function cashIn(c: BentoCtx, b: { fromMs: number; toMs: number }, f = c.f): BAppt[] {
+export function cashIn(c: BentoCtx, b: { fromMs: number; toMs: number }, f = c.f): BAppt[] {
   return (c.inputs.appointments ?? []).filter(
     (a) => (a.cash_collected_amount_paise ?? 0) > 0 && within(a.cash_collected_at, b) && apptMatches(a, f)
   );
 }
 
-function sumPaid(payments: BPayment[]): number {
+export function sumPaid(payments: BPayment[]): number {
   return payments.reduce((s, p) => s + capturedPaise(p), 0);
 }
-function sumCash(appts: BAppt[]): number {
+export function sumCash(appts: BAppt[]): number {
   return appts.reduce((s, a) => s + (a.cash_collected_amount_paise ?? 0), 0);
 }
 
 /** What a payment was for, in a word or two. */
-function paymentWhat(p: BPayment, c: BentoCtx): string {
+export function paymentWhat(p: BPayment, c: BentoCtx): string {
   const { apptById, cats } = maps(c.inputs);
   if (p.purpose === "session_package") return "Programme";
   if (p.purpose === "home_visit_package") return "Home pack";
@@ -139,14 +139,15 @@ export function moneyHero(c: BentoCtx): BentoWidgetData {
     blocks.push({ k: "bars", label: `Money in by hour today, ${inr(total)} in all`, values: hours.slice(from, nowHour + 1), points: Array.from({ length: nowHour + 1 - from }, (_, i) => hourPoint(from + i)), tone: "brand", axis: [`${from === 0 ? "12" : from} AM`, "", "Now"], height: 56, highlightLast: true, paise: true });
   } else {
     // The range's own last days (picked dates end where they end, not today), at most 30 bars.
-    const n = Math.max(1, Math.min(30, bentoFilterDays(c.f)));
+    // A window of hours shows the one or two days it touches.
+    const n = Math.max(1, Math.min(30, bentoFilterDays(c.f, c.nowMs)));
     const days = lastDays(n, Math.min(c.nowMs, b.toMs - 1));
     const values = perDay(
       [...paid.map((p) => ms(p.captured_at)), ...cash.map((a) => ms(a.cash_collected_at))],
       days,
       [...paid.map(capturedPaise), ...cash.map((a) => a.cash_collected_amount_paise ?? 0)]
     );
-    blocks.push({ k: "bars", label: c.f.range === "custom" ? `Money in per day, ${bentoFiltersNoun(c.f)}${n < bentoFilterDays(c.f) ? ` (the last ${n} days)` : ""}` : `Money in per day, last ${n} days`, values, points: dayPoints(days, b.toMs > c.nowMs), tone: "brand", axis: dayAxis(days, b.toMs > c.nowMs), height: 56, highlightLast: true, paise: true });
+    blocks.push({ k: "bars", label: !bentoDayPreset(c.f) ? `Money in per day, ${bentoFiltersNoun(c.f)}${n < bentoFilterDays(c.f, c.nowMs) ? ` (the last ${n} days)` : ""}` : `Money in per day, last ${n} days`, values, points: dayPoints(days, b.toMs >= c.nowMs), tone: "brand", axis: dayAxis(days, b.toMs >= c.nowMs), height: 56, highlightLast: true, paise: true });
   }
   // Top earners: what the money was for.
   const byWhat = new Map<string, number>();
@@ -244,7 +245,9 @@ function ordersPane(c: BentoCtx, range: "today" | "7d" | "30d", label: string): 
 
 export function orders(c: BentoCtx): BentoWidgetData {
   if (!c.inputs.payments) return unreadableWidget("orders", "Orders");
-  const start: "today" | "7d" | "30d" = c.f.range === "7d" ? "7d" : c.f.range === "today" ? "today" : "30d";
+  // The pane nearest the page's range: a window of hours opens Today, yesterday 7D.
+  const r = c.f.range;
+  const start: "today" | "7d" | "30d" = r === "7d" || r === "yesterday" ? "7d" : r === "today" || r === "15m" || r === "1h" || r === "6h" || r === "24h" ? "today" : "30d";
   const panes = (["today", "7d", "30d"] as const).map((r) => ({ label: r === "today" ? "Today" : r.toUpperCase(), blocks: ordersPane(c, r, r) }));
   // The pane matching the page's range opens first.
   const first = panes.findIndex((p) => p.label.toLowerCase() === (start === "today" ? "today" : start));
