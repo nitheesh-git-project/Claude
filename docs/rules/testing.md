@@ -14,7 +14,7 @@ The commands, the three schema checks, the two gears, the SQL check files, the e
 
 Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS v4 ·
 Supabase (Postgres, Auth, Storage, Realtime) · Razorpay · Google
-Calendar/Meet (`googleapis`) · `motion` for animation · Font Awesome ·
+Calendar/Meet (direct REST calls, `src/lib/googleApi.ts`) · `motion` for animation · Font Awesome ·
 `libphonenumber-js` · `pdf-lib` (every PDF this app generates: the
 patient's health profile and the admin's table exports).
 

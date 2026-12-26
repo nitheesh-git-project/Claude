@@ -1,4 +1,4 @@
-import type { OAuth2Client } from "google-auth-library";
+import { googleRequest, type GoogleCredentials } from "@/lib/googleApi";
 
 /**
  * Google Meet's default access type is TRUSTED: only signed-in Google users
@@ -71,7 +71,7 @@ export function meetingCodeFromLink(meetLink: string | null | undefined): string
  * scripts/get-google-refresh-token.mjs).
  */
 export async function openMeetSpaceAccess(
-  auth: OAuth2Client,
+  auth: GoogleCredentials,
   meetLink: string
 ): Promise<true | { error: string }> {
   const code = meetingCodeFromLink(meetLink);
@@ -79,16 +79,17 @@ export async function openMeetSpaceAccess(
     return { error: `Could not read a meeting code from Meet link "${meetLink}"` };
   }
   try {
-    const space = await auth.request<MeetSpace>({
+    const space = await googleRequest<MeetSpace>(auth, {
       url: `${MEET_API_BASE}/spaces/${encodeURIComponent(code)}`,
       method: "GET",
     });
-    const name = space.data?.name;
+    const name = space?.name;
     if (!name) {
       return { error: "Meet API did not return a space name" };
     }
-    await auth.request({
-      url: `${MEET_API_BASE}/${name}?updateMask=config.accessType`,
+    await googleRequest(auth, {
+      url: `${MEET_API_BASE}/${name}`,
+      params: { updateMask: "config.accessType" },
       method: "PATCH",
       data: { config: { accessType: "OPEN" } },
     });
