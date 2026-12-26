@@ -3,11 +3,17 @@
  *
  * `navigator.onLine` alone is not enough: it reads true on a Wi-Fi network
  * with no uplink, which is the common failure. So a request that dies with
- * a browser network error also marks the connection down, and any request
+ * a browser network error asks our own site one question, and only no answer
+ * there marks the connection down: one dead request is not a dead connection
+ * (an ad blocker stopping a tracker, or a network that blocks the database's
+ * address, both said "You're offline" to people who were not). Any request
  * that comes back (or the browser's `online` event) marks it up again.
  * Client-only: every function is a no-op on the server.
  */
-import { isNetworkFailureMessage, OFFLINE_MESSAGE } from "./networkError";
+import { isNetworkFailureMessage, OFFLINE_MESSAGE, UNREACHABLE_MESSAGE } from "./networkError";
+
+/** How long our own site has to answer before the connection counts as down. */
+const OWN_SITE_TIMEOUT_MS = 4000;
 
 const listeners = new Set<() => void>();
 let failed = false;
@@ -39,13 +45,32 @@ function setFailed(next: boolean) {
 /**
  * Wraps window.fetch once. A rejected request whose error is the browser's
  * generic network text gets our wording in place (same TypeError, so any
- * `instanceof` check still holds) and flips the status; a resolved request
- * clears it. Never changes a response, never swallows an error.
+ * `instanceof` check still holds): "no internet" when our own site does not
+ * answer either, which also flips the status, and "couldn't connect to our
+ * server" when it does. A resolved request clears the status. Never changes a response, never swallows an error.
  */
 export function installNetworkGuard(): () => void {
   if (typeof window === "undefined" || installed) return () => {};
   installed = true;
   const original = window.fetch.bind(window);
+  // Several requests often die together; they share one question.
+  let asking: Promise<boolean> | null = null;
+  const ownSiteAnswers = () => {
+    if (navigator.onLine === false) return Promise.resolve(false);
+    asking ??= original("/icon.png", {
+      method: "HEAD",
+      cache: "no-store",
+      signal: AbortSignal.timeout(OWN_SITE_TIMEOUT_MS),
+    })
+      .then(
+        () => true,
+        () => false
+      )
+      .finally(() => {
+        asking = null;
+      });
+    return asking;
+  };
   const guarded: typeof window.fetch = async (...args) => {
     try {
       const res = await original(...args);
@@ -53,8 +78,9 @@ export function installNetworkGuard(): () => void {
       return res;
     } catch (err) {
       if (err instanceof TypeError && isNetworkFailureMessage(err.message)) {
-        setFailed(true);
-        err.message = OFFLINE_MESSAGE;
+        const online = await ownSiteAnswers();
+        setFailed(!online);
+        err.message = online ? UNREACHABLE_MESSAGE : OFFLINE_MESSAGE;
       }
       throw err;
     }

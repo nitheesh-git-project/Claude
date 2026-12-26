@@ -846,7 +846,7 @@ is invisible to any tooling here.
   -- call it from a validator after `setError`, as both booking wizards do; and
   `ErrorAutoScroll` (mounted in the root layout) brings any banner in the app's
   error style (`[data-form-error]`, or `bg-red-50` + `border-red-200`) into view
-  when it appears within ~1.5s of a tap/key/submit and is outside the viewport.
+  when it appears within ~1.5s of a tap or key, or 20s of a submit, and is outside the viewport.
   A new form's validator should name the field, not rely on the safety net;
   `data-no-autoscroll` opts a region out.
 - **Money prints through `src/lib/formatMoney.ts`, never a local
@@ -948,11 +948,16 @@ is invisible to any tooling here.
   failed", Chrome "Failed to fetch"; a sign-in box that prints that tells a
   patient with a right password that something broke. `OfflineBanner` (root
   layout) installs `installNetworkGuard` (`src/lib/networkStatus.ts`), which
-  rewrites a rejected request's generic network text to `OFFLINE_MESSAGE`
-  (`src/lib/networkError.ts`) so every `e.message` consumer shows ours, and
-  draws one "You're offline" banner until a request gets through. Do not
+  rewrites a rejected request's generic network text so every `e.message`
+  consumer shows ours. One dead request is not a dead connection: it asks our
+  own site first. No answer there is `OFFLINE_MESSAGE` and one "You're offline"
+  banner until a request gets through; an answer is `UNREACHABLE_MESSAGE`
+  (`src/lib/networkError.ts`) and no banner. An ad blocker stopping a tracker,
+  or a network blocking the database, used to say "offline" to people who were
+  not. Sign-in requests give up after 15 s (`src/lib/supabase/authDeadline.ts`)
+  and a sign-in box shows `signInErrorMessage(error)`, never `error.message`. Do not
   match a browser's wording in a component; use `friendlyErrorMessage`.
-  Guard: `CHROME-012`.
+  Guards: `CHROME-012`, `CHROME-014`.
 - **Never hold a copy of a row in `useState` for a pop-up.** Keep the id and look
   the row up in the props (`ProfileSessionList`, `AdminCalendarTab`): a refresh
   replaces props, not state, so a copied row showed the old price and history.

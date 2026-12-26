@@ -5,6 +5,7 @@ import { useStepScroll } from "@/lib/useStepScroll";
 import { formatClinicDateTime } from "@/lib/formatDateTime";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { signInErrorMessage } from "@/lib/networkError";
 import { createClient } from "@/lib/supabase/client";
 import { PROGRAMME_NEEDS_RECOMMENDATION } from "@/lib/consultationFirst";
 import { payForAppointment, preloadRazorpayScript } from "@/lib/razorpay";
@@ -958,6 +959,10 @@ export default function BookingWizard({
             password,
           });
           if (!signInError && signedIn.session) return { ok: true };
+          // No answer is not a wrong password.
+          if (signInError && (!signInError.status || signInError.status >= 500)) {
+            return { ok: false, message: signInErrorMessage(signInError), fieldId: null };
+          }
           return {
             ok: false,
             message:
@@ -966,7 +971,7 @@ export default function BookingWizard({
           };
         }
         if (signUpError) {
-          const message = signUpError.message;
+          const message = signInErrorMessage(signUpError);
           return {
             ok: false,
             message,

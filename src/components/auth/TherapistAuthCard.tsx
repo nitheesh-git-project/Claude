@@ -3,6 +3,7 @@
 import { useState } from "react";
 import PhoneCodeSignIn from "@/components/auth/PhoneCodeSignIn";
 import { createClient } from "@/lib/supabase/client";
+import { signInErrorMessage } from "@/lib/networkError";
 import AuthSplitLayout from "./AuthSplitLayout";
 import { isValidEmail } from "@/lib/validateEmail";
 import { isValidStoredPhone } from "@/lib/phoneNumber";
@@ -55,7 +56,7 @@ export default function TherapistAuthCard({
     });
     if (error) {
       setLoading(false);
-      setError(error.message);
+      setError(signInErrorMessage(error));
       return;
     }
     // Left in the loading state deliberately -- a hard navigation is about
@@ -155,7 +156,7 @@ export default function TherapistAuthCard({
     });
     if (error) {
       setLoading(false);
-      setError(error.message);
+      setError(signInErrorMessage(error));
       return;
     }
 
@@ -227,7 +228,7 @@ export default function TherapistAuthCard({
         </div>
 
         {error && (
-          <div className="mb-4 text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
+          <div role="alert" className="mb-4 text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
             {error}
           </div>
         )}

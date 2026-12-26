@@ -15,6 +15,19 @@
 export const OFFLINE_MESSAGE =
   "No internet connection. Please connect to the internet and try again.";
 
+/**
+ * The internet works (our own pages answer) but this request got nowhere:
+ * the database's address is down, or this network blocks it. Never said as
+ * "no internet": the person can see that it is not true. The fix named here
+ * is the one a person can try.
+ */
+export const UNREACHABLE_MESSAGE =
+  "We couldn't connect to our server, though your internet is working. Please try again. If it keeps happening, switch between Wi-Fi and mobile data.";
+
+/** A sign-in request the service itself failed to answer. */
+export const SERVICE_DOWN_MESSAGE =
+  "Sign-in isn't working just now. This is a problem on our side. Please try again in a few minutes.";
+
 const PATTERNS = [
   /^load failed$/i,
   /failed to fetch/i,
@@ -47,4 +60,14 @@ export function friendlyErrorMessage(error: unknown, fallback: string): string {
         : "";
   if (isNetworkFailureMessage(message)) return OFFLINE_MESSAGE;
   return message || fallback;
+}
+
+/**
+ * The text a sign-in or registration box shows for a Supabase Auth error. Its
+ * own refusals ("Invalid login credentials") are kept; a server failure reads
+ * as "HTTP 504" or "{}" there, which tells nobody anything.
+ */
+export function signInErrorMessage(error: { message: string; status?: number }): string {
+  if (typeof error.status === "number" && error.status >= 500) return SERVICE_DOWN_MESSAGE;
+  return friendlyErrorMessage(error.message, SERVICE_DOWN_MESSAGE);
 }
