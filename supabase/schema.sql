@@ -23352,3 +23352,68 @@ begin
   alter publication supabase_realtime add table hospital_payout_requests;
 exception when duplicate_object then null;
 end $$;
+
+-- =====================================================================
+-- The owner's phone widget (docs/rules/ops-security.md, "The phone widget
+-- reads a private sheet"; src/lib/statsWidgetServer.ts).
+--
+-- Every five minutes the app writes today's totals to one private Google
+-- Sheet. The timer is this job; the target and the secret are the two Vault
+-- entries the maintenance sweep already uses (`maintenance_url`,
+-- `cron_secret`), so there is nothing new to set in the database. An app with
+-- no sheet set up answers "not-set-up" and does nothing.
+create or replace function public.call_stats_widget()
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  target text;
+  secret text;
+  request_id bigint;
+begin
+  if to_regclass('vault.decrypted_secrets') is null then
+    return 'skipped: Vault is not available on this database';
+  end if;
+  if not exists (select 1 from pg_extension where extname = 'pg_net') then
+    return 'skipped: pg_net is not installed on this database';
+  end if;
+  execute $q$select decrypted_secret from vault.decrypted_secrets
+             where name = 'maintenance_url' order by created_at desc limit 1$q$ into target;
+  execute $q$select decrypted_secret from vault.decrypted_secrets
+             where name = 'cron_secret' order by created_at desc limit 1$q$ into secret;
+  target := nullif(btrim(coalesce(target, '')), '');
+  secret := nullif(btrim(coalesce(secret, '')), '');
+  if target is null or secret is null then
+    return 'skipped: set maintenance_url and cron_secret in Vault';
+  end if;
+
+  select net.http_post(
+    url := rtrim(target, '/') || '/api/cron/stats-widget',
+    body := '{}'::jsonb,
+    headers := jsonb_build_object(
+      'Authorization', 'Bearer ' || secret,
+      'Content-Type', 'application/json'
+    ),
+    timeout_milliseconds := 30000
+  ) into request_id;
+  return 'queued: pg_net request ' || request_id;
+end;
+$$;
+
+revoke all on function public.call_stats_widget() from public;
+revoke all on function public.call_stats_widget() from anon;
+revoke all on function public.call_stats_widget() from authenticated;
+grant execute on function public.call_stats_widget() to service_role;
+
+-- As the sweep's job: scheduling the same name again keeps exactly one.
+do $$
+begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron')
+     and exists (select 1 from pg_extension where extname = 'pg_net') then
+    perform cron.schedule('stats-widget', '*/5 * * * *', 'select public.call_stats_widget()');
+  else
+    raise warning 'stats-widget not scheduled: pg_cron or pg_net is missing on this database';
+  end if;
+end $$;

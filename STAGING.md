@@ -171,7 +171,9 @@ select public.call_maintenance_sweep();  -- "queued: ..." once both exist
 select status_code, content from net._http_response order by created desc limit 1;  -- 200 {"ok":true,...}
 ```
 
-Until both exist the job runs and does nothing. `.github/workflows/maintenance.yml`
+Until both exist the job runs and does nothing. The same two entries serve the
+`stats-widget` job (the owner's phone widget, every 5 minutes); its sheet is set
+up on production only, so on staging it answers "not-set-up". `.github/workflows/maintenance.yml`
 remains as a backup timer; GitHub delays its schedule (13 runs instead of
 ~336 in the week to 2026-12-12), which is why it is not the main one.
 

@@ -1,6 +1,7 @@
 import "server-only";
 import { googleRequest, type GoogleCredentials } from "@/lib/googleApi";
 import { gaBatchRequest, gaConfig, gaLiveRequest, gaRealtimeRequest, istDate, parseGa, parseGaLive, type GaAuth, type GaData, type GaInput, type GaLiveInput } from "@/lib/googleAnalyticsReport";
+import { gaWidgetRequest, parseGaWidget, type GaWidget } from "@/lib/statsWidget";
 
 // Reads the stats page's Google Analytics figures through the GA4 Data API,
 // read-only, signed in one of two ways (see gaConfig in googleAnalyticsReport.ts):
@@ -108,4 +109,22 @@ export async function loadGaLive(): Promise<GaLiveInput> {
   }
   keptLive = { key, at: now, value };
   return value;
+}
+
+/** Today's and yesterday's visits by hour, for the phone widget's sheet (statsWidget.ts). Null when Google is not connected or could not be read. */
+export async function loadGaWidget(nowMs: number): Promise<GaWidget | null> {
+  const config = gaConfig(process.env);
+  if (!config) return null;
+  try {
+    const answer = await googleRequest(gaClient(config.auth), {
+      url: `${API}/properties/${config.propertyId}:batchRunReports`,
+      method: "POST",
+      data: gaWidgetRequest(nowMs),
+      timeout: TIMEOUT_MS,
+    });
+    return parseGaWidget(answer, nowMs);
+  } catch (error) {
+    console.error("Google Analytics widget read failed:", error instanceof Error ? error.message : error);
+    return null;
+  }
 }

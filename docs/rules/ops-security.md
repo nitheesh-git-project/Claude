@@ -573,6 +573,29 @@ client is the only writer and the log is append-only from any session.
     the debug bar, and is `noindex`.
   Tests: `statsDoor.test.ts` (the names pass too), `statsOverview.test.ts`, `statsBento.test.ts` (picked dates and the time range too), `statsBentoColumns.test.ts`, `statsBentoCards.test.ts`, `statsOwed.test.ts`, `statsRangePicker.test.ts`, `statsCompare.test.ts`, `statsDrill.test.ts`, `statsGoals.test.ts`, `statsWeekly.test.ts`; `e2e/stats-door.spec.ts`; `/stats` is in the
   accessibility scan's `PAGES`.
+- **The phone widget reads a private sheet, never this site.** A phone
+  widget has nowhere safe to keep a password, so the site is not opened up
+  for one. Every 5 minutes (pg_cron `stats-widget` -> `/api/cron/stats-widget`,
+  the same `CRON_SECRET` door as the sweep, `src/lib/cronAuth.ts`)
+  `statsWidgetServer.ts` writes today's totals to one private Google Sheet,
+  and the owner's widget reads that through their own Google sign-in.
+  - **Totals and times only.** No name, contact, condition, address, id or
+    session code is read for it or written; the one thing about a single
+    session is when the next one starts. Anything more needs the owner's yes
+    first: whoever the sheet is shared with can read it.
+  - The figures are pure in `statsWidget.ts`. Sales come from `salesOf`, so
+    they match `/stats`. The comparison does not: the widget sets today
+    against yesterday by this time, `/stats` against the same day last week.
+    Google runs behind on today, so its "yesterday" stops at the last hour
+    it has reported.
+  - An unreadable figure is an empty cell, never a zero, and the whole range
+    is rewritten each time, so nothing old can pass for today's. The widget
+    finds a row by its name: rename one only together with the widget.
+  - The account has settings of its own (`STATS_WIDGET_*`), set on production
+    only. In `GA4_SERVICE_ACCOUNT_*` it would take over Google Analytics'
+    sign-in, which does not know it. Unset, the job answers "not-set-up".
+  - Tests: `statsWidget.test.ts`, `e2e/admin-maintenance-sweep.spec.ts`
+    MS-001 and MS-004.
 - **Rate limiting is Postgres, not Redis, and it fails open.** 173 route
   handlers had nothing throttled. `src/lib/rateLimit.ts` holds the named
   limits and the pure judgements (which caller a request counts against, how

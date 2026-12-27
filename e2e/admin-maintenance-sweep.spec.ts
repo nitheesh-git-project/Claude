@@ -15,6 +15,7 @@ import { BASE, adminClient, createFixtureAccount, deleteFixtureAccount } from ".
 
 const SECRET = process.env.CRON_SECRET ?? "";
 const ROUTE = "/api/cron/maintenance";
+const WIDGET_ROUTE = "/api/cron/stats-widget";
 // What the route reports, in the order src/lib/maintenanceSweep.ts runs it.
 const STEPS = [
   "packageExpiry",
@@ -58,7 +59,7 @@ test.afterAll(async () => {
   await deleteFixtureAccount(reminded?.id);
 });
 
-test("MS-001: without the shared secret the sweep is refused and nothing about it is said", async () => {
+test("MS-001: without the shared secret neither scheduled route runs, and nothing about it is said", async () => {
   const attempts: [string, Record<string, string>][] = [
     ["no header", {}],
     ["a wrong secret", { Authorization: "Bearer not-the-secret" }],
@@ -66,15 +67,16 @@ test("MS-001: without the shared secret the sweep is refused and nothing about i
     ["the secret with one character more", { Authorization: `Bearer ${SECRET}x` }],
     ["the secret alone", { Authorization: SECRET }],
   ];
-  for (const [what, headers] of attempts) {
-    const refused = await ctx.post(ROUTE, { headers });
-    expect(refused.status(), what).toBe(403);
-    const body = await refused.json();
-    expect(body, what).toEqual({ error: "Forbidden" });
+  for (const route of [ROUTE, WIDGET_ROUTE]) {
+    for (const [what, headers] of attempts) {
+      const refused = await ctx.post(route, { headers });
+      expect(refused.status(), `${route}: ${what}`).toBe(403);
+      expect(await refused.json(), `${route}: ${what}`).toEqual({ error: "Forbidden" });
+    }
+    // A GET is not a way in either.
+    const get = await ctx.get(route, { headers: { Authorization: `Bearer ${SECRET}` } });
+    expect(get.status(), route).toBe(405);
   }
-  // A GET is not a way in either.
-  const get = await ctx.get(ROUTE, { headers: { Authorization: `Bearer ${SECRET}` } });
-  expect(get.status()).toBe(405);
 });
 
 test("MS-002: the right secret runs every step, and a stale issued credential is purged while a fresh one is kept", async () => {
@@ -149,4 +151,13 @@ test("MS-003: a confirmed session about an hour away gets one hour-before remind
     .order("created_at", { ascending: false })
     .limit(1);
   expect(logged?.[0]).toMatchObject({ status: "skipped", reason: "test_address" });
+});
+
+test("MS-004: the phone widget's timer is answered with what it did, never with a figure", async () => {
+  const answered = await ctx.post(WIDGET_ROUTE, { headers: { Authorization: `Bearer ${SECRET}` } });
+  expect(answered.status()).toBe(200);
+  const body = await answered.json();
+  expect(Object.keys(body).sort()).toEqual(["ok", "state"]);
+  // The gate has no sheet: the job does nothing rather than failing every five minutes.
+  expect(["not-set-up", "written"]).toContain(body.state);
 });

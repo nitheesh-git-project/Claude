@@ -139,7 +139,7 @@ those writes. Internet-facing, single clinic (single tenant). Does not ship: `e2
 - reached by: P1, P2
 - input: phone numbers, OTP codes, report bodies, webhook bodies, form text
 - invariants:
-  - I14 The cron runs only with `CRON_SECRET`, compared in constant time. Enforced: `src/app/api/cron/maintenance/route.ts`.
+  - I14 The cron runs only with `CRON_SECRET`, compared in constant time. Enforced: `src/lib/cronAuth.ts`, on `src/app/api/cron/maintenance/route.ts` and `src/app/api/cron/stats-widget/route.ts`.
   - I15 The WhatsApp webhook checks `hub.verify_token` on GET and `x-hub-signature-256` on POST in constant time. Enforced: `src/app/api/whatsapp/webhook/route.ts`.
   - I16 Phone OTP send and verify, and every public form, are rate limited per client. Enforced: `src/lib/rateLimitServer.ts`, `src/app/api/auth/phone/send/route.ts`.
 - sinks: SMS/WhatsApp sends, session creation, maintenance sweeps

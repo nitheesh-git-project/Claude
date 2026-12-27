@@ -678,6 +678,9 @@ before.
   `.github/workflows/maintenance.yml` stays as a backup, but it is not the
   timer: GitHub delays scheduled workflows, and in the week to 2026-12-12 it
   ran 13 times instead of ~336. Vercel Cron is daily-only on the Hobby plan.
+  A second job, `stats-widget` -> `call_stats_widget()`, posts to
+  `/api/cron/stats-widget` every 5 minutes with the same two Vault entries
+  (the phone widget's sheet, `docs/rules/ops-security.md`).
   Before any schedule, a failed Meet link waited for somebody to open the
   back office.
   The original rule below still holds for how a sweep is written: anything that
