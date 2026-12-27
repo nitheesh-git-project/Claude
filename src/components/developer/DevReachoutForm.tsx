@@ -101,7 +101,7 @@ export default function DevReachoutForm() {
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-6 text-sm">
+      <form method="post" onSubmit={handleSubmit} className="space-y-6 text-sm">
         <div>
           <label htmlFor={nameId} className={LABEL}>
             Full name*

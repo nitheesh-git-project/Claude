@@ -130,7 +130,7 @@ function CampaignForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4 rounded-xl border border-slate-200 p-4">
+    <form method="post" onSubmit={handleSubmit} className="space-y-4 rounded-xl border border-slate-200 p-4">
       <div className="grid gap-3 sm:grid-cols-3">
         <div>
           <label className={labelCls()} htmlFor="promo-code">

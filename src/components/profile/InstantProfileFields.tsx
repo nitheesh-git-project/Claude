@@ -98,7 +98,7 @@ export default function InstantProfileFields({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-3 text-sm">
+    <form method="post" onSubmit={handleSubmit} className="space-y-3 text-sm">
       {error && (
         <div role="alert" className="bg-red-50 border border-red-200 rounded-lg p-3 text-red-700">
           {error}

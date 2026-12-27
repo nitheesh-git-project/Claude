@@ -242,7 +242,7 @@ export default function StatsDoor({
       )}
 
       <main className="sd-main">
-        <form onSubmit={submit} className="sd-form" noValidate aria-busy={checking}>
+        <form method="post" onSubmit={submit} className="sd-form" noValidate aria-busy={checking}>
           <p className="sd-eyebrow">The stats door</p>
           <h1 className="sd-heading">
             {ok ? (

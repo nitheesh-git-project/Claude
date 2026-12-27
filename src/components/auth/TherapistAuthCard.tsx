@@ -271,7 +271,7 @@ export default function TherapistAuthCard({
               </p>
             </div>
           ) : (
-            <form onSubmit={handleForgotPassword} className="space-y-4 text-xs">
+            <form method="post" onSubmit={handleForgotPassword} className="space-y-4 text-xs">
               <p className="text-slate-500">
                 Enter your account email and we&apos;ll send you a link to
                 reset your password.
@@ -329,7 +329,7 @@ export default function TherapistAuthCard({
             </form>
           )
         ) : tab === "login" ? (
-          <form onSubmit={handleLogin} className="space-y-4 text-xs">
+          <form method="post" onSubmit={handleLogin} className="space-y-4 text-xs">
             <label className="block">
               <span className="block font-semibold mb-1">Email Address</span>
               <input
@@ -378,7 +378,7 @@ export default function TherapistAuthCard({
             )}
           </form>
         ) : (
-          <form onSubmit={handleRegister} className="space-y-3 text-xs">
+          <form method="post" onSubmit={handleRegister} className="space-y-3 text-xs">
             <label className="block">
               <span className="block font-semibold mb-1">Full Name</span>
               <input

@@ -562,7 +562,7 @@ function MilestoneForm({
   }
 
   return (
-    <form
+    <form method="post"
       className="space-y-4 rounded-2xl border border-teal-200 bg-teal-50/30 p-4"
       onSubmit={(e) => {
         e.preventDefault();
