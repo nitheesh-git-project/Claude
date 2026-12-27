@@ -424,3 +424,34 @@ test("CHROME-012: with no internet the page says so in plain words -- a banner, 
   await expect(banner).toContainText("You're back online", { timeout: 10_000 });
   await expect(banner).toHaveCount(0, { timeout: 10_000 });
 });
+
+test("CHROME-014: with internet but no answer from sign-in, the page never says offline, and the button lets go", async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 390, height: 640 });
+  await page.addInitScript(() =>
+    localStorage.setItem("mr_cookie_consent", JSON.stringify({ version: "2026-11-12", analytics: false, marketing: false, at: Date.now() }))
+  );
+  let silent = false;
+  await page.route("**/auth/v1/token**", (route) => (silent ? undefined : route.abort("connectionfailed")));
+  await page.goto(`${BASE}/patient/login`);
+  await waitForSplashToClear(page);
+  await page.getByLabel("Email Address").fill("someone@example.com");
+  await page.getByLabel("Password", { exact: true }).fill("not-a-real-password");
+  const button = page.locator('form button[type="submit"]');
+  const told = page.getByText(/We couldn't connect to our server, though your internet is working/);
+
+  // Refused outright, as on a network that blocks the database's address.
+  await button.click();
+  await expect(told).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByTestId("offline-banner")).toHaveCount(0);
+
+  // Swallowed without an answer: the button must not spin for minutes, and
+  // the late message is brought into view above it.
+  silent = true;
+  await button.evaluate((el) => el.scrollIntoView({ block: "start" }));
+  await button.click();
+  await expect(told).toHaveCount(0);
+  await expect(told).toBeInViewport({ timeout: 20_000 });
+  await expect(button).toBeEnabled();
+  await expect(page.getByTestId("offline-banner")).toHaveCount(0);
+});

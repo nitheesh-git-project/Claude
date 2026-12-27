@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { signInErrorMessage } from "@/lib/networkError";
 import PasswordInput from "./PasswordInput";
 
 // Deliberately no pre-auth "forgot password?" link here (unlike the
@@ -33,7 +34,7 @@ export default function AdminLoginCard({
     });
     if (error) {
       setLoading(false);
-      setError(error.message);
+      setError(signInErrorMessage(error));
       return;
     }
     // Left in the loading state deliberately -- a hard navigation is about
@@ -60,7 +61,7 @@ export default function AdminLoginCard({
         </p>
 
         {error && (
-          <div className="mt-6 text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
+          <div role="alert" className="mt-6 text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
             {error}
           </div>
         )}

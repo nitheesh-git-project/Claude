@@ -49,17 +49,31 @@ Razorpay and Google calls, and
 - `.github/workflows/staging-smoke.yml` runs on Vercel's deployment events,
   so it will not fire for Cloudflare deploys.
 
-## Free plan limits that matter
+## Plan: Workers Paid, $5 a month
 
-Workers Free: 10 ms of CPU per request and 100,000 requests a day. Public
-pages are mostly served from cache, but signed-in dashboards and the booking
-and payment routes render on each request and may go past 10 ms, which
-shows as Cloudflare error 1102. If that happens, Workers Paid (from $5 USD a
-month) raises CPU to 30 s per request.
+The owner chose Workers Paid on 2026-12-26. Workers Free cannot run this app:
+it allows 10 ms of CPU and 50 outgoing calls per request. Measured that day on
+`next start` against a local Supabase, warm:
+
+| Page | CPU | Supabase calls |
+| --- | --- | --- |
+| `/`, `/book` (cached) | 6-9 ms | 0 |
+| `/patient/login` | 22 ms | 16 |
+| `/hospital/dashboard` | 47 ms | 42 |
+| patient and therapist dashboards | 58-77 ms | 56-73 |
+| `/admin/dashboard` | about 205 ms | about 250 |
+
+Workers Paid allows 30 s and 10,000 calls per request, and includes 10 million
+requests and 30 million CPU ms a month; one plan covers both Workers. R2, D1
+and image resizing (5,000 different sizes a month) have their own free
+allowances. A Workers spending limit is per account, so a busy staging can
+stop production too: prefer an email alert.
 
 ## Setting it up (owner)
 
-1. Create a Cloudflare account.
+1. Create a Cloudflare account and take Workers Paid **before the first
+   deploy**: a Worker keeps the CPU limit of the plan it was uploaded under.
+   Add the R2 subscription too (free allowance, but it has its own checkout).
 2. Workers & Pages -> Create -> Import a repository -> this repo. Make two
    Workers: `moverestore-staging` from `staging`, `moverestore-production`
    from `main`. Build command `npx opennextjs-cloudflare build`, deploy
@@ -114,8 +128,9 @@ domain points at Cloudflare.
 Workers custom domains need the domain's DNS on Cloudflare:
 
 1. Add `moverestorephysio.com` to Cloudflare. It scans the current records.
-2. Check every record came across before switching, especially Google
-   Workspace mail (MX, SPF/DKIM TXT), Resend's DKIM records, and any Google
+2. Check every record came across before switching, especially the
+   mailbox records (GoDaddy: MX and SPF TXT at `secureserver.net`), Resend's
+   (`send`, `resend._domainkey`, `_dmarc`), and any Google
    Search Console or Razorpay verification TXT records. A missing MX record
    stops email.
 3. At the registrar, change the nameservers to the two Cloudflare gives.
@@ -124,3 +139,7 @@ Workers custom domains need the domain's DNS on Cloudflare:
    Domains & Routes).
 5. Keep the Vercel project until the site has run cleanly on Cloudflare for a
    few days; switching back is pointing DNS at Vercel again.
+6. In the same release, replace Vercel with Cloudflare where the privacy
+   policy and the processor list name the host (`src/lib/legal/legalDocs.ts`,
+   `docs/legal/SUBPROCESSORS.md`), and give the staging smoke run a trigger
+   that does not depend on Vercel.

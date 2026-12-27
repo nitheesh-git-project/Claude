@@ -3,6 +3,7 @@
 import { useState } from "react";
 import PhoneCodeSignIn from "@/components/auth/PhoneCodeSignIn";
 import { createClient } from "@/lib/supabase/client";
+import { signInErrorMessage } from "@/lib/networkError";
 import AuthSplitLayout from "./AuthSplitLayout";
 import PasswordInput from "./PasswordInput";
 
@@ -36,7 +37,7 @@ export default function HospitalLoginCard({
     });
     if (error) {
       setLoading(false);
-      setError(error.message);
+      setError(signInErrorMessage(error));
       return;
     }
     // Left in the loading state deliberately -- a hard navigation is about
@@ -76,7 +77,7 @@ export default function HospitalLoginCard({
         </p>
 
         {error && (
-          <div className="mt-6 text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
+          <div role="alert" className="mt-6 text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
             {error}
           </div>
         )}

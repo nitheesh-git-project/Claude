@@ -4049,7 +4049,8 @@
             "SD-018",
             "SD-019",
             "SD-020",
-            "SD-021"
+            "SD-021",
+            "SD-023"
           ],
           "level": "browser"
         }
@@ -5358,7 +5359,8 @@
             "CHROME-004",
             "CHROME-007",
             "CHROME-012",
-            "CHROME-013"
+            "CHROME-013",
+            "CHROME-014"
           ],
           "level": "browser"
         }
