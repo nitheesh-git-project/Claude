@@ -54,6 +54,8 @@
   font-family: var(--font-sans);
   color: var(--b-ink);
   background: var(--b-canvas);
+  /* Nothing on the board may widen the page: a phone zooms out to fit the widest thing, and the board shrinks into a corner. "clip", not "hidden", which would stop sticky bars. */
+  overflow-x: clip;
 }
 
 .bento[data-theme="dark"] {

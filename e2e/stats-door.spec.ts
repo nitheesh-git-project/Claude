@@ -785,6 +785,33 @@ test("SD-018 only a Settings admin sets the goals, and the weekly summary only g
   expect(screen).toContain("Weekly summary email");
 });
 
+test("SD-023 on a phone no section is wider than the screen, and a sideways swipe moves nothing", async ({ page, context }) => {
+  // The tab row scrolls; the counts' hidden words once escaped it, and the
+  // phone zoomed out to a page four screens wide with the board in a corner.
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const pass = passCookie(await tryDoor("123456", testAddress()));
+  await context.addCookies([{ name: "mr_stats_door", value: pass.split("=")[1], url: BASE }]);
+  await page.goto(`${BASE}/stats`);
+  await waitForSplashToClear(page);
+  await boardReady(page);
+  const tabs = page.getByRole("navigation", { name: "Stats sections" }).getByRole("button");
+  const count = await tabs.count();
+  expect(count).toBeGreaterThan(5);
+  for (let i = 0; i < count; i++) {
+    await tabs.nth(i).click();
+    await expect(tabs.nth(i)).toHaveAttribute("aria-current", "page", SEEN);
+    await expect(page.locator(".bx-busy")).toHaveCount(0, SEEN);
+    const seen = await page.evaluate(() => {
+      window.scrollTo(600, window.scrollY);
+      const moved = window.scrollX;
+      const loose = [...document.querySelectorAll<HTMLElement>(".bx-nav .bx-srnote")].filter((el) => !el.closest(".bx-nav")!.contains(el.offsetParent)).length;
+      return { width: document.documentElement.scrollWidth, moved, loose };
+    });
+    expect(seen, `section ${i + 1}`).toEqual({ width: 390, moved: 0, loose: 0 });
+  }
+});
+
 test("SD-006 only an admin with Settings may change the door", async () => {
   expect((await saveSettings(DEFAULT_BODY)).status).toBe(403);
   expect((await saveSettings(DEFAULT_BODY, await cookieHeaderFor(QA_EMAILS.patientA))).status).toBe(403);

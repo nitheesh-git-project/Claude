@@ -1000,7 +1000,9 @@ is invisible to any tooling here.
     invisible edge (`before:absolute before:-inset-3`). A closing cross is a
     44px square.
   - **Hidden words inside a table that scrolls need `relative` on the scroll
-    box**, or they escape it and the whole page scrolls sideways.
+    box**, or they escape it and the whole page scrolls sideways. The same
+    for a tab row: on the stats page a phone zoomed out to a page four screens
+    wide. `.bento` also has `overflow-x: clip` as a second lock (`SD-023`).
   `e2e/button-feel.spec.ts` (BTN-001, BTN-002) checks the public pages.
 - **The one main button on a card is teal, in the back office too.** Admin
   buttons were a mix of teal and near-black for the same kind of action, so
