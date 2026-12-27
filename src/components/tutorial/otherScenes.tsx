@@ -136,7 +136,7 @@ export function HospitalFeedScene() {
     <Frame title="Home">
       <p className="mb-2 text-[11px] font-semibold text-slate-700">{F.hospital}</p>
       <div className="space-y-2">
-        <FeedRow icon="fa-hospital-user" tone="good" title={`Referral accepted - ${F.patient}`} highlight={phase === 0} />
+        <FeedRow icon="fa-hospital-user" tone="info" title={`Referral accepted - ${F.patient}`} highlight={phase === 0} />
         <FeedRow icon="fa-hospital-user" tone="warn" title="Referral waiting on the clinic - Rahul Mehta" highlight={phase === 1} delay={0.1} />
         <FeedRow icon="fa-hospital-user" tone="bad" title="Referral declined - Anil Kumar" highlight={phase === 2} delay={0.2} />
       </div>
@@ -170,7 +170,7 @@ export function HospitalReferScene() {
   );
 }
 
-const REFERRAL = ["Pending Review", "Therapist Assigned", "Registration Link Sent", "Registered"];
+const REFERRAL = ["Waiting on the clinic", "Therapist assigned", "Waiting for patient to sign up", "Registered"];
 
 export function HospitalReferralsScene() {
   const phase = usePhase(4, 1700, 2);
@@ -232,7 +232,7 @@ export function HospitalProfileScene() {
         </motion.span>
         <div className="grid flex-1 gap-1.5 sm:grid-cols-2">
           <Field label="Organisation">{F.hospital}</Field>
-          <Field label="Contact me by" active={phase === 1}>{phase === 1 ? "WhatsApp" : "Email"}</Field>
+          <Field label="Language" active={phase === 1}>{phase === 1 ? "Hindi" : "English"}</Field>
         </div>
       </div>
     </Frame>

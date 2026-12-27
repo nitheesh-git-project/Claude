@@ -345,12 +345,18 @@ test("LK-006: RLS refuses a locked patient going around the route", async () => 
   expect(error!.message).toMatch(/row-level security/i);
 });
 
-test("LK-007: the therapist's fill unlocks the patient with no admin step", async ({ request }) => {
+test("LK-007: the therapist's fill unlocks the patient with no admin step", async ({ browser, request }) => {
   await post(request, "/api/therapist/condition-profile/onboard", therapistCookie, {
     patientId,
     specialty: "ortho",
     data: ORTHO_ANSWERS,
   });
+  // Home says who wrote it: the physiotherapist, not "your answers were approved".
+  const { ctx, page } = await pageAs(browser, PATIENT);
+  await page.goto(`${BASE}/patient/dashboard`);
+  await expect(page.getByText("Your health profile is ready").first()).toBeVisible(SEEN);
+  await expect(page.getByText("Health profile approved")).toHaveCount(0);
+  await ctx.close();
   const res = await post(request, "/api/patient/condition-profile/submit", patientCookie, {
     data: { ...ORTHO_ANSWERS, notes: "Also had a hip problem two years ago." },
   });
@@ -415,7 +421,7 @@ test("AU-001/002: a therapist-written record is not presented as the patient's t
   const { ctx, page } = await pageAs(browser, PATIENT);
   await page.goto(`${BASE}/patient/dashboard/health-profile`);
   await openProfileBlocks(page);
-  await expect(page.getByText(/3 answered with your therapist · 4 you can add/i)).toBeVisible(SEEN);
+  await expect(page.getByText(/3 answered with your physiotherapist · 4 you can add/i)).toBeVisible(SEEN);
   await expect(page.getByRole("button", { name: /Add more detail/i })).toBeVisible(SEEN);
   await expect(page.getByRole("button", { name: /Add the missing answers/i })).toHaveCount(0);
   await ctx.close();
@@ -711,6 +717,26 @@ test("SPAM-001: spamming the onboarding submit writes exactly one audit row", as
   expect(await countRequests("approved")).toBe(1);
 });
 
+test("SPAM-006: the wizard's own autosave cannot undo, or refuse, the onboarding it belongs to", async ({ request }) => {
+  const triageData = { age_band: "18 to 64", presenting_problem: "Injury, strain or overuse" };
+  const draft = () =>
+    post(request, "/api/therapist/condition-profile/save-draft", therapistCookie, { patientId, specialty: "ortho", triageData, data: { pain_location: "Half a wo" } });
+  // The last autosaves and Save leave the browser together.
+  const [onboard, ...drafts] = await Promise.all([
+    post(request, "/api/therapist/condition-profile/onboard", therapistCookie, { patientId, specialty: "ortho", data: ORTHO_ANSWERS, triageData }),
+    draft(),
+    draft(),
+    draft(),
+    draft(),
+  ]);
+  expect(onboard.status(), await onboard.text()).toBe(200);
+  expect(drafts.every((r) => r.status() < 500)).toBe(true);
+  const row = await profileRow();
+  // "draft" here told the patient "You started this and haven't sent it in yet".
+  expect(row?.status).toBe("active");
+  expect(row?.data).toMatchObject(ORTHO_ANSWERS);
+});
+
 test("SPAM-002: spamming the patient submit leaves exactly one pending request", async ({
   request,
 }) => {
@@ -808,10 +834,13 @@ test("SPAM-005: a double click inside one frame sends one request", async ({ bro
     button?.click();
     button?.click();
   });
-  expect(sent, `${sent} requests reached the server from one double click`).toBe(1);
-  // The route handler holds the request 1.5s before letting it through, so
-  // give the write time to land before counting.
+  // The route handler hears of a request a moment after the click, so counting
+  // at once could read 0 on a busy runner. It then holds the request 1.5s, so
+  // give the write time to land.
+  await expect.poll(() => sent, { timeout: 10_000 }).toBeGreaterThan(0);
   await expect.poll(() => countRequests("pending"), { timeout: 30_000 }).toBe(1);
+  // Counted last: by now a second or third request would have been heard too.
+  expect(sent, `${sent} requests reached the server from one double click`).toBe(1);
   await ctx.close();
 });
 

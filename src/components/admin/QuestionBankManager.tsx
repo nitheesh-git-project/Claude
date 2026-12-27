@@ -1,4 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin";
+import Fold from "@/components/admin/Fold";
 import IntakeQuestionBank from "@/components/admin/IntakeQuestionBank";
 import IntakeSpecialtyToggles from "@/components/admin/IntakeSpecialtyToggles";
 import PainMapQuestionEditor from "@/components/admin/PainMapQuestionEditor";
@@ -42,29 +43,27 @@ export default async function QuestionBankManager() {
     overrideRowsBySpecialty[parseConditionSpecialty(row.specialty)].push(row);
   }
 
+  const reworded = (n: number) => (n === 0 ? "The built-in wording" : `${n} changed by you`);
   return (
-    <div className="space-y-6">
-      {/* Above the question banks, because it decides which of them are
-          in use. It lives here rather than in Feature Control: that
-          screen is about booking and session behaviour, this one already
-          owns the clinical question sets. */}
-      <IntakeSpecialtyToggles enabled={enabledSpecialties} />
-
-      <div>
-        <h3 className="text-sm font-bold text-slate-700 mb-1">Health Profile questions</h3>
-        <p className="mb-3 text-xs text-slate-500">
-          Each condition type has its own set. Wording and which answers are required are yours to
-          change; which questions exist is not.
+    <>
+      <Fold
+        id="clinical-types"
+        icon="fa-list-check"
+        title="Conditions you treat"
+        now={CONDITION_SPECIALTIES.filter((s) => enabledSpecialties.includes(s.key)).map((s) => s.label).join(", ")}
+      >
+        <IntakeSpecialtyToggles enabled={enabledSpecialties} />
+      </Fold>
+      <Fold id="clinical-profile" icon="fa-clipboard-question" title="Health Profile questions" now={reworded((intakeOverrideRows ?? []).length)}>
+        <p className="mb-4 text-sm text-slate-600">
+          What a patient is asked about their condition. You can reword a question and choose if it must be answered.
         </p>
-        <IntakeQuestionBank
-          overrideRowsBySpecialty={overrideRowsBySpecialty}
-          enabledSpecialties={enabledSpecialties}
-        />
-      </div>
-      <div className="pt-4 border-t border-slate-100">
-        <h3 className="text-sm font-bold text-slate-700 mb-3">Pain Map questions</h3>
+        <IntakeQuestionBank overrideRowsBySpecialty={overrideRowsBySpecialty} enabledSpecialties={enabledSpecialties} />
+      </Fold>
+      <Fold id="clinical-pain-map" icon="fa-person" title="Pain Map questions" now={reworded((painMapOverrideRows ?? []).length)}>
+        <p className="mb-4 text-sm text-slate-600">What a therapist fills in for a painful area. You can reword each one.</p>
         <PainMapQuestionEditor overridesByRegion={overridesByRegion} />
-      </div>
-    </div>
+      </Fold>
+    </>
   );
 }

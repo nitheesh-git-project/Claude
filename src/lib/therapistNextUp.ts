@@ -5,6 +5,8 @@
 // pointed at the one after. Dependency-free; `nowMs` is required so the
 // debug clock reaches it.
 
+import { clinicDayParts, formatClinicDate, formatClinicTime } from "./formatDateTime";
+
 export type NextUpAppointment = {
   status: string;
   slot_time: string | null;
@@ -12,7 +14,7 @@ export type NextUpAppointment = {
   duration_minutes?: number | null;
 };
 
-const DEFAULT_MINUTES = 45;
+export const DEFAULT_MINUTES = 45;
 /** How long after its end a session still counts as "now": time to finish the note. */
 export const NEXT_UP_GRACE_MINUTES = 30;
 
@@ -56,4 +58,20 @@ export function therapistNoNextUpLine<T extends NextUpAppointment>(appointments:
     return "Nothing else booked for now - keep your availability open and the clinic assigns work to it.";
   }
   return "No sessions booked yet - keep your availability open and the clinic assigns work to it.";
+}
+
+/**
+ * When a session is, the way the therapist would say it: "Today, 5:45 pm",
+ * "Tomorrow, 9:00 am", "Fri 25 Dec, 1:30 am", with the year only when it is
+ * not this one. Always the clinic's clock, whatever zone the patient booked in.
+ */
+export function therapistWhen(slotTime: string | null, nowMs: number): string {
+  if (!slotTime || Number.isNaN(Date.parse(slotTime))) return "Time to be confirmed";
+  const time = formatClinicTime(slotTime);
+  const day = formatClinicDate(slotTime);
+  if (day === formatClinicDate(nowMs)) return `Today, ${time}`;
+  if (day === formatClinicDate(nowMs + 86_400_000)) return `Tomorrow, ${time}`;
+  const year = day.slice(-4);
+  const p = clinicDayParts(slotTime);
+  return `${p.weekday} ${p.day} ${p.month}${year === formatClinicDate(nowMs).slice(-4) ? "" : ` ${year}`}, ${time}`;
 }

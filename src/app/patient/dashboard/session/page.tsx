@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
 import { loadLiveDisplay } from "@/lib/assessmentRunServer";
+import { readBookingHindiEnabled } from "@/lib/bookingHindiServer";
 import CompanionScreen from "@/components/patient/session/CompanionScreen";
 
 export const metadata: Metadata = {
@@ -25,11 +26,11 @@ export default async function PatientSessionPage() {
   } = await supabase.auth.getUser();
   if (!user) return null;
 
-  const read = await loadLiveDisplay(supabase, user.id);
+  const [read, hindi] = await Promise.all([loadLiveDisplay(supabase, user.id), readBookingHindiEnabled(supabase)]);
   const initial =
     read.status === "ok"
       ? { display: read.display, serverNow: read.serverNow, unreadable: false }
       : { display: null, serverNow: nowIso(), unreadable: true };
 
-  return <CompanionScreen patientId={user.id} initial={initial} />;
+  return <CompanionScreen patientId={user.id} initial={initial} hindiOffered={hindi === true} />;
 }

@@ -121,7 +121,7 @@ export default function PlanBuilder({
             }`}
           >
             <span className="w-16 shrink-0">
-              <ExercisePicture picture={e.picture} name={e.name} tone="light" />
+              <ExercisePicture picture={e.picture} name={e.name} />
             </span>
             <span className="min-w-0 flex-1">
               <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -211,7 +211,7 @@ export default function PlanBuilder({
               <div key={d.exerciseKey} className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5" data-testid={`dose-card-${d.exerciseKey}`}>
                 <div className="flex items-center gap-3">
                   <span className="w-14 shrink-0">
-                    <ExercisePicture picture={e.picture} name={e.name} tone="light" />
+                    <ExercisePicture picture={e.picture} name={e.name} />
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="text-base font-bold text-slate-900">{e.name}</p>

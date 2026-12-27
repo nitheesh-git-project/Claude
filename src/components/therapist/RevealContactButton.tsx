@@ -56,24 +56,30 @@ export default function RevealContactButton({
 
   if (phone) {
     return (
-      <a href={`tel:${phone}`} className="font-semibold text-teal-700 hover:underline">
+      <a href={`tel:${phone}`} className="inline-flex min-h-[44px] items-center gap-2 text-sm font-semibold text-teal-700 hover:underline">
+        <i aria-hidden className="fa-solid fa-phone text-[13px]" />
         {phone}
       </a>
     );
   }
 
   return (
-    <span className="flex flex-wrap items-center gap-2">
-      <span className="text-slate-500">{masked}</span>
+    <span className="inline-flex flex-wrap items-center gap-x-2 text-sm">
+      {/* Only the end of it: enough to check it is the right person. */}
+      <span className="text-slate-600">
+        <span className="sr-only">Phone number ending </span>
+        <span aria-hidden>…</span>
+        {masked.slice(-3)}
+      </span>
       <button
         type="button"
         onClick={reveal}
         disabled={loading}
-        className="text-[11px] font-semibold text-teal-700 transition hover:text-teal-800 disabled:opacity-60"
+        className="min-h-[44px] font-semibold text-teal-700 transition hover:text-teal-800 hover:underline disabled:opacity-60"
       >
         {loading ? "Showing…" : "Show number"}
       </button>
-      {error && <span className="text-[11px] font-semibold text-amber-700">{error}</span>}
+      {error && <span role="status" className="basis-full pb-1 text-[13px] font-semibold text-amber-800">{error}</span>}
     </span>
   );
 }

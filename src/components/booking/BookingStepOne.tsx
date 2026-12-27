@@ -13,6 +13,7 @@ import {
 import { formatClinicTime } from "@/lib/formatDateTime";
 import { formatHourRange } from "@/lib/therapistAvailability";
 import { bookingCopy, type BookingCopy } from "@/lib/bookingCopy";
+import { zoneName } from "@/lib/slotZones";
 
 // Shared entrance for each section as it becomes relevant. Small and
 // ease-out -- these fire in sequence as the patient makes choices, so
@@ -121,11 +122,10 @@ export default function BookingStepOne({
 
       <div className="w-full rounded-xl bg-teal-50/70 px-4 py-3.5 text-sm text-slate-700">
         <i className="fa-solid fa-globe text-teal-600 mr-2.5" aria-hidden="true"></i>
-        Times shown in <strong className="font-bold text-slate-900">{timezone || "your"}</strong>{" "}
-        timezone - detected automatically.
+        Times shown in <strong className="font-bold text-slate-900">{offIndiaClock ? `${zoneName(timezone)} time` : timezone ? "India time" : "your own time"}</strong>.
         {/* The clinic runs sessions in India time; a visitor elsewhere is
             shown both on the next screens (slotZones.ts), so say so. */}
-        {timezone && timezone !== "Asia/Kolkata" && timezone !== "Asia/Calcutta"
+        {offIndiaClock
           ? " The clinic works in India time (IST); you'll see both when you review."
           : ""}
       </div>

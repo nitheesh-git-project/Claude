@@ -3,7 +3,7 @@
 import type { TimerClockEvent } from "@/lib/timerClock";
 import { useCallback } from "react";
 import type { CarriedFacts } from "@/lib/cockpit";
-import RecordTestDialog, { type EmbeddedHandle, type EmbeddedStatus } from "@/components/profile/progress/RecordTestDialog";
+import RecordTestDialog, { type EmbeddedHandle, type EmbeddedRecorder, type EmbeddedStatus } from "@/components/profile/progress/RecordTestDialog";
 import type { ProfileKind } from "@/lib/outcomeMeasures";
 import type { MeasureSeries } from "@/lib/outcomeSeries";
 
@@ -36,6 +36,7 @@ export default function SlotRecorder({
   onCarry,
   compact = false,
   cameraMovements,
+  answeredBefore = null,
 }: {
   slotKey: string;
   measureKey: string;
@@ -61,6 +62,8 @@ export default function SlotRecorder({
   compact?: boolean;
   /** What the patient's camera can measure in this step. */
   cameraMovements?: readonly string[];
+  /** What the patient answered before the call (prepQuestions.ts). */
+  answeredBefore?: EmbeddedRecorder["answeredBefore"];
 }) {
   const register = useCallback((handle: EmbeddedHandle | null) => onRegister(slotKey, handle), [onRegister, slotKey]);
   const status = useCallback((s: EmbeddedStatus) => onStatus(slotKey, s), [onStatus, slotKey]);
@@ -88,6 +91,7 @@ export default function SlotRecorder({
         onCarry,
         compact,
         cameraMovements,
+        answeredBefore,
       }}
     />
   );

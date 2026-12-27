@@ -6,6 +6,7 @@ import { useToast } from "@/lib/toast";
 import { formatClinicDateTime } from "@/lib/formatDateTime";
 import { whatsAppTemplateLabel } from "@/lib/whatsappTemplates";
 import { WHATSAPP_SKIP_TEXT, type WhatsAppControls, type WhatsAppKind, type WhatsAppSkipReason } from "@/lib/whatsappRules";
+import SwitchButton from "@/components/SwitchButton";
 
 export type WhatsAppLogRow = {
   id: string;
@@ -33,21 +34,7 @@ async function post(body: Record<string, unknown>): Promise<string | null> {
 }
 
 function Switch({ on, disabled, label, onToggle }: { on: boolean; disabled?: boolean; label: string; onToggle: () => void }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      aria-label={label}
-      disabled={disabled}
-      onClick={onToggle}
-      className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 disabled:opacity-60"
-    >
-      <span className={`relative inline-block h-6 w-11 rounded-full transition ${on ? "bg-teal-700" : "bg-slate-300"}`}>
-        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition ${on ? "left-[22px]" : "left-0.5"}`} />
-      </span>
-    </button>
-  );
+  return <SwitchButton on={on} aria-label={label} disabled={disabled} onClick={onToggle} />;
 }
 
 /**

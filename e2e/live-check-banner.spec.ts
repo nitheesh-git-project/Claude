@@ -25,6 +25,7 @@ import {
   insertPastFixtureAppointment,
   profileIdFor,
 } from "./helpers";
+import { openFold } from "./foldHelpers";
 
 test.setTimeout(240_000);
 
@@ -136,7 +137,7 @@ test.describe("the banner on the patient's pages", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
 
     // One tap opens the check, which carries no banner of its own.
-    await page.getByTestId("guided-check-link").click();
+    await shown("guided-check-link").click();
     await expect(page).toHaveURL(/\/patient\/dashboard\/session/);
     await expect(page.getByTestId("companion-live")).toBeVisible(SEEN);
     await expect(page.getByTestId("guided-check-bar")).toHaveCount(0);
@@ -217,10 +218,8 @@ test.describe("the clinic's setting", () => {
     const before = await readSetting();
     await page.context().addCookies(await browserCookiesFor(QA_EMAILS.admin));
     await page.goto(settings, { waitUntil: "domcontentloaded" });
-    const card = page.getByTestId("live-check-banner-setting");
-    await expect(card).toBeVisible(SEEN);
-    await expect(card).toContainText("Live Check Banner");
-    await expect(card.getByRole("spinbutton")).toHaveValue(String(before));
+    const card = await openFold(page, "booking-joining");
+    await expect(card.getByLabel("Minutes after the session ends that the live check banner goes")).toHaveValue(String(before));
     await expect(card).not.toContainText("live_check_banner_after_minutes");
 
     const headers = { cookie: await cookieHeaderFor(QA_EMAILS.admin), "content-type": "application/json" };

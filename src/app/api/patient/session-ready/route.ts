@@ -5,8 +5,7 @@ import { isPatientProfile, isProfileActive, profileCheckUnavailable } from "@/li
 import { parseJsonBody } from "@/lib/parseJsonBody";
 import { isUuid } from "@/lib/uuid";
 import { enforceRateLimit } from "@/lib/rateLimitServer";
-import { serverNowMs } from "@/lib/debugClock";
-import { prepWindowOpen } from "@/lib/sessionPrep";
+import { prepRefusal } from "@/lib/patientVideoSession";
 
 // The patient's "I'm ready" on the get-ready list before a video session
 // (guided check, phase 2, P1). It records the moment once, in
@@ -49,19 +48,8 @@ export async function POST(request: NextRequest) {
   if (limited) return limited;
 
   const admin = createAdminClient();
-  const { data: appt, error: readError } = await admin
-    .from("appointments")
-    .select("id, patient_id, status, visit_mode, slot_time, duration_minutes")
-    .eq("id", appointmentId)
-    .maybeSingle();
-  if (readError) return NextResponse.json({ error: "We couldn't check your session just now. Please try again." }, { status: 503 });
-  // Someone else's session reads exactly like no session.
-  if (!appt || appt.patient_id !== user.id) return NextResponse.json({ error: "We couldn't find that session." }, { status: 404 });
-
-  const byVideo = (appt.visit_mode ?? "online") === "online";
-  if (appt.status !== "confirmed" || !byVideo || !prepWindowOpen(appt.slot_time as string, appt.duration_minutes as number | null, serverNowMs(request))) {
-    return NextResponse.json({ error: "This session isn't open for that right now.", code: "not_open" }, { status: 409 });
-  }
+  const refused = await prepRefusal(request, admin, { appointmentId, patientId: user.id });
+  if (refused) return refused;
 
   // Its own read: the column is migration-dependent.
   const { data: current, error: currentError } = await admin.from("appointments").select("patient_ready_at").eq("id", appointmentId).maybeSingle();

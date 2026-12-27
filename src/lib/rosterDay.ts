@@ -183,7 +183,7 @@ export function buildRosterDay(
 
 /** The one-line summary the day view leads with. Counted from the entries
  *  themselves rather than passed alongside them, so the figure and the list
- *  under it cannot disagree -- the rule `visibleQueueTotal` follows. */
+ *  under it cannot disagree -- the rule `todoTotal` follows. */
 export function summariseRosterDay(entries: RosterDayEntry[]): {
   available: number;
   onLeave: number;

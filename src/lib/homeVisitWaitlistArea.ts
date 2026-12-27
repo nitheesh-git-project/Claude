@@ -2,7 +2,7 @@
 //
 // The waitlist is the demand the clinic had to turn away: somebody tried to
 // book from a pincode nobody visits, and their request sits on Catalog ->
-// Service Areas waiting for a decision. Marking one **served** is that
+// Home-visit areas waiting for a decision. Marking one **served** is that
 // decision -- and on its own it changed a word on an admin screen and
 // nothing else. The pincode was still unserved, so the next patient from
 // that street was refused exactly as the first one had been, and the row

@@ -17,7 +17,7 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   new group. The old grey caps in the sidebar, and no group at all in the
   strip, read as more screens (owner's report).
 - **A setting appears once, and says what it applies to.** Settings ->
-  Programmes & Home Visits used to repeat "Default programme validity" and
+  Programme & visit rules used to repeat "Default programme validity" and
   "Bulk scheduling limit" in the home-visit box under the programme ones
   (two settings each, read as one twice). Each now shows once under
   Programmes with a **Video sessions** row and a **Home visits** row
@@ -102,7 +102,7 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   replaced the drawer's reassignment-only history and the dashboard query
   that fed it. A new kind of action needs a line here only if it leaves a
   row nothing above reads.
-- **People -> Requests -> Abandoned checkouts is a list of leads, never approvals.** It
+- **People -> Requests -> Signed up, didn't pay is a list of leads, never approvals.** It
   reads `abandoned_booking_accounts()` (service role only): patients who
   signed up inside a booking wizard and have not paid, so their account is
   locked (`booking.md`). Each card names the contact details, the session
@@ -110,7 +110,7 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   `purge_abandoned_booking_accounts` (the maintenance sweep) removes the
   account if it stays unpaid -- `abandoned_booking_account_days` after
   signup, both set under Settings -> How the clinic runs -> Booking rules. **The same ids are
-  filtered out of Home -> To-do -> Approvals**: nobody reviews these accounts, and
+  filtered out of Home -> Approvals**: nobody reviews these accounts, and
   approving one would hand a dashboard to somebody who has not paid. A
   failed read is said ("couldn't be loaded") and leaves the approvals queue
   unfiltered rather than empty. Read-only on purpose. The purge deletes only
@@ -147,7 +147,9 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   never written to the activity log. Its lifetime is Supabase's email OTP
   expiry (Authentication settings); raise it there if a day is needed.
   A password a person chose is a bcrypt hash and can never be shown.
-- **User Access is where the access model is read, and it is derived.**
+- **User Access is where the access model is read, and it is derived.** Each
+  colleague is a name and a level; suspend, a new sign-in link and delete wait
+  behind *Manage* on the row, and your own row has none.
   Settings → Who gets in → User access is one screen doing what two half-screens did: the
   back-office directory (who can sign in, at what level, and whether they
   still can) and the **matrix** - rows are the jobs people describe, columns
@@ -286,25 +288,34 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   level, manage never outruns open, every section has a capability group, and
   every group has at least one read-only row, without which a group cannot
   show the difference between `view` and `none`.
-- **Settings is five tabs, and each old screen is a chip inside one.** The
-  four captions it used to be grouped under became its tabs -- *Your website*,
-  *How the clinic runs*, *Who gets in*, *Technical* -- plus *History*, the
-  log (scope `logs`). A flat list of sixteen labels is one nobody reads top to
-  bottom; five tabs with a chip row each is read in two glances. Each chip
-  keeps its own blurb and example, shown under the heading when it is open.
-  Two screens moved in the same change, both because the label on the door
+- **Settings is three short tabs, and one list of what is rarely opened.**
+  *Your website*, *How the clinic runs* and *Who gets in* hold the eight
+  screens an owner changes, as chips. The ten nobody opens in a normal week
+  (System health, the log, Emails, WhatsApp, Cookie consent, Health Profile
+  layout, Advanced, Developer messages, Archive & clear, Signed in as) are
+  one tab, *Rarely used*: `menu: true` in `adminNav.ts`, which the shell draws
+  as a list under short headings (`ScreenMenu`), each row saying what it is
+  for and whether it needs somebody. A new settings screen goes in that list
+  unless an owner will open it most months; if something there can break, it also
+  gets a Home to-do (System health has one), because nobody looks in the list. The log keeps its
+  `logs` scope there. Old addresses open the same screens (`LEGACY_SUBS`).
+- **No two screens share a name.** *Programmes* is where programmes are
+  worked; the settings for them are *Programme & visit rules*. A test in
+  `adminNavScreens.test.ts` fails on a repeat.
+- **What moved between Settings screens, and why.**
+  Two screens moved, both because the label on the door
   was wrong about what was inside. **Sign-in & Security** (was *Account
   Security*, one button to email yourself a reset) now also carries the idle
   timeout and the sign-out banner, which sat on Booking Rules under a heading
   promising "when a patient may book, cancel, and join a video session".
   **Advanced** is the technical shelf: `entitlement_ledger_authoritative`
-  alone, taken off Programmes & Home Visits where it sat between two rules
+  alone, taken off Programme & visit rules where it sat between two rules
   about how a programme is sold. A switch belongs there when the clinic's own
   judgement cannot answer it *and* it is about how the app works inside rather
   than what it sells -- the test the ledger switch fails on both counts
   elsewhere, since its own help text sends the reader to System Health.
   Settings is `full` scope only, so Advanced needs no further gate.
-  **Cookie consent is a read-only screen under *Your website*.** It counts
+  **Cookie consent is a read-only screen under *Rarely used*.** It counts
   what visitors chose in the public site's cookie pop-up (`cookie_consents`,
   written by `/api/consent`) over 7, 30 or 90 days -- accepted all, rejected
   all (and "closed it"), chose their own, analytics and marketing allowed --
@@ -348,20 +359,24 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   about a person. `dev_reachouts` is in `ADMIN_REALTIME_TABLES`, so a new
   message arrives without a reload. Both tables and both `dev_contact_*`
   settings survive the debug data reset (see `ops-security.md`).
-  **A settings screen taller than a couple of screens carries a map of
-  itself.** `SettingsJumpNav` + `SettingsSection`
-  (`src/components/admin/SettingsJumpNav.tsx`) put a sticky strip of anchors
-  above Public Site (4,300px) and Programmes & Home Visits (3,100px). Plain
-  `<a href="#id">`, and the ids are prefixed per screen because the shell
-  keeps every screen mounted behind `hidden` -- two screens naming a section
-  "Testimonials" would collide on one id. Its `offsetTop` matches
-  `AdminShell`'s: the pre-launch debug bar is fixed and 41px tall, and a strip
-  stuck to `top-0` parks underneath it.
+  **A settings screen is a list of closed rows, one per question an owner
+  has, each saying today's answer.** `Fold` (`src/components/admin/Fold.tsx`,
+  a native `<details>`) takes a plain title ("When a patient can book") and a
+  `now` line ("From 12 hours to 15 days ahead"), so most visits end without
+  opening anything. Inside, `SettingRows` (`SettingRows.tsx`) draws the boxes
+  as one list with **one Save**, off until something changed, and
+  `SettingSwitch` is a switch that saves itself. Do not add a card with its
+  own heading, paragraph and Save: add a row. A row carries one line of help;
+  how it works inside belongs here. The box keeps its `label` (its spoken
+  name) when the title is reworded, because the specs find it by that. Fold
+  ids are prefixed per screen (`booking-`, `prog-`, `public-`, `clinical-`,
+  `access-`) because the shell keeps every opened screen mounted; a spec
+  opens one with `openFold` (`e2e/foldHelpers.ts`).
   **Two settings can be set into a combination where one does nothing, and
   the screen says so.** The join control reads the Session Completed cutoff
   before the join window (`JoinSessionButton`: `completed` wins over
   `isJoinable`), so a cutoff at or below the after-window makes the grace
-  period unreachable. Booking Rules shows an amber line, computed off the
+  period unreachable. Booking rules -> *Joining the video call* shows an amber line, computed off the
   typed values rather than the saved ones so it appears while the owner is
   still deciding. Stated, never refused: both numbers are legitimate alone,
   and which one they meant to move is theirs.
@@ -383,7 +398,7 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   "Costs") make an owner open three of them to find the one answering the
   question they arrived with. The worst case of that was a dead end rather
   than a detour -- promo codes rendered on Money -> Overview while Settings ->
-  Offers, the README and the QA plan all said Money -> Costs, so following
+  Offers, the README and the QA plan all said Prices & areas -> Offers & codes, so following
   that note landed on a screen with no promo codes anywhere on it. A campaign
   belongs beside the figure it costs (*Discounts given*), which is where it
   is now.
@@ -395,20 +410,25 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   change a refund window scrolled past the discount that decides what every
   new patient pays. It is three screens now: **Booking Rules** (one video
   session), **Offers & Discounts** (money off, to win a patient), and
-  **Programmes & Home Visits** (more than one appointment, arranged in
+  **Programme & visit rules** (more than one appointment, arranged in
   advance). Offers carries a note saying where promo codes and goodwill
   live, because "where did the promo screen go" is the question a split
   otherwise creates.
 - **System Health is thirteen checks in one shape, and every unhealthy one
   says how to fix it.** They are, in the order the screen draws them:
-  **Payment Confirmations**, **Google Connection**, **Session Links**,
-  **Waiting Room**, **Books & Sessions Agree**, **Public doors**, **Partner
+  **Payment confirmations**, **Google Connection**, **Session Links**,
+  **Waiting Room**, **Session and money records**, **Public doors**, **Partner
   attribution**, **Settlement record**, **Refunds**, **Patient files**,
   **Pay Later**, **Activity log**, **Checkout speed** - the `HealthCheckId` union in `src/lib/systemHealth.ts` is
   the list. Do **not** number them by ordinal in prose: four passages here
   and in `CLAUDE.md` said "the sixth check", "the seventh", "the ninth",
   "the tenth", and every one of them was wrong within two additions, because
-  a check added in the middle renumbers the rest silently. Name the check. The screen reports rather than sets, so it is not an
+  a check added in the middle renumbers the rest silently. Name the check. **The page builds
+  the list once (`systemHealthChecks`) and hands it to the screen**: the screen
+  used to build its own from seven of the thirteen inputs, so Home counted a
+  refunds or pay-later warning that had no card to land on. What needs
+  somebody is drawn first; the rest sit in one closed row, *The other checks*.
+  The screen reports rather than sets, so it is not an
   `AdminFeatureControlTab` view -- `src/lib/systemHealth.ts` decides each
   check's status, its one-line headline, the numbered steps that fix it, and
   the *what this watches* / *for example* pair behind its (i) button, and
@@ -431,14 +451,13 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
      strip's own count and its chips. Counting rows badged **0** for the two
      failures with no rows behind them -- a missing `RAZORPAY_WEBHOOK_SECRET`
      (money arriving against unpaid bookings) and a dead Google credential.
-  5. **A red check leaves the screen; an amber one does not.** `healthBannerText()`
-     puts one red line on the admin's Today screen (`AdminHealthBanner`, via
-     `DashboardOverview`'s `banner` slot, and only for a scope that can open
-     Settings -- the banner is a link, and `findTab` would land a scope that
-     cannot on some other screen entirely). Red only, because the two worst
-     failures are invisible from every other screen and nobody opens System
-     Health until they already suspect trouble -- while a banner that is
-     usually there is a banner nobody reads.
+  5. **What needs a person leaves the screen, as one row on Home.**
+     `healthTodoItem` (`adminHome.ts`) turns the checks asking for somebody
+     into one line of the To-do list, naming them, red when one is broken: the
+     two worst failures are invisible from every other screen, and nobody
+     opens System Health until they already suspect trouble. A check whose own
+     rows are on the list already (sessions with no link, unmatched payments,
+     what trusted patients owe) is left out, so nothing is counted twice.
   6. **A cached answer prints its own age.** Every check but Google is
      computed at render; the Google probe is held ten minutes on success and
      one on failure, so it passes `googleConnectionCheckedAt()` and the card
@@ -518,17 +537,17 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   `adminScreenHref(section, tab, view)` adds a third, optional `?view=`
   preset, and the target screen applies it to its own filters on arrival:
   `AdminAllSessionsTab` knows `unassigned`, `awaiting_payment`, `today`,
-  `cancelled`, `no_show`, `completed`, `home_visit` and `unpaid`; `AdminPayoutsTab` knows `owed` and
-  `settled`. Three rules keep it honest. It is **one-shot**:
+  `cancelled`, `no_show`, `completed`, `home_visit` and `unpaid`; `PayPeopleTab` knows `owed`,
+  `requested` and `cash`. Three rules keep it honest. It is **one-shot**:
   `AdminShell.navigate()` deletes `view` on the next tab change, so a preset
   never becomes a filter an admin cannot find the source of, and a repeat
   tap on the same row re-applies it. It **clears the screen's other filters
   first**, since a remembered therapist or date range would hide rows the
   count included - the same "list disagrees with the number" bug in a
   subtler form. And it is applied **during render** (read via
-  `useSearchParams`, not at mount): every screen is mounted at once behind
-  `hidden`, so there is no mount to hang it on when an admin already on the
-  dashboard taps a figure, and an effect would paint the unfiltered table
+  `useSearchParams`, not at mount): an opened screen stays mounted behind
+  `hidden`, so there may be no mount to hang it on when an admin already on
+  the dashboard taps a figure, and an effect would paint the unfiltered table
   first. An unknown preset falls through to cleared filters, so a stale
   link shows everything rather than nothing.
 - **"Sessions with no therapist" is committed sessions only.** It counted
@@ -555,6 +574,24 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   ordinary picker, and the Assign forms pre-select them as "Programme
   therapist". An admin can still open and assign an unpaid one; it just is
   not presented as work.
+- **The assign list says who is free.** `freeTherapists` on the page runs
+  `assignabilityFromRoster` for every upcoming session with nobody on it;
+  the picker (`TherapistOptions`) groups **Free at this time** above **Not
+  free at this time** and starts on the programme's or requested therapist
+  when free, else the only one free, else nobody: never the first name in
+  the alphabet. When the roster could not be read no group is shown. On an
+  unassigned session the block sits at the top of the drawer; when the
+  programme's therapist is free the picker folds under **Someone else**, so
+  there is one main button. The route
+  still refuses (`assign-availability` AV-001, AV-002).
+- **Today counts what is really on today.** An unpaid booking is "not paid
+  yet", never one of today's sessions; one whose time passed with nobody on
+  it is named. To do puts what a person is waiting to hear (`needsAnswer`)
+  above tidying, and Approvals names the yes-or-no jobs that live on other
+  screens (`approvalsElsewhere`), so "is anything waiting for my yes?" has
+  one answer.
+- **Recording a payout asks once.** The panel names the amount, says it
+  sends no money and cannot be undone; its own button is the confirmation.
 - **A session is listed once.** All Bookings, Session Story, the calendar's
   day panel and the home-visit queue were four lists over the same
   `appointments` rows; they are now one filterable list
@@ -729,7 +766,7 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
      export carries every one of those columns.
   6. **A half-read feed says so.** If the user table cannot be read the
      screen shows admins only *with a notice saying so*, never as if it were
-     complete. The Archive & Clear export and purge are the admin log's
+     complete. The "Save and clear old entries" export and purge are the admin log's
      alone.
 - **An audit write is tried twice, and a write that still fails is not
   lost.** `recordAdminActivity` stays best-effort - the action it records
@@ -794,7 +831,7 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   Finance holds People (and Sessions, Programmes) at `view`
   (`adminScope.ts`), and every control that changes a person, an
   application or a partner is `requireAdminScope("people")`. So the patient
-  and therapist pages, Home -> To-do -> Approvals, People -> Hospitals and the
+  and therapist pages, Home -> Approvals, People -> Hospitals and the
   Health Profile screen key every such control off
   `scopeCanManage(scope, "people")` (sessions controls off
   `scopeCanManage(scope, "sessions")` -- the person pages used
@@ -803,10 +840,12 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   this page. Operations or Clinical make changes." Presentation only; the
   routes are the rule. An inbox row carries `workSection` when the section
   that works it differs from the one it opens (Approvals open on Today and
-  are worked with `people:manage`), and `visibleQueueTotal`, the queue list
-  and the Today figures all count by it -- Finance is not told two accounts
-  are waiting on it.
-- **Home -> To-do -> Health Profile reviews lists the rows the Today counts
+  are worked with `people:manage`), and `buildTodo`, the one list on Home,
+  counts by it -- Finance is not told two accounts
+  are waiting on it. *Refunds that need you* is the same case the other way
+  round: it opens on Sessions and is worked with `money:manage`, because
+  every refund route is, so Finance is told and Operations is not.
+- **Home -> Approvals -> Health Profile reviews lists the rows the Today counts
   counted.** Pending intake answers (`condition_change_requests`) and
   therapist access requests (`condition_access_grants`) are rows -- patient,
   who filled it in or asked, how long it has waited, overdue after
@@ -844,10 +883,10 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   directory.
 - **Partner referrals filter by status, and a count opens what it
   counted.** Each referral row carries `group = status`, so the chips
-  (Needs triage, Therapist assigned, Invite sent, Booked, Declined,
+  (Needs an answer, Therapist assigned, Link sent, Registered, Declined,
   Withdrawn) show. `PagedList` takes `viewPresets` (a `?view=` value ->
   chip) and `focusPrefix` (`?view=partner:<id>` shows that one item with a
-  way back to the list); Today's "Referrals waiting on triage" links with
+  way back to the list); Home's "Hospital referrals to assign" links with
   `view=triage` and "New hospital enquiries" with `view=new_leads`. The
   screen opens on a three-figure strip (referrals to triage, new leads,
   partners).
@@ -860,20 +899,36 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   refund -- so "₹1,200 goes back to the patient's card" or "No refund -
   within 48 h of the slot" is said before the admin confirms. It explains the
   rule; the route stays the rule.
-- **Phone order, and the screens that put work first.** On a phone Today
-  reads: banner, headline, figures, **queues**, then the activity feed
-  (`DashboardOverview`'s `queues` block; from a laptop up the queues sit
-  under the quick actions as before). Money -> Pay therapists opens on the open
-  payout requests with **Pay** on the row
-  (`TherapistPayoutButton`, `money`), then the balances table, then the
-  completed requests; the long how-it-is-worked-out paragraph is behind an
-  (i) (`InfoNote`). Global search opens the exact item:
+- **The screens put work first.** Home reads: headline, To do, today's
+  sessions, figures, latest activity, at every width. Money -> Who to pay opens on
+  whoever is owed, those who asked first, with **Pay** on the row
+  (`PayoutButton`, `money`). Global search opens the exact item:
   `view=session:<code>` filters All Sessions to it and opens its drawer,
-  `view=partner:<id>` shows that partner alone.
+  `view=partner:<id>` shows that partner alone, unfolded
+  (`data-opens-on-focus`, which `PagedList` opens).
 - **All Sessions has one search box.** A patient, a therapist, a session ID
   or a programme ID (new, old SP/HS, or pasted with progress) in the same
   type-to-search field; the patient filter lists patients only (the screen
-  still receives everyone, to name rows); below `sm` each session is a card.
+  still receives everyone, to name rows); below `lg` each session is a card.
+  The table is six columns, each answering one question (when, who, with
+  whom, for what, what it costs and whether it is paid, where it stands),
+  never one column per database field. Therapist, patient and payment
+  filters sit behind *More filters*, which opens by itself while one is on:
+  a filter that is on is never hidden.
+- **Every screen opens on what needs somebody, and the rest is one line
+  that says where it stands.** Hospitals is referrals to answer, then
+  enquiries, then partners, with a partner's account actions behind
+  *Manage*. Risk & safety is the open cases; messages caught, contact
+  details shown, what is watched and closed cases are `Fold`s (a link to a
+  case opens the closed list). A patient's or therapist's page is who they
+  are, their sessions (the newest eight, then *Show all*), the money, then
+  folds for ratings and attendance, agreements, who can see the record and
+  change requests. A history of eight entries or fewer has no filters.
+- **Setting names are said in words wherever activity is listed**
+  (`activitySubject`, `src/lib/adminActivityLog.ts`), never as the column.
+- **How a payment was made is read off its row** (`modeOfPayment`,
+  `src/lib/paymentHistory.ts`): Razorpay only where there is a Razorpay
+  payment ID, *Cash* for cash, *Recorded by the clinic* otherwise.
 - **No internal terms on a back-office screen.** Health Profile, not Care
   Record / Patient Conditions / care intake / condition data; the person's
   name, not "Submitted by therapist"; no "People scope", "append-only",
@@ -893,7 +948,7 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
 - **A decline says why, and the person stays listed.** Decline used to be
   a bare confirm: a signup's account was deleted and a hospital inquiry's
   status flipped, and nothing said why or kept the person anywhere but one
-  log line. Decline on a pending patient or therapist (Home -> To-do -> Approvals)
+  log line. Decline on a pending patient or therapist (Home -> Approvals)
   and on a B2B lead (People -> Hospitals) now opens
   `DeclineApplicationDialog`: a required reason from chips offered per kind
   of applicant, and a note -- required (ten characters) only for "Other".
@@ -961,7 +1016,7 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   holds, and the ceiling on sessions a week a clinician may ask for - the nine `home_visit_*` settings - master switch, cash on/off,
   lead time, cancellation refund window, default validity, bulk-scheduler
   limit, travel buffer minutes, and the public page's heading/subheading -
-  and Brand & Contact Details - site name, tagline, description, contact
+  and Clinic name and contact details - site name, tagline, description, contact
   email, WhatsApp number, contact phone, footer copyright text, and the five
   optional social links (`social_*_url`, see `src/lib/socialLinks.ts`, where
   blank means "no icon" rather than a default, and which are read in their
@@ -984,14 +1039,14 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   yet") - and the four invite settings on Settings →
   Offers & Discounts (on/off, what the friend gets, what the inviter gets, and the
   ceiling on rewards one patient may earn) plus `promo_codes_enabled`, whose
-  switch sits on Money → Costs beside the campaigns it governs rather than in
+  switch sits on Prices & areas → Offers & codes beside the campaigns it governs rather than in
   Settings, because an admin who has just written a code and cannot see why
   it does nothing is the failure that placement avoids) is read
   through `src/lib/adminSettings.ts` with defaults - don't hardcode these.
   Every dashboard page must select `SITE_SETTINGS_SELECT` from that module
   rather than its own column list, or a new setting silently reads as its
   default on whichever page forgot it. The root layout is the one place
-  that reads Brand & Contact Details (via a public/anon client, so
+  that reads those contact details (via a public/anon client, so
   ISR-cached pages under it aren't forced dynamic) and passes it into
   `Navbar`/`Footer` as props - those two components take the strings as
   props rather than hardcoding or fetching their own copy.
@@ -1248,7 +1303,7 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   and graph lines built from the measure registry (plain name, unit, which
   direction is better). `profileWidgetGuide.test.ts` fails if any option
   is left without one. Guard: `admin-dashboard-ui` K-HPL.
-- **Settings -> How the clinic runs -> Health Profile layout chooses what every patient of a
+- **Settings -> Rarely used -> Health Profile layout chooses what every patient of a
   condition kind sees; one patient's own choice is made on their record or
   from the same screen.** The
   Settings screen (`ProfileWidgetSettings`, self-fetching) lists every
@@ -1271,7 +1326,7 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   and hiding a locked one (400), and an unreadable setting is "we couldn't
   check" on the screen, never a row of switches. Rules: `clinical.md`.
 - **Announcements is a Settings screen, so only a Master Admin posts one.**
-  Settings -> How the clinic runs -> Announcements (`AnnouncementSettings`, self-fetching like the
+  Settings -> How the clinic runs -> Send a notification (`AnnouncementSettings`, self-fetching like the
   Health Profile layout; `AdminAnnouncementsManager`) lists what is live,
   scheduled, in draft and ended, and builds one with a live preview that
   opens the real pop-up component. Every route under
@@ -1296,11 +1351,11 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   viewer's scope can open is found by its label, section and description,
   and `ADMIN_SEARCH_TOPICS` (`src/lib/adminSearchTopics.ts`) lists the
   things people come looking for under the words they use -- "promo",
-  "coupon" and "discount code" all find Money -> Costs, where promo codes
+  "coupon" and "discount code" all find Prices & areas -> Offers & codes, where promo codes
   live. A new screen or a moved control updates that list;
   `adminSearchTopics.test.ts` fails on a topic pointing at a screen that
   does not exist. Guard: `e2e/admin-find-and-money.spec.ts` FIND-001.
-- **Settings -> History -> Signed in as is the record of every session swap.** Each
+- **Settings -> Rarely used -> Signed in as is the record of every session swap.** Each
   `admin_impersonation_sessions` window joined to the `impersonation.action`
   rows written inside it (`src/lib/impersonationLog.ts`): who, whose
   dashboard, the reason typed, when, how long, whether it was exited or
@@ -1316,7 +1371,7 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   request ("Asked to be paid", with a filter) and their last payout with how
   it was paid; the therapist's own Earnings rows show the date and the payout
   each paid session went out in (`describePayout`).
-- **People -> Requests -> Abandoned checkouts removes what it says it removes.** The
+- **People -> Requests -> Signed up, didn't pay removes what it says it removes.** The
   list (`abandoned_checkout_accounts`) and the purge share one rule,
   `abandoned_checkout_kept_reason()`: money taken, something bought, a
   session paid, assigned or under way, or every payment try used. Anything
@@ -1354,7 +1409,7 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   moment the case closes. The log records whether the email was `sent`,
   `skipped` or `failed`, never its text.
 
-- **Every email goes through Settings -> Technical -> Emails, and a test address is never
+- **Every email goes through Settings -> Rarely used -> Emails, and a test address is never
   mailed.** `sendEmail(to, email, { kind })` (`emailServer.ts`) asks
   `decideDelivery()` (`src/lib/emailControls.ts`, pure and unit-tested)
   before every send, in this order: a test address (`example.test`,
@@ -1470,7 +1525,7 @@ The six sections (the Morning Brief layout), scopes and levels, User Access, the
   usable number), stored append-only by trigger; a STOP reply through `POST
   /api/whatsapp/webhook` (HMAC over the raw body with `WHATSAPP_APP_SECRET`;
   GET is Meta's verify-token check) records a withdrawn row for every patient
-  with that number. Settings -> Technical -> WhatsApp (`POST /api/admin/whatsapp/settings`,
+  with that number. Settings -> Rarely used -> WhatsApp (`POST /api/admin/whatsapp/settings`,
   `requireAdminScope("settings")`, audit `whatsapp_controls.set` with a test
   number kept to its last three digits) shows set-up status, the consent
   count, the templates to submit and the last 100 attempts (`whatsapp_log`,

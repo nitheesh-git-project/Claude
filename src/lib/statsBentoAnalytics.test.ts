@@ -57,7 +57,7 @@ describe("sales", () => {
   it("add up: gross, less discounts, less refunds, is the total", () => {
     const rows = block(an.anBreakdown(ctx(CLINIC)), "rows").items;
     expect(rows.map((r) => [r.label, r.value])).toEqual([
-      ["Gross sales", "₹6,200"],
+      ["Sales before discounts", "₹6,200"],
       ["Discounts", "-₹100"],
       ["Refunds", "-₹300"],
       ["Total sales", "₹5,800"],
@@ -103,8 +103,8 @@ describe("sales", () => {
   });
 
   it("name the promo code and what it took off", () => {
-    expect(block(an.anPromo(ctx(CLINIC)), "list").items).toEqual([{ title: "KNEE100", sub: "1 order · ₹100 off", right: "₹800" }]);
-    expect(JSON.stringify(blocks(an.anPromo(ctx())))).toContain("No order used a promo code");
+    expect(block(an.anPromo(ctx(CLINIC)), "list").items).toEqual([{ title: "KNEE100", sub: "1 payment · ₹100 off", right: "₹800" }]);
+    expect(JSON.stringify(blocks(an.anPromo(ctx())))).toContain("No payment used a promo code");
   });
 });
 

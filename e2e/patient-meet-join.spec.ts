@@ -203,7 +203,7 @@ test("MJ-002: Home puts one full-width Join your video call button on the sessio
   const box = await hero.boundingBox();
   expect(box!.height).toBeGreaterThanOrEqual(55);
   // Full width of its card, not a chip.
-  const card = await hero.locator("xpath=ancestor::*[contains(@class,'ov-head')][1]").boundingBox();
+  const card = await page.getByTestId("home-session").boundingBox();
   expect(box!.width).toBeGreaterThan(card!.width * 0.7);
   // The physiotherapist and the time sit beneath it, in the clinic's zone.
   await expect(hero.locator("xpath=following-sibling::span[1]")).toContainText("with ");

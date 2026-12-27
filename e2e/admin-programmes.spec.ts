@@ -261,7 +261,7 @@ test("PRG-002: completing a session moves the ID from -0/5 to -1/5", async ({ pa
   await openProgrammes(page, fixture.programmeCode);
   const row = programmeRow(page, fixture.programmeCode);
   await expect(row).toContainText(`${fixture.programmeCode}-0/${SESSIONS}`, { timeout: 30_000 });
-  await expect(row).toContainText("Paid - nothing booked");
+  await expect(row).toContainText("Bought - nothing booked");
 
   fixture.sessionId = await insertCompletedSession(purchase.id, 1);
   const { data: session } = await db.from("appointments").select("session_code").eq("id", fixture.sessionId).single();
@@ -320,7 +320,7 @@ test("PRG-004: the drawer tells the programme's story", async ({ page }) => {
   // Money is a Master Admin's to read here.
   await expect(drawer).toContainText("List price");
   // The controls that belong to a bought programme.
-  await expect(drawer.getByRole("button", { name: "Change therapist or extend expiry" })).toBeVisible();
+  await expect(drawer.getByRole("button", { name: "Change therapist or give more time" })).toBeVisible();
   await expect(drawer.getByRole("button", { name: "Refund what is left" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(drawer).toHaveCount(0);

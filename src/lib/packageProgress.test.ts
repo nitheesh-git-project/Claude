@@ -1,3 +1,4 @@
+import { byLeftToBook, programmeHeadline } from "./packageProgress";
 import { describe, expect, it } from "vitest";
 import { computePackageExpiryState, patientExpiryNotice } from "./packageProgress";
 
@@ -49,5 +50,30 @@ describe("patientExpiryNotice", () => {
     expect(patientExpiryNotice("2026-11-11T23:30:00Z", 2, NOW + 8 * DAY, 7)).toBe(
       "2 sessions left - book by 12 Nov"
     );
+  });
+});
+
+describe("programmeHeadline", () => {
+  it("counts what is left only while the programme is active", () => {
+    expect(programmeHeadline("active", { pending: 4, scheduled: 0 })).toBe("4 sessions left to book");
+    expect(programmeHeadline("active", { pending: 1, scheduled: 2 }, "visit")).toBe("1 visit left to book");
+    expect(programmeHeadline("expired", { pending: 4, scheduled: 0 })).toBe("This programme has expired");
+    expect(programmeHeadline("refunded", { pending: 4, scheduled: 0 })).toBe("This programme was refunded");
+    expect(programmeHeadline("cancelled", { pending: 4, scheduled: 0 })).toBe("This programme was cancelled");
+  });
+  it("tells booked apart from used", () => {
+    expect(programmeHeadline("active", { pending: 0, scheduled: 2 })).toBe("Every session is booked");
+    expect(programmeHeadline("completed", { pending: 0, scheduled: 0 }, "visit")).toBe("All visits used");
+  });
+});
+
+describe("byLeftToBook", () => {
+  it("puts the most left first and ended programmes last", () => {
+    const rows = [
+      { id: "expired", status: "expired", n: 9 },
+      { id: "done", status: "active", n: 0 },
+      { id: "most", status: "active", n: 5 },
+    ];
+    expect(byLeftToBook(rows, (r) => r.n).map((r) => r.id)).toEqual(["most", "done", "expired"]);
   });
 });

@@ -13,10 +13,9 @@ export const BENTO_SECTIONS = [
   { id: "people", label: "People" },
   { id: "sessions", label: "Sessions" },
   { id: "money", label: "Money" },
-  { id: "catalog", label: "Catalog & pricing" },
-  { id: "trust", label: "Trust & safety" },
-  { id: "settings", label: "Settings" },
-  { id: "health", label: "System health" },
+  { id: "catalog", label: "Prices & areas" },
+  { id: "trust", label: "Safety & privacy" },
+  { id: "health", label: "Messages & system" },
 ] as const;
 
 export type BentoSection = (typeof BENTO_SECTIONS)[number]["id"];
@@ -31,13 +30,11 @@ export function bentoSectionLabel(section: BentoSection): string {
 
 /** What each sidebar number counts, said beside it ("8 unassigned"). */
 export const BADGE_MEANINGS: Partial<Record<string, string>> = {
-  money: "taken today",
+  money: "payout requests waiting",
   liveview: "active now",
-  people: "waiting for approval",
-  sessions: "unassigned",
+  people: "waiting to be checked",
+  sessions: "without a therapist",
   trust: "open",
-  catalog: "conditions on sale",
-  health: "failed payments in 24 hours",
 };
 
 // ---------------------------------------------------------------- filters
@@ -101,7 +98,9 @@ export type BentoCustomRange = { from: string; to: string };
 
 export type BentoFilters = { range: BentoRangeKey; mode: BentoMode; country: BentoCountry; custom?: BentoCustomRange | null };
 
-export const DEFAULT_BENTO_FILTERS: BentoFilters = { range: "today", mode: "all", country: "all" };
+/** A month, not today: every card follows this one range, and a day alone leaves most of them with nothing to say. */
+export const DEFAULT_BENTO_RANGE: BentoRange = "30d";
+export const DEFAULT_BENTO_FILTERS: BentoFilters = { range: DEFAULT_BENTO_RANGE, mode: "all", country: "all" };
 
 /**
  * How far back picked dates may start. The page reads its logs for the last
@@ -115,7 +114,7 @@ function pick<T extends string>(list: readonly { key: T }[], value: unknown, fal
 }
 
 export function parseBentoRange(value: unknown): BentoRange {
-  return pick(BENTO_RANGES, value, "today");
+  return pick(BENTO_RANGES, value, DEFAULT_BENTO_RANGE);
 }
 export function parseBentoMode(value: unknown): BentoMode {
   return pick(BENTO_MODES, value, "all");
@@ -411,27 +410,18 @@ export function countryMatches(filter: BentoCountry, country: string | null | un
 
 // ---------------------------------------------------------------- widgets
 
-export type BentoSpan = 3 | 4 | 5 | 6 | 7 | 8 | 12;
+export type BentoSpan = 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
 export type BentoTint = "card" | "indigo" | "teal" | "sand" | "slate";
-
-export type BentoWidgetMeta = {
-  id: BentoWidgetId;
-  title: string;
-  /** The section the widget's arrow opens. */
-  section: Exclude<BentoSection, "overview">;
-  /** Where else it is listed (Trusted codes sit under People and Trust). */
-  alsoIn?: Exclude<BentoSection, "overview">[];
-};
 
 export const BENTO_WIDGET_IDS = [
   "moneyHero", "orders", "goals", "liveNow", "today", "unassigned", "owed", "moneyIn", "moneyStatus",
-  "refunds", "abandoned", "trusted", "recs", "clinical", "trustedPatients", "packages", "notesOverdue",
-  "sessions", "funnel", "moneyOut", "payLater", "settlements", "pl", "business", "healthReviews",
-  "payouts", "modes", "approvals", "countries", "locations", "sources", "actions", "dashboards",
+  "refunds", "abandoned", "recs", "clinical", "trustedPatients", "packages", "notesOverdue",
+  "sessions", "moneyOut", "payLater", "settlements", "pl", "business", "healthReviews",
+  "payouts", "modes", "approvals", "locations", "sources", "actions", "dashboards",
   "feed", "ratings", "dashRecords", "referrals", "availability", "people", "profileChanges", "risk",
   "grievances", "deletions", "downloads", "adminActivity", "declined", "consents", "conditions",
   "condCountry", "homeAreas", "pricing", "waitlist", "messages", "announcements", "promos", "ops",
-  "settings", "searchOverview", "searchQueries", "searchPages", "searchWhere", "searchIndex",
+  "searchOverview", "searchQueries", "searchPages", "searchWhere", "searchIndex",
   "anGross", "anReturning", "anCompleted", "anOrders", "anSales", "anBreakdown",
   "anByType", "anAverage", "anByCondition", "anVisits", "anConversion", "anFunnel",
   "anDevices", "anPlaces", "anLanding", "anCohorts", "anPromo",
@@ -445,28 +435,118 @@ export function isBentoWidgetId(value: unknown): value is BentoWidgetId {
 /** Analytics' headline figures: short cards, four across, two across on a phone. */
 export const BENTO_KPI_WIDGETS: BentoWidgetId[] = ["anGross", "anReturning", "anCompleted", "anOrders"];
 
-/** Every widget, in each section's own order (the order its page lists them). */
-export const BENTO_SECTION_WIDGETS: Record<Exclude<BentoSection, "overview">, BentoWidgetId[]> = {
+type Tile = [id: BentoWidgetId, span: BentoSpan, tint?: BentoTint];
+type WidgetSection = Exclude<BentoSection, "overview">;
+
+/**
+ * Every widget, once, in the section it belongs to: row by row, each row
+ * twelve columns wide, cards of a like height side by side. One tint only, on
+ * Money in: everywhere else colour is kept for what needs a person.
+ */
+const SECTION_ROWS: Record<WidgetSection, Tile[][]> = {
   analytics: [
-    ...BENTO_KPI_WIDGETS, "anSales", "anBreakdown", "anByType", "anAverage", "anByCondition",
-    "anVisits", "anConversion", "anFunnel", "anDevices", "anPlaces", "anLanding", "anCohorts", "anPromo",
+    [["anGross", 3], ["anReturning", 3], ["anCompleted", 3], ["anOrders", 3]],
+    [["anSales", 8], ["anBreakdown", 4]],
+    [["anByType", 4], ["anAverage", 4], ["anByCondition", 4]],
+    [["anVisits", 4], ["anConversion", 4], ["anFunnel", 4]],
+    [["anPlaces", 4], ["anLanding", 4], ["anDevices", 4]],
+    [["anCohorts", 8], ["anPromo", 4]],
   ],
   // Not widgets: one screen of its own, read by itself (statsLive.ts).
   liveview: [],
-  live: ["liveNow", "locations", "countries", "sources", "searchOverview", "searchIndex", "searchQueries", "searchPages", "searchWhere", "actions", "dashboards", "dashRecords", "feed", "funnel"],
-  people: ["people", "approvals", "healthReviews", "profileChanges", "declined", "referrals", "trusted", "trustedPatients", "ratings"],
-  sessions: ["sessions", "today", "unassigned", "notesOverdue", "recs", "packages", "availability", "modes", "clinical"],
-  money: ["moneyHero", "orders", "goals", "owed", "moneyIn", "moneyStatus", "refunds", "abandoned", "moneyOut", "payLater", "settlements", "pl", "business", "payouts"],
-  catalog: ["conditions", "condCountry", "homeAreas", "waitlist", "pricing", "promos"],
-  trust: ["risk", "grievances", "deletions", "downloads", "trusted", "trustedPatients", "adminActivity", "consents"],
-  settings: ["settings", "announcements"],
-  health: ["ops", "messages"],
+  live: [
+    [["liveNow", 6], ["actions", 6]],
+    [["dashboards", 6], ["feed", 6]],
+    [["dashRecords", 12]],
+    [["locations", 6], ["sources", 6]],
+    [["searchOverview", 6], ["searchIndex", 6]],
+    [["searchQueries", 6], ["searchPages", 6]],
+    [["searchWhere", 12]],
+  ],
+  people: [
+    [["people", 8], ["profileChanges", 4]],
+    [["approvals", 4], ["healthReviews", 4], ["trustedPatients", 4]],
+    [["ratings", 4], ["referrals", 4], ["declined", 4]],
+  ],
+  sessions: [
+    [["today", 4], ["unassigned", 4], ["notesOverdue", 4]],
+    [["sessions", 12]],
+    [["availability", 6], ["modes", 6]],
+    [["packages", 4], ["recs", 4], ["clinical", 4]],
+  ],
+  money: [
+    [["moneyHero", 6, "teal"], ["orders", 6]],
+    [["owed", 4], ["payLater", 4], ["moneyOut", 4]],
+    [["moneyIn", 8], ["goals", 4]],
+    [["refunds", 6], ["moneyStatus", 6]],
+    [["payouts", 4], ["abandoned", 4], ["settlements", 4]],
+    [["pl", 4], ["business", 8]],
+  ],
+  catalog: [
+    [["conditions", 6], ["condCountry", 6]],
+    [["homeAreas", 4], ["waitlist", 4], ["pricing", 4]],
+    [["promos", 12]],
+  ],
+  trust: [
+    [["risk", 4], ["grievances", 4], ["deletions", 4]],
+    [["downloads", 4], ["consents", 4], ["adminActivity", 4]],
+  ],
+  health: [[["ops", 4], ["messages", 4], ["announcements", 4]]],
 };
 
-/** The section a widget's arrow opens: the first one that lists it. */
-export function bentoWidgetSection(id: BentoWidgetId): Exclude<BentoSection, "overview"> {
+const TILES = new Map(
+  Object.values(SECTION_ROWS).flat(2).map(([id, span, tint]) => [id, { span, tint: tint ?? ("card" as BentoTint) }])
+);
+
+/** The same on a tablet, six columns across: a half or the full width, and a card left alone in its row takes all of it. */
+export function bentoTabletSpans(spans: readonly BentoSpan[]): (3 | 6)[] {
+  const out: (3 | 6)[] = [];
+  let open = -1;
+  spans.forEach((s, i) => {
+    if (s <= 4) {
+      out.push(3);
+      open = open < 0 ? i : -1;
+    } else {
+      if (open >= 0) out[open] = 6;
+      open = -1;
+      out.push(6);
+    }
+  });
+  if (open >= 0) out[open] = 6;
+  return out;
+}
+
+/** Every widget, in each section's own order (the order its page lists them). */
+export const BENTO_SECTION_WIDGETS = Object.fromEntries(
+  Object.entries(SECTION_ROWS).map(([section, rows]) => [section, rows.flat().map(([id]) => id)])
+) as Record<WidgetSection, BentoWidgetId[]>;
+
+/**
+ * Widths that leave no hole: walks the cards into rows of twelve and widens
+ * the ones in a row that would fall short. The rows above already add up; this
+ * is for a section missing a card or two (Google not connected yet).
+ */
+export function bentoFillRows<T extends { span: BentoSpan }>(tiles: readonly T[]): T[] {
+  const out: T[] = [];
+  let row: T[] = [];
+  const close = () => {
+    const left = 12 - row.reduce((s, t) => s + t.span, 0);
+    const even = row.every((t) => t.span === row[0].span) && 12 % row.length === 0;
+    row.forEach((t, i) => out.push({ ...t, span: (even ? 12 / row.length : t.span + (i === row.length - 1 ? left : 0)) as BentoSpan }));
+    row = [];
+  };
+  for (const t of tiles) {
+    if (row.reduce((s, x) => s + x.span, 0) + t.span > 12) close();
+    row.push(t);
+  }
+  if (row.length) close();
+  return out;
+}
+
+/** The section a widget lives in, which its arrow opens. */
+export function bentoWidgetSection(id: BentoWidgetId): WidgetSection {
   for (const [section, ids] of Object.entries(BENTO_SECTION_WIDGETS)) {
-    if (ids.includes(id)) return section as Exclude<BentoSection, "overview">;
+    if (ids.includes(id)) return section as WidgetSection;
   }
   return "live";
 }
@@ -474,78 +554,74 @@ export function bentoWidgetSection(id: BentoWidgetId): Exclude<BentoSection, "ov
 export const BENTO_WIDGET_TITLES: Record<BentoWidgetId, string> = {
   moneyHero: "Money in",
   goals: "This month's goals",
-  orders: "Orders",
+  orders: "Online payments",
   liveNow: "Live visitors",
   today: "Sessions today",
-  unassigned: "Unassigned sessions",
-  owed: "Owed to therapists",
-  moneyIn: "Revenue from patients",
-  moneyStatus: "Every money status",
+  unassigned: "No therapist yet",
+  owed: "You owe",
+  moneyIn: "Money in by kind",
+  moneyStatus: "Where payments stand",
   refunds: "Refunds",
-  abandoned: "Abandoned checkouts",
-  trusted: "Trusted patient codes",
-  recs: "Session recommendations",
-  clinical: "Clinical outcomes",
+  abandoned: "Signed up, didn't pay",
+  recs: "Programmes suggested",
+  clinical: "How patients are doing",
   trustedPatients: "Trusted patients",
-  packages: "Programmes & packages",
-  notesOverdue: "Session notes overdue",
+  packages: "Programmes & visit packs",
+  notesOverdue: "Session notes missing",
   sessions: "Sessions booked",
-  funnel: "Visit to first payment",
   moneyOut: "Money out",
   payLater: "Patients owe",
-  settlements: "Razorpay settlements",
+  settlements: "Reaching your bank",
   pl: "Profit & loss",
   business: "Business health",
-  healthReviews: "Health Profile reviews",
+  healthReviews: "Health Profiles to check",
   payouts: "Therapist payouts",
   modes: "Online vs home visit",
-  approvals: "Pending approval",
-  countries: "Visitor countries",
+  approvals: "Waiting for approval",
   locations: "Where visitors are",
   sources: "How visitors found us",
   actions: "What visitors did",
-  dashboards: "In their dashboards",
+  dashboards: "Who used their dashboard",
   feed: "Recent activity",
   ratings: "Ratings & feedback",
-  dashRecords: "What people did in their dashboards",
+  dashRecords: "What they did there",
   referrals: "Hospital referrals",
   availability: "Therapists' availability",
-  people: "Registered",
-  profileChanges: "Profile change requests",
-  risk: "Risk & safety",
-  grievances: "Grievances",
+  people: "People registered",
+  profileChanges: "Profile changes to check",
+  risk: "Safety flags",
+  grievances: "Complaints",
   deletions: "Account deletion requests",
   downloads: "Data downloads",
-  adminActivity: "Admin activity",
+  adminActivity: "What admins did",
   declined: "Declined applications",
-  consents: "Consents",
+  consents: "Permissions given",
   conditions: "Conditions",
   condCountry: "Conditions by country",
   homeAreas: "Home-visit locations",
-  pricing: "Prices & areas by country",
+  pricing: "Prices by country",
   waitlist: "Home-visit waitlist",
   messages: "Emails & WhatsApp",
   announcements: "Announcements",
   promos: "Promo codes",
-  ops: "System health",
-  settings: "Every admin setting",
+  ops: "Is everything working?",
   searchOverview: "Google search performance",
   searchQueries: "Top search queries",
   searchPages: "Top pages in search",
   searchWhere: "Search by country & device",
   searchIndex: "Pages Google has indexed",
-  anGross: "Gross sales",
+  anGross: "Sales before discounts",
   anReturning: "Returning patients",
   anCompleted: "Sessions completed",
-  anOrders: "Paid orders",
-  anSales: "Total sales over time",
-  anBreakdown: "Total sales breakdown",
+  anOrders: "Payments",
+  anSales: "Total sales",
+  anBreakdown: "How the total adds up",
   anByType: "Sales by type",
-  anAverage: "Average order value over time",
+  anAverage: "Average payment",
   anByCondition: "Sales by condition",
   anVisits: "Visits over time",
-  anConversion: "Checkout conversion over time",
-  anFunnel: "Conversion breakdown",
+  anConversion: "How many finish paying",
+  anFunnel: "From first visit to paying",
   anDevices: "Visits by device",
   anPlaces: "Visitors by country",
   anLanding: "Visitors by first page",
@@ -554,61 +630,21 @@ export const BENTO_WIDGET_TITLES: Record<BentoWidgetId, string> = {
 };
 
 /**
- * Home, in the chosen Bento order, with each tile's width (of 12 columns) and
- * tint. A widget listed in BENTO_NOT_HOME keeps its place here but only shows
- * on Home once it has been pinned with "Add widget".
+ * Home as shipped: eight cards, three rows. Money first, then what needs a
+ * person, then how the month is going. Everything else is one tap away in its
+ * own section, or added with Edit.
  */
 export const BENTO_HOME: { id: BentoWidgetId; span: BentoSpan; tint: BentoTint }[] = [
   { id: "moneyHero", span: 6, tint: "teal" }, { id: "orders", span: 6, tint: "card" },
-  { id: "liveNow", span: 3, tint: "indigo" }, { id: "today", span: 3, tint: "card" }, { id: "unassigned", span: 3, tint: "sand" }, { id: "owed", span: 3, tint: "teal" },
-  { id: "goals", span: 4, tint: "teal" }, { id: "moneyIn", span: 8, tint: "card" },
-  { id: "moneyStatus", span: 4, tint: "teal" }, { id: "trusted", span: 8, tint: "card" },
-  { id: "refunds", span: 8, tint: "card" }, { id: "abandoned", span: 4, tint: "sand" },
-  { id: "recs", span: 6, tint: "card" }, { id: "clinical", span: 6, tint: "teal" },
-  { id: "trustedPatients", span: 6, tint: "card" }, { id: "packages", span: 3, tint: "card" }, { id: "notesOverdue", span: 3, tint: "sand" },
-  { id: "sessions", span: 8, tint: "card" }, { id: "funnel", span: 4, tint: "indigo" },
-  { id: "moneyOut", span: 3, tint: "card" }, { id: "payLater", span: 3, tint: "sand" }, { id: "settlements", span: 3, tint: "teal" }, { id: "pl", span: 3, tint: "card" },
-  { id: "business", span: 8, tint: "card" }, { id: "healthReviews", span: 4, tint: "sand" },
-  { id: "payouts", span: 5, tint: "card" }, { id: "modes", span: 4, tint: "card" }, { id: "approvals", span: 3, tint: "sand" },
-  { id: "countries", span: 3, tint: "indigo" }, { id: "locations", span: 3, tint: "card" }, { id: "sources", span: 3, tint: "card" }, { id: "actions", span: 3, tint: "card" },
-  { id: "dashboards", span: 4, tint: "indigo" }, { id: "feed", span: 5, tint: "card" }, { id: "ratings", span: 3, tint: "sand" },
-  { id: "dashRecords", span: 8, tint: "card" }, { id: "referrals", span: 4, tint: "indigo" },
-  { id: "availability", span: 6, tint: "card" }, { id: "people", span: 3, tint: "sand" }, { id: "profileChanges", span: 3, tint: "card" },
-  { id: "risk", span: 3, tint: "slate" }, { id: "grievances", span: 3, tint: "card" }, { id: "deletions", span: 3, tint: "card" }, { id: "downloads", span: 3, tint: "card" },
-  { id: "adminActivity", span: 6, tint: "card" }, { id: "declined", span: 3, tint: "sand" }, { id: "consents", span: 3, tint: "card" },
-  { id: "conditions", span: 6, tint: "card" }, { id: "condCountry", span: 6, tint: "card" },
-  { id: "homeAreas", span: 6, tint: "teal" }, { id: "pricing", span: 6, tint: "card" },
-  { id: "waitlist", span: 4, tint: "sand" }, { id: "messages", span: 4, tint: "card" }, { id: "announcements", span: 4, tint: "indigo" },
-  { id: "promos", span: 7, tint: "card" }, { id: "ops", span: 5, tint: "indigo" },
-  { id: "settings", span: 12, tint: "card" },
-  { id: "searchOverview", span: 6, tint: "indigo" }, { id: "searchIndex", span: 6, tint: "card" },
-  { id: "searchQueries", span: 6, tint: "card" }, { id: "searchPages", span: 6, tint: "card" },
-  { id: "searchWhere", span: 12, tint: "card" },
-  { id: "anGross", span: 3, tint: "card" }, { id: "anReturning", span: 3, tint: "card" }, { id: "anCompleted", span: 3, tint: "card" }, { id: "anOrders", span: 3, tint: "card" },
-  { id: "anSales", span: 8, tint: "card" }, { id: "anBreakdown", span: 4, tint: "card" },
-  { id: "anByType", span: 4, tint: "card" }, { id: "anAverage", span: 4, tint: "card" }, { id: "anByCondition", span: 4, tint: "card" },
-  { id: "anVisits", span: 4, tint: "card" }, { id: "anConversion", span: 4, tint: "card" }, { id: "anFunnel", span: 4, tint: "card" },
-  { id: "anDevices", span: 4, tint: "card" }, { id: "anPlaces", span: 4, tint: "card" }, { id: "anLanding", span: 4, tint: "card" },
-  { id: "anCohorts", span: 8, tint: "card" }, { id: "anPromo", span: 4, tint: "card" },
+  { id: "today", span: 4, tint: "card" }, { id: "unassigned", span: 4, tint: "sand" }, { id: "liveNow", span: 4, tint: "card" },
+  { id: "owed", span: 4, tint: "card" }, { id: "payLater", span: 4, tint: "card" }, { id: "goals", span: 4, tint: "card" },
 ];
 
-/** Widgets that live in their own section and join Home only when pinned. */
-export const BENTO_NOT_HOME: BentoWidgetId[] = [
-  "dashRecords", "healthReviews", "declined", "referrals", "trustedPatients", "notesOverdue", "packages", "refunds",
-  "abandoned", "business", "waitlist", "adminActivity", "consents", "settings", "announcements", "messages",
-  "searchOverview", "searchQueries", "searchPages", "searchWhere", "searchIndex",
-  "anGross", "anReturning", "anCompleted", "anOrders", "anSales", "anBreakdown", "anByType", "anAverage", "anByCondition",
-  "anVisits", "anConversion", "anFunnel", "anDevices", "anPlaces", "anLanding", "anCohorts", "anPromo",
-];
+/** Widgets that live in their own section and join Home only when added. */
+export const BENTO_NOT_HOME: BentoWidgetId[] = BENTO_WIDGET_IDS.filter((id) => !BENTO_HOME.some((w) => w.id === id));
 
-/**
- * On a phone or tablet Home keeps to the essentials (plus anything pinned),
- * and on a phone stacks them in this order -- what needs a person first --
- * rather than the wide screen's left-to-right reading order.
- */
-export const BENTO_HOME_COMPACT: BentoWidgetId[] = [
-  "moneyHero", "goals", "today", "unassigned", "orders", "liveNow", "owed", "moneyIn", "moneyStatus", "recs", "trusted", "feed",
-];
+/** Home on a phone: what needs a person before what is only good to know. */
+export const BENTO_HOME_COMPACT: BentoWidgetId[] = ["moneyHero", "today", "unassigned", "owed", "payLater", "orders", "goals", "liveNow"];
 
 /**
  * Home as a phone stacks it: the essentials in BENTO_HOME_COMPACT's order,
@@ -622,23 +658,15 @@ export function bentoPhoneStack(ids: readonly BentoWidgetId[]): BentoWidgetId[] 
   return ids.map((id, i) => ({ id, i })).sort((a, b) => rank(a.id) - rank(b.id) || a.i - b.i).map((x) => x.id);
 }
 
-/** The tile a widget gets in its own section: as on Home, or a sensible width. */
+/** The tile a widget gets in its own section, and when it is added to Home. */
 export function bentoTile(id: BentoWidgetId): { span: BentoSpan; tint: BentoTint } {
-  const home = BENTO_HOME.find((w) => w.id === id);
-  return home ? { span: home.span, tint: home.tint } : { span: 6, tint: "card" };
+  return TILES.get(id) ?? { span: 6, tint: "card" };
 }
 
-/**
- * The widgets a page shows, in order. Home: everything not held back, plus
- * whatever has been pinned. A section: its own list.
- */
-export function bentoVisibleWidgets(section: BentoSection, pinned: readonly BentoWidgetId[], compact: boolean): BentoWidgetId[] {
+/** The widgets a page shows, in order: Home and whatever was added to it, or a section's own list. */
+export function bentoVisibleWidgets(section: BentoSection, pinned: readonly BentoWidgetId[]): BentoWidgetId[] {
   if (section !== "overview") return BENTO_SECTION_WIDGETS[section];
-  return BENTO_HOME.map((w) => w.id).filter((id) => {
-    if (pinned.includes(id)) return true;
-    if (BENTO_NOT_HOME.includes(id)) return false;
-    return compact ? BENTO_HOME_COMPACT.includes(id) : true;
-  });
+  return [...BENTO_HOME.map((w) => w.id), ...pinned.filter((id) => BENTO_NOT_HOME.includes(id))];
 }
 
 /** The pins saved in this browser, read defensively: anything odd is dropped. */
@@ -702,21 +730,22 @@ export type HomeItem = { id: BentoWidgetId; span: BentoSpan };
  */
 export type HomeLayout = { custom: boolean; items: HomeItem[] };
 
+/** The widths a saved Home may hold; the ones between only ever close a row. */
 const SPANS: readonly BentoSpan[] = [3, 4, 5, 6, 7, 8, 12];
 
-/** Home as shipped: the chosen Bento order, without the held-back widgets. */
+/** Home as shipped. */
 export function defaultHomeLayout(): HomeLayout {
   return {
     custom: false,
-    items: BENTO_HOME.filter((w) => !BENTO_NOT_HOME.includes(w.id)).map((w) => ({ id: w.id, span: w.span })),
+    items: BENTO_HOME.map((w) => ({ id: w.id, span: w.span })),
   };
 }
 
 /**
  * The layout saved in this browser, read defensively: an unknown widget, a
  * repeat or an odd width is dropped rather than trusted. With nothing saved,
- * the widgets pinned before Edit mode existed (`legacyPins`) join the default
- * at their usual place, so nobody loses what they had pinned.
+ * the widgets pinned before Edit mode existed (`legacyPins`) follow the
+ * default ones, so nobody loses what they had pinned.
  */
 export function parseHomeLayout(raw: string | null, legacyPins: string | null = null): HomeLayout {
   if (raw) {
@@ -738,11 +767,8 @@ export function parseHomeLayout(raw: string | null, legacyPins: string | null = 
     }
   }
   const pins = parsePinnedWidgets(legacyPins);
-  if (pins.length === 0) return defaultHomeLayout();
-  return {
-    custom: false,
-    items: BENTO_HOME.filter((w) => !BENTO_NOT_HOME.includes(w.id) || pins.includes(w.id)).map((w) => ({ id: w.id, span: w.span })),
-  };
+  const home = defaultHomeLayout();
+  return { custom: false, items: [...home.items, ...pins.map((id) => ({ id, span: bentoTile(id).span }))] };
 }
 
 /** What goes into this browser's storage for a layout. */
@@ -798,13 +824,11 @@ export function homeSizeOf(span: BentoSpan): (typeof HOME_SIZES)[number]["key"] 
 }
 
 /** Every widget not on Home, by the section it lives in, for "Add widgets". */
-export function widgetsOffHome(layout: HomeLayout): { section: Exclude<BentoSection, "overview">; ids: BentoWidgetId[] }[] {
+export function widgetsOffHome(layout: HomeLayout): { section: WidgetSection; ids: BentoWidgetId[] }[] {
   const on = new Set(layout.items.map((x) => x.id));
-  const seen = new Set<BentoWidgetId>();
-  const out: { section: Exclude<BentoSection, "overview">; ids: BentoWidgetId[] }[] = [];
-  for (const [section, ids] of Object.entries(BENTO_SECTION_WIDGETS) as [Exclude<BentoSection, "overview">, BentoWidgetId[]][]) {
-    const off = ids.filter((id) => !on.has(id) && !seen.has(id));
-    off.forEach((id) => seen.add(id));
+  const out: { section: WidgetSection; ids: BentoWidgetId[] }[] = [];
+  for (const [section, ids] of Object.entries(BENTO_SECTION_WIDGETS) as [WidgetSection, BentoWidgetId[]][]) {
+    const off = ids.filter((id) => !on.has(id));
     if (off.length) out.push({ section, ids: off });
   }
   return out;

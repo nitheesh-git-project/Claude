@@ -10,9 +10,12 @@ describe("the get-ready lists (P1)", () => {
   it("is marked for review by a senior physiotherapist", () => {
     for (const key of PREP_PROTOCOL_KEYS) expect(prepListForProtocol(key)?.review).toBe(CLINICAL_REVIEW_MARK);
   });
-  it("gives the knee list the chair, the towel and the path its tests need", () => {
+  it("gives the knee list the chair, the towel and the place to lie its tests need, and no long hallway", () => {
     const knee = prepListForProtocol("ortho_knee")!;
-    expect(knee.items.map((i) => i.id)).toEqual(expect.arrayContaining(["chair", "towel", "path"]));
+    expect(knee.items.map((i) => i.id)).toEqual(expect.arrayContaining(["chair", "towel", "lie"]));
+    for (const key of PREP_PROTOCOL_KEYS.filter((k) => k.startsWith("ortho"))) {
+      expect(prepListForProtocol(key)!.items.map((i) => i.id), key).not.toContain("path");
+    }
   });
   it("picks the condition type's default check", () => {
     expect(prepListFor("pediatrics")?.protocolKey).toBe("pediatrics");

@@ -9,25 +9,25 @@
 .lv-status { grid-column: 1 / -1; }
 .lv-status:empty { position: absolute; }
 .lv-late { margin: 0; padding: 10px 14px; border-radius: 14px; background: var(--b-chip-amber-bg); color: var(--b-chip-amber); font-size: 13px; font-weight: 600; }
-.lv-late button { min-height: 24px; padding: 0 4px; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+.lv-late button { min-height: 44px; padding: 0 8px; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
 
 .lv-card { container-type: inline-size; min-width: 0; padding: 16px; border-radius: 20px; background: var(--b-card); display: flex; flex-direction: column; gap: 12px; }
 .lv-wide { grid-column: 1 / -1; }
-.lv-card header { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; min-height: 28px; }
+.lv-card header { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; min-height: 44px; }
 .lv-card header > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .lv-card h2 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 15px; line-height: 1.3; display: flex; align-items: center; gap: 10px; }
 .lv-kpi { gap: 6px; justify-content: space-between; }
 .lv-kpi h2 { font-family: var(--font-sans); font-size: 13px; color: var(--b-muted); padding-top: 4px; }
 .lv-big { font-family: var(--font-display); font-weight: 700; font-size: clamp(20px, 17cqi, 32px); line-height: 1.15; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.lv-report { flex: none; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 999px; background: var(--b-soft); color: var(--b-ink); cursor: pointer; }
+.lv-report { flex: none; width: 44px; height: 44px; margin: -6px -6px 0 0; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 999px; background: var(--b-soft); color: var(--b-ink); cursor: pointer; }
 .lv-report:hover { background: var(--b-ink-btn); color: var(--b-on-ink); }
 
 .lv-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .lv-steps li { position: relative; padding: 10px 12px; border-radius: 14px; background: var(--b-soft); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .lv-steps li + li::before { content: ""; position: absolute; left: -8px; top: 50%; width: 8px; height: 2px; background: var(--b-slate); }
-.lv-steps span { font-size: 12px; font-weight: 600; }
+.lv-steps span { font-size: 13px; font-weight: 600; }
 .lv-steps strong { font-family: var(--font-display); font-size: 22px; line-height: 1.2; font-variant-numeric: tabular-nums; }
-.lv-steps small { font-size: 11px; color: var(--b-muted); }
+.lv-steps small { font-size: 13px; color: var(--b-muted); }
 
 /* ---- the globe */
 .lv-stage { position: sticky; top: 88px; height: clamp(480px, calc(100dvh - 180px), 780px); min-width: 0; border-radius: 24px; background: var(--b-card); overflow: hidden; }
@@ -35,7 +35,7 @@
 .bento .lv-globe:focus-visible { outline-offset: -3px; }
 .lv-globe canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .lv-globe canvas:active { cursor: grabbing; }
-.lv-tip { position: absolute; z-index: 2; transform: translate(-50%, calc(-100% - 14px)); padding: 6px 10px; border-radius: 10px; background: var(--b-ink-btn); color: var(--b-on-ink); font-size: 12px; font-weight: 600; white-space: nowrap; pointer-events: none; }
+.lv-tip { position: absolute; z-index: 2; transform: translate(-50%, calc(-100% - 14px)); padding: 6px 10px; border-radius: 10px; background: var(--b-ink-btn); color: var(--b-on-ink); font-size: 13px; font-weight: 600; white-space: nowrap; pointer-events: none; }
 
 .lv-tools, .lv-zoom { position: absolute; right: 14px; display: flex; gap: 8px; }
 .lv-tools { top: 14px; }
@@ -43,26 +43,26 @@
 .lv-group { display: inline-flex; padding: 3px; gap: 2px; border-radius: 999px; border: 1px solid var(--b-line); background: var(--b-card); }
 .lv-group.up { flex-direction: column; }
 .lv-group button, .lv-round { display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; color: var(--b-ink); cursor: pointer; }
-.lv-group button { width: 36px; height: 36px; border: 0; background: transparent; }
+.lv-group button { width: 44px; height: 44px; border: 0; background: transparent; }
 .lv-group button[aria-pressed="true"] { background: var(--b-ink-btn); color: var(--b-on-ink); }
 .lv-round { width: 44px; height: 44px; border: 1px solid var(--b-line); background: var(--b-card); }
 
 .lv-foot { position: absolute; left: 14px; bottom: 14px; right: 72px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; pointer-events: none; }
-.lv-key { display: inline-flex; align-items: center; gap: 8px; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--b-line); background: var(--b-card); font-size: 12px; font-weight: 600; }
+.lv-key { display: inline-flex; align-items: center; gap: 8px; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--b-line); background: var(--b-card); font-size: 13px; font-weight: 600; }
 .lv-key i { width: 10px; height: 10px; flex: none; }
 .lv-visitor { border-radius: 999px; background: var(--lv-visitor); }
 .lv-order { background: var(--lv-order); transform: rotate(45deg) scale(0.9); }
-.lv-credit { padding: 5px 8px; border-radius: 999px; background: var(--b-card); font-size: 11px; color: var(--b-muted); text-decoration: underline; pointer-events: auto; }
+.lv-credit { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 999px; background: var(--b-card); font-size: 13px; color: var(--b-muted); text-decoration: underline; pointer-events: auto; }
 
 .lv-search { position: absolute; z-index: 3; left: 14px; top: 14px; width: min(260px, calc(100% - 210px)); }
 .lv-search-open { display: none; }
-.lv-search-box { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 6px 0 14px; border-radius: 999px; border: 1px solid var(--b-muted); background: var(--b-card); }
+.lv-search-box { display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 1px 0 14px; border-radius: 999px; border: 1px solid var(--b-muted); background: var(--b-card); }
 .lv-search-box:focus-within { outline: 3px solid var(--b-brand); outline-offset: 1px; }
 .lv-search-box input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--b-ink); font: inherit; font-size: 14px; }
 /* The whole box is outlined; the page's own ring inside it would be a second one. */
 .bento .lv-search-box input:focus-visible { outline: 0; }
 .lv-search-box input::placeholder { color: var(--b-muted); opacity: 1; }
-.lv-clear { flex: none; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 999px; background: transparent; color: var(--b-ink); cursor: pointer; }
+.lv-clear { flex: none; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 999px; background: transparent; color: var(--b-ink); cursor: pointer; }
 .lv-found, .lv-none:not(:empty) { margin: 6px 0 0; padding: 6px; border-radius: 16px; border: 1px solid var(--b-line); background: var(--b-card); box-shadow: var(--b-float); }
 .lv-none { margin: 0; font-size: 13px; }
 .lv-none:not(:empty) { padding: 12px 14px; }
@@ -90,7 +90,6 @@
   .lv-card { padding: 14px; }
   .lv-desk { display: none; }
   .lv-tools { top: 10px; right: 10px; }
-  .lv-group button { width: 40px; height: 40px; }
   .lv-zoom { right: 10px; bottom: 10px; }
   .lv-foot { left: 10px; bottom: 10px; right: 62px; gap: 4px; }
   .lv-key { padding: 4px 9px; }

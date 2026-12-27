@@ -89,9 +89,10 @@ function Bars({ b }: { b: Extract<BentoBlock, { k: "bars" }> }) {
   };
   const tipLeft = active === null ? 0 : ((active + 0.5) / n) * 100;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+    <div className="bx-barsbox">
       <div
         className="bx-barswrap"
+        style={{ minHeight: b.height ?? 64 }}
         role="group"
         tabIndex={0}
         aria-label={`${b.label}. Use the left and right arrow keys to read each bar.`}
@@ -101,7 +102,7 @@ function Bars({ b }: { b: Extract<BentoBlock, { k: "bars" }> }) {
         onBlur={() => setActive(null)}
         onKeyDown={onKey}
       >
-        <div className="bx-bars" aria-hidden="true" style={{ height: b.height ?? 64 }}>
+        <div className="bx-bars" aria-hidden="true">
           {b.values.map((v, i) => {
             const h = max > 0 && v > 0 ? Math.max(6, Math.round((v / max) * 100)) : 4;
             const last = b.highlightLast && i === n - 1;
@@ -176,6 +177,8 @@ function Spark({ values, label, paise }: { values: number[]; label: string; pais
     </svg>
   );
 }
+
+const bubbleSize = (weight: number) => Math.round(56 + 84 * Math.max(0, Math.min(1, weight)));
 
 function Block({ b, onRetry, link }: { b: BentoBlock; onRetry?: () => void; link?: FigureLink | null }) {
   switch (b.k) {
@@ -315,7 +318,7 @@ function Block({ b, onRetry, link }: { b: BentoBlock; onRetry?: () => void; link
       );
     case "tiles":
       return (
-        <div className="bx-tiles" style={{ gridTemplateColumns: `repeat(auto-fit, minmax(${b.min ?? 96}px, 1fr))` }}>
+        <div className="bx-tiles" style={{ "--tile-min": `${b.min ?? 96}px` } as React.CSSProperties}>
           {b.items.map((t, i) => (
             <div key={i} className={`bx-tile ${t.tone === "hi" ? "hi" : t.tone === "rose" ? "rose" : t.tone === "amber" ? "amber" : ""}`}>
               <span>{t.label}</span>
@@ -326,24 +329,26 @@ function Block({ b, onRetry, link }: { b: BentoBlock; onRetry?: () => void; link
       );
     case "stages":
       return (
-        <div className="bx-tiles" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(84px, 1fr))", gap: 6 }}>
+        <div className="bx-tiles" style={{ "--tile-min": "84px", gap: 6 } as React.CSSProperties}>
           {b.items.map((t, i) => (
             <div key={i} className={`bx-tile ${t.tone === "hi" ? "hi" : t.tone === "rose" ? "rose" : t.tone === "amber" ? "amber" : ""}`} style={{ padding: 10, borderRadius: 14 }}>
-              <span style={{ fontSize: 11 }}>{t.label}</span>
+              <span style={{ fontSize: 13 }}>{t.label}</span>
               <strong>{t.value}</strong>
               {t.note && <small>{t.note}</small>}
             </div>
           ))}
         </div>
       );
-    case "bubbles":
+    case "bubbles": {
+      // Each keeps its share of the card's width, so a narrow card shrinks them together and none sits on another.
+      const allBubbles = b.items.reduce((sum, x) => sum + bubbleSize(x.weight), 0);
       return (
         <div className="bx-bubbles" role="img" aria-label={b.label}>
           {b.items.map((x, i) => {
-            const size = Math.round(56 + 84 * Math.max(0, Math.min(1, x.weight)));
+            const size = bubbleSize(x.weight);
             return (
               <span className="bx-bubble" key={i}>
-                <span className={`bub-${x.tone}`} style={{ width: `min(${size}px, ${Math.round(size / 3.2)}cqi)`, fontSize: `clamp(12px, ${(size / 16).toFixed(1)}cqi, ${Math.round(size / 4.2)}px)` }}>
+                <span className={`bub-${x.tone}`} style={{ width: `min(${size}px, ${Math.floor((size * 90) / allBubbles)}cqi)`, fontSize: `clamp(13px, ${(size / 16).toFixed(1)}cqi, ${Math.round(size / 4.2)}px)` }}>
                   {x.value}
                 </span>
                 <span>{x.label}</span>
@@ -352,6 +357,7 @@ function Block({ b, onRetry, link }: { b: BentoBlock; onRetry?: () => void; link
           })}
         </div>
       );
+    }
     case "donut": {
       const total = b.items.reduce((s, x) => s + Math.max(0, x.value), 0);
       let cum = 0;

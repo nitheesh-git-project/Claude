@@ -10,6 +10,7 @@ import {
   sitemapPaths,
   titleTemplate,
   manifestShortName,
+  printedLinkOrigin,
 } from "./seo";
 
 describe("isIndexableDeployment", () => {
@@ -29,6 +30,21 @@ describe("siteOrigin", () => {
     expect(siteOrigin({ VERCEL_ENV: "production" })).toBe(PRODUCTION_ORIGIN);
     expect(siteOrigin({ VERCEL_ENV: "preview" })).toBe(STAGING_ORIGIN);
     expect(siteOrigin({})).toBe("http://localhost:3000");
+  });
+});
+
+describe("printedLinkOrigin", () => {
+  it("is the live domain on the live site, whatever address it was opened at", () => {
+    const env = { VERCEL_ENV: "production" };
+    for (const host of ["moverestorephysio.com", "www.moverestorephysio.com", "claude-abc.vercel.app", "localhost:3000", null]) {
+      expect(printedLinkOrigin(host, "https", env)).toBe(PRODUCTION_ORIGIN);
+    }
+  });
+
+  it("is the address in use anywhere else", () => {
+    expect(printedLinkOrigin("staging.moverestorephysio.com", "https", { VERCEL_ENV: "preview" })).toBe(STAGING_ORIGIN);
+    expect(printedLinkOrigin("localhost:3000", null, {})).toBe("http://localhost:3000");
+    expect(printedLinkOrigin(null, null, {})).toBeNull();
   });
 });
 

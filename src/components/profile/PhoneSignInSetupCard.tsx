@@ -12,7 +12,16 @@ import { useToast } from "@/lib/toast";
  * comes back (a verified phone change), so nobody can link a number they do
  * not hold.
  */
-export default function PhoneSignInSetupCard({ verifiedPhone, suggestedPhone }: { verifiedPhone: string | null; suggestedPhone: string | null }) {
+export default function PhoneSignInSetupCard({
+  verifiedPhone,
+  suggestedPhone,
+  bare = false,
+}: {
+  verifiedPhone: string | null;
+  suggestedPhone: string | null;
+  /** Inside a row that already has the frame. */
+  bare?: boolean;
+}) {
   const router = useRouter();
   const { show } = useToast();
   const [editing, setEditing] = useState(false);
@@ -60,7 +69,7 @@ export default function PhoneSignInSetupCard({ verifiedPhone, suggestedPhone }: 
   }
 
   return (
-    <div id="phone-sign-in" className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 mb-6" data-testid="phone-sign-in-setup">
+    <div id="phone-sign-in" className={bare ? "border-b border-slate-200 pb-5" : "bg-white rounded-2xl border border-slate-200 shadow-sm p-6 mb-6"} data-testid="phone-sign-in-setup">
       <h2 className="font-display font-bold text-lg text-slate-800 mb-1">Sign in with your phone</h2>
       <p className="text-sm text-slate-600">
         {verifiedPhone

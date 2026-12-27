@@ -25,7 +25,7 @@ export const GSC_CUSTOM_NOTE = "Google Search Console keeps whole-day reports fo
 type Id = "searchOverview" | "searchQueries" | "searchPages" | "searchWhere" | "searchIndex";
 
 function blockedWidget(id: Id, title: string, text: string): BentoWidgetData {
-  return { id, title, panes: [{ label: "", blocks: [{ k: "empty", text, tone: "off" }] }] };
+  return { id, title, ...(text === GSC_NOTE ? { notConnected: GSC_NOTE } : {}), panes: [{ label: "", blocks: [{ k: "empty", text, tone: "off" }] }] };
 }
 
 /** The Search Console figures for this widget's range, or the widget to show instead. */

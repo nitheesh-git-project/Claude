@@ -141,6 +141,7 @@ function privacy(ctx: LegalContext, f: LegalFacts): LegalDoc {
         blocks: [
           { list: [
             "To provide care: matching you with a therapist, running video and home-visit sessions, and keeping your clinical record.",
+            "To measure a movement during a video session, such as how far your knee bends. Your therapist's computer, or your own device, works it out from the video as you move. The video is not recorded or sent to us; only the number your therapist saves joins your record.",
             "To take payments, issue refunds and pay therapists.",
             "To contact you about your bookings, by email, phone or WhatsApp.",
             "To keep the service safe: preventing fraud and misuse, and keeping an audit trail of who changed what.",

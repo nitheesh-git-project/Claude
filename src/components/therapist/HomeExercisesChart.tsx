@@ -9,7 +9,7 @@ function Item({ item, showMarks }: { item: ChartItem; showMarks: boolean }) {
   return (
     <li className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3" data-testid={`chart-exercise-${item.key}`}>
       <span className="w-16 shrink-0">
-        <ExercisePicture picture={item.picture} name={item.name} tone="light" />
+        <ExercisePicture picture={item.picture} name={item.name} />
       </span>
       <div className="min-w-0 flex-1 text-sm text-slate-800">
         <p className="text-base font-bold text-slate-900">{item.name}</p>

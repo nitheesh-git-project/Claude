@@ -1,3 +1,5 @@
+import { formatRupees } from "@/lib/formatMoney";
+
 // Cash-on-visit reconciliation math, dependency-free.
 //
 // A home visit can be paid in cash at the patient's door. Between the
@@ -5,7 +7,7 @@
 // is holding company funds on nothing but their own assertion that they
 // collected it. This module turns those two timestamps
 // (cash_collected_at / cash_remitted_at) into the numbers the therapist's
-// Earnings tab and the admin Cash Ledger both need, and into the net-off
+// Earnings tab and the admin Who to pay screen both need, and into the net-off
 // that keeps the exposure bounded: what the business owes a therapist is
 // reduced by the cash they are already holding.
 
@@ -103,8 +105,31 @@ export function computeNetPayout({
   };
 }
 
+/**
+ * What a therapist reads about their pay: the figure they will be sent, then
+ * how it came out. "Owed to you ₹9,483" over a payout of ₹6,683 looked short,
+ * because the cash they already hold was a small box further down.
+ */
+export function therapistPayLine(input: { owedPaise: number; cashHeldPaise: number }): {
+  paise: number;
+  /** Null when there is no cash to explain. */
+  working: string | null;
+} {
+  const net = computeNetPayout(input);
+  if (net.cashHeldPaise === 0) return { paise: net.owedPaise, working: null };
+  const earned = `₹${formatRupees(net.owedPaise)}`;
+  const held = `₹${formatRupees(net.cashHeldPaise)}`;
+  return {
+    paise: net.netPayablePaise,
+    working:
+      net.stillOwedToBusinessPaise > 0
+        ? `You earned ${earned} and hold ${held} of the clinic's cash, so hand over the other ₹${formatRupees(net.stillOwedToBusinessPaise)}.`
+        : `${earned} earned, less the ${held} cash you already hold.`,
+  };
+}
+
 // Oldest un-remitted collection per therapist, in whole days. Drives the
-// admin Cash Ledger's ageing column -- a therapist holding ₹500 for two
+// admin Who to pay screen's ageing column -- a therapist holding ₹500 for two
 // days is normal, the same ₹500 for three weeks is the thing this whole
 // module exists to make visible.
 export function oldestUnremittedAgeDays(

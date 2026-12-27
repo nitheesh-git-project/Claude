@@ -21,6 +21,12 @@ export type PagedListItem = {
   group?: string;
 };
 
+/** A focused row that folds (`data-opens-on-focus`) opens by itself: somebody
+ *  followed a link to it, so what they came for must not be a tap away. */
+function openFocused(row: HTMLLIElement | null) {
+  row?.querySelector<HTMLDetailsElement>("details[data-opens-on-focus]")?.setAttribute("open", "");
+}
+
 export default function PagedList({
   items,
   noun = "item",
@@ -33,6 +39,7 @@ export default function PagedList({
   filters,
   filterLabel,
   allLabel = "All",
+  compactFilters = false,
   viewPresets,
   focusPrefix,
 }: {
@@ -52,6 +59,9 @@ export default function PagedList({
   filters?: { key: string; label: string }[];
   filterLabel?: string;
   allLabel?: string;
+  /** For many filters: leaves out the ones with no rows, and is one drop-down
+   *  on a phone. */
+  compactFilters?: boolean;
   /** `?view=` values (adminScreenHref's third part) that open this list on a
    *  chip: `{ triage: "pending_review" }`. One-shot and applied during
    *  render, the way AdminAllSessionsTab applies its own presets, so a count
@@ -101,9 +111,14 @@ export default function PagedList({
       ...f,
       count: items.filter((item) => item.group === f.key).length,
     }));
-    if (withCounts.filter((f) => f.count > 0).length < 2) return null;
-    return [{ key: "all", label: allLabel, count: items.length }, ...withCounts];
-  }, [filters, items, allLabel]);
+    // The chosen one always stays: a search that narrowed the list to one kind
+    // took the filter away while it still applied, with no way back to All.
+    if (withCounts.filter((f) => f.count > 0).length < 2 && group === "all") return null;
+    return [
+      { key: "all", label: allLabel, count: items.length },
+      ...(compactFilters ? withCounts.filter((f) => f.count > 0 || f.key === group) : withCounts),
+    ];
+  }, [filters, items, allLabel, compactFilters, group]);
 
   if (items.length === 0 && emptyMessage) {
     return <p className="py-4 text-center text-xs text-slate-500">{emptyMessage}</p>;
@@ -131,6 +146,7 @@ export default function PagedList({
           value={group}
           onChange={setGroup}
           choices={choices}
+          menuOnPhone={compactFilters}
         />
       )}
       {visible.length === 0 ? (
@@ -140,7 +156,9 @@ export default function PagedList({
       ) : (
         <List className={className}>
           {rows.map((item) => (
-            <li key={item.id}>{item.node}</li>
+            <li key={item.id} ref={focused ? openFocused : undefined}>
+              {item.node}
+            </li>
           ))}
         </List>
       )}

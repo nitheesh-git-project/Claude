@@ -1,163 +1,93 @@
-// The patient's one next step, named at the top of Overview (owner-approved
-// UX change, Dec 2026).
+// What a patient's Home asks for, and in what order (Dec 2026).
 //
-// Overview grew one block per thing a patient might need to do -- a payment
-// waiting, a payment the clinic could not find, the get-ready list, a plan to
-// answer, a health profile to finish, programme sessions to book -- and each
-// is right where it is. What no block says is which one matters most right
-// now, so a patient with three of them open had to work it out. This picks
-// one, by a fixed order of urgency, and the card says it in a sentence with
-// one button.
+// Every thing Home can ask for already has its own block: the session with its
+// Join button, a payment to finish, a pay-later payment the clinic could not
+// find, the get-ready list, the health profile. A separate "Your next step"
+// card used to sit above them pointing at one of them, so the most urgent
+// thing was on the screen twice and the block it pointed at was further down.
 //
-// It never repeats a block's controls: its button goes to where the step is
-// done (an anchor on this screen, or the page that owns it). Nothing waiting
-// is no card at all -- a card that says "nothing to do" is a card about a
-// thing that is not happening.
+// Now the blocks themselves are put in order and the first one that asks for
+// something carries the words "Your next step". Nothing is announced twice.
 //
-// Dependency-free, unit-tested. Labels arrive already formatted (dates in the
-// clinic's zone are the caller's job, through formatDateTime/formatSlotTime).
+// What is not here, because it is drawn elsewhere on the same screen: a
+// recommendation or proposed times (the "Suggested for you" bar is on every
+// patient screen), and booking (the cards under these blocks are the shortest
+// way to it).
+//
+// Dependency-free, unit-tested.
 
-export type NextStepKind =
+export type HomeBlockKind =
   | "join"
   | "pay"
-  | "payment_not_found"
-  | "answer_suggestion"
+  | "session"
+  | "pay_later"
   | "get_ready"
-  | "finish_profile"
-  | "book_programme"
-  | "book_first";
+  | "finish_profile";
 
-export type NextStep = {
-  kind: NextStepKind;
-  title: string;
-  detail: string;
-  cta: string;
-  href: string;
+export type HomeBlock = {
+  kind: HomeBlockKind;
+  /** The patient's one next step: at most one block on the screen. */
+  isNextStep: boolean;
 };
 
-export type NextStepInput = {
-  /** A video session whose join button is on this screen now. */
-  joinSessionWhen: string | null;
-  /** That session's start time has passed: it is under way, not coming up.
-   *  Read on staging (Dec 2026), the card said "Your session is coming up"
-   *  five minutes into the call. */
-  joinSessionStarted?: boolean;
-  /** That session is held until it is paid: its button says "Pay to unlock",
-   *  so "go to the join button" would send the patient to a locked door. */
-  joinHeldForPayment?: boolean;
-  /** Sessions waiting for payment, earliest first, as "<concern>, <when>". */
-  awaitingPayment: { label: string; href: string }[];
-  /** The clinic could not find a pay-later payment the patient declared. */
-  payLaterRejected: boolean;
-  /** Something in Suggested Sessions waits on the patient's answer. */
-  suggestion: { kind: "plan" } | { kind: "times"; count: number } | null;
-  /** The get-ready list is showing and not yet ticked off. */
-  getReadyWhen: string | null;
-  /** The health profile is the patient's to fill and is not finished. */
+export type HomeBlocksInput = {
+  /** The session Home features, if there is one. `joinOpen`: its join window
+   *  is open now, so the call is what the patient came for. */
+  session: { joinOpen: boolean } | null;
+  /** How many booked times are waiting to be paid for. */
+  awaitingPayment: number;
+  /** The pay-later card is showing. `asks`: the clinic could not find a
+   *  payment the patient told it about. Owing nothing late is not a chore. */
+  payLater: { asks: boolean } | null;
+  /** The get-ready list is showing. `asks`: not ticked off yet. */
+  getReady: { asks: boolean } | null;
+  /** Questions left in a health profile that is the patient's to fill. */
   profileQuestionsLeft: number | null;
-  /** Programme sessions paid for and not yet booked. */
-  unbookedSessions: number;
-  /** Nothing booked at all: no upcoming session and no join. */
-  nothingBooked: boolean;
 };
 
-/** The most urgent step, or null when nothing is waiting on the patient. */
-export function patientNextStep(input: NextStepInput): NextStep | null {
-  // A call that is about to start beats everything: it cannot wait. Unless
-  // it is held for payment - then paying is the step, and the pay branch
-  // below names it.
-  if (input.joinSessionWhen && !input.joinHeldForPayment) {
-    if (input.joinSessionStarted) {
-      return {
-        kind: "join",
-        title: "Your session has started",
-        detail: `It began ${input.joinSessionWhen}. The join button is just below.`,
-        cta: "Go to the join button",
-        href: "#home-join",
-      };
-    }
-    return {
-      kind: "join",
-      title: "Your session is coming up",
-      detail: `Your session is ${input.joinSessionWhen}. The join button is just below.`,
-      cta: "Go to the join button",
-      href: "#home-join",
-    };
-  }
+/** The minute the Join button opens: `beforeMinutes` ahead of the start. */
+export function joinWindowIsOpen(slotTime: string | null | undefined, nowMs: number, beforeMinutes: number): boolean {
+  if (!slotTime) return false;
+  const start = Date.parse(slotTime);
+  return Number.isFinite(start) && nowMs >= start - Math.max(0, beforeMinutes) * 60_000;
+}
+
+/** Home's blocks, most urgent first. */
+export function patientHomeBlocks(input: HomeBlocksInput): HomeBlock[] {
+  const blocks: { kind: HomeBlockKind; asks: boolean }[] = [];
+  // A call that can be joined beats everything: it cannot wait.
+  if (input.session?.joinOpen) blocks.push({ kind: "join", asks: true });
   // A booked time the patient will lose without paying.
-  const pay = input.awaitingPayment[0];
-  if (pay) {
-    const more = input.awaitingPayment.length - 1;
-    return {
-      kind: "pay",
-      title: "Pay to keep your time",
-      detail: `${pay.label} is waiting for payment${more > 0 ? `, and ${more} more` : ""}.`,
-      cta: "Pay now",
-      href: pay.href,
-    };
-  }
-  // Money the patient thinks is settled and the clinic could not find.
-  if (input.payLaterRejected) {
-    return {
-      kind: "payment_not_found",
-      title: "Check a payment you told us about",
-      detail: "We couldn't find it. The reason, and how to settle, are on your pay-later card.",
-      cta: "See what to do",
-      href: "#pay-later",
-    };
-  }
-  if (input.suggestion) {
-    return input.suggestion.kind === "plan"
-      ? {
-          kind: "answer_suggestion",
-          title: "Your physiotherapist suggested a plan",
-          detail: "Have a look and decide whether to go ahead.",
-          cta: "Review the plan",
-          href: "/patient/dashboard/suggested",
-        }
-      : {
-          kind: "answer_suggestion",
-          title: "Pick from suggested times",
-          detail: `Your physiotherapist suggested ${input.suggestion.count} time${input.suggestion.count === 1 ? "" : "s"} for your programme.`,
-          cta: "Choose a time",
-          href: "/patient/dashboard/suggested",
-        };
-  }
-  if (input.getReadyWhen) {
-    return {
-      kind: "get_ready",
-      title: "Have a few things ready",
-      detail: `Your session is ${input.getReadyWhen}. Tick off the short list so the call can start straight away.`,
-      cta: "See the list",
-      href: "#get-ready",
-    };
-  }
+  if (input.awaitingPayment > 0) blocks.push({ kind: "pay", asks: true });
+  // A session still ahead is good news, not a chore: there is nothing to do
+  // about it until the button opens, so it never claims to be the next step.
+  if (input.session && !input.session.joinOpen) blocks.push({ kind: "session", asks: false });
+  if (input.payLater) blocks.push({ kind: "pay_later", asks: input.payLater.asks });
+  if (input.getReady) blocks.push({ kind: "get_ready", asks: input.getReady.asks });
   if (input.profileQuestionsLeft !== null && input.profileQuestionsLeft > 0) {
-    return {
-      kind: "finish_profile",
-      title: "Finish your health profile",
-      detail: `${input.profileQuestionsLeft} question${input.profileQuestionsLeft === 1 ? "" : "s"} left, so your physiotherapist has the full picture.`,
-      cta: "Continue",
-      href: "/patient/dashboard/health-profile",
-    };
+    blocks.push({ kind: "finish_profile", asks: true });
   }
-  if (input.unbookedSessions > 0) {
-    return {
-      kind: "book_programme",
-      title: "Book your programme sessions",
-      detail: `You have ${input.unbookedSessions} paid session${input.unbookedSessions === 1 ? "" : "s"} still to book.`,
-      cta: "Pick times",
-      href: "/patient/dashboard/packages",
-    };
-  }
-  if (input.nothingBooked) {
-    return {
-      kind: "book_first",
-      title: "Book a session",
-      detail: "Nothing is booked yet. Pick a time that suits you.",
-      cta: "Book now",
-      href: "/patient/dashboard/book",
-    };
-  }
-  return null;
+  const first = blocks.findIndex((b) => b.asks);
+  return blocks.map((b, i) => ({ kind: b.kind, isNextStep: i === first }));
+}
+
+type SessionRow = { id: string; status: string; slot_time: string | null };
+
+/**
+ * The session Home features: the one whose call is due or under way, else the
+ * soonest one ahead. One still waiting for payment is left to its own block,
+ * which says when it is and how to keep it.
+ */
+export function pickHomeSession<T extends SessionRow>(
+  rows: readonly T[],
+  joinSession: SessionRow | null,
+  awaitingPaymentIds: ReadonlySet<string>,
+  nowMs: number
+): T | null {
+  const candidates = rows.filter((r) => {
+    if (!r.slot_time || awaitingPaymentIds.has(r.id)) return false;
+    if (r.id === joinSession?.id) return true;
+    return (r.status === "confirmed" || r.status === "requested") && Date.parse(r.slot_time) > nowMs;
+  });
+  return candidates.sort((a, b) => Date.parse(a.slot_time!) - Date.parse(b.slot_time!))[0] ?? null;
 }

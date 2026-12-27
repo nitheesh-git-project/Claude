@@ -512,24 +512,28 @@ and faint in the corner on a wide screen. A wrong try keeps what was typed,
 turns the field rose and says how many tries are left.
 `POST /api/stats-door` checks it, `DELETE` closes the door again,
 `POST /api/admin/stats-door` saves the settings. Behind the door is the
-stats page, a Bento board of 79 widgets in eleven sections (Overview, Analytics,
-Live View, Visitors & search, People, Sessions, Money, Catalog & pricing, Trust & safety, Settings,
-System health). Analytics is laid out the way a shop's analytics page is:
-gross sales, returning patients, sessions completed and paid orders across
-the top (two by two on a phone), total sales over time against the period
-before, how that total adds up (gross, discounts, refunds), then sales by
-type, condition and promo code, average order value, visits, devices,
-countries, first pages, checkout conversion, and which months' new patients
+stats page, a Bento board of 75 widgets in ten sections (Overview, Analytics,
+Live View, Visitors & search, People, Sessions, Money, Prices & areas,
+Safety & privacy, Messages & system). Overview is eight cards: money in,
+online payments, sessions today, sessions with no therapist, live visitors,
+what you owe, what patients owe and the month's goals. A small count beside a
+section is how many wait there. What isn't connected yet is named once, on one
+card. Analytics is laid out the way a shop's analytics page is:
+sales before discounts, returning patients, sessions completed and payments
+across the top (two by two on a phone), total sales over time against the period
+before, how that total adds up (before discounts, discounts, refunds), then sales by
+type, condition and promo code, the average payment, visits, devices,
+countries, first pages, how many finish paying, and which months' new patients
 came back. Live View is a globe (or a flat map) of recent visitors, blue dots,
 and today's orders, purple diamonds, that reads itself again every ten
-seconds: visitors in the last five minutes, today's sales, sessions and
-orders, who started a booking, opened payment or paid in the last ten
-minutes, top locations, new and returning customers and top products. It has
+seconds: visitors in the last five minutes, today's money in, visits and
+payments, who is booking, paying or has paid in the last ten minutes, where
+visitors are, new and returning patients and what sold most. It has
 place search, full screen and a button that hides the figures; on a phone the
 globe comes first and zooms with a pinch. It is always today and everyone, so
-it takes no range or filter. Elsewhere, one range (Today, 7D, 30D, 90D, All, or picked dates within the
-last 90 days), one mode (online or home visit) and one country filter
-(India or outside) apply to every widget; they sit behind one Filters button,
+it takes no range or filter. Elsewhere, one range (Last 30 days to begin with; Today, 7D, 90D, All, or
+picked dates within the last 90 days), one mode (online or home visit) and one country filter
+(India or outside) apply to every widget, and no card has a date button of its own; mode and country sit behind one Filters button,
 show as removable tags, and "Copy link" copies the view. A widget's ⋯ menu
 overrides them for that widget alone, expands it, downloads it as a CSV or
 removes it from Home (with Undo). Headline figures show how they moved
@@ -540,9 +544,9 @@ figure to the matching admin list, for the screens their scope opens.
 the monthly goals set on Settings -> Sign-in & security -> "Stats page goals
 and weekly summary" (`POST /api/admin/stats-goals`), which also picks the
 admins who get a weekly summary email every Monday morning (figures only,
-"Weekly stats summary" on Settings -> Emails). On a phone, Home stacks its
-essentials most urgent first. Home leads
-with money in and orders; "Edit" arranges Home in that browser (move by
+"Weekly stats summary" on Settings -> Emails). A card with little to show is one line that opens
+with a press. On a phone, Home stacks its essentials most urgent first, only a
+section's first few cards stand open, and one menu holds the page's buttons. "Edit" arranges Home in that browser (move by
 drag or arrows, S/M/L/Full sizes, remove, add any widget, reset to the
 default), and "Create report" downloads the chosen sections as a PDF on the
 clinic letterhead, laid out like the admin data exports
@@ -569,7 +573,7 @@ pages (the home-visit pages only while home visits are switched on, `/team`
 only while someone is published) and keeps dashboards, the API and one-time
 links out of crawling. Everywhere else robots.txt refuses every crawler, the
 sitemap is empty and every page is `noindex`. Tab titles are "Page |
-Clinic name", the clinic's name from Settings -> Brand & Contact Details.
+Clinic name", the clinic's name from Settings -> Clinic name and contact details.
 A shared link shows a generated preview card (`src/app/opengraph-image.tsx`,
 `twitter-image.tsx`): a small copy of the home page's hero -- the mark and
 clinic name, the hero's headline (home visits mentioned only while they are
@@ -680,12 +684,12 @@ scope wherever it sits in the menu.
 
 | Section | Tabs (chips) | Answers |
 | --- | --- | --- |
-| **Home** | Today · To-do (Approvals, Health Profile reviews) · Risk & safety · Your desk's activity | What is waiting on me right now. **Today** opens on a sentence, the most urgent jobs (each with an Open button) and today's sessions, then the figures, queues, recommendations, activity and quick actions. **Your desk's activity** is shown to the three limited desks only; a Master Admin reads the whole log under Settings → History. |
+| **Home** | Today · Approvals (Sign-ups & changes, Health Profile reviews) · Risk & safety · Your desk's activity | What is waiting on me right now. **Today** opens on one sentence with one number, the To-do list that number adds up (urgent first, each opening the exact rows), today's sessions, then a few figures and the latest activity. **Your desk's activity** is shown to the three limited desks only; a Master Admin reads the whole log under Settings → Rarely used → All activity. |
 | **Sessions** | Calendar · All sessions · Programmes (All programmes, Recommendations) · Therapist rota · How it's going · Book a session | What is being delivered, by whom, and how it is going. Programmes keeps its own `programmes` scope: All programmes is the pipeline with IDs such as `PED_PKG001-2/6`; Recommendations is the review queue (manage desks only). |
-| **People** | Patients · Therapists · Hospitals · Requests (Data requests, Abandoned checkouts, Declined) | Who is this person, their whole history, and who asked for something or left half-way. |
-| **Money** | Overview (Where it went, By treatment & therapist) · Pay therapists · Patients owe · Payments & refunds (Payments, Refunds) · Costs & offers · For your accountant (Business health, Your numbers) | Overview opens on one sentence and a bar of where every rupee of net revenue went (therapists, partners, payment fees, running costs, kept), each part tappable for what it means, above the same figures as before. |
+| **People** | Patients · Therapists · Hospitals · Requests (Data requests, Signed up, didn't pay, Declined) | Who is this person, their whole history, and who asked for something or left half-way. |
+| **Money** | Overview (Where it went, By treatment & therapist) · Who to pay (therapists and hospitals together) · Patients owe · Payments & refunds (Payments, Refunds) · Costs & offers · For your accountant (Business health, Your numbers) | Overview opens on one sentence and a bar of where every rupee of net revenue went (therapists, partners, payment fees, running costs, kept), each part tappable for what it means, above the same figures as before. |
 | **Prices & areas** | Conditions & prices · Home-visit areas · Other countries | What we sell, at what price, where. |
-| **Settings** | Your website (Brand & contact, Public site, Cookie consent) · How the clinic runs (Booking rules, Offers & discounts, Programmes & home visits, Clinical questions, Health Profile layout, Notifications) · Who gets in (User access, Sign-in & security) · Technical (System health, Emails, WhatsApp, Advanced, Developer messages) · History (All activity, Signed in as, Archive & clear) | How the product behaves, and the record of who did what. Everything here is Master Admin only; History keeps the `logs` scope. |
+| **Settings** | Your website (Brand & contact, Public site) · How the clinic runs (Booking rules, Programme & visit rules, Clinical questions, Send a notification) · Who gets in (User access, Sign-in & security) · Rarely used, a list (System health, All activity, Signed in as, Cookie consent, Emails, WhatsApp, Health Profile layout, Advanced, Developer messages, Archive & clear) | How the product behaves, and the record of who did what. Everything here is Master Admin only; the log's screens keep the `logs` scope. |
 
 Three admin records have a route of their own as well as a place on that
 grid - `/admin/dashboard/patients/[id]`, `/therapists/[id]` and
@@ -695,7 +699,7 @@ reload, a new tab or a shared link lands on the real route, which renders
 the dashboard itself with the same overlay on top, so the two ways in are
 identical.
 
-**How the Money screens divide a rupee.** Every figure on Money → Summary
+**How the Money screens divide a rupee.** Every figure on Money → This month
 comes out of one function, `moneyByBucketFor` in `src/lib/adminMetrics.ts`,
 so the stat strip, the cards and the breakdown chart cannot disagree. Two
 identities always hold:
@@ -718,11 +722,11 @@ clinic share = splittable net - therapists' share - partners' share
 - **Clinic share** - what is left after both splits, before the clinic has
   paid for anything of its own.
 - **Payment fees** - the gateway's cut of everything collected online, from
-  the percentage set on Money → Costs. Taken on gross, because a processor
+  the percentage set on Money → Your costs. Taken on gross, because a processor
   keeps its fee even when a payment is refunded; cash-on-visit collections
   never touch a gateway and are excluded.
 - **Running costs** - salaries, rent, software and the rest, recorded by
-  hand on Money → Costs and dated to the day they were incurred.
+  hand on Money → Your costs and dated to the day they were incurred.
 - **Operating profit** - clinic share less those two. The only figure in the
   app entitled to the word profit, and still before tax. With no costs
   recorded for a period it is a ceiling rather than the real number, and the
@@ -769,7 +773,7 @@ in `src/lib/moneyTerms.ts`; the glossary at the foot of each Money screen
 prints the same sentences for reading the whole set at once, so the two can
 never define one figure twice.
 
-### Business Health (Money → Business Health)
+### The full figures (Money → For your accountant)
 
 The seven figures a bank, an investor or an accountant asks for, over this
 clinic's own money: **return on investment**, **return on ad spend**,
@@ -792,7 +796,7 @@ operating income + D + A                   = EBITDA
 operating income - interest - tax          = net profit
 ```
 
-**Every cost carries a kind**, chosen on Money → Costs
+**Every cost carries a kind**, chosen on Money → Your costs
 (`business_expenses.cost_class`): *cost of delivering a session*, *running
 the clinic*, *interest*, *tax*, or *wearing out over time*. One column,
 because break-even (fixed against variable), gross margin (delivery against
@@ -802,7 +806,7 @@ clinic**, which is what every cost recorded before the column existed already
 was — so no figure anywhere in the app moved when this shipped.
 
 **What you have to supply, and where to get it.** Four things cannot be
-derived, and they live on **Money → Your Numbers**:
+derived, and they live on **Money → For your accountant → Your numbers**:
 
 | What | Where to find it | What it decides |
 | --- | --- | --- |
@@ -812,7 +816,7 @@ derived, and they live on **Money → Your Numbers**:
 | What you own and owe within the year (bank balance, GST due, a loan repayment) | Your bank statement and your accountant | Working capital and its ratio |
 
 Interest and tax are the fifth and are **not** on that screen: they are
-ordinary costs on Money → Costs, filed under their own kind.
+ordinary costs on Money → Your costs, filed under their own kind.
 
 **Advertising revenue is traced, never estimated.** A campaign is traced by
 giving it a **promo code** — every booking that claims the code is worth
@@ -870,7 +874,7 @@ must not re-run them. A screen is therefore linkable, survives a reload, and
 is restored after `router.refresh()`.
 
 A link built by `adminScreenHref` may also carry `?view=` - a filter preset
-the target screen applies on arrival, so tapping "Unassigned sessions" on
+the target screen applies on arrival, so tapping "Sessions with no therapist" on
 Today opens All Sessions showing exactly those sessions rather than every
 session on record. It applies once: the shell drops it from the URL at the
 next tab change.
@@ -894,14 +898,14 @@ server-side; admin routes go through `src/lib/supabase/requireAdmin.ts`.
 
 **Signing out.** After a sign-out the public site shows a one-line banner
 confirming it worked, then clears itself. How long it stays is admin-set at
-**Settings → Sign-in & Security** (`site_settings.farewell_banner_seconds`,
+**Settings → Sign-in & security** (`site_settings.farewell_banner_seconds`,
 6 seconds by default, 0 to leave it up until dismissed) - on a shared
 machine a banner that never goes away means the next person reads the last
 person's goodbye.
 
 **Booking.** The `/book` wizard picks a treatment category, language, date,
 and time slot. The times it offers come from the online booking lead time -
-12 hours by default, admin-editable at **Settings → Booking Rules**
+12 hours by default, admin-editable at **Settings → Booking rules**
 (`site_settings.online_booking_lead_time_hours`, with
 `BOOKING_LEAD_TIME_HOURS` in `src/lib/bookingSlots.ts` as the fallback). The
 wizard reads that setting rather than the constant, and so do the note under
@@ -961,23 +965,20 @@ and books with a separate patient account. This is enforced server-side too:
 `/api/appointments/create`, which is where the wizard's booking row is
 written.
 
-**Overview's next step.** The patient's Overview opens with **Your next
-step**: the single most urgent thing waiting on them (a call starting, or
-one already under way - *Your session has started*, not *coming up* - a
-session to pay for, a payment the clinic could not find, a plan to answer,
-the get-ready list, the health profile, programme sessions to book, or a
-first booking), in a sentence with one button that goes to where it is done.
-Nothing waiting means no card. After a pay-later "I've paid", the total shows
+**What patient Home says.** Each thing once, most urgent first: a call to
+join, a session waiting for payment, the next session, a pay-later total,
+the get-ready list, an unfinished health profile, then booking. The first
+block that asks for something is marked **Your next step**. After a pay-later "I've paid", the total shows
 *Checking the ₹X you told us about - usually within 1 working day* until the
 clinic confirms. On a hospital referral whose registration link is out, the
 partner's card says how long ago it was sent; after 3 days unused it joins
-the admin's Needs you as **Referral links not used**, beside the Copy link
+the admin's To-do list as **Referral links nobody has used**, beside the Copy link
 button that sends it again.
 
 **Changing a booking.** A patient moves a video session themselves, once,
 up to 24 hours before (`/api/appointments/reschedule`; the cut-off is
 Settings -> Booking rules). While that move is still open, *Cancel Session*
-asks "Would you rather move it?" first, because a move keeps the booking and
+asks "Move it instead?" first, because a move keeps the booking and
 the payment. A home visit is moved by the clinic, so its card offers **Ask
 for a new time** instead: the patient picks up to three times and a note
 (`/api/appointments/home-visit-time-request`), the visit keeps its time, and
@@ -1016,7 +1017,7 @@ recoverable only if they returned and pressed Pay again.
 `refund.created`, `refund.processed` and `refund.failed` (Razorpay
 Dashboard -> Account & Settings -> Webhooks -> edit the webhook -> tick the
 three refund events -> Save). Every refund Razorpay reports is then kept in
-`razorpay_refunds` and listed on **Money -> Refunds** with where it is
+`razorpay_refunds` and listed on **Money -> Payments & refunds -> Refunds** with where it is
 (Started, On its way, Refunded, Failed) and who started it:
 
 - A refund made **on the Razorpay website** against one session's payment
@@ -1027,13 +1028,13 @@ three refund events -> Save). Every refund Razorpay reports is then kept in
 - A refund the **app** started that the bank later fails turns the
   session's refund to Failed, which every screen shows as work for a person.
 - A refund against a **programme**, or a payment the app has no booking
-  for, waits on Money -> Refunds under "Need a look" (and badges the
+  for, waits on Money -> Payments & refunds -> Refunds under "Need a look" (and badges the
   screen) until an admin marks it dealt with. Each one says what to do in
   numbered steps and links to the session or patient it belongs to.
 
 To find who paid, paste a Razorpay payment ID (`pay_...`) or order ID into
 the admin's top search: it shows the patient, amount, status and date, and
-opens Money -> Transactions filtered to that payment. Every receipt, the
+opens Money -> Payments & refunds -> Payments filtered to that payment. Every receipt, the
 patient's own Payments screen, the session drawer and the patient's admin
 page show the payment ID with a copy button.
 
@@ -1061,7 +1062,7 @@ credit cannot both succeed. Each is idempotent on a key derived from the
 appointment or payment that caused it, so a retried request moves the
 balance once. `verify_entitlement_balances()` reports where the cache, the
 ledger and the older `sessions_used` counter disagree; it is shown on
-**Settings → System Health** under **Books & Sessions Agree**, alongside
+**Settings → System Health** under **Session and money records**, alongside
 captured payments nothing is attached to and delivered sessions with no
 payment, package or cash behind them.
 Nothing there is repaired automatically - each finding is either a data
@@ -1119,11 +1120,11 @@ the same shape, so the screen can be read without learning eleven layouts:
 
 | Check | Asks |
 | --- | --- |
-| **Payment Confirmations** | Can a patient who pays and closes the tab still be confirmed? (`RAZORPAY_WEBHOOK_SECRET`) |
+| **Payment confirmations** | Can a patient who pays and closes the tab still be confirmed? (`RAZORPAY_WEBHOOK_SECRET`) |
 | **Google Connection** | Is the Google account this app books calendars with still signed in? |
 | **Session Links** | Does every confirmed session have its calendar event and video link? |
 | **Waiting Room** | Do patients and therapists walk into their sessions, or knock? |
-| **Books & Sessions Agree** | Do the programme balances, the payments and the delivered sessions all add up? |
+| **Session and money records** | Do the programme balances, the payments and the delivered sessions all add up? |
 | **Public doors** | Can this server tell one visitor from another, so its public limits mean anything? |
 | **Pay Later** | What do trusted patients owe, how long has it been owed, and did any delivered session never get closed? |
 | **Partner attribution** | Does every referred patient's account name the partner who sent them? |
@@ -1187,7 +1188,7 @@ Cardiopulmonary, Women's health, General physiotherapy), defined once in
 It is asked for in the two places an account is made: the public
 application form at `/therapist/login` → **Apply to Join** (required, and
 carried onto the profile row by the signup trigger) and **Settings → User
-Access → Create an account** when an admin hires somebody offline
+access → Add somebody** when an admin hires somebody offline
 (optional - they can set it themselves). A therapist changes theirs on
 their own Edit Profile screen, where it goes through the ordinary admin
 review that `credentials` and `years_experience` already did.
@@ -1208,7 +1209,7 @@ per option, plus *Something else* for free text and *Not set* for nobody
 having said. A therapist who has not said shows no chip at all.
 
 **The bio and the admin's display content are formatted text.** A therapist
-writes their bio (Edit Profile → Public Details → Bio) and an admin writes the
+writes their bio (Edit Profile → What patients see → Bio) and an admin writes the
 display content on the therapist's page in the same Docs-style editor
 (`RichTextEditor`, built on Tiptap): headings, bold, italic, underline,
 strikethrough, bulleted and numbered lists, quotes, links, alignment, undo and
@@ -1385,8 +1386,8 @@ closed.
 The queue is ordered **oldest first** and each card says how long it has been
 waiting rather than the date it arrived, plus how many sessions that patient
 already has unused - the commonest reason to turn a recommendation down, and
-one an admin previously had to leave the queue to find out. The switch is **Settings → Programmes & Home Visits →
-Approve recommendations before the patient sees them**, on by default; with
+one an admin previously had to leave the queue to find out. The switch is **Settings → Programme & visit rules →
+When a therapist recommends a course → I approve it before the patient sees it**, on by default; with
 it off a submission publishes on save, as it did before. An admin writing a
 recommendation on a therapist's behalf publishes directly - they are the
 approver, so their own queue would decide nothing.
@@ -1464,10 +1465,10 @@ on the clinic or turned down by it; the clinician's shows both, because a
 recommendation of theirs sitting in a queue is exactly what they need to
 see. `care_plan_requires_approval`, `care_plan_default_expiry_days` and
 `care_plan_max_frequency_per_week` are all editable on Settings →
-Programmes & Home Visits.
+Programme & visit rules.
 
 Which of the two the app believes is an admin switch - **Settings →
-Programmes & Home Visits → Session Balances From The Ledger**, off by
+Rarely used → Advanced**, off by
 default. While it is off,
 every balance comes from the older `sessions_used` / `visits_used` counters
 and the ledger is written beside them as a shadow, so the two can be
@@ -1513,7 +1514,7 @@ it are redeemed with `/api/appointments/book-with-package` and
 `src/lib/bookPackageSession.ts`. The standard
 session fee lives in `src/lib/pricing.ts`. The online full-refund
 cancellation window is 24 hours by default and admin-editable at **Settings
-→ Booking Rules** (`site_settings.online_cancellation_refund_hours`, with
+→ Booking rules** (`site_settings.online_cancellation_refund_hours`, with
 `CANCELLATION_FULL_REFUND_HOURS` as the fallback). Cancellations inside the
 window get no refund; outside it, a Razorpay refund is issued and stamped on
 the appointment. The booking wizard's Step 3 states the **deadline** this
@@ -1568,11 +1569,12 @@ admin Today inbox carry two refund rows: *Refunds to hand back*
 session including the home visits - it was the home-visit query alone, so a
 session refunded by hand was invisible, and adding the two together counted
 every cash visit twice because they are the same table) and
-*Refunds that failed*, which nothing was watching before. A failed refund
+*Refunds that need you*, which nothing was watching before. A failed refund
 links to **Sessions → All Sessions** with a `refund_failed` preset, because
-that is where it is fixed; the strip is therefore gated on workable sections
-rather than merely open ones, so Finance - who read Sessions without being
-able to change one - are not shown a figure they cannot bring down. That
+that is where it is fixed. It is counted for a desk that holds Money, whose
+routes send every refund, so Finance is told about it; Operations, who cannot
+send one, is not. A home visit bought on its own has *Send the refund again*
+in the session itself. That
 screen's payment filter also gained `refund_pending` and `refund_failed`, and
 its existing **Refunded** option now works: `payment_status` is CHECKed to
 `unpaid`/`paid`/`failed` and can never hold `refunded`, so it had been
@@ -1617,7 +1619,7 @@ payment: taking money off something already paid for is a refund, and
 refunds have their own screen.
 
 **A promo code** is a campaign a patient can claim by typing its name at
-checkout. Set one up on **Money → Costs**, beside the figure it produces: a
+checkout. Set one up on **Prices & areas → Offers & codes**, beside the figure it produces: a
 code, an amount or a percentage off, an optional window, a total cap, a
 per-patient cap, a minimum spend, and an optional "first session only". The
 whole feature is off until you switch it on there - a code field with no
@@ -1670,7 +1672,7 @@ lowest. Travel is never discounted. A discounted booking records all four
 facts - what it would have cost, what came off, which rule did it and why -
 so the books can tell "we sold this cheap" from "we discounted it".
 
-**What discounting cost** appears on **Money → Costs**, split by rule. It is
+**What discounting cost** appears on **Prices & areas → Offers & codes**, split by rule. It is
 stated, never deducted from profit: a discount means less was collected, so
 it is already inside gross revenue as a smaller number, and subtracting it
 again would understate profit by exactly the amount given away.
@@ -1790,8 +1792,8 @@ Assigning the wrong clinician is far worse than the wait this removes, so the
 tie-break is deliberately "don't". It never throws - a booking must not fail
 because an optional convenience could not be computed.
 
-It is one admin switch, **Settings → Programmes & Home Visits → Assign a
-Therapist Automatically** (`auto_assign_therapist_enabled`), off for its first release
+It is one admin switch, **Settings → Programme & visit rules → Choosing the
+therapist → Pick the therapist for me when only one is free** (`auto_assign_therapist_enabled`), off for its first release
 and read failing-closed. **It does not change what times a patient is
 offered:** the roster still deliberately does not filter the booking picker.
 
@@ -1865,7 +1867,7 @@ share payable. An admin keeps both unrestricted paths for backfills.
 Treatment is paid for through this app, so a patient should never be asked
 to pay another way. Two controls make that hard to do by accident and
 visible when it isn't, and both are admin switches on
-**Settings → User Access**.
+**Settings → User access**.
 
 **Message checking.** Everything one role writes and another reads goes
 through `src/lib/contactLeakScan.ts` before it is stored: a therapist's
@@ -1993,8 +1995,8 @@ a patient actually has that kind of session.
   assign's conflict check is padded by `home_visit_travel_buffer_minutes` on
   both sides of the slot, since a therapist finishing one visit cannot be at
   another minutes later - an online session needs no such padding. The
-  patient dashboard's **Your Home Visit Packages** widget mirrors **Your
-  Packages**: progress, expiry warning, a **Schedule visits** button
+  patient dashboard's **My programme** shows them as it shows online
+  programmes (`OwnedProgrammeCard`): what is left, expiry warning, a **Book your next visit** button
   (`HomeVisitBulkScheduler.tsx` → `/api/home-visit/book-visits`, enforcing
   the package's minimum-gap/max-per-week rules and the bulk limit against a
   programme's single saved address), and a detail modal
@@ -2009,7 +2011,7 @@ a patient actually has that kind of session.
   business can reasonably want more notice. A cash visit has no Razorpay
   payment to reverse; if cash was already collected and the cancellation is
   still eligible, `refund_status` is set to `'manual_pending'` and surfaced
-  on the admin **Cash Ledger** as an action queue until the cash is
+  on the **Money → Who to pay** screen as an action queue until the cash is
   physically handed back (`/api/admin/mark-cash-refund-returned`). A home
   visit paid on the appointment itself - which is only ever a hospital
   home-visit referral, since every other one is paid on its purchase - is
@@ -2017,7 +2019,9 @@ a patient actually has that kind of session.
   cancellation refund and the admin's partial one: `amount_paid_paise`
   deliberately excludes travel while the Razorpay order charged it, so
   refunding that column alone left the patient paying for a journey nobody
-  made. Admin can
+  made. A visit the patient bought on its own and cancels in time is refunded
+  automatically, travel included, and its purchase closes; a visit from a pack
+  goes back on the pack instead (`src/lib/homeVisitRefund.ts`). Admin can
   also reassign a whole programme to a new therapist, extend its expiry,
   restore a forfeited visit, or pro-rata refund a prepaid programme's unused
   balance (sourced from the actual Razorpay order total, since
@@ -2038,7 +2042,7 @@ a patient actually has that kind of session.
   link and no address on a home visit. Cash collection
   (`/api/therapist/record-cash-collection`) and remittance
   (`/api/admin/mark-cash-remitted`) are tracked as two separate timestamps
-  on the appointment, reconciled on the admin **Cash Ledger**; a therapist's
+  on the appointment, reconciled on the **Money → Who to pay** screen; a therapist's
   payout nets off any cash they're currently holding
   (`src/lib/therapistCashLedger.ts`), so a settlement only ever moves the
   money that actually needs to change hands. `profiles.home_visit_revenue_share_percent`
@@ -2131,8 +2135,8 @@ account still requires every participant to be signed in to *some* Google
 account. OPEN removes the knock; it does not allow anonymous joining. Only
 moving the organizing account to Google Workspace does that, and it is the
 right move before launch if patients without Google accounts are expected.
-The whole behaviour is one admin switch - Settings → Booking Rules → **Join
-Without Approval** (`site_settings.meet_open_access_enabled`, on by default)
+The whole behaviour is one admin switch - Settings → Booking rules → Joining the video
+call → **Let them walk straight into the call** (`site_settings.meet_open_access_enabled`, on by default)
 - so an owner whose account cannot grant the Meet scope can stop the
 attempt and its recorded errors.
 
@@ -2170,7 +2174,7 @@ either side. On completion that frozen price becomes what the patient owes, the
 clinic's revenue, and the therapist's share all at once -- the therapist is paid
 for delivering rather than for collecting, and the clinic carries the gap.
 
-Read on **Money -> Owed by Patients**, which leads with the total owed and how
+Read on **Money -> Patients owe**, which leads with the total owed and how
 long the oldest unsettled session has been owed. How long that may run before it
 counts as worth chasing is set on that same screen (`pay_later_aged_after_days`,
 60 days by default, 1-365) -- patients who settle weekly want it low, patients
@@ -2195,7 +2199,7 @@ have already paid** (cash, UPI, bank transfer) with a note and a reference: that
 lands as a payment *waiting to be checked* and **changes nothing** -- the figure
 they owe does not move until somebody has found the money, because a patient who
 could clear their own total by typing into a box is a patient who can. Finance
-or a Master Admin answers it on **Money -> Owed by Patients**: Confirm is one
+or a Master Admin answers it on **Money -> Patients owe**: Confirm is one
 tap, and turning one down needs a reason of at least ten characters, which the
 patient reads on their own dashboard.
 
@@ -2217,10 +2221,10 @@ ten-character reason): the clinic delivered the session, counted the revenue
 and has already paid the therapist their share, so nothing on the session's
 money columns moves and forgiving the debt would otherwise claw back money
 already handed over. `pay_later_outcome` takes the session out of the owed
-figure, and the loss is recorded as one **Bad debt** row on Money -> Costs,
+figure, and the loss is recorded as one **Bad debt** row on Money -> Your costs,
 linked to the session it came from. It is reversible -- bringing the session
 back as owed removes that cost with it -- and both directions need a reason.
-Written-off sessions are listed on Money -> Owed by Patients so the reversal
+Written-off sessions are listed on Money -> Patients owe so the reversal
 is reachable, and System Health reports any written-off session with no cost
 recorded against it.
 
@@ -2228,7 +2232,7 @@ recorded against it.
 no gateway payment of its own -- their money arrived as one payment covering
 several sessions -- so `/api/admin/refund-session-partial` records it as owed
 back rather than calling Razorpay, and it waits under **Refunds to hand back**
-on Money -> Owed by Patients until somebody sends it and confirms. Refunding a
+on Money -> Patients owe until somebody sends it and confirms. Refunding a
 session they have **not** settled is not a refund at all and the route says so:
 that is the write-off above.
 
@@ -2249,7 +2253,7 @@ pay-later terms) by `src/lib/therapistPayouts.ts`, which the therapist's own
 Earnings and Overview read through `src/lib/therapistEarnings.ts`; therapists request payouts
 (`therapist_payout_requests`), and the admin reviews, settles, and batches
 them (`therapist_payout_batches`) with downloadable receipts. The therapist's admin
-profile, Money -> Payouts, the therapist's own pending figure and what the Pay
+profile, Money -> Who to pay, the therapist's own pending figure and what the Pay
 button transfers are one number. Two screens used to compute their own: the
 admin profile (ordinary share alone, no travel fee) and the therapist's Earnings
 screen, which counted a session carrying no recorded amount at the standard
@@ -2259,12 +2263,16 @@ pending payout larger than anything they could request or be paid.
 **Hospital referrals.** Hospitals submit referrals from their dashboard or
 share a registration link / referral code. A referral carries the patient's
 **phone number and preferred language**, both shown under their name on the
-admin's Patient Referrals list: the clinic rings the patient to agree a time
+admin's Referrals list: the clinic rings the patient to agree a time
 *before* the registration link is sent, so the number is required on the
 hospital's form. Assigning the slot uses the same compact calendar and the
 same 12-hour lead-time rule as the patient's own `/book` picker, re-checked
 server-side. Referred patients carry
-`referred_by_hospital_id`, which drives the hospital's revenue share. The
+`referred_by_hospital_id`, which drives the hospital's revenue share. That
+share is added to the hospital's Earnings when a session is completed; the
+hospital can press *Request payout*, or an admin can pay from Money -> Pay
+hospitals without being asked. Paying is recorded, not sent: the admin hands
+over the cash or makes the transfer first, exactly as for a therapist. The
 public `/hospitals` page also captures anonymous B2B leads into `b2b_leads`,
 which only the admin can read back. That form posts to
 `/api/hospitals/inquiry` rather than inserting from the browser, so it can be
@@ -2298,24 +2306,25 @@ rather than here.
 testimonials, feature toggles (Meet on/off, join without
 approval, join window, idle-timeout
 minutes, the Session Completed cutoff, booking languages), and
-**Brand & Contact Details** (website name,
+**Clinic name and contact details** (website name,
 tagline, description, contact email, WhatsApp number, contact phone, footer
 copyright text - the strings the public Navbar and Footer render) are all
-editable under **Settings** (Brand & Contact, Public Site, Booking Rules),
+editable under **Settings** (Brand & Contact, Public Site, Booking rules),
 stored in `site_settings` and their own tables - see `src/lib/adminSettings.ts`.
-**Settings → Booking Rules** carries the two time boundaries on the join
-control. The **Join Button Window** decides how early a patient or therapist
+**Settings → Booking rules** carries the two time boundaries on the join
+control, under *Joining the video call*. **Join opens** and **They can still join for** decide how early a patient or therapist
 may open the call and how long after it ends the link still works; the
-**Session Completed Cutoff** (`session_completed_after_minutes`, default 60,
+**The session reads “Session Completed”** box (`session_completed_after_minutes`, default 60,
 at least 1) decides when it stops being a call at all - past that many
 minutes from the scheduled start, every "Tap to Join" button reads
-**Session Completed** and is inert, on the patient, therapist and hospital
-dashboards and in the admin's own lists alike. The admin's button is exempt
+**Session Completed** and is inert, on the patient and hospital dashboards
+and in the admin's own lists alike (a therapist's card says "This video call
+has ended." with no button). The admin's button is exempt
 from the window, deliberately, but never from this cutoff: a session an hour
 past its start should read the same way wherever it is listed. A cancelled
 session reads **Session Cancelled** rather than being called completed.
 
-**Settings → Public Site** also carries **Home Page Walkthrough**: how many
+**Settings → Public site** also carries **The three home page steps**: how many
 seconds each of the Home page's three "Booking to recovery" steps holds
 before the next one takes over (`journey_step_seconds`, default 4, allowed
 range 2–60, or 0 to stop the rotation and let visitors tap through the steps
@@ -2338,7 +2347,7 @@ the columns); a bare `instagram.com/clinic` gets `https://` added, and
 saving an empty box removes the icon. The footer's WhatsApp contact number
 also opens in a new tab now, rather than replacing the page.
 
-Brand & Contact Details fields save individually (click Edit on a field,
+Clinic name and contact details fields save individually (click Edit on a field,
 change it, Save) via `/api/admin/update-setting`, same as every other
 `site_settings` column; the root layout reads them on every request to pass
 into `Navbar`/`Footer`, so a change is live everywhere those render, not
@@ -2350,7 +2359,7 @@ length, and each condition's own price or "Clinic-wide" (saved through
 are followed on **Programmes → All Programmes**, and the programme-wide settings -
 default validity, the therapist-lock switch, the bulk-scheduler limit, the
 expiry reminder window - sit with every other rule under **Settings →
-Programmes & Home Visits**; see "Session packages" above.
+Programme & visit rules**; see "Session packages" above.
 
 **Admin scopes, activity log, and admin-created bookings.** `profiles.
 admin_scope` is one of `full`, `operations`, `finance`, `clinical` (see
@@ -2375,7 +2384,7 @@ the figure and the list beneath it agree. Every dashboard also **names itself** 
 `Operations`, `Finance`, `Clinical` - in the sidebar brand and again as the
 eyebrow above the section heading, so which of the four you are on is never
 something to infer from a missing sidebar entry. (Those are the same names
-the scope picker on Settings → User Access uses; `full` reads "Master
+the scope picker on Settings → User access uses; `full` reads "Master
 Admin" rather than "Full access" because the one label has to work both as
 a permission and as the name of a desk.) A limited scope additionally gets a
 **Your access** card naming the sections its name covers and the ones it
@@ -2384,7 +2393,7 @@ policy. Nothing here is a second permission
 model: the queue list still shows every queue the routes let that scope
 work, in their order rather than a full admin's. Only a `full` admin can change scopes or
 create another admin, nobody can change their own, and the last `full` admin
-cannot be narrowed. Admins are created from **Settings → User Access**
+cannot be narrowed. Admins are created from **Settings → User access**
 (`/api/admin/create-account`, which also creates patients and therapists by
 hand), so the database no longer has to be edited to add one - and their
 access is taken away there too (`/api/admin/set-admin-active`), which
@@ -2429,7 +2438,7 @@ such, so the answer points at a screen. And the delete itself
 of the empty 500 the auth admin API returns, so a key nobody thought to count is
 still a sentence rather than an apology.
 
-**Settings → User Access** also shows, on each row, whether that admin is
+**Settings → User access** also shows, under *Manage* on each row, whether that admin is
 still signing in with the password the clinic issued them - readable there,
 with a Copy button, until they set their own, at which point the row says so
 instead. A password somebody chose themselves is a bcrypt hash and can never
@@ -2439,7 +2448,7 @@ profile under People, and on a partner hospital's card.
 
 **Re-issuing a back-office password is a button there too**
 (`/api/admin/reset-admin-password`, Master Admin only, never your own account -
-the lane for that is the emailed reset on **Settings → Sign-in & Security**). It
+the lane for that is the emailed reset on **Settings → Sign-in & security**). It
 asks first, because the current password stops working the instant it succeeds,
 and the new one appears on the row above rather than in a panel of its own: two
 places showing one password means the stale one is the one somebody reads out.
@@ -2452,7 +2461,7 @@ update the onboarding itself triggered, took it off the screen, which is exactly
 what its "they won't be shown again" line described. It is persisted now and
 shows on the partner's card until the hospital sets their own.
 
-**Settings → User Access** is where that model is read: the back-office
+**Settings → User access** is where that model is read: the back-office
 directory (who can sign in, at what level, and whether they still can) and a
 matrix of what each of the four desks can do, rows in plain words and
 columns per desk. The matrix is **derived from the same module the routes
@@ -2489,7 +2498,7 @@ buried in the screen list an owner opens least often. Two screens:
   and would split a renamed patient's history in half. The log answers "what
   did this admin do" well; that is the other question, the one asked when
   somebody complains.
-- **Archive & Clear** - the only way a row ever leaves the table. Four steps,
+- **Save and clear old entries** - the only way a row ever leaves the table. Four steps,
   each one closing a particular mistake: pick a cutoff from a fixed set,
   see the count server-side, download a copy (the Clear button stays locked
   until a download has actually been produced), and type `CLEAR LOGS`.
@@ -2569,7 +2578,7 @@ anchors, so they mark the page as leaving on click; the public site reports
 through its links.
 
 **Every dashboard has a Refresh button** in its header - patient, therapist,
-hospital and admin alike. It re-runs the page's server render and leaves the
+hospital and admin alike (the icon alone on a phone). It re-runs the page's server render and leaves the
 screen's own state alone, unlike a browser reload.
 
 **Dashboard information architecture.** Patient: Overview · Book a Session ·
@@ -2594,6 +2603,10 @@ same question:
   what have I been paid.
 - The patient's three package entries became one Packages screen.
 
+A patient's Edit Profile is a list of rows, each saying what is on file; a row
+opens to read, and to change after **Edit**. Payments lists each receipt on one
+line, and a tap opens its details.
+
 Naming follows one rule per role, so no word carries two meanings: money
 owed *to* you is **Earnings** (therapist and hospital alike), money going
 *out* is **Payments** (patient), and the clinic's own books are **Money**
@@ -2615,12 +2628,12 @@ routes, and a `*DashboardShell` component for the chrome.
 
 **Dashboard Overview (all four roles).** Patient, therapist, hospital and
 admin dashboards each open on the same Overview screen
-(`src/components/dashboard/DashboardOverview.tsx`): four headline figures,
+(`src/components/dashboard/DashboardOverview.tsx`): headline figures,
 a notification feed, and a quick-actions list. The figures differ per role
-(a patient's next session and health-profile completeness; a therapist's
-sessions today, sessions to mark complete and money owed; a hospital's
+(a patient's sessions done and health-profile completeness; a therapist's
+upcoming sessions, notes to write and money owed; a hospital's
 referrals and revenue share; the admin's sessions today, queue totals,
-unassigned sessions and cash to remit) but the layout, wording style and
+money owed to therapists and cash to remit) but the layout, wording style and
 components are identical. The admin's Overview is the first tab of
 **Today**, ahead of the exhaustive Action Inbox.
 
@@ -2828,8 +2841,8 @@ everything else.
   and a reached one stays reached unless an admin reopens it with a reason
   (`/api/admin/care-milestones/reopen`), which leaves a permanent record.
   Licensed scales (Barthel, Oswestry, MDS-UPDRS III...) ship switched off;
-  the Master Admin switches one on under **Settings -> Clinical Questions ->
-  Licensed outcome scales** once the clinic holds the licence. Goals and
+  the Master Admin switches one on under **Settings -> Clinical questions ->
+  Scales that need a licence** once the clinic holds the licence. Goals and
   milestones are therapist-authored; the back office does not edit them.
   The assigned therapist (or an admin) sets which phase of the course the
   patient is in and may overrule the computed status pill with a reason of at
@@ -2838,8 +2851,8 @@ everything else.
   `care_status_events` row, so the history of who said what and why is kept.
   On the 30-second chair stand a "used arms" tick scores 0 and keeps the
   count done with the arms beside it. The six-minute walk's predicted-distance
-  formula is chosen under **Settings -> Clinical Questions -> Six-minute walk:
-  predicted distance**; until one is, the walk shows no percentage of
+  formula is chosen under **Settings -> Clinical questions -> Six-minute walk
+  formula**; until one is, the walk shows no percentage of
   predicted. Rules: `docs/rules/clinical.md`, `docs/rules/admin.md`.
 
   **Parkinson's (phase 4a, server side).** The neurological questions start
@@ -2902,7 +2915,7 @@ everything else.
 
   **Strength and balance care and Heart and lung rehabilitation (phase 6a,
   server side; the screens are 6b).** Two more condition types, off until an
-  admin ticks them on Settings -> Clinical Questions. Neither has an exam
+  admin ticks them on Settings -> Clinical questions. Neither has an exam
   before Done. A geriatric record's fall risk is the CDC STEADI level with
   the rule that decided it - two falls, or one with an injury, in 12 months
   keeps it high whatever the four tests show, and "tests in the safer range"
@@ -2930,8 +2943,8 @@ everything else.
   heart and lung protocol no exercise until the resting heart rate, blood
   pressure and oxygen read off the patient's own devices on camera pass the
   pre-exercise check. Stop test throws the reading away. The patient's
-  companion shows only the step name, one instruction, a position picture
-  and a clock - never a result - and has nothing to press. When the run ends
+  companion shows only the step name, one instruction, a moving picture of
+  the step and a clock - never a result - and has nothing to press. When the run ends
   the physiotherapist gets a draft *Where things stand* built from what was
   saved, to edit and save as their own. Vital signs read off the patient's
   own device are labelled so on the graph, the table and the PDF. Every step
@@ -2939,7 +2952,8 @@ everything else.
   `/api/therapist/assessment-runs/{start,event,display,end}`, plus `runId` and
   `stepId` on `/api/therapist/measurements/submit`, and
   `/api/patient/assessment-display` (the companion's three-second fallback),
-  and `/api/patient/session-ready` (the patient's *I'm ready*, below).
+  and `/api/patient/session-ready` (the patient's *I'm ready*, below) with
+  `/api/patient/session-ready/answers` (their everyday answers).
   **The two screens.** The physiotherapist's cockpit
   (`/therapist/dashboard/assessment/[patientId]`) is built to sit on a second
   screen next to Google Meet: the steps across the top, the current step as one
@@ -2954,15 +2968,19 @@ everything else.
   ends, Get ready again on *Redo this attempt*, Rest on Stop test - so above the
   actions there is just one line saying whether the patient is following, with
   the manual controls folded behind *Patient screen: Auto*. Beside it: today's
-  results so far (*Not done* until a step is saved) and a small preview of what
+  results as they are saved and a small preview of what
   the patient sees. On a phone the results and preview fold away under the
   step. The start screen shows who, the assessment chosen for the condition
   (*Change* where there is a choice), *Before you start* in one line and one
   **Start guided check** button; the patient screen is optional, folded under
-  it with the one short link, `/screen`. The patient's screen
+  it with the one short link, `/screen`. The day's tests run sitting first,
+  then lying, then standing and walking, so the patient lies down and gets up
+  once. The patient's screen
   (`/patient/dashboard/session`) is dark and large, shows one instruction, a
   picture of the position (or, when the step asks for a number, the 0-10 or 0-4
-  scale, with nothing marked on it) and a giant clock, has nothing to press,
+  scale, with nothing marked on it) and a giant clock, has nothing to press but
+  **हिन्दी** (each line in Hindi with the English under it, where the clinic
+  offers Hindi),
   follows the physiotherapist live and polls every three seconds if the live
   connection is down. With no check running it says *Your physiotherapist will
   start soon* and *Keep your video call open.*; if it cannot load the screen it
@@ -2992,12 +3010,29 @@ everything else.
   for the physiotherapist to check. Rules: `docs/rules/clinical.md`
   *Measuring with the patient's camera*; what every test and exercise can do
   on camera: `docs/audit/CAMERA-LIBRARY-2026-12.md`.
+  **Measuring on the call (trial: the knee bend).** On a laptop the knee
+  bend step offers **Measure on the call** first, with the two other ways
+  folded under *More*. The physiotherapist picks the Google
+  Meet tab once; the patient's video then appears beside the reading box with
+  the leg's lines and the live angle on it. When the patient holds still the
+  number is held and **Use this** fills the box. The patient opens nothing and installs nothing, and the video is
+  read on the physiotherapist's computer only, never recorded. Rules:
+  `docs/rules/clinical.md` *Measuring on the call*.
+  **The whole check inside the call.** On a laptop, **Show it on the call**
+  above the three actions opens the *Patient view*, a plain window to pick once
+  in Meet's *Share screen* and leave up. A patient with only one phone then
+  sees every step there - the instruction, the picture, the clock, and on the
+  knee bend their own leg with the angle - in English or Hindi, without leaving
+  the call.
   **Around the call.** From two days before a video session the patient's
   Overview shows *Get ready for your session*: the few things to have to hand
-  for their condition (a sturdy chair against a wall, a towel, a clear path
-  for a knee check), one **I'm ready** button, and the day-before reminder
+  for their condition (a sturdy chair against a wall, a towel, somewhere
+  to lie down for a knee check), one **I'm ready** button, and the day-before reminder
   email points to it. The physiotherapist's start screen then says *Priya is
-  ready · ticked the get-ready list at 5:52 PM*. At the end of the check the
+  ready · ticked the get-ready list at 5:52 PM*. For a knee, hip or ankle the
+  same card asks the twenty **everyday questions**, one tap each and saved as
+  they go; that step of the check then opens filled in, with the hardest tasks
+  named, for the physiotherapist to go over and save. At the end of the check the
   physiotherapist has **one wrap-up form** in the page - the session note and
   the patient's summary, filled in from the check where blank - and one **Save
   and close session**; *Where things stand* is optional, folded below. For a
@@ -3035,15 +3070,16 @@ everything else.
   "Home exercises". The screens: the cockpit's teach tool (pick from the
   library, set the dose with big steppers, *Use this plan*, then *Show the
   demo*, *Your turn* and one row of three marks), the 36 line pictures, the
-  companion's demo, the patient's read-only *Your home exercises* card on the
-  Health Profile page (parent's voice for a child) and a read-only *Home
+  companion's demo, the patient's *Your home exercises* card on My progress
+  (parent's voice for a child; nothing to report, and *I've done these today*
+  is a note kept on their own device) and a read-only *Home
   exercises* section on the therapist's chart and, read only, on the admin's
   patient detail (People scope), plus one calm *Your home exercises* row on
   the patient's Overview linking to the card. A mark is not corrected in the
   app yet (it needs a schema change).
 
 Both question banks (Health Profile and Pain Map) are managed from
-one place - **Settings → Clinical Questions** (`QuestionBankManager.tsx`; People → Patients links to it for Master Admin), not per-patient -
+one place - **Settings → Clinical questions** (`QuestionBankManager.tsx`; People → Patients links to it for Master Admin), not per-patient -
 since question wording/required-ness is global config, not something tied
 to one patient's record. The intake bank has one tab per specialty, and
 above it sit the toggles for which specialties triage offers. Switching one
@@ -3224,7 +3260,7 @@ back mid-checkout, and a splash over a payment in progress is the failure
 this rule exists to prevent. Visitors who have asked their system for
 reduced motion never see it at all.
 
-**The admin controls it** from Settings → Public Site → **Opening Splash**,
+**The admin controls it** from Settings → Public site → **Opening Splash**,
 which writes four `site_settings` columns:
 
 | Setting | Column | Default |
@@ -3299,7 +3335,7 @@ once rather than when the five-minute ISR window happens to lapse.
 **The four promises and the three limits are editable too**, as rows in
 `mission_principles` - one table for both bands, keyed by `kind`, with a title,
 a line under it, an icon from a fixed picker, an on/off and a hand-set order.
-One manager component serves both, on the same Settings → Public Site screen.
+One manager component serves both, on the same Settings → Public site screen.
 Three behaviours are worth knowing:
 
 - **An empty band shows the wording this repository ships** (`PRINCIPLES` /

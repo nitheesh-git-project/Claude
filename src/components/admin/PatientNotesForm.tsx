@@ -50,7 +50,7 @@ export default function PatientNotesForm({
       <button
         onClick={handleSave}
         disabled={isPending}
-        className="bg-slate-800 hover:bg-slate-900 disabled:opacity-60 text-white font-semibold px-3 py-1.5 rounded-lg transition"
+        className="bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white font-semibold px-3 py-1.5 rounded-lg transition"
       >
         {isPending ? "Saving..." : "Save Notes"}
       </button>

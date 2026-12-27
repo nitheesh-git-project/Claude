@@ -301,11 +301,15 @@ export function unitSuffix(unit: string, shownValue?: string | number): string {
   if (u === "%") return "%";
   if (u === "degrees") return "°";
   if (/^[\d\s–-]+$/.test(u)) return "";
-  if (/^(stage|grade|level|raw score|standard score)\b/i.test(u)) return "";
+  if (/^(stage|grade|level|raw score|standard score|response|where it hurts)\b/i.test(u)) return "";
   return ` ${u}`;
 }
 
+/** A sign that is there or not (checkMeasures.ts), never "1 yes or no". */
+export const SIGN_UNIT = "yes or no";
+
 export function formatReading(value: number, decimals: number, unit: string): string {
+  if (unit === SIGN_UNIT) return value >= 1 ? "Yes" : "No";
   const shown = formatMeasureValue(value, decimals);
   return `${shown}${unitSuffix(unit, shown)}`;
 }
@@ -336,6 +340,7 @@ export function describeDelta(input: {
   if (!finite(first) || !finite(now) || change === null) return null;
   const amount = Math.abs(now - first);
   if (amount < EPSILON) return { text: "No change", amount: 0, tone: "neutral" };
+  if (unit === SIGN_UNIT) return { text: now > first ? "New" : "Gone", amount, tone: change === "better" ? "good" : change === "worse" ? "bad" : "neutral" };
   const shown = formatReading(amount, decimals, unit);
   const direction = now > first ? "Up" : "Down";
   if (change === "no_change") return { text: `${direction} ${shown}, within the usual error`, amount, tone: "neutral" };

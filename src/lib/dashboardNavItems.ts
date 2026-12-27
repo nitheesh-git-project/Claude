@@ -122,13 +122,6 @@ export function buildPatientNavItems({
       short: "Profile",
       icon: "fa-user-pen",
       href: "/patient/dashboard/profile",
-      children: [
-        { id: "profile-photo", label: "Photo", icon: "fa-image" },
-        { id: "personal-details", label: "Personal Details", icon: "fa-id-card" },
-        { id: "contact-details", label: "Contact Details", icon: "fa-address-book" },
-        { id: "my-addresses", label: "My Addresses", icon: "fa-map-pin" },
-        { id: "account-security", label: "Account Security", icon: "fa-lock" },
-      ],
     },
   ];
 }
@@ -141,7 +134,7 @@ export function buildTherapistNavItems(): ShellNavItem[] {
 }
 
 export const THERAPIST_NAV_ITEMS: ShellNavItem[] = [
-  { id: "overview", label: "Overview", short: "Home", icon: "fa-gauge-high", href: "/therapist/dashboard" },
+  { id: "overview", label: "Home", icon: "fa-gauge-high", href: "/therapist/dashboard" },
   {
     id: "availability",
     label: "Availability",
@@ -173,17 +166,11 @@ export const THERAPIST_NAV_ITEMS: ShellNavItem[] = [
     short: "Profile",
     icon: "fa-user-pen",
     href: "/therapist/dashboard/profile",
-    children: [
-      { id: "profile-photo", label: "Photo", icon: "fa-image" },
-      { id: "public-details", label: "Public Details", icon: "fa-address-card" },
-      { id: "credentials", label: "Credentials", icon: "fa-graduation-cap" },
-      { id: "account-security", label: "Account Security", icon: "fa-lock" },
-    ],
   },
 ];
 
 export const HOSPITAL_NAV_ITEMS: ShellNavItem[] = [
-  { id: "overview", label: "Overview", short: "Home", icon: "fa-gauge-high", href: "/hospital/dashboard" },
+  { id: "overview", label: "Home", icon: "fa-gauge-high", href: "/hospital/dashboard" },
   { id: "refer", label: "Refer a Patient", short: "Refer", icon: "fa-user-plus", href: "/hospital/dashboard/refer" },
   {
     id: "referrals",
@@ -211,12 +198,6 @@ export const HOSPITAL_NAV_ITEMS: ShellNavItem[] = [
     short: "Profile",
     icon: "fa-user-pen",
     href: "/hospital/dashboard/profile",
-    children: [
-      { id: "profile-photo", label: "Logo", icon: "fa-image" },
-      { id: "organisation-details", label: "Organisation Details", icon: "fa-hospital" },
-      { id: "contact-details", label: "Contact Preferences", icon: "fa-address-book" },
-      { id: "account-security", label: "Account Security", icon: "fa-lock" },
-    ],
   },
 ];
 

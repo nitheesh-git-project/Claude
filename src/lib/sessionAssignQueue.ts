@@ -215,3 +215,19 @@ export function missedNeedsFollowUp(row: AssignQueueRow, isHomeVisit: boolean, n
     !isHomeVisit;
   return !uncommittedDraft && !awaitsPayLaterApproval(row);
 }
+
+/** How long after its time a session may stay open before it is a job for the
+ *  clinic: the therapist is given the rest of their day to press Done. */
+export const NEVER_CLOSED_AFTER_MS = 12 * 60 * 60 * 1000;
+
+/**
+ * A confirmed session, with a therapist, whose time is well past and which
+ * nobody marked done or no-show. Until somebody does, the therapist is not
+ * paid for it and a pay-later patient is not charged, and nothing said so.
+ */
+export function neverClosed(
+  row: Pick<AssignQueueRow, "therapist_id" | "status" | "slot_time">,
+  nowMs: number = Date.now()
+): boolean {
+  return !!row.therapist_id && row.status === "confirmed" && slotHasPassed(row, nowMs - NEVER_CLOSED_AFTER_MS);
+}

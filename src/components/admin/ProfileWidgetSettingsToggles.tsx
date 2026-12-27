@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import WidgetGuidePanel from "@/components/admin/WidgetGuidePanel";
 import { widgetGuide } from "@/lib/profileWidgetGuide";
 import { useRouter } from "@/lib/useRouter";
 import { useToast } from "@/lib/toast";
 import { OVERRIDE_REASON_MAX, type WidgetGroup, type WidgetSource } from "@/lib/profileWidgets";
+import SwitchButton from "@/components/SwitchButton";
 
 /** One widget as the admin screens draw it (plain data from the server). */
 export type WidgetRow = {
@@ -48,20 +49,28 @@ async function post(url: string, body: Record<string, unknown>): Promise<string 
 }
 
 function Switch({ on, disabled, label, onToggle }: { on: boolean; disabled?: boolean; label: string; onToggle: () => void }) {
+  return <SwitchButton on={on} aria-label={label} disabled={disabled} onClick={onToggle} />;
+}
+
+function WidgetGroupBlock({ title, now, folded, children }: { title: string; now: string; folded: boolean; children: ReactNode }) {
+  if (!folded) {
+    return (
+      <div className="mt-5">
+        <h4 className="text-sm font-bold text-slate-800">{title}</h4>
+        {children}
+      </div>
+    );
+  }
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      aria-label={label}
-      disabled={disabled}
-      onClick={onToggle}
-      className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 disabled:opacity-60"
-    >
-      <span className={`relative inline-block h-6 w-11 rounded-full transition ${on ? "bg-teal-700" : "bg-slate-300"}`}>
-        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition ${on ? "left-[22px]" : "left-0.5"}`} />
-      </span>
-    </button>
+    <details className="group/lines mt-5 rounded-xl border border-slate-200" data-testid="graph-lines">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 text-sm font-bold text-slate-800 [&::-webkit-details-marker]:hidden">
+        <span>
+          {title} <span className="font-normal text-slate-600">· {now}</span>
+        </span>
+        <i aria-hidden className="fa-solid fa-chevron-down text-xs text-slate-500 transition group-open/lines:rotate-180" />
+      </summary>
+      <div className="border-t border-slate-100 px-4 pb-2">{children}</div>
+    </details>
   );
 }
 
@@ -166,8 +175,7 @@ export function ProfileWidgetKindEditor({
           )}
         </div>
         <p className="mt-1 text-sm text-slate-600">
-          What every patient of this type sees on their own Health Profile. Their physiotherapist still sees every section (hidden ones
-          behind a &ldquo;hidden for this patient&rdquo; line), and you can change it for one patient below, or on their record.
+          What patients with this condition see on their own Health Profile. Their physiotherapist always sees everything.
         </p>
         {!current.readable ? (
           <p role="status" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
@@ -178,8 +186,13 @@ export function ProfileWidgetKindEditor({
             const inGroup = rows.filter((r) => r.group === group);
             if (inGroup.length === 0) return null;
             return (
-              <div key={group} className="mt-4">
-                <h4 className="text-xs font-bold uppercase tracking-wide text-slate-600">{GROUP_TITLE[group]}</h4>
+              <WidgetGroupBlock
+                key={group}
+                title={GROUP_TITLE[group]}
+                // A dozen lines on one chart, changed once if ever.
+                folded={group === "graph_line"}
+                now={`${inGroup.filter((r) => r.visible).length} of ${inGroup.length} shown`}
+              >
                 <ul className="mt-1 divide-y divide-slate-100">
                   {inGroup.map((r) => {
                     const id = `${current.kind}:${r.key}`;
@@ -198,7 +211,7 @@ export function ProfileWidgetKindEditor({
                               type="button"
                               onClick={() => setOpenGuide(openGuide === r.key ? null : r.key)}
                               aria-expanded={openGuide === r.key}
-                              className="mt-0.5 text-xs font-semibold text-teal-700 hover:underline"
+                              className="mt-0.5 text-left text-xs font-semibold text-teal-700 hover:underline"
                             >
                               {openGuide === r.key ? "Hide the explanation" : "What is this? See a preview"}
                             </button>
@@ -227,7 +240,7 @@ export function ProfileWidgetKindEditor({
                     );
                   })}
                 </ul>
-              </div>
+              </WidgetGroupBlock>
             );
           })
         )}

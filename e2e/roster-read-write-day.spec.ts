@@ -183,7 +183,7 @@ test.describe("roster: read-only gate, first save, day view", () => {
     // The summary is counted from the entries themselves, so it is present
     // whenever the list is -- a count that could disagree with its own list is
     // the failure this shape avoids. Located through its own live region rather
-    // than by text: 34 screens are mounted at once behind `hidden`, and the
+    // than by text: every opened screen stays mounted behind `hidden`, and the
     // activity log two screens over is full of the word "working".
     const summary = page.locator('p[aria-live="polite"]').filter({ hasText: /working/ }).first();
     await expect(summary).toBeVisible({ timeout: 60_000 });

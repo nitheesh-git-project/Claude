@@ -1,4 +1,4 @@
-// Logs -> Signed in as: every time an admin opened somebody's dashboard as
+// Settings -> Rarely used -> Signed in as: every time an admin opened somebody's dashboard as
 // them, with the reason they typed, how long it lasted and what they changed
 // while inside.
 //

@@ -1,3 +1,4 @@
+import { saidAbove } from "@/lib/saidAbove";
 import { PAIN_MAP_REGIONS } from "@/lib/painMap";
 import { isAnswered, parseAreaPain, type IntakeQuestion } from "@/lib/conditionIntake";
 
@@ -55,9 +56,12 @@ function GenericAnswer({ question, value }: { question: IntakeQuestion; value: s
 export default function OrthoSummaryCard({
   questions,
   data,
+  lineAbove = null,
 }: {
   questions: IntakeQuestion[];
   data: Record<string, string>;
+  /** What the page has already said the patient came in with (saidAbove.ts). */
+  lineAbove?: string | null;
 }) {
   const byKey = new Map(questions.map((q) => [q.key, q]));
   const value = (key: string) => (data[key] ?? "").trim();
@@ -82,18 +86,35 @@ export default function OrthoSummaryCard({
   ]);
   const extras = questions.filter((q) => !designedKeys.has(q.key) && isAnswered(q, data));
 
+  // What is missing is one line, not an empty box for each.
+  const unanswered = (
+    [
+      [areas.length > 0, "area_pain", "Painful areas"],
+      [!!worsens, "worsens", "Makes it worse"],
+      [!!helps, "helps", "What helps"],
+    ] as const
+  )
+    .filter(([answered]) => !answered)
+    .map(([, key, fallback]) => (byKey.get(key)?.shortLabel ?? fallback).toLowerCase());
+  const headlineAbove = saidAbove(complaint, lineAbove);
+
   return (
     <div className="space-y-4">
+      {(!headlineAbove || sinceWhen || severity !== null) && (
       <div className="rounded-2xl border border-slate-200 bg-gradient-to-br from-teal-50/80 via-white to-white p-4 sm:p-5">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-teal-700">
-          {byKey.get("chief_complaint")?.shortLabel ?? "Main issue"}
-        </p>
-        {complaint ? (
-          <p className="mt-1.5 font-display text-lg font-bold leading-snug text-slate-800">{complaint}</p>
-        ) : (
-          <p className="mt-1.5 text-sm text-slate-500">Not answered yet</p>
+        {!headlineAbove && (
+          <>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-teal-700">
+              {byKey.get("chief_complaint")?.shortLabel ?? "Main issue"}
+            </p>
+            {complaint ? (
+              <p className="mt-1.5 font-display text-lg font-bold leading-snug text-slate-800">{complaint}</p>
+            ) : (
+              <p className="mt-1.5 text-sm text-slate-500">Not answered yet</p>
+            )}
+          </>
         )}
-        <div className="mt-3 flex flex-wrap items-center gap-2">
+        <div className={`flex flex-wrap items-center gap-2 ${headlineAbove ? "" : "mt-3"}`}>
           {sinceWhen && (
             <span
               className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-600"
@@ -131,14 +152,13 @@ export default function OrthoSummaryCard({
           </div>
         )}
       </div>
+      )}
 
+      {areas.length > 0 && (
       <div>
         <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
           {byKey.get("area_pain")?.shortLabel ?? "Painful areas"}
         </p>
-        {areas.length === 0 ? (
-          <p className="mt-1.5 text-sm text-slate-500">No areas marked on the body map yet</p>
-        ) : (
           <ul className="mt-2 flex flex-wrap gap-2">
             {areas.map((a) => (
               <li
@@ -156,29 +176,35 @@ export default function OrthoSummaryCard({
               </li>
             ))}
           </ul>
-        )}
       </div>
+      )}
 
+      {(worsens || helps) && (
       <div className="grid gap-3 sm:grid-cols-2">
+        {worsens && (
         <div className="rounded-xl border border-slate-100 bg-white p-3.5">
           <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-red-500">
             <i aria-hidden className="fa-solid fa-arrow-trend-up text-[10px]" />
             {byKey.get("worsens")?.shortLabel ?? "Makes it worse"}
           </p>
-          <p className={`mt-1 text-sm ${worsens ? "text-slate-700" : "text-slate-500"}`}>
-            {worsens || "Not answered yet"}
-          </p>
+          <p className="mt-1 text-sm text-slate-700">{worsens}</p>
         </div>
+        )}
+        {helps && (
         <div className="rounded-xl border border-slate-100 bg-white p-3.5">
           <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-emerald-600">
             <i aria-hidden className="fa-solid fa-arrow-trend-down text-[10px]" />
             {byKey.get("helps")?.shortLabel ?? "What helps"}
           </p>
-          <p className={`mt-1 text-sm ${helps ? "text-slate-700" : "text-slate-500"}`}>
-            {helps || "Not answered yet"}
-          </p>
+          <p className="mt-1 text-sm text-slate-700">{helps}</p>
         </div>
+        )}
       </div>
+      )}
+
+      {unanswered.length > 0 && (
+        <p className="text-sm text-slate-600">Not answered yet: {unanswered.join(", ")}.</p>
+      )}
 
       {notes && (
         <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3.5">

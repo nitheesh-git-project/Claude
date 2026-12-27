@@ -4,7 +4,7 @@ import { isDebugNavVisible } from "@/lib/debugNavVisible";
 /**
  * What a dashboard shows from the first moment, while its page is still
  * being put together: the dashboard's own frame -- the phone's top bar and
- * tab bar, the laptop's icon rail, the desktop sidebar -- in the exact places
+ * tab bar, the side menu -- in the exact places
  * the real ones will be, with the word-roll loader where the content goes.
  *
  * It is a `loading.tsx` for each dashboard, which is what lets the server
@@ -38,22 +38,17 @@ export default function DashboardLoading({ label = "Loading your dashboard…" }
         <span className="mr-1.5 h-[34px] w-[34px] rounded-full bg-slate-200" />
       </div>
 
-      {/* laptop icon rail */}
-      <div className={`fixed left-0 z-30 hidden w-[88px] flex-col items-center gap-3 border-r border-slate-200 bg-white py-3 lg:flex 2xl:hidden ${top}`}>
-        <span className="mb-2 h-10 w-10 rounded-xl bg-teal-700" />
-        {Array.from({ length: 6 }, (_, i) => (
-          <span key={i} className="h-11 w-14 rounded-xl bg-slate-100" />
-        ))}
-      </div>
-
-      {/* desktop sidebar */}
-      <div className={`fixed left-0 z-30 hidden w-64 flex-col gap-2 border-r border-slate-200 bg-white p-4 2xl:flex ${top}`}>
-        <div className="mb-3 flex items-center gap-2.5 px-1">
-          <span className="h-10 w-10 rounded-xl bg-teal-700" />
-          <span className="h-4 w-32 rounded-full bg-slate-200" />
+      {/* side menu, at the width this person left it (SideNav) */}
+      <div className={`fixed left-0 z-30 hidden w-[var(--nav-w)] flex-col gap-1 overflow-hidden border-r border-slate-200 bg-white px-4 lg:flex ${top}`}>
+        <div className="mb-2 flex h-[72px] shrink-0 items-center gap-3">
+          <span className="ml-0.5 h-10 w-10 shrink-0 rounded-xl bg-teal-700" />
+          <span className="h-4 w-32 rounded-full bg-slate-200 nav-mini:hidden" />
         </div>
         {Array.from({ length: 6 }, (_, i) => (
-          <span key={i} className="h-11 rounded-xl bg-slate-100" />
+          <span key={i} className="flex h-11 shrink-0 items-center gap-2.5">
+            <span className="mx-1.5 h-8 w-8 shrink-0 rounded-lg bg-slate-100" />
+            <span className="h-3 w-28 rounded-full bg-slate-100 nav-mini:hidden" />
+          </span>
         ))}
       </div>
 
@@ -68,7 +63,7 @@ export default function DashboardLoading({ label = "Loading your dashboard…" }
       </div>
 
       {/* the content area */}
-      <div className="pb-[calc(10.5rem+env(safe-area-inset-bottom))] lg:pb-28 lg:pl-[88px] 2xl:pl-64">
+      <div className="pb-[calc(10.5rem+env(safe-area-inset-bottom))] lg:pb-28 lg:pl-[var(--nav-w)]">
         <div className="flex min-h-[70vh] items-center justify-center px-4 py-6">
           <WordRollLoader label={label} />
         </div>

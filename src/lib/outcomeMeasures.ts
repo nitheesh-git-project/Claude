@@ -295,6 +295,17 @@ export const JOINT_MOVEMENTS: readonly { key: string; label: string; usualDegree
   { key: "straight_leg_raise", label: "Straight leg raise", usualDegrees: 70 },
 ];
 
+/** Past straight, more than this is a sign mistake and not a knee. To be
+ *  verified by a senior physiotherapist. */
+export const KNEE_PAST_STRAIGHT_MAX = 20;
+
+/** Why a straightening reading cannot be right, or null. "10" typed for ten
+ *  degrees short of straight would tell the patient the knee straightens fully. */
+export function straighteningProblem(variant: string | null, value: number): string | null {
+  if (!variant?.startsWith("knee_extension") || value <= KNEE_PAST_STRAIGHT_MAX) return null;
+  return `A knee does not go ${value}\u00b0 past straight. For ${value}\u00b0 short of straight the reading is -${value}.`;
+}
+
 /** Active and passive range never share a line: keep to the same one. */
 const JOINT_RANGE_VARIANTS: readonly Variant[] = JOINT_MOVEMENTS.flatMap((m) => [
   { key: `${m.key}_active`, label: `${m.label} (active)` },
@@ -2424,6 +2435,9 @@ export function validateMeasurement(
   } else if (raw.variant !== undefined && raw.variant !== null) {
     return { ok: false, error: `${m.label} has no variants.` };
   }
+
+  const wrongWay = key === "joint_range" ? straighteningProblem(variant, valueResult.value) : null;
+  if (wrongWay) return { ok: false, error: wrongWay };
 
   let items: CleanMeasurement["items"] = null;
   const trialItems = Array.isArray(raw.items) && m.capture === "trials" && !!m.trials && !m.scoreSheet;

@@ -56,7 +56,7 @@ export type PayLaterBookingInput = {
    * The feature shipped with none on purpose: the population is tiny and
    * hand-picked, and refusing a long-standing patient at the counter is a
    * real product decision rather than a safety rail. The two figures on
-   * Money -> Owed by Patients are the intended early warning.
+   * Money -> Patients owe are the intended early warning.
    *
    * It exists because a clinic that wants a limit should not have to choose
    * between having one and having the feature -- and because the honest way

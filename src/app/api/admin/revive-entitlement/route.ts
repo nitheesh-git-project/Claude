@@ -95,7 +95,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         error:
-          "This package is already open. To move its end date, use Extend expiry.",
+          "This package is already open. To move its end date, use Give more time.",
       },
       { status: 409 }
     );

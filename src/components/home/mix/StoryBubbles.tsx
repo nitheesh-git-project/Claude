@@ -24,7 +24,7 @@ export default function StoryBubbles({ stories }: { stories: PublicTestimonial[]
               <Reveal key={t.id} delay={0.08 * i}>
                 <figure className={`flex flex-col gap-3 ${right ? "items-end" : "items-start"}`}>
                   <blockquote
-                    className={`relative max-w-2xl rounded-3xl px-6 py-5 text-lg leading-relaxed shadow-sm transition-transform duration-300 hover:-translate-y-1 motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:text-xl ${
+                    className={`relative max-w-2xl rounded-3xl px-6 py-5 text-lg leading-relaxed shadow-sm sm:text-xl ${
                       right
                         ? "rounded-br-md bg-teal-700 text-white"
                         : "rounded-bl-md bg-white text-slate-800 ring-1 ring-slate-200"

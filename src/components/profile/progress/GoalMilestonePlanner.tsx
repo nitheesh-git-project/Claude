@@ -1,5 +1,6 @@
 "use client";
 
+import { measureReading } from "@/lib/patientReading";
 import { useId, useMemo, useRef, useState } from "react";
 import OverlayPortal from "@/components/system/OverlayPortal";
 import Spinner from "@/components/system/Spinner";
@@ -36,7 +37,6 @@ import {
 } from "@/lib/milestonePlanner";
 import { outcomeMeasure, type ProfileKind } from "@/lib/outcomeMeasures";
 import type { MeasurementPoint } from "@/lib/outcomeSeries";
-import { formatReading } from "@/lib/progressChart";
 import {
   NETWORK_ERROR_MESSAGE,
   progressErrorMessage,
@@ -808,7 +808,7 @@ function ReachPanel({
   const candidates = useMemo(() => (proof ? proofCandidates(milestone, measurements) : []), [proof, milestone, measurements]);
   const [picked, setPicked] = useState<string | null>(candidates[0]?.id ?? null);
   const measure = milestone.linkedMeasureKey ? outcomeMeasure(milestone.linkedMeasureKey) : null;
-  const reading = (v: number) => (measure ? formatReading(v, measure.decimals, measure.unit) : String(v));
+  const reading = (v: number) => (measure ? measureReading(measure.key, v, measure.decimals, measure.unit) : String(v));
   const groupId = useId();
 
   return (

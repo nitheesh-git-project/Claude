@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
-import { therapistNoNextUpLine } from "@/lib/therapistNextUp";
+import { pickNextUp, therapistNoNextUpLine } from "@/lib/therapistNextUp";
 import TherapistDashboardShell from "@/components/therapist/TherapistDashboardShell";
 import DashboardOverview from "@/components/dashboard/DashboardOverview";
 import { loadTherapistDashboard } from "@/lib/therapistDashboardData";
 import OnboardingNeededBanner from "@/components/therapist/OnboardingNeededBanner";
 import { renderTherapistNextUp } from "@/components/therapist/TherapistSessionCards";
+import TherapistJobs from "@/components/therapist/TherapistJobs";
 import TherapistToday from "@/components/therapist/TherapistToday";
 import RateSessionReminder from "@/components/dashboard/RateSessionReminder";
 import { sessionToRate } from "@/lib/rateReminder";
+import { formatClinicWeekdayDate } from "@/lib/formatDateTime";
 import { formatSessionWhen } from "@/lib/sessionWhenLabel";
 
 export const metadata: Metadata = {
@@ -34,78 +36,53 @@ export default async function TherapistDashboardPage() {
       }
     : null;
 
+  const nextUp = renderTherapistNextUp(d);
+  const nextUpId = pickNextUp(d.appointments, d.nowMs)?.appointment.id ?? null;
+
   return (
     <TherapistDashboardShell
       data={d}
       title={`Welcome, ${d.profile?.full_name ?? "there"}`}
-      subtitle={
-        <>
-          <p>{d.profile?.credentials}</p>
-          {d.profile?.revenue_share_percent !== null &&
-            d.profile?.revenue_share_percent !== undefined && (
-              <p className="mt-1">
-                Your Revenue Share:{" "}
-                <strong className="text-slate-600">{d.profile.revenue_share_percent}%</strong>
-              </p>
-            )}
-          <p className="mt-1">
-            Your Rating:{" "}
-            {d.ownRating.average === null ? (
-              <strong className="text-slate-600">No ratings yet</strong>
-            ) : (
-              <strong className="text-slate-600">
-                {d.ownRating.average.toFixed(1)} ({d.ownRating.count} rating
-                {d.ownRating.count === 1 ? "" : "s"})
-              </strong>
-            )}
-            {d.profile?.rating_visible === false && (
-              <span className="text-slate-500"> - hidden from public pages</span>
-            )}
-          </p>
-        </>
-      }
+      subtitle={formatClinicWeekdayDate(d.nowMs)}
     >
-      <RateSessionReminder
-        role="therapist"
-        reminder={rateReminder}
-        viewerName={d.profile?.full_name ?? null}
-        sessionsHref="/therapist/dashboard/sessions"
-      />
       <DashboardOverview
-        // Above the greeting while a patient waits on onboarding: their own
-        // Health Profile is locked until it is done.
-        banner={
-          d.onboardingBanner.length > 0 ? (
-            <OnboardingNeededBanner patients={d.onboardingBanner} />
-          ) : undefined
-        }
-        greeting="Your practice today"
         // The session in progress, or the next one, as a card with what can
         // be done with it now (renderTherapistNextUp).
-        headline={
-          renderTherapistNextUp(d) ?? therapistNoNextUpLine(d.appointments, d.nowMs)
-        }
-        // Today's sessions in order, right under Next up: the shape of the
-        // day without opening Sessions.
+        greeting={nextUp ? undefined : "Next up"}
+        headline={nextUp ?? therapistNoNextUpLine(d.appointments, d.nowMs)}
+        // Then the work only they can finish, the shape of today, and the
+        // upkeep: patients to onboard in their first session, and a session
+        // still to rate. Each is drawn only while it has something in it.
         lead={
-          <TherapistToday
-            rows={d.todayRows}
-            names={new Map([...d.patientMap].map(([id, p]) => [id, p.full_name ?? "A patient"]))}
-          />
+          // Two columns from a laptop up, so nobody scrolls past wide cards
+          // with a line in each; on a phone the same order, one under another.
+          <div className="space-y-5">
+            <div className={`space-y-5 ${d.onboardingBanner.length > 0 ? "xl:grid xl:grid-cols-2 xl:items-start xl:gap-5 xl:space-y-0" : ""}`}>
+              <div className="space-y-5">
+                <TherapistJobs jobs={d.therapistJobs} />
+                <TherapistToday
+                  rows={d.todayRows}
+                  nextUpId={nextUpId}
+                  names={new Map([...d.patientMap].map(([id, p]) => [id, p.full_name ?? "A patient"]))}
+                />
+              </div>
+              <OnboardingNeededBanner patients={d.onboardingBanner} nowMs={d.nowMs} />
+            </div>
+            <RateSessionReminder
+              role="therapist"
+              reminder={rateReminder}
+              viewerName={d.profile?.full_name ?? null}
+              sessionsHref="/therapist/dashboard/sessions"
+            />
+          </div>
         }
         cells={d.overviewCells}
         feed={d.therapistFeed}
-        feedEmptyBody="Assignments, completed sessions and payouts show up here as they happen."
-        // Every one of these is a real route. Availability stopped being an
-        // anchor on this page when the dashboard sections became routes, and
-        // a stale "#availability" href simply reloaded Overview.
-        actions={[
-          // The sessions come first; availability is weekly upkeep, not today's work.
-          { label: "Your assigned sessions", hint: "Join, complete, or mark a no-show", icon: "fa-clipboard-list", href: "/therapist/dashboard/sessions", primary: true },
-          { label: "Patient health profiles", hint: "Intake answers and pain maps", icon: "fa-notes-medical", href: "/therapist/dashboard/health-profile" },
-          { label: "Earnings and payouts", hint: "What you've earned and what's owed", icon: "fa-chart-line", href: "/therapist/dashboard/earnings" },
-          { label: "Set your availability", hint: "Weekly hours and day overrides", icon: "fa-calendar-days", href: "/therapist/dashboard/availability" },
-        ]}
+        feedSubtitle="Newest first."
+        feedPageSize={4}
+        hideEmptyFeed
+        // No Quick actions: all four were the menu's own entries, and the
+        // share and rating that sat under the title are on Earnings.
       />
     </TherapistDashboardShell>
   );

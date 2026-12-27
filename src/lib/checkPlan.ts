@@ -1,6 +1,6 @@
 import { CHECK_MENU_LABELS, CHECK_TESTS, checkTest, type CheckMenu, type CheckTest, type TestRisk } from "@/lib/checkLibrary";
 import type { ContraFlag } from "@/lib/exerciseLibrary";
-import { sessionProtocol, type ProtocolStep, type SessionProtocol } from "@/lib/sessionProtocols";
+import { sessionProtocol, type PatientPicture, type ProtocolStep, type SessionProtocol } from "@/lib/sessionProtocols";
 
 // Today's check, as the physiotherapist chose it ("Check, find, treat",
 // docs/rules/clinical.md "Choosing today's tests").
@@ -77,14 +77,26 @@ export function protocolTests(protocol: SessionProtocol): ProtocolStep[] {
 }
 
 /** What the protocol's own tests find and take, for the picker. */
-const BASE_INFO: Record<string, { finds: string; minutes: number; risks?: readonly TestRisk[] }> = {
-  function: { finds: "how hard everyday tasks are, a score to track", minutes: 3 },
+type BaseInfo = {
+  finds: string;
+  minutes: number;
+  risks?: readonly TestRisk[];
+  /** Offered in an orthopaedic check, never ticked for you: few homes have
+   *  the room for it, and the joint's own tests answer the question. */
+  needsSpace?: boolean;
+  /** Marked from watching them walk, so it follows the walking whatever its
+   *  own picture is. */
+  afterWalking?: boolean;
+};
+const BASE_INFO: Record<string, BaseInfo> = {
+  // Twenty questions read aloud; one minute when they were answered before the call.
+  function: { finds: "how hard everyday tasks are, a score to track", minutes: 5 },
   knee_bend: { finds: "how far the knee bends", minutes: 2 },
   knee_straightening: { finds: "whether the knee straightens fully", minutes: 2 },
   chair_stand: { finds: "leg strength in 30 seconds", minutes: 2, risks: ["standing"] },
-  walk: { finds: "walking speed over 10 metres", minutes: 3, risks: ["standing"] },
+  walk: { finds: "walking speed over 10 metres; needs a clear 14-metre path", minutes: 3, risks: ["standing"], needsSpace: true },
   range: { finds: "how far the joint moves", minutes: 3 },
-  walking_ability: { finds: "how much help walking needs", minutes: 1 },
+  walking_ability: { finds: "how much help walking needs", minutes: 1, afterWalking: true },
   up_and_go: { finds: "mobility and falls risk", minutes: 2, risks: ["standing"] },
   five_stands: { finds: "leg strength and speed", minutes: 1, risks: ["standing"] },
   standing_time: { finds: "standing on their own", minutes: 1 },
@@ -122,7 +134,34 @@ export type CheckOption = {
   needsHelper: boolean;
   /** From beyond this check's own areas: the rest of the library. */
   wider: boolean;
+  /** Where the patient is for it, for the order the check runs in. */
+  position: number;
 };
+
+/** The order positions come in. The call starts with the patient on a chair,
+ *  so what is done sitting comes first, then lying down once, then up. */
+const POSITION_ORDER: Record<PatientPicture, number> = {
+  talking: 0,
+  scale_0_10: 0,
+  scale_0_4: 0,
+  sitting: 1,
+  lying: 2,
+  chair_stand: 3,
+  standing: 4,
+  balance: 4,
+  walking: 5,
+};
+
+/** Chosen tests in the order the check runs them: by position, so nobody in
+ *  pain lies down and gets up again for each one; within a position, the
+ *  list's own order. */
+export function byPosition(options: readonly CheckOption[], chosen: Iterable<string>): string[] {
+  const wanted = new Set(chosen);
+  return options
+    .filter((o) => wanted.has(o.id))
+    .sort((a, b) => a.position - b.position)
+    .map((o) => o.id);
+}
 
 /** The library tests a protocol offers: the whole library for its profile
  *  kind (the measure must be recordable for this kind of patient), less any
@@ -146,7 +185,7 @@ const MENU_ORDER = Object.keys(CHECK_MENU_LABELS) as CheckMenu[];
 export type CheckChoices = {
   options: CheckOption[];
   /** Ticked for you: the protocol's own tests and the primary menu's
-   *  recommended ones, less any with a caution. */
+   *  recommended ones, less any with a caution or that needs a long path. */
   recommended: string[];
   /** What the picker opens with: last time's list where there was one. */
   initial: string[];
@@ -159,6 +198,8 @@ export function checkChoices(
     flags?: ReadonlySet<ContraFlag>;
     intake?: Readonly<Record<string, unknown>> | null;
     lastChosen?: readonly string[] | null;
+    /** Steps the patient has already answered before the call (prepQuestions.ts). */
+    answered?: ReadonlySet<string>;
   } = {}
 ): CheckChoices {
   const flags = input.flags ?? new Set<ContraFlag>();
@@ -169,11 +210,12 @@ export function checkChoices(
       id: s.id,
       title: s.title,
       finds: info?.finds ?? "",
-      minutes: info?.minutes ?? 2,
+      minutes: input.answered?.has(s.id) ? 1 : info?.minutes ?? 2,
       menu: null,
       caution: cautionFor(info?.risks ?? [], flags),
       needsHelper: s.needsHelper,
       wider: false,
+      position: info?.afterWalking ? POSITION_ORDER.walking : POSITION_ORDER[s.patientPicture],
     };
   });
   for (const t of offeredLibraryTests(protocol, input.off)) {
@@ -187,16 +229,19 @@ export function checkChoices(
       caution: cautionFor(t.risks ?? [], flags),
       needsHelper: t.step.needsHelper,
       wider: !own,
+      position: POSITION_ORDER[t.step.patientPicture],
     });
   }
   const primary = primaryMenu(protocol.key, input.intake);
   const recommended = options
     .filter((o) => !o.caution)
+    .filter((o) => !(protocol.profileKind === "ortho" && o.menu === null && BASE_INFO[o.id]?.needsSpace))
     .filter((o) => o.menu === null || (primary !== null && (checkTest(o.id)?.recommendedIn ?? []).includes(primary)))
     .map((o) => o.id);
   const offeredIds = new Set(options.map((o) => o.id));
   const last = (input.lastChosen ?? []).filter((id) => offeredIds.has(id));
-  return { options, recommended, initial: last.length > 0 ? last : recommended };
+  const suggested = byPosition(options, recommended);
+  return { options, recommended: suggested, initial: last.length > 0 ? byPosition(options, last) : suggested };
 }
 
 /** Minutes for a list of chosen ids, by the options' estimates. */

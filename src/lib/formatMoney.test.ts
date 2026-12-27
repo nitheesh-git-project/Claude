@@ -13,6 +13,7 @@ describe("formatRupees", () => {
   });
   it("keeps the sign of a negative amount", () => {
     expect(formatRupees(-311880)).toBe("-3,118.80");
+    expect(formatInr(-1140000)).toBe("-₹11,400");
   });
   it("treats a non-number as zero rather than printing NaN", () => {
     expect(formatInr(Number.NaN)).toBe("₹0");

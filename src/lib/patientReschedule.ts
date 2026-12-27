@@ -32,15 +32,15 @@ export function patientRescheduleBlock(input: PatientRescheduleInput): string | 
   }
   if (input.noShow) return "Only an upcoming session can be moved.";
   if (input.visitMode === "home_visit") {
-    return "A home visit is moved by the clinic - ask for a new time and we'll move it for you.";
+    return "The clinic moves home visits for you. Message us with the time you'd like.";
   }
   if (input.rescheduleCount >= PATIENT_RESCHEDULE_LIMIT) {
-    return "You've already moved this session once. Message the clinic to change it again.";
+    return "You've already moved this session once. To change it again, message us.";
   }
   const slotMs = input.slotTime ? Date.parse(input.slotTime) : NaN;
   if (!Number.isFinite(slotMs)) return "This session has no time to move yet.";
   if (slotMs - input.nowMs < input.cutoffHours * 3_600_000) {
-    return `Sessions can be moved up to ${input.cutoffHours} hours before they start. Message the clinic to change this one.`;
+    return `You can move a session up to ${input.cutoffHours} hours before it starts. To change this one, message us.`;
   }
   return null;
 }
@@ -55,7 +55,7 @@ export function patientRescheduleBlock(input: PatientRescheduleInput): string | 
 export function moveInsteadMessage(cutoffHours: number): string {
   const hours = Math.max(0, Math.round(cutoffHours));
   return (
-    "Would you rather move it? You can change the time of this session once, " +
+    "You can change the time of this session once, " +
     `free of charge, up to ${hours} ${hours === 1 ? "hour" : "hours"} before it starts. ` +
     "Your booking and payment stay as they are, and the clinic confirms the new time."
   );

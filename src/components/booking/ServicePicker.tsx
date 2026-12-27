@@ -170,7 +170,7 @@ export default function ServicePicker({
                   type="button"
                   onClick={openBrowse}
                   aria-haspopup="dialog"
-                  className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-bold text-slate-700 transition hover:border-teal-400 hover:bg-teal-50 hover:text-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
+                  className="min-h-11 rounded-lg border border-slate-300 px-4 text-sm font-bold text-slate-700 transition hover:border-teal-400 hover:bg-teal-50 hover:text-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
                 >
                   Change
                 </button>
@@ -179,7 +179,7 @@ export default function ServicePicker({
                 type="button"
                 onClick={() => openDetail(chosen.id)}
                 aria-haspopup="dialog"
-                className="rounded-lg px-2 py-1 text-[11.5px] font-bold text-teal-700 transition hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
+                className="min-h-11 rounded-lg px-3 text-sm font-bold text-teal-700 transition hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
               >
                 View details
               </button>

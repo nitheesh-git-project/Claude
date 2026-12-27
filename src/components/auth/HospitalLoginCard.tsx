@@ -3,6 +3,7 @@
 import { useState } from "react";
 import PhoneCodeSignIn from "@/components/auth/PhoneCodeSignIn";
 import { createClient } from "@/lib/supabase/client";
+import { signInErrorMessage } from "@/lib/networkError";
 import AuthSplitLayout from "./AuthSplitLayout";
 import PasswordInput from "./PasswordInput";
 
@@ -36,7 +37,7 @@ export default function HospitalLoginCard({
     });
     if (error) {
       setLoading(false);
-      setError(error.message);
+      setError(signInErrorMessage(error));
       return;
     }
     // Left in the loading state deliberately -- a hard navigation is about
@@ -76,7 +77,7 @@ export default function HospitalLoginCard({
         </p>
 
         {error && (
-          <div className="mt-6 text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
+          <div role="alert" className="mt-6 text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
             {error}
           </div>
         )}
@@ -120,7 +121,7 @@ export default function HospitalLoginCard({
               <button
                 type="submit"
                 disabled={forgotSubmitting}
-                className="w-full bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white font-bold py-3 rounded-xl transition"
+                className="w-full bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-sm font-bold min-h-12 px-4 rounded-xl transition"
               >
                 {forgotSubmitting ? "Sending..." : "Send Reset Link"}
               </button>
@@ -173,7 +174,7 @@ export default function HospitalLoginCard({
                 <button
                   type="button"
                   onClick={() => setForgotMode(true)}
-                  className="text-teal-700 font-semibold mt-1.5 hover:underline"
+                  className="inline-flex min-h-11 items-center text-teal-700 font-semibold hover:underline"
                 >
                   Forgot password?
                 </button>
@@ -181,7 +182,7 @@ export default function HospitalLoginCard({
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white font-bold py-3 rounded-xl transition"
+                className="w-full bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-sm font-bold min-h-12 px-4 rounded-xl transition"
               >
                 {loading ? "Signing in..." : "Sign In"}
               </button>

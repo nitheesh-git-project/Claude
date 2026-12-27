@@ -37,13 +37,6 @@ describe("panelScrollTarget", () => {
     expect(panelScrollTarget({ ...phone, scrollY: 10, panelTop: 20, panelHeight: 2000 })).toBe(0);
   });
 
-  it("aims past the header's shrink, since the page under it rises by that much", () => {
-    // Desktop at the top: the bar will lose 8px once scrolled.
-    expect(
-      panelScrollTarget({ scrollY: 0, panelTop: 638, panelHeight: 795, viewportHeight: 900, headerBottom: 98, bottomInset: 0, gap: 16, layoutShift: 8 })
-    ).toBe(638 - 8 - 98 - 16);
-  });
-
   it("settles onto the exact spot when forced, however small the move", () => {
     const base = { scrollY: 524, panelTop: 106, panelHeight: 795, viewportHeight: 1080, headerBottom: 98, bottomInset: 0, gap: 16 };
     // Wholly on screen, so an ordinary tap leaves it...

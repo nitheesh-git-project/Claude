@@ -39,9 +39,9 @@ export default function IntakeQuestionBank({
               role="tab"
               aria-selected={isActive}
               onClick={() => setActive(s.key)}
-              className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+              className={`inline-flex items-center gap-2 rounded-xl border px-4 min-h-11 text-sm font-semibold transition ${
                 isActive
-                  ? "border-slate-800 bg-slate-800 text-white"
+                  ? "border-teal-700 bg-teal-50 text-teal-900"
                   : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
               }`}
             >
@@ -49,8 +49,8 @@ export default function IntakeQuestionBank({
               {s.label}
               {isOff && (
                 <span
-                  className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide ${
-                    isActive ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"
+                  className={`rounded-full px-1.5 py-0.5 text-[13px] font-semibold ${
+                    isActive ? "bg-white text-slate-700" : "bg-slate-100 text-slate-600"
                   }`}
                 >
                   Off

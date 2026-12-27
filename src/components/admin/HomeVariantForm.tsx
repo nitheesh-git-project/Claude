@@ -5,6 +5,7 @@ import { useConfirm } from "@/lib/useConfirm";
 import { useRouter } from "@/lib/useRouter";
 import { useSaveSetting } from "@/lib/useSaveSetting";
 import { canMakeLive, HOME_VARIANT_LABEL, MIX_HOME_NOT_READY_MESSAGE, type HomeVariant } from "@/lib/homeVariant";
+import SwitchButton from "@/components/SwitchButton";
 
 /**
  * Settings -> Your website -> Public site -> "Home page": which home page
@@ -92,11 +93,8 @@ export default function HomeVariantForm({
   }
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6" data-testid="home-variant">
-      <h2 className="font-bold text-lg text-slate-800 mb-1">Home page</h2>
-      <p className="max-w-2xl text-xs text-slate-500">
-        Which home page visitors see. Only the home page changes - every other page stays the same.
-      </p>
+    <div data-testid="home-variant">
+      <p className="text-sm text-slate-600">Only the home page changes. Every other page stays the same.</p>
 
       <div className="mt-5 grid gap-3 sm:grid-cols-2">
         {OPTIONS.map((o) => {
@@ -155,25 +153,21 @@ export default function HomeVariantForm({
             </p>
           )}
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={preview}
-            aria-label="Preview the new home page on this browser"
-            onClick={togglePreview}
-            disabled={savingPreview}
-            className={`rounded-lg px-4 py-2 text-xs font-semibold transition active:scale-[0.98] disabled:opacity-60 ${
-              preview ? "bg-teal-700 text-white hover:bg-teal-800" : "bg-slate-200 text-slate-800 hover:bg-slate-300"
-            }`}
-          >
-            {savingPreview ? "Saving…" : preview ? "Preview on" : "Preview off"}
-          </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
+            <span aria-hidden="true" className="text-sm font-semibold text-slate-700">{savingPreview ? "Saving…" : preview ? "Preview on" : "Preview off"}</span>
+            <SwitchButton
+              on={preview}
+              aria-label="Preview the new home page on this browser"
+              onClick={togglePreview}
+              disabled={savingPreview}
+            />
+          </div>
           <a
             href="/"
             target="_blank"
             rel="noopener"
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-slate-400"
+            className="inline-flex min-h-11 items-center whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:border-slate-400"
           >
             Open home page
             <span className="sr-only"> (opens in a new tab)</span>

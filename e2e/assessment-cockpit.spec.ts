@@ -99,8 +99,12 @@ test("AC-001: with no run the patient's screen waits calmly and has nothing but 
   await expect(waiting).toContainText("Your physiotherapist will start soon");
   // For the patient whose video call is on their phone: do not close it.
   await expect(page.getByTestId("companion-keep-call")).toHaveText("Keep your video call open.");
-  // No result, no clinic word, nothing to press but the way back to the dashboard.
-  await expect(page.getByTestId("companion").getByRole("button")).toHaveCount(0);
+  // No result, no clinic word, nothing to press but the language and the way
+  // back to the dashboard.
+  await expect(page.getByTestId("companion").getByRole("button")).toHaveCount(1);
+  await page.getByTestId("companion-language").click();
+  await expect(waiting.locator("[lang=hi]").first()).toBeVisible();
+  await expect(waiting).toContainText("Your physiotherapist will start soon"); // the English stays under it
   await expect(page.getByTestId("companion").getByRole("link")).toHaveCount(1);
   await expect(page.getByRole("link", { name: "Back to your dashboard" })).toBeVisible();
   await context.close();
@@ -129,19 +133,20 @@ test("AC-002: the chart offers Start guided check, and the cockpit opens on the 
   await expect(page.getByTestId("patient-screen-controls").getByRole("button", { name: "Get ready" })).toBeVisible();
   await page.getByTestId("patient-screen-toggle").click();
 
-  // The steps across the top: ten - the knee's own tests plus the
-  // suggested step-down test ticked for you on the start panel ("Today's
-  // tests") - the summary ninth and Home exercises last (version 4: taught
-  // now or later, after the check), the first the current one.
+  // The steps across the top: nine - the knee's own tests, less the walk
+  // that needs a 14-metre path, plus the suggested step-down test ticked for
+  // you on the start panel ("Today's tests") - the summary eighth and Home
+  // exercises last (version 4: taught now or later, after the check), the
+  // first the current one.
   const steps = page.getByTestId("step-bar").getByRole("button");
-  await expect(steps).toHaveCount(10);
-  await expect(steps.nth(7)).toContainText("Step down");
-  await expect(steps.nth(8)).toContainText("Summary");
-  await expect(steps.nth(9)).toContainText("Home exercises");
+  await expect(steps).toHaveCount(9);
+  await expect(steps.nth(6)).toContainText("Step down");
+  await expect(steps.nth(7)).toContainText("Summary");
+  await expect(steps.nth(8)).toContainText("Home exercises");
   await expect(steps.first()).toHaveAttribute("aria-current", "step");
 
   // The card: where we are, what to say, the set-up, the helper rule only where it applies.
-  await expect(page.getByTestId("step-card")).toContainText("Step 1 of 10");
+  await expect(page.getByTestId("step-card")).toContainText("Step 1 of 9");
   await expect(page.getByTestId("step-title")).toHaveText("Safety check");
   await expect(page.getByTestId("step-script")).not.toBeEmpty();
   await expect(page.getByTestId("step-card").getByRole("checkbox").first()).toBeVisible();
@@ -220,9 +225,9 @@ test("AC-005: the patient's screen shows only the step counter, its name and one
   await context.addCookies(await browserCookiesFor(patient!.email));
   const page = await context.newPage();
   await page.goto(`${BASE}/patient/dashboard/session`);
-  const live = page.getByTestId("companion-live");
+  const live = page.getByRole("main").getByTestId("companion-live");
   await expect(live).toBeVisible(SEEN);
-  await expect(page.getByTestId("companion-step")).toContainText("Step 1 of 10");
+  await expect(page.getByTestId("companion-step")).toContainText("Step 1 of 9");
   await expect(page.getByTestId("companion-step")).toContainText("Safety check");
   await expect(page.getByTestId("companion-line")).not.toBeEmpty();
 
@@ -236,6 +241,18 @@ test("AC-005: the patient's screen shows only the step counter, its name and one
   await expect(back).toHaveAttribute("href", "/patient/dashboard");
   await expect(page.getByTestId("companion").getByRole("link")).toHaveCount(1);
 
+  // In Hindi the same line is read in Hindi, with its English under it.
+  const english = await page.getByTestId("companion-line").innerText();
+  await page.getByTestId("companion-language").click();
+  await expect(page.getByTestId("companion-line").locator("[lang=hi]")).toBeVisible();
+  await expect(page.getByTestId("companion-line")).toContainText(english);
+  await page.getByTestId("companion-language").click();
+  await expect(page.getByTestId("companion-line")).toHaveText(english);
+
+  // Between steps the picture rests with them; it is still, so there is nothing to pause.
+  await expect(live.getByRole("img", { name: "Sitting back on a chair, hands on the lap, resting" })).toBeVisible();
+  await expect(page.getByTestId("companion-pause")).toHaveCount(0);
+
   // Patient-safe words only: no result, no clinic word, no back-office path.
   const text = (await page.getByTestId("companion").innerText()).toLowerCase();
   for (const word of ["triage", "specialty", "red flag", "lefs", "score", "admin", "protocol", "ortho"]) expect(text).not.toContain(word);
@@ -247,11 +264,12 @@ test("AC-005b: while a check is live every patient screen shows the live check b
   await context.addCookies(await browserCookiesFor(patient!.email));
   const page = await context.newPage();
   await page.goto(`${BASE}/patient/dashboard`);
-  const bar = page.getByTestId("guided-check-bar");
+  // In the page itself: while it streams in, a hidden second copy sits outside <main>.
+  const bar = page.getByRole("main").getByTestId("guided-check-bar");
   await expect(bar).toBeVisible(SEEN);
   // One banner: it is live, the step the physiotherapist is on, and View.
   await expect(page.getByTestId("guided-check-link")).toContainText("Your guided check is live");
-  await expect(page.getByTestId("guided-check-step")).toContainText("of 10");
+  await expect(page.getByTestId("guided-check-step")).toContainText("of 9");
   // Started from the chart, not a session: no end time to show.
   await expect(page.getByTestId("guided-check-ends")).toHaveCount(0);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -296,9 +314,34 @@ test("AC-006: neither screen scrolls sideways at 390 px and the three actions st
   await patientCtx.addCookies(await browserCookiesFor(patient!.email));
   const p = await patientCtx.newPage();
   await p.goto(`${BASE}/patient/dashboard/session`);
-  await expect(p.getByTestId("companion-live")).toBeVisible(SEEN);
+  await expect(p.getByRole("main").getByTestId("companion-live")).toBeVisible(SEEN);
   expect(await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
   await patientCtx.close();
+});
+
+test("AC-008: on a phone, what was saved is said in the action bar, with nothing over Stop test or Save", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await context.addCookies(await browserCookiesFor(QA_EMAILS.therapistA));
+  const page = await context.newPage();
+  await page.goto(`${BASE}/therapist/dashboard/assessment/${patient!.id}`);
+  await expect(page.getByTestId("session-cockpit")).toBeVisible(SEEN);
+  await waitForSplashToClear(page);
+  const unticked = page.getByTestId("step-card").getByRole("checkbox", { checked: false });
+  while ((await unticked.count()) > 0) await unticked.first().click();
+  const questions = page.locator("[data-testid^=flag-]").filter({ has: page.getByRole("button", { name: "No" }) });
+  for (let i = 0; i < (await questions.count()); i++) await questions.nth(i).getByRole("button", { name: "No" }).click();
+  await page.getByTestId("action-save").click();
+  await expect(page.getByTestId("action-saved")).toContainText("Safety check saved", SEEN);
+  await expect(page.getByTestId("step-title")).toHaveText("Pain score");
+  // The buttons themselves are what a tap reaches, not something laid over them.
+  for (const id of ["action-stop", "action-save"]) {
+    const onTop = await page.getByTestId(id).evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+    });
+    expect(onTop, id).toBe(true);
+  }
+  await context.close();
 });
 
 test("AC-007: a therapist with no relationship to the patient gets a 404, never the screen", async ({ browser }) => {
@@ -309,4 +352,106 @@ test("AC-007: a therapist with no relationship to the patient gets a 404, never 
   expect(response?.status()).toBe(404);
   await expect(page.getByTestId("session-cockpit")).toHaveCount(0);
   await context.close();
+});
+
+// A patient with a session on right now, whose body-map question was skipped:
+// the area comes from the main problem, and a check started from the chart
+// belongs to that session.
+test.describe("a check started from the chart during a session", () => {
+  let hip: { id: string; email: string; name: string } | undefined;
+  let hipRun = "";
+  let appointmentId = "";
+
+  test.beforeAll(async () => {
+    const therapistAId = await profileIdFor(db, QA_EMAILS.therapistA);
+    hip = await createFixtureAccount("Cockpit Live Session");
+    const { error } = await db
+      .from("patient_condition_profiles")
+      .insert({ patient_id: hip.id, specialty: "ortho", status: "active", data: { chief_complaint: "Left hip pain when I walk" } });
+    expect(error, error?.message).toBeNull();
+    const { data, error: apptError } = await db
+      .from("appointments")
+      .insert({
+        patient_id: hip.id,
+        therapist_id: therapistAId,
+        status: "confirmed",
+        payment_status: "paid",
+        visit_mode: "online",
+        duration_minutes: 30,
+        concern: MARKER,
+        slot_time: new Date(Date.now() - 2 * 60_000).toISOString(),
+      })
+      .select("id")
+      .single();
+    expect(apptError, apptError?.message).toBeNull();
+    appointmentId = data!.id as string;
+  });
+
+  test.afterAll(async ({ request }) => {
+    if (hipRun) {
+      await request.post(`${BASE}/api/therapist/assessment-runs/end`, {
+        headers: { cookie: await cookieHeaderFor(QA_EMAILS.therapistA), "content-type": "application/json" },
+        data: { runId: hipRun, outcome: "abandoned", reason: "other" },
+      });
+    }
+    await deleteFixtureAccount(hip?.id);
+  });
+
+  test("AC-009: it is the check for their main problem, filed to that session, and a range step takes a second reading", async ({ page }) => {
+    await asTherapist(page);
+    // No ?appointment= in the address: the chart's own door has none.
+    await page.goto(`${BASE}/therapist/dashboard/assessment/${hip!.id}`);
+    await expect(page.getByTestId("start-protocol")).toContainText("Hip pain", SEEN);
+    await waitForSplashToClear(page);
+    await page.getByRole("button", { name: "Start guided check" }).click(SEEN);
+    await expect(page.getByTestId("session-cockpit")).toBeVisible(SEEN);
+    const { data: run } = await db.from("assessment_runs").select("id, appointment_id").eq("patient_id", hip!.id).single();
+    hipRun = run!.id as string;
+    expect(run!.appointment_id).toBe(appointmentId);
+
+    const card = page.getByTestId("step-card");
+    const title = page.getByTestId("step-title");
+    const tick = async () => {
+      const open = card.getByRole("checkbox", { checked: false });
+      while ((await open.count()) > 0) await open.first().click();
+    };
+    await tick();
+    const questions = page.locator("[data-testid^=flag-]").filter({ has: page.getByRole("button", { name: "No" }) });
+    for (let i = 0; i < (await questions.count()); i++) await questions.nth(i).getByRole("button", { name: "No" }).click();
+    await page.getByTestId("action-save").click();
+    await expect(title).toHaveText("Pain score", SEEN);
+    // Straight to the range step.
+    await page.getByTestId("step-bar").getByRole("button", { name: /How far/ }).click();
+    await expect(title).toHaveText("How far the hip moves", SEEN);
+    await tick();
+
+    // Only this step's movements: another one's reading would be refused.
+    const movement = card.getByLabel("Which movement?");
+    const offered = (await movement.locator("option").allInnerTexts()).filter((o) => o !== "Choose");
+    expect(offered.length).toBe(4);
+    for (const o of offered) expect(o).toMatch(/hip/i);
+
+    const enter = async (side: "Left" | "Right", degrees: string) => {
+      const change = page.getByTestId("settled-choices").getByRole("button");
+      if (await change.isVisible().catch(() => false)) await change.click();
+      await movement.selectOption({ index: 1 });
+      await card.getByText("Active", { exact: true }).first().click();
+      await card.getByText(side, { exact: true }).first().click();
+      await card.locator("input[type=number]").first().fill(degrees);
+    };
+    await enter("Left", "80");
+    await expect(page.getByTestId("action-save-another")).toHaveText("Save, then another movement or side");
+    await page.getByTestId("action-save-another").click();
+    await expect(page.getByTestId("action-saved")).toContainText("Reading saved", SEEN);
+    // Still here, cleared for the other hip.
+    await expect(title).toHaveText("How far the hip moves");
+    await enter("Right", "110");
+    await page.getByTestId("action-save").click();
+    await expect(title).not.toHaveText("How far the hip moves", SEEN);
+    const { data: readings } = await db.from("outcome_measurements").select("side, value").eq("patient_id", hip!.id).order("value");
+    expect(readings).toEqual([
+      { side: "left", value: 80 },
+      { side: "right", value: 110 },
+    ]);
+  });
 });

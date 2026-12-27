@@ -1,4 +1,4 @@
-// What a person does about a refund that Money -> Refunds says "needs a look".
+// What a person does about a refund that Money -> Payments & refunds -> Refunds says "needs a look".
 // No database in here.
 //
 // The row already carried the app's note on why it stopped ("Refunded on

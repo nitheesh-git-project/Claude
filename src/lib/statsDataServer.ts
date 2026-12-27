@@ -9,7 +9,7 @@ import type { StatsAppointment, StatsInputs, StatsPatient } from "@/lib/statsOve
 // The rows behind the stats page, read with the service role (the page is
 // behind its own door, not behind a Supabase sign-in).
 //
-// They are the rows Admin -> Money -> Summary sums, prepared the way the
+// They are the rows Admin -> Money -> This month sums, prepared the way the
 // admin dashboard prepares them -- the same rate maps, the same home-visit
 // rule, the same "share base only on completed sessions" merge -- so that a
 // figure here and its twin in the back office are the same number. The

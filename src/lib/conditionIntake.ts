@@ -572,6 +572,17 @@ export function patientIntakeGate(profile: {
 }
 
 /**
+ * The status to show for a stored row. Answers on file are a sent-in record
+ * whatever the row says: a late autosave used to put a finished one back to
+ * "draft" (see saveIntakeDraft), and such a row must not read as never sent.
+ */
+export function effectiveIntakeStatus(profile: { data?: Record<string, string> | null; status?: string | null } | null | undefined): ConditionProfileStatus {
+  const status = (profile?.status ?? "not_started") as ConditionProfileStatus;
+  const hasRecord = Object.values(profile?.data ?? {}).some((v) => typeof v === "string" && v.trim());
+  return status === "draft" && hasRecord ? "active" : status;
+}
+
+/**
  * Whether a submission would leave the record exactly as it already is.
  *
  * This exists because of a real double-audit bug, and the mechanism is worth

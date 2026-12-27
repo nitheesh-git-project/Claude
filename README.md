@@ -216,7 +216,7 @@ GitHub Actions (maintenance cron) ───────────────�
 | **Styling & motion** | Tailwind CSS v4, Motion (Framer Motion) 14, Font Awesome 7 |
 | **Data & auth** | Supabase - Postgres, Auth, Storage, Realtime (`@supabase/ssr`, `@supabase/supabase-js`) |
 | **Payments** | Razorpay (orders, webhooks, refunds) |
-| **Video & calendar** | Google Calendar API + Google Meet (`googleapis`, `google-auth-library`) |
+| **Video & calendar** | Google Calendar API + Google Meet (direct REST calls through `src/lib/googleApi.ts`, no Google SDK) |
 | **Rich text** | Tiptap 3 (allow-listed JSON, rendered as React elements - no HTML); tables where a surface opts in (announcements, the notebook) |
 | **Documents** | `pdf-lib` for PDF exports and receipts |
 | **Phone numbers** | `libphonenumber-js` |
@@ -303,6 +303,8 @@ A red runner uploads a sanitised failure bundle - triage from that, not the raw 
 | `main` | **Live.** Released from `staging` by the owner | Production project - `schema.sql` applied automatically on push (`schema-apply.yml`) |
 
 Both branches refuse direct pushes. Hosted on Vercel: set every variable above in the project settings, with the service-role key, Razorpay secret and Google credentials as server-only. **→ [STAGING.md](STAGING.md)**
+
+Moving to Cloudflare Workers (OpenNext adapter): config is in `wrangler.jsonc` and `open-next.config.ts`, and the variables, limits and domain steps are in **→ [docs/CLOUDFLARE.md](docs/CLOUDFLARE.md)**. Vercel stays live until the domain is switched.
 
 * * *
 

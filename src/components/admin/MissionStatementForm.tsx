@@ -114,13 +114,9 @@ export default function MissionStatementForm({
   ];
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-      <h2 className="font-display font-bold text-lg text-slate-800 mb-1">Mission &amp; Vision</h2>
-      <p className="text-xs text-slate-500 mb-4">
-        The two lines the website leads with. They show side by side on the Home page and again at
-        the top of the Our Mission page. Keep each one a claim a patient could check - a promise
-        about what actually happens in a session persuades, where a sentence about journeys and
-        wellness does not.
+    <div>
+      <p className="mb-4 text-sm text-slate-600">
+        The two lines the website leads with, on the Home page and Our Mission. Say something a patient could check.
       </p>
 
       <div className="space-y-4">
@@ -144,13 +140,12 @@ export default function MissionStatementForm({
                 onChange={(e) => field.setValue(e.target.value)}
                 className="w-full max-w-2xl text-xs px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-600"
               />
-              <p className="text-[11px] text-slate-400 mt-1">
-                {field.help} Leave it blank to go back to the line the site shipped with (
-                {field.fallback})
+              <p className="text-sm text-slate-600 mt-1">
+                {field.help} Empty it to go back to the built-in line.
                 {words > 0 && (
                   <>
                     {" "}
-                    <span className={over ? "text-amber-600 font-semibold" : undefined}>
+                    <span className={over ? "text-amber-800 font-semibold" : undefined}>
                       {words} words{over ? ` - ${WORD_BUDGET} or fewer reads better` : ""}
                     </span>
                   </>

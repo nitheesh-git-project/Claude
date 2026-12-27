@@ -33,6 +33,7 @@ import { adminScreenHref } from "@/lib/adminNav";
 import ProgrammeIdChip from "@/components/dashboard/ProgrammeIdChip";
 import { loadPatientProgrammes } from "@/lib/programmeTagsServer";
 import ProfileSessionList from "@/components/admin/ProfileSessionList";
+import Fold from "@/components/admin/Fold";
 import ClinicalAccessPanel from "@/components/admin/ClinicalAccessPanel";
 import {
   appointmentGrantsClinicalAccess,
@@ -41,19 +42,18 @@ import {
 } from "@/lib/clinicalAccess";
 import PayLaterGrantCard from "@/components/admin/PayLaterGrantCard";
 import { PROFILE_FIELD_LABELS, profileChangeValueText } from "@/lib/profileFieldLabels";
-import { CONDITION_STATUS_LABEL, type ConditionProfileStatus } from "@/lib/conditionIntake";
+import { CONDITION_STATUS_LABEL, effectiveIntakeStatus, type ConditionProfileStatus } from "@/lib/conditionIntake";
 import { SESSION_FEE_PAISE } from "@/lib/pricing";
 import { computeRatingAggregate } from "@/lib/ratingAggregate";
-import { computeNoShowRate, computeCancellationRate } from "@/lib/adminMetrics";
+import { computeNoShowRate, computeCancellationRate, type MetricsAppointment } from "@/lib/adminMetrics";
+import { patientProfit } from "@/lib/patientProfit";
+import { refundedPaiseOf } from "@/lib/refundState";
+import RefundChip from "@/components/admin/RefundChip";
 import { mergeSessionCodes } from "@/lib/sessionCode";
 import { mergeMeetLinks } from "@/lib/meetLink";
 import { parseAdminSettings, SITE_SETTINGS_SELECT } from "@/lib/adminSettings";
 import { JoinWindowProvider } from "@/lib/joinWindowContext";
 import { CancellationWindowProvider } from "@/lib/cancellationWindowContext";
-import {
-  sessionTherapistCutPaise,
-  type PayoutAppointment,
-} from "@/lib/therapistPayouts";
 import { formatRupees } from "@/lib/formatMoney";
 import { RECEIVED_SETTLEMENT_OR, SETTLEMENT_METHOD_LABELS, type SettlementMethod } from "@/lib/payLaterSettlement";
 import { frozenShareFacts, readFrozenTherapistRates } from "@/lib/frozenTherapistRatesServer";
@@ -140,7 +140,7 @@ export default async function PatientDetailContent({ id }: { id: string }) {
       // New/migration-dependent table, same isolation reasoning -- only
       // feeds the "Health Profile" status badge below, so it degrades to
       // "not started" rather than breaking this page if it's not migrated.
-      admin.from("patient_condition_profiles").select("status").eq("patient_id", id).maybeSingle(),
+      admin.from("patient_condition_profiles").select("status, data").eq("patient_id", id).maybeSingle(),
     ]);
   const adminSettings = parseAdminSettings(settingsRow);
 
@@ -194,7 +194,7 @@ export default async function PatientDetailContent({ id }: { id: string }) {
     patient.referred_by_hospital_id
       ? admin
           .from("profiles")
-          .select("organization_name")
+          .select("organization_name, revenue_share_percent, active")
           .eq("id", patient.referred_by_hospital_id)
           .single()
       : Promise.resolve({ data: null }),
@@ -374,7 +374,25 @@ export default async function PatientDetailContent({ id }: { id: string }) {
 
   // The therapist rate frozen onto each delivered session (best-effort: a
   // failed read falls back to the live rate per row).
-  const frozenRates = await readFrozenTherapistRates(admin, id, "patient_id");
+  const [frozenRates, { data: partnerRows }] = await Promise.all([
+    readFrozenTherapistRates(admin, id, "patient_id"),
+    // The partner commission frozen at completion. Newest columns, so its own
+    // read: unreadable, the live partnership applies.
+    admin
+      .from("appointments")
+      .select("id, hospital_share_percent_at_completion, hospital_id_at_completion")
+      .eq("patient_id", id)
+      .eq("status", "completed"),
+  ]);
+  const partnerFacts = new Map(
+    (partnerRows ?? []).map((r) => [
+      r.id as string,
+      {
+        hospital_share_percent_at_completion: r.hospital_share_percent_at_completion as number | null,
+        hospital_id_at_completion: r.hospital_id_at_completion as string | null,
+      },
+    ])
+  );
 
   // Sorted by when payment actually cleared, not booking-creation order -
   // a patient can book well before (or after) they pay, so the two orders
@@ -393,6 +411,8 @@ export default async function PatientDetailContent({ id }: { id: string }) {
   const receivedNotAppliedPaise = payLaterPayments.reduce((sum, p) => sum + Math.max(0, p.unallocated_paise ?? 0), 0);
   const totalPaidPaise =
     paidAppointments.reduce((sum, a) => sum + (a.amount_paid_paise ?? SESSION_FEE_PAISE), 0) + receivedNotAppliedPaise;
+  // What has gone back to them since, so "paid" is never read as "kept".
+  const totalRefundedPaise = paidAppointments.reduce((sum, a) => sum + refundedPaiseOf(a), 0);
   // The delivered pay-later session this money is waiting to cover, oldest
   // first (what allocate_pay_later_payment closes next).
   const nextOpenPayLater = (appointments ?? [])
@@ -408,53 +428,37 @@ export default async function PatientDetailContent({ id }: { id: string }) {
   const forgivenSessions = (appointments ?? []).filter((a) => (a.pay_later_forgiven_paise ?? 0) > 0);
   const stillNeededPaise = nextOpenPayLater ? (nextOpenPayLater.amount_due_paise ?? 0) - receivedNotAppliedPaise : 0;
 
-  // Profit only exists where the session's therapist has a revenue share
-  // set - without it there's no way to know their cut, so those sessions
-  // are counted in Total Paid above but excluded from this breakdown
-  // (PatientProfitChart surfaces how many were skipped, so it's never a
-  // silent gap).
-  const profitSessions = paidAppointments
-    .filter((a) => {
-      const therapist = a.therapist_id ? therapistMap.get(a.therapist_id) : null;
-      return therapist?.revenue_share_percent !== null && therapist?.revenue_share_percent !== undefined;
-    })
-    .map((a) => {
-      const therapist = therapistMap.get(a.therapist_id as string)!;
-      const paidPaise = a.amount_paid_paise ?? SESSION_FEE_PAISE;
-      // Through the one module that owns this, not a local multiplication.
-      // The inline version here was `paid * revenue_share_percent` with no
-      // home-visit branch and no travel fee -- the same two holes the
-      // therapist's own profile had and had fixed, surviving on this screen
-      // because the arithmetic lived in two places. A home visit's profit was
-      // overstated by exactly the travel fee the clinic passes straight
-      // through, on the chart an admin reads to judge a patient's value.
-      const payoutPaise = sessionTherapistCutPaise(
-        // With the rate it was delivered at, as the Pay button pays it.
-        {
-          ...(a as unknown as PayoutAppointment),
-          ...frozenShareFacts(frozenRates, a.id),
-        },
-        therapist.revenue_share_percent as number,
-        therapist.home_visit_revenue_share_percent ?? null
-      );
+  // Through the one module that owns the split (adminMetrics.ts), refunds,
+  // cancellations and a partner's commission included -- see patientProfit.ts.
+  const partnerShare =
+    hospital && (hospital as { active?: boolean | null }).active !== false
+      ? ((hospital as { revenue_share_percent?: number | null }).revenue_share_percent ?? undefined)
+      : hospital
+        ? 0
+        : undefined;
+  const shares = (sessionTherapists ?? []).filter((t) => t.revenue_share_percent !== null);
+  const profit = patientProfit(
+    (appointments ?? []).map((a) => {
+      const partner = partnerFacts.get(a.id);
       return {
-        id: a.id,
-        label: a.paid_at
-          ? new Date(a.paid_at).toLocaleDateString("en-IN", {
-              day: "numeric",
-              month: "short",
-              timeZone: "Asia/Kolkata",
-            })
-          : "-",
-        paidPaise,
-        payoutPaise,
-        profitPaise: paidPaise - payoutPaise,
+        ...(a as unknown as MetricsAppointment),
+        ...frozenShareFacts(frozenRates, a.id),
+        // Merged only where the session was delivered, so a session with no
+        // completion snapshot still reads the live partnership.
+        ...(partner ?? {}),
       };
-    })
-    .reverse(); // paidAppointments is newest-first; the chart reads left-to-right chronologically
-  const totalProfitPayoutPaise = profitSessions.reduce((sum, s) => sum + s.payoutPaise, 0);
-  const totalProfitProfitPaise = profitSessions.reduce((sum, s) => sum + s.profitPaise, 0);
-  const totalProfitPaidPaise = profitSessions.reduce((sum, s) => sum + s.paidPaise, 0);
+    }),
+    {
+      therapistSharePercent: Object.fromEntries(shares.map((t) => [t.id, t.revenue_share_percent as number])),
+      therapistHomeVisitSharePercent: Object.fromEntries(
+        shares
+          .filter((t) => t.home_visit_revenue_share_percent !== null)
+          .map((t) => [t.id, t.home_visit_revenue_share_percent as number])
+      ),
+      patientHospitalSharePercent: partnerShare === undefined ? {} : { [patient.id]: partnerShare },
+      hospitalReferredPatientIds: patient.referred_by_hospital_id ? { [patient.id]: true } : {},
+    }
+  );
 
   // Surfaced in the suspend confirmation so an admin isn't suspending
   // blind -- see PatientActiveToggle.
@@ -470,7 +474,7 @@ export default async function PatientDetailContent({ id }: { id: string }) {
   );
   const cancellationStats = computeCancellationRate(appointments ?? []);
 
-  const conditionStatus = (conditionProfile?.status ?? "not_started") as ConditionProfileStatus;
+  const conditionStatus = effectiveIntakeStatus(conditionProfile);
   const CONDITION_BADGE_STYLE: Record<ConditionProfileStatus, string> = {
     not_started: "text-slate-600 bg-slate-100",
     draft: "text-slate-600 bg-slate-100",
@@ -681,57 +685,24 @@ export default async function PatientDetailContent({ id }: { id: string }) {
             </p>
           )}
         </div>
-
-        <PolicyAcceptancesCard userId={patient.id} />
       </div>
-
-      <RatingManager
-        title="Therapist Ratings of This Patient"
-        average={ratingAggregate.average}
-        count={ratingAggregate.count}
-        excludedCount={ratingAggregate.excludedCount}
-        distribution={ratingAggregate.distribution}
-      />
-      <p className="text-[11px] text-slate-500 -mt-4 mb-6">
-        Admin-only - never shown to the patient or any therapist.
-      </p>
 
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 mb-6">
-        <h2 className="font-bold text-sm text-slate-800 mb-3">Session Performance</h2>
+        <h2 className="font-bold text-sm text-slate-800 mb-3">Booking History</h2>
         <p className="text-[11px] text-slate-500 -mt-2 mb-3">
-          All-time, this patient only. Same math as the fleet-wide rates on the Metrics tab.
+          Tap one to see everything about it.
         </p>
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <p className="text-slate-500">No-Show Rate</p>
-            <p className="font-bold text-slate-900 text-lg">
-              {noShowStats.rate === null ? "-" : `${noShowStats.rate.toFixed(1)}%`}
-            </p>
-            <p className="text-slate-500">
-              {noShowStats.noShowCount} of {noShowStats.completedCount} completed sessions
-            </p>
-          </div>
-          <div>
-            <p className="text-slate-500">Cancellation Rate</p>
-            <p className="font-bold text-slate-900 text-lg">
-              {cancellationStats.rate === null ? "-" : `${cancellationStats.rate.toFixed(1)}%`}
-            </p>
-            <p className="text-slate-500">
-              {cancellationStats.cancelledCount} cancelled ({cancellationStats.refundedCount} refunded,{" "}
-              {cancellationStats.forfeitedCount} forfeited)
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Above the history rather than below it: the history says what
-          happened, and this says who can still read it -- which is the
-          question somebody arrives with when a patient asks, or when an
-          admin is deciding whether an account should keep its access. */}
-      <div className="mb-6">
-        <ClinicalAccessPanel
-          holders={accessHolders}
-          nameFor={(tid) => therapistMap.get(tid)?.full_name ?? "Unknown therapist"}
+        <ProfileSessionList
+          canSeeMoney={canSeeMoney}
+          canManageSessions={canManageSessions}
+          variant="patient"
+          appointments={appointments ?? []}
+          peopleMap={peopleMap}
+          categoryMap={categoryMap}
+          therapists={approvedTherapists ?? []}
+          categories={categories ?? []}
+          emptyMessage="No bookings yet."
+          programmeTags={patientProgrammes.tagByAppointment}
         />
       </div>
 
@@ -761,25 +732,6 @@ export default async function PatientDetailContent({ id }: { id: string }) {
         </div>
       )}
 
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 mb-6">
-        <h2 className="font-bold text-sm text-slate-800 mb-3">Booking History</h2>
-        <p className="text-[11px] text-slate-500 -mt-2 mb-3">
-          Click a session to see its full detail, including rating &amp; feedback.
-        </p>
-        <ProfileSessionList
-          canSeeMoney={canSeeMoney}
-          canManageSessions={canManageSessions}
-          variant="patient"
-          appointments={appointments ?? []}
-          peopleMap={peopleMap}
-          categoryMap={categoryMap}
-          therapists={approvedTherapists ?? []}
-          categories={categories ?? []}
-          emptyMessage="No bookings yet."
-          programmeTags={patientProgrammes.tagByAppointment}
-        />
-      </div>
-
       {/* Whether this patient may be treated first and settle afterwards.
           Above the money blocks rather than inside them: it is a decision
           about the person, and the figures below are its consequence.
@@ -807,7 +759,10 @@ export default async function PatientDetailContent({ id }: { id: string }) {
         <div className="flex items-center justify-between mb-3">
           <h2 className="font-bold text-sm text-slate-800">Payment History</h2>
           <p className="text-xs text-slate-500">
-            Total Paid: <strong className="text-teal-700">₹{formatRupees(totalPaidPaise)}</strong>
+            Paid: <strong className="text-teal-700">₹{formatRupees(totalPaidPaise)}</strong>
+            {totalRefundedPaise > 0 && (
+              <span className="text-slate-500">{`, ₹${formatRupees(totalRefundedPaise)} given back`}</span>
+            )}
             {receivedNotAppliedPaise > 0 && (
               <span className="text-slate-500">{` (includes ₹${formatRupees(receivedNotAppliedPaise)} received, not yet applied)`}</span>
             )}
@@ -864,8 +819,11 @@ export default async function PatientDetailContent({ id }: { id: string }) {
                         </span>
                       )}
                     </strong>
-                    <span className="font-semibold text-teal-700 bg-teal-50 px-2.5 py-1 rounded-full">
-                      ₹{formatRupees((a.amount_paid_paise ?? SESSION_FEE_PAISE))}
+                    <span className="inline-flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-teal-700 bg-teal-50 px-2.5 py-1 rounded-full">
+                        ₹{formatRupees((a.amount_paid_paise ?? SESSION_FEE_PAISE))}
+                      </span>
+                      <RefundChip row={a} />
                     </span>
                   </div>
                   <p className="text-slate-500">
@@ -900,20 +858,52 @@ export default async function PatientDetailContent({ id }: { id: string }) {
       </div>
 
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 mb-6">
-        <h2 className="font-bold text-sm text-slate-800 mb-3">Profit Breakdown</h2>
-        <PatientProfitChart
-          sessions={profitSessions}
-          totalPaidPaise={totalProfitPaidPaise}
-          totalPayoutPaise={totalProfitPayoutPaise}
-          totalProfitPaise={totalProfitProfitPaise}
-          excludedCount={paidAppointments.length - profitSessions.length}
-        />
+        <h2 className="font-bold text-sm text-slate-800 mb-3">What you kept</h2>
+        <PatientProfitChart profit={profit} />
       </div>
       </>
       )}
 
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-        <h2 className="font-bold text-sm text-slate-800 mb-3">Profile Change Request History</h2>
+      {/* Needed once in a while: one line each that says where it stands, so
+          they stop standing between an admin and this person's sessions. */}
+      <div className="space-y-3">
+        <Fold title="Ratings and attendance" icon="fa-star" now={`${ratingAggregate.average === null ? "No ratings yet" : `Rated ${ratingAggregate.average.toFixed(1)}`} · ${cancellationStats.cancelledCount} cancelled · ${noShowStats.noShowCount} no-show${noShowStats.noShowCount === 1 ? "" : "s"}`}>
+          <p className="mb-3 text-sm text-slate-500">Only you see this, never the patient or a therapist.</p>
+      <RatingManager
+        title="Therapist Ratings of This Patient"
+        average={ratingAggregate.average}
+        count={ratingAggregate.count}
+        excludedCount={ratingAggregate.excludedCount}
+        distribution={ratingAggregate.distribution}
+      />
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <p className="text-slate-500">No-Show Rate</p>
+            <p className="font-bold text-slate-900 text-lg">
+              {noShowStats.rate === null ? "-" : `${noShowStats.rate.toFixed(1)}%`}
+            </p>
+            <p className="text-slate-500">
+              {noShowStats.noShowCount} of {noShowStats.completedCount} completed sessions
+            </p>
+          </div>
+          <div>
+            <p className="text-slate-500">Cancellation Rate</p>
+            <p className="font-bold text-slate-900 text-lg">
+              {cancellationStats.rate === null ? "-" : `${cancellationStats.rate.toFixed(1)}%`}
+            </p>
+            <p className="text-slate-500">
+              {cancellationStats.cancelledCount} cancelled ({cancellationStats.refundedCount} refunded,{" "}
+              {cancellationStats.forfeitedCount} forfeited)
+            </p>
+          </div>
+        </div>
+        </Fold>
+        <ClinicalAccessPanel
+          holders={accessHolders}
+          nameFor={(tid) => therapistMap.get(tid)?.full_name ?? "Unknown therapist"}
+        />
+        <PolicyAcceptancesCard userId={patient.id} />
+        <Fold title="Profile change requests" icon="fa-user-pen" now={changeRequests?.length ? `${changeRequests.length} so far` : "None"}>
         {!changeRequests || changeRequests.length === 0 ? (
           <p className="text-xs text-slate-500 py-4 text-center">No requests submitted.</p>
         ) : (
@@ -956,6 +946,7 @@ export default async function PatientDetailContent({ id }: { id: string }) {
             })}
           </ul>
         )}
+        </Fold>
       </div>
 
       {/* Everything done by or to this person, with filters -- see

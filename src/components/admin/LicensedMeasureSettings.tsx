@@ -2,6 +2,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { LICENSED_MEASURES } from "@/lib/licensedMeasures";
 import { PROFILE_KIND_LABELS } from "@/lib/outcomeMeasures";
 import { loadEnabledLicensedMeasures } from "@/lib/outcomeServer";
+import Fold from "@/components/admin/Fold";
 import LicensedMeasureToggles from "@/components/admin/LicensedMeasureToggles";
 
 // Settings -> Clinical Questions: the licensed-scale switch, self-fetching
@@ -17,11 +18,15 @@ export default async function LicensedMeasureSettings() {
     plainName: m.plainName,
     usedOn: m.profileKinds.map((k) => PROFILE_KIND_LABELS[k].label).join(", "),
   }));
+  const on = read.status === "ok" ? read.keys.length : 0;
   return (
-    <LicensedMeasureToggles
-      options={options}
-      enabled={read.status === "ok" ? read.keys : []}
-      readable={read.status === "ok"}
-    />
+    <Fold
+      id="clinical-scales"
+      icon="fa-certificate"
+      title="Scales that need a licence"
+      now={read.status !== "ok" ? "Couldn't be checked just now" : on === 0 ? "None switched on" : `${on} of ${options.length} on`}
+    >
+      <LicensedMeasureToggles options={options} enabled={read.status === "ok" ? read.keys : []} readable={read.status === "ok"} />
+    </Fold>
   );
 }

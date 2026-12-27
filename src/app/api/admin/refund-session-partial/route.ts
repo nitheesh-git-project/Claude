@@ -81,7 +81,7 @@ export async function POST(request: NextRequest) {
   const { data: appointment } = await admin
     .from("appointments")
     .select(
-      "id, session_code, payment_status, amount_paid_paise, travel_fee_paise, visit_mode, razorpay_payment_id, refund_amount_paise, refund_status"
+      "id, session_code, payment_status, amount_paid_paise, travel_fee_paise, visit_mode, payment_method, razorpay_payment_id, refund_amount_paise, refund_status"
     )
     .eq("id", appointmentId)
     .maybeSingle();
@@ -131,7 +131,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         error:
-          "Nothing has been paid for this session yet, so there is nothing to refund. To stop chasing it, write it off on Money → Owed by Patients.",
+          "Nothing has been paid for this session yet, so there is nothing to refund. To stop chasing it, write it off on Money → Patients owe.",
       },
       { status: 409 }
     );
@@ -143,15 +143,18 @@ export async function POST(request: NextRequest) {
   // share of that payment" is not something a gateway refund can express
   // safely, so every settled pay-later session is handed back by hand,
   // whatever it was settled with. Same record either way: the amount, the
-  // reason and who decided it, waiting on Money → Owed by Patients until
+  // reason and who decided it, waiting on Money → Payments & refunds until
   // somebody confirms the money went back.
-  const byHand = onTerms && !appointment.razorpay_payment_id;
+  // Cash is the other case with nothing at the gateway: it is recorded here
+  // and handed back in person.
+  const paidInCash = appointment.payment_method === "cash" && appointment.payment_status === "paid";
+  const byHand = (onTerms || paidInCash) && !appointment.razorpay_payment_id;
 
   if (!byHand && (appointment.payment_status !== "paid" || !appointment.razorpay_payment_id)) {
     return NextResponse.json(
       {
         error:
-          "There is no Razorpay payment on this session to refund. Cash and offline payments are handed back in person.",
+          "There is no payment on this session itself to refund. If a programme paid for it, refund the programme.",
       },
       { status: 409 }
     );

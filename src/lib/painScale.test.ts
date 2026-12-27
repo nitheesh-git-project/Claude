@@ -44,5 +44,10 @@ describe("where the pain step starts", () => {
     ).toEqual({ region: "knee", side: "left" });
     expect(painStepStartArea({ exams: [], intakeAreas: [], fallbackRegion: "knee", knownRegions: known })).toEqual({ region: "knee", side: "na" });
     expect(painStepStartArea({ exams: [], intakeAreas: [], knownRegions: known })).toBeNull();
+    // The side the check already knows fills in one nobody recorded, on an area that has two.
+    const start = { exams: [], intakeAreas: [], knownRegions: known, knownSide: "right" as const, pairedRegions: new Set(["knee"]) };
+    expect(painStepStartArea({ ...start, fallbackRegion: "knee" })).toEqual({ region: "knee", side: "right" });
+    expect(painStepStartArea({ ...start, fallbackRegion: "knee", pairedRegions: new Set() })).toEqual({ region: "knee", side: "na" });
+    expect(painStepStartArea({ ...start, exams: [{ region: "knee", side: "left", created_at: "2026-10-01T00:00:00Z" }] })).toEqual({ region: "knee", side: "left" });
   });
 });

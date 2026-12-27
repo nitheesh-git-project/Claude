@@ -1,5 +1,5 @@
 // What a therapist is owed, and what one delivered session pays them -- the
-// one implementation. Money -> Payouts, the therapist's admin profile, the
+// one implementation. Money -> Who to pay, the therapist's admin profile, the
 // therapist's own Earnings and Overview, the payout request route and the
 // settle route all read it, so the figure a therapist is shown, the figure
 // they can request and the figure the Pay button transfers cannot disagree.
@@ -13,6 +13,7 @@
 
 import { sessionAmountPaise } from "@/lib/sessionAmount";
 import { shareBasePaise, type ShareBaseFacts } from "@/lib/shareBase";
+import { refundedPaiseOf } from "@/lib/refundState";
 
 export type PayoutAppointment = {
   id: string;
@@ -77,6 +78,10 @@ export type PayoutSummaryInput = PayoutCutInput & {
   cash_collected_at?: string | null;
   cash_collected_amount_paise?: number | null;
   cash_remitted_at?: string | null;
+  /** What went back to the patient comes off the revenue, never off the
+   *  therapist's share: the work was done. */
+  refund_status?: string | null;
+  refund_amount_paise?: number | null;
 };
 
 export type TherapistPayoutSummary = {
@@ -115,7 +120,7 @@ export type TherapistPayoutSummary = {
  * Exported because two screens outside this module were computing it inline,
  * and both had the same two holes -- `amount_paid_paise * revenue_share_percent`
  * with **no home-visit branch and no travel fee**, so a therapist who does
- * visits was quoted a figure that disagreed with Money -> Payouts and with
+ * visits was quoted a figure that disagreed with Money -> Who to pay and with
  * what the Pay button transfers. It is the therapist's *own* profile bug
  * (fixed before this audit) surviving on a second screen, which is exactly
  * what happens to arithmetic that lives in more than one place.
@@ -208,7 +213,11 @@ export function computeTherapistPayoutSummary(
   // Fallback stays 0, exactly as it was -- see sessionAmount.ts. Raising it to
   // the standard fee here would start paying a share on already-paid sessions
   // that carry no amount, which contribute nothing today.
-  const revenuePaise = paidAppointments.reduce((sum, a) => sum + sessionAmountPaise(a, 0), 0);
+  // Less what went back to the patient, as the Money screens count it.
+  const revenuePaise = paidAppointments.reduce((sum, a) => {
+    const paid = sessionAmountPaise(a, 0);
+    return sum + paid - Math.min(paid, refundedPaiseOf(a));
+  }, 0);
 
   const completedPaid = completed.filter(earned);
   let cutPaise = 0;

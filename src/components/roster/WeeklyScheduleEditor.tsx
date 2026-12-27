@@ -375,7 +375,7 @@ export default function WeeklyScheduleEditor({
                 setSavedAt(null);
                 setEditing(true);
               }}
-              className="rounded-lg bg-teal-700 px-4 py-2 text-xs font-bold text-white transition hover:bg-teal-800"
+              className="min-h-11 rounded-lg bg-teal-700 px-4 text-sm font-bold text-white transition hover:bg-teal-800"
             >
               Edit schedule
             </button>
@@ -408,7 +408,7 @@ export default function WeeklyScheduleEditor({
                     aria-checked={working}
                     aria-label={`${DAY_LABELS[day]} working`}
                     onClick={() => setWorking(day, !working)}
-                    className={`rounded-full px-3 py-1 text-[11px] font-bold transition ${
+                    className={`min-h-11 min-w-20 rounded-full px-4 text-sm font-bold transition ${
                       working
                         ? "bg-teal-700 text-white hover:bg-teal-800"
                         : "bg-slate-100 text-slate-600 hover:bg-slate-200"
@@ -420,7 +420,7 @@ export default function WeeklyScheduleEditor({
 
                 <div className="min-w-0 flex-1">
                   {!working ? (
-                    <p className="text-xs text-slate-500">
+                    <p className="text-sm text-slate-600">
                       Not working. Turn on to add hours.
                     </p>
                   ) : (
@@ -490,7 +490,7 @@ export default function WeeklyScheduleEditor({
                           ? `${DAY_LABELS[day]} has no free hours left.`
                           : undefined
                       }
-                      className="rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-200 disabled:opacity-40"
+                      className="min-h-11 rounded-lg bg-slate-100 px-3 text-sm font-bold text-slate-700 hover:bg-slate-200 disabled:opacity-40"
                     >
                       Add hours
                     </button>
@@ -500,7 +500,7 @@ export default function WeeklyScheduleEditor({
                         type="button"
                         onClick={() => applyPreset(day, preset.ranges)}
                         aria-label={`Set ${DAY_LABELS[day]} to ${preset.label}, ${formatRanges(preset.ranges)}`}
-                        className="rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                        className="min-h-11 rounded-lg px-3 text-sm font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-800"
                       >
                         {preset.label}
                       </button>
@@ -509,7 +509,7 @@ export default function WeeklyScheduleEditor({
                       type="button"
                       onClick={() => setCopyOpenFor(copyOpenFor === day ? null : day)}
                       aria-expanded={copyOpenFor === day}
-                      className="rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                      className="min-h-11 rounded-lg px-3 text-sm font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-800"
                     >
                       Copy to…
                     </button>
@@ -517,7 +517,7 @@ export default function WeeklyScheduleEditor({
                       <button
                         type="button"
                         onClick={() => mutate(day, [])}
-                        className="rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+                        className="min-h-11 rounded-lg px-3 text-sm font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-700"
                       >
                         Clear day
                       </button>
@@ -600,7 +600,7 @@ export default function WeeklyScheduleEditor({
             type="button"
             onClick={handleSave}
             disabled={!dirty || saving || hasErrors}
-            className="rounded-lg bg-teal-700 px-4 py-2 text-xs font-bold text-white transition hover:bg-teal-800 disabled:opacity-50"
+            className="min-h-11 rounded-lg bg-teal-700 px-4 text-sm font-bold text-white transition hover:bg-teal-800 disabled:opacity-50"
           >
             {saving ? "Saving…" : "Save schedule"}
           </button>

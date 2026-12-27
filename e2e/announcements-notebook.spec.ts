@@ -538,7 +538,7 @@ test.describe("announcements and the notebook", () => {
   test("NB-001: the notebook opens from its button with three tips, saves by itself, and keeps what was written", async ({ browser }) => {
     const page = await pageFor(browser, QA_EMAILS.patientA);
     await page.goto(`${BASE}/patient/dashboard`);
-    await page.getByTestId("notebook-button").click({ timeout: 60_000 });
+    await page.getByTestId("notebook-button").filter({ visible: true }).click({ timeout: 60_000 });
     const notebook = page.getByTestId("notebook");
     await expect(notebook).toBeVisible({ timeout: 30_000 });
     await expect(notebook).toHaveAttribute("data-stage", "open", { timeout: 15_000 });
@@ -580,7 +580,7 @@ test.describe("announcements and the notebook", () => {
     // A fresh visit, on a phone: the page is still there.
     await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();
-    await page.getByTestId("notebook-button").click({ timeout: 60_000 });
+    await page.getByTestId("notebook-button").filter({ visible: true }).click({ timeout: 60_000 });
     await expect(page.getByTestId("notebook")).toHaveAttribute("data-stage", "open", { timeout: 15_000 });
     // Through the list of pages, which is how an old page is found again.
     await page.getByTestId("notebook").getByRole("button", { name: "All pages" }).click();
@@ -592,7 +592,7 @@ test.describe("announcements and the notebook", () => {
     await page.context().close();
   });
 
-  test("NB-003: the notebook button is small, says what it is for, and stays clear of the bottom of the screen", async ({ browser }) => {
+  test("NB-003: the notebook button is small, puts no tip over a phone page, and stays clear of the bottom of the screen", async ({ browser }) => {
     const page = await pageFor(browser, QA_EMAILS.patientB, { width: 390, height: 844 });
     await page.goto(`${BASE}/patient/dashboard`);
     await page.evaluate(() => window.localStorage.removeItem("mr-notebook-hint-v1"));
@@ -602,11 +602,23 @@ test.describe("announcements and the notebook", () => {
     const button = page.getByTestId("notebook-button").filter({ visible: true });
     await expect(button).toBeVisible({ timeout: 60_000 });
 
-    // The tip appears beside it on a first visit.
-    await expect(page.getByRole("note")).toContainText("Use me for quick notes", { timeout: 15_000 });
+    // On a laptop the tip appears beside it on a first visit. On a phone it
+    // lay over the page being read, so there is none: seen on the laptop
+    // first, so its absence below is not a tip that had yet to arrive.
+    const tip = page.getByRole("note").filter({ hasText: "Use me for quick notes" });
+    // On a page with room beside the notebook: it never lies over something
+    // to read or tap (Chat to book ends well above it).
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(`${BASE}/patient/dashboard/chat`);
+    await expect(tip).toBeVisible({ timeout: 60_000 });
+    await page.evaluate(() => window.localStorage.removeItem("mr-notebook-hint-v1"));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${BASE}/patient/dashboard`);
+    await expect(button).toBeVisible({ timeout: 60_000 });
+    await expect(tip).toBeHidden();
 
     // Above the phone's tab bar, never on it.
-    const bar = await page.locator("[data-tabbar]").boundingBox();
+    const bar = await page.locator("[data-tabbar]").filter({ visible: true }).boundingBox();
     let box = await button.boundingBox();
     expect(box && bar && box.y + box.height <= bar.y).toBe(true);
     // 44 x 52, tilted a few degrees.
@@ -629,6 +641,22 @@ test.describe("announcements and the notebook", () => {
       }, { timeout: 5_000 })
       .toBeLessThanOrEqual(pinned!.y);
     await page.screenshot({ path: "e2e/screenshots/announcements/notebook-lifted-phone.png" });
+    await page.evaluate(() => document.getElementById("e2e-pinned")!.remove());
+
+    // Words under it: it steps into the edge, so they can be read, and stays
+    // one tap away. Still page, so the settle time has passed.
+    await page.evaluate(() => {
+      const words = document.createElement("p");
+      words.id = "e2e-words";
+      words.textContent = "Words someone is reading. ".repeat(80);
+      Object.assign(words.style, { position: "fixed", inset: "auto 0 0 0", height: "60vh", overflow: "hidden", zIndex: "20", background: "#fff", margin: "0" });
+      document.body.appendChild(words);
+    });
+    const slid = page.locator("[data-edge-tucked]");
+    await expect(slid).toHaveCount(1, { timeout: 5_000 });
+    await expect.poll(async () => 390 - ((await button.boundingBox())?.x ?? 0), { timeout: 5_000 }).toBeLessThanOrEqual(20);
+    await button.click();
+    await expect(page.getByRole("dialog").first()).toBeVisible({ timeout: 30_000 });
     await page.context().close();
   });
 

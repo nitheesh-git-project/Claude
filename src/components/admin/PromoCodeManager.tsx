@@ -15,6 +15,7 @@ import {
   type PromoCodeKind,
 } from "@/lib/promoCodes";
 import DateField from "@/components/system/DateField";
+import SwitchButton from "@/components/SwitchButton";
 
 export type PromoCodeRow = PromoCode & {
   description: string | null;
@@ -538,22 +539,16 @@ export default function PromoCodeManager({
               session gets the First session offer alone.
             </p>
           </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={optimisticFirstTimers}
-            aria-label="New patients can use promo codes"
-            onClick={() => void saveRule("promo_codes_first_timers_enabled", !optimisticFirstTimers)}
-            disabled={savingRule}
-            data-testid="promo-first-timers-switch"
-            className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold transition disabled:opacity-60 ${
-              optimisticFirstTimers
-                ? "bg-teal-700 text-white hover:bg-teal-800"
-                : "bg-slate-200 text-slate-800 hover:bg-slate-300"
-            }`}
-          >
-            {optimisticFirstTimers ? "On" : "Off"}
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            <span aria-hidden="true" className="text-sm font-semibold text-slate-700">{optimisticFirstTimers ? "On" : "Off"}</span>
+            <SwitchButton
+              on={optimisticFirstTimers}
+              aria-label="New patients can use promo codes"
+              onClick={() => void saveRule("promo_codes_first_timers_enabled", !optimisticFirstTimers)}
+              disabled={savingRule}
+              data-testid="promo-first-timers-switch"
+            />
+          </div>
         </div>
         {optimisticFirstTimers && (
           <fieldset className="mt-4 border-t border-slate-100 pt-3" disabled={savingRule}>

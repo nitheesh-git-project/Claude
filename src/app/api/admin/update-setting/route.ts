@@ -51,13 +51,13 @@ const ALLOWED_COLUMNS = new Set([
   "promo_codes_enabled",
   // Whether a patient who has never paid for a session is offered the code
   // field, and how their code meets the First session offer. Both sit
-  // beside the master switch on Money -> Costs.
+  // beside the master switch on Money -> Your costs.
   "promo_codes_first_timers_enabled",
   "first_session_promo_stacking",
   // Whether the booking wizard offers its Hindi switch to visitors in India.
   "booking_hindi_enabled",
   // How long a trusted patient's balance may sit before the clinic calls it
-  // worth chasing. Its control lives on Money -> Owed by Patients rather than
+  // worth chasing. Its control lives on Money -> Patients owe rather than
   // in Settings, beside the figure it colours -- same placement, and same
   // reasoning, as promo_codes_enabled sitting beside its campaigns.
   // Whether anybody may be treated on pay-later terms at all. Off for its

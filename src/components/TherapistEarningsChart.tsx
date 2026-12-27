@@ -1,3 +1,6 @@
+"use client";
+
+import { useEffect, useRef } from "react";
 import { formatRupees } from "@/lib/formatMoney";
 // Stacked two-segment bar chart, hand-rolled SVG like PatientProfitChart (no
 // charting library in this codebase) -- one bar per calendar day (IST) that
@@ -22,6 +25,15 @@ export type EarningsDay = {
 };
 
 export default function TherapistEarningsChart({ days }: { days: EarningsDay[] }) {
+  // A long range scrolls sideways; it opens on the newest days, which are the
+  // ones being asked about, rather than on the oldest.
+  const scroller = useRef<HTMLDivElement>(null);
+  const dayCount = days.length;
+  useEffect(() => {
+    const el = scroller.current;
+    if (el) el.scrollLeft = el.scrollWidth;
+  }, [dayCount]);
+
   if (days.length === 0) {
     return (
       <p className="text-xs text-slate-500 py-4 text-center">
@@ -31,16 +43,20 @@ export default function TherapistEarningsChart({ days }: { days: EarningsDay[] }
   }
 
   const barWidth = 24;
-  const gap = 28;
   const chartHeight = 140;
   const labelSpace = 22;
   const totals = days.map((d) => d.paidPaise + d.pendingPaise);
   const maxPaise = Math.max(...totals, 1);
-  const svgWidth = days.length * (barWidth + gap) + gap;
+  // A column is as wide as the longest amount over it, so a week of small
+  // sums fits a phone and a big one never runs into its neighbour.
+  const longest = Math.max(...totals.map((t) => formatInr(t).length));
+  const column = Math.max(46, Math.ceil(longest * 7.6) + 6);
+  const gap = column - barWidth;
+  const svgWidth = days.length * column + 8;
 
   return (
     <div>
-      <div className="flex items-center gap-4 mb-2 text-[11px] text-slate-500">
+      <div className="flex items-center gap-4 mb-2 text-[13px] text-slate-500">
         <span className="flex items-center gap-1.5">
           <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: PAID_COLOR }}></span>
           Paid Out
@@ -50,7 +66,7 @@ export default function TherapistEarningsChart({ days }: { days: EarningsDay[] }
           Pending
         </span>
       </div>
-      <div className="overflow-x-auto">
+      <div ref={scroller} className="overflow-x-auto" tabIndex={0} role="group" aria-label="Earnings by day, scroll sideways for more days">
         <svg
           width={svgWidth}
           height={chartHeight + labelSpace}
@@ -67,7 +83,7 @@ export default function TherapistEarningsChart({ days }: { days: EarningsDay[] }
           />
           {days.map((d, i) => {
             const total = d.paidPaise + d.pendingPaise;
-            const x = gap + i * (barWidth + gap);
+            const x = 4 + gap / 2 + i * column;
             const totalH = (total / maxPaise) * (chartHeight - 20);
             const paidH = total > 0 ? (d.paidPaise / total) * totalH : 0;
             const pendingH = totalH - paidH;
@@ -88,7 +104,7 @@ export default function TherapistEarningsChart({ days }: { days: EarningsDay[] }
                   x={x + barWidth / 2}
                   y={pendingY - 6}
                   textAnchor="middle"
-                  fontSize={10}
+                  fontSize={13}
                   fontWeight={700}
                   fill="var(--chart-ink)"
                 >
@@ -98,8 +114,8 @@ export default function TherapistEarningsChart({ days }: { days: EarningsDay[] }
                   x={x + barWidth / 2}
                   y={chartHeight + 15}
                   textAnchor="middle"
-                  fontSize={9.5}
-                  fill="#94a3b8"
+                  fontSize={13}
+                  fill="#64748b"
                 >
                   {d.label}
                 </text>

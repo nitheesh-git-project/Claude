@@ -1,20 +1,27 @@
 "use client";
 
-import { CLINIC_TIMEZONE } from "@/lib/bookingSlots";
+import { CLINIC_TIMEZONE, type SlotOpenCheck } from "@/lib/bookingSlots";
 import { useTherapistUnavailable } from "@/components/admin/TherapistUnavailableDialog";
 import { useEffect, useState } from "react";
 import { useRouter } from "@/lib/useRouter";
 import AdminSlotPicker, { earliestSlot, slotToMs } from "@/components/admin/AdminSlotPicker";
 import { useOpenSlots } from "@/lib/useOpenSlots";
 import { BOOKING_LEAD_TIME_HOURS, leadTimeMsFromHours } from "@/lib/bookingSlots";
+import CopyInviteLinkButton from "@/components/admin/CopyInviteLinkButton";
 import { specialtyLabel } from "@/lib/therapistSpecialties";
 
 export default function AssignReferralForm({
   referralId,
+  patientName,
+  phone,
+  hospitalName,
   therapists,
   leadTimeHours = BOOKING_LEAD_TIME_HOURS,
 }: {
   referralId: string;
+  patientName: string;
+  phone: string | null;
+  hospitalName: string | null;
   therapists: { id: string; full_name: string; specialization?: string | null }[];
   /** The clinic's own booking lead time. This form defaulted to the constant
    *  while `/api/appointments/create` read the setting, so a clinic that
@@ -53,9 +60,11 @@ export default function AssignReferralForm({
     // server must not read -- see AdminNewBookingTab for the long version.
     /* eslint-disable react-hooks/set-state-in-effect */
     setNowMs(now);
-    setSlot(earliestSlot(now));
+    setSlot(earliestSlot(now, leadTimeMs));
     /* eslint-enable react-hooks/set-state-in-effect */
-  }, []);
+  }, [leadTimeMs]);
+  // Whether the time on screen is the admin's own choice or the form's.
+  const [slotPicked, setSlotPicked] = useState(false);
   const [loading, setLoading] = useState(false);
   // The chosen therapist's free hours (openHours.ts): the assign route
   // refuses a therapist who is not working or already booked, so the picker
@@ -69,8 +78,22 @@ export default function AssignReferralForm({
     // AdminSlotPicker draws the clinic's hours.
     gridTimeZone: CLINIC_TIMEZONE,
   });
+  // Once the hours are in, a time this therapist cannot take is not left on
+  // screen to be refused on submit (it used to open on 10 PM, when nobody
+  // works): the form's own suggestion moves to their first free hour, and an
+  // hour the admin picked is cleared for them to pick again.
+  const [appliedOpenHours, setAppliedOpenHours] = useState<SlotOpenCheck>(null);
+  if (isSlotOpen !== appliedOpenHours) {
+    // Wrapped: a bare function passed to a state setter runs as an updater.
+    setAppliedOpenHours(() => isSlotOpen);
+    const chosenMs = slotToMs(slot.dateKey, slot.hour);
+    if (isSlotOpen && nowMs !== null) {
+      if (!slotPicked) setSlot(earliestSlot(nowMs, leadTimeMs, CLINIC_TIMEZONE, isSlotOpen));
+      else if (chosenMs !== null && !isSlotOpen(chosenMs)) setSlot({ dateKey: slot.dateKey, hour: null });
+    }
+  }
   const [error, setError] = useState<string | null>(null);
-  const [inviteLink, setInviteLink] = useState<string | null>(null);
+  const [inviteToken, setInviteToken] = useState<string | null>(null);
   const router = useRouter();
   const { showIfUnavailable, dialog: unavailableDialog } = useTherapistUnavailable();
 
@@ -110,54 +133,49 @@ export default function AssignReferralForm({
       setError(data.error ?? "Could not assign. Please try again.");
       return;
     }
-    setInviteLink(`${window.location.origin}/patient/register?ref=${data.inviteToken}`);
+    setInviteToken(data.inviteToken);
   }
 
-  if (inviteLink) {
+  if (inviteToken) {
     return (
-      <div className="bg-teal-50 border border-teal-200 rounded-xl p-3 text-xs space-y-2">
-        <p className="font-bold text-teal-900">
-          Invite ready - send this link to the patient:
+      <div className="space-y-3 rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm">
+        <p className="font-semibold text-teal-900">
+          {`Assigned. Now send ${patientName} their sign-up link. We don't send it for you.`}
         </p>
-        <p className="break-all font-mono bg-white border border-teal-200 rounded-lg p-2">
-          {inviteLink}
-        </p>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => navigator.clipboard.writeText(inviteLink)}
-            className="bg-teal-700 hover:bg-teal-800 text-white font-semibold px-3 py-1.5 rounded-lg transition"
-          >
-            Copy Link
-          </button>
-          <button
-            type="button"
-            onClick={() => router.refresh()}
-            className="bg-slate-200 hover:bg-slate-300 text-slate-800 font-semibold px-3 py-1.5 rounded-lg transition"
-          >
-            Done
-          </button>
-        </div>
+        <CopyInviteLinkButton
+          inviteToken={inviteToken}
+          patientName={patientName}
+          phone={phone}
+          hospitalName={hospitalName}
+        />
+        <button
+          type="button"
+          onClick={() => router.refresh()}
+          className="min-h-11 px-1 font-semibold text-teal-800 hover:underline"
+        >
+          Done
+        </button>
       </div>
     );
   }
 
   if (therapists.length === 0) {
     return (
-      <p className="text-[11px] text-slate-500">
-        No approved therapists yet - approve one above first.
+      <p className="text-slate-500">
+        No approved therapists yet. Approve one on Home → Approvals first.
       </p>
     );
   }
 
   return (
-    <form onSubmit={handleAssign} className="w-full space-y-2">
-      <div className="flex items-center gap-2 flex-wrap">
+    <form onSubmit={handleAssign} className="w-full space-y-3">
+      <label className="block">
+        <span className="mb-1 block font-semibold text-slate-700">Therapist</span>
         <select
           aria-label="Therapist to assign"
           value={therapistId}
           onChange={(e) => setTherapistId(e.target.value)}
-          className="min-w-0 max-w-full flex-1 truncate text-xs p-2 rounded-lg border border-slate-300"
+          className="min-h-11 w-full max-w-md truncate rounded-lg border border-slate-300 bg-white px-3 text-sm"
         >
           {therapists.map((t) => (
             <option key={t.id} value={t.id}>
@@ -167,15 +185,7 @@ export default function AssignReferralForm({
             </option>
           ))}
         </select>
-        <button
-          type="submit"
-          disabled={loading}
-          className="bg-slate-800 hover:bg-slate-900 disabled:opacity-60 text-white text-xs font-semibold px-3 py-2 rounded-lg transition"
-        >
-          {loading ? "Assigning..." : "Assign & Create Registration Link"}
-        </button>
-        {error && <span className="text-[11px] text-red-600">{error}</span>}
-      </div>
+      </label>
       {/* Inline rather than a dialog: the slot is being chosen for the
           referral this form sits inside, and a pop-up would cover the
           medical issue and the patient's number it is chosen against. */}
@@ -190,7 +200,10 @@ export default function AssignReferralForm({
         <AdminSlotPicker
           dateKey={slot.dateKey}
           hour={slot.hour}
-          onChange={setSlot}
+          onChange={(next) => {
+            setSlotPicked(true);
+            setSlot(next);
+          }}
           nowMs={nowMs}
           leadTimeMs={leadTimeMs}
           disabled={loading}
@@ -199,6 +212,14 @@ export default function AssignReferralForm({
           openHoursChecked={openHoursChecked}
         />
       )}
+      {error && <p className="text-sm text-red-700">{error}</p>}
+      <button
+        type="submit"
+        disabled={loading}
+        className="min-h-11 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60"
+      >
+        {loading ? "Assigning..." : "Assign and get their link"}
+      </button>
       {unavailableDialog}
     </form>
   );

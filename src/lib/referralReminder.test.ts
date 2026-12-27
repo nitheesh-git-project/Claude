@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   adminReferralLinkNote,
   hospitalReferralLinkNote,
+  referralInviteMessage,
   referralLinkAge,
   referralLinkNeedsFollowUp,
   referralReminderDays,
@@ -42,16 +43,23 @@ describe("follow-up", () => {
 describe("what each side reads", () => {
   it("tells the partner the age, and that the clinic follows up once it is old", () => {
     expect(hospitalReferralLinkNote({ kind: "known", days: 1 }, 3)).toBe(
-      "Registration link sent yesterday. Waiting for the patient to register."
+      "Accepted yesterday. The clinic sends them a link to sign up and pay."
     );
     expect(hospitalReferralLinkNote({ kind: "known", days: 4 }, 3)).toBe(
-      "Registration link sent 4 days ago. The patient hasn't registered yet, so the clinic will follow up with them."
+      "Accepted 4 days ago. The patient hasn't signed up yet, so the clinic will follow up with them."
     );
     expect(hospitalReferralLinkNote({ kind: "none" }, 3)).toBeNull();
   });
   it("asks the clinic to send it again once it is old", () => {
-    expect(adminReferralLinkNote({ kind: "known", days: 0 }, 3)).toBe("Link sent today.");
-    expect(adminReferralLinkNote({ kind: "known", days: 5 }, 3)).toBe("Link sent 5 days ago and not used. Send it again?");
-    expect(adminReferralLinkNote({ kind: "unknown" }, 3)).toMatch(/send it again/);
+    expect(adminReferralLinkNote({ kind: "known", days: 0 }, 3)).toBe("Link made today. Send it to them if you haven't yet.");
+    expect(adminReferralLinkNote({ kind: "known", days: 5 }, 3)).toBe("Link made 5 days ago and not used. Send it again?");
+    expect(adminReferralLinkNote({ kind: "unknown" }, 3)).toMatch(/Send their link again/);
+  });
+  it("writes the message with the link and no health detail", () => {
+    const m = referralInviteMessage({ firstName: "Anita", hospitalName: "City Hospital", link: "https://x.test/r" });
+    expect(m).toBe(
+      "Hello Anita, City Hospital referred you to us for physiotherapy. Your session is ready: open this link to sign up and confirm it. https://x.test/r"
+    );
+    expect(referralInviteMessage({ firstName: "", hospitalName: null, link: "L" })).toMatch(/^Hello, you were referred/);
   });
 });

@@ -329,7 +329,7 @@ Availability as periods over hour rows, specialisation as a value, what readines
      therapist on it: outside "Sessions with no therapist" (it has one) and
      "Waiting on payment" (it is paid or on terms), so admin Home said every
      queue was clear while the patient waited past the confirm-within
-     promise. Such a row is now **Assigned, not confirmed** (`needsConfirming`)
+     promise. Such a row is now **Sessions to confirm** (`needsConfirming`)
      on Today, urgent past `bookingConfirmationHours()`, and the drawer's
      **Confirm session** posts Assign & Confirm with the therapist already
      on it, so the roster check runs again.
@@ -437,3 +437,7 @@ therapist is actually owed something.
   the patient is told. It now reads `optionalBoolean(body.noShow)` and answers
   anything else with 400; a missing flag is still an ordinary Done.
   `e2e/video-session-edge-cases.spec.ts` VS-004.
+- **A session nobody closed is a job, not a silence.** `neverClosed()`
+  (`sessionAssignQueue.ts`): confirmed, has a therapist, and 12 hours past its
+  time. All sessions has a filter for it, and the session drawer offers Done
+  and No-show, the same two controls a person's page has.

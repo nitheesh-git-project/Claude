@@ -1,9 +1,8 @@
 import { startEarly } from "@/lib/startEarly";
 import { refundsByPayment } from "@/lib/paymentRefunds";
 import type { Metadata } from "next";
-import { buildRecommendationPulse, PAID_UNBOOKED_AFTER_MS, type RecommendationPulseRow } from "@/lib/recommendationPulse";
+import { buildRecommendationPulse, type RecommendationPulseRow } from "@/lib/recommendationPulse";
 import AdminRecommendationPulse from "@/components/admin/AdminRecommendationPulse";
-import ActivityLogButton from "@/components/admin/ActivityLogButton";
 import { after } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -13,14 +12,15 @@ import { getAdminContextResult } from "@/lib/supabase/requireAdmin";
 import AdminAccessUnavailable from "@/components/admin/AdminAccessUnavailable";
 import ApproveAccountButton from "@/components/admin/ApproveAccountButton";
 import DeclineAccountButton from "@/components/admin/DeclineAccountButton";
-import OnboardHospitalForm from "@/components/admin/OnboardHospitalForm";
-import AssignReferralForm from "@/components/admin/AssignReferralForm";
+import ReferralRow from "@/components/admin/ReferralRow";
+import HospitalEnquiryRow, { ENQUIRY_STATUS_LABELS } from "@/components/admin/HospitalEnquiryRow";
 import AdminShell, { type AdminScreens } from "@/components/admin/AdminShell";
 import DashboardOverview from "@/components/dashboard/DashboardOverview";
 import StatStrip from "@/components/dashboard/StatStrip";
-import { buildAdminFeed, queueRollup } from "@/lib/dashboardFeed";
-import AdminMorningBrief from "@/components/admin/AdminMorningBrief";
-import AdminInboxQueues from "@/components/admin/AdminInboxQueues";
+import { readOpenDataCases } from "@/lib/dataRequestsServer";
+import { buildAdminFeed } from "@/lib/dashboardFeed";
+import AdminTodoList, { ApprovalsElsewhere } from "@/components/admin/AdminTodoList";
+import AdminTodaySessions from "@/components/admin/AdminTodaySessions";
 import {
   readHomeVisitTimeRequest,
   timeRequestAwaitsClinic,
@@ -62,7 +62,6 @@ import { readCountryPricingAdmin } from "@/lib/countryPricingServer";
 import { DEFAULT_PRICE_ROUNDING, ratesAreStale } from "@/lib/countryPricing";
 import { ratesNeedingAttention } from "@/lib/exchangeRatePlan";
 import { autoAssignReadiness, therapistsWithHours } from "@/lib/autoAssignReadiness";
-import HomeVisitCashLedger from "@/components/admin/HomeVisitCashLedger";
 import AdminSystemHealthTab from "@/components/admin/AdminSystemHealthTab";
 import { readCheckoutSpeed } from "@/lib/checkoutSpeedServer";
 import AdminAdvancedTab from "@/components/admin/AdminAdvancedTab";
@@ -79,6 +78,7 @@ import {
   confirmationIsOverdue,
   needsConfirming,
   needsTherapist,
+  neverClosed,
   missedNeedsFollowUp,
   programmeTherapistFor,
   type ProgrammeLocks,
@@ -86,10 +86,9 @@ import {
 } from "@/lib/sessionAssignQueue";
 import { assignabilityFromRoster } from "@/lib/therapistAssignability";
 import { groupDevReachoutNotes, type DevReachoutNoteRow } from "@/lib/devReachout";
-import SettingsJumpNav, { SettingsSection } from "@/components/admin/SettingsJumpNav";
-import AdminHealthBanner from "@/components/admin/AdminHealthBanner";
+import { SettingsGroup } from "@/components/admin/Fold";
+import { HOME_VARIANT_LABEL } from "@/lib/homeVariant";
 import AdminDataLoadBanner from "@/components/admin/AdminDataLoadBanner";
-import MoneyAlertsStrip from "@/components/admin/MoneyAlertsStrip";
 import AdminOwingTab from "@/components/admin/AdminOwingTab";
 import {
   readPayLaterAgeSettings,
@@ -137,9 +136,11 @@ import {
   type InboxGroup,
 } from "@/lib/adminNav";
 import {
+  approvalsElsewhere,
   buildAdminHome,
-  orderQueueGroups,
-  visibleQueueTotal,
+  buildTodo,
+  healthTodoItem,
+  todoTotal,
 } from "@/lib/adminHome";
 import AdminAccessCard from "@/components/admin/AdminAccessCard";
 import {
@@ -150,19 +151,12 @@ import {
   sectionsForScope,
 } from "@/lib/adminScope";
 import type { SearchEntity } from "@/components/admin/AdminGlobalSearch";
-import AdminPayoutsTab from "@/components/admin/AdminPayoutsTab";
-import AdminPayoutRequestsTab, { type PayoutRequestRow } from "@/components/admin/AdminPayoutRequestsTab";
 import AdminPaymentHistoryTab from "@/components/admin/AdminPaymentHistoryTab";
 import { groupSearchRefs } from "@/lib/paymentSearch";
 import { loadAdminProgrammes } from "@/lib/adminProgrammesServer";
 import AdminRosterTab from "@/components/admin/AdminRosterTab";
 import SpecialtyChip from "@/components/SpecialtyChip";
-import LeadStatusButtons from "@/components/admin/LeadStatusButtons";
-import DeclineReferralButton from "@/components/admin/DeclineReferralButton";
-import ReferralCapacityNoteForm from "@/components/admin/ReferralCapacityNoteForm";
 import ResetHospitalPasswordButton from "@/components/admin/ResetHospitalPasswordButton";
-import EditRevenueShareForm from "@/components/admin/EditRevenueShareForm";
-import CopyInviteLinkButton from "@/components/admin/CopyInviteLinkButton";
 import TreatmentCategoryManager from "@/components/admin/TreatmentCategoryManager";
 import TrustedCodesManager, { type TrustedCodeRow } from "@/components/admin/TrustedCodesManager";
 import PromoClaimsList from "@/components/admin/PromoClaimsList";
@@ -170,6 +164,7 @@ import { readPromoClaims } from "@/lib/promoClaimsServer";
 import { resolveThemeMode, type ThemeMode } from "@/lib/deviceTheme";
 import PublicSectionVisibilityToggle from "@/components/admin/PublicSectionVisibilityToggle";
 import { readPublicSectionVisibility } from "@/lib/publicSectionVisibilityServer";
+import { visitRefundsOnCancel } from "@/lib/homeVisitRefund";
 import { clinicWideHomeVisitRate, isHomeVisitPriceRow } from "@/lib/homeVisitRates";
 import { formatInr, formatRupees } from "@/lib/formatMoney";
 import TestimonialManager from "@/components/admin/TestimonialManager";
@@ -197,7 +192,17 @@ import AdminScreenLink from "@/components/admin/AdminScreenLink";
 import HealthProfileReviewsTab from "@/components/admin/HealthProfileReviewsTab";
 import { loadHealthProfileReviews } from "@/lib/healthProfileReviewsServer";
 import AdminCalendarTab from "@/components/admin/AdminCalendarTab";
-import AdminMetricsTab from "@/components/admin/AdminMetricsTab";
+import MoneyMonthTab from "@/components/admin/MoneyMonthTab";
+import MoneyBreakdownTab from "@/components/admin/MoneyBreakdownTab";
+import SessionNumbersTab from "@/components/admin/SessionNumbersTab";
+import type { PayHospital } from "@/components/admin/PayHospitalRow";
+import PayPeopleTab from "@/components/admin/PayPeopleTab";
+import HospitalPartnerCard from "@/components/admin/HospitalPartnerCard";
+import UnmatchedPayments from "@/components/admin/UnmatchedPayments";
+import DiscountsGiven from "@/components/admin/DiscountsGiven";
+import Fold from "@/components/admin/Fold";
+import { promoCodeState } from "@/lib/promoCodes";
+import { refundJobs, type RefundSession } from "@/lib/refundQueue";
 import QuestionBankManager from "@/components/admin/QuestionBankManager";
 import LicensedMeasureSettings from "@/components/admin/LicensedMeasureSettings";
 import CheckLibrarySettings from "@/components/admin/CheckLibrarySettings";
@@ -220,9 +225,10 @@ import {
 import AdminFeatureControlTab from "@/components/admin/AdminFeatureControlTab";
 import AvatarThumbnail from "@/components/profile/AvatarThumbnail";
 import { formatSlotTime } from "@/lib/formatSlotTime";
-import { formatReferralStatus } from "@/lib/referralStatus";
-import { SESSION_FEE_PAISE } from "@/lib/pricing";
-import { hospitalSessionLine } from "@/lib/hospitalEarnings";
+import { activitySubject } from "@/lib/adminActivityLog";
+import { hospitalSessionLine, type HospitalSessionLine } from "@/lib/hospitalEarnings";
+import { readHospitalPayoutRecords } from "@/lib/hospitalEarningsServer";
+import { hospitalBalance } from "@/lib/hospitalPayouts";
 import { PROFILE_FIELD_LABELS, profileChangeValueText } from "@/lib/profileFieldLabels";
 import { mergeSessionCodes } from "@/lib/sessionCode";
 import { mergeMeetLinks } from "@/lib/meetLink";
@@ -283,7 +289,6 @@ import { countAwaitingFirstBooking } from "@/lib/unscheduledPurchases";
 import { readUnassignedRescueHours } from "@/lib/rescueHoursServer";
 import { readBookingHindiEnabled } from "@/lib/bookingHindiServer";
 import { readForgivenPaise } from "@/lib/payLaterForgivenServer";
-import { referralIsAssignable, referralNotAssignableMessage } from "@/lib/referralAssignable";
 import {
   readHomeVisitAreaCommitments,
   readHomeVisitCommitmentTotal,
@@ -294,7 +299,7 @@ export const metadata: Metadata = {
 };
 
 // A plain module-level helper (not called inline in the component body) so
-// it can carry a single Date.now() read down to AdminMetricsTab as a prop --
+// it can carry a single Date.now() read down to MoneyMonthTab as a prop --
 // see that component's nowMs comment for why the client side must not read
 // its own Date.now() for this.
 function nowTimestamp() {
@@ -482,15 +487,21 @@ export default async function AdminDashboardPage({
     })
   );
 
-  // Refunds Razorpay reported that need a person (Money -> Refunds), for
-  // that screen's badge. A failed read is no badge, never a wrong one.
+  // Refunds Razorpay reported that may need a person, dealt with or not, for
+  // the count on Home and the Refunds badge (refundQueue.ts matches them to the
+  // sessions they belong to). A failed read is no count, never a wrong one.
   const refundsNeedingPersonRead = startEarly(
     admin
       .from("razorpay_refunds")
-      .select("razorpay_refund_id", { count: "exact", head: true })
-      .is("reviewed_at", null)
+      .select("razorpay_refund_id, status, source, applied, appointment_id, reviewed_at")
       .or("applied.eq.needs_review,and(status.eq.failed,source.eq.app)")
+      .order("first_seen_at", { ascending: false })
+      .limit(1000)
   );
+
+  // Deletion requests and complaints still open, for Home: each has a legal
+  // deadline and was listed only on its own screen. Soonest due first.
+  const openDataCasesRead = startEarly(readOpenDataCases(admin));
 
   // Which service booking opens on (the "Default on booking" switch), for
   // Catalog. Its own tolerant read: without the column the switch is simply
@@ -579,6 +590,10 @@ export default async function AdminDashboardPage({
   // Isolated like timeRequestsPromise: a database without the column loses
   // the link-age notes and the follow-up queue, never the referral list.
   // Null means unreadable, which the queue treats as "could not check".
+  // What hospitals asked for and were paid. Its own read for the same reason:
+  // a database without the tables loses hospital payouts alone.
+  const hospitalPayoutsPromise = readHospitalPayoutRecords(admin).catch(() => null);
+
   const inviteSentAtPromise: Promise<Map<string, string | null> | null> = (async () => {
     const { data, error } = await readAllRowsAsData<{ id: string; invite_sent_at: string | null }>(() =>
       admin
@@ -603,8 +618,8 @@ export default async function AdminDashboardPage({
     { data: settingsRow },
     { data: syncAttemptRows },
     { data: meetAccessRows },
-    { data: availabilityTemplateRows },
-    { data: availabilityOverrideRows },
+    { data: availabilityTemplateRows, error: availabilityTemplateError },
+    { data: availabilityOverrideRows, error: availabilityOverrideError },
     { data: scheduleStateRows },
     { data: onLeaveRows },
     { data: leaveDetailRows },
@@ -704,7 +719,7 @@ export default async function AdminDashboardPage({
     readAllRowsAsData(() =>
       admin
         .from("patient_package_purchases")
-        .select("id, patient_id, category_id, session_count, payment_status, amount_paid_paise, paid_at, razorpay_payment_id")
+        .select("id, patient_id, category_id, session_count, payment_status, amount_paid_paise, refund_amount_paise, paid_at, razorpay_payment_id")
         .order("paid_at", { ascending: false })
         .order("id", { ascending: true })
     ),
@@ -993,7 +1008,7 @@ export default async function AdminDashboardPage({
         .order("id", { ascending: true })
     ),
     // Which areas are actually referenced by a booked visit. Drives whether
-    // the Service Areas row offers Delete at all -- deleting an area that a
+    // the Home-visit areas row offers Delete at all -- deleting an area that a
     // past visit points at would strip the fee context off that visit, so
     // the UI offers Deactivate instead. The route enforces this too (on the
     // foreign key); this is only so the button isn't shown to be refused.
@@ -1036,7 +1051,7 @@ export default async function AdminDashboardPage({
       admin
         .from("home_visit_package_purchases")
         .select(
-          "id, purchase_code, patient_id, package_id, visit_count, visits_used, amount_paid_paise, payment_mode, payment_status, status, locked_therapist_id, expires_at, created_at"
+          "id, purchase_code, patient_id, package_id, visit_count, visits_used, amount_paid_paise, refund_amount_paise, paid_at, payment_mode, payment_status, status, locked_therapist_id, expires_at, created_at"
         )
         .order("created_at", { ascending: false })
         .order("id", { ascending: true })
@@ -1483,10 +1498,18 @@ export default async function AdminDashboardPage({
     // the whole dashboard failing.
     guard(
       async () => (await readAllRowsAsData(() =>
-            admin.from("appointments").select("id, visit_mode, google_event_id")
+            admin.from("appointments").select("id, visit_mode, google_event_id, payment_method, home_visit_purchase_id")
               .order("id", { ascending: true })
           )).data,
-      null as { id: string; visit_mode: string | null; google_event_id: string | null }[] | null
+      null as
+        | {
+            id: string;
+            visit_mode: string | null;
+            google_event_id: string | null;
+            payment_method: string | null;
+            home_visit_purchase_id: string | null;
+          }[]
+        | null
     ),
     // Business Health's own reads, every one of them in this batch for the
     // batch's own reason: three brand-new tables and one brand-new column, on
@@ -2049,13 +2072,22 @@ export default async function AdminDashboardPage({
   // Paise forgiven on pay-later sessions that closed under a rupee short, in
   // their own read (the column is the newest on the table).
   const forgivenPaiseById = await readForgivenPaise(admin);
+  const paidHowById = new Map((syncModeRows ?? []).map((r) => [r.id, r]));
   const appointmentsWithSessionCode = mergeMeetLinks(
     mergeSessionCodes(
       appointments ?? [],
       appointmentExtras.map((a) => ({ id: a.id, session_code: a.session_code }))
     ),
     appointmentExtras.map((a) => ({ id: a.id, meet_link: a.meet_link }))
-  ).map((a) => {
+  ).map((row) => {
+    // How it was paid and which visit purchase it belongs to, off the same
+    // isolated read the calendar check uses.
+    const paidHow = paidHowById.get(row.id);
+    const a = {
+      ...row,
+      payment_method: paidHow?.payment_method ?? null,
+      home_visit_purchase_id: paidHow?.home_visit_purchase_id ?? null,
+    };
     // Merged in from the isolated read above rather than selected with the
     // row, so a database missing these columns loses the goodwill note and
     // nothing else.
@@ -2195,7 +2227,14 @@ export default async function AdminDashboardPage({
   );
   const syncNowMs = nowTimestamp();
   const googleMeetSyncIssues = appointmentsWithSessionCode
-    .filter((a) => a.status === "confirmed")
+    // Still to come (or under way): a link for a session that is over helps
+    // nobody, and counting it kept last week's sessions in "most urgent".
+    .filter(
+      (a) =>
+        a.status === "confirmed" &&
+        (!a.slot_time ||
+          Date.parse(a.slot_time) + (a.duration_minutes ?? 45) * 60_000 > syncNowMs)
+    )
     .map((a) => ({
       ...a,
       google_calendar_sync_error: syncErrorById.get(a.id) ?? null,
@@ -2303,7 +2342,7 @@ export default async function AdminDashboardPage({
   );
   const hospitalRevenue = new Map<
     string,
-    { deliveredSessions: number; netRevenuePaise: number; partnerCutPaise: number }
+    { deliveredSessions: number; netRevenuePaise: number; partnerCutPaise: number; lines: HospitalSessionLine[] }
   >();
   for (const appt of appointmentsWithSessionCode) {
     const hospitalId = profileMap.get(appt.patient_id)?.referred_by_hospital_id;
@@ -2314,12 +2353,63 @@ export default async function AdminDashboardPage({
       deliveredSessions: 0,
       netRevenuePaise: 0,
       partnerCutPaise: 0,
+      lines: [],
     };
+    entry.lines.push(line);
     entry.deliveredSessions += 1;
     entry.netRevenuePaise += line.netPaise;
     entry.partnerCutPaise += line.partnerCutPaise;
     hospitalRevenue.set(hospitalId, entry);
   }
+
+  // Money -> Who to pay, and every other place that says what a hospital is
+  // owed: one row each, through hospitalBalance, the reading the Pay button and
+  // the hospital's own Earnings screen use. Null when any read behind it
+  // failed (nobody to owe is an answer, not a failure), and built only for a
+  // desk that may open Money.
+  const hospitalPayouts = await hospitalPayoutsPromise;
+  const payHospitalRows: PayHospital[] | null =
+    canSeeMoney && !allProfilesError && !(allProfiles ?? []).some((p) => p.role === "hospital")
+      ? []
+      : canSeeMoney && hospitalPayouts && !appointmentsError && !appointmentsTruncated && !allProfilesError
+      ? (allProfiles ?? [])
+          .filter((p) => p.role === "hospital")
+          .map((h) => {
+            const lines = hospitalRevenue.get(h.id)?.lines ?? [];
+            const balance = hospitalBalance(lines, hospitalPayouts.lines.filter((l) => l.hospital_id === h.id));
+            const request = hospitalPayouts.openRequests.find((r) => r.hospital_id === h.id);
+            return {
+              id: h.id,
+              name: h.organization_name ?? h.full_name ?? "Unnamed hospital",
+              sharePercent: h.revenue_share_percent ?? null,
+              earnedPaise: balance.earnedPaise,
+              paidPaise: balance.paidPaise,
+              toPayPaise: balance.toPayPaise,
+              overpaidPaise: balance.overpaidPaise,
+              takenBackPaise: balance.takenBackPaise,
+              sessionsWithNoShare: lines.filter((l) => l.sharePercent === null).length,
+              request: request ? { amountPaise: request.requested_amount_paise, at: request.requested_at } : null,
+              payments: hospitalPayouts.batches
+                .filter((b) => b.hospital_id === h.id)
+                .map((b) => ({ id: b.id, amountPaise: b.amount_paise, via: describePayout(b.method, b.note), at: b.created_at })),
+              sessions: [...lines]
+                .sort((a, b) => (b.slotTime ?? "").localeCompare(a.slotTime ?? ""))
+                .map((l) => ({
+                  id: l.id,
+                  patient: profileMap.get(l.patientId)?.full_name ?? "Unnamed patient",
+                  when: l.slotTime ? formatSlotTime(l.slotTime, null) : "Date not recorded",
+                  code: l.sessionCode,
+                  sharePaise: l.partnerCutPaise,
+                  working: l.sharePercent === null ? "No share set" : `${l.sharePercent}% of ${formatInr(l.netPaise)}`,
+                  pay: balance.payBySession.get(l.id) ?? null,
+                })),
+            };
+          })
+      : null;
+  const payHospitalById = new Map((payHospitalRows ?? []).map((r) => [r.id, r]));
+  const owedToHospitalsPaise = payHospitalRows?.reduce((sum, r) => sum + r.toPayPaise, 0) ?? null;
+  // A request with nothing left to pay is nobody's job: a refund took it away.
+  const hospitalRequestsCount = (payHospitalRows ?? []).filter((r) => r.request && r.toPayPaise > 0).length;
 
   // Referral-to-registration conversion per hospital: how many of the
   // referrals a hospital has submitted actually turned into a registered
@@ -2331,50 +2421,6 @@ export default async function AdminDashboardPage({
     entry.total += 1;
     if (r.status === "converted") entry.converted += 1;
     hospitalReferralStats.set(r.hospital_id, entry);
-  }
-
-  // Per-category performance: how many bookings each condition category
-  // has gotten, and how much revenue it's actually brought in - useful now
-  // that price varies by category instead of every booking being worth
-  // the same flat fee.
-  const categoryStats = new Map<
-    string,
-    { totalBookings: number; paidBookings: number; totalRevenue: number; packageCashCollected: number }
-  >();
-  for (const appt of appointments ?? []) {
-    if (!appt.category_id) continue;
-    const entry = categoryStats.get(appt.category_id) ?? {
-      totalBookings: 0,
-      paidBookings: 0,
-      totalRevenue: 0,
-      packageCashCollected: 0,
-    };
-    entry.totalBookings += 1;
-    if (appt.payment_status === "paid") {
-      entry.paidBookings += 1;
-      // A package-covered session's own amount_paid_paise is its slice of
-      // the bundle price, so this already recognizes package revenue one
-      // session at a time as sessions get scheduled -- see
-      // packageRevenueInRange's comment in adminMetrics.ts for why that's
-      // deliberately not the same number as packageCashCollected below.
-      entry.totalRevenue += (appt.amount_paid_paise ?? SESSION_FEE_PAISE) / 100;
-    }
-    categoryStats.set(appt.category_id, entry);
-  }
-  // Full package purchase amounts, collected up front regardless of how
-  // many of that purchase's sessions have been scheduled yet -- see
-  // packageRevenueInRange's own comment for why this is kept separate from
-  // totalRevenue rather than merged into it.
-  for (const p of packagePurchaseSummaries ?? []) {
-    if (p.payment_status !== "paid") continue;
-    const entry = categoryStats.get(p.category_id) ?? {
-      totalBookings: 0,
-      paidBookings: 0,
-      totalRevenue: 0,
-      packageCashCollected: 0,
-    };
-    entry.packageCashCollected += (p.amount_paid_paise ?? 0) / 100;
-    categoryStats.set(p.category_id, entry);
   }
 
   // The two queues that wait on a human decision: new signups, and requests
@@ -2401,7 +2447,7 @@ export default async function AdminDashboardPage({
             patient who starts a booking is never here: their account is
             unlocked by a payment or by running out of tries (see
             approvePatientAfterPayment and /api/patient/payment-try), and
-            until then it is listed under People -> Abandoned checkouts. */}
+            until then it is listed under People -> Signed up, didn't pay. */}
         <p className="-mt-2 mb-4 max-w-2xl text-xs leading-relaxed text-slate-500">
           Therapists here are waiting on a credentials check. Patients here registered without
           booking. A patient who starts a booking is unlocked by paying (or after their payment
@@ -2587,7 +2633,7 @@ export default async function AdminDashboardPage({
   );
 
   // The three counts a partner desk opens People -> Partners to find, ahead of
-  // three long lists: new leads, partners, and referrals nobody has triaged.
+  // three lists: new enquiries, partners, and referrals nobody has answered.
   // The two that are work link to the rows they counted (?view=); the screen's
   // lists apply the preset on arrival.
   const newLeadCount = b2bLeads?.filter((l) => l.status === "new").length ?? 0;
@@ -2598,17 +2644,17 @@ export default async function AdminDashboardPage({
       <StatStrip
         cells={[
           {
-            label: "Referrals to triage",
+            label: "Referrals to answer",
             value: String(referralsToTriageCount),
             accent: referralsToTriageCount > 0 ? "bg-amber-500" : "bg-slate-300",
-            note: "Hospitals waiting on an answer",
+            note: "Patients a hospital sent you, waiting for an answer",
             href:
               referralsToTriageCount > 0
                 ? adminScreenHref("people", "partners", "triage")
                 : undefined,
           },
           {
-            label: "New leads",
+            label: "New enquiries",
             value: String(newLeadCount),
             accent: newLeadCount > 0 ? "bg-amber-500" : "bg-slate-300",
             note: "Organisations that asked about partnering",
@@ -2637,6 +2683,101 @@ export default async function AdminDashboardPage({
       {!canManagePeople && <ReadOnlyDeskNote className="mb-6" />}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 mb-8">
         <h2 className="font-display font-bold text-lg text-slate-800 mb-4 flex items-center gap-2">
+          Referrals
+          {referrals &&
+            referrals.filter((r) => r.status === "pending_review").length >
+              0 && (
+              <span className="text-xs font-bold text-amber-700 bg-amber-100 px-2 py-1 rounded-full">
+                {referrals.filter((r) => r.status === "pending_review").length}{" "}
+                to answer
+              </span>
+            )}
+        </h2>
+        {!referrals || referrals.length === 0 ? (
+          <p className="text-xs text-slate-500 py-4 text-center">
+            No patient referrals yet.
+          </p>
+        ) : (
+          <PagedList
+            noun="referral"
+            storageKey="admin-referrals"
+            compactFilters
+            className="space-y-3"
+            viewPresets={{ triage: "pending_review", link_unused: "invite_unused" }}
+            filters={[
+              { key: "pending_review", label: "Needs an answer" },
+              { key: "therapist_assigned", label: "Therapist assigned" },
+              { key: "invite_sent", label: "Waiting for sign-up" },
+              { key: "invite_unused", label: "Link not used" },
+              { key: "converted", label: "Registered" },
+              { key: "declined", label: "Declined" },
+              { key: "withdrawn", label: "Withdrawn" },
+            ]}
+            items={referrals.map((r) => {
+              const hospital = profileMap.get(r.hospital_id);
+              const assignedTherapist = r.assigned_therapist_id
+                ? profileMap.get(r.assigned_therapist_id)
+                : null;
+              // Only meaningful once a slot actually exists and the referral
+              // has moved past triage -- a pending_review referral has no
+              // slot yet, and a declined one's slot was never going to happen
+              // anyway.
+              const slotHasPassed =
+                (r.status === "invite_sent" || r.status === "converted") &&
+                !!r.assigned_slot_time &&
+                new Date(r.assigned_slot_time).getTime() < nowForReferrals;
+              const facts = referralFacts.get(r.id);
+              const linkUnused = referralLinkStale(r);
+              return {
+                id: r.id,
+                // The status is the group, which is what makes the chips
+                // above this list appear at all. A link out longer than the
+                // reminder threshold gets its own chip, so "Referral links
+                // nobody has used" opens exactly the rows it counted
+                // (referralReminder.ts).
+                group: linkUnused ? "invite_unused" : r.status,
+                node: (
+                  <ReferralRow
+                    id={r.id}
+                    patientName={r.patient_name}
+                    hospitalName={hospital?.organization_name ?? hospital?.full_name ?? "a hospital we no longer have"}
+                    status={r.status}
+                    issue={r.medical_issue}
+                    treatment={r.treatment_needed}
+                    phone={referralPhoneMap.get(r.id) ?? null}
+                    language={r.preferred_language}
+                    age={facts?.patient_age ?? null}
+                    email={facts?.patient_email ?? null}
+                    consentAt={facts?.patient_consent_at ?? null}
+                    homeVisit={r.visit_mode === "home_visit"}
+                    pincode={r.pincode}
+                    therapistName={assignedTherapist ? assignedTherapist.full_name ?? "A therapist" : null}
+                    slotTime={r.assigned_slot_time}
+                    slotHasPassed={slotHasPassed}
+                    linkNote={
+                      r.status === "invite_sent" && inviteSentAtMap
+                        ? adminReferralLinkNote(
+                            referralLinkAge(r.status, inviteSentAtMap.get(r.id) ?? null, nowForReferrals),
+                            referralReminderDaysSetting
+                          )
+                        : null
+                    }
+                    linkUnused={linkUnused}
+                    inviteToken={r.status === "invite_sent" && canManagePeople ? r.invite_token : null}
+                    capacityNote={capacityNoteMap.get(r.id) ?? null}
+                    therapists={activeApprovedTherapists}
+                    leadTimeHours={adminSettings.onlineBookingLeadTimeHours}
+                    canManage={canManagePeople}
+                  />
+                ),
+              };
+            })}
+          />
+        )}
+      </div>
+
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 mb-8">
+        <h2 className="font-display font-bold text-lg text-slate-800 mb-4 flex items-center gap-2">
           Hospital enquiries
           {b2bLeads &&
             b2bLeads.filter((l) => l.status === "new").length > 0 && (
@@ -2651,105 +2792,49 @@ export default async function AdminDashboardPage({
           </p>
         ) : (
           <PagedList
-            noun="lead"
+            noun="enquiry"
+            nounPlural="enquiries"
+            compactFilters
             storageKey="admin-leads"
             viewPresets={{ new_leads: "new" }}
             className="space-y-3"
             filters={[
-              { key: "new", label: "New" },
-              { key: "contacted", label: "Contacted" },
-              { key: "onboarded", label: "Onboarded" },
-              { key: "declined", label: "Declined" },
+              { key: "new", label: ENQUIRY_STATUS_LABELS.new },
+              { key: "contacted", label: ENQUIRY_STATUS_LABELS.contacted },
+              { key: "onboarded", label: ENQUIRY_STATUS_LABELS.onboarded },
+              { key: "declined", label: ENQUIRY_STATUS_LABELS.declined },
             ]}
-            items={b2bLeads.map((lead) => ({
-              id: lead.id,
-              group: lead.status,
-              node: (
-              <div className="p-4 rounded-xl border border-slate-200 text-xs space-y-3">
-                <div className="flex items-start justify-between flex-wrap gap-2">
-                  <p className="font-bold text-slate-900">{lead.name}</p>
-                  <span className="capitalize font-semibold text-teal-700 bg-teal-50 px-3 py-1 rounded-full">
-                    {lead.status}
-                  </span>
-                </div>
-                {/* Each answer on its own labelled row, and the enquiry itself
-                    with its line breaks intact.
-                    
-                    `org_details` is written by a **textarea** on the public
-                    form, so somebody typing an organisation, a role and an
-                    official email on three lines had all three joined onto one
-                    with "Source:" in front of them -- the whole enquiry read as
-                    a single run-on sentence on the screen the clinic decides
-                    whether to onboard them from. `whitespace-pre-line` is what
-                    keeps what they typed. */}
-                <dl className="grid grid-cols-[5.5rem_1fr] gap-x-3 gap-y-1.5">
-                  <dt className="font-semibold text-slate-500">Phone</dt>
-                  <dd className="text-slate-800">{lead.phone || "-"}</dd>
-                  <dt className="font-semibold text-slate-500">Email</dt>
-                  <dd className="text-slate-800 break-all">{lead.email || "-"}</dd>
-                  <dt className="font-semibold text-slate-500">Source</dt>
-                  <dd className="text-slate-800">{lead.source}</dd>
-                  <dt className="font-semibold text-slate-500">Received</dt>
-                  <dd className="text-slate-800">
-                    {formatClinicDateTimeWithZone(lead.created_at)}
-                  </dd>
-                  {lead.org_details && (
-                    <>
-                      <dt className="font-semibold text-slate-500">Details</dt>
-                      <dd className="whitespace-pre-line text-slate-800">{lead.org_details}</dd>
-                    </>
-                  )}
-                  {/* Why it was declined, from the record People -> Declined
-                      lists. A lead declined before reasons were asked has
-                      none, and shows none. */}
-                  {(() => {
-                    const own =
-                      lead.status === "declined"
-                        ? declinedApplications?.find(
-                            (d) => d.kind === "hospital" && d.source_id === lead.id
-                          )
-                        : undefined;
-                    return own ? (
-                      <>
-                        <dt className="font-semibold text-slate-500">Declined</dt>
-                        <dd className="text-slate-800">
-                          {declineReasonLabel(own.reason_code)}
-                          {own.reason_note ? ` - ${own.reason_note}` : ""}
-                        </dd>
-                      </>
-                    ) : null;
-                  })()}
-                </dl>
-                {lead.status !== "declined" &&
-                  (() => {
-                    const prior = declinedApplications
-                      ? findPriorDecline(lead, declinedApplications, ["hospital"])
-                      : null;
-                    return prior ? <PriorDeclineChip decline={prior} /> : null;
-                  })()}
-                {lead.status !== "onboarded" && canManagePeople && (
-                  <div className="flex items-center gap-3 flex-wrap">
-                    <OnboardHospitalForm
-                      lead={{
-                        id: lead.id,
-                        name: lead.name,
-                        email: lead.email,
-                        org_details: lead.org_details,
-                      }}
-                    />
-                    <LeadStatusButtons leadId={lead.id} status={lead.status} name={lead.name} />
-                  </div>
-                )}
-              </div>
-              ),
-            }))}
+            items={b2bLeads.map((lead) => {
+              const own =
+                lead.status === "declined"
+                  ? declinedApplications?.find((d) => d.kind === "hospital" && d.source_id === lead.id)
+                  : undefined;
+              const prior =
+                lead.status !== "declined" && declinedApplications
+                  ? findPriorDecline(lead, declinedApplications, ["hospital"])
+                  : null;
+              return {
+                id: lead.id,
+                group: lead.status,
+                node: (
+                  <HospitalEnquiryRow
+                    lead={lead}
+                    declinedWhy={
+                      own ? `${declineReasonLabel(own.reason_code)}${own.reason_note ? ` - ${own.reason_note}` : ""}` : null
+                    }
+                    priorDecline={prior ? <PriorDeclineChip decline={prior} /> : null}
+                    canManage={canManagePeople}
+                  />
+                ),
+              };
+            })}
           />
         )}
       </div>
 
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 mb-8">
         <h2 className="font-display font-bold text-lg text-slate-800 mb-4">
-          Hospital Partners
+          Partner hospitals
         </h2>
         {hospitals.length === 0 ? (
           <p className="text-xs text-slate-500 py-4 text-center">
@@ -2767,358 +2852,60 @@ export default async function AdminDashboardPage({
               { key: "suspended", label: "Suspended" },
             ]}
             items={hospitals.map((h) => {
-              const revenue = hospitalRevenue.get(h.id) ?? {
-                deliveredSessions: 0,
-                netRevenuePaise: 0,
-                partnerCutPaise: 0,
-              };
+              const revenue = hospitalRevenue.get(h.id);
               const sharePercent = h.revenue_share_percent ?? 0;
               const isSuspended = h.active === false;
-              // The commission each session earned at the rate frozen when it
-              // was delivered -- the figure the partner's own screen shows.
-              const hospitalCut = revenue.partnerCutPaise / 100;
-              const companyCut = (revenue.netRevenuePaise - revenue.partnerCutPaise) / 100;
-              const referralStats = hospitalReferralStats.get(h.id) ?? { total: 0, converted: 0 };
-              const conversionRate =
-                referralStats.total > 0 ? (referralStats.converted / referralStats.total) * 100 : null;
+              const partnerSharePaise = revenue?.partnerCutPaise ?? 0;
               return {
                 id: h.id,
                 group: isSuspended ? "suspended" : "active",
                 node: (
-                  <div className="p-4 rounded-xl border border-slate-200 text-xs space-y-2">
-                  <div className="flex items-center justify-between flex-wrap gap-2">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <p className="font-bold text-slate-900">
-                          {h.organization_name}
-                        </p>
-                        {roleCodeMap.get(h.id)?.hospital_code && (
-                          <span className="text-[10px] font-mono font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full">
-                            {roleCodeMap.get(h.id)?.hospital_code}
-                          </span>
-                        )}
-                      </div>
-                      {/* Labelled rows rather than a run-on line. "Dr V.
-                          Sharma • dr.sharma@hospital.com" reads as one field
-                          somebody typed a bullet into, and the onboarding
-                          stamp had nothing naming it at all -- the same
-                          complaint the lead card above it answers.
-                          
-                          The creation stamp itself was missing entirely until
-                          now, although the query has always selected the
-                          column: "when did we onboard them" was answerable
-                          only from the audit log, since patients and
-                          therapists read theirs off the People directory and
-                          that has no Partners view. */}
-                      <dl className="mt-1 grid grid-cols-[5rem_1fr] gap-x-3 gap-y-1">
-                        <dt className="font-semibold text-slate-500">Contact</dt>
-                        <dd className="text-slate-800">{h.full_name ?? "-"}</dd>
-                        <dt className="font-semibold text-slate-500">Email</dt>
-                        <dd className="text-slate-800 break-all">{h.email ?? "-"}</dd>
-                        <dt className="font-semibold text-slate-500">Onboarded</dt>
-                        <dd className="text-slate-800">
-                          {formatClinicDateTimeWithZone(h.created_at)}
-                        </dd>
-                      </dl>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <ActivityLogButton personId={h.id} name={h.full_name ?? "Hospital"} />
-                      <span className="font-mono font-bold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-lg">
-                        {h.referral_code}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 pt-2 border-t border-slate-100">
-                    {/* Editing a partner's commercial terms is a money
-                        capability (update-hospital-revenue-share takes
-                        requireAdminScope("money")), but this card sits on
-                        People -- which operations and clinical scopes both
-                        open. Rendering it to them is the 403-with-nothing-
-                        to-explain-it case, the same reason
-                        TherapistDetailContent hides its own share form. */}
-                    {canSeeMoney && (
-                      <div>
-                        <p className="text-slate-500">Revenue Share</p>
-                        <EditRevenueShareForm
-                          hospitalId={h.id}
-                          currentPercent={sharePercent}
-                        />
-                      </div>
-                    )}
-                    <div>
-                      {/* "Sessions delivered", as on the partner's own
-                          screen: a commission is earned on delivery, so a
-                          paid session not yet held is not counted here. */}
-                      <p className="text-slate-500">Sessions delivered</p>
-                      <p className="font-bold text-slate-900">
-                        {revenue.deliveredSessions}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-slate-500">Conversion Rate</p>
-                      <p className="font-bold text-slate-900">
-                        {conversionRate === null ? "-" : `${conversionRate.toFixed(0)}%`}
-                      </p>
-                      <p className="text-slate-500">
-                        {referralStats.converted}/{referralStats.total} referrals
-                      </p>
-                    </div>
-                    {/* Same rule for the two figures the share produces:
-                        what a partner is owed and what the clinic keeps is
-                        the money a non-money scope is not shown on any
-                        other person's page either. The referral counts
-                        beside them are operational and stay. */}
-                    {canSeeMoney && (
-                      <>
-                        <div>
-                          <p className="text-slate-500">Partner&apos;s share</p>
-                          <p className="font-bold text-teal-700">
-                            ₹{hospitalCut.toFixed(2)}
-                          </p>
-                          {isSuspended && (
-                            <p className="text-red-600">Stopped - suspended</p>
+                  <HospitalPartnerCard
+                    id={h.id}
+                    name={h.organization_name ?? h.full_name ?? "Unnamed hospital"}
+                    suspended={isSuspended}
+                    contact={h.full_name}
+                    email={h.email}
+                    onboardedAt={h.created_at}
+                    hospitalCode={roleCodeMap.get(h.id)?.hospital_code ?? null}
+                    referralCode={h.referral_code}
+                    sessionsDone={revenue?.deliveredSessions ?? 0}
+                    referrals={hospitalReferralStats.get(h.id) ?? { total: 0, converted: 0 }}
+                    // A partner's terms and what they are owed are money: the
+                    // desks that open People without Money are sent none of it.
+                    money={
+                      canSeeMoney
+                        ? {
+                            sharePercent,
+                            partnerSharePaise,
+                            clinicSharePaise: (revenue?.netRevenuePaise ?? 0) - partnerSharePaise,
+                            toPayPaise: payHospitalRows ? payHospitalById.get(h.id)?.toPayPaise ?? 0 : null,
+                          }
+                        : null
+                    }
+                    manage={
+                      canManagePeople ? (
+                        <>
+                          {/* Opening their dashboard and deleting the account
+                              are Master Admin only, and the routes check
+                              again. */}
+                          {viewerScope === "full" && (
+                            <ViewAsUserButton userId={h.id} userName={h.full_name ?? "this hospital"} />
                           )}
-                        </div>
-                        <div>
-                          <p className="text-slate-500">Clinic&apos;s share</p>
-                          <p className="font-bold text-slate-900">
-                            ₹{companyCut.toFixed(2)}
-                          </p>
-                        </div>
-                      </>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap items-start justify-between gap-3 pt-2 border-t border-slate-100">
-                    {/* A hospital's own dashboard is where their referrals
-                        and their earnings read from, so "the referral I sent
-                        is not showing" is a question about this screen and
-                        not about the Partners card. Master Admin only, and
-                        the route checks that again. */}
-                    {viewerScope === "full" && (
-                      <ViewAsUserButton
-                        userId={h.id}
-                        userName={h.full_name ?? "this hospital"}
-                      />
-                    )}
-                    {canManagePeople && <ResetHospitalPasswordButton hospitalId={h.id} />}
-                    {/* Same rule as the button above: Master Admin only,
-                        re-checked by the route. A partner with referrals on
-                        file is refused and offered the suspend toggle
-                        beside it. */}
-                    {viewerScope === "full" && (
-                      <DeleteAccountButton
-                        userId={h.id}
-                        name={h.full_name ?? "this hospital"}
-                        compact
-                      />
-                    )}
-                    {canManagePeople ? (
-                      <HospitalActiveToggle
-                        hospitalId={h.id}
-                        active={h.active !== false}
-                        sharePercent={sharePercent}
-                      />
-                    ) : (
-                      <span className="text-xs font-semibold text-slate-600">
-                        {h.active === false ? "Suspended" : "Active"}
-                      </span>
-                    )}
-                  </div>
-                  </div>
-                ),
-              };
-            })}
-          />
-        )}
-      </div>
-
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-        <h2 className="font-display font-bold text-lg text-slate-800 mb-4 flex items-center gap-2">
-          Patient Referrals
-          {referrals &&
-            referrals.filter((r) => r.status === "pending_review").length >
-              0 && (
-              <span className="text-xs font-bold text-amber-700 bg-amber-100 px-2 py-1 rounded-full">
-                {referrals.filter((r) => r.status === "pending_review").length}{" "}
-                pending
-              </span>
-            )}
-        </h2>
-        {!referrals || referrals.length === 0 ? (
-          <p className="text-xs text-slate-500 py-4 text-center">
-            No patient referrals yet.
-          </p>
-        ) : (
-          <PagedList
-            noun="referral"
-            storageKey="admin-referrals"
-            className="space-y-3"
-            viewPresets={{ triage: "pending_review", link_unused: "invite_unused" }}
-            filters={[
-              { key: "pending_review", label: "Needs triage" },
-              { key: "therapist_assigned", label: "Therapist assigned" },
-              { key: "invite_sent", label: "Invite sent" },
-              { key: "invite_unused", label: "Link not used" },
-              { key: "converted", label: "Booked" },
-              { key: "declined", label: "Declined" },
-              { key: "withdrawn", label: "Withdrawn" },
-            ]}
-            items={referrals.map((r) => {
-              const hospital = profileMap.get(r.hospital_id);
-              const assignedTherapist = r.assigned_therapist_id
-                ? profileMap.get(r.assigned_therapist_id)
-                : null;
-              // Only meaningful once a slot actually exists and the referral
-              // has moved past triage -- a pending_review referral has no
-              // slot yet, and a declined one's slot was never going to happen
-              // anyway.
-              const slotHasPassed =
-                (r.status === "invite_sent" || r.status === "converted") &&
-                !!r.assigned_slot_time &&
-                new Date(r.assigned_slot_time).getTime() < nowForReferrals;
-              const referralPhone = referralPhoneMap.get(r.id) ?? null;
-              return {
-                id: r.id,
-                // The status is the group, which is what makes the chips
-                // above this list appear at all: the filters were declared
-                // and no row carried a group, so they never rendered.
-                // A link out longer than the reminder threshold gets its own
-                // chip, so "Referral links not used" opens exactly the rows
-                // it counted (referralReminder.ts).
-                group: referralLinkStale(r) ? "invite_unused" : r.status,
-                node: (
-                <div className="p-4 rounded-xl border border-slate-200 text-xs space-y-2">
-                  <div className="flex items-center justify-between flex-wrap gap-2">
-                    <div>
-                      <p className="font-bold text-slate-900">
-                        {r.patient_name}
-                      </p>
-                      {/* Beside the name, not buried under the medical issue:
-                          an admin rings this patient to agree a time BEFORE
-                          the registration link goes out, so the number and
-                          the language they want to be spoken to in are part
-                          of identifying the referral, not detail about it.
-                          Referrals taken before the hospital form asked for a
-                          number say so rather than rendering an empty line. */}
-                      <p className="flex items-center gap-2 flex-wrap">
-                        {referralPhone ? (
-                          <a
-                            href={`tel:${referralPhone}`}
-                            className="font-semibold text-teal-700 hover:underline"
-                          >
-                            <i
-                              aria-hidden="true"
-                              className="fa-solid fa-phone text-[10px] mr-1"
-                            />
-                            {referralPhone}
-                          </a>
-                        ) : (
-                          <span className="text-slate-500">No phone on file</span>
-                        )}
-                        <span className="text-slate-500">
-                          <i
-                            aria-hidden="true"
-                            className="fa-solid fa-language text-[10px] mr-1"
+                          <ResetHospitalPasswordButton hospitalId={h.id} />
+                          {viewerScope === "full" && (
+                            <DeleteAccountButton userId={h.id} name={h.full_name ?? "this hospital"} compact />
+                          )}
+                          <HospitalActiveToggle
+                            hospitalId={h.id}
+                            active={h.active !== false}
+                            sharePercent={sharePercent}
                           />
-                          {r.preferred_language?.trim() || "Language not stated"}
-                        </span>
-                      </p>
-                      {(() => {
-                        const facts = referralFacts.get(r.id);
-                        return (
-                          <p className="text-slate-500 flex flex-wrap gap-x-3">
-                            {facts?.patient_age !== null && facts?.patient_age !== undefined && (
-                              <span>Age {facts.patient_age}</span>
-                            )}
-                            {facts?.patient_email && <span>{facts.patient_email}</span>}
-                            <span className={facts?.patient_consent_at ? "text-teal-700" : "text-amber-700"}>
-                              {facts?.patient_consent_at
-                                ? `Patient consent confirmed by the hospital, ${formatClinicDate(facts.patient_consent_at)}`
-                                : "No consent recorded - referred before the form asked"}
-                            </span>
-                          </p>
-                        );
-                      })()}
-                      <p className="text-slate-500">
-                        Referred by:{" "}
-                        {hospital?.full_name ?? "Unknown partner"}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {r.visit_mode === "home_visit" && (
-                        <span className="font-semibold text-teal-700 bg-teal-50 px-3 py-1 rounded-full">
-                          Home Visit{r.pincode ? ` · ${r.pincode}` : ""}
-                        </span>
-                      )}
-                      <span className="font-semibold text-blue-700 bg-blue-50 px-3 py-1 rounded-full">
-                        {formatReferralStatus(r.status)}
-                      </span>
-                    </div>
-                  </div>
-                  <p className="text-slate-600">
-                    <strong>{r.medical_issue}</strong>
-                    {r.treatment_needed && <> - {r.treatment_needed}</>}
-                  </p>
-                  {assignedTherapist ? (
-                    <div className="flex items-center justify-between flex-wrap gap-2">
-                      <p className="text-slate-500 flex items-center gap-2 flex-wrap">
-                        Assigned to:{" "}
-                        <strong>{assignedTherapist.full_name}</strong> -{" "}
-                        {formatSlotTime(r.assigned_slot_time, "Asia/Kolkata")}
-                        {slotHasPassed && (
-                          <span className="font-bold uppercase text-red-700 bg-red-100 px-2 py-0.5 rounded-full text-[10px]">
-                            Slot Passed
-                          </span>
-                        )}
-                      </p>
-                      {r.status === "invite_sent" && inviteSentAtMap && (() => {
-                        const note = adminReferralLinkNote(
-                          referralLinkAge(r.status, inviteSentAtMap.get(r.id) ?? null, nowForReferrals),
-                          referralReminderDaysSetting
-                        );
-                        return note ? (
-                          <span
-                            data-testid="admin-referral-link-age"
-                            className={`text-[11px] ${referralLinkStale(r) ? "font-semibold text-amber-800" : "text-slate-500"}`}
-                          >
-                            {note}
-                          </span>
-                        ) : null;
-                      })()}
-                      {r.status === "invite_sent" && r.invite_token && canManagePeople && (
-                        <CopyInviteLinkButton inviteToken={r.invite_token} />
-                      )}
-                    </div>
-                  ) : canManagePeople && !referralIsAssignable(r.status) ? (
-                    // Declined (or past the invite): nothing to assign, and
-                    // no form that the route would only refuse.
-                    <p className="text-slate-500" data-testid="referral-not-assignable">
-                      {referralNotAssignableMessage(r.status)}
-                    </p>
-                  ) : canManagePeople ? (
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-3 flex-wrap">
-                        <AssignReferralForm
-                          referralId={r.id}
-                          therapists={activeApprovedTherapists}
-                          leadTimeHours={adminSettings.onlineBookingLeadTimeHours}
-                        />
-                        {r.status !== "declined" && (
-                          <DeclineReferralButton referralId={r.id} />
-                        )}
-                      </div>
-                      {r.status === "pending_review" && (
-                        <ReferralCapacityNoteForm
-                          referralId={r.id}
-                          currentNote={capacityNoteMap.get(r.id) ?? null}
-                        />
-                      )}
-                    </div>
-                  ) : (
-                    <p className="text-slate-500">Not assigned to a therapist yet.</p>
-                  )}
-                </div>
-              ),
+                        </>
+                      ) : null
+                    }
+                  />
+                ),
               };
             })}
           />
@@ -3254,7 +3041,7 @@ export default async function AdminDashboardPage({
               href={adminScreenHref("settings", "clinical")}
               className="font-semibold text-teal-700 hover:underline"
             >
-              Edit questions in Settings → Clinical Questions
+              Edit questions in Settings → Clinical questions
             </AdminScreenLink>
             .
           </>
@@ -3359,8 +3146,24 @@ export default async function AdminDashboardPage({
   // from. Names come from the profile map this page already builds, the same
   // avoid-a-blocked-RLS-join approach used everywhere else here.
   const timeRequestById = await timeRequestsPromise;
+  // Which visits were bought on their own, so cancelling one refunds it
+  // (homeVisitRefund.ts) and the drawer's Cancel dialog says so.
+  const deliveredByVisitPurchase = new Map<string, number>();
+  for (const v of homeVisitAppointments ?? []) {
+    if (v.status === "completed" && v.home_visit_purchase_id) {
+      const id = v.home_visit_purchase_id as string;
+      deliveredByVisitPurchase.set(id, (deliveredByVisitPurchase.get(id) ?? 0) + 1);
+    }
+  }
+  const refundableVisitPurchases = new Set(
+    (homeVisitPurchases ?? [])
+      .filter((p) => visitRefundsOnCancel(p, deliveredByVisitPurchase.get(p.id as string) ?? 0))
+      .map((p) => p.id as string)
+  );
   const homeVisitRows = (homeVisitAppointments ?? []).map((v) => ({
     ...v,
+    refunds_on_cancel:
+      !!v.home_visit_purchase_id && refundableVisitPurchases.has(v.home_visit_purchase_id as string),
     time_request: timeRequestById.get(v.id) ?? null,
     patientName: profileMap.get(v.patient_id)?.full_name ?? "Unknown patient",
     patientCode: roleCodeMap.get(v.patient_id)?.patient_code ?? null,
@@ -3397,10 +3200,33 @@ export default async function AdminDashboardPage({
       { from: (r.on_leave_from as string | null) ?? null, to: (r.on_leave_to as string | null) ?? null },
     ])
   );
+  /** Why this therapist cannot take this session's time; empty when they can. */
+  const rosterBlocks = (a: (typeof appointmentsWithSessionCode)[number], therapistId: string): string[] =>
+    assignabilityFromRoster({
+      slotTime: a.slot_time as string,
+      durationMinutes: a.duration_minutes ?? null,
+      bufferMinutes: homeVisitPurchaseByAppointment.has(a.id) ? adminSettings.homeVisitTravelBufferMinutes : 0,
+      excludeAppointmentId: a.id,
+      onLeave: onLeaveMap.get(therapistId) === true,
+      leaveFrom: leaveDatesById.get(therapistId)?.from ?? null,
+      leaveTo: leaveDatesById.get(therapistId)?.to ?? null,
+      template: (availabilityTemplateRows ?? []).filter((r) => r.therapist_id === therapistId),
+      overrides: (availabilityOverrideRows ?? []).filter((r) => r.therapist_id === therapistId),
+      bookings: appointmentsWithSessionCode.filter((b) => b.therapist_id === therapistId),
+    }).map((b) => b.message);
+  // Who can take each session still waiting for somebody, so the assign list
+  // opens with them. Nothing is said when the roster could not be read.
+  const freeTherapists: Record<string, string[]> = {};
+  if (canManageSessions && !availabilityTemplateError && !availabilityOverrideError) {
+    for (const a of appointmentsWithSessionCode) {
+      if (a.therapist_id || !a.slot_time || (a.status !== "requested" && a.status !== "confirmed")) continue;
+      if (Date.parse(a.slot_time) <= nowForReferrals) continue;
+      freeTherapists[a.id] = [...activeTherapistIds].filter((id) => rosterBlocks(a, id).length === 0);
+    }
+  }
   const programmePicks: Record<string, ProgrammePick> = {};
   for (const a of appointmentsWithSessionCode) {
     if (!a.slot_time) continue;
-    const isVisit = homeVisitPurchaseByAppointment.has(a.id);
     const therapistId = programmeTherapistFor(
       {
         therapist_id: a.therapist_id ?? null,
@@ -3412,18 +3238,7 @@ export default async function AdminDashboardPage({
     );
     if (!therapistId) continue;
     const blocks = activeTherapistIds.has(therapistId)
-      ? assignabilityFromRoster({
-          slotTime: a.slot_time,
-          durationMinutes: a.duration_minutes ?? null,
-          bufferMinutes: isVisit ? adminSettings.homeVisitTravelBufferMinutes : 0,
-          excludeAppointmentId: a.id,
-          onLeave: onLeaveMap.get(therapistId) === true,
-          leaveFrom: leaveDatesById.get(therapistId)?.from ?? null,
-          leaveTo: leaveDatesById.get(therapistId)?.to ?? null,
-          template: (availabilityTemplateRows ?? []).filter((r) => r.therapist_id === therapistId),
-          overrides: (availabilityOverrideRows ?? []).filter((r) => r.therapist_id === therapistId),
-          bookings: appointmentsWithSessionCode.filter((b) => b.therapist_id === therapistId),
-        }).map((b) => b.message)
+      ? rosterBlocks(a, therapistId)
       : ["Is no longer an active, approved therapist."];
     programmePicks[a.id] = {
       therapistId,
@@ -3449,6 +3264,7 @@ export default async function AdminDashboardPage({
       therapists={approvedTherapists ?? []}
       homeVisits={sessionScreenHomeVisits}
       programmePicks={programmePicks}
+      freeTherapists={freeTherapists}
       programmeTags={programmeTagsByAppointment}
     />
   );
@@ -3464,6 +3280,7 @@ export default async function AdminDashboardPage({
       categories={categoriesForReassign}
       therapists={approvedTherapists ?? []}
       programmePicks={programmePicks}
+      freeTherapists={freeTherapists}
       programmeTags={programmeTagsByAppointment}
     />
   );
@@ -3528,7 +3345,7 @@ export default async function AdminDashboardPage({
 
   // One component, two screens: Summary answers "how much money", Performance
   // answers "how well did it go". The maths is identical and lives in
-  // adminMetrics.ts either way -- see AdminMetricsTab's `view` prop.
+  // adminMetrics.ts either way -- see MoneyMonthTab's `view` prop.
   // Enriches the page's main appointments array with the home-visit columns
   // needed for correct payout math (visit_mode, travel_fee_paise, and the
   // cash collection/remittance pair the net-off reads). Left-joined via a
@@ -3558,9 +3375,9 @@ export default async function AdminDashboardPage({
     ...a,
     ...(homeVisitPayoutDetailById.get(a.id) ?? {
       visit_mode: "online" as const,
-      // An online session is always card/UPI through the gateway; only a
-      // home visit can be settled in cash.
-      payment_method: null as string | null,
+      // Kept from the row: an admin can mark a video session paid in cash,
+      // and a card fee charged on cash is a cost nobody paid.
+      payment_method: a.payment_method ?? null,
     }),
   }));
   const homeVisitShareById = new Map(
@@ -3650,6 +3467,7 @@ export default async function AdminDashboardPage({
       promoCodeIdByAppointmentId={promoCodeIdByAppointmentId}
       promoCodeNameById={promoCodeNameById}
       unusedPaidSessionsPaise={unusedPaidSessionsPaise}
+      owedToHospitalsPaise={owedToHospitalsPaise ?? 0}
       settings={financeSettings}
       canManageMoney={scopeCanManage(viewerScope, "money")}
       nowMs={nowTimestamp()}
@@ -3667,166 +3485,121 @@ export default async function AdminDashboardPage({
     />
   );
 
-  const moneySummaryTab = (
-    <>
-      <div className="mt-6">
-      <AdminMetricsTab
-        view="summary"
-        /* The payout-enriched array, not the plain one: without visit_mode,
-           travel_fee_paise and the cash columns, every home visit's travel
-           reimbursement drops out of the therapists' share and reappears as
-           clinic share, and the "owed to therapists" balance ignores cash
-           the therapist is already holding. */
-        appointments={appointmentsForPayouts}
-        packagePurchases={(packagePurchaseSummaries ?? []).map((p) => ({
-          category_id: p.category_id,
-          payment_status: p.payment_status,
-          amount_paid_paise: p.amount_paid_paise,
-          paid_at: p.paid_at,
-        }))}
-        therapists={allTherapists}
-        categories={(treatmentCategories ?? []).map((c) => ({ id: c.id, title: c.title }))}
-        patients={patients.map((p) => ({ id: p.id, full_name: p.full_name }))}
-        expenses={businessExpenseRows ?? []}
-        gatewayFeePercent={adminSettings.paymentGatewayFeePercent}
-        therapistSharePercent={therapistSharePercent}
-        therapistHomeVisitSharePercent={therapistHomeVisitSharePercent}
-        patientHospitalSharePercent={patientHospitalSharePercent}
-        hospitalReferredPatientIds={hospitalReferredPatientIds}
-        nowMs={nowTimestamp()}
-      />
+  // All-time and net of cash held -- the figure Who to pay shows and
+  // the Pay button transfers, never date-scoped (see the balance rule in
+  // AGENTS.md). Computed only for a scope that may open Money: a pass over
+  // every appointment to produce a number nobody on this dashboard may read
+  // is pure cost. Grouped by therapist first so this is one pass rather than
+  // one per therapist over the whole array.
+  let owedToTherapistsPaise: number | null = null;
+  if (canSeeMoney) {
+    const byTherapist = new Map<string, typeof appointmentsForPayouts>();
+    for (const a of appointmentsForPayouts) {
+      if (!a.therapist_id) continue;
+      const list = byTherapist.get(a.therapist_id);
+      if (list) list.push(a);
+      else byTherapist.set(a.therapist_id, [a]);
+    }
+    const payoutNowMs = nowTimestamp();
+    owedToTherapistsPaise = allTherapists.reduce((sum, t) => {
+      // A therapist with no revenue share configured has no computable cut
+      // -- 0, not "nothing owed" -- so they are skipped rather than added
+      // as zero, the same rule that screen and the metrics split use.
+      if (t.revenue_share_percent === null || t.revenue_share_percent === undefined) return sum;
+      const theirs = byTherapist.get(t.id);
+      if (!theirs) return sum;
+      return (
+        sum +
+        computeTherapistPayoutSummary(
+          t.id,
+          t.revenue_share_percent,
+          theirs,
+          payoutNowMs,
+          homeVisitShareById.get(t.id) ?? null
+        ).netOwedPaise
+      );
+    }, 0);
+  }
 
-      </div>
-    </>
+  // Pay later: what trusted patients owe, read off the same appointments array
+  // every other money figure on this page uses. A patient owing for a week is
+  // ordinary; the same amount owed for months is the thing the ageing count
+  // exists to surface -- and with no ceiling on what a patient may owe, it is
+  // the only automatic warning there is.
+  const payLaterBalances = computeClinicReceivable(appointmentsWithSessionCode, payLaterPoolRows ?? []);
+  const moneyRates = {
+    therapistSharePercent,
+    therapistHomeVisitSharePercent,
+    patientHospitalSharePercent,
+    hospitalReferredPatientIds,
+  };
+  const categoryNames = (treatmentCategories ?? []).map((c) => ({ id: c.id, title: c.title }));
+  const patientNames = patients.map((p) => ({ id: p.id, full_name: p.full_name }));
+
+  const moneyMonthTab = (
+    <MoneyMonthTab
+      /* The payout-enriched array, not the plain one: without visit_mode,
+         travel_fee_paise and the cash columns, every home visit's travel drops
+         out of the therapists' part and reappears as kept. */
+      appointments={appointmentsForPayouts}
+      therapists={allTherapists}
+      patients={patientNames}
+      expenses={businessExpenseRows ?? []}
+      gatewayFeePercent={adminSettings.paymentGatewayFeePercent}
+      rates={moneyRates}
+      programmes={[
+        ...(packagePurchases ?? []).map((p) => ({
+          paymentStatus: p.payment_status,
+          paidPaise: p.amount_paid_paise,
+          refundedPaise: p.refund_amount_paise,
+          paidAt: p.paid_at,
+        })),
+        // A single visit is a session, already counted on its day.
+        ...(homeVisitPurchases ?? [])
+          .filter((p) => (p.visit_count ?? 0) > 1)
+          .map((p) => ({
+            paymentStatus: p.payment_status,
+            paidPaise: p.amount_paid_paise,
+            refundedPaise: p.refund_amount_paise,
+            paidAt: p.paid_at,
+          })),
+      ]}
+      owedToTherapistsPaise={owedToTherapistsPaise ?? 0}
+      owedToHospitalsPaise={owedToHospitalsPaise}
+      patientsOwePaise={payLaterBalances.totalPaise}
+      unusedPaidSessionsPaise={unusedPaidSessionsPaise}
+      nowMs={nowTimestamp()}
+    />
   );
 
-  // Operating quality, under Sessions rather than Money. Same component and
-  // the same one-pass maths as the money views -- only the slice differs.
-  // Delivery shows counts and rates only, so a desk without Money gets no
-  // amount, cost or share at all (redactMoney.ts) -- the component computes
-  // the money figures in the same pass but never renders them here.
-  const deliveryTab = (
-    <AdminMetricsTab
-      view="delivery"
+  // Under Sessions rather than Money: how well it went, not what it earned. A
+  // desk without Money gets no amount at all (redactMoney.ts).
+  const sessionNumbersTab = (
+    <SessionNumbersTab
       appointments={moneyFor(appointmentsForPayouts, canSeeMoney, "all")}
-      packagePurchases={(packagePurchaseSummaries ?? []).map((p) => ({
-        category_id: p.category_id,
-        payment_status: p.payment_status,
-        amount_paid_paise: canSeeMoney ? p.amount_paid_paise : null,
-        paid_at: p.paid_at,
-      }))}
-      therapists={
-        canSeeMoney
-          ? allTherapists
-          : allTherapists.map((t) => ({ ...t, revenue_share_percent: null }))
-      }
-      categories={(treatmentCategories ?? []).map((c) => ({ id: c.id, title: c.title }))}
-      patients={patients.map((p) => ({ id: p.id, full_name: p.full_name }))}
-      expenses={canSeeMoney ? businessExpenseRows ?? [] : []}
-      gatewayFeePercent={adminSettings.paymentGatewayFeePercent}
-      therapistSharePercent={canSeeMoney ? therapistSharePercent : {}}
-      therapistHomeVisitSharePercent={canSeeMoney ? therapistHomeVisitSharePercent : {}}
-      patientHospitalSharePercent={canSeeMoney ? patientHospitalSharePercent : {}}
-      hospitalReferredPatientIds={hospitalReferredPatientIds}
+      therapists={allTherapists.map((t) => ({ id: t.id, full_name: t.full_name }))}
+      categories={categoryNames}
       nowMs={nowTimestamp()}
     />
   );
 
   const moneyBreakdownTab = (
-    <>
-      <AdminMetricsTab
-        view="breakdown"
-        appointments={appointmentsForPayouts}
-        packagePurchases={(packagePurchaseSummaries ?? []).map((p) => ({
-          category_id: p.category_id,
-          payment_status: p.payment_status,
-          amount_paid_paise: p.amount_paid_paise,
-          paid_at: p.paid_at,
-        }))}
-        therapists={allTherapists}
-        categories={(treatmentCategories ?? []).map((c) => ({ id: c.id, title: c.title }))}
-        patients={patients.map((p) => ({ id: p.id, full_name: p.full_name }))}
-        expenses={businessExpenseRows ?? []}
-        gatewayFeePercent={adminSettings.paymentGatewayFeePercent}
-        therapistSharePercent={therapistSharePercent}
-        therapistHomeVisitSharePercent={therapistHomeVisitSharePercent}
-        patientHospitalSharePercent={patientHospitalSharePercent}
-        hospitalReferredPatientIds={hospitalReferredPatientIds}
-        nowMs={nowTimestamp()}
-      />
-
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 mt-8">
-        <h2 className="font-display font-bold text-lg text-slate-800">
-          Category Performance
-        </h2>
-        {/* The date range above filters the tables above it; this card counts
-            every booking ever made, and said nothing about it -- it read as a
-            filter that did not work. */}
-        <p className="text-[11px] text-slate-500 mb-4" data-testid="category-performance-scope">
-          All time. This card does not follow the date range above.
-        </p>
-        {!treatmentCategories || treatmentCategories.length === 0 ? (
-          <p className="text-xs text-slate-500 py-4 text-center">
-            No categories yet - add one in Site Content to start tracking bookings.
-          </p>
-        ) : (
-          <PagedList
-            noun="category"
-            nounPlural="categories"
-            storageKey="admin-categories"
-            className="space-y-3"
-            items={treatmentCategories.map((c) => {
-              const stats = categoryStats.get(c.id) ?? {
-                totalBookings: 0,
-                paidBookings: 0,
-                totalRevenue: 0,
-                packageCashCollected: 0,
-              };
-              return {
-                id: c.id,
-                node: (
-                <div className="p-4 rounded-xl border border-slate-200 text-xs">
-                  <p className="font-bold text-slate-900 mb-2">{c.title}</p>
-                  {/* Two across on a phone: four columns of 70px could not hold a
-                      six-figure rupee amount, which ran out of its box. */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    <div>
-                      <p className="text-slate-500">Bookings</p>
-                      <p className="font-bold text-slate-900">
-                        {stats.totalBookings}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-slate-500">Paid</p>
-                      <p className="font-bold text-slate-900">
-                        {stats.paidBookings}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-slate-500">Session revenue</p>
-                      <p className="font-bold text-teal-700">
-                        ₹{stats.totalRevenue.toLocaleString("en-IN")}
-                      </p>
-                    </div>
-                    <div title="Package purchases paid for under this category, collected up front. Session revenue to the left recognises the same money gradually instead, one session at a time as they get scheduled -- so the two are deliberately different figures, not a discrepancy.">
-                      <p className="text-slate-500">Package cash collected</p>
-                      <p className="font-bold text-teal-700">
-                        ₹{stats.packageCashCollected.toLocaleString("en-IN")}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              ),
-              };
-            })}
-          />
-        )}
-      </div>
-    </>
+    <MoneyBreakdownTab
+      appointments={appointmentsForPayouts}
+      therapists={allTherapists}
+      patients={patientNames}
+      categories={categoryNames}
+      gatewayFeePercent={adminSettings.paymentGatewayFeePercent}
+      rates={moneyRates}
+      nowMs={nowTimestamp()}
+    />
   );
 
-  const payoutsTab = (
-    <AdminPayoutsTab
+  // Everyone the clinic owes, one row each: what to pay, their request for it,
+  // the cash a therapist holds (PayPeopleTab).
+  const payPeopleTab = (
+    <PayPeopleTab
+      hospitals={payHospitalRows}
       therapists={allTherapists.map((t) => ({
         id: t.id,
         full_name: t.full_name,
@@ -3834,15 +3607,15 @@ export default async function AdminDashboardPage({
         home_visit_revenue_share_percent: homeVisitShareById.get(t.id) ?? null,
       }))}
       appointments={appointmentsForPayouts}
-      patients={patients.map((p) => ({ id: p.id, full_name: p.full_name }))}
-      openRequests={(payoutRequests ?? [])
-        .filter((r) => r.status === "pending" || r.status === "reviewing")
-        .map((r) => ({
-          therapistId: r.therapist_id,
-          amountPaise: r.requested_amount_paise,
-          requestedAt: r.requested_at,
-          status: r.status,
-        }))}
+      patients={patientNames}
+      requests={(payoutRequests ?? []).map((r) => ({
+        id: r.id,
+        therapistId: r.therapist_id,
+        amountPaise: r.requested_amount_paise,
+        requestedAt: r.requested_at,
+        status: r.status as "pending" | "reviewing" | "completed",
+        completedAt: r.completed_at,
+      }))}
       lastPayouts={Array.from(
         (payoutBatches ?? []).reduce((latest, b) => {
           const prev = latest.get(b.therapist_id);
@@ -3855,47 +3628,46 @@ export default async function AdminDashboardPage({
         paidAt: b.created_at,
         via: describePayout(b.method, b.note),
       }))}
-      categories={(treatmentCategories ?? []).map((c) => ({ id: c.id, title: c.title }))}
+      cashVisits={homeVisitRows.filter((v) => v.cash_collected_at)}
+      categories={categoryNames}
       nowMs={nowTimestamp()}
     />
   );
-
-  const payoutRequestRows: PayoutRequestRow[] = (payoutRequests ?? []).map((r) => {
-    const therapist = profileMap.get(r.therapist_id);
-    const summary =
-      r.status === "pending" || r.status === "reviewing"
-        ? computeTherapistPayoutSummary(
-            r.therapist_id,
-            therapist?.revenue_share_percent ?? null,
-            appointmentsForPayouts.filter((a) => a.therapist_id === r.therapist_id),
-            nowTimestamp(),
-            homeVisitShareById.get(r.therapist_id) ?? null
-          )
-        : null;
-    return {
-      id: r.id,
-      therapistId: r.therapist_id,
-      therapistName: therapist?.full_name ?? "Unknown therapist",
-      therapistCode: roleCodeMap.get(r.therapist_id)?.therapist_code ?? null,
-      requestedAmountPaise: r.requested_amount_paise,
-      requestedAt: r.requested_at,
-      status: r.status as "pending" | "reviewing" | "completed",
-      completedAt: r.completed_at,
-      currentlyOwedPaise: summary?.owedPaise ?? 0,
-      cashHeldPaise: summary?.cashHeldPaise ?? 0,
-      shareSet: (therapist?.revenue_share_percent ?? null) !== null,
-    };
-  });
-  const payoutRequestsBadgeCount = payoutRequestRows.filter(
+  const payoutRequestsBadgeCount = (payoutRequests ?? []).filter(
     (r) => r.status === "pending" || r.status === "reviewing"
   ).length;
+  const payRequestsCount = payoutRequestsBadgeCount + hospitalRequestsCount;
 
-  // The open requests lead the Payouts screen and the history follows the
-  // balances table, so the work is above the fold on a phone.
-  const payoutRequestsOpenTab = <AdminPayoutRequestsTab requests={payoutRequestRows} part="open" />;
-  const payoutRequestsCompletedTab = (
-    <AdminPayoutRequestsTab requests={payoutRequestRows} part="completed" />
+  // Every refund that needs a person, once each (refundQueue.ts): the Refunds
+  // screen, its badge and Home's one row all count these. Both kinds of visit
+  // are in the appointments array, so nothing is added from homeVisitRows.
+  const cashCollectedById = new Map(homeVisitRows.map((v) => [v.id as string, v.cash_collected_amount_paise as number | null]));
+  const refundSessions: RefundSession[] = appointmentsWithSessionCode
+    .filter((a) => a.refund_status === "manual_pending" || a.refund_status === "failed")
+    .map((a) => ({
+      appointmentId: a.id,
+      sessionCode: a.session_code ?? null,
+      patientId: a.patient_id,
+      slotTime: a.slot_time,
+      refundStatus: a.refund_status as string,
+      amountPaise: Math.max(0, a.refund_amount_paise ?? cashCollectedById.get(a.id) ?? a.amount_paid_paise ?? 0),
+      reason: (payLaterManualRefunds ?? []).find((r) => r.id === a.id)?.refund_reason ?? null,
+    }));
+  const reportedRefunds = await refundsNeedingPersonRead.then(
+    (r) => (r.error ? [] : r.data ?? []),
+    () => []
   );
+  const refundsNeedingYou = refundJobs(
+    refundSessions,
+    reportedRefunds.map((r) => ({
+      refundId: r.razorpay_refund_id,
+      status: r.status,
+      source: r.source,
+      applied: r.applied,
+      appointmentId: r.appointment_id,
+      reviewedAt: r.reviewed_at,
+    }))
+  ).length;
 
   const paymentRefundRows = await paymentRefundRowsRead;
   const paymentRefundMap = refundsByPayment(
@@ -4116,7 +3888,7 @@ export default async function AdminDashboardPage({
 
   const catalogAreasTab = (
     <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-      <h2 className="font-display font-bold text-lg text-slate-800 mb-1">Service Areas</h2>
+      <h2 className="font-display font-bold text-lg text-slate-800 mb-1">Home-visit areas</h2>
       <p className="text-xs text-slate-500 mb-4">
         Which pincodes home visits can be sold in, and the travel fee each one carries. The
         waitlist below is demand from outside those areas - a request for this list to grow.
@@ -4195,7 +3967,7 @@ export default async function AdminDashboardPage({
             accent: clinicWideVisit && adminSettings.homeVisitEnabled ? "bg-amber-500" : "bg-slate-400",
           },
           {
-            label: "Service areas",
+            label: "Home-visit areas",
             value: String((homeVisitAreas ?? []).length),
             note: adminSettings.homeVisitEnabled ? "Pincodes a therapist will travel to" : "Home visits are switched off",
             accent: adminSettings.homeVisitEnabled ? "bg-emerald-500" : "bg-slate-400",
@@ -4233,10 +4005,10 @@ export default async function AdminDashboardPage({
           these same prices.
         </p>
         <nav aria-label="Conditions sections" className="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
-          <a href="#catalog-online" className="rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-teal-800 hover:border-teal-400">
+          <a href="#catalog-online" className="inline-flex min-h-9 items-center rounded-full border border-teal-200 bg-teal-50 px-3 text-teal-800 pointer-coarse:min-h-11 hover:border-teal-400">
             Online sessions
           </a>
-          <a href="#catalog-home-visits" className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-amber-800 hover:border-amber-400">
+          <a href="#catalog-home-visits" className="inline-flex min-h-9 items-center rounded-full border border-amber-200 bg-amber-50 px-3 text-amber-800 pointer-coarse:min-h-11 hover:border-amber-400">
             Home visits
           </a>
         </nav>
@@ -4302,9 +4074,7 @@ export default async function AdminDashboardPage({
     </div>
   );
 
-  // Long enough to need a map of itself -- see SettingsJumpNav. The blocks
-  // are in the order an owner reads the site: what visitors are shown, then
-  // what it says, then what it says about itself, then other people's words.
+  // One closed row per thing a visitor can see, under three plain headings.
   // Three show/hide switches for public sections, in their own isolated read
   // (new columns: a database without them shows all three and draws them on).
   const publicSectionsShown = scopeCanOpen(viewerScope, "settings")
@@ -4372,90 +4142,110 @@ export default async function AdminDashboardPage({
       ).catch(() => null)
     : [];
 
+  const shownWords = (shown: boolean | undefined) => (shown === false ? "Hidden" : shown === undefined ? "" : "Shown");
+  const ownPrinciples = (kind: string) => {
+    const n = (missionPrincipleRows ?? []).filter((r) => r.kind === kind).length;
+    return n === 0 ? "the built-in ones" : `${n} of your own`;
+  };
   const settingsPublicSiteTab = (
     <div className="space-y-8">
-      <SettingsJumpNav
-        offsetTop={showDebugNav}
-        sections={[
-          { id: "public-ratings", label: "Ratings" },
-          { id: "public-walkthrough", label: "Home page walkthrough" },
-          { id: "public-mission", label: "Mission & vision" },
-          { id: "public-promises", label: "Promises" },
-          { id: "public-limits", label: "Limits" },
-          { id: "public-splash", label: "Opening splash" },
-          { id: "public-appearance", label: "Appearance" },
-          { id: "public-home-page", label: "Home page" },
-          { id: "public-testimonials", label: "Testimonials" },
-          { id: "public-faq", label: "FAQ" },
-        ]}
-      />
+      <SettingsGroup title="How it looks">
+        <Fold id="public-home-page" icon="fa-house" title="Home page" now={HOME_VARIANT_LABEL[homeVariantLive]}>
+          <HomeVariantForm live={homeVariantLive} previewOn={homePreviewOn} />
+        </Fold>
+        <Fold
+          id="public-appearance"
+          icon="fa-circle-half-stroke"
+          title="Light or dark"
+          now={themeMode === "dark" ? "Dark" : themeMode === "device" ? "Follows the visitor's device" : "Light"}
+        >
+          <AppearanceForm mode={themeMode} />
+        </Fold>
+        <Fold
+          id="public-splash"
+          icon="fa-wand-magic-sparkles"
+          title="Opening greeting"
+          now={adminSettings.splashEnabled ? `On for ${adminSettings.splashHoldSeconds} seconds` : "Off"}
+        >
+          <SplashScreenForm
+            enabled={adminSettings.splashEnabled}
+            brandLine={adminSettings.splashBrandLine}
+            siteName={adminSettings.siteName}
+            phrase={adminSettings.splashPhrase}
+            holdSeconds={adminSettings.splashHoldSeconds}
+            revisitMinutes={adminSettings.splashRevisitMinutes}
+          />
+        </Fold>
+        <Fold
+          id="public-walkthrough"
+          icon="fa-shoe-prints"
+          title="The three home page steps"
+          now={adminSettings.journeyStepSeconds > 0 ? `Turn every ${adminSettings.journeyStepSeconds} seconds` : "Stay still"}
+        >
+          <HomePageWalkthroughForm seconds={adminSettings.journeyStepSeconds} />
+        </Fold>
+      </SettingsGroup>
 
-      <SettingsSection id="public-ratings">
-        <SiteRatingsVisibilityToggle visible={siteSettings?.ratings_visible_publicly ?? true} />
-      </SettingsSection>
+      <SettingsGroup title="What it says">
+        <Fold
+          id="public-mission"
+          icon="fa-bullseye"
+          title="Mission and vision"
+          now={missionCopyRow?.mission_statement ? "Your own words" : "The built-in words"}
+        >
+          <MissionStatementForm
+            mission={missionCopyRow?.mission_statement ?? ""}
+            vision={missionCopyRow?.vision_statement ?? ""}
+          />
+        </Fold>
+        <Fold
+          id="public-promises"
+          icon="fa-handshake"
+          title="What we promise"
+          now={[shownWords(publicSectionsShown?.promises), ownPrinciples("promise")].filter(Boolean).join(", ")}
+        >
+          {publicSectionsShown && <PublicSectionVisibilityToggle section="promises" visible={publicSectionsShown.promises} />}
+          <MissionPrincipleManager
+            kind="promise"
+            rows={missionPrincipleRows ?? []}
+            blurb="The four cards under your mission. Each one should be something a patient could hold you to."
+            noun="promise"
+          />
+        </Fold>
+        <Fold
+          id="public-limits"
+          icon="fa-ban"
+          title="What we will not do"
+          now={[shownWords(publicSectionsShown?.limits), ownPrinciples("limit")].filter(Boolean).join(", ")}
+        >
+          {publicSectionsShown && <PublicSectionVisibilityToggle section="limits" visible={publicSectionsShown.limits} />}
+          <MissionPrincipleManager
+            kind="limit"
+            rows={missionPrincipleRows ?? []}
+            blurb="The band at the foot of Our Mission. Keep these real: ones you would repeat on the phone."
+            noun="limit"
+          />
+        </Fold>
+        <Fold
+          id="public-faq"
+          icon="fa-circle-question"
+          title="Questions and answers"
+          now={`${(faqs ?? []).filter((f) => f.active).length} on the FAQ page`}
+        >
+          <FaqManager
+            faqs={(faqs ?? []).map((f) => ({ ...f, topic: faqTopics?.get(f.id) ?? null }))}
+            topicsReadable={faqTopics !== null}
+          />
+        </Fold>
+      </SettingsGroup>
 
-      <SettingsSection id="public-walkthrough">
-        <HomePageWalkthroughForm seconds={adminSettings.journeyStepSeconds} />
-      </SettingsSection>
-
-      <SettingsSection id="public-mission">
-        <MissionStatementForm
-          mission={missionCopyRow?.mission_statement ?? ""}
-          vision={missionCopyRow?.vision_statement ?? ""}
-        />
-      </SettingsSection>
-
-      <SettingsSection id="public-promises">
-        {publicSectionsShown && (
-          <PublicSectionVisibilityToggle section="promises" visible={publicSectionsShown.promises} />
-        )}
-        <MissionPrincipleManager
-          kind="promise"
-          rows={missionPrincipleRows ?? []}
-          heading="What We Promise"
-          blurb="The four cards under your mission, on the Home page as headlines and in full on Our Mission. Each one should be something a patient could hold you to - a rule the platform actually keeps, not an intention."
-          noun="promise"
-        />
-      </SettingsSection>
-
-      <SettingsSection id="public-limits">
-        {publicSectionsShown && (
-          <PublicSectionVisibilityToggle section="limits" visible={publicSectionsShown.limits} />
-        )}
-        <MissionPrincipleManager
-          kind="limit"
-          rows={missionPrincipleRows ?? []}
-          heading="What We Will Not Do"
-          blurb="The band at the foot of Our Mission. Saying plainly what the clinic will not do is believed where a page that claims everything is not - so keep these real, and keep them ones you would repeat on the phone."
-          noun="limit"
-        />
-      </SettingsSection>
-
-      <SettingsSection id="public-splash">
-        <SplashScreenForm
-          enabled={adminSettings.splashEnabled}
-          brandLine={adminSettings.splashBrandLine}
-          siteName={adminSettings.siteName}
-          phrase={adminSettings.splashPhrase}
-          holdSeconds={adminSettings.splashHoldSeconds}
-          revisitMinutes={adminSettings.splashRevisitMinutes}
-        />
-      </SettingsSection>
-
-      <SettingsSection id="public-appearance">
-        <AppearanceForm mode={themeMode} />
-      </SettingsSection>
-
-      <SettingsSection id="public-home-page">
-        <HomeVariantForm live={homeVariantLive} previewOn={homePreviewOn} />
-      </SettingsSection>
-
-      <SettingsSection id="public-testimonials">
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-          <h2 className="font-display font-bold text-lg text-slate-800 mb-1">Testimonials</h2>
-          <p className="text-xs text-slate-500 mb-4">
-            Controls the patient-story band on the Home page and Our Mission.
-          </p>
+      <SettingsGroup title="What patients say">
+        <Fold
+          id="public-testimonials"
+          icon="fa-quote-left"
+          title="Testimonials"
+          now={[shownWords(publicSectionsShown?.testimonials), `${(testimonials ?? []).filter((t) => t.active).length} on the site`].filter(Boolean).join(", ")}
+        >
           {publicSectionsShown && (
             <PublicSectionVisibilityToggle section="testimonials" visible={publicSectionsShown.testimonials} />
           )}
@@ -4467,19 +4257,16 @@ export default async function AdminDashboardPage({
               consent_note: testimonialConsentById.get(t.id)?.consent_note ?? null,
             }))}
           />
-        </div>
-      </SettingsSection>
-
-      <SettingsSection id="public-faq">
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-          <h2 className="font-display font-bold text-lg text-slate-800 mb-1">FAQ</h2>
-          <p className="text-xs text-slate-500 mb-4">Controls what shows on the public /faq page.</p>
-          <FaqManager
-            faqs={(faqs ?? []).map((f) => ({ ...f, topic: faqTopics?.get(f.id) ?? null }))}
-            topicsReadable={faqTopics !== null}
-          />
-        </div>
-      </SettingsSection>
+        </Fold>
+        <Fold
+          id="public-ratings"
+          icon="fa-star"
+          title="Ratings"
+          now={(siteSettings?.ratings_visible_publicly ?? true) ? "Shown" : "Hidden"}
+        >
+          <SiteRatingsVisibilityToggle visible={siteSettings?.ratings_visible_publicly ?? true} />
+        </Fold>
+      </SettingsGroup>
     </div>
   );
 
@@ -4503,37 +4290,92 @@ export default async function AdminDashboardPage({
     />
   );
 
-  // The two discounts a patient can end up with by themselves. The third and
-  // fourth -- promo codes and a goodwill adjustment -- deliberately are not
-  // here: a promo campaign sits on Money -> Costs beside the figure it costs,
-  // and goodwill is applied to one named session rather than configured. The
-  // note says so, because "where is the promo code screen" is the question
-  // this split otherwise creates.
-  const settingsOffersTab = (
-    <div className="space-y-8">
-      <FirstSessionOfferForm
-        enabled={firstSessionOffer.enabled}
-        type={firstSessionOffer.type}
-        value={firstSessionOffer.value}
-        promoOpenToNewPatients={promoCodesEnabled && firstTimerPromo.firstTimersEnabled}
-        stacking={firstTimerPromo.stacking}
-        sampleListPricePaise={
-          (treatmentCategories ?? []).find((c) => c.active)?.price_paise ?? null
+  // Every way the clinic takes money off, on one screen. They were on two
+  // (Settings and Money -> Your costs), each with a card pointing at the other. The
+  // first two change a setting, so only a desk that may is handed them.
+  const canManageOfferSettings = scopeCanManage(viewerScope, "settings");
+  const runningPromoCodes = promoCodesEnabled
+    ? promoCodeRows.filter((c) => promoCodeState(c, new Date(nowTimestamp())) === "running").length
+    : 0;
+  const waitingTrustedCodes = (trustedCodes ?? []).filter((c) => c.status === "active").length;
+  const offersTab = (
+    <div className="space-y-3">
+      {canManageOfferSettings && (
+        <>
+          <Fold
+            id="offer-first-session"
+            icon="fa-star"
+            title="First-session offer"
+            now={
+              firstSessionOffer.enabled
+                ? `On: ${firstSessionOffer.type === "percent" ? `${firstSessionOffer.value}%` : formatInr(firstSessionOffer.value)} off a new patient's first session`
+                : "Off"
+            }
+          >
+            <FirstSessionOfferForm
+              enabled={firstSessionOffer.enabled}
+              type={firstSessionOffer.type}
+              value={firstSessionOffer.value}
+              promoOpenToNewPatients={promoCodesEnabled && firstTimerPromo.firstTimersEnabled}
+              stacking={firstTimerPromo.stacking}
+              sampleListPricePaise={(treatmentCategories ?? []).find((c) => c.active)?.price_paise ?? null}
+            />
+          </Fold>
+          <Fold
+            id="offer-invite"
+            icon="fa-user-plus"
+            title="Invite a friend"
+            now={
+              inviteSettings.enabled
+                ? `On: ${formatInr(inviteSettings.rewardPaise)} for the patient, ${formatInr(inviteSettings.welcomePaise)} for their friend`
+                : "Off"
+            }
+          >
+            <InviteRewardsForm settings={inviteSettings} />
+          </Fold>
+        </>
+      )}
+      <Fold
+        id="offer-promo"
+        icon="fa-ticket"
+        title="Promo codes"
+        now={promoCodesEnabled ? (runningPromoCodes === 0 ? "On, no code running" : `On: ${runningPromoCodes} running`) : "Off"}
+      >
+        <PromoCodeManager
+          codes={promoCodeRows}
+          enabled={promoCodesEnabled}
+          firstTimersEnabled={firstTimerPromo.firstTimersEnabled}
+          stacking={firstTimerPromo.stacking}
+          firstSessionOffer={firstSessionOffer}
+          samplePricePaise={(treatmentCategories ?? []).find((c) => c.active)?.price_paise ?? null}
+          nowIso={new Date(nowTimestamp()).toISOString()}
+        />
+      </Fold>
+      <Fold id="offer-claims" icon="fa-users" title="Who used a code" now={`${promoClaims?.length ?? 0} so far`}>
+        <PromoClaimsList claims={promoClaims} codes={promoCodeRows.map((c) => ({ id: c.id, code: c.code }))} />
+      </Fold>
+      {scopeCanManage(viewerScope, "money") && (
+        <Fold
+          id="offer-trusted"
+          icon="fa-handshake"
+          title="Codes for patients you trust"
+          now={waitingTrustedCodes === 0 ? "Lets one person be treated first and pay later" : `${waitingTrustedCodes} waiting to be used`}
+        >
+          <TrustedCodesManager codes={trustedCodes} payLaterEnabled={payLaterFeatureEnabled} />
+        </Fold>
+      )}
+      <Fold
+        id="offer-given"
+        icon="fa-tags"
+        title="What your offers gave away"
+        now={
+          discountsGivenTotals.count === 0
+            ? "Nothing yet"
+            : `${formatInr(discountsGivenTotals.totalPaise)} over ${discountsGivenTotals.count} session${discountsGivenTotals.count === 1 ? "" : "s"}`
         }
-      />
-      <InviteRewardsForm settings={inviteSettings} />
-      <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5">
-        <h2 className="font-display text-sm font-bold text-slate-800">
-          Looking for promo codes?
-        </h2>
-        <p className="mt-1 text-xs text-slate-600">
-          A promo code is a campaign you run for a while, so it lives on{" "}
-          <span className="font-semibold text-slate-700">Money &rarr; Costs</span>, next to
-          the figure showing what your discounts cost. Taking money off one
-          patient&rsquo;s unpaid session is not set up here either &mdash; open that session
-          and apply a goodwill discount to it.
-        </p>
-      </div>
+      >
+        <DiscountsGiven bySource={discountsGivenTotals.bySource} />
+      </Fold>
     </div>
   );
 
@@ -4542,72 +4384,38 @@ export default async function AdminDashboardPage({
   // appointment, arranged in advance", which is why they read as one screen
   // and neither belongs beside the rule for a single video booking.
   const settingsProgrammesTab = (
-    <div className="space-y-8">
-      <SettingsJumpNav
-        offsetTop={showDebugNav}
-        sections={[
-          { id: "prog-recommendations", label: "Recommendations" },
-          { id: "prog-programmes", label: "Programmes" },
-          { id: "prog-home-visits", label: "Home visits" },
-        ]}
+    <div className="space-y-3">
+      <RecommendationSettingsForm
+        settings={adminSettings}
+        requiresApproval={carePlanRequiresApproval}
+        // Null (unreadable) is said, and the switch is disabled.
+        fastTrackEnabled={carePlanFastTrackEnabled}
       />
-      <SettingsSection id="prog-recommendations">
-        <RecommendationSettingsForm
-          settings={adminSettings}
-          requiresApproval={carePlanRequiresApproval}
-          // Null (unreadable) shows as off and the control is disabled.
-          fastTrackEnabled={carePlanFastTrackEnabled}
-        />
-      </SettingsSection>
-      <SettingsSection id="prog-programmes">
-        <PackageSettingsForm
-          settings={adminSettings}
-          therapistSuggestionsEnabled={therapistSuggestionsEnabled}
-          autoAssignEnabled={adminSettings.autoAssignTherapistEnabled}
-          autoAssignReadiness={
-            availabilityTemplateRows
-              ? autoAssignReadiness(therapistsWithHours(allTherapists, availabilityTemplateRows))
-              : undefined
-          }
-        />
-      </SettingsSection>
-      <SettingsSection id="prog-home-visits">
-        <HomeVisitSettingsForm
-          settings={adminSettings}
-          areaCount={(homeVisitAreas ?? []).length}
-          priceCount={homeVisitPriceRows.length}
-          commitment={homeVisitCommitmentTotal}
-        />
-      </SettingsSection>
+      <PackageSettingsForm
+        settings={adminSettings}
+        therapistSuggestionsEnabled={therapistSuggestionsEnabled}
+        autoAssignEnabled={adminSettings.autoAssignTherapistEnabled}
+        autoAssignReadiness={
+          availabilityTemplateRows ? autoAssignReadiness(therapistsWithHours(allTherapists, availabilityTemplateRows)) : undefined
+        }
+      />
+      <HomeVisitSettingsForm
+        settings={adminSettings}
+        areaCount={(homeVisitAreas ?? []).length}
+        priceCount={homeVisitPriceRows.length}
+        commitment={homeVisitCommitmentTotal}
+      />
     </div>
   );
 
+  // Each part fetches its own and draws its own closed row. They live here and
+  // only here: Settings is Master Admin only, and so are the routes they call.
   const settingsClinicalTab = (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-      <h2 className="font-display font-bold text-lg text-slate-800 mb-1">Clinical Questions</h2>
-      <p className="text-xs text-slate-500 mb-4">
-        The Health Profile question sets and the Pain Map templates. Editing these changes
-        what patients and therapists are asked from here on; answers already submitted are
-        untouched.
-      </p>
+    <div className="space-y-3">
       <QuestionBankManager />
-      {/* The licensed-scale switch lives here and only here: Settings is
-          Master Admin only, the route it calls (update-setting) is
-          requireAdminScope("settings"), and the Patient Conditions screen
-          that also shows the question banks is open to other scopes. */}
-      <div className="mt-6 border-t border-slate-100 pt-6">
-        <LicensedMeasureSettings />
-      </div>
-      {/* Same screen and the same reasoning: a clinical rule the Master
-          Admin sets through update-setting ("settings" scope). */}
-      <div className="mt-6 border-t border-slate-100 pt-6">
-        <SixMinuteWalkEquationSettings />
-      </div>
-      {/* "Check, find, treat": the clinic's test and exercise switches and
-          the sternal rule -- update-setting, "settings" scope, as above. */}
-      <div className="mt-6 border-t border-slate-100 pt-6">
-        <CheckLibrarySettings />
-      </div>
+      <CheckLibrarySettings />
+      <LicensedMeasureSettings />
+      <SixMinuteWalkEquationSettings />
     </div>
   );
 
@@ -4630,27 +4438,8 @@ export default async function AdminDashboardPage({
     ),
   ];
 
-  const settingsHealthTab = (
-    <AdminSystemHealthTab
-      riskCaseSubjectIds={viewerCanSeeRisk ? healthRiskCaseIds : []}
-      syncIssues={googleMeetSyncIssues}
-      waitingRoomIssues={meetWaitingRoomIssues}
-      // Read here rather than in the component: this is a server-only
-      // secret, and only its presence crosses to the browser.
-      webhookSecretConfigured={!!process.env.RAZORPAY_WEBHOOK_SECRET}
-      googleConnection={googleConnection}
-      googleCheckedAt={googleConnectionCheckedAt()}
-      accounting={accountingHealth}
-      openAccessEnabled={adminSettings.meetOpenAccessEnabled}
-      rateLimitIdentity={rateLimitIdentity}
-      checkoutSpeed={checkoutSpeed}
-      canFix={scopeCanManage(viewerScope, "settings")}
-      renderedAt={nowTimestamp()}
-    />
-  );
-
   // The technical shelf. One switch, deliberately alone: see
-  // AdminAdvancedTab for why it is not on Programmes & Home Visits.
+  // AdminAdvancedTab for why it is not on Programme & visit rules.
   const settingsAdvancedTab = (
     <AdminAdvancedTab ledgerAuthoritative={adminSettings.entitlementLedgerAuthoritative} />
   );
@@ -4664,7 +4453,7 @@ export default async function AdminDashboardPage({
   );
 
   const settingsSecurityTab = (
-    <>
+    <div className="space-y-3">
       <AdminFeatureControlTab
         settings={adminSettings}
         adminEmail={adminProfile?.email ?? user.email ?? ""}
@@ -4676,7 +4465,7 @@ export default async function AdminDashboardPage({
       <StatsDoorSettings />
       {/* Self-fetching; its route is requireAdminScope("settings"). */}
       <StatsGoalsSettings />
-    </>
+    </div>
   );
 
   const adminRows: AdminRow[] = (allProfiles ?? [])
@@ -4719,7 +4508,7 @@ export default async function AdminDashboardPage({
   // much of a patient's contact details they are handed by default. Both are
   // "who may see what", which is why they read as one screen.
   const settingsAccessTab = (
-    <div className="space-y-8">
+    <div className="space-y-3">
       <AdminUserAccessTab admins={adminRows} viewerScope={viewerScope} />
       <ContactControlsForm settings={adminSettings} />
     </div>
@@ -4730,7 +4519,7 @@ export default async function AdminDashboardPage({
     actorName: profileMap.get(r.actor_id)?.full_name ?? "Unknown admin",
     action: r.action,
     targetId: r.target_id,
-    targetLabel: r.target_label,
+    targetLabel: activitySubject(r.action, r.target_label),
     amountPaise: r.amount_paise,
     details: (r.details ?? null) as Record<string, unknown> | null,
     createdAt: r.created_at,
@@ -5484,7 +5273,7 @@ export default async function AdminDashboardPage({
     id: g.id as string,
     actorName: adminRows.find((a) => a.id === g.actor_id)?.fullName ?? "An admin",
     action: g.action as string,
-    targetLabel: (g.target_label as string | null) ?? null,
+    targetLabel: activitySubject(String(g.action), g.target_label as string | null),
     createdAt: g.created_at as string,
   }));
   const activityGapsTotal = activityGapsRead?.count ?? 0;
@@ -5555,7 +5344,7 @@ export default async function AdminDashboardPage({
   // Every count here already existed somewhere on this page; what didn't
   // exist was one place to read them all. Nothing new is computed.
   const todayKeyIST = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
-  const sessionsToday = appointmentsWithSessionCode.filter(
+  const bookedToday = appointmentsWithSessionCode.filter(
     (a) =>
       a.slot_time &&
       a.status !== "cancelled" &&
@@ -5567,6 +5356,11 @@ export default async function AdminDashboardPage({
   // one clear answer (src/lib/sessionAssignQueue.ts).
   const homeVisitIds = new Set(homeVisitRows.map((v) => v.id));
   const queueNowMsEarly = nowTimestamp();
+  // An abandoned checkout is not a session: at any hour of the day (0 rather
+  // than now), it is counted apart, or "5 sessions today" was 4 and a tab
+  // somebody closed.
+  const sessionsToday = bookedToday.filter((a) => !awaitsPatientPayment(a, homeVisitIds.has(a.id), 0));
+  const missedToday = sessionsToday.filter((a) => missedNeedsFollowUp(a, homeVisitIds.has(a.id), queueNowMsEarly)).length;
   const unassignedToday = sessionsToday.filter((a) =>
     needsTherapist(a, homeVisitIds.has(a.id), queueNowMsEarly)
   ).length;
@@ -5586,8 +5380,12 @@ export default async function AdminDashboardPage({
       !!a.slot_time &&
       Date.parse(a.slot_time) - queueNowMsEarly < unassignedRescueHours * 3_600_000
   ).length;
-  const awaitingPaymentTotal = appointmentsWithSessionCode.filter((a) =>
-    awaitsPatientPayment(a, homeVisitIds.has(a.id), queueNowMsEarly)
+  // Within a day: late enough that nothing else on the list comes first.
+  const unassignedWithinDay = appointmentsWithSessionCode.filter(
+    (a) =>
+      needsTherapist(a, homeVisitIds.has(a.id), queueNowMsEarly) &&
+      !!a.slot_time &&
+      Date.parse(a.slot_time) - queueNowMsEarly < 24 * 3_600_000
   ).length;
   // Assigned and committed but still `requested` (sessionAssignQueue.ts):
   // the rows that used to fall between "no therapist" and "waiting on
@@ -5605,41 +5403,6 @@ export default async function AdminDashboardPage({
   const cashOwedByTherapists = homeVisitRows.filter(
     (v) => v.cash_collected_at && !v.cash_remitted_at
   ).length;
-  // Counted over the appointments read alone, which is every session
-  // including the home visits -- `homeVisitRows` is the *same* table with a
-  // visit_mode filter, so adding the two counted every cash visit twice and
-  // put a figure on the Money strip that the Cash Ledger beneath it
-  // disagreed with. refund_status lives on the appointment for both modes:
-  // a cash home visit reaches manual_pending through cancelAppointment like
-  // any other session, and nothing writes it on a purchase row.
-  //
-  // Split by terms, because the two are worked on different screens. A
-  // cancelled cash visit is handed back from the Cash Ledger on Payouts,
-  // which lists home visits; a session a trusted patient had already settled
-  // is handed back from the list on Owed by Patients. Counting both in one
-  // row would put a figure on the strip that the screen it opens cannot
-  // bring down -- the same "a count links to the rows it counted" rule the
-  // double-counting comment above is about. The two still sum to every
-  // `manual_pending` refund there is.
-  // Read off the isolated pay-later map rather than the merged row: the
-  // merge widens a union and only some of its branches carry the column, and
-  // a database without it leaves the map empty -- which reads every refund as
-  // the cash-visit kind, exactly what this count was before pay later
-  // existed.
-  const manualPendingRefunds = appointmentsWithSessionCode.filter(
-    (a) => a.refund_status === "manual_pending"
-  );
-  const payLaterRefundsPending = manualPendingRefunds.filter(
-    (a) => payLaterById.get(a.id)?.payment_terms === "pay_later"
-  ).length;
-  const manualRefundsPending = manualPendingRefunds.length - payLaterRefundsPending;
-  // A refund the gateway refused. Nothing in this app was watching these at
-  // all -- the patient's own screen now tells them to contact the clinic,
-  // so the clinic needs the same list.
-  const refundsFailed = appointmentsWithSessionCode.filter(
-    (a) => a.refund_status === "failed"
-  ).length;
-
   const exchangeRateAttention = countryPricing
     ? ratesNeedingAttention({
         internationalEnabled: countryPricing.settings.internationalEnabled,
@@ -5660,412 +5423,6 @@ export default async function AdminDashboardPage({
   const homeVisitTimeRequestSoon = homeVisitTimeRequestRows.some(
     (v) => !!v.slot_time && Date.parse(v.slot_time as string) - nowTimestamp() < 24 * 3_600_000
   );
-  const inboxGroups: InboxGroup[] = [
-    {
-      title: "Approvals",
-      icon: "fa-user-check",
-      domain: "approvals",
-      items: [
-        {
-          label: "Accounts waiting to be approved",
-          count: pendingAccounts?.length ?? 0,
-          section: "today",
-          tab: "approvals",
-          // Today opens it, People:manage works it (approve-account,
-          // approve-profile-change): a read-only desk is not waiting on it.
-          workSection: "people",
-          hint: "Patients and therapists who signed up themselves.",
-        },
-        {
-          label: "Profile change requests",
-          count: pendingProfileChanges?.length ?? 0,
-          section: "today",
-          tab: "approvals",
-          // Today opens it, People:manage works it (approve-account,
-          // approve-profile-change): a read-only desk is not waiting on it.
-          workSection: "people",
-          hint: "Someone wants a detail on their profile changed.",
-        },
-      ],
-    },
-    {
-      title: "Risk",
-      icon: "fa-triangle-exclamation",
-      domain: "risk",
-      items: [
-        {
-          label: "Signals nobody has looked at",
-          count: openRiskCount,
-          section: "today",
-          tab: "risk",
-          hint: "Patterns worth a person's attention. Nothing acts on them by itself.",
-          urgent:
-            canSeeRisk &&
-            riskSignals.some((r) => r.status === "open" && r.severity === "high"),
-        },
-      ],
-    },
-    {
-      title: "Scheduling",
-      icon: "fa-calendar-day",
-      domain: "scheduling",
-      items: [
-        {
-          label: "Sessions with no therapist",
-          count: unassignedTotal,
-          section: "sessions",
-          tab: "all",
-          // Opens All Sessions already filtered to exactly these rows --
-          // the count and the list it links to have to agree.
-          view: "unassigned",
-          hint:
-            unassignedAtRiskTotal > 0
-              ? `${unassignedAtRiskTotal} start${unassignedAtRiskTotal === 1 ? "s" : ""} within ${unassignedRescueHours} hours - the patient is being offered a refund or a new time. Assign now to keep it.`
-              : "Booked and nobody is assigned to run them yet. Programme sessions have their therapist pre-picked - one tap to assign.",
-          urgent: unassignedToday > 0 || unassignedAtRiskTotal > 0,
-        },
-        {
-          // A home visit is moved by the clinic; the patient asked for one
-          // of their preferred times (homeVisitTimeRequest.ts). Moving the
-          // visit or replying clears it.
-          label: "Home visits asking for a new time",
-          count: homeVisitTimeRequestCount,
-          section: "sessions",
-          tab: "all",
-          view: "time_request",
-          hint: "The patient picked up to three times that suit them. Move the visit, or reply if none can work.",
-          urgent: homeVisitTimeRequestCount > 0 && homeVisitTimeRequestSoon,
-        },
-        {
-          label: "Missed: no therapist was assigned",
-          count: missedUnassignedTotal,
-          section: "sessions",
-          tab: "all",
-          view: "missed_unassigned",
-          hint: "Their time passed with nobody on them. The patient can take a refund or a new time; refund or move it here if they haven't.",
-          urgent: missedUnassignedTotal > 0,
-        },
-        {
-          // Owner's decision: the clinic approves every pay-later booking.
-          // Money scope works it -- agreeing to treat before payment is a
-          // money decision wherever the button sits.
-          label: "Pay-later bookings to approve",
-          count: payLaterApprovalRows.length,
-          section: "sessions",
-          tab: "all",
-          view: "pay_later_approval",
-          workSection: "money",
-          hint:
-            payLaterApprovalOverdue > 0
-              ? `A patient asked to pay after the session. ${payLaterApprovalOverdue} ${
-                  payLaterApprovalOverdue === 1 ? "is" : "are"
-                } past the ${confirmPromiseHours}-hour promise.`
-              : "A patient asked to pay after the session. Open it to approve or decline.",
-          urgent: payLaterApprovalOverdue > 0,
-        },
-        {
-          label: "Assigned, not confirmed",
-          count: needsConfirmingRows.length,
-          section: "sessions",
-          tab: "all",
-          // Opens All Sessions filtered to exactly these rows.
-          view: "needs_confirming",
-          hint:
-            needsConfirmingOverdue > 0
-              ? `A therapist is on it but nobody confirmed it. ${needsConfirmingOverdue} ${
-                  needsConfirmingOverdue === 1 ? "is" : "are"
-                } past the ${confirmPromiseHours}-hour promise.`
-              : "A therapist is on it but nobody confirmed it. Open the session and tap Confirm.",
-          urgent: needsConfirmingOverdue > 0,
-        },
-        {
-          // Never urgent: nothing is owed to these patients yet. Listed so
-          // the clinic can see who is mid-checkout, apart from the queue of
-          // sessions somebody has committed to.
-          label: "Waiting on the patient's payment",
-          count: awaitingPaymentTotal,
-          section: "sessions",
-          tab: "all",
-          view: "awaiting_payment",
-          hint: "Not paid yet. A therapist is assigned automatically once they pay.",
-        },
-        {
-          label: "Referrals waiting on triage",
-          count: referrals?.filter((r) => r.status === "pending_review").length ?? 0,
-          section: "people",
-          tab: "partners",
-          // Opens the referral list on "Needs triage" -- exactly the rows
-          // this figure counted, not the leads and partners above them.
-          view: "triage",
-          hint: "A hospital sent a patient and is waiting on an answer.",
-        },
-        {
-          // A registration link the patient has not used after the
-          // reminder threshold (referralReminder.ts). The app sends no
-          // email, so the follow-up is the Copy link button on these rows.
-          label: "Referral links not used",
-          count: referralLinksUnused,
-          section: "people",
-          tab: "partners",
-          view: "link_unused",
-          hint: `Sent ${referralReminderDaysSetting}+ days ago and the patient hasn't registered. Copy the link and send it again.`,
-        },
-      ],
-    },
-    {
-      title: "Clinical",
-      icon: "fa-notes-medical",
-      domain: "clinical",
-      items: [
-        {
-          // First in the clinical group and marked urgent, because it is the
-          // only queue in the app with a patient on the other side of it who
-          // has been told nothing at all. Everything else here is waiting on
-          // a decision; this is waiting on a decision after a session that
-          // has already ended.
-          label: "Recommendations waiting for approval",
-          count: carePlansPendingCount,
-          section: "programmes",
-          tab: "review",
-          hint:
-            carePlansStaleCount > 0
-              ? `A therapist recommended a programme. ${carePlansStaleCount} ${
-                  carePlansStaleCount === 1 ? "has" : "have"
-                } been waiting over ${CARE_PLAN_QUEUE_STALE_HOURS} hours, and the patient cannot see it yet.`
-              : "A therapist recommended a programme. The patient cannot see it yet.",
-          urgent: carePlansStaleCount > 0,
-        },
-        {
-          // Money taken for treatment that is not happening: the patient
-          // paid for a recommendation and has booked nothing for two days
-          // (recommendationPulse.ts). Always urgent -- it only counts once
-          // it is late.
-          label: "Programmes paid with nothing booked",
-          count: recommendationPulse.counts.paidUnbooked,
-          section: "programmes",
-          tab: "all",
-          // The same two days the pulse counts by, so the list opens on
-          // exactly these rows.
-          view: `late:${PAID_UNBOOKED_AFTER_MS / 3_600_000}`,
-          hint: "The patient paid for a recommendation and hasn't booked a session. Ring them to schedule.",
-          urgent: true,
-        },
-        {
-          label: "Health Profile answers to review",
-          count: conditionRequestsPendingCount ?? 0,
-          // The screen that lists exactly these rows, with Approve and
-          // Decline on each -- the patients directory listed everyone.
-          section: "today",
-          tab: "health-reviews",
-          workSection: "people",
-          hint: "Patient answers waiting to go live on their Health Profile.",
-        },
-        {
-          label: "Therapist access requests",
-          count: conditionAccessPendingCount ?? 0,
-          section: "today",
-          tab: "health-reviews",
-          workSection: "people",
-          hint: "A therapist wants to edit a patient's Health Profile.",
-        },
-      ],
-    },
-    {
-      title: "Money",
-      icon: "fa-sack-dollar",
-      domain: "money",
-      items: [
-        {
-          label: "Payout requests open",
-          count: payoutRequestsBadgeCount,
-          section: "money",
-          tab: "payouts",
-          hint: "A therapist has asked to be paid.",
-        },
-        {
-          label: "Refunds to hand back",
-          count: manualRefundsPending,
-          section: "money",
-          tab: "payouts",
-          hint: "Money a patient is owed with no card payment to reverse - hand it over, then confirm it here.",
-          urgent: true,
-        },
-        {
-          // Its own row rather than folded into the one above, for the same
-          // reason the counts are split: these are handed back from Owed by
-          // Patients, and a row linking somewhere the work is not visible is
-          // a row nobody can clear.
-          label: "Refunds owed to trusted patients",
-          count: payLaterRefundsPending,
-          section: "money",
-          tab: "owing",
-          hint: "A session they had already settled, refunded and not yet sent back. Send it, then confirm it here.",
-          urgent: true,
-        },
-        {
-          label: "Refunds that failed",
-          count: refundsFailed,
-          section: "sessions",
-          tab: "all",
-          view: "refund_failed",
-          hint: "The gateway refused the refund. The patient is still out of pocket and has been told to contact you.",
-          urgent: true,
-        },
-        {
-          // Catalog works it (the rates screen is catalog scope), but it is
-          // money: a stale or held rate is what a patient abroad is charged.
-          label: "Exchange rates to check",
-          count: exchangeRateAttention.count,
-          section: "catalog",
-          tab: "countries",
-          hint: exchangeRateAttention.stale
-            ? "The stored rates are more than a week old, and switched-on countries are priced from them. Refresh them."
-            : "A new rate would move a price more than 10%, so it is waiting for you. Use it or keep the current one.",
-          urgent: exchangeRateAttention.stale,
-        },
-        {
-          label: "Cash collected, not remitted",
-          count: cashOwedByTherapists,
-          section: "money",
-          tab: "payouts",
-          hint: "Money the business is owed, currently with a therapist.",
-        },
-      ],
-    },
-    {
-      title: "Growth",
-      icon: "fa-seedling",
-      domain: "growth",
-      items: [
-        {
-          label: "New hospital enquiries",
-          count: b2bLeads?.filter((l) => l.status === "new").length ?? 0,
-          section: "people",
-          tab: "partners",
-          view: "new_leads",
-          hint: "An organisation asked about partnering.",
-        },
-        {
-          label: "Out-of-area visit requests",
-          count: homeVisitWaitlist?.filter((w) => w.status === "new").length ?? 0,
-          section: "catalog",
-          tab: "areas",
-          hint: "Demand for a pincode home visits aren't sold in yet.",
-        },
-      ],
-    },
-    {
-      title: "Health",
-      icon: "fa-heart-pulse",
-      domain: "health",
-      items: [
-        {
-          label: "Calendar / Meet sync failures",
-          count: googleMeetSyncIssues.length,
-          section: "settings",
-          tab: "health",
-          hint: "Confirmed sessions with no Meet link - the patient has no way in.",
-          urgent: true,
-        },
-        {
-          label: "Accounting checks needing a look",
-          count: accountingProblemCount(accountingHealth),
-          section: "settings",
-          tab: "health",
-          hint: "Balances that disagree, money nothing is attached to, or a delivered session with nothing behind it.",
-          // Money is either unaccounted for or a session was delivered
-          // without it, so this reads red for the same reason the cash
-          // refund queue does.
-          urgent: true,
-        },
-      ],
-    },
-  ];
-
-  // Read by the global search below, which links into these two sections.
-  const canOpenSessionsSection = allowedSections.includes("sessions");
-
-  // The queues this admin can actually open, their own domain first, and
-  // what they add up to. The strip's "Needs you" figure reads this same
-  // total rather than summing every group: before, a clinical admin was
-  // told 23 things were waiting over a list showing four, which is the
-  // "the list disagrees with the number" failure in the first place
-  // anybody looks.
-  const scopedInboxGroups = orderQueueGroups(inboxGroups, viewerScope);
-  const inboxTotal = visibleQueueTotal(inboxGroups, workableSections);
-
-  const adminFeed = buildAdminFeed({
-    activity: activityRows.slice(0, 10).map((r) => ({
-      id: r.id,
-      action: r.action,
-      created_at: r.createdAt,
-      actor_name: r.actorName,
-      summary: r.targetLabel,
-    })),
-    // Each queue carries the oldest waiting row's own date, not the moment
-    // this page rendered. These three used to stamp themselves `now`, so a
-    // signup that had been waiting three days read as "Just now" after every
-    // realtime refresh -- see queueRollup.
-    pendingApprovals: queueRollup(pendingAccounts),
-    pendingRequests: queueRollup(pendingProfileChanges),
-    failedSyncs: queueRollup(googleMeetSyncIssues, (s) => s.slotTime),
-    // Every recommendation event, the two urgent kinds pinned (see
-    // recommendationPulse.ts).
-    recommendations: recommendationPulse.events,
-    allowedSections,
-  });
-
-  // All-time and net of cash held -- the figure the Payouts screen shows and
-  // the Pay button transfers, never date-scoped (see the balance rule in
-  // AGENTS.md). Computed only for a scope that may open Money: a pass over
-  // every appointment to produce a number nobody on this dashboard may read
-  // is pure cost. Grouped by therapist first so this is one pass rather than
-  // one per therapist over the whole array.
-  let owedToTherapistsPaise: number | null = null;
-  if (canSeeMoney) {
-    const byTherapist = new Map<string, typeof appointmentsForPayouts>();
-    for (const a of appointmentsForPayouts) {
-      if (!a.therapist_id) continue;
-      const list = byTherapist.get(a.therapist_id);
-      if (list) list.push(a);
-      else byTherapist.set(a.therapist_id, [a]);
-    }
-    const payoutNowMs = nowTimestamp();
-    owedToTherapistsPaise = allTherapists.reduce((sum, t) => {
-      // A therapist with no revenue share configured has no computable cut
-      // -- 0, not "nothing owed" -- so they are skipped rather than added
-      // as zero, the same rule the Payouts table and the metrics split use.
-      if (t.revenue_share_percent === null || t.revenue_share_percent === undefined) return sum;
-      const theirs = byTherapist.get(t.id);
-      if (!theirs) return sum;
-      return (
-        sum +
-        computeTherapistPayoutSummary(
-          t.id,
-          t.revenue_share_percent,
-          theirs,
-          payoutNowMs,
-          homeVisitShareById.get(t.id) ?? null
-        ).netOwedPaise
-      );
-    }, 0);
-  }
-
-  // One module decides what each of the four scopes opens on -- the
-  // greeting, the four figures, the actions and the queue order -- so the
-  // dashboards cannot drift into four different answers to "what needs me
-  // today", and so every link on this screen lands somewhere the viewer may
-  // actually go. See src/lib/adminHome.ts.
-  // The one "is anything wrong with the money" answer, at the top of all
-  // five Money screens -- an admin should not have to open each of them and
-  // know what a wrong figure looks like. Built once here for the same reason
-  // the health checks are: five copies would be five answers.
-  // Pay later: what trusted patients owe, read off the same appointments array
-  // every other money figure on this page uses. A patient owing for a week is
-  // ordinary; the same amount owed for months is the thing the ageing count
-  // exists to surface -- and with no ceiling on what a patient may owe, it is
-  // the only automatic warning there is.
-  const payLaterBalances = computeClinicReceivable(appointmentsWithSessionCode);
   // One judgement, three readers -- this count, the total's colour and each
   // patient card's amber -- so the figure on Today agrees with the rows the
   // screen it links to actually paints. With the warning switched off it is
@@ -6081,7 +5438,7 @@ export default async function AdminDashboardPage({
     });
   }).length;
 
-  // The pay-later check's input, derived from the same rows Money -> Owed by
+  // The pay-later check's input, derived from the same rows Money -> Patients owe
   // Patients renders. Null when the columns have not been applied, which is
   // what makes an unapplied migration a line on System Health rather than a
   // surprise later: `payLaterRows` is the isolated read that returns null on
@@ -6103,7 +5460,6 @@ export default async function AdminDashboardPage({
             nowTimestamp()
           ).length,
           settlementsWaiting: payLaterSettlementRows?.length ?? 0,
-        purchasesUnscheduled,
           oldestSettlementWaitDays: settlementWaitDays(
             // Arrives oldest first from the server, so the first row is the
             // one that has waited longest.
@@ -6131,27 +5487,6 @@ export default async function AdminDashboardPage({
                 payLaterWriteOffReconciliation.badDebtPaise,
         };
 
-  const moneyAlerts = (
-    <MoneyAlertsStrip
-      patientsOweTotalPaise={payLaterBalances.totalPaise}
-      counts={{
-        payoutRequestsOpen: payoutRequestsBadgeCount,
-        cashToRemitVisits: cashOwedByTherapists,
-        manualRefundsPending,
-        payLaterRefundsPending,
-        refundsFailed,
-        unmatchedPayments: accountingHealth.unmatchedPayments.length,
-        patientsOwingAged,
-        settlementsWaiting: payLaterSettlementRows?.length ?? 0,
-      }}
-      // Workable, not merely open: every row on this strip is a job, and
-      // Finance reads Sessions without being able to change one -- so a
-      // failed session refund is not theirs to fix and counting it on their
-      // screen would be a figure nothing they could do would bring down.
-      reachableSections={workableSections}
-    />
-  );
-
   // One derivation, three readers: the System Health screen, that tab's
   // sidebar badge, and the red line Today carries. Three copies of this
   // would be three answers to "is the clinic healthy".
@@ -6178,86 +5513,465 @@ export default async function AdminDashboardPage({
     checkoutSpeed,
   });
 
+  const settingsHealthTab = (
+    <AdminSystemHealthTab
+      checks={systemHealthChecks}
+      riskCaseSubjectIds={viewerCanSeeRisk ? healthRiskCaseIds : []}
+      syncIssues={googleMeetSyncIssues}
+      waitingRoomIssues={meetWaitingRoomIssues}
+      googleCheckedAt={googleConnectionCheckedAt()}
+      accounting={accountingHealth}
+      canFix={scopeCanManage(viewerScope, "settings")}
+      renderedAt={nowTimestamp()}
+    />
+  );
 
+  const neverClosedTotal = appointmentsWithSessionCode.filter((a) => neverClosed(a, queueNowMsEarly)).length;
+  const dataCases = await openDataCasesRead;
+  const healthItem = healthTodoItem(systemHealthChecks, [
+    // Rows of their own on the list, or on another screen's job.
+    "sync",
+    ...(accountingHealth.unmatchedPayments.length === accountingProblemCount(accountingHealth)
+      ? (["accounting"] as const)
+      : []),
+    ...(payLaterHealth && !payLaterHealth.settlementDifferencePaise && !payLaterHealth.writeOffDifferencePaise
+      ? (["pay_later"] as const)
+      : []),
+  ]);
+  const inboxGroups: InboxGroup[] = [
+    {
+      title: "Approvals",
+      icon: "fa-user-check",
+      domain: "approvals",
+      items: [
+        {
+          label: "New accounts to approve",
+          count: pendingAccounts?.length ?? 0,
+          needsAnswer: true,
+          approval: true,
+          section: "today",
+          tab: "approvals",
+          // Today opens it, People:manage works it (approve-account,
+          // approve-profile-change): a read-only desk is not waiting on it.
+          workSection: "people",
+          hint: "Patients and therapists who signed up themselves.",
+        },
+        {
+          label: "Profile changes to approve",
+          count: pendingProfileChanges?.length ?? 0,
+          needsAnswer: true,
+          approval: true,
+          section: "today",
+          tab: "approvals",
+          // Today opens it, People:manage works it (approve-account,
+          // approve-profile-change): a read-only desk is not waiting on it.
+          workSection: "people",
+          hint: "Someone wants a detail on their profile changed.",
+        },
+      ],
+    },
+    {
+      title: "Risk",
+      icon: "fa-triangle-exclamation",
+      domain: "risk",
+      items: [
+        {
+          label: "Unusual activity to look at",
+          count: openRiskCount,
+          section: "today",
+          tab: "risk",
+          hint: "Something looked odd, like repeated cancellations. Have a look and close it.",
+          urgent:
+            canSeeRisk &&
+            riskSignals.some((r) => r.status === "open" && r.severity === "high"),
+        },
+      ],
+    },
+    {
+      title: "Scheduling",
+      icon: "fa-calendar-day",
+      domain: "scheduling",
+      items: [
+        {
+          label: "Sessions with no therapist",
+          count: unassignedTotal,
+          section: "sessions",
+          tab: "all",
+          // Opens All Sessions already filtered to exactly these rows --
+          // the count and the list it links to have to agree.
+          view: "unassigned",
+          hint:
+            unassignedAtRiskTotal > 0
+              ? `${unassignedAtRiskTotal} start${unassignedAtRiskTotal === 1 ? "s" : ""} within ${unassignedRescueHours} hours - the patient is being offered a refund or a new time. Assign now to keep it.`
+              : unassignedWithinDay > 0
+                ? `${unassignedWithinDay} start${unassignedWithinDay === 1 ? "s" : ""} within a day. Assign a therapist now.`
+                : "Booked and nobody is assigned to run them yet. Programme sessions have their therapist pre-picked - one tap to assign.",
+          urgency: 1,
+          urgent: unassignedToday > 0 || unassignedAtRiskTotal > 0 || unassignedWithinDay > 0,
+          needsAnswer: true,
+        },
+        {
+          // A home visit is moved by the clinic; the patient asked for one
+          // of their preferred times (homeVisitTimeRequest.ts). Moving the
+          // visit or replying clears it.
+          label: "Home visits asking for a new time",
+          count: homeVisitTimeRequestCount,
+          section: "sessions",
+          tab: "all",
+          view: "time_request",
+          hint: "The patient picked up to three times that suit them. Move the visit, or reply if none can work.",
+          urgency: 1,
+          urgent: homeVisitTimeRequestCount > 0 && homeVisitTimeRequestSoon,
+        },
+        {
+          label: "Missed, because nobody was assigned",
+          count: missedUnassignedTotal,
+          section: "sessions",
+          tab: "all",
+          view: "missed_unassigned",
+          hint: "Their time passed with nobody on them. The patient can take a refund or a new time; refund or move it here if they haven't.",
+          urgency: 2,
+          urgent: missedUnassignedTotal > 0,
+        },
+        {
+          // Owner's decision: the clinic approves every pay-later booking.
+          // Money scope works it -- agreeing to treat before payment is a
+          // money decision wherever the button sits.
+          label: "Pay-later bookings to approve",
+          count: payLaterApprovalRows.length,
+          needsAnswer: true,
+          approval: true,
+          section: "sessions",
+          tab: "all",
+          view: "pay_later_approval",
+          workSection: "money",
+          hint:
+            payLaterApprovalOverdue > 0
+              ? `A patient asked to pay after the session. ${payLaterApprovalOverdue} ${
+                  payLaterApprovalOverdue === 1 ? "is" : "are"
+                } past the ${confirmPromiseHours}-hour promise.`
+              : "A patient asked to pay after the session. Open it to approve or decline.",
+          urgency: 2,
+          urgent: payLaterApprovalOverdue > 0,
+        },
+        {
+          label: "Sessions to confirm",
+          count: needsConfirmingRows.length,
+          needsAnswer: true,
+          section: "sessions",
+          tab: "all",
+          // Opens All Sessions filtered to exactly these rows.
+          view: "needs_confirming",
+          hint:
+            needsConfirmingOverdue > 0
+              ? `A therapist is on it but nobody confirmed it. ${needsConfirmingOverdue} ${
+                  needsConfirmingOverdue === 1 ? "is" : "are"
+                } past the ${confirmPromiseHours}-hour promise.`
+              : "A therapist is on it but nobody confirmed it. Open the session and tap Confirm.",
+          urgency: 2,
+          urgent: needsConfirmingOverdue > 0,
+        },
+        {
+          // Its time has passed and nobody said whether it happened, so the
+          // therapist is not paid for it and the patient cannot rate it.
+          label: "Sessions not marked done",
+          count: neverClosedTotal,
+          section: "sessions",
+          tab: "all",
+          view: "never_closed",
+          hint: "Their time has passed. Say whether each one happened, so the therapist can be paid.",
+        },
+        {
+          label: "Hospital referrals to assign",
+          count: referrals?.filter((r) => r.status === "pending_review").length ?? 0,
+          needsAnswer: true,
+          section: "people",
+          tab: "partners",
+          // Opens the referral list on "Needs an answer" -- exactly the rows
+          // this figure counted, not the leads and partners above them.
+          view: "triage",
+          hint: "A hospital sent a patient and is waiting on an answer.",
+        },
+        {
+          // A registration link the patient has not used after the
+          // reminder threshold (referralReminder.ts). The app sends no
+          // email, so the follow-up is the Copy link button on these rows.
+          label: "Referral links nobody has used",
+          count: referralLinksUnused,
+          section: "people",
+          tab: "partners",
+          view: "link_unused",
+          hint: `Sent ${referralReminderDaysSetting}+ days ago and the patient hasn't registered. Copy the link and send it again.`,
+        },
+      ],
+    },
+    {
+      title: "Clinical",
+      icon: "fa-notes-medical",
+      domain: "clinical",
+      items: [
+        {
+          // First in the clinical group and marked urgent, because it is the
+          // only queue in the app with a patient on the other side of it who
+          // has been told nothing at all. Everything else here is waiting on
+          // a decision; this is waiting on a decision after a session that
+          // has already ended.
+          label: "Recommendations to approve",
+          count: carePlansPendingCount,
+          needsAnswer: true,
+          approval: true,
+          urgency: 1,
+          section: "programmes",
+          tab: "review",
+          hint:
+            carePlansStaleCount > 0
+              ? `A therapist recommended a programme. ${carePlansStaleCount} ${
+                  carePlansStaleCount === 1 ? "has" : "have"
+                } been waiting over ${CARE_PLAN_QUEUE_STALE_HOURS} hours, and the patient cannot see it yet.`
+              : "A therapist recommended a programme. The patient cannot see or pay for it until you approve.",
+          urgent: carePlansStaleCount > 0,
+        },
+        {
+          // Money taken for treatment that is not happening. Counted by the
+          // rule the list filters by (unscheduledPurchases.ts), a day after
+          // they paid; red once a recommended one has waited two.
+          label: "Bought a programme, nothing booked",
+          count: purchasesUnscheduled,
+          section: "programmes",
+          tab: "all",
+          view: "unscheduled",
+          hint: "They never picked a date. Ring them and book the first session.",
+          urgent: recommendationPulse.counts.paidUnbooked > 0,
+        },
+        {
+          label: "Health Profile answers to review",
+          count: conditionRequestsPendingCount ?? 0,
+          // The screen that lists exactly these rows, with Approve and
+          // Decline on each -- the patients directory listed everyone.
+          needsAnswer: true,
+          approval: true,
+          section: "today",
+          tab: "health-reviews",
+          workSection: "people",
+          hint: "Patient answers waiting to go live on their Health Profile.",
+        },
+        {
+          label: "Therapist access requests",
+          count: conditionAccessPendingCount ?? 0,
+          needsAnswer: true,
+          approval: true,
+          section: "today",
+          tab: "health-reviews",
+          workSection: "people",
+          hint: "A therapist wants to edit a patient's Health Profile.",
+        },
+      ],
+    },
+    {
+      title: "Money",
+      icon: "fa-sack-dollar",
+      domain: "money",
+      items: [
+        {
+          label: "Requests to be paid",
+          count: payRequestsCount,
+          needsAnswer: true,
+          section: "money",
+          tab: "payouts",
+          view: "requested",
+          hint: "From therapists and hospitals. Check the amount and pay them.",
+        },
+        {
+          label: "Payments to check in your bank",
+          count: payLaterSettlementRows?.length ?? 0,
+          needsAnswer: true,
+          section: "money",
+          tab: "owing",
+          hint: "A patient says they have paid. Find it in your bank, then confirm it or turn it down.",
+        },
+        {
+          label: "Patients who have owed for a while",
+          count: patientsOwingAged,
+          section: "money",
+          tab: "owing",
+          hint: `Not settled after ${payLaterAgeSetting.days} days. Give them a ring.`,
+        },
+        {
+          // Finance's to clear, and it used to be listed only on a screen
+          // Finance cannot open.
+          label: "Payments that match no booking",
+          count: accountingHealth.unmatchedPayments.length,
+          section: "money",
+          tab: "transactions",
+          view: "unmatched",
+          hint: "Money arrived and we don't know what it was for. Find the booking, or refund it.",
+          urgent: true,
+        },
+        {
+          // One row for every refund waiting on a person, wherever it came
+          // from: it opens the one list that holds them all.
+          label: "Refunds that need you",
+          count: refundsNeedingYou,
+          section: "money",
+          tab: "refunds",
+          hint: "Give it back by hand, or send again one the bank refused.",
+          urgency: 2,
+          urgent: true,
+        },
+        {
+          // Catalog works it (the rates screen is catalog scope), but it is
+          // money: a stale or held rate is what a patient abroad is charged.
+          label: "Exchange rates to check",
+          count: exchangeRateAttention.count,
+          section: "catalog",
+          tab: "countries",
+          hint: exchangeRateAttention.stale
+            ? "The stored rates are more than a week old, and switched-on countries are priced from them. Refresh them."
+            : "A new rate would move a price more than 10%, so it is waiting for you. Use it or keep the current one.",
+          urgent: exchangeRateAttention.stale,
+        },
+        {
+          label: "Home visits paid in cash, still with the therapist",
+          count: cashOwedByTherapists,
+          section: "money",
+          tab: "payouts",
+          view: "cash",
+          hint: "It comes off their next pay by itself. If they hand it to you, mark it handed in.",
+        },
+      ],
+    },
+    {
+      title: "Growth",
+      icon: "fa-seedling",
+      domain: "growth",
+      items: [
+        {
+          label: "Deletion requests and complaints",
+          count: dataCases.length,
+          section: "people",
+          tab: "requests",
+          hint: dataCases[0]
+            ? `Each has a legal deadline. The next: ${dataCases[0].label.charAt(0).toLowerCase()}${dataCases[0].label.slice(1)}.`
+            : "Each has a legal deadline.",
+          urgency: dataCases.some((d) => d.overdue) ? 1 : 2,
+          urgent: dataCases.some((d) => d.overdue || d.daysLeft <= 2),
+        },
+        {
+          label: "New hospital enquiries",
+          count: b2bLeads?.filter((l) => l.status === "new").length ?? 0,
+          section: "people",
+          tab: "partners",
+          view: "new_leads",
+          hint: "An organisation asked about partnering.",
+        },
+        {
+          label: "Out-of-area visit requests",
+          count: homeVisitWaitlist?.filter((w) => w.status === "new").length ?? 0,
+          section: "catalog",
+          tab: "areas",
+          hint: "Demand for a pincode home visits aren't sold in yet.",
+        },
+      ],
+    },
+    {
+      title: "Health",
+      icon: "fa-heart-pulse",
+      domain: "health",
+      items: [
+        {
+          label: "Sessions with no video link",
+          count: googleMeetSyncIssues.length,
+          section: "settings",
+          tab: "health",
+          hint: "Confirmed, but the Google Meet link was never made, so the patient has no way in.",
+          urgency: 1,
+          urgent: true,
+        },
+        ...(healthItem ? [healthItem] : []),
+      ],
+    },
+  ];
+
+  // Read by the global search below, which links into these two sections.
+  const canOpenSessionsSection = allowedSections.includes("sessions");
+
+  // Home's one list, and the one number every count of it reads.
+  const todo = buildTodo(inboxGroups, workableSections, viewerScope);
+  const inboxTotal = todoTotal(todo);
+
+  const adminFeed = buildAdminFeed({
+    activity: activityRows.slice(0, 10).map((r) => ({
+      id: r.id,
+      action: r.action,
+      created_at: r.createdAt,
+      actor_name: r.actorName,
+      summary: r.targetLabel,
+    })),
+    // What happened, never what is waiting: jobs are on the To-do list.
+    recommendations: recommendationPulse.events,
+  });
+
+  // One module decides what each of the four desks opens on (adminHome.ts),
+  // so every link on this screen lands somewhere the viewer may work.
+  const nextWeekLimitMs = nowTimestamp() + 8 * 24 * 3_600_000;
+  const sessionsNextWeek = appointmentsWithSessionCode.filter((a) => {
+    if (!a.slot_time || a.status === "cancelled") return false;
+    const day = istDateKey(a.slot_time);
+    return day > todayKeyIST && day < istDateKey(new Date(nextWeekLimitMs).toISOString());
+  }).length;
   const home = buildAdminHome(viewerScope, {
     sessionsToday: sessionsToday.length,
     unassignedToday,
-    unassignedTotal,
-    pendingAccounts: pendingAccounts?.length ?? 0,
-    pendingProfileChanges: pendingProfileChanges?.length ?? 0,
-    carePlansPending: carePlansPendingCount,
-    carePlansStale: carePlansStaleCount,
-    conditionRequestsPending: conditionRequestsPendingCount ?? 0,
-    conditionAccessPending: conditionAccessPendingCount ?? 0,
-    payoutRequestsOpen: payoutRequestsBadgeCount,
-    cashToRemitVisits: cashOwedByTherapists,
-    manualRefundsPending,
-    needsYouTotal: inboxTotal,
+    missedToday,
+    awaitingPaymentToday: bookedToday.length - sessionsToday.length,
+    sessionsNextWeek,
+    todoTotal: inboxTotal,
     owedToTherapistsPaise,
+    owedToHospitalsPaise,
+    patientsOwePaise: canSeeMoney ? payLaterBalances.totalPaise : null,
   });
 
   const adminOverviewTab = (
     <DashboardOverview
-      // Only an admin who can open System Health is shown its warning: the
-      // banner is a link, and an action for a section this scope cannot
-      // reach would land them somewhere else via findTab's fallback.
       banner={
-        <>
-          <AdminDataLoadBanner
-            missing={failedCoreReads}
-            truncated={appointmentsTruncated ? ["sessions"] : []}
-          />
-          {allowedSections.includes("settings") ? (
-            <AdminHealthBanner checks={systemHealthChecks} />
-          ) : null}
-        </>
-      }
-      greeting={home.greeting}
-      headline={home.headline}
-      brief={
-        <AdminMorningBrief
-          groups={scopedInboxGroups}
-          workable={workableSections}
-          nowMs={nowTimestamp()}
-          sessions={sessionsToday.map((a) => {
-            const homeVisit = homeVisitIds.has(a.id);
-            const therapist = a.therapist_id ? profileMap.get(a.therapist_id) : null;
-            return {
-              id: a.id,
-              slotTime: a.slot_time as string,
-              patient: profileMap.get(a.patient_id)?.full_name ?? "A patient",
-              therapist: therapist ? therapist.full_name ?? "A therapist" : null,
-              homeVisit,
-              needsTherapist: needsTherapist(a, homeVisit),
-              completed: a.status === "completed",
-            };
-          })}
+        <AdminDataLoadBanner
+          missing={failedCoreReads}
+          truncated={appointmentsTruncated ? ["sessions"] : []}
         />
       }
-      cells={home.cells}
-      spotlight={
-        canSeeCarePlans ? (
-          <AdminRecommendationPulse
-            counts={recommendationPulse.counts}
-            events={recommendationPulse.events}
-            href={recommendationsHref}
-            showMoney={canSeeMoney}
+      greeting={home.greeting}
+      headline={<span data-testid="admin-home-headline">{home.headline}</span>}
+      brief={
+        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+          <AdminTodoList items={todo} />
+          <AdminTodaySessions
+            nowMs={nowTimestamp()}
+            sessions={sessionsToday.map((a) => {
+              const homeVisit = homeVisitIds.has(a.id);
+              const therapist = a.therapist_id ? profileMap.get(a.therapist_id) : null;
+              return {
+                id: a.id,
+                slotTime: a.slot_time as string,
+                patient: profileMap.get(a.patient_id)?.full_name ?? "A patient",
+                therapist: therapist ? therapist.full_name ?? "A therapist" : null,
+                homeVisit,
+                needsTherapist: needsTherapist(a, homeVisit),
+                missed: missedNeedsFollowUp(a, homeVisit, queueNowMsEarly),
+                completed: a.status === "completed",
+                durationMinutes: a.duration_minutes ?? 60,
+                view: a.session_code ? `session:${a.session_code}` : undefined,
+              };
+            })}
           />
-        ) : null
+        </div>
       }
+      cells={home.cells}
       feed={adminFeed}
-      feedTitle="Activity"
-      feedEmptyBody="Admin actions and anything waiting on a person appear here."
-      // Its own block rather than `aside`: on a phone "what needs you" is
-      // read before the activity feed, and from a laptop up it still sits
-      // under the quick actions as before.
-      queues={
-        <>
-          <AdminInboxQueues groups={scopedInboxGroups} allowedSections={workableSections} />
-          {home.accessNote && <AdminAccessCard note={home.accessNote} />}
-        </>
-      }
-      actions={home.actions}
+      feedTitle="Latest activity"
+      feedSubtitle="What happened, newest first."
+      feedEmptyBody="Changes made by you and your team show here."
+      feedPageSize={5}
+      aside={home.accessNote ? <AdminAccessCard note={home.accessNote} /> : undefined}
     />
   );
 
@@ -6355,12 +6069,16 @@ export default async function AdminDashboardPage({
   // several (AdminTabDef.subs). The shell only decides which key is visible.
   const screens: AdminScreens = {
     "today:overview": adminOverviewTab,
-    "today:todo/approvals": approvalsTab,
+    "today:todo/approvals": (
+      <>
+        <ApprovalsElsewhere items={approvalsElsewhere(todo).filter((i) => i.tab !== "health-reviews")} />
+        {approvalsTab}
+      </>
+    ),
     "today:todo/health-reviews": healthReviewsTab,
     "today:risk": todayRiskTab,
     "sessions:schedule": calendarTab,
     "sessions:all": allSessionsTab,
-    "sessions:ratings": <AdminRatingsTab canManageSessions={canManageSessions} />,
     "sessions:roster": rosterTab,
     "sessions:new": newBookingTab,
     "people:patients": patientsTab,
@@ -6386,43 +6104,32 @@ export default async function AdminDashboardPage({
         tryLimit={adminSettings.paymentTriesBeforeAccess}
       />
     ),
-    // Every Money screen ends with the same glossary. It used to sit on
-    // Summary alone, which is the one screen whose labels are self-evident
-    // -- an admin reading "Net payable" on Payouts or "Session revenue" on
-    // Performance is the one who needs it.
-    "money:summary/summary": (
-      <>
-        {moneyAlerts}
-        {moneySummaryTab}
-        <div className="mt-8">
-          <MoneyGlossary />
-        </div>
-      </>
+    "money:summary/summary": moneyMonthTab,
+    "money:summary/costs": (
+      <AdminCostsTab
+        expenses={businessExpensesWithClass}
+        gatewayFeePercent={adminSettings.paymentGatewayFeePercent}
+        todayIso={istDateKey(new Date(nowTimestamp()).toISOString())}
+      />
     ),
+    "money:summary/breakdown": moneyBreakdownTab,
     // Self-fetching; Money scope.
-    "money:transactions/refunds": <RefundsSettings canManage={scopeCanManage(viewerScope, "money")} />,
+    "money:transactions/refunds": (
+      <RefundsSettings
+        canManage={scopeCanManage(viewerScope, "money")}
+        sessions={refundSessions}
+        patientNames={Object.fromEntries(patientNames.map((p) => [p.id, p.full_name ?? "Unnamed patient"]))}
+      />
+    ),
     "money:transactions/transactions": (
       <>
-        {moneyAlerts}
+        <UnmatchedPayments payments={accountingHealth.unmatchedPayments} />
         {paymentHistoryTab}
-        <div className="mt-8">
-          <MoneyGlossary />
-        </div>
       </>
     ),
-    "money:payouts": (
-      <div className="space-y-8">
-        {moneyAlerts}
-        {payoutRequestsOpenTab}
-        {payoutsTab}
-        {payoutRequestsCompletedTab}
-        <HomeVisitCashLedger visits={homeVisitRows} nowMs={nowTimestamp()} />
-        <MoneyGlossary />
-      </div>
-    ),
+    "money:payouts": payPeopleTab,
     "money:owing": (
       <div className="space-y-8">
-        {moneyAlerts}
         <AdminOwingTab
           appointments={appointmentsWithSessionCode}
           patientNameById={
@@ -6439,7 +6146,6 @@ export default async function AdminDashboardPage({
           approvalRequired={payLaterApprovalRequired}
           payments={payLaterPoolRows ?? []}
           settlements={payLaterSettlementRows ?? []}
-          manualRefunds={payLaterManualRefunds ?? []}
           writtenOff={payLaterWrittenOff ?? []}
           canManageMoney={scopeCanManage(viewerScope, "money")}
           featureEnabled={payLaterFeatureEnabled}
@@ -6454,48 +6160,8 @@ export default async function AdminDashboardPage({
         />
       </div>
     ),
-    "money:costs": (
-      <>
-        {moneyAlerts}
-        {/* Promo codes sit beside the figure they cost, which is the whole
-            reason this screen exists -- and is what Settings -> Offers, the
-            README and the QA plan have always said. They were rendered on
-            Summary instead, so an admin following that note arrived at a
-            screen with no promo codes on it and no way to tell whether the
-            feature existed. */}
-        <div className="mb-8 space-y-6">
-          <PromoCodeManager
-            codes={promoCodeRows}
-            enabled={promoCodesEnabled}
-            firstTimersEnabled={firstTimerPromo.firstTimersEnabled}
-            stacking={firstTimerPromo.stacking}
-            firstSessionOffer={firstSessionOffer}
-            samplePricePaise={(treatmentCategories ?? []).find((c) => c.active)?.price_paise ?? null}
-            nowIso={new Date(nowTimestamp()).toISOString()}
-          />
-          {scopeCanManage(viewerScope, "money") && (
-            <TrustedCodesManager codes={trustedCodes} payLaterEnabled={payLaterFeatureEnabled} />
-          )}
-          <PromoClaimsList claims={promoClaims} codes={promoCodeRows.map((c) => ({ id: c.id, code: c.code }))} />
-        </div>
-        <AdminCostsTab
-          discountsGiven={{
-            totalPaise: discountsGivenTotals.totalPaise,
-            count: discountsGivenTotals.count,
-            bySource: discountsGivenTotals.bySource,
-          }}
-          expenses={businessExpensesWithClass}
-          gatewayFeePercent={adminSettings.paymentGatewayFeePercent}
-          todayIso={istDateKey(new Date(nowTimestamp()).toISOString())}
-        />
-        <div className="mt-8">
-          <MoneyGlossary />
-        </div>
-      </>
-    ),
     "money:health/health": (
       <>
-        {moneyAlerts}
         {businessHealthTab}
         <div className="mt-8">
           <MoneyGlossary />
@@ -6503,18 +6169,23 @@ export default async function AdminDashboardPage({
       </>
     ),
     "money:health/inputs": financeInputsTab,
-    "money:summary/breakdown": (
-      <>
-        {moneyAlerts}
-        {moneyBreakdownTab}
-        <div className="mt-8">
-          <MoneyGlossary />
-        </div>
-      </>
-    ),
     "sessions:programmes/all": programmesAllTab,
-    "sessions:programmes/review": programmesReviewTab,
-    "sessions:delivery": deliveryTab,
+    // The pulse sits with the recommendations it counts, not on Home, where it
+    // said a second time what the To-do list already says.
+    "sessions:programmes/review": (
+      <div className="space-y-6">
+        {canSeeCarePlans ? (
+          <AdminRecommendationPulse
+            counts={recommendationPulse.counts}
+            events={recommendationPulse.events}
+            showMoney={canSeeMoney}
+          />
+        ) : null}
+        {programmesReviewTab}
+      </div>
+    ),
+    "sessions:delivery/numbers": sessionNumbersTab,
+    "sessions:delivery/ratings": <AdminRatingsTab canManageSessions={canManageSessions} />,
     "catalog:conditions": (
       <>
         {catalogStrip}
@@ -6527,75 +6198,72 @@ export default async function AdminDashboardPage({
         {catalogAreasTab}
       </>
     ),
-    "catalog:countries": (
-      <>
-        {catalogStrip}
-        {catalogCountriesTab}
-      </>
-    ),
+    "catalog:offers": offersTab,
+    "catalog:countries": catalogCountriesTab,
     "settings:website/brand": settingsBrandTab,
     "settings:website/public": settingsPublicSiteTab,
     // Self-fetching; its route is requireAdminScope("settings").
-    "settings:website/cookies": <CookieConsentStats />,
+    "settings:more/cookies": <CookieConsentStats />,
     "settings:clinic/booking": settingsBookingTab,
-    "settings:clinic/offers": settingsOffersTab,
     "settings:clinic/programmes": settingsProgrammesTab,
     "settings:clinic/clinical": settingsClinicalTab,
     // Self-fetching; Settings is Master Admin only and its route is
     // requireAdminScope("settings").
-    "settings:clinic/profile-layout": <ProfileWidgetSettings canManagePeople={canManagePeople} />,
+    "settings:more/profile-layout": <ProfileWidgetSettings canManagePeople={canManagePeople} />,
     // Self-fetching, for the same reason; its routes are
     // requireAdminScope("settings") too.
     "settings:clinic/announcements": <AnnouncementSettings />,
     "settings:access/access": settingsAccessTab,
-    "settings:technical/health": settingsHealthTab,
+    "settings:more/health": settingsHealthTab,
     // Self-fetching; its routes are requireAdminScope("settings").
-    "settings:technical/emails": <EmailSettings />,
+    "settings:more/emails": <EmailSettings />,
     // Self-fetching; its route is requireAdminScope("settings").
-    "settings:technical/whatsapp": <WhatsAppSettings />,
-    "settings:technical/advanced": settingsAdvancedTab,
-    "settings:technical/reachouts": settingsDevReachoutsTab,
+    "settings:more/whatsapp": <WhatsAppSettings />,
+    "settings:more/advanced": settingsAdvancedTab,
+    "settings:more/reachouts": settingsDevReachoutsTab,
     // The three limited desks' own history, on Today because they cannot
     // open the Logs section at all -- without it, their record is whatever
     // fits in the Today feed. Hidden from a Master Admin, who reads the
     // whole log under Logs.
     "today:activity": activityLogTab,
-    "settings:history/all": logsTab,
-    "settings:history/retention": <AdminLogRetentionTab />,
+    "settings:more/activity": logsTab,
+    "settings:more/retention": <AdminLogRetentionTab />,
     // Self-fetching; Logs is Master Admin only.
-    "settings:history/signed-in-as": <ImpersonationLogSettings />,
+    "settings:more/signed-in-as": <ImpersonationLogSettings />,
     "settings:access/security": settingsSecurityTab,
   };
 
   // Badges, keyed the same way. A section's own badge is the sum of its
   // tabs', computed inside the shell so the two can never disagree.
-  const refundsNeedingPerson = await refundsNeedingPersonRead.then(
-    (r) => (r.error ? 0 : r.count ?? 0),
-    () => 0
-  );
-    const badges: Record<string, number> = {
+  const badges: Record<string, number> = {
     "today:overview": inboxTotal,
     "sessions:all": unassignedTotal,
     // Waiting on the clinic's decision, and paid with nothing booked: the
     // two programme states that are somebody's job right now.
     "sessions:programmes/review": carePlansPendingCount,
-    "sessions:programmes/all": recommendationPulse.counts.paidUnbooked,
-    "today:todo/approvals": (pendingAccounts?.length ?? 0) + (pendingProfileChanges?.length ?? 0),
+    "sessions:programmes/all": purchasesUnscheduled,
+    // What the screen shows: its own two lists and "Also waiting for your
+    // yes" (the health reviews are the chip beside it).
+    "today:todo/approvals":
+      (pendingAccounts?.length ?? 0) +
+      (pendingProfileChanges?.length ?? 0) +
+      todoTotal(approvalsElsewhere(todo).filter((i) => i.tab !== "health-reviews")),
     "today:risk": openRiskCount,
     "today:todo/health-reviews": (conditionRequestsPendingCount ?? 0) + (conditionAccessPendingCount ?? 0),
     "people:partners": b2bBadgeCount,
     "people:requests/abandoned": abandonedCheckouts?.length ?? 0,
-    "money:payouts": payoutRequestsBadgeCount + manualRefundsPending,
-    "money:transactions/refunds": refundsNeedingPerson,
+    "money:payouts": payRequestsCount,
+    "money:transactions/transactions": accountingHealth.unmatchedPayments.length,
+    "money:transactions/refunds": refundsNeedingYou,
     "catalog:areas": homeVisitWaitlist?.filter((w) => w.status === "new").length ?? 0,
     // Checks asking for a person, not rows -- so the badge, the verdict at
     // the top of that screen and the chips under it are all the same number.
     // Counting rows hid the two failures with no rows behind them at all: a
     // missing webhook secret (money arriving against unpaid bookings) and a
     // dead Google credential both badged zero.
-    "settings:technical/health": summarizeHealth(systemHealthChecks).needsPerson,
+    "settings:more/health": summarizeHealth(systemHealthChecks).needsPerson,
     // Messages nobody has answered yet.
-    "settings:technical/reachouts": (devReachoutRows ?? []).filter((r) => r.status === "new").length,
+    "settings:more/reachouts": (devReachoutRows ?? []).filter((r) => r.status === "new").length,
   };
 
   // Only the screens this scope reaches leave the server. AdminShell hides

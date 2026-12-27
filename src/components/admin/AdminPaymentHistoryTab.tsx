@@ -5,6 +5,7 @@ import { adminScreenHref } from "@/lib/adminNav";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import CopyText from "@/components/system/CopyText";
+import Fold from "@/components/admin/Fold";
 import { EmptyState } from "@/components/dashboard/SurfaceCard";
 import Modal from "@/components/admin/Modal";
 import {
@@ -54,7 +55,7 @@ function formatInr(paise: number) {
 // zone renders using the Node server's TZ first and the admin's browser TZ
 // second, which mismatch on any host that doesn't run in IST -- the same
 // hydration-mismatch class of bug already fixed elsewhere in this codebase
-// (AdminMetricsTab, AdminRosterTab, AdminCalendarTab).
+// (MoneyMonthTab, AdminRosterTab, AdminCalendarTab).
 function formatDateTime(iso: string) {
   return new Date(iso).toLocaleString("en-IN", {
     dateStyle: "medium",
@@ -64,20 +65,20 @@ function formatDateTime(iso: string) {
 }
 
 const RECEIPT_STAGE_LABEL: Record<BookingReceiptStage, string> = {
-  payment_confirmed: "Payment Confirmed",
-  service_completed: "Service Completed",
+  payment_confirmed: "Paid",
+  service_completed: "Paid, session done",
   cancelled: "Cancelled",
   refunded: "Refunded",
-  refund_failed: "Refund Failed",
+  refund_failed: "Refund failed",
 };
 
 const RECEIPT_TYPE_OPTIONS = [
-  "Payment Confirmed",
-  "Service Completed",
+  "Paid",
+  "Paid, session done",
   "Cancelled",
   "Refunded",
-  "Refund Failed",
-  "Payment Failed",
+  "Refund failed",
+  "Payment failed",
   "Payout",
 ] as const;
 
@@ -118,7 +119,7 @@ function RefundedCell({ refunds }: { refunds: PaymentRefunds | null }) {
       )}
       {refunds.failed && (
         // The bank turned it down and the patient has not been paid back.
-        // Money -> Refunds holds the row with the steps for it.
+        // Money -> Payments & refunds -> Refunds holds the row with the steps for it.
         <ProgressLink
           href={adminScreenHref("money", "transactions", undefined, "refunds")}
           className="text-[11px] font-semibold text-red-700 underline decoration-red-300 underline-offset-2 hover:text-red-800"
@@ -156,7 +157,7 @@ function PatientTransactionTable({
             <th className="pb-2 pr-3 font-semibold">Date</th>
             <th className="pb-2 pr-3 font-semibold">Session ID</th>
             <th className="pb-2 pr-3 font-semibold">Transaction ID</th>
-            <th className="pb-2 pr-3 font-semibold">Mode of Payment</th>
+            <th className="pb-2 pr-3 font-semibold">Paid by</th>
             <th className="pb-2 pr-3 font-semibold text-right">Amount</th>
             <th className="pb-2 pr-3 font-semibold text-right">Refunded</th>
             <th className="pb-2 pr-3 font-semibold">Session / Purpose</th>
@@ -385,7 +386,7 @@ export default function AdminPaymentHistoryTab({
               ? RECEIPT_STAGE_LABEL[r.stage]
               : r.kind === "settlement"
                 ? "Payment Received"
-                : "Payment Failed",
+                : "Payment failed",
           amountPaise: r.kind === "booking" ? (r.isPackageCovered ? null : r.amountPaise) : r.amountPaise,
           detail: r,
           refunds:
@@ -447,7 +448,7 @@ export default function AdminPaymentHistoryTab({
   ]);
 
   // Parsed with an explicit +05:30 offset, same reasoning as
-  // AdminMetricsTab's own date-range filter -- a fixed zone (not the
+  // the other figures screens' dates -- a fixed zone (not the
   // runtime's local one) avoids an SSR/hydration mismatch, and IST
   // specifically (not just any fixed zone) matches every other date
   // boundary on this dashboard.
@@ -488,10 +489,13 @@ export default function AdminPaymentHistoryTab({
   // Three lists on one screen, three pagers -- each remembers its own size,
   // since wanting 50 receipts on screen says nothing about wanting 50
   // patients. Every export still runs over the full filtered set.
-  const { rows: patientPageRows, pager: patientPager } = usePagedList(patientRows, {
+  // Only people money has moved for: a row of ₹0 answers nothing here.
+  const payingPatients = patientRows.filter((r) => r.summary.transactionCount > 0);
+  const paidTherapists = therapistRows.filter((r) => r.summary.transactionCount > 0);
+  const { rows: patientPageRows, pager: patientPager } = usePagedList(payingPatients, {
     storageKey: "admin-payments-patients",
   });
-  const { rows: therapistPageRows, pager: therapistPager } = usePagedList(therapistRows, {
+  const { rows: therapistPageRows, pager: therapistPager } = usePagedList(paidTherapists, {
     storageKey: "admin-payments-therapists",
   });
   const { rows: receiptPageRows, pager: receiptPager } = usePagedList(filteredReceiptRows, {
@@ -534,136 +538,7 @@ export default function AdminPaymentHistoryTab({
     <div className="space-y-6">
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
         <div className="flex items-center justify-between flex-wrap gap-2 mb-1">
-          <h2 className="font-display font-bold text-lg text-slate-800">Money in - from patients</h2>
-          <div className="flex items-center gap-3">
-            <p className="text-xs text-slate-500">
-              Money in, all-time: <strong className="text-teal-700">{formatInr(totalPatientSpendPaise)}</strong>
-              {settlementsUnreadable && (
-                <span className="ml-1 text-amber-700">
-                  (pay-later payments could not be read, so they are left out)
-                </span>
-              )}
-            </p>
-            <DataExportButtons
-              filename="patient-payment-history"
-              title="Money in - from patients"
-              subtitle="Every successful session payment, package purchase and confirmed pay-later payment, per patient. All-time."
-              rows={patientRows}
-              columns={patientHistoryColumns}
-            />
-          </div>
-        </div>
-        <p className="text-[11px] text-slate-500 mb-4">
-          Every successful session payment and package purchase, per patient. Sessions covered by an
-          already-paid package aren&apos;t counted again here - the package purchase itself is the real
-          transaction.
-        </p>
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs">
-            <thead>
-              <tr className="text-left text-slate-500 border-b border-slate-200">
-                <th className="pb-2 pr-3 font-semibold">Patient ID</th>
-                <th className="pb-2 pr-3 font-semibold">Patient Name</th>
-                <th className="pb-2 pr-3 font-semibold text-right">Total Spent</th>
-                <th className="pb-2 pr-3 font-semibold">Last Payment</th>
-                <th className="pb-2 font-semibold">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {patientPageRows.map(({ patient, summary }) => (
-                <tr key={patient.id} className="border-b border-slate-100">
-                  <td className="py-2.5 pr-3 text-slate-500 font-mono">{patient.code ?? "-"}</td>
-                  <td className="py-2.5 pr-3 font-bold text-slate-900">{patient.full_name ?? "Unknown"}</td>
-                  <td className="py-2.5 pr-3 text-right text-slate-700">{formatInr(summary.totalSpentPaise)}</td>
-                  <td className="py-2.5 pr-3 text-slate-700">
-                    {summary.lastPaymentAt ? formatDateTime(summary.lastPaymentAt) : "-"}
-                  </td>
-                  <td className="py-2.5">
-                    <button
-                      onClick={() => setOpenPatientId(patient.id)}
-                      disabled={summary.transactionCount === 0}
-                      className="text-teal-700 font-semibold hover:underline disabled:text-slate-300 disabled:no-underline disabled:cursor-not-allowed"
-                    >
-                      View History
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {patientRows.length === 0 ? (
-          <EmptyState icon="fa-user-injured" title="No patients yet" body="Patients appear here as soon as they register or are referred." />
-        ) : (
-          <ListPager pager={patientPager} noun="patient" />
-        )}
-      </div>
-
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-        <div className="flex items-center justify-between flex-wrap gap-2 mb-1">
-          <h2 className="font-display font-bold text-lg text-slate-800">Money out - to therapists</h2>
-          <div className="flex items-center gap-3">
-            <p className="text-xs text-slate-500">
-              Money out, all-time: <strong className="text-teal-700">{formatInr(totalTherapistPaidOutPaise)}</strong>
-            </p>
-            <DataExportButtons
-              filename="therapist-payment-history"
-              title="Money out - to therapists"
-              subtitle="Every payout settlement an admin has recorded for a therapist. All-time."
-              rows={therapistRows}
-              columns={therapistHistoryColumns}
-            />
-          </div>
-        </div>
-        <p className="text-[11px] text-slate-500 mb-4">
-          Every payout settlement an admin has recorded for a therapist. These are admin-recorded
-          cash/online record-keeping entries, not payment-gateway charges - see the Payouts tab for
-          what&apos;s currently still owed.
-        </p>
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs">
-            <thead>
-              <tr className="text-left text-slate-500 border-b border-slate-200">
-                <th className="pb-2 pr-3 font-semibold">Therapist ID</th>
-                <th className="pb-2 pr-3 font-semibold">Therapist Name</th>
-                <th className="pb-2 pr-3 font-semibold text-right">Total Paid Out</th>
-                <th className="pb-2 pr-3 font-semibold">Last Payout</th>
-                <th className="pb-2 font-semibold">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {therapistPageRows.map(({ therapist, summary }) => (
-                <tr key={therapist.id} className="border-b border-slate-100">
-                  <td className="py-2.5 pr-3 text-slate-500 font-mono">{therapist.code ?? "-"}</td>
-                  <td className="py-2.5 pr-3 font-bold text-slate-900">{therapist.full_name ?? "Unknown"}</td>
-                  <td className="py-2.5 pr-3 text-right text-slate-700">{formatInr(summary.totalPaidOutPaise)}</td>
-                  <td className="py-2.5 pr-3 text-slate-700">
-                    {summary.lastPayoutAt ? formatDateTime(summary.lastPayoutAt) : "-"}
-                  </td>
-                  <td className="py-2.5">
-                    <button
-                      onClick={() => setOpenTherapistId(therapist.id)}
-                      disabled={summary.transactionCount === 0}
-                      className="text-teal-700 font-semibold hover:underline disabled:text-slate-300 disabled:no-underline disabled:cursor-not-allowed"
-                    >
-                      View History
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {therapistRows.length === 0 ? (
-          <EmptyState icon="fa-user-doctor" title="No therapists yet" body="Approved therapists appear here once a payout has been settled for them." />
-        ) : (
-          <ListPager pager={therapistPager} noun="therapist" />
-        )}
-      </div>
-
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-        <div className="flex items-center justify-between flex-wrap gap-2 mb-1">
-          <h2 className="font-display font-bold text-lg text-slate-800">Receipts</h2>
+          <h2 className="font-display font-bold text-lg text-slate-800">Every payment</h2>
           <DataExportButtons
             filename="receipts"
             title="Receipts"
@@ -672,11 +547,7 @@ export default function AdminPaymentHistoryTab({
             columns={receiptsColumns}
           />
         </div>
-        <p className="text-[11px] text-slate-500 mb-4">
-          Every receipt generated on the platform - patient payments, completed sessions, failed
-          payment attempts, and therapist payouts - in one filterable log. The download reflects
-          whatever filters are currently applied below.
-        </p>
+        <p className="mb-4 text-sm text-slate-500">Money in from patients and out to therapists, newest first.</p>
 
         <div className="flex items-center gap-3 flex-wrap mb-4">
           <select
@@ -685,7 +556,7 @@ export default function AdminPaymentHistoryTab({
             onChange={(e) => setReceiptPersonFilter(e.target.value)}
             className="p-2 rounded-lg border border-slate-300 text-xs"
           >
-            <option value="all">All Patients &amp; Therapists</option>
+            <option value="all">Everyone</option>
             <optgroup label="Patients">
               {patients.map((p) => (
                 <option key={p.id} value={`patient:${p.id}`}>
@@ -708,7 +579,7 @@ export default function AdminPaymentHistoryTab({
             onChange={(e) => setReceiptTypeFilter(e.target.value)}
             className="p-2 rounded-lg border border-slate-300 text-xs"
           >
-            <option value="all">All Types</option>
+            <option value="all">Every kind</option>
             {RECEIPT_TYPE_OPTIONS.map((t) => (
               <option key={t} value={t}>
                 {t}
@@ -804,7 +675,7 @@ export default function AdminPaymentHistoryTab({
                     <td className="py-2.5 pr-3">
                       <span
                         className={`font-semibold px-2.5 py-1 rounded-full ${
-                          r.typeLabel === "Payment Failed" || r.typeLabel === "Refund Failed"
+                          r.typeLabel === "Payment failed" || r.typeLabel === "Refund failed"
                             ? "text-red-700 bg-red-50"
                             : r.typeLabel === "Payout"
                             ? "text-teal-700 bg-teal-50"
@@ -836,6 +707,122 @@ export default function AdminPaymentHistoryTab({
           </div>
         )}
       </div>
+
+      <Fold
+        id="money-by-patient"
+        icon="fa-user"
+        title="Total paid by each patient"
+        now={
+          settlementsUnreadable
+            ? `${formatInr(totalPatientSpendPaise)} so far. Pay-later payments could not be read, so they are left out.`
+            : `${formatInr(totalPatientSpendPaise)} so far`
+        }
+      >
+        <div className="mb-3 flex justify-end">
+            <DataExportButtons
+              filename="patient-payment-history"
+              title="Money in - from patients"
+              subtitle="Every successful session payment, package purchase and confirmed pay-later payment, per patient. All-time."
+              rows={payingPatients}
+              columns={patientHistoryColumns}
+            />
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="text-left text-slate-500 border-b border-slate-200">
+                <th className="pb-2 pr-3 font-semibold">Patient ID</th>
+                <th className="pb-2 pr-3 font-semibold">Patient Name</th>
+                <th className="pb-2 pr-3 font-semibold text-right">Total Spent</th>
+                <th className="pb-2 pr-3 font-semibold">Last Payment</th>
+                <th className="pb-2 font-semibold">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {patientPageRows.map(({ patient, summary }) => (
+                <tr key={patient.id} className="border-b border-slate-100">
+                  <td className="py-2.5 pr-3 text-slate-500 font-mono">{patient.code ?? "-"}</td>
+                  <td className="py-2.5 pr-3 font-bold text-slate-900">{patient.full_name ?? "Unknown"}</td>
+                  <td className="py-2.5 pr-3 text-right text-slate-700">{formatInr(summary.totalSpentPaise)}</td>
+                  <td className="py-2.5 pr-3 text-slate-700">
+                    {summary.lastPaymentAt ? formatDateTime(summary.lastPaymentAt) : "-"}
+                  </td>
+                  <td className="py-2.5">
+                    <button
+                      onClick={() => setOpenPatientId(patient.id)}
+                      disabled={summary.transactionCount === 0}
+                      className="text-teal-700 font-semibold hover:underline disabled:text-slate-300 disabled:no-underline disabled:cursor-not-allowed"
+                    >
+                      See payments
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {payingPatients.length === 0 ? (
+          <EmptyState icon="fa-user-injured" title="No payments yet" body="A patient shows here once they have paid." />
+        ) : (
+          <ListPager pager={patientPager} noun="patient" />
+        )}
+      </Fold>
+
+      <Fold
+        id="money-by-therapist"
+        icon="fa-user-doctor"
+        title="Total paid to each therapist"
+        now={`${formatInr(totalTherapistPaidOutPaise)} so far. What is still owed is on Who to pay.`}
+      >
+        <div className="mb-3 flex justify-end">
+            <DataExportButtons
+              filename="therapist-payment-history"
+              title="Money out - to therapists"
+              subtitle="Everything you have paid therapists so far."
+              rows={paidTherapists}
+              columns={therapistHistoryColumns}
+            />
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="text-left text-slate-500 border-b border-slate-200">
+                <th className="pb-2 pr-3 font-semibold">Therapist ID</th>
+                <th className="pb-2 pr-3 font-semibold">Therapist Name</th>
+                <th className="pb-2 pr-3 font-semibold text-right">Total Paid Out</th>
+                <th className="pb-2 pr-3 font-semibold">Last Payout</th>
+                <th className="pb-2 font-semibold">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {therapistPageRows.map(({ therapist, summary }) => (
+                <tr key={therapist.id} className="border-b border-slate-100">
+                  <td className="py-2.5 pr-3 text-slate-500 font-mono">{therapist.code ?? "-"}</td>
+                  <td className="py-2.5 pr-3 font-bold text-slate-900">{therapist.full_name ?? "Unknown"}</td>
+                  <td className="py-2.5 pr-3 text-right text-slate-700">{formatInr(summary.totalPaidOutPaise)}</td>
+                  <td className="py-2.5 pr-3 text-slate-700">
+                    {summary.lastPayoutAt ? formatDateTime(summary.lastPayoutAt) : "-"}
+                  </td>
+                  <td className="py-2.5">
+                    <button
+                      onClick={() => setOpenTherapistId(therapist.id)}
+                      disabled={summary.transactionCount === 0}
+                      className="text-teal-700 font-semibold hover:underline disabled:text-slate-300 disabled:no-underline disabled:cursor-not-allowed"
+                    >
+                      See payments
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {paidTherapists.length === 0 ? (
+          <EmptyState icon="fa-user-doctor" title="Nobody paid yet" body="A therapist shows here once you have paid them." />
+        ) : (
+          <ListPager pager={therapistPager} noun="therapist" />
+        )}
+      </Fold>
 
       {openPatient && (
         <Modal

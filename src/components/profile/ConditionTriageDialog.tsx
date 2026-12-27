@@ -110,21 +110,21 @@ export default function ConditionTriageDialog({
 
   return (
     <OverlayPortal>
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm">
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-2 backdrop-blur-sm sm:p-4">
         <div
           ref={panelRef}
           {...dialogProps}
-          className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-xl"
+          className="flex max-h-[94dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-xl"
         >
-          <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-4">
+          <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-3 sm:px-6 sm:py-4">
             <div className="min-w-0">
-              <p className="text-[11px] font-bold uppercase tracking-wide text-teal-700">
+              <p className="text-[13px] font-bold uppercase tracking-wide text-teal-700">
                 {currentSpecialty ? "Changing the condition type" : "Patient onboarding"}
               </p>
-              <h2 id={titleId} className="font-display text-lg font-bold text-slate-900">
+              <h2 id={titleId} className="font-display text-xl font-bold text-slate-900">
                 Which condition type is this?
               </h2>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-sm text-slate-600">
                 Four questions, then pick one. It decides which set of questions the patient answers
                 and what their health profile shows.
               </p>
@@ -133,13 +133,13 @@ export default function ConditionTriageDialog({
               type="button"
               onClick={onCancel}
               aria-label="Close"
-              className="shrink-0 text-slate-500 transition hover:text-slate-700"
+              className="-mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100"
             >
-              ✕
+              <i className="fa-solid fa-xmark" aria-hidden="true" />
             </button>
           </div>
 
-          <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+          <div className="flex-1 space-y-6 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
             {shownQuestions.map((question) => (
               <TriageQuestion
                 key={question.key}
@@ -156,7 +156,7 @@ export default function ConditionTriageDialog({
             ))}
 
             <div className="border-t border-slate-100 pt-5">
-              <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+              <p className="text-[13px] font-bold uppercase tracking-wide text-slate-500">
                 Condition type
               </p>
               {suggestion ? (
@@ -200,20 +200,20 @@ export default function ConditionTriageDialog({
                       }`}
                     >
                       <span className="flex items-center gap-2">
-                        <i aria-hidden className={`fa-solid ${s.icon} text-xs text-slate-500`} />
-                        <span className="text-sm font-bold text-slate-800">{s.label}</span>
+                        <i aria-hidden className={`fa-solid ${s.icon} text-sm text-slate-500`} />
+                        <span className="text-base font-bold text-slate-900">{s.label}</span>
                         {isCurrent && (
-                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[12px] font-bold uppercase tracking-wide text-slate-600">
                             Current
                           </span>
                         )}
                         {suggestion?.suggested === s.key && !isCurrent && (
-                          <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-teal-700">
+                          <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[12px] font-bold uppercase tracking-wide text-teal-800">
                             Suggested
                           </span>
                         )}
                       </span>
-                      <span className="mt-0.5 block text-xs text-slate-500">
+                      <span className="mt-0.5 block text-sm text-slate-600">
                         {locked
                           ? "Keeping this type rewrites its answers, which needs an approved access grant for this health profile."
                           : s.blurb}
@@ -227,7 +227,7 @@ export default function ConditionTriageDialog({
                   reassurance used to render only once a condition type
                   existed -- silent at the one moment the decision is
                   actually being made. */}
-              <p className="mt-3 text-xs text-slate-500">
+              <p className="mt-3 text-sm text-slate-600">
                 {currentSpecialty
                   ? `Their answers to the ${CONDITION_SPECIALTIES.find((s) => s.key === currentSpecialty)?.label.toLowerCase()} questions stay on file - they just stop being shown, and come back filled in if you switch back.`
                   : "You can change this later if the case turns out to be something else; nothing answered is ever lost."}
@@ -235,19 +235,19 @@ export default function ConditionTriageDialog({
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-3 border-t border-slate-100 px-6 py-4">
+          <div className="flex flex-col gap-3 border-t border-slate-100 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4">
             {error ? (
-              <p className="text-xs font-semibold text-red-600">{error}</p>
+              <p role="alert" className="text-sm font-semibold text-red-700">{error}</p>
             ) : (
-              <span className="text-xs text-slate-500">
+              <span className="text-sm text-slate-600 max-sm:hidden">
                 Your answers save as you go - you can close this and come back.
               </span>
             )}
-            <div className="flex shrink-0 gap-2">
+            <div className="flex shrink-0 gap-2 max-sm:w-full">
               <button
                 type="button"
                 onClick={onCancel}
-                className="rounded-lg px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-100"
+                className="min-h-12 rounded-xl px-4 text-base font-semibold text-slate-700 transition hover:bg-slate-100"
               >
                 Cancel
               </button>
@@ -255,7 +255,7 @@ export default function ConditionTriageDialog({
                 type="button"
                 onClick={handleContinue}
                 disabled={!ready || !effectivePick}
-                className="rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-50"
+                className="min-h-12 rounded-xl bg-teal-700 px-5 text-base font-bold text-white transition hover:bg-teal-800 disabled:opacity-50 max-sm:flex-1"
               >
                 Continue to the questions
               </button>
@@ -280,12 +280,12 @@ function TriageQuestion({
 
   return (
     <div>
-      <p className="text-sm font-bold text-slate-800">
+      <p className="text-base font-bold text-slate-900">
         {question.label}
         {question.required && <span className="ml-1 text-red-500">*</span>}
       </p>
       {question.helpText && (
-        <p className="mt-0.5 text-xs leading-relaxed text-slate-500">{question.helpText}</p>
+        <p className="mt-0.5 text-sm leading-relaxed text-slate-600">{question.helpText}</p>
       )}
 
       {question.inputType === "multi_select" ? (
@@ -303,7 +303,7 @@ function TriageQuestion({
                 onClick={() =>
                   onChange(serializeMultiSelect(toggleMultiSelectOption(question, picked, option)))
                 }
-                className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-semibold transition ${
+                className={`flex min-h-11 items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-base font-semibold transition ${
                   selected
                     ? "border-teal-700 bg-teal-50 text-teal-800"
                     : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
@@ -332,7 +332,7 @@ function TriageQuestion({
                 type="button"
                 aria-pressed={selected}
                 onClick={() => onChange(option)}
-                className={`rounded-xl border px-3 py-2.5 text-left text-xs font-semibold transition ${
+                className={`min-h-11 rounded-xl border px-4 py-2 text-left text-base font-semibold transition ${
                   selected
                     ? "border-teal-700 bg-teal-700 text-white"
                     : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"

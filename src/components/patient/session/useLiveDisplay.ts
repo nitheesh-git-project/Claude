@@ -119,6 +119,14 @@ export function useLiveDisplay(patientId: string, initial: LiveDisplayInitial) {
   // see this screen is open (the poll route records it). Polling below
   // already reads more often when realtime is down.
   const live = !!view && !view.ended;
+  // And once at the start of a run: a screen already open when the check
+  // begins hears of it by realtime, which leaves no heartbeat, and the
+  // physiotherapist was told it "isn't open" until the first one.
+  const liveRunId = live ? view.runId : null;
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- tells the server this screen is open
+    if (liveRunId) void refetch();
+  }, [liveRunId, refetch]);
   useEffect(() => {
     if (!realtimeOk || !live) return;
     const id = setInterval(() => void refetch(), COMPANION_HEARTBEAT_MS);

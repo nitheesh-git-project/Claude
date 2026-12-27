@@ -121,7 +121,7 @@ export default function ScheduleExceptionsPanel({
               setError(null);
             }}
             aria-expanded={adding}
-            className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-800 hover:bg-slate-200"
+            className="min-h-11 rounded-xl bg-slate-100 px-4 text-sm font-bold text-slate-800 hover:bg-slate-200"
           >
             {adding ? "Cancel" : "Add exception"}
           </button>
@@ -263,7 +263,7 @@ export default function ScheduleExceptionsPanel({
                   })
                 }
                 disabled={nextFreePeriod(ranges) === null}
-                className="rounded-lg bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+                className="min-h-11 rounded-lg bg-white px-3 text-sm font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40"
               >
                 Add hours
               </button>

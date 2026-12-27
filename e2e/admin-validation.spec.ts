@@ -200,7 +200,7 @@ test.describe("Suite E: input validation", () => {
         cookie
       );
       expect(res.status).toBe(409);
-      expect(String(res.json.error)).toContain("no Razorpay payment");
+      expect(String(res.json.error)).toContain("no payment on this session itself");
     } finally {
       await admin.from("appointments").delete().eq("id", appointment!.id);
     }

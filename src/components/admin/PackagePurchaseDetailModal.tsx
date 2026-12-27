@@ -161,7 +161,7 @@ export default function PackagePurchaseDetailModal({
   }
 
   async function handleExtendExpiry() {
-    const days = await prompt("Extend expiry by how many days?", "30");
+    const days = await prompt("Give them how many more days?", "30");
     if (days === null) return;
     const n = Number(days);
     if (!Number.isFinite(n) || n <= 0) {
@@ -345,7 +345,7 @@ export default function PackagePurchaseDetailModal({
                 <button
                   onClick={handleReassign}
                   disabled={actionPending || !reassignTherapistId}
-                  className="bg-slate-800 hover:bg-slate-900 disabled:opacity-60 text-white font-semibold px-3 py-2 rounded-lg transition"
+                  className="bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white font-semibold px-3 py-2 rounded-lg transition"
                 >
                   Reassign programme
                 </button>
@@ -356,7 +356,7 @@ export default function PackagePurchaseDetailModal({
                   disabled={actionPending || data.purchase.status === "refunded"}
                   className="bg-slate-200 hover:bg-slate-300 disabled:opacity-60 text-slate-800 font-semibold px-3 py-2 rounded-lg transition"
                 >
-                  Extend expiry
+                  Give more time
                 </button>
                 {canSeeMoney && data.purchase.status === "active" && data.purchase.payment_status === "paid" && (
                   <button

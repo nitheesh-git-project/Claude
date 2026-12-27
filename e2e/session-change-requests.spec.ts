@@ -109,7 +109,7 @@ test("SCR-001: Cancel on a movable session offers Move it instead, which opens t
   const ask = page.getByTestId("move-instead-dialog");
   await expect(ask).toBeVisible();
   await expect(ask).toContainText("change the time of this session once");
-  await ask.getByRole("button", { name: "Move it instead" }).click();
+  await ask.getByRole("button", { name: "Pick a new time" }).click();
   await expect(ask).toHaveCount(0);
   await expect(c.getByText("Pick a new time")).toBeVisible();
   await expect(c.getByText("Pick a new time")).toBeFocused();
@@ -133,7 +133,8 @@ test("SCR-002: No, cancel it goes on to the cancel dialog; Escape keeps the sess
   const prompt = page.getByRole("alertdialog");
   await expect(prompt).toBeVisible();
   await expect(prompt.locator("textarea")).toBeVisible();
-  await prompt.getByRole("button", { name: "Cancel" }).click();
+  await prompt.getByRole("button", { name: "Keep it" }).click();
+  await expect(prompt).toHaveCount(0);
   const { data } = await db.from("appointments").select("status").eq("id", s.id).single();
   expect(data!.status).toBe("confirmed");
 });
@@ -145,6 +146,28 @@ test("SCR-003: a session already moved once goes straight to the cancel dialog",
   await card(page, concern).getByRole("button", { name: "Cancel Session" }).click();
   await expect(page.getByTestId("move-instead-dialog")).toHaveCount(0);
   await expect(page.getByRole("alertdialog").locator("textarea")).toBeVisible();
+});
+
+test("SCR-003b: a late cancel names the money lost, makes keeping it the main button, and the card has a way to message us", async ({ page }) => {
+  const concern = `${MARKER} late`;
+  const s = await seed(
+    { slot_time: new Date(Date.now() + 6 * 3_600_000).toISOString(), payment_status: "paid", amount_paid_paise: 199_900 },
+    concern
+  );
+  await open(page, "/patient/dashboard/sessions");
+  const c = card(page, concern);
+  // Too late to move it: the sentence says so and carries a real link.
+  const note = c.getByTestId("reschedule-unavailable");
+  await expect(note).toContainText("message us");
+  await expect(note.getByRole("link")).toHaveAttribute("href", /^(https:\/\/wa\.me\/|mailto:)/);
+  await c.getByRole("button", { name: "Cancel Session" }).click();
+  const ask = page.getByRole("alertdialog");
+  await expect(ask.getByRole("heading", { name: "Cancel and lose ₹1,999?" })).toBeVisible();
+  await expect(ask).toContainText("the ₹1,999 you paid won't come back");
+  await ask.getByRole("button", { name: "Keep my session" }).click();
+  await expect(ask).toHaveCount(0);
+  const { data } = await db.from("appointments").select("status").eq("id", s.id).single();
+  expect(data!.status).toBe("confirmed");
 });
 
 test("SCR-004: a home visit offers Ask for a new time, and a request is held and shown", async ({ page }) => {
@@ -257,7 +280,7 @@ test("SCR-008: the admin finds it in the new-time view and its drawer shows the 
   await expect(ask.getByRole("button", { name: "Reply without moving" })).toBeVisible();
 });
 
-test("SCR-009: Overview names one next step, and a session waiting for payment is it", async ({ page }) => {
+test("SCR-009: Home marks one next step, and a session waiting for payment is it", async ({ page }) => {
   const concern = `${MARKER} next-step`;
   const s = await seed({ slot_time: new Date(Date.now() + 2 * DAY).toISOString() }, concern);
   await open(page, "/patient/dashboard");
@@ -268,7 +291,7 @@ test("SCR-009: Overview names one next step, and a session waiting for payment i
   const kind = await step.getAttribute("data-step");
   expect(["join", "pay"]).toContain(kind);
   if (kind === "pay") {
-    await expect(step.getByRole("link", { name: "Pay now" })).toHaveAttribute("href", /\/book\?resume=/);
+    await expect(step.getByRole("link", { name: "Pay now" }).first()).toHaveAttribute("href", /\/book\?resume=/);
   }
   expect(s.id).toBeTruthy();
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import { measureReading } from "@/lib/patientReading";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import OverlayPortal from "@/components/system/OverlayPortal";
 import Spinner from "@/components/system/Spinner";
@@ -20,10 +21,13 @@ import type { OxygenStopLimit } from "@/lib/cardioSafety";
 import { afterWalkReadings, restingReadings, unsavedBloodPressure } from "@/lib/walkMeasurements";
 import AngleTool from "@/components/profile/progress/angle/AngleTool";
 import CameraAskControl from "@/components/therapist/assessment/CameraAskControl";
+import CallMeasure, { useCanMeasureOnCall } from "@/components/therapist/assessment/call/CallMeasure";
 import { canMeasureFromImage } from "@/lib/angleMeasure";
+import { callMeasures } from "@/lib/callMeasure";
 import type { TimerClockEvent } from "@/lib/timerClock";
 import { carriedMedicationLine, type CarriedFacts } from "@/lib/cockpit";
 import TapTimer from "@/components/profile/progress/timers/TapTimer";
+import { answeredCount, hardestTasks, prepAnswersComplete, prepQuestions, type PrepAnswers } from "@/lib/prepQuestions";
 import { useDialogChrome } from "@/lib/useDialogChrome";
 import { useRouter } from "@/lib/useRouter";
 import { useToast } from "@/lib/toast";
@@ -38,7 +42,7 @@ import {
   splitJointVariant,
   type JointMode,
 } from "@/lib/jointLandmarks";
-import { isVitalsMeasure, JOINT_MOVEMENTS, type CleanMeasurement, maxTrialsFor, outcomeMeasure, READ_FROM_LABELS, STANDS_WITH_ARMS_KEY, usedArmsEntry, validateMeasurement, type OutcomeMeasure, type ProfileKind } from "@/lib/outcomeMeasures";
+import { isVitalsMeasure, JOINT_MOVEMENTS, type CleanMeasurement, maxTrialsFor, needsMedicationState, outcomeMeasure, READ_FROM_LABELS, STANDS_WITH_ARMS_KEY, straighteningProblem, usedArmsEntry, validateMeasurement, validateMeasurementValue, type OutcomeMeasure, type ProfileKind } from "@/lib/outcomeMeasures";
 import type { MeasurementPoint, MeasureSeries } from "@/lib/outcomeSeries";
 import { formatReading } from "@/lib/progressChart";
 import { useConfirm } from "@/lib/useConfirm";
@@ -76,6 +80,13 @@ type PatientFacts = {
   heightCm?: number | null;
   weightKg?: number | null;
 };
+
+/** A number the test cannot give, said while it is typed and not as a refusal
+ *  after Save. */
+function outOfRange(measureKey: string, value: number): string | null {
+  const r = validateMeasurementValue(measureKey, value);
+  return r.ok ? null : r.error;
+}
 
 /** What the session cockpit asks of the dialog when it embeds it as a step's
  *  tool: no overlay, no footer, the test chosen by the step (and only its
@@ -130,6 +141,9 @@ export type EmbeddedRecorder = {
   /** One cell of a row (the resting check's heart rate | blood pressure |
    *  oxygen): the label, the number box and "last time", nothing else. */
   compact?: boolean;
+  /** What the patient answered on their own phone before the call: the score
+   *  sheet opens on it (prepQuestions.ts). */
+  answeredBefore?: { answers: PrepAnswers; note: string } | null;
   /** The movements the patient's camera can measure in this step
    *  (cameraCapability.ts stepCamera): "Ask the patient's camera" shows
    *  for these. Absent or empty, it does not. */
@@ -140,8 +154,9 @@ export type EmbeddedRecorder = {
  *  guided step, where the set-up is the step's and only the details that can
  *  matter (the walking aid, the shoes, ON or OFF) are here, open when one is
  *  required. */
-function HowItWasDone({ embedded, openByDefault, children }: { embedded: boolean; openByDefault: boolean; children: ReactNode }) {
-  if (!embedded) {
+/** Folds (open) only where a guided step has to ask ON or OFF first. */
+function HowItWasDone({ folded, children }: { folded: boolean; children: ReactNode }) {
+  if (!folded) {
     return (
       <section className="space-y-3">
         <h3 className="font-display text-base font-bold text-slate-900">How it was done</h3>
@@ -150,12 +165,62 @@ function HowItWasDone({ embedded, openByDefault, children }: { embedded: boolean
     );
   }
   return (
-    <details open={openByDefault} className="rounded-xl border border-slate-200 px-3">
+    <details open className="rounded-xl border border-slate-200 px-3">
       <summary className="flex min-h-[44px] cursor-pointer items-center font-display text-base font-bold text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600">
         How it was done
       </summary>
       <div className="space-y-3 pb-3">{children}</div>
     </details>
+  );
+}
+
+/** A score sheet the patient filled in before the call: what stands out, and
+ *  the sheet itself behind one tap - open when there are still some to ask. */
+function AnsweredBefore({
+  note,
+  answered,
+  total,
+  complete,
+  hardest,
+  score,
+  children,
+}: {
+  note: string;
+  answered: number;
+  total: number;
+  complete: boolean;
+  hardest: string[];
+  score: string | null;
+  children: ReactNode;
+}) {
+  const [startsOpen] = useState(!complete);
+  const shown = hardest.slice(0, 6);
+  return (
+    <div data-testid="answered-before" className="space-y-3">
+      <p className="flex flex-wrap items-baseline gap-x-3 text-base text-slate-900">
+        {score && <strong className="font-display text-2xl">{score}</strong>}
+        <span>{note}</span>
+      </p>
+      {shown.length > 0 && (
+        <div>
+          <p className="text-sm font-semibold text-slate-900">Hardest for them</p>
+          <ul className="mt-1 flex flex-wrap gap-2">
+            {shown.map((task) => (
+              <li key={task} className="rounded-lg bg-amber-50 px-3 py-1.5 text-sm font-semibold text-amber-950">
+                {task}
+              </li>
+            ))}
+            {hardest.length > shown.length && <li className="px-1 py-1.5 text-sm text-slate-700">and {hardest.length - shown.length} more</li>}
+          </ul>
+        </div>
+      )}
+      <details open={startsOpen} className="rounded-xl border border-slate-200 px-3">
+        <summary className="flex min-h-[44px] cursor-pointer items-center text-sm font-semibold text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600">
+          {complete ? `See or change the answers (${answered} of ${total})` : `${answered} of ${total} answered. Ask the rest`}
+        </summary>
+        <div className="pb-3">{children}</div>
+      </details>
+    </div>
   );
 }
 
@@ -274,9 +339,12 @@ export default function RecordTestDialog({
   // next one, never back into this one's layout while it is being typed.
   const [carry] = useState(embedded?.carry);
   // A mode carried from an earlier step, where this step allows it.
+  // On a call nobody is there to move the joint for them, so a step that
+  // allows both starts on active; Change is one tap away.
+  const allowsMode = (mode: JointMode) => !embedded?.variants || embedded.variants.includes(joinJointVariant(startingChoice.movement, mode));
   const carriedMode =
-    !startingChoice.mode && startingChoice.movement && carry?.jointMode && (!embedded?.variants || embedded.variants.includes(joinJointVariant(startingChoice.movement, carry.jointMode)))
-      ? carry.jointMode
+    embedded && !startingChoice.mode && startingChoice.movement
+      ? ([carry?.jointMode, "active"] as const).find((mode) => !!mode && allowsMode(mode)) || ""
       : "";
   const [variant, setVariant] = useState(startingChoice.variant || (carriedMode ? joinJointVariant(startingChoice.movement, carriedMode) : ""));
   // Goniometry stores the movement and its mode in one variant string; the
@@ -284,7 +352,14 @@ export default function RecordTestDialog({
   const [jointMovement, setJointMovement] = useState(startingChoice.movement);
   const [jointMode, setJointMode] = useState<JointMode | "">(startingChoice.mode || carriedMode);
   const [side, setSide] = useState<"" | "left" | "right">(carry?.side ?? "");
-  const [editor, setEditor] = useState<EditorState>(() => emptyEditorState(startKey ? outcomeMeasure(startKey) : null));
+  // In a guided check what is already known is one line until Change is
+  // tapped; what is not known yet is asked.
+  const [askSide, setAskSide] = useState(!embedded || !carry?.side);
+  const [askMode, setAskMode] = useState(!embedded || !(startingChoice.mode || carriedMode));
+  const [editor, setEditor] = useState<EditorState>(() => {
+    const empty = emptyEditorState(startKey ? outcomeMeasure(startKey) : null);
+    return embedded?.answeredBefore ? { ...empty, answers: embedded.answeredBefore.answers } : empty;
+  });
   const [useTimer, setUseTimer] = useState(true);
   const [timerRun, setTimerRun] = useState(0);
   const [walks, setWalks] = useState<SixMinuteWalkResult[]>([]);
@@ -305,6 +380,7 @@ export default function RecordTestDialog({
   const [saving, setSaving] = useState(false);
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
   const [angleOpen, setAngleOpen] = useState(false);
+  const canMeasureOnCall = useCanMeasureOnCall();
   const savingRef = useRef(false);
   const { confirm, dialog: confirmDialog } = useConfirm();
   // Once the person chose "Save anyway" for a clock that reads ahead, the
@@ -495,7 +571,7 @@ export default function RecordTestDialog({
       }
       const variantLabel = measure.variants?.find((v) => v.key === variant)?.label;
       show(
-        `${measure.label}${variantLabel ? ` (${variantLabel})` : ""} recorded: ${formatReading(measurement.value, measure.decimals, measure.unit)}${
+        `${measure.label}${variantLabel ? ` (${variantLabel})` : ""} recorded: ${measureReading(measure.key, measurement.value, measure.decimals, measure.unit)}${
           patientName ? ` for ${patientName}` : ""
         }`
       );
@@ -600,8 +676,13 @@ export default function RecordTestDialog({
           ? entry.problem
           : entry?.value == null
             ? "Take the reading first."
-            : null;
-  const hasResultNow = !!measure && entry?.value != null && !entry.problem;
+            : outOfRange(measure.key, entry.value) ??
+              (measure.key === "joint_range" ? straighteningProblem(variant, entry.value) : null) ??
+              // Said before Save, not as a refusal after it.
+              (needsMedicationState(measure.key, profileKind) && !(cond.medicationState && cond.lastDoseTime.trim())
+                ? "Say ON or OFF, and the time of the last dose."
+                : null);
+  const hasResultNow = !!measure && entry?.value != null && missingNow === null;
   const readingValue = entry?.value ?? null;
   const readingItems = entry?.items != null ? JSON.stringify(entry.items) : null;
   useEffect(() => {
@@ -633,8 +714,20 @@ export default function RecordTestDialog({
 
   function resultSection(m: OutcomeMeasure): ReactNode {
     if (m.scoreSheet) {
+      const sheet = <ScoreSheetEditor measure={m} sheet={m.scoreSheet} answers={editor.answers} onChange={(answers) => patchEditor({ answers })} />;
+      const questions = embedded?.answeredBefore ? prepQuestions(m.key) : null;
+      if (!questions) return sheet;
       return (
-        <ScoreSheetEditor measure={m} sheet={m.scoreSheet} answers={editor.answers} onChange={(answers) => patchEditor({ answers })} />
+        <AnsweredBefore
+          note={embedded!.answeredBefore!.note}
+          answered={answeredCount(editor.answers)}
+          total={editor.answers.length}
+          complete={prepAnswersComplete(questions, editor.answers)}
+          hardest={hardestTasks(questions, editor.answers)}
+          score={entry?.value != null ? formatReading(entry.value, m.decimals, m.unit) : null}
+        >
+          {sheet}
+        </AnsweredBefore>
       );
     }
     if (m.readings && m.checklist) {
@@ -801,8 +894,10 @@ export default function RecordTestDialog({
         <TrialsEditor
           measure={m}
           texts={editor.trialTexts}
+          straightening={m.key === "joint_range" && jointMovement === "knee_extension"}
           onTexts={(trialTexts) => patchEditor({ trialTexts })}
-          maxTrials={maxTrialsFor(m)}
+          // In a guided check the next box comes once the last one is filled.
+          maxTrials={embedded ? Math.min(maxTrialsFor(m), editor.trialTexts.findLastIndex((t) => t.trim() !== "") + 2) : maxTrialsFor(m)}
         />
       ) : m.grades || m.capture === "rating" ? (
         <ChoiceButtons measure={m} label={`${m.plainName} (${m.label})`} value={editor.choice} onChange={(choice) => patchEditor({ choice })} large={!!embedded} />
@@ -853,26 +948,55 @@ export default function RecordTestDialog({
   // number it sends goes where a typed one would, marked as estimated over
   // video, like the image tool's.
   const cameraMovement = measure?.key === "joint_range" ? jointMovement : measure?.key ?? null;
+  // `instead` is the reading this one corrects: it takes that one's place, and
+  // changes nothing if the box has been typed over since.
+  const takeCameraReading = (value: number, instead?: number) => {
+    if (!measure) return;
+    if (measure.capture === "trials" && measure.trials) {
+      const room = maxTrialsFor(measure);
+      const texts = Array.from({ length: room }, (_, i) => editor.trialTexts[i] ?? "");
+      const at = instead === undefined ? texts.findIndex((t) => t.trim() === "") : texts.lastIndexOf(String(instead));
+      if (at < 0 && instead !== undefined) return;
+      texts[at < 0 ? room - 1 : at] = String(value);
+      patchEditor({ trialTexts: texts });
+    } else {
+      patchEditor({ numberText: String(value) });
+    }
+    patchCond({ setting: "video", estimatedFromImage: true });
+  };
+  const readingSide = side === "left" || side === "right" ? side : null;
+  // On a laptop the call itself is measured, and the other two ways fold away
+  // under it: one clear button, not three.
+  const onCall = !!embedded && canMeasureOnCall && callMeasures(cameraMovement);
   const cameraAsk =
     embedded && measure && cameraMovement && embedded.cameraMovements?.includes(cameraMovement) ? (
       <CameraAskControl
         runId={embedded.run.runId}
         stepId={embedded.run.stepId}
         movement={cameraMovement}
-        side={side === "left" || side === "right" ? side : null}
-        onUse={(value) => {
-          if (measure.capture === "trials" && measure.trials) {
-            const room = maxTrialsFor(measure);
-            const texts = Array.from({ length: room }, (_, i) => editor.trialTexts[i] ?? "");
-            const at = texts.findIndex((t) => t.trim() === "");
-            texts[at < 0 ? room - 1 : at] = String(value);
-            patchEditor({ trialTexts: texts });
-          } else {
-            patchEditor({ numberText: String(value) });
-          }
-          patchCond({ setting: "video", estimatedFromImage: true });
-        }}
+        side={readingSide}
+        onUse={takeCameraReading}
       />
+    ) : null;
+
+  const fromImage =
+    measure?.key === "joint_range" && jointMovement && canMeasureFromImage(jointMovement) ? (
+      <div className="rounded-xl border border-teal-200 bg-teal-50/60 p-3">
+        <button
+          type="button"
+          data-testid="measure-from-image"
+          onClick={() => setAngleOpen(true)}
+          disabled={!side || !jointMode}
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-teal-700 bg-white px-4 text-sm font-bold text-teal-900 hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          <i aria-hidden className="fa-solid fa-camera" /> Measure from an image
+        </button>
+        <p className="mt-1 text-xs text-slate-700">
+          {!side || !jointMode
+            ? "Choose the side and active or passive first."
+            : "For a video session: tap the joint on a screenshot and the angle is worked out for you. It is an estimate, and the photo is not saved."}
+        </p>
+      </div>
     ) : null;
 
   const angleTool =
@@ -953,9 +1077,35 @@ export default function RecordTestDialog({
       )
     ) : null;
   const resultFirst = !!embedded && (!fields?.medication || medicationOutside);
+  /** What is already decided for this step, as one line with a Change. */
+  const settled = [
+    measure?.sided && side && !askSide ? `${SIDE_LABEL[side]} side` : null,
+    measure?.key === "joint_range" && jointMode && !askMode ? (jointMode === "active" ? "Active (they move it themselves)" : "Passive (someone moves it for them)") : null,
+  ].filter((t): t is string => t !== null);
+
+  const howToMeasure = landmark ? (
+      <details open={!!embedded} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800">
+        <summary className="flex min-h-[44px] cursor-pointer items-center font-semibold text-teal-900">
+          How to measure {movementLabel(jointMovement)?.toLowerCase()}
+        </summary>
+        <dl className="mt-1 grid gap-x-3 gap-y-1.5 pb-2 sm:grid-cols-[8rem_1fr]">
+          <dt className="font-semibold text-slate-700">Position</dt>
+          <dd>{landmark.position}</dd>
+          <dt className="font-semibold text-slate-700">Centre of the goniometer</dt>
+          <dd>{landmark.centre}</dd>
+          <dt className="font-semibold text-slate-700">Fixed arm</dt>
+          <dd>{landmark.fixedArm}</dd>
+          <dt className="font-semibold text-slate-700">Moving arm</dt>
+          <dd>{landmark.movingArm}</dd>
+        </dl>
+        {landmark.note && <p className="pb-1 text-xs text-slate-700">{landmark.note}</p>}
+        <p className="pb-2 text-xs text-slate-700">{JOINT_READING_RULE}</p>
+      </details>
+  ) : null;
+
   const howItWasDone =
     measure && fields ? (
-                <HowItWasDone embedded={!!embedded} openByDefault={!!fields.medication && !medicationOutside}>
+                <HowItWasDone folded={!!embedded && !resultFirst}>
 
                   {!embedded && (
                   <fieldset>
@@ -1206,7 +1356,11 @@ export default function RecordTestDialog({
                       className={`mt-1 ${FIELD}`}
                     >
                       <option value="">Choose</option>
-                      {JOINT_MOVEMENTS.map((mv) => (
+                      {/* A guided check's step takes only its own movements: any
+                          other one was offered here and refused on save. */}
+                      {JOINT_MOVEMENTS.filter(
+                        (mv) => !allowedVariants || allowedVariants.some((v) => splitJointVariant(v)?.movement === mv.key)
+                      ).map((mv) => (
                         <option key={mv.key} value={mv.key}>
                           {mv.label}
                         </option>
@@ -1214,6 +1368,7 @@ export default function RecordTestDialog({
                     </select>
                   </div>
                   )}
+                  {askMode && (
                   <fieldset>
                     <legend className="text-sm font-semibold text-slate-900">Active or passive?</legend>
                     <div className="mt-1 flex gap-2">
@@ -1232,6 +1387,7 @@ export default function RecordTestDialog({
                       Active and passive are drawn as separate lines and never compared with each other. Keep to the same one each time.
                     </p>
                   </fieldset>
+                  )}
                 </>
               ) : (
                 measure?.variants && !(allowedVariants && allowedVariants.length === 1) && (
@@ -1260,7 +1416,7 @@ export default function RecordTestDialog({
                 )
               )}
 
-              {measure?.sided && (
+              {measure?.sided && askSide && (
                 <fieldset>
                   <legend className="text-sm font-semibold text-slate-900">Which side?</legend>
                   <div className="mt-1 flex gap-2">
@@ -1276,44 +1432,25 @@ export default function RecordTestDialog({
                 </fieldset>
               )}
 
-              {landmark && (
-                <details className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800">
-                  <summary className="flex min-h-[44px] cursor-pointer items-center font-semibold text-teal-900">
-                    How to measure {movementLabel(jointMovement)?.toLowerCase()}
-                  </summary>
-                  <dl className="mt-1 grid gap-x-3 gap-y-1.5 pb-2 sm:grid-cols-[8rem_1fr]">
-                    <dt className="font-semibold text-slate-700">Position</dt>
-                    <dd>{landmark.position}</dd>
-                    <dt className="font-semibold text-slate-700">Centre of the goniometer</dt>
-                    <dd>{landmark.centre}</dd>
-                    <dt className="font-semibold text-slate-700">Fixed arm</dt>
-                    <dd>{landmark.fixedArm}</dd>
-                    <dt className="font-semibold text-slate-700">Moving arm</dt>
-                    <dd>{landmark.movingArm}</dd>
-                  </dl>
-                  {landmark.note && <p className="pb-1 text-xs text-slate-700">{landmark.note}</p>}
-                  <p className="pb-2 text-xs text-slate-700">{JOINT_READING_RULE}</p>
-                </details>
-              )}
-
-              {measure?.key === "joint_range" && jointMovement && canMeasureFromImage(jointMovement) && (
-                <div className="rounded-xl border border-teal-200 bg-teal-50/60 p-3">
+              {settled.length > 0 && (
+                <p data-testid="settled-choices" className="flex flex-wrap items-center gap-x-3 text-base font-semibold text-slate-900">
+                  <span>{settled.join(" \u00b7 ")}</span>
                   <button
                     type="button"
-                    data-testid="measure-from-image"
-                    onClick={() => setAngleOpen(true)}
-                    disabled={!side || !jointMode}
-                    className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-teal-700 bg-white px-4 text-sm font-bold text-teal-900 hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 disabled:cursor-not-allowed disabled:opacity-60"
+                    onClick={() => {
+                      setAskSide(true);
+                      setAskMode(true);
+                    }}
+                    className="min-h-[44px] text-sm font-bold text-teal-900 underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
                   >
-                    <i aria-hidden className="fa-solid fa-camera" /> Measure from an image
+                    Change
                   </button>
-                  <p className="mt-1 text-xs text-slate-700">
-                    {!side || !jointMode
-                      ? "Choose the side and active or passive first."
-                      : "For a video session: tap the joint on a screenshot and the angle is worked out for you. It is an estimate, and the photo is not saved."}
-                  </p>
-                </div>
+                </p>
               )}
+
+              {!embedded && howToMeasure}
+
+              {!embedded && fromImage}
             </section>
 
             {measure && fields && (
@@ -1323,8 +1460,15 @@ export default function RecordTestDialog({
 
                 {/* 3. The result */}
                 <section className="space-y-3">
-                  <h3 className="font-display text-base font-bold text-slate-900">The result</h3>
-                  {cameraAsk}
+                  <h3 className={embedded ? "sr-only" : "font-display text-base font-bold text-slate-900"}>The result</h3>
+                  {onCall && cameraMovement ? (
+                      <CallMeasure movement={cameraMovement} side={readingSide} onUse={takeCameraReading} />
+                  ) : (
+                    <>
+                      {cameraAsk}
+                      {embedded && !cameraAsk && fromImage}
+                    </>
+                  )}
                   {resultSection(measure)}
                   {timer && !trialsOnly && timerOn && !editor.timer && (
                     <button
@@ -1359,16 +1503,27 @@ export default function RecordTestDialog({
                   )}
                 </section>
 
-                {resultFirst && howItWasDone}
-
                 {/* 4. Last time and this time */}
+                {embedded ? (
+                  !(measure.sided && !side) && !(measure.variants && !variant) && (
+                  <p data-testid="last-time" className="text-sm text-slate-700">
+                    {previous ? (
+                      <>
+                        Last time <strong className="text-slate-900">{measureReading(measure.key, previous.value, previous.decimals, previous.unit)}</strong>, {formatClinicDate(previous.measuredAt)}
+                      </>
+                    ) : (
+                      "Nothing recorded before today."
+                    )}
+                  </p>
+                  )
+                ) : (
                 <section aria-label="Last reading and this one" className="grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3">
                   <div>
                     <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">Last time</p>
                     {previous ? (
                       <>
                         <p className="font-display text-xl font-bold text-slate-900">
-                          {formatReading(previous.value, previous.decimals, previous.unit)}
+                          {measureReading(measure.key, previous.value, previous.decimals, previous.unit)}
                         </p>
                         <p className="text-xs text-slate-600">{formatClinicDate(previous.measuredAt)}</p>
                       </>
@@ -1386,19 +1541,20 @@ export default function RecordTestDialog({
                     <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">This time</p>
                     {entry?.value != null ? (
                       <p className="font-display text-xl font-bold text-teal-900">
-                        {formatReading(entry.value, measure.decimals, measure.unit)}
+                        {measureReading(measure.key, entry.value, measure.decimals, measure.unit)}
                       </p>
                     ) : (
                       <p className="text-sm text-slate-600">Not entered yet.</p>
                     )}
                   </div>
                 </section>
+                )}
                 {(otherSide || lagNow) && (
                   <section aria-label="Other side and extension lag" className="space-y-1 rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800">
                     {otherSide && (
                       <p>
                         <span className="font-semibold">Other side ({SIDE_LABEL[otherSide.side].toLowerCase()}):</span>{" "}
-                        {formatReading(otherSide.value, otherSide.decimals, otherSide.unit)}
+                        {measureReading(measure.key, otherSide.value, otherSide.decimals, otherSide.unit)}
                         <span className="text-slate-600"> on {formatClinicDate(otherSide.measuredAt)} - the best normal for this joint.</span>
                       </p>
                     )}
@@ -1413,6 +1569,21 @@ export default function RecordTestDialog({
                       </p>
                     )}
                   </section>
+                )}
+
+                {/* 5. Everything a guided check can do without, in one fold. */}
+                {embedded && resultFirst && (
+                  <details data-testid="step-more" className="rounded-xl border border-slate-200 px-3">
+                    <summary className="flex min-h-[44px] cursor-pointer items-center text-sm font-semibold text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600">
+                      {landmark ? "More: other ways to measure, how it was done" : "More: how it was done"}
+                    </summary>
+                    <div className="space-y-4 pb-3 pt-1">
+                      {onCall && cameraAsk}
+                      {(onCall || cameraAsk) && fromImage}
+                      {howToMeasure}
+                      {howItWasDone}
+                    </div>
+                  </details>
                 )}
               </>
             )}
@@ -1436,7 +1607,7 @@ export default function RecordTestDialog({
           </p>
         ) : (
           <p className="text-[13px] text-slate-600">
-            {previous ? `Last time ${formatReading(previous.value, previous.decimals, previous.unit)}, ${formatClinicDate(previous.measuredAt)}` : "Nothing recorded yet."}
+            {previous ? `Last time ${measureReading(measure.key, previous.value, previous.decimals, previous.unit)}, ${formatClinicDate(previous.measuredAt)}` : "Nothing recorded yet."}
           </p>
         )}
       </div>

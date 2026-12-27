@@ -64,7 +64,7 @@ Consultation first, how a course of treatment is bought, the therapist lock, wha
   each recommendation with the purchase it became
   (`src/lib/adminProgrammesServer.ts`) and decides one stage per row in
   `programmeStage` (`src/lib/programmePipeline.ts`): the pipeline
-  *Waiting approval -> With patient -> Paid - nothing booked -> In progress
+  *Waiting approval -> With patient -> Bought - nothing booked -> In progress
   -> Completed*, and the stops *Declined, Not approved, Withdrawn, Lapsed,
   Expired, Refunded*. A purchase's own state wins over its plan's, and an
   abandoned checkout is not a programme. The pipeline tiles count over
@@ -74,7 +74,7 @@ Consultation first, how a course of treatment is bought, the therapist lock, wha
   in the URL as `pg_*`. The drawer is the programme's whole story
   (`buildProgrammeTimeline`), its sessions, its money (Money scope only)
   and the controls its scope can call: approve / turn down, withdraw,
-  change therapist or extend expiry (the existing purchase modals), refund
+  change therapist or give more time (the existing purchase modals), refund
   what is left (Money's own route), and a link to its sessions in All
   Sessions. **Recommendations** (manage only) is the approval queue that
   used to be on Sessions, unchanged apart from carrying the ID.
@@ -107,7 +107,12 @@ Consultation first, how a course of treatment is bought, the therapist lock, wha
      **skipped rather than substituted** -- someone who asked for five
      o'clock and was handed nine in the evening because it was the only
      slot clearing the lead time has been given a schedule they did not ask
-     for, and a day later there is a five o'clock free. And it **stops at
+     for, and a day later there is a five o'clock free. The exception is an
+     hour the roster says is **taken** (`isOpen`, once the open hours
+     arrive): that day uses its nearest free hour, so the run keeps its
+     count and its spacing. The dialog lays the run out again then, unless
+     the patient has already edited it, and never proposes a time inside
+     the free-cancel window. And it **stops at
      the validity**, returning fewer than asked rather than proposing
      sessions the patient would lose.
   3. **The dashboard keeps asking.** Sessions paid for and not in the diary
@@ -342,13 +347,13 @@ Consultation first, how a course of treatment is bought, the therapist lock, wha
   as closed (`isReferralClosed`), and on a database without it the route
   falls back to `declined` with the reason "Withdrawn by the referring
   partner." The partner's filters list every real status, including
-  Registration link sent.
+  Waiting for patient to sign up.
 - **A referral carries a phone number, because the clinic rings before it
   links.** `patient_referrals.patient_phone` is collected on the hospital's
   own form (required, validated through `PhoneNumberField` /
   `isValidStoredPhone` like every other number in the app) and rendered with
-  `preferred_language` directly under the patient's name on Admin → People →
-  Partners → Patient Referrals. A referral is the one flow where the clinic
+  `preferred_language` first in the opened row on Admin → People → Hospitals →
+  Referrals. A referral is the one flow where the clinic
   must reach someone who has no account yet: the admin agrees a time with
   them and only then sends the registration link. The column is nullable -
   every referral already on file predates it - and is read in its **own
@@ -374,13 +379,18 @@ Consultation first, how a course of treatment is bought, the therapist lock, wha
   `unknown`, never a guessed zero) and `referralLinkNeedsFollowUp` (at the
   threshold, `referralReminderDays`, 3 by default until a settings column
   exists; or unknown). The partner's card reads `hospitalReferralLinkNote`
-  ("Registration link sent 4 days ago. The patient hasn't registered yet, so
-  the clinic will follow up with them.") - no "send again" button, because
-  the app sends no email: the clinic copies the link and sends it by hand.
-  The clinic gets **Referral links not used** in Needs you, opening People ->
+  ("Accepted 4 days ago. The patient hasn't signed up yet, so the clinic will
+  follow up with them.") - no "send again" button, because the app sends
+  nothing: the clinic sends the link itself, with **Send by WhatsApp** on the
+  row (`CopyInviteLinkButton`: the patient's number and the message filled in,
+  `referralInviteMessage`, no health detail) or Copy link. So no label on
+  either side says "sent" (it was "Registration link sent", which nobody
+  knew): `invite_sent` reads "Waiting for patient to sign up", and the link's
+  age is when it was **made**.
+  The clinic gets **Referral links nobody has used** on its To-do list, opening People ->
   Partners on `view=link_unused`, a chip of its own (`invite_unused`) so the
   count opens exactly the rows it counted, each card saying how old its link
-  is beside the existing Copy link button. Every read of the column is
+  is beside those two buttons. Every read of the column is
   isolated: unreadable costs the notes and the queue, never the list.
   `e2e/hospital-referrals.spec.ts` REF-006, REF-007.
 
@@ -422,7 +432,15 @@ Consultation first, how a course of treatment is bought, the therapist lock, wha
   one place and an email that recomputed it could disagree with the screen.
   An empty month sends nothing. Both are the `partner` email kind ("Hospital
   partner updates" on Settings -> Emails). `e2e/hospital-referrals.spec.ts`
-  REF-QR.
+  REF-QR. **Sending says so where the person is looking**: the form is
+  replaced by a short card, so *Referral sent* is brought into view once it is
+  on the page, and an error shows beside the button, not at the top. The
+  condition chips sit outside the issue's `<label>`: inside it, tapping the
+  words pressed the first chip. *Print the poster* prints `QrPoster` alone
+  (`.print-poster`, globals.css), one A4 page, never the form. The link on
+  it is the live domain on the live site, whatever address the page was opened
+  at (`printedLinkOrigin`, `src/lib/seo.ts`): a poster cannot be corrected
+  later. Elsewhere it is the address in use. REF-008, REF-009.
 
 - **Care-plan and programme routes check ids and text before they read.**
   Thirteen of them answered a malformed id or a wrong-type field with 500:
@@ -444,3 +462,12 @@ Consultation first, how a course of treatment is bought, the therapist lock, wha
   uuid is refused with the same "invalid or already used" answer as an
   unknown one, instead of "we couldn't check this invite, try again" (503).
   `e2e/money-referral-edge-cases.spec.ts` MR-001 and MR-003.
+
+- **People -> Hospitals is three lists of one-line rows** (`FoldRow`):
+  referrals, enquiries, partners. A closed row says who, from where and what it
+  is waiting for; the phone number, the consent and the one form that answers
+  are a tap away. Every referral used to stand open with its form, its calendar
+  and four buttons, so ten of them were a very long phone screen. What is
+  inside is drawn on the first opening, because `AssignReferralForm` asks the
+  server for free hours as it appears, and stays drawn after that so nothing
+  half-typed is lost. A new control for one of these goes inside the row.

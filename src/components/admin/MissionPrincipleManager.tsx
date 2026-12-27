@@ -45,13 +45,11 @@ export type MissionPrincipleRecord = {
 export default function MissionPrincipleManager({
   kind,
   rows,
-  heading,
   blurb,
   noun,
 }: {
   kind: MissionPrincipleKind;
   rows: MissionPrincipleRecord[];
-  heading: string;
   blurb: string;
   /** What one row is called, in the owner's words: "promise" / "limit". */
   noun: string;
@@ -181,9 +179,8 @@ export default function MissionPrincipleManager({
   }
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-      <h2 className="font-display font-bold text-lg text-slate-800 mb-1">{heading}</h2>
-      <p className="text-xs text-slate-500 mb-4">{blurb}</p>
+    <div>
+      <p className="text-sm text-slate-600 mb-4">{blurb}</p>
 
       {order.length === 0 ? (
         <p className="text-xs text-slate-500 py-4 text-center">
@@ -305,7 +302,7 @@ export default function MissionPrincipleManager({
           <button
             type="button"
             onClick={() => setAddingNew(true)}
-            className="bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-4 py-2 rounded-xl transition"
+            className="bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold px-4 py-2 rounded-xl transition"
           >
             + Add {noun}
           </button>
@@ -393,7 +390,7 @@ function MissionPrincipleForm({
           maxLength={MAX_PRINCIPLE_TITLE_LENGTH}
           className="w-full p-2 rounded-lg border border-slate-300"
         />
-        <p className="text-[11px] text-slate-400 mt-1">A few words. This is the headline.</p>
+        <p className="text-[11px] text-slate-500 mt-1">A few words. This is the headline.</p>
       </div>
       <div>
         <label className="block font-semibold mb-1" htmlFor={`principle-body-${kind}-${row?.id ?? "new"}`}>
@@ -408,7 +405,7 @@ function MissionPrincipleForm({
           maxLength={MAX_PRINCIPLE_BODY_LENGTH}
           className="w-full p-2 rounded-lg border border-slate-300"
         />
-        <p className="text-[11px] text-slate-400 mt-1">
+        <p className="text-[11px] text-slate-500 mt-1">
           One line, and something a patient could check. Keep it to what actually happens.
         </p>
       </div>

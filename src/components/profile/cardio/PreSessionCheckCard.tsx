@@ -65,7 +65,7 @@ export default function PreSessionCheckCard({ view, setup }: { view: CardioView;
             <i aria-hidden className="fa-solid fa-clipboard-check text-xs" />
             Take the readings
           </button>
-          <RecordTestButton setup={setup} measureKey="six_minute_walk" label="Start the six-minute walk" icon="fa-person-walking" primary />
+          <RecordTestButton setup={setup} measureKey="six_minute_walk" label="Start the six-minute walk" icon="fa-person-walking" />
         </div>
       )}
       {open && setup && <SafetyCheckDialog setup={setup} onClose={() => setOpen(false)} />}

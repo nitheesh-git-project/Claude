@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import ExercisePicture from "@/components/exercises/ExercisePicture";
+import ExerciseMovie from "@/components/exercises/ExerciseMovie";
 import Spinner from "@/components/system/Spinner";
 import { buildExerciseDisplay, type LiveDisplayText } from "@/lib/assessmentRun";
 import { exerciseByKey } from "@/lib/exerciseLibrary";
@@ -46,6 +46,7 @@ export default function TeachingLoop({
   ensureSetup,
   onMark,
   onPreview,
+  saveLabel,
   onChangePlan,
 }: {
   runId: string;
@@ -60,6 +61,8 @@ export default function TeachingLoop({
   ensureSetup: () => Promise<CockpitFailure | null>;
   onMark: (event: TeachingEvent) => void;
   onPreview: (text: LiveDisplayText | null) => void;
+  /** What the cockpit's Save button says on this step. */
+  saveLabel: string;
   onChangePlan: () => void;
 }) {
   const keys = plan.items.map((i) => i.exerciseKey);
@@ -222,8 +225,8 @@ export default function TeachingLoop({
       </ol>
 
       <div className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-slate-50 p-3.5 sm:flex-row sm:items-start" data-testid="teach-current">
-        <div className="mx-auto w-40 shrink-0 sm:mx-0 sm:w-44">
-          <ExercisePicture picture={exercise.picture} name={exercise.name} tone="light" />
+        <div className="mx-auto w-full max-w-xs shrink-0 sm:mx-0 sm:w-64">
+          <ExerciseMovie key={exercise.key} picture={exercise.picture} name={exercise.name} />
         </div>
         <div className="min-w-0 flex-1 space-y-2">
           <h3 className="font-display text-xl font-extrabold text-slate-900">{exercise.name}</h3>
@@ -374,7 +377,7 @@ export default function TeachingLoop({
 
       {allDone && (
         <p className="rounded-xl border border-teal-300 bg-teal-50 px-4 py-3 text-base font-semibold text-teal-950" data-testid="teach-all-marked">
-          All {keys.length} exercises are marked. Tap Save and next.
+          All {keys.length} exercises are marked. Tap {saveLabel}.
         </p>
       )}
 

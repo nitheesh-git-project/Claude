@@ -230,6 +230,21 @@ test.describe("Catalog cover images", () => {
     expect(await img.evaluate((el) => getComputedStyle(el).objectPosition)).toBe(
       `${FOCAL_X}% ${FOCAL_Y}%`
     );
+
+    // The white cross carries its own dark disc: on a pale photograph a
+    // see-through one vanished. Painted over white, the worst case.
+    const close = dialog.getByRole("button", { name: /close/i }).first();
+    const disc = await close.evaluate((el) => {
+      const ctx = document.createElement("canvas").getContext("2d")!;
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, 1, 1);
+      ctx.fillStyle = getComputedStyle(el).backgroundColor;
+      ctx.fillRect(0, 0, 1, 1);
+      return Math.max(...Array.from(ctx.getImageData(0, 0, 1, 1).data).slice(0, 3));
+    });
+    expect(disc, "the close button's disc over a white picture").toBeLessThan(140);
+    const closeBox = await close.boundingBox();
+    expect(Math.round(closeBox!.width)).toBeGreaterThanOrEqual(44);
   });
 
   test("CI-009 nothing is laid over the photograph in the dialog", async ({ page }) => {
@@ -273,9 +288,9 @@ test.describe("Catalog cover images", () => {
     // column with its own default, so asserting a label here would fail on a
     // catalogue somebody had worded differently -- which is a passing product
     // and a broken test.
-    // The condition is listed twice since home visits are priced per
-    // condition (an online card and a home-visit card); either will do.
-    await expect(page.getByText("Cover point one").first()).toBeVisible();
+    // The video list, which the page opens on; the home-visit list is the
+    // other choice at the top (BookingModeSwitch). A compact card leaves its
+    // points to the pop-up, read below.
     await expect(
       page.locator(`a[href="/book?category=${categoryLinkKey}"]`).first()
     ).toBeVisible();
@@ -283,13 +298,14 @@ test.describe("Catalog cover images", () => {
     // A tap on the card opens the same detail pop-up a visitor gets on
     // /conditions (it did nothing on the dashboard), with booking inside it.
     // Tap until it opens: a tap before the dashboard has hydrated is dropped.
-    const details = page.getByRole("button", { name: /^View full details for/ }).first();
+    const details = page.getByRole("button", { name: `View full details for ${CATEGORY_TITLE}` }).first();
     const dialog = page.getByRole("dialog").filter({ has: page.locator('a[href^="/book"]') });
     await expect(async () => {
       if (!(await dialog.isVisible())) await details.click();
       await expect(dialog).toBeVisible({ timeout: 3_000 });
     }).toPass({ timeout: 30_000 });
     await expect(dialog.locator('a[href^="/book"]').first()).toBeVisible();
+    await expect(dialog.getByText("Cover point one").first()).toBeVisible();
   });
 
   test("CI-011 a row with no cover still renders at the same height", async ({ page }) => {

@@ -118,3 +118,77 @@ export function refundsFor(
 ): PaymentRefunds {
   return (paymentId && map.get(paymentId)) || EMPTY;
 }
+
+/**
+ * A `payments` row with what was refunded against it.
+ *
+ * The ledger records a capture and is never written again, so its own
+ * `refunded_paise` and status stay as they were on the day it was paid. Any
+ * screen that says what became of a payment reads it through here, from the
+ * same map Transactions uses, so the two cannot disagree and a refund made
+ * before the screen existed is counted too.
+ */
+export function withRefunds<
+  P extends {
+    status: string;
+    amount_paise: number | null;
+    captured_amount_paise?: number | null;
+    refunded_paise: number | null;
+    razorpay_payment_id: string | null;
+  },
+>(payment: P, map: Map<string, PaymentRefunds>): P {
+  if (payment.status !== "captured") return payment;
+  const paid = payment.captured_amount_paise ?? payment.amount_paise ?? 0;
+  const refunded = Math.min(paid, refundsFor(map, payment.razorpay_payment_id).refundedPaise);
+  if (refunded <= 0) return payment;
+  return { ...payment, status: refunded >= paid ? "refunded" : "partially_refunded", refunded_paise: refunded };
+}
+
+/** A refund as a dated list wants it, whichever of the two sources knew it. */
+export type RefundEntry = {
+  razorpay_refund_id: string;
+  amount_paise: number;
+  status: string;
+  appointment_id: string | null;
+  patient_id: string | null;
+  first_seen_at: string;
+  processed_at: string | null;
+  failed_at: string | null;
+  gateway_created_at: string | null;
+  /** Given back by hand, so it never went through Razorpay. */
+  byHand?: boolean;
+};
+
+/**
+ * Every refund, once: Razorpay's own list, then the ones only a session
+ * remembers (made before that list existed, or handed back in cash). A session
+ * the list already covers adds nothing, so no refund is counted twice.
+ */
+export function everyRefund<R extends RefundEntry>(
+  mirror: readonly R[],
+  sessions: readonly (SessionRefundRow & { id: string; patient_id: string; cancelled_at?: string | null; completed_at?: string | null; slot_time?: string | null })[]
+): (R | RefundEntry)[] {
+  const covered = new Set(mirror.filter((r) => r.status === "processed").map((r) => r.appointment_id));
+  const ids = new Set(mirror.map((r) => r.razorpay_refund_id));
+  const out: (R | RefundEntry)[] = [...mirror];
+  for (const s of sessions) {
+    if (covered.has(s.id) || (s.refund_id && ids.has(s.refund_id))) continue;
+    const paise = refundedPaiseOf(s);
+    // Older rows carry no refund date; the day the session ended is the nearest one known.
+    const at = s.refunded_at ?? s.cancelled_at ?? s.completed_at ?? s.slot_time ?? null;
+    if (paise <= 0 || !at) continue;
+    out.push({
+      razorpay_refund_id: s.refund_id ?? `session-${s.id}`,
+      amount_paise: paise,
+      status: "processed",
+      appointment_id: s.id,
+      patient_id: s.patient_id,
+      first_seen_at: at,
+      processed_at: at,
+      failed_at: null,
+      gateway_created_at: null,
+      byHand: !s.razorpay_payment_id,
+    });
+  }
+  return out;
+}

@@ -122,6 +122,7 @@ test.describe("deleting an account", () => {
       const row = page.locator("li:visible").filter({ hasText: `${MARKER} admin` }).first();
       await expect(row).toBeVisible({ timeout: 60_000 });
       await row.scrollIntoViewIfNeeded();
+      await row.getByRole("button", { name: /^Manage / }).click();
       await row.locator("button", { hasText: "Delete account" }).first().click();
       const dialog = await chooseReason(page);
       // Without a reason nothing is sent; with one, it goes.
@@ -135,7 +136,7 @@ test.describe("deleting an account", () => {
       // GoTrue reporting success is not the same as the row being gone --
       // which is the distinction the route re-reads the profile for.
       //
-      // Scoped to the dialog: every admin screen stays mounted behind
+      // Scoped to the dialog: every opened admin screen stays mounted behind
       // `hidden`, and the activity feed on another screen carries the words
       // "Deleted an account" the moment this succeeds.
       await expect(
@@ -200,6 +201,7 @@ test.describe("deleting an account", () => {
       const row = page.locator("li:visible").filter({ hasText: `${MARKER} held` }).first();
       await expect(row).toBeVisible({ timeout: 60_000 });
       await row.scrollIntoViewIfNeeded();
+      await row.getByRole("button", { name: /^Manage / }).click();
       await row.locator("button", { hasText: "Delete account" }).first().click();
 
       // It names what is behind the account before anything happens...

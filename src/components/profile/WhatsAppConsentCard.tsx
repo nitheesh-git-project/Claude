@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "@/lib/useRouter";
 import { useToast } from "@/lib/toast";
+import SwitchButton from "@/components/SwitchButton";
 
 /** The patient's own switch for WhatsApp messages about their sessions. */
 export default function WhatsAppConsentCard({ granted, readFailed, number }: { granted: boolean; readFailed: boolean; number: string | null }) {
@@ -49,19 +50,12 @@ export default function WhatsAppConsentCard({ granted, readFailed, number }: { g
           {!number && <p className="mt-1 text-sm text-amber-900">Add your mobile number above first.</p>}
           {readFailed && <p className="mt-1 text-sm text-amber-900">We couldn&apos;t check your choice just now, so it shows as off. Refresh to try again.</p>}
         </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={on}
+        <SwitchButton
+          on={on}
           aria-label="Send me WhatsApp messages about my sessions"
           disabled={busy || readFailed || (!on && !number)}
           onClick={() => void toggle()}
-          className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 disabled:opacity-60"
-        >
-          <span className={`relative inline-block h-6 w-11 rounded-full transition ${on ? "bg-teal-700" : "bg-slate-300"}`}>
-            <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition ${on ? "left-[22px]" : "left-0.5"}`} />
-          </span>
-        </button>
+        />
       </div>
       {error && (
         <p role="alert" className="mt-2 text-sm font-semibold text-red-700">

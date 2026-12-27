@@ -19,6 +19,7 @@ export default function FilterChips<T extends string>({
   choices,
   label,
   className = "",
+  menuOnPhone = false,
 }: {
   value: T;
   onChange: (next: T) => void;
@@ -26,12 +27,15 @@ export default function FilterChips<T extends string>({
   /** Screen-reader name for the group, e.g. "Filter referrals". */
   label: string;
   className?: string;
+  /** One drop-down on a phone, for a list with more choices than fit on a
+   *  line: seven chips filled four rows before the first result. */
+  menuOnPhone?: boolean;
 }) {
-  return (
+  const chips = (
     <div
       role="group"
       aria-label={label}
-      className={`mb-4 inline-flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1 ${className}`}
+      className={`mb-4 ${menuOnPhone ? "hidden sm:inline-flex" : "inline-flex"} flex-wrap gap-1 rounded-xl bg-slate-100 p-1 ${className}`}
     >
       {choices.map((choice) => (
         <button
@@ -39,7 +43,7 @@ export default function FilterChips<T extends string>({
           type="button"
           onClick={() => onChange(choice.key)}
           aria-pressed={value === choice.key}
-          className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+          className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition [.dash-readable_&]:min-h-11 ${
             value === choice.key
               ? "bg-white text-slate-900 shadow-sm"
               : "text-slate-600 hover:text-slate-900"
@@ -54,5 +58,23 @@ export default function FilterChips<T extends string>({
         </button>
       ))}
     </div>
+  );
+  if (!menuOnPhone) return chips;
+  return (
+    <>
+      <select
+        aria-label={label}
+        value={value}
+        onChange={(e) => onChange(e.target.value as T)}
+        className={`mb-4 min-h-11 w-full rounded-lg border border-slate-300 bg-white p-2.5 text-base font-semibold text-slate-800 sm:hidden ${className}`}
+      >
+        {choices.map((choice) => (
+          <option key={choice.key} value={choice.key}>
+            {choice.count === undefined ? choice.label : `${choice.label} (${choice.count})`}
+          </option>
+        ))}
+      </select>
+      {chips}
+    </>
   );
 }

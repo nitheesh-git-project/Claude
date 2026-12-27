@@ -68,8 +68,14 @@ export default function PatientOnboardingCard({
   // of leaving the therapist to find a second "Start onboarding" button.
   // Only for a first fill -- a re-triage is never started from a link.
   const startRequested = useSearchParams().get("start") === "onboarding" && !isRetriage;
+  // Half done: the type is picked and some questions are answered, so it
+  // carries on at the questions instead of asking for the type again.
+  const resumeAt =
+    !isRetriage && draftSpecialty && enabledSpecialties.includes(draftSpecialty) && Object.keys(initialAnswers ?? {}).length > 0
+      ? draftSpecialty
+      : null;
   const [step, setStep] = useState<"idle" | "triage" | "questions">(
-    startRequested ? "triage" : "idle"
+    startRequested ? (resumeAt ? "questions" : "triage") : "idle"
   );
   // Consumed once: a reload after closing the dialog should not reopen it.
   useEffect(() => {
@@ -78,7 +84,7 @@ export default function PatientOnboardingCard({
     url.searchParams.delete("start");
     window.history.replaceState(window.history.state, "", url.toString());
   }, [startRequested]);
-  const [chosen, setChosen] = useState<ConditionSpecialty | null>(null);
+  const [chosen, setChosen] = useState<ConditionSpecialty | null>(startRequested ? resumeAt : null);
   const [triageData, setTriageData] = useState<Record<string, string>>(initialTriage ?? {});
 
   const questions = useMemo(
@@ -116,7 +122,14 @@ export default function PatientOnboardingCard({
           onStart={() => setStep("triage")}
         />
       ) : (
-        <FirstFillPrompt patientName={patientName} onStart={() => setStep("triage")} />
+        <FirstFillPrompt
+          patientName={patientName}
+          resuming={!!resumeAt}
+          onStart={() => {
+            setChosen(resumeAt);
+            setStep(resumeAt ? "questions" : "triage");
+          }}
+        />
       )}
 
       {step === "triage" && (
@@ -152,9 +165,12 @@ export default function PatientOnboardingCard({
 
 function FirstFillPrompt({
   patientName,
+  resuming,
   onStart,
 }: {
   patientName: string;
+  /** Started and not finished: the answers so far are kept. */
+  resuming: boolean;
   onStart: () => void;
 }) {
   return (
@@ -163,14 +179,12 @@ function FirstFillPrompt({
         <i aria-hidden className="fa-solid fa-clipboard-question mt-0.5 text-sm text-amber-600" />
         <div className="min-w-0">
           <p className="font-display text-base font-bold text-slate-800">
-            {patientName.split(" ")[0]} needs onboarding
+            {resuming ? `${patientName.split(" ")[0]}'s onboarding is half done` : `${patientName.split(" ")[0]} needs onboarding`}
           </p>
           <p className="mt-1 max-w-md text-sm text-slate-600">
-            Four questions to decide the condition type - orthopaedic, neurological or paediatric
-            - then that type&apos;s own short set of seven. Go through it with them in the first
-            session: it goes on their record straight away, and it is what opens their Health
-            Profile to them. You can change the condition type later if the case turns out to be
-            something else.
+            {resuming
+              ? "Your answers so far are saved. Finishing it opens"
+              : "Go through it with them in the session: four questions for the condition type, then seven about it. It opens"} their Health Profile to them, and you can change the type later.
           </p>
         </div>
       </div>
@@ -178,9 +192,9 @@ function FirstFillPrompt({
         <button
           type="button"
           onClick={onStart}
-          className="rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800"
+          className="min-h-[44px] rounded-lg bg-teal-700 px-5 text-base font-semibold text-white transition hover:bg-teal-800"
         >
-          Start onboarding
+          {resuming ? "Continue onboarding" : "Start onboarding"}
         </button>
         <OnboardingGuideButton />
       </div>
@@ -208,7 +222,7 @@ function RetriagePrompt({
       <button
         type="button"
         onClick={onStart}
-        className="shrink-0 rounded-lg border border-slate-300 px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-white"
+        className="min-h-11 shrink-0 rounded-lg border border-slate-300 px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-white"
       >
         Change condition type
       </button>

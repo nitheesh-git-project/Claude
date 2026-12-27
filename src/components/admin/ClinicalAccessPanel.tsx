@@ -1,3 +1,4 @@
+import Fold from "@/components/admin/Fold";
 import {
   describeAccessReason,
   type ClinicalAccessHolder,
@@ -36,21 +37,23 @@ export default function ClinicalAccessPanel({
   holders: ClinicalAccessHolder[];
   nameFor: (therapistId: string) => string;
 }) {
+  const current = holders.filter((h) => h.active);
   return (
-    <section
-      aria-labelledby="clinical-access-heading"
-      className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6"
+    <Fold
+      title="Who can see this record"
+      icon="fa-user-shield"
+      now={
+        current.length === 0
+          ? "No therapist yet"
+          : current.length === 1
+            ? nameFor(current[0].therapistId)
+            : `${current.length} therapists`
+      }
     >
-      <h2 id="clinical-access-heading" className="font-display font-bold text-lg text-slate-800">
-        Who can see this record
-      </h2>
-      <p className="text-xs text-slate-500 mt-1">
-        A therapist can read this patient&apos;s health profile, exams, uploaded
-        reports and session notes once they have treated them, and keeps that
-        after the patient moves to somebody else - a session they delivered
-        stays theirs, so they can still answer for the care they gave. Somebody
-        booked in and then moved off before the session happened keeps nothing.
-        It ends when the account is suspended.
+      <p className="text-sm text-slate-500">
+        A therapist can read this patient&apos;s health profile, reports and session notes once
+        they have treated them, and keeps that if the patient moves to somebody else, so they can
+        answer for the care they gave. It ends when the therapist is suspended.
       </p>
 
       {holders.length === 0 ? (
@@ -83,6 +86,6 @@ export default function ClinicalAccessPanel({
           ))}
         </ul>
       )}
-    </section>
+    </Fold>
   );
 }

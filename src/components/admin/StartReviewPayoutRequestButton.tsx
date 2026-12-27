@@ -41,9 +41,9 @@ export default function StartReviewPayoutRequestButton({ requestId }: { requestI
       <button
         onClick={handleStartReview}
         disabled={isPending}
-        className="bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white text-xs font-semibold px-4 py-2 rounded-xl transition"
+        className="border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-60 min-h-11 text-slate-700 text-sm font-semibold px-4 rounded-xl transition"
       >
-        Start Review
+        Tell them you&apos;re on it
       </button>
       {error && <span className="text-[11px] text-red-600">{error}</span>}
     </div>

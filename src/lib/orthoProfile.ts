@@ -322,17 +322,19 @@ const oneDecimal = (n: number) => String(Number(n.toFixed(1)));
  * The few plain sentences under the header, built from the numbers alone (no
  * one has written a summary for this patient): pain, the knee, the leg, the
  * everyday-tasks score - whichever exist. null when there is nothing to say.
- * `voice` only changes whose pronoun it is.
+ * `voice` only changes whose pronoun it is. `painSaidAbove` leaves pain out:
+ * the patient's page has already opened with "down from 7 to 3".
  */
 export function standSummary(
   series: readonly MeasureSeries[],
   milestones: readonly MilestoneTarget[],
-  voice: Voice
+  voice: Voice,
+  { painSaidAbove = false }: { painSaidAbove?: boolean } = {}
 ): string | null {
   const you = voice === "patient";
   const sentences: string[] = [];
 
-  const pain = series.find((s) => s.measureKey === PAIN_KEY && s.points.length > 0);
+  const pain = painSaidAbove ? undefined : series.find((s) => s.measureKey === PAIN_KEY && s.points.length > 0);
   if (pain) {
     const first = pain.points[0].value;
     const now = lastPoint(pain).value;

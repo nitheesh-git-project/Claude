@@ -233,7 +233,7 @@ export function limitShort(limit: OxygenStopLimit, voice: Voice): string {
 }
 
 function placeholderTile(key: string, label: string, deltaText: string, valueText = "Not yet"): KeyTile {
-  return { key, label, fullLabel: label, valueText, sparkPath: null, deltaText, deltaTone: "neutral", goalText: null };
+  return { key, label, fullLabel: label, valueText, sparkPath: null, deltaText, deltaTone: "neutral", goalText: null, empty: valueText !== "Unavailable" };
 }
 
 const COULDNT_LOAD = "We couldn't load this just now. It is not missing.";

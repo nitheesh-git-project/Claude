@@ -36,7 +36,7 @@ requested ──assign + paid/terms──> confirmed ──complete──> compl
   through Assign & Confirm *and* the booking editor's "Change time &
   assign" (`confirmsOnAssign`, `src/lib/sessionAssignQueue.ts`). A
   committed session still `requested` with a therapist on it is the admin's
-  **Assigned, not confirmed** queue (`needsConfirming`), never silence.
+  **Sessions to confirm** queue (`needsConfirming`), never silence.
   A pay-later booking waiting for approval (`pay_later_approval =
   'pending'`) does not confirm on assignment; it is the **Pay-later
   bookings to approve** queue until an admin approves or declines it.
@@ -85,9 +85,9 @@ pending_review ──assign therapist──> therapist_assigned
 
 | State | Label shown | `withClinic` | `accepted` | `closed` | `withdrawable` |
 | --- | --- | --- | --- | --- | --- |
-| `pending_review` | Pending Review | ✓ | | | ✓ |
-| `therapist_assigned` | Therapist Assigned | ✓ | ✓ | | ✓ |
-| `invite_sent` | Registration Link Sent | | ✓ | | |
+| `pending_review` | Needs an answer | ✓ | | | ✓ |
+| `therapist_assigned` | Therapist assigned | ✓ | ✓ | | ✓ |
+| `invite_sent` | Waiting for patient to sign up | | ✓ | | |
 | `converted` | Registered | | ✓ | ✓ | |
 | `declined` | Declined | | | ✓ | |
 
@@ -201,7 +201,7 @@ A therapist requests, an admin reviews, the transfer is made net of cash the
 therapist is holding — and that netting marks exactly those visits
 `cash_remitted_at` in the same run, or the same rupees are deducted again next
 time. A therapist holding *more* than they are owed floors the transfer at
-zero and the difference stays open on the Cash Ledger for a person to chase.
+zero and the difference stays open on the Who to pay screen for a person to chase.
 
 **The relationship is implied rather than modelled, and it is now total.** A
 payout batch references appointments rather than settlement rows (see
@@ -216,6 +216,11 @@ session carrying a batch id was claimed in the same transaction that created
 the relationship — or none of them was. The cash remittance is inside that same
 statement for the same reason. A failure part-way is now a clean "try again"
 rather than a partial payout to unpick by hand (audit items 8 and 9).
+
+**A hospital's** is shorter: `hospital_payout_requests` goes `pending` ->
+`completed`, only ever by a payment (`settle_hospital_payout`), and an admin may
+pay with no request at all. The payment holds one row a session
+(`hospital_payout_lines`), so a refund after it is a negative row on the next.
 
 ---
 

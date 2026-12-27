@@ -115,7 +115,8 @@ Lead time, the whole-hour rule, the one month grid, the service picker, and aski
   neither (owner-approved UX change, Dec 2026). So on a session
   `patientRescheduleBlock` allows, *Cancel Session* first asks
   `moveInsteadMessage` (`patientReschedule.ts`, tested) in
-  `MoveInsteadDialog`, with three answers: **Move it instead** opens that
+  `MoveInsteadDialog` ("Move it instead?"), with three answers: **Pick a new
+  time** opens that
   session's own picker (`PatientMoveOrCancel` holds both buttons so Cancel
   can open Reschedule's picker, focus moving to it), **No, cancel it** goes
   on to the usual cancel dialog, and **Keep my session as it is** -- also
@@ -124,6 +125,29 @@ Lead time, the whole-hour rule, the one month grid, the service picker, and aski
   once, inside the cut-off, a home visit, a rescue) goes straight to the
   cancel dialog, because offering a move the route would refuse is not a
   choice. `e2e/session-change-requests.spec.ts` SCR-001..003.
+
+- **The cancel dialog says what happens to the money, in its title.**
+  `patientCancelDialog` (`cancelOutcome.ts`, tested) gives the title, the
+  money line and whether money is lost. A late cancel reads "Cancel and lose
+  ₹1,999?" with **Keep my session** first; one in time says how much comes
+  back. A patient who cannot move or cancel for free gets a **Message us**
+  link (`clinicMessageLink`, `contactLinks.ts`: WhatsApp when the clinic has
+  set a number, else email) instead of a sentence telling them to contact
+  the clinic. SCR-003b.
+
+- **Nobody pays twice without being told.** A patient with paid sessions
+  left to book sees `PaidSessionsNotice` ("You already have 5 paid sessions
+  left to book", **Use a paid one**) on Book, chat to book and both wizards,
+  before any of them charges. The wizards sit on pages cached for everybody,
+  so they ask `GET /api/patient/paid-sessions` once signed in; a check that
+  could not run says nothing. It informs and never blocks: booking another
+  on purpose is allowed. `paidSessions.ts` (tested),
+  `e2e/programme-scheduling-timezone.spec.ts` PST-004.
+
+- **The button that takes money says so.** The review step reads "Pay ₹1,999
+  Now", never "Request Booking"; "Confirm booking" is only for a booking with
+  nothing to pay. Times are "India time", not the browser's "Asia/Calcutta"
+  (`zoneName`, `slotZones.ts`).
 
 - **No physiotherapist close to the time: the patient gets a refund or a
   new time, and a past session is never "assign a therapist".** One rule
@@ -143,7 +167,7 @@ Lead time, the whole-hour rule, the one month grid, the service picker, and aski
   travel buffer). Once the time passes with nobody assigned the same two
   options stay with the patient, and the session leaves "Sessions with no
   therapist" (`needsTherapist` now asks whether the slot is still ahead) for
-  **Missed: no therapist was assigned** (`missedNeedsFollowUp`, admin Home and
+  **Missed, because nobody was assigned** (`missedNeedsFollowUp`, admin Home and
   the All Sessions filter); the drawer no longer offers Assign & Confirm on a
   past session. An abandoned unpaid checkout whose time passed is in neither
   queue. **Every change tells people** (`sessionChangeNoticesServer.ts`,
@@ -278,6 +302,10 @@ Lead time, the whole-hour rule, the one month grid, the service picker, and aski
   a clock shifted to the zone's wall time. Built in local time, an admin on a
   UTC laptop chose "10:00", sent 15:30 IST, and every route refused it as
   "Sessions start on the hour". `bookingSlotsZoned.test.ts` pins it.
+  A form that suggests a time suggests one somebody can take: the referral
+  form moves its suggestion to the chosen therapist's first free hour once
+  the hours are in (`earliestSlot` with `isOpen`), and clears an hour the
+  admin picked that they cannot take. It opened on 10 PM and was refused.
   **The service is chosen before the slot, from one picker.** Both public
   wizards used a native `<select>` of one line per option -- `/book` in Step
   2, so a patient picked a date and an hour while the header still read
@@ -759,7 +787,7 @@ Lead time, the whole-hour rule, the one month grid, the service picker, and aski
 - **Hindi is offered only in India, and only while the admin switch is on
   (owner's decision, Dec 2026).** Settings -> Booking rules -> "Hindi in the
   booking steps" (`site_settings.booking_hindi_enabled`, on by default,
-  `BookingHindiToggle`) is the master switch. Even when it is on, the switch
+  a `SettingSwitch`) is the master switch. Even when it is on, the switch
   in the wizard's header shows only to a visitor whose country is India -
   the same country the site prices for (`usePricing().country`), so the debug
   bar's country picker tests it - and not before that country is known, so it

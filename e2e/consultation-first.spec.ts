@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { BASE, QA_EMAILS, adminClient, cookieHeaderFor } from "./helpers";
+import { BASE, QA_EMAILS, adminClient, browserCookiesFor, cookieHeaderFor } from "./helpers";
 import { PROGRAMME_NEEDS_RECOMMENDATION } from "../src/lib/consultationFirst";
 
 const FAKE_ID = "00000000-0000-4000-8000-000000000000";
@@ -78,9 +78,25 @@ test.describe("Direct programme purchase is gone", () => {
     expect((await res.json()).error).toBe(PROGRAMME_NEEDS_RECOMMENDATION);
   });
 
-  test("CF-004: the booking hub offers no multi-session programme", async ({ page }) => {
+  test("CF-004: the booking hub asks video or home first, and offers no multi-session programme", async ({ page }) => {
+    // Signed in: signed out this read the sign-in page, where every absence
+    // below is true of anything.
+    await page.context().addCookies(await browserCookiesFor(QA_EMAILS.patientA));
     await page.goto(`${BASE}/patient/dashboard/book`);
+    await expect(page.locator('a[href^="/book?category="]').first()).toBeVisible({ timeout: 60_000 });
     await expect(page.locator('a[href*="/book?package="]')).toHaveCount(0);
+    // Video first; the other list opens on a tap and takes its place. Only
+    // when the clinic sells both (BookingModeSwitch).
+    const home = page.getByTestId("booking-mode-home").filter({ visible: true });
+    if (await home.count()) {
+      await expect(page.locator('a[href^="/book-home-visit?"]')).toHaveCount(0);
+      await expect(async () => {
+        await home.click();
+        await expect(home).toHaveAttribute("aria-pressed", "true", { timeout: 2_000 });
+      }).toPass({ timeout: 30_000 });
+      await expect(page.locator('a[href^="/book-home-visit?"]').first()).toBeVisible();
+      await expect(page.locator('a[href^="/book?category="]')).toHaveCount(0);
+    }
     await expect(page.getByText(/Online session packages/i)).toHaveCount(0);
     // Home visits are one visit of a condition: no count on any card, and
     // each links to the wizard by condition rather than by price row.

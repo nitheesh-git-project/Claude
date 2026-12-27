@@ -44,6 +44,12 @@ describe("describeFailure", () => {
 });
 
 describe("refundRefusalForAdmin", () => {
+  it("names the balance when Razorpay only says the request was invalid", () => {
+    const msg = refundRefusalForAdmin({ error: { description: "invalid request sent" } });
+    expect(msg).toMatch(/balance is lower than the refund/);
+    expect(msg).toMatch(/Nothing was refunded/);
+  });
+
   it("quotes Razorpay's own reason instead of 'check Razorpay'", () => {
     const msg = refundRefusalForAdmin({ error: { description: "The payment has been fully refunded already" } });
     expect(msg).toContain('"The payment has been fully refunded already."');

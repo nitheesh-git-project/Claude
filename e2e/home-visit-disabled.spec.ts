@@ -7,6 +7,7 @@
 // those caches alone, and /book-home-visit is the page where being stale
 // means quoting a price for a visit nobody will make. It renders per request
 // for exactly that reason.
+import { openFold } from "./foldHelpers";
 import { test, expect } from "@playwright/test";
 import { BASE, browserCookiesFor, QA_EMAILS, adminClient, profileIdFor, settleNetwork } from "./helpers";
 const SHOT = "/tmp/claude-0/-home-user-Claude/4aa46951-8474-5745-b94b-f692208ce89d/scratchpad/shots";
@@ -77,7 +78,7 @@ test("HV-OFF-002: switching off asks first only when something is owed", async (
   // from reaching Supabase, so RealtimeRefresh's socket retries for ever and
   // the page is never idle. Everything read here is server-rendered.
   const settingsUrl = `${BASE}/admin/dashboard?section=settings&tab=programmes`;
-  const toggle = page.getByRole("button", { name: "Home Visit enabled" });
+  const toggle = page.getByRole("button", { name: "Offer home visits" });
 
   // --- Nothing outstanding: no note, no dialog, one tap. ---------------
   // The default, and worth asserting: a confirmation that always appears is
@@ -123,6 +124,7 @@ test("HV-OFF-002: switching off asks first only when something is owed", async (
 
   try {
     await page.goto(settingsUrl);
+    await openFold(page, "prog-home-visits");
     await expect(toggle).toHaveAttribute("aria-pressed", "true");
     await toggle.click();
     await expect(page.getByRole("alertdialog")).toHaveCount(0);
@@ -155,6 +157,7 @@ test("HV-OFF-002: switching off asks first only when something is owed", async (
   fixturePurchaseId = purchase!.id;
 
     await page.goto(settingsUrl);
+    await openFold(page, "prog-home-visits");
     // The count is a purchase the map in ADM-CAT-012 could not show: this
     // fixture carries no address, so it belongs to no area.
     await expect(page.getByText(/3 paid visits across 1 purchase/i)).toBeVisible();

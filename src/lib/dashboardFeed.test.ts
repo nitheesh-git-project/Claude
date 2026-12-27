@@ -4,12 +4,10 @@ import {
   buildPatientFeed,
   homeExercisesFeedItem,
   buildAdminFeed,
-  queueRollup,
   sortFeed,
   countNeedsYou,
   type FeedItem,
 } from "@/lib/dashboardFeed";
-import { sectionsForScope } from "@/lib/adminScope";
 import { ADMIN_ACTIVITY_LABELS } from "@/lib/adminActivityLog";
 
 function item(id: string, at: string, needsYou = false): FeedItem {
@@ -88,120 +86,24 @@ describe("sortFeed crowding", () => {
   });
 });
 
-describe("buildAdminFeed and the viewer's scope", () => {
-  // The feed is a list of links to work. One pointing at a screen the
-  // viewer cannot open is not a lighter version of the work -- findTab
-  // falls back to the first allowed section, so the tap looks like it
-  // worked and lands somewhere else.
-  const queues = {
-    pendingApprovals: { count: 2, since: "2026-09-01T09:00:00.000Z" },
-    pendingRequests: { count: 1, since: "2026-09-02T09:00:00.000Z" },
-    failedSyncs: { count: 3, since: "2026-09-03T09:00:00.000Z" },
-  };
-
-  function titles(items: FeedItem[]) {
-    return items.map((i) => i.title);
-  }
-
-  it("keeps the Meet-sync item for a scope that can open Settings", () => {
+describe("buildAdminFeed is history, never a list of jobs", () => {
+  it("pins nothing: a recommendation waiting on the clinic is a job on Home's list", () => {
     const items = buildAdminFeed({
       activity: [],
-      ...queues,
-      allowedSections: sectionsForScope("full"),
+      recommendations: [
+        {
+          id: "rec-1",
+          at: "2026-09-01T08:00:00.000Z",
+          icon: "fa-lightbulb",
+          tone: "warn",
+          title: "Recommendation waiting for your approval",
+          needsYou: true,
+        },
+        { id: "rec-2", at: "2026-09-03T08:00:00.000Z", icon: "fa-lightbulb", tone: "good", title: "Paid" },
+      ],
     });
-    expect(titles(items).some((t) => t.includes("without a meeting link"))).toBe(true);
-  });
-
-  it("drops it for every scope that cannot -- they can neither reach nor fix it", () => {
-    for (const scope of ["operations", "finance", "clinical"] as const) {
-      const items = buildAdminFeed({
-        activity: [],
-        ...queues,
-        allowedSections: sectionsForScope(scope),
-      });
-      expect(
-        titles(items).some((t) => t.includes("without a meeting link")),
-        scope
-      ).toBe(false);
-      // ...and the approvals queue, which every scope can open, survives.
-      expect(titles(items).some((t) => t.includes("waiting for approval")), scope).toBe(true);
-    }
-  });
-
-  it("is unrestricted when no scope is given, so existing callers are unchanged", () => {
-    const items = buildAdminFeed({ activity: [], ...queues });
-    expect(titles(items).some((t) => t.includes("without a meeting link"))).toBe(true);
-  });
-
-  it("never emits a feed link into a section the viewer cannot open", () => {
-    for (const scope of ["full", "operations", "finance", "clinical"] as const) {
-      const allowed = sectionsForScope(scope);
-      const items = buildAdminFeed({ activity: [], ...queues, allowedSections: allowed });
-      for (const item of items) {
-        if (!item.href) continue;
-        const section = new URL(item.href, "https://x.test").searchParams.get("section");
-        expect(allowed, `${scope} feed item "${item.title}"`).toContain(section);
-      }
-    }
-  });
-});
-
-
-// The bug: these three items stamped themselves `new Date()` at render, and
-// the admin dashboard re-renders on every realtime event. So a signup that
-// had been waiting three days read as "Just now" after any refresh -- worst
-// possible behaviour for the one class of item that gets more urgent the
-// longer it is ignored.
-describe("a queue's date is the oldest thing in it, not the moment we looked", () => {
-  const rows = [
-    { created_at: "2026-09-03T10:00:00.000Z" },
-    { created_at: "2026-09-01T08:00:00.000Z" },
-    { created_at: "2026-09-02T09:00:00.000Z" },
-  ];
-
-  it("takes the oldest, whatever order the rows arrive in", () => {
-    expect(queueRollup(rows)).toEqual({ count: 3, since: "2026-09-01T08:00:00.000Z" });
-    expect(queueRollup([...rows].reverse()).since).toBe("2026-09-01T08:00:00.000Z");
-  });
-
-  it("counts every row, including one with no readable date", () => {
-    const withGap = [...rows, { created_at: null }];
-    expect(queueRollup(withGap).count).toBe(4);
-    // A row with no date must not make the queue look newer than it is.
-    expect(queueRollup(withGap).since).toBe("2026-09-01T08:00:00.000Z");
-  });
-
-  it("is empty for no rows, so no item is ever pushed with an invented date", () => {
-    expect(queueRollup([])).toEqual({ count: 0, since: "" });
-    expect(queueRollup(null)).toEqual({ count: 0, since: "" });
-  });
-
-  it("can date a queue by another column", () => {
-    const sessions = [{ slotTime: "2026-09-05T06:00:00.000Z" }, { slotTime: "2026-09-04T06:00:00.000Z" }];
-    expect(queueRollup(sessions, (s) => s.slotTime).since).toBe("2026-09-04T06:00:00.000Z");
-  });
-
-  it("puts that date on the feed item, and the same input always gives the same date", () => {
-    const build = () =>
-      buildAdminFeed({
-        activity: [],
-        pendingApprovals: queueRollup(rows),
-      });
-    const first = build().find((i) => i.title.includes("waiting for approval"));
-    expect(first?.at).toBe("2026-09-01T08:00:00.000Z");
-
-    // Built again a moment later -- which is what a refresh is -- it must
-    // not have moved.
-    const second = build().find((i) => i.title.includes("waiting for approval"));
-    expect(second?.at).toBe(first?.at);
-  });
-
-  it("still counts correctly in the sentence", () => {
-    const one = buildAdminFeed({
-      activity: [],
-      pendingApprovals: queueRollup([{ created_at: "2026-09-01T08:00:00.000Z" }]),
-    });
-    expect(one.some((i) => i.title === "1 signup waiting for approval")).toBe(true);
+    expect(items.map((i) => i.id)).toEqual(["rec-2", "rec-1"]);
+    expect(items.some((i) => i.needsYou)).toBe(false);
   });
 });
 
@@ -282,11 +184,9 @@ describe("buildPatientFeed: unbooked sessions", () => {
     pending,
     since: "2026-10-01T10:00:00Z",
   });
-  it("names one programme's unbooked sessions on its own", () => {
+  it("leaves one programme's unbooked sessions to Home's own card", () => {
     const items = buildPatientFeed({ appointments: [], conditionRequests: [], unscheduled: [u("a", 5)] });
-    expect(items.filter((i) => i.title.includes("still to book")).map((i) => i.title)).toEqual([
-      "5 sessions still to book",
-    ]);
+    expect(items.filter((i) => i.title.includes("still to book"))).toEqual([]);
   });
   it("merges several programmes into one item rather than a stack of copies", () => {
     const items = buildPatientFeed({ appointments: [], conditionRequests: [], unscheduled: [u("a", 5), u("b", 5), u("c", 3)] });
@@ -375,8 +275,19 @@ describe("buildHospitalFeed (F-02)", () => {
     expect(byId("1").title).toBe("Referral waiting on the clinic - A");
     for (const id of ["2", "3", "4", "5"]) expect(byId(id).title).not.toContain("waiting on the clinic");
   });
+  it("dates an update by when it happened, and shows no date when nothing records it", () => {
+    const [declined, registered] = buildHospitalFeed({
+      referrals: [
+        { id: "6", status: "declined", created_at: at, changed_at: "2026-11-24T10:00:00Z", patient_name: "F" },
+        { id: "7", status: "converted", created_at: at, patient_name: "G" },
+      ],
+    });
+    expect(declined).toMatchObject({ at: "2026-11-24T10:00:00Z", undated: false });
+    expect(registered.undated).toBe(true);
+    expect(byId("1").undated).toBe(false);
+  });
   it("names what happened to the others", () => {
-    expect(byId("2").title).toBe("Registration link sent - B");
+    expect(byId("2").title).toBe("Accepted - waiting for the patient to sign up - B");
     expect(byId("3").title).toBe("Referral declined - C");
     expect(byId("3").tone).toBe("bad");
     expect(byId("4").title).toBe("Patient registered - D");
@@ -441,5 +352,22 @@ describe("buildPatientFeed — pay-later sessions", () => {
     });
     const item = items.find((i) => i.title === "Payment not completed")!;
     expect(item.detail).toBe("This session has happened and isn't paid for yet.");
+  });
+});
+
+describe("buildPatientFeed: who wrote the health profile", () => {
+  const row = (status: string, by: string) =>
+    buildPatientFeed({
+      appointments: [],
+      conditionRequests: [{ id: "c1", status, created_at: "2026-12-24T10:00:00Z", admin_notes: "Please check the date", submitted_by_role: by }],
+    }).find((i) => i.id === "cond-c1");
+  it("never tells a patient their answers were approved when someone else wrote them", () => {
+    expect(row("approved", "therapist")?.title).toBe("Your health profile is ready");
+    expect(row("approved", "admin")?.title).toBe("The clinic updated your health profile");
+    expect(row("approved", "patient")?.title).toBe("Health profile approved");
+  });
+  it("keeps a physiotherapist's returned submission off the patient's list", () => {
+    expect(row("declined", "therapist")).toBeUndefined();
+    expect(row("declined", "patient")?.needsYou).toBe(true);
   });
 });

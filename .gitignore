@@ -101,3 +101,9 @@ baseline.json
 coverage-ledger.json
 *.sarif
 security-audit-out/
+
+# Cloudflare (OpenNext build output, wrangler's local state, generated types)
+/.open-next/
+/.wrangler/
+/.dev.vars*
+/cloudflare-env.d.ts

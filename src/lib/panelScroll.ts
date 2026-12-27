@@ -20,12 +20,6 @@ export type PanelScrollInput = {
   bottomInset: number;
   /** Breathing room left between the header and the panel. */
   gap: number;
-  /**
-   * How far the page above the panel will move up during the scroll (the new
-   * home's header eases from 64px to 56px once scrolled, and it sits in the
-   * page's flow, so everything under it rises by the difference).
-   */
-  layoutShift?: number;
   /** Align even when the panel is already wholly on screen (the settling pass). */
   force?: boolean;
   /** Moves smaller than this are left alone. */
@@ -37,12 +31,12 @@ export const PANEL_SCROLL_MIN_PX = 8;
 
 export function panelScrollTarget(input: PanelScrollInput): number | null {
   const { scrollY, panelTop, panelHeight, viewportHeight, headerBottom, bottomInset, gap } = input;
-  const { layoutShift = 0, force = false, minMove = PANEL_SCROLL_MIN_PX } = input;
+  const { force = false, minMove = PANEL_SCROLL_MIN_PX } = input;
   const bottom = panelTop + panelHeight;
   // Already wholly on screen, clear of the header and the bottom bar: the
   // visitor can see it, so the page does not move under them.
   if (!force && panelTop >= headerBottom && bottom <= viewportHeight - bottomInset) return null;
-  const target = Math.max(0, Math.round(scrollY + panelTop - layoutShift - headerBottom - gap));
+  const target = Math.max(0, Math.round(scrollY + panelTop - headerBottom - gap));
   return Math.abs(target - scrollY) < minMove ? null : target;
 }
 

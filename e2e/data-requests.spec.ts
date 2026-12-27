@@ -147,9 +147,9 @@ test("DR-004 the profile shows Your data, and the grievance form shows its refer
   const ctx = await browser.newContext();
   await ctx.addCookies(await browserCookiesFor(patient!.email));
   const page = await ctx.newPage();
-  await page.goto(`${BASE}/patient/dashboard/profile`, { waitUntil: "domcontentloaded" });
-  await expect(page.getByRole("heading", { name: "Your data" })).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByRole("button", { name: /Download PDF/ })).toBeVisible();
+  // A closed row on the profile; its hash opens it.
+  await page.goto(`${BASE}/patient/dashboard/profile#your-data`, { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("button", { name: /Download PDF/ })).toBeVisible({ timeout: 60_000 });
 
   await page.goto(`${BASE}/grievances`, { waitUntil: "domcontentloaded" });
   // The form's fields are controlled: text typed before React hydrates them

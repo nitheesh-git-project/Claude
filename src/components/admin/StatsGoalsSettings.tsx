@@ -1,6 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { emailConfigured } from "@/lib/emailServer";
 import { parseStatsGoalsRow } from "@/lib/statsGoals";
+import Fold from "@/components/admin/Fold";
 import StatsGoalsForm, { type StatsGoalsAdmin } from "@/components/admin/StatsGoalsForm";
 
 // Settings -> Sign-in & security -> Stats page goals and weekly summary.
@@ -18,9 +19,17 @@ export default async function StatsGoalsSettings() {
     .filter((a) => a.email)
     .map((a) => ({ id: String(a.id).toLowerCase(), name: String(a.full_name ?? "").trim() || "Admin", email: String(a.email) }));
   return (
-    <div className="mt-6 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-6" data-testid="stats-goals-settings">
-      <h2 className="font-display font-bold text-lg text-slate-800 mb-1">Stats page goals and weekly summary</h2>
-      <p className="text-sm text-slate-600 mb-4">What the month is aiming for, and who hears how last week went.</p>
+    <Fold
+      id="access-stats-goals"
+      icon="fa-bullseye"
+      title="Monthly goals and the weekly email"
+      now={
+        unreadable
+          ? "Couldn't be checked just now"
+          : `${goals.moneyPaise === null && goals.sessions === null ? "No goal set" : "Goals set"}, ${goals.summaryAdminIds.length === 0 ? "nobody gets the email" : `${goals.summaryAdminIds.length} get the email`}`
+      }
+    >
+      <div data-testid="stats-goals-settings">
       {unreadable ? (
         <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           We couldn&apos;t read these settings just now. Refresh to try again.
@@ -35,6 +44,7 @@ export default async function StatsGoalsSettings() {
           emailConfigured={emailConfigured()}
         />
       )}
-    </div>
+      </div>
+    </Fold>
   );
 }

@@ -33,6 +33,8 @@ export type SameAgain = {
   /** The session this suggestion is built from. */
   lastSlotTime: string;
   lastTimezone: string | null;
+  /** That session is still to come: the card never calls it "last time". */
+  upcoming: boolean;
   /** Opens the wizard with the service and physiotherapist chosen. */
   href: string;
   /** The same, plus `again=<last slot>` (and `lang=<its language>` when it
@@ -65,7 +67,8 @@ export function hasBeenSeen(appointments: HomeAppointment[]): boolean {
 export function pickSameAgain(
   appointments: HomeAppointment[],
   activeCategories: Map<string, string>,
-  therapistNames: Map<string, string>
+  therapistNames: Map<string, string>,
+  nowMs: number
 ): SameAgain | null {
   const rank = (a: HomeAppointment) =>
     a.status === "completed" ? 2 : a.status === "confirmed" || a.payment_status === "paid" ? 1 : 0;
@@ -96,6 +99,9 @@ export function pickSameAgain(
     therapistName,
     lastSlotTime: pick.slot_time as string,
     lastTimezone: pick.timezone ?? null,
+    // By the clock, not the status: a past session its therapist has not
+    // marked done yet is still the last one they had.
+    upcoming: pick.status !== "completed" && new Date(pick.slot_time as string).getTime() > nowMs,
     href: `/book?${params.toString()}`,
     sameTimeHref: `/book?${params.toString()}&again=${encodeURIComponent(pick.slot_time as string)}${
       pick.preferred_language ? `&lang=${encodeURIComponent(pick.preferred_language)}` : ""

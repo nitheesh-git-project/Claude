@@ -122,15 +122,15 @@ export default function AdminSlotPicker({
     <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 space-y-2">
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="min-w-0">
-          <p className="text-[11px] font-bold text-slate-700">{label}</p>
-          <p className="text-[11px] text-slate-600 truncate">{chosen}</p>
+          <p className="text-[13px] font-bold text-slate-700">{label}</p>
+          <p className="text-[13px] text-slate-600">{chosen}</p>
         </div>
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}
           disabled={disabled}
           aria-expanded={open}
-          className="text-[11px] font-semibold text-teal-700 hover:underline disabled:opacity-60"
+          className="min-h-11 text-[13px] font-semibold text-teal-700 hover:underline disabled:opacity-60"
         >
           {open ? "Hide calendar" : dateKey && hour !== null ? "Change" : "Pick a time"}
         </button>
@@ -151,7 +151,7 @@ export default function AdminSlotPicker({
           {!openHoursLoading && (
           <div>
             <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500 mb-1.5">
-              {openHoursChecked ? "Available times" : "Time"} ({zoneLabel(timeZone)})
+              {openHoursChecked ? "Available times" : "Time"} · {zoneLabel(timeZone)}
             </p>
             {hours.length === 0 ? (
               <p className="text-[11px] text-slate-500">
@@ -202,18 +202,22 @@ export default function AdminSlotPicker({
  * The initial `{dateKey, hour}` for a fresh picker: the earliest slot the
  * lead-time rule allows, so the commonest choice needs no taps. Returns an
  * empty date when nothing qualifies, which the caller must treat as "no
- * availability" rather than assuming a day.
+ * availability" rather than assuming a day. With `isOpen` (the roster's free
+ * hours, real instants) it is the earliest slot somebody can take.
  */
 export function earliestSlot(
   nowMs: number,
   leadTimeMs: number = BOOKING_LEAD_TIME_MS,
-  timeZone: string | null = CLINIC_TIMEZONE
+  timeZone: string | null = CLINIC_TIMEZONE,
+  isOpen: SlotOpenCheck = null
 ): { dateKey: string; hour: number | null } {
   const wallNowMs = wallClockMs(nowMs, timeZone);
-  const dateKey = earliestBookableDateKey(wallNowMs, leadTimeMs) ?? "";
+  const shift = wallClockShiftMs(nowMs, timeZone);
+  const openOnGrid: SlotOpenCheck = isOpen ? (shiftedMs: number) => isOpen(shiftedMs - shift) : null;
+  const dateKey = earliestBookableDateKey(wallNowMs, leadTimeMs, openOnGrid) ?? "";
   return {
     dateKey,
-    hour: dateKey ? (bookableHoursForDate(dateKey, wallNowMs, leadTimeMs)[0] ?? null) : null,
+    hour: dateKey ? (bookableHoursForDate(dateKey, wallNowMs, leadTimeMs, openOnGrid)[0] ?? null) : null,
   };
 }
 

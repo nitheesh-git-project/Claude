@@ -44,6 +44,8 @@ export default function SessionFeedbackForm({
   counterpartName,
   viewerName,
   onSent,
+  bare = false,
+  folded = false,
 }: {
   appointmentId: string;
   role: "patient" | "therapist";
@@ -57,6 +59,12 @@ export default function SessionFeedbackForm({
   /** Called once the rating is saved -- Home's reminder uses it to keep the
    *  thank-you on screen after the page refreshes past this session. */
   onSent?: () => void;
+  /** Inside a card that already asks the question (Home's reminder): just
+   *  the stars, with no second box and no second heading. */
+  bare?: boolean;
+  /** Starts behind a "Rate this session" line, for a card whose one job is
+   *  something else (a therapist's note still to write). */
+  folded?: boolean;
 }) {
   const [rating, setRating] = useState(0);
   // Bumped on every star tap so the pop replays even on the same star.
@@ -201,12 +209,13 @@ export default function SessionFeedbackForm({
         ? `How did the session with ${other} go?`
         : "How did the session go?";
 
-  return (
+  const form = (
     <form
       onSubmit={handleSubmit}
       aria-label="Rate this session"
-      className="space-y-3 rounded-2xl border border-teal-100 bg-teal-50/70 p-4"
+      className={bare ? "space-y-3" : "space-y-3 rounded-2xl border border-teal-100 bg-teal-50/70 p-4"}
     >
+      {!bare && (
       <div>
         <p className="text-[11px] font-bold uppercase tracking-wider text-teal-700">Rate this session</p>
         <p className="mt-1 font-display text-base font-bold leading-snug text-slate-900">{heading}</p>
@@ -214,8 +223,9 @@ export default function SessionFeedbackForm({
           {role === "patient" ? "Shared with the clinic." : `Shared with the clinic${other ? `, not with ${other}` : ""}.`}
         </p>
       </div>
+      )}
 
-      <div className="flex items-center gap-1" role="group" aria-label="Your rating">
+      <div className="flex items-center min-[360px]:gap-1" role="group" aria-label="Your rating">
         {[1, 2, 3, 4, 5].map((n) => {
           const on = n <= rating;
           return (
@@ -225,7 +235,7 @@ export default function SessionFeedbackForm({
               onClick={() => choose(n)}
               aria-pressed={n === rating}
               aria-label={`${n} star${n > 1 ? "s" : ""}, ${ratingWord(n)}`}
-              className="relative flex h-12 w-12 items-center justify-center rounded-full transition hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+              className="relative flex h-12 w-11 items-center justify-center rounded-full transition hover:bg-amber-50 min-[360px]:w-12 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
             >
               {n === rating && tick > 0 && (
                 <span key={`ripple-${tick}`} aria-hidden="true" className="fb-ripple absolute inset-1 rounded-full bg-amber-200" />
@@ -241,7 +251,7 @@ export default function SessionFeedbackForm({
         })}
       </div>
       <p aria-live="polite" className={`-mt-1 text-sm font-bold ${rating ? "text-amber-700" : "text-slate-500"}`}>
-        {rating ? ratingWord(rating) : "Tap a star"}
+        {rating ? ratingWord(rating) : bare ? "" : "Tap a star"}
       </p>
 
       {rating > 0 && (
@@ -258,7 +268,7 @@ export default function SessionFeedbackForm({
                   type="button"
                   aria-pressed={on}
                   onClick={() => togglePick(p)}
-                  className={`min-h-10 rounded-full border px-3.5 text-sm font-semibold transition ${
+                  className={`min-h-10 pointer-coarse:min-h-11 rounded-full border px-3.5 text-sm font-semibold transition ${
                     on
                       ? "scale-[1.03] border-teal-700 bg-teal-700 text-white"
                       : "border-slate-300 bg-white text-slate-700 hover:border-teal-400"
@@ -290,6 +300,9 @@ export default function SessionFeedbackForm({
         </p>
       )}
 
+      {/* On Home the stars are the ask; a grey button that sends nothing under
+          them only looked broken. It arrives with the first star. */}
+      {(!bare || rating > 0) && (
       <button
         type="submit"
         disabled={sending}
@@ -305,6 +318,17 @@ export default function SessionFeedbackForm({
         )}
         {sending ? "Sending…" : rating ? "Send feedback" : "Choose a rating to send"}
       </button>
+      )}
     </form>
+  );
+  if (!folded) return form;
+  return (
+    <details data-testid="rate-later">
+      <summary className="flex min-h-[44px] w-fit cursor-pointer items-center gap-2 text-sm font-semibold text-teal-700">
+        <i aria-hidden className="fa-solid fa-star text-[13px]" />
+        Rate this session
+      </summary>
+      {form}
+    </details>
   );
 }

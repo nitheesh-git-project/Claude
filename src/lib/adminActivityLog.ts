@@ -71,6 +71,7 @@ export type AdminActivityAction =
   | "package.reassign_therapist"
   // money
   | "payout.settle"
+  | "payout.settle_hospital"
   | "payout_request.start_review"
   | "payout_request.complete"
   | "refund.issue"
@@ -376,6 +377,7 @@ export const ADMIN_ACTIVITY_LABELS: Record<AdminActivityAction, string> = {
   "package.extend_expiry": "Extended programme expiry",
   "package.reassign_therapist": "Reassigned programme therapist",
   "payout.settle": "Settled payout",
+  "payout.settle_hospital": "Paid a hospital",
   "payout_request.start_review": "Started payout review",
   "payout_request.complete": "Completed payout request",
   "refund.issue": "Issued refund",
@@ -475,6 +477,24 @@ export const ADMIN_ACTIVITY_LABELS: Record<AdminActivityAction, string> = {
   "catalog.delete": "Deleted catalog item",
   "admin.set_scope": "Changed admin access",
 };
+
+/** Settings whose column name, even spelled out, is not a thing an owner knows
+ *  by that name. */
+const SETTING_SUBJECT: Record<string, string> = {
+  entitlement_ledger_authoritative: "How remaining sessions are counted",
+  online_booking_lead_time_hours: "How far ahead patients must book online",
+  package_therapist_lock_enabled: "One therapist for a whole programme",
+};
+
+/** What a setting change was made to, in words. The log keeps the column's own
+ *  name; "online_booking_lead_time_hours" on Home reads as a fault. */
+export function activitySubject(action: string, label: string | null | undefined): string | null {
+  if (!label) return null;
+  if (!action.startsWith("setting.") || !/^[a-z0-9_]+$/.test(label)) return label;
+  if (SETTING_SUBJECT[label]) return SETTING_SUBJECT[label];
+  const words = label.replace(/_enabled$/, "").replace(/_/g, " ");
+  return words[0].toUpperCase() + words.slice(1);
+}
 
 // Which actions moved money -- drives the Activity Log's "money only"
 // filter. Derived from the action name rather than a second hand-kept list.

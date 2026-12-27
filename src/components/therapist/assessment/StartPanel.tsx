@@ -33,6 +33,7 @@ export default function StartPanel({
   briefing,
   readiness = { status: "no_session" },
   testChoices = null,
+  answeredQuestions = null,
 }: {
   patientId: string;
   patientName: string;
@@ -48,6 +49,8 @@ export default function StartPanel({
    *  intake's safety flags or the clinic's switches could not be read: the
    *  check then runs its usual tests. */
   testChoices?: Record<string, CheckChoices> | null;
+  /** Said when the patient answered the everyday questions before the call. */
+  answeredQuestions?: string | null;
 }) {
   const router = useRouter();
   const [protocolKey, setProtocolKey] = useState(protocols[0]?.key ?? "");
@@ -128,6 +131,12 @@ export default function StartPanel({
         >
           <span aria-hidden="true" className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${readyLine.tone === "ok" ? "bg-emerald-600" : "bg-slate-400"}`} />
           <span>{readyLine.text}</span>
+        </p>
+      )}
+      {answeredQuestions && (
+        <p data-testid="start-answered" className="flex items-start gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2.5 text-[15px] text-emerald-950">
+          <span aria-hidden="true" className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-600" />
+          <span>{answeredQuestions}</span>
         </p>
       )}
       <BeforeYouStart briefing={briefing} compact />

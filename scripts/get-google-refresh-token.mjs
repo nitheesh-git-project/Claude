@@ -27,7 +27,6 @@
 // browser, and once you approve access, prints the refresh token to save as
 // GOOGLE_CALENDAR_REFRESH_TOKEN in .env.local.
 
-import { google } from "googleapis";
 import http from "node:http";
 import { readFileSync } from "node:fs";
 
@@ -73,13 +72,37 @@ if (!clientId || !clientSecret) {
   process.exit(1);
 }
 
-const oauth2Client = new google.auth.OAuth2(clientId, clientSecret, REDIRECT_URI);
+// Google's OAuth consent screen and token endpoint, called directly (no
+// googleapis dependency).
+const authUrl =
+  "https://accounts.google.com/o/oauth2/v2/auth?" +
+  new URLSearchParams({
+    client_id: clientId,
+    redirect_uri: REDIRECT_URI,
+    response_type: "code",
+    access_type: "offline",
+    prompt: "consent", // forces a refresh token even if this account has authorized before
+    scope: SCOPES.join(" "),
+  });
 
-const authUrl = oauth2Client.generateAuthUrl({
-  access_type: "offline",
-  prompt: "consent", // forces a refresh token even if this account has authorized before
-  scope: SCOPES,
-});
+async function exchangeCode(code) {
+  const res = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      code,
+      client_id: clientId,
+      client_secret: clientSecret,
+      redirect_uri: REDIRECT_URI,
+      grant_type: "authorization_code",
+    }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error([body.error, body.error_description].filter(Boolean).join(": ") || `HTTP ${res.status}`);
+  }
+  return body;
+}
 
 console.log("\n1. Open this URL in a browser, signed in as the account that should organize sessions:\n");
 console.log(authUrl);
@@ -97,7 +120,7 @@ const server = http.createServer(async (req, res) => {
     return;
   }
   try {
-    const { tokens } = await oauth2Client.getToken(code);
+    const tokens = await exchangeCode(code);
     res.writeHead(200, { "Content-Type": "text/plain" }).end(
       "Success - you can close this tab and check your terminal."
     );

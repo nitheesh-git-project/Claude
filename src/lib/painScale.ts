@@ -39,21 +39,28 @@ export type PainArea = { region: string; side: "left" | "right" | "na" };
  * The area a guided check's pain step starts on, so the physiotherapist
  * is not asked what the record already says: the area of the latest Pain Map
  * exam, else the worst area the patient marked in their intake, else the
- * protocol's own joint (the knee assessment's knee). Always changeable.
+ * protocol's own joint (the knee assessment's knee). A paired area with no
+ * side on record starts on the side the check already knows (the intake's
+ * painful side, or the side of an earlier step). Always changeable.
  */
 export function painStepStartArea(input: {
   exams: readonly { region: string; side: string | null; created_at: string }[];
   intakeAreas: readonly AreaPainEntry[];
   fallbackRegion?: string | null;
   knownRegions: ReadonlySet<string>;
+  knownSide?: "left" | "right" | null;
+  pairedRegions?: ReadonlySet<string>;
 }): PainArea | null {
-  const side = (s: string | null | undefined): PainArea["side"] => (s === "left" || s === "right" ? s : "na");
+  const at = (region: string, s: string | null | undefined): PainArea => ({
+    region,
+    side: s === "left" || s === "right" ? s : (input.pairedRegions?.has(region) && input.knownSide) || "na",
+  });
   const latest = [...input.exams]
     .filter((e) => input.knownRegions.has(e.region))
     .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
-  if (latest) return { region: latest.region, side: side(latest.side) };
+  if (latest) return at(latest.region, latest.side);
   const worst = [...input.intakeAreas].filter((a) => input.knownRegions.has(a.region)).sort((a, b) => b.pain - a.pain)[0];
-  if (worst) return { region: worst.region, side: side(worst.side) };
-  if (input.fallbackRegion && input.knownRegions.has(input.fallbackRegion)) return { region: input.fallbackRegion, side: "na" };
+  if (worst) return at(worst.region, worst.side);
+  if (input.fallbackRegion && input.knownRegions.has(input.fallbackRegion)) return at(input.fallbackRegion, null);
   return null;
 }

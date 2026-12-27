@@ -16,6 +16,7 @@ import {
   pageUntilVisible,
   profileIdFor,
 } from "./helpers";
+import { openFold } from "./foldHelpers";
 
 const db = adminClient();
 const MARKER = "E2E completed-cutoff";
@@ -233,7 +234,7 @@ test.describe("Session Completed cutoff", () => {
     // 75 minutes in the past, so it sorts below the future bookings and is
     // simply not on the first page -- which looks identical to a row that
     // never rendered.
-    // Exact: the dashboard renders every screen at once, so a substring
+    // Exact: every opened screen stays in the page, so a substring
     // match also finds the global search and Payment History's own filter.
     await page.getByPlaceholder(/Search patient, therapist, session ID/).fill(seeded.session_code!);
     const row = page.getByRole("row").filter({ hasText: seeded.session_code! });
@@ -243,7 +244,7 @@ test.describe("Session Completed cutoff", () => {
     await ctx.close();
   });
 
-  test("SC-007 the therapist sees the same thing", async ({ browser }) => {
+  test("SC-007 the therapist is told the call has ended, and has no button to press", async ({ browser }) => {
     await seedSession({ minutesOld: 75 });
     const ctx = await browser.newContext();
     await ctx.addCookies(await browserCookiesFor(QA_EMAILS.therapistA));
@@ -251,8 +252,9 @@ test.describe("Session Completed cutoff", () => {
     await page.goto(`${BASE}/therapist/dashboard/sessions`, { waitUntil: "domcontentloaded" });
     await showAllSessions(page);
     await expect(
-      page.getByRole("button", { name: "Session Completed" }).first()
+      page.getByTestId("join-wait").filter({ hasText: "This video call has ended." }).first()
     ).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("button", { name: "Session Completed" })).toHaveCount(0);
     await ctx.close();
   });
 
@@ -299,26 +301,29 @@ test.describe("Session Completed cutoff", () => {
     await page.goto(`${BASE}/admin/dashboard?section=settings&tab=booking`, {
       waitUntil: "domcontentloaded",
     });
-    const card = page.locator("div", { hasText: "Session Completed Cutoff" }).last();
-    const input = card.locator('input[type="number"]');
+    const card = await openFold(page, "booking-joining");
+    const input = card.getByLabel("Session Completed cutoff, in minutes after slot time");
     await input.waitFor({ timeout: 30_000 });
-    await input.fill("45");
-    await card.getByRole("button", { name: "Save" }).click();
-    // The write is what matters; the badge waits on a router.refresh() that
-    // re-runs the whole admin page, which is slow enough to outlast a tight
-    // assertion while the save itself has already landed.
-    await expect
-      .poll(
-        async () => {
-          const { data } = await db
-            .from("site_settings")
-            .select("session_completed_after_minutes")
-            .maybeSingle();
-          return data?.session_completed_after_minutes;
-        },
-        { timeout: 60_000 }
-      )
-      .toBe(45);
+    // A number typed before the page has hydrated never reaches the form, and
+    // Save then sends the old one. Saving 45 twice is harmless, so both are
+    // repeated until the row says 45. The write is what matters; the badge
+    // waits on a router.refresh() of the whole admin page.
+    await expect(async () => {
+      await input.fill("45");
+      await card.getByRole("button", { name: "Save" }).click();
+      await expect
+        .poll(
+          async () => {
+            const { data } = await db
+              .from("site_settings")
+              .select("session_completed_after_minutes")
+              .maybeSingle();
+            return data?.session_completed_after_minutes;
+          },
+          { timeout: 5_000 }
+        )
+        .toBe(45);
+    }).toPass({ timeout: 60_000 });
     await expect(card.getByText("Saved.")).toBeVisible({ timeout: 60_000 });
     await ctx.close();
   });

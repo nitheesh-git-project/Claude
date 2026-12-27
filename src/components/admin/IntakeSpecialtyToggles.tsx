@@ -54,11 +54,9 @@ export default function IntakeSpecialtyToggles({
   }
 
   return (
-    <div className="mb-6 rounded-2xl border border-slate-200 bg-slate-50/60 p-4">
-      <h3 className="text-sm font-bold text-slate-700">Condition types offered at triage</h3>
-      <p className="mt-0.5 text-xs text-slate-500">
-        What a therapist can pick when they onboard a patient. Switching one off hides it from that
-        picker only - patients already recorded under it keep their profile exactly as it is.
+    <div>
+      <p className="text-sm text-slate-600">
+        What a therapist can pick when they onboard a patient. Switching one off changes nothing for patients who already have it.
       </p>
       <div className="mt-3 grid gap-2 sm:grid-cols-3">
         {CONDITION_SPECIALTIES.map((s) => {
@@ -80,10 +78,10 @@ export default function IntakeSpecialtyToggles({
               />
               <span className="min-w-0">
                 <span className="block text-sm font-semibold text-slate-800">
-                  <i aria-hidden className={`fa-solid ${s.icon} mr-1.5 text-[11px] text-slate-500`} />
+                  <i aria-hidden className={`fa-solid ${s.icon} mr-1.5 text-sm text-slate-500`} />
                   {s.label}
                 </span>
-                <span className="mt-0.5 block text-[11px] leading-relaxed text-slate-500">
+                <span className="mt-0.5 block text-sm text-slate-500">
                   {locked ? "Always available - triage needs somewhere to land." : s.blurb}
                 </span>
               </span>

@@ -32,7 +32,8 @@ function arc(from: number, to: number): string {
  * so an improving test result never reads as a lowered risk.
  *
  * With no level yet ("not known") the needle is left off and the arcs are
- * greyed: the dial is not a reading until there is one.
+ * greyed: the dial is not a reading until there is one. A patient with no
+ * test done either gets the sentence alone.
  */
 export default function FallRiskDial({
   risk,
@@ -55,6 +56,21 @@ export default function FallRiskDial({
   const needleDeg = index === null ? null : 180 + 30 + index * 60;
   const tip = needleDeg === null ? null : point(needleDeg, R - 14);
   const levelWord = risk.level ? risk.level[0].toUpperCase() + risk.level.slice(1) : "Not known yet";
+  // Nothing measured yet: the patient reads what will happen, not an empty dial.
+  if (voice === "patient" && index === null && !risk.saferRangeLine) {
+    return (
+      <div className="min-w-0" data-testid="fall-risk-dial">
+        <p className="text-base text-slate-800" data-testid="fall-risk-rule">
+          {text}
+        </p>
+        {unreadableNote && (
+          <p role="status" className="mt-2 text-sm text-amber-900">
+            {unreadableNote}
+          </p>
+        )}
+      </div>
+    );
+  }
   return (
     <div className="min-w-0" data-testid="fall-risk-dial">
       <svg viewBox="0 0 240 134" className="mx-auto block h-auto w-full max-w-[18rem]" role="img" aria-label={`Fall risk: ${levelWord}. ${text}`}>

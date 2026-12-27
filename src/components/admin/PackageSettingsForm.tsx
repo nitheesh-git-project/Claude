@@ -1,16 +1,14 @@
 "use client";
 
-import { useOptimistic, useState, useTransition } from "react";
-import { useSaveSetting } from "@/lib/useSaveSetting";
-import { useRouter } from "@/lib/useRouter";
 import type { AdminSettings } from "@/lib/adminSettings";
-import { NumberSetting } from "@/components/admin/HomeVisitSettingsForm";
+import Fold from "@/components/admin/Fold";
+import SettingRows, { SettingSwitch } from "@/components/admin/SettingRows";
 
-// The package-wide controls that used to live scattered between Site
-// Content (the PackageManager list itself, moved to the Catalog section of
-// this tab) and Feature Control (just the visibility toggle). All of it
-// now lives together in Session Manager, since every one of these settings
-// is specifically about packages.
+/**
+ * Settings -> Programme & visit rules: who gives a programme's sessions, and
+ * how long a patient has to use them. Each rule is one value for video
+ * sessions and one for home visits, side by side.
+ */
 export default function PackageSettingsForm({
   settings,
   therapistSuggestionsEnabled = false,
@@ -27,314 +25,89 @@ export default function PackageSettingsForm({
    *  absent when the roster could not be read. */
   autoAssignReadiness?: { ready: boolean; message: string };
 }) {
-  const saveSetting = useSaveSetting();
-  const router = useRouter();
-
-  const [optimisticSuggestions, setOptimisticSuggestions] = useOptimistic(
-    therapistSuggestionsEnabled
-  );
-  const [isSuggestionsPending, startSuggestionsTransition] = useTransition();
-  const [suggestionsError, setSuggestionsError] = useState<string | null>(null);
-  const [optimisticAutoAssign, setOptimisticAutoAssign] = useOptimistic(autoAssignEnabled);
-  const [isAutoAssignPending, startAutoAssignTransition] = useTransition();
-  const [autoAssignError, setAutoAssignError] = useState<string | null>(null);
-
-
-  const [optimisticLockEnabled, setOptimisticLockEnabled] = useOptimistic(
-    settings.packageTherapistLockEnabled
-  );
-  const [isLockPending, startLockTransition] = useTransition();
-  const [lockError, setLockError] = useState<string | null>(null);
-
-  const [validityInput, setValidityInput] = useState(String(settings.packageDefaultValidityDays));
-  const [isValidityPending, startValidityTransition] = useTransition();
-  const [validityError, setValidityError] = useState<string | null>(null);
-  const [validitySaved, setValiditySaved] = useState(false);
-
-  const [bulkMaxInput, setBulkMaxInput] = useState(String(settings.packageBulkScheduleMax));
-  const [isBulkMaxPending, startBulkMaxTransition] = useTransition();
-  const [bulkMaxError, setBulkMaxError] = useState<string | null>(null);
-  const [bulkMaxSaved, setBulkMaxSaved] = useState(false);
-
-  const [reminderInput, setReminderInput] = useState(String(settings.packageExpiryReminderDays));
-  const [isReminderPending, startReminderTransition] = useTransition();
-  const [reminderError, setReminderError] = useState<string | null>(null);
-  const [reminderSaved, setReminderSaved] = useState(false);
-
-  function handleToggleLock() {
-    const next = !optimisticLockEnabled;
-    setLockError(null);
-    startLockTransition(async () => {
-      setOptimisticLockEnabled(next);
-      try {
-        await saveSetting("package_therapist_lock_enabled", next);
-        router.refresh();
-      } catch (e) {
-        setLockError(e instanceof Error ? e.message : "Could not save. Please try again.");
-      }
-    });
-  }
-
-  function handleToggleSuggestions() {
-    const next = !optimisticSuggestions;
-    setSuggestionsError(null);
-    startSuggestionsTransition(async () => {
-      setOptimisticSuggestions(next);
-      try {
-        await saveSetting("therapist_suggestions_enabled", next);
-        router.refresh();
-      } catch (e) {
-        setSuggestionsError(e instanceof Error ? e.message : "Could not save. Please try again.");
-      }
-    });
-  }
-
-  function handleToggleAutoAssign() {
-    const next = !optimisticAutoAssign;
-    setAutoAssignError(null);
-    startAutoAssignTransition(async () => {
-      setOptimisticAutoAssign(next);
-      try {
-        await saveSetting("auto_assign_therapist_enabled", next);
-        router.refresh();
-      } catch (e) {
-        setAutoAssignError(e instanceof Error ? e.message : "Could not save. Please try again.");
-      }
-    });
-  }
-
-  function handleSaveValidity() {
-    const days = Math.max(1, Math.floor(Number(validityInput) || 1));
-    setValidityError(null);
-    setValiditySaved(false);
-    startValidityTransition(async () => {
-      try {
-        await saveSetting("package_default_validity_days", days);
-        setValidityInput(String(days));
-        setValiditySaved(true);
-        router.refresh();
-      } catch (e) {
-        setValidityError(e instanceof Error ? e.message : "Could not save. Please try again.");
-      }
-    });
-  }
-
-  function handleSaveBulkMax() {
-    const n = Math.max(1, Math.floor(Number(bulkMaxInput) || 1));
-    setBulkMaxError(null);
-    setBulkMaxSaved(false);
-    startBulkMaxTransition(async () => {
-      try {
-        await saveSetting("package_bulk_schedule_max", n);
-        setBulkMaxInput(String(n));
-        setBulkMaxSaved(true);
-        router.refresh();
-      } catch (e) {
-        setBulkMaxError(e instanceof Error ? e.message : "Could not save. Please try again.");
-      }
-    });
-  }
-
-  function handleSaveReminder() {
-    const days = Math.max(0, Math.floor(Number(reminderInput) || 0));
-    setReminderError(null);
-    setReminderSaved(false);
-    startReminderTransition(async () => {
-      try {
-        await saveSetting("package_expiry_reminder_days", days);
-        setReminderInput(String(days));
-        setReminderSaved(true);
-        router.refresh();
-      } catch (e) {
-        setReminderError(e instanceof Error ? e.message : "Could not save. Please try again.");
-      }
-    });
-  }
-
   return (
-    <div className="space-y-4">
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-        <div className="flex items-center justify-between flex-wrap gap-3">
-          <div>
-            <h3 className="font-bold text-sm text-slate-800">Therapist lock: pre-pick the programme therapist</h3>
-            <p className="text-xs text-slate-500 mt-1 max-w-md">
-              {"When on, the first therapist you assign on a programme becomes its therapist. Every later session on it still comes to Sessions with no therapist for you to assign, with them pre-picked - one tap - and a warning if they are no longer free at that time. When off, a programme keeps no therapist and each session is picked from scratch."}
-            </p>
-          </div>
-          <button
-            onClick={handleToggleLock}
-            disabled={isLockPending}
-            className={`text-xs font-semibold px-4 py-2 rounded-lg transition disabled:opacity-60 ${
-              optimisticLockEnabled ? "bg-teal-700 hover:bg-teal-800 text-white" : "bg-slate-200 hover:bg-slate-300 text-slate-800"
-            }`}
-          >
-            {optimisticLockEnabled ? "Enabled" : "Disabled"}
-          </button>
-        </div>
-        {lockError && <p className="text-[11px] text-red-600 mt-2">{lockError}</p>}
-      </div>
-
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-        <div className="flex items-center justify-between flex-wrap gap-3">
-          <div>
-            <h3 className="font-bold text-sm text-slate-800">Assign a Therapist Automatically</h3>
-            <p className="text-xs text-slate-500 mt-1 max-w-md">
-              When a session is paid for and <span className="font-semibold">exactly one</span>{" "}
-              therapist is free for it - approved, not on leave, rostered for that hour and with no
-              clashing session - assign them and confirm the booking straight away, instead of
-              leaving it in this queue until someone opens this screen. If the patient asked for a
-              specific therapist and that therapist is free, they are the one chosen. If two or more
-              are free, or none, nothing happens and the session waits for you exactly as it does
-              today. This never changes what times a patient is offered.
-            </p>
-          </div>
-          <button
-            onClick={handleToggleAutoAssign}
-            disabled={isAutoAssignPending}
-            className={`text-xs font-semibold px-4 py-2 rounded-lg transition disabled:opacity-60 ${
-              optimisticAutoAssign ? "bg-teal-700 hover:bg-teal-800 text-white" : "bg-slate-200 hover:bg-slate-300 text-slate-800"
-            }`}
-          >
-            {optimisticAutoAssign ? "Enabled" : "Disabled"}
-          </button>
-        </div>
-        {autoAssignReadiness && (
-          <p className={`text-[11px] mt-2 ${autoAssignReadiness.ready ? "text-teal-800" : "text-amber-800"}`}>
-            {autoAssignReadiness.message}
-          </p>
-        )}
-        {autoAssignError && <p className="text-[11px] text-red-600 mt-2">{autoAssignError}</p>}
-      </div>
-
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-        <div className="flex items-center justify-between flex-wrap gap-3">
-          <div>
-            <h3 className="font-bold text-sm text-slate-800">Therapist-Suggested Sessions</h3>
-            <p className="text-xs text-slate-500 mt-1 max-w-md">
-              Lets a therapist suggest the next session on a programme locked to them. The patient
-              still confirms - nothing is booked and no session is used until they accept. Turning
-              this off hides the control and refuses new suggestions; ones already waiting can
-              still be answered.
-            </p>
-          </div>
-          <button
-            onClick={handleToggleSuggestions}
-            disabled={isSuggestionsPending}
-            className={`text-xs font-semibold px-4 py-2 rounded-lg transition disabled:opacity-60 ${
-              optimisticSuggestions ? "bg-teal-700 hover:bg-teal-800 text-white" : "bg-slate-200 hover:bg-slate-300 text-slate-800"
-            }`}
-          >
-            {optimisticSuggestions ? "Enabled" : "Disabled"}
-          </button>
-        </div>
-        {suggestionsError && (
-          <p className="text-[11px] text-red-600 mt-2">{suggestionsError}</p>
-        )}
-      </div>
-
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-        <h3 className="font-bold text-sm text-slate-800">Default validity</h3>
-        <p className="text-xs text-slate-500 mt-1 max-w-md">
-          How long a purchase has to use all its sessions when the programme itself doesn&apos;t
-          set its own validity - one value for video sessions, one for home visits. Editing this
-          never changes programmes already sold.
-        </p>
-        <div className="flex items-center gap-2 mt-3">
-          <span className="w-28 text-xs font-semibold text-slate-700">Video sessions</span>
-          <input
-            type="number"
-            min={1}
-            step={1}
-            value={validityInput}
-            onChange={(e) => {
-              setValidityInput(e.target.value);
-              setValiditySaved(false);
-            }}
-            className="w-24 text-xs px-3 py-2 rounded-lg border border-slate-300"
+    <>
+      <Fold
+        id="prog-therapist"
+        icon="fa-user-doctor"
+        title="Choosing the therapist"
+        now={autoAssignEnabled ? "Given to the only free therapist, otherwise you pick" : "You pick for every session"}
+      >
+        <div className="divide-y divide-slate-100">
+          <SettingSwitch
+            settingKey="package_therapist_lock_enabled"
+            title="Keep one therapist for a whole programme"
+            help="The first therapist you pick is suggested for every later session. You still confirm, and you are told if they are not free."
+            value={settings.packageTherapistLockEnabled}
           />
-          <span className="text-xs text-slate-500">days</span>
-          <button onClick={handleSaveValidity} disabled={isValidityPending} className="bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-xs font-semibold px-4 py-2 rounded-lg transition">
-            {isValidityPending ? "Saving..." : "Save"}
-          </button>
-          {validitySaved && <span className="text-[11px] text-teal-700 font-semibold">Saved.</span>}
-        </div>
-        {validityError && <p className="text-[11px] text-red-600 mt-2">{validityError}</p>}
-        <div className="mt-2 border-t border-slate-100">
-          <NumberSetting
-            label="Home visits"
-            hint="How long a patient has to book the visits they bought. Patients only see it when it is close."
-            value={settings.homeVisitDefaultValidityDays}
-            settingKey="home_visit_default_validity_days"
-            min={1}
-            unit="days"
+          <SettingSwitch
+            settingKey="auto_assign_therapist_enabled"
+            title="Pick the therapist for me when only one is free"
+            help="A paid session is given to them and confirmed at once. If two or more are free, or nobody is, it waits for you."
+            value={autoAssignEnabled}
+            note={autoAssignReadiness && <span className={autoAssignReadiness.ready ? "text-slate-600" : ""}>{autoAssignReadiness.message}</span>}
+          />
+          <SettingSwitch
+            settingKey="therapist_suggestions_enabled"
+            title="Let a therapist suggest the next session"
+            help="On a programme that is theirs. Nothing is booked until the patient says yes."
+            value={therapistSuggestionsEnabled}
           />
         </div>
-      </div>
+      </Fold>
 
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-        <h3 className="font-bold text-sm text-slate-800">Bulk scheduling limit</h3>
-        <p className="text-xs text-slate-500 mt-1 max-w-md">
-          The most dates a patient can pick in one go when scheduling the sessions of a programme
-          from their dashboard - one value for video sessions, one for home visits.
-        </p>
-        <div className="flex items-center gap-2 mt-3">
-          <span className="w-28 text-xs font-semibold text-slate-700">Video sessions</span>
-          <input
-            type="number"
-            min={1}
-            step={1}
-            value={bulkMaxInput}
-            onChange={(e) => {
-              setBulkMaxInput(e.target.value);
-              setBulkMaxSaved(false);
-            }}
-            className="w-24 text-xs px-3 py-2 rounded-lg border border-slate-300"
-          />
-          <span className="text-xs text-slate-500">dates at once</span>
-          <button onClick={handleSaveBulkMax} disabled={isBulkMaxPending} className="bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-xs font-semibold px-4 py-2 rounded-lg transition">
-            {isBulkMaxPending ? "Saving..." : "Save"}
-          </button>
-          {bulkMaxSaved && <span className="text-[11px] text-teal-700 font-semibold">Saved.</span>}
-        </div>
-        {bulkMaxError && <p className="text-[11px] text-red-600 mt-2">{bulkMaxError}</p>}
-        <div className="mt-2 border-t border-slate-100">
-          <NumberSetting
-            label="Home visits"
-            hint="Most visits a patient can schedule in one go from their dashboard."
-            value={settings.homeVisitBulkScheduleMax}
-            settingKey="home_visit_bulk_schedule_max"
-            min={1}
-            unit="visits"
-          />
-        </div>
-      </div>
-
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-        <h3 className="font-bold text-sm text-slate-800">Expiry Reminder Lead Time</h3>
-        <p className="text-xs text-slate-500 mt-1 max-w-md">
-          How many days before a purchase expires it&apos;s flagged in the Purchases table&apos;s
-          &quot;Expiring soon&quot; filter and surfaced to the patient.
-        </p>
-        <div className="flex items-center gap-2 mt-3">
-          <input
-            type="number"
-            min={0}
-            step={1}
-            value={reminderInput}
-            onChange={(e) => {
-              setReminderInput(e.target.value);
-              setReminderSaved(false);
-            }}
-            className="w-24 text-xs px-3 py-2 rounded-lg border border-slate-300"
-          />
-          <span className="text-xs text-slate-500">days</span>
-          <button onClick={handleSaveReminder} disabled={isReminderPending} className="bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-xs font-semibold px-4 py-2 rounded-lg transition">
-            {isReminderPending ? "Saving..." : "Save"}
-          </button>
-          {reminderSaved && <span className="text-[11px] text-teal-700 font-semibold">Saved.</span>}
-        </div>
-        {reminderError && <p className="text-[11px] text-red-600 mt-2">{reminderError}</p>}
-      </div>
-    </div>
+      <Fold
+        id="prog-programmes"
+        icon="fa-layer-group"
+        title="Using up a programme"
+        now={`${settings.packageDefaultValidityDays} days for video, ${settings.homeVisitDefaultValidityDays} for home visits`}
+      >
+        <SettingRows
+          rows={[
+            {
+              settingKey: "package_default_validity_days",
+              title: "Video sessions: use them within",
+              label: "Default validity for video sessions, in days",
+              help: "Unless the programme sets its own. Programmes already sold keep theirs.",
+              value: settings.packageDefaultValidityDays,
+              unit: "days",
+              min: 1,
+            },
+            {
+              settingKey: "home_visit_default_validity_days",
+              title: "Home visits: use them within",
+              label: "Default validity for home visits, in days",
+              value: settings.homeVisitDefaultValidityDays,
+              unit: "days",
+              min: 1,
+            },
+            {
+              settingKey: "package_expiry_reminder_days",
+              title: "Remind the patient",
+              label: "Expiry reminder lead time, in days",
+              help: "It also shows as “Expiring soon” for you.",
+              value: settings.packageExpiryReminderDays,
+              unit: "days before",
+            },
+            {
+              settingKey: "package_bulk_schedule_max",
+              title: "Video sessions booked in one go",
+              label: "Most video sessions a patient can schedule at once",
+              value: settings.packageBulkScheduleMax,
+              unit: "at most",
+              min: 1,
+            },
+            {
+              settingKey: "home_visit_bulk_schedule_max",
+              title: "Home visits booked in one go",
+              label: "Most home visits a patient can schedule at once",
+              value: settings.homeVisitBulkScheduleMax,
+              unit: "at most",
+              min: 1,
+            },
+          ]}
+        />
+      </Fold>
+    </>
   );
 }

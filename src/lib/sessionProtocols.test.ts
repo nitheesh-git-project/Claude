@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { parseConditionSpecialty } from "./conditionSpecialty";
+import { requiredSessionExam } from "./sessionCompletion";
 import { outcomeMeasure, PROFILE_KINDS } from "./outcomeMeasures";
 import {
   CLINICAL_REVIEW_MARK,
@@ -181,6 +183,15 @@ describe("version 5: the orthopaedic check follows the area that hurts", () => {
     expect(protocolForPatient({ painLocation: "Right knee", concern: "Neck pain" })?.key).toBe("ortho_knee");
     expect(protocolForPatient({ concern: "Ankle sprain" })?.key).toBe("ortho_ankle");
     expect(protocolForPatient({ concern: "Feeling stiff" })).toBeNull();
+    // The body-map question is optional: the main problem names the area too.
+    expect(protocolForPatient({ mainProblem: "Right knee pain on stairs", concern: "Neck pain" })?.key).toBe("ortho_knee");
+    expect(protocolForPatient({ mainProblem: "Cannot sleep", concern: "Neck pain" })?.key).toBe("ortho_neck");
+    // The area named first, and "back" only where it is the body part.
+    expect(protocolForPatient({ mainProblem: "Knee pain, sometimes the hip too" })?.key).toBe("ortho_knee");
+    expect(protocolForPatient({ mainProblem: "Pain at the back of my knee" })?.key).toBe("ortho_knee");
+    expect(protocolForPatient({ mainProblem: "The pain came back in my hip" })?.key).toBe("ortho_hip");
+    expect(protocolForPatient({ mainProblem: "The trouble is back pain" })?.key).toBe("ortho_back");
+    expect(protocolForPatient({ mainProblem: "Stiff lower back in the morning" })?.key).toBe("ortho_back");
     // Nothing to go on: the general joint check, never the knee's.
     expect(defaultProtocolFor("ortho")?.key).toBe("ortho_general");
   });
@@ -238,5 +249,17 @@ describe("version 4: only safety is ticked (D2), Home exercises after the summar
   });
   it("puts Home exercises last, after the summary", () => {
     for (const p of SESSION_PROTOCOLS) expect(p.steps.at(-1)?.id).toBe("exercises");
+  });
+});
+
+describe("the examination a session cannot be Done without", () => {
+  // The owner's rule (requiredSessionExam). A check that leaves its step out
+  // sends the physiotherapist back for it at the note, after the call.
+  it("is a step of every protocol for that condition type", () => {
+    for (const p of SESSION_PROTOCOLS) {
+      const specialty = p.profileKind === "neuro_parkinsons" ? "neuro" : p.profileKind;
+      const needed = requiredSessionExam(parseConditionSpecialty(specialty));
+      if (needed) expect(p.steps.some((x) => x.layer === needed), p.key).toBe(true);
+    }
   });
 });

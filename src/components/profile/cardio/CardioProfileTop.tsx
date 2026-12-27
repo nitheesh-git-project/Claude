@@ -58,9 +58,10 @@ export default function CardioProfileTop({
   enabledLicensed,
   licenceUnreadable,
   only,
-  liveSession,
+  nameInTitle = false,
   testId,
   hiddenGraphKeys,
+  quotedAbove = null,
   headerExtra,
   clinicPhone,
 }: {
@@ -83,13 +84,16 @@ export default function CardioProfileTop({
   /** The widgets this rendering draws (profileWidgets.ts); every one when
    *  left out. A page draws the profile in slices, or whole. */
   only?: WidgetPick;
-  /** The assigned therapist's started video session (B11), for "Record a test". */
-  liveSession?: { href: string; patientName: string } | null;
+  /** The page's own title is already the patient's name (the therapist's
+   *  chart), so the card leads with what they came in with instead. */
+  nameInTitle?: boolean;
   /** The root's test id; null for none (a page that wraps its slices in its
    *  own root). Left out: the kind's id on the slice with the status. */
   testId?: string | null;
   /** Graph lines the clinic hides from the patient's page. */
   hiddenGraphKeys?: readonly string[];
+  /** The measure the patient's card has already quoted (ProgressGraph). */
+  quotedAbove?: string | null;
   /** Inside the status card (the patient's page). */
   headerExtra?: ReactNode;
   /** The patient's page: the clinic's phone for the calm next step. */
@@ -119,6 +123,9 @@ export default function CardioProfileTop({
   const safety = show("cardio_safety");
   const cards = { walk: show("walk_track"), oxygen: show("oxygen"), effort: show("effort"), vitals: show("vitals"), breath: show("breathlessness") };
   const anyCard = Object.values(cards).some(Boolean) || safety;
+  // The patient's page can show the stop list alone: it is not named for
+  // readings it does not hold.
+  const onlyStop = !clinician && safety && !Object.values(cards).some(Boolean);
   // The surgeon's precautions are locked: drawn with the steps when the
   // steps are drawn, and on their own when they are not.
   const precautions = show("precautions");
@@ -131,7 +138,7 @@ export default function CardioProfileTop({
         clinicPhone={clinicPhone}
         voice={voice}
         profileKind={view.kind}
-        name={patientName}
+        name={nameInTitle ? null : patientName}
         conditionLine={conditionLine}
         chipLabel={chipLabel}
         provenance={provenance}
@@ -144,6 +151,7 @@ export default function CardioProfileTop({
         statusFailed={view.statusFailed}
         stand={view.stand}
         lastReviewAt={view.lastReviewAt}
+        recordEmpty={view.series.length === 0 && !view.measuresFailed}
         controls={
           canSetStatus && (
             <ProfileStatusControls
@@ -167,11 +175,13 @@ export default function CardioProfileTop({
       <section aria-label="Condition picture" className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6" data-testid="cardio-picture">
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="font-display text-lg font-bold text-slate-900">{clinician ? "Heart and lungs" : "Your heart and lungs at your last check"}</h2>
+            <h2 className="details-title font-display text-lg font-bold text-slate-900">{clinician ? "Heart and lungs" : onlyStop ? "Staying safe when you exercise" : "Your heart and lungs at your last check"}</h2>
             <p className="mt-0.5 text-sm text-slate-700">
               {clinician
                 ? "From the six-minute walk and the vitals at the latest reviews. Limits are this patient's own."
-                : "From your six-minute walk and your readings at your latest reviews."}
+                : onlyStop
+                  ? "Read this before you start."
+                  : "From your six-minute walk and your readings at your latest reviews."}
             </p>
           </div>
           {setup && (
@@ -232,8 +242,8 @@ export default function CardioProfileTop({
       {(progressParts.graph || progressParts.steps || progressParts.measures) && (
       <ProfileProgressSection
         parts={progressParts}
-        liveSession={liveSession}
         hiddenGraphKeys={hiddenGraphKeys}
+        quotedAbove={quotedAbove}
         profileKind={view.kind}
         survivingKeys={[]}
         graphSeries={graphSeries}
@@ -253,7 +263,6 @@ export default function CardioProfileTop({
         record={record}
         planner={planner}
         reopen={reopen}
-        title={{ patient: "Is your fitness coming back?", clinician: "Progress" }}
         recordExtras={{ patient: view.patientFacts, walkEquation: view.equation, oxygenLimit: view.limit }}
         stepsExtra={precautions ? <PrecautionsStep view={view} voice={voice} /> : null}
       />

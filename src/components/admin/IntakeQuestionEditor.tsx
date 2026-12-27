@@ -100,11 +100,11 @@ function QuestionRow({
       <div className="flex-1">
         <label
           htmlFor={fieldId}
-          className="block text-[11px] font-semibold text-slate-500 mb-1"
+          className="block text-sm font-semibold text-slate-800 mb-1"
         >
           {shortLabel}
         </label>
-        {condition && <p className="mb-1 text-[11px] text-slate-600">{condition} Required applies only then.</p>}
+        {condition && <p className="mb-1 text-sm text-slate-600">{condition} Required applies only then.</p>}
         <textarea data-draft={`admin-intake-q:${questionKey}`}
           id={fieldId}
           value={value}
@@ -113,9 +113,9 @@ function QuestionRow({
             setSaved(false);
           }}
           rows={1}
-          className="w-full p-2 rounded-lg border border-slate-300 text-sm"
+          className="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-sm"
         />
-        <label className="mt-1 flex items-center gap-1.5 text-[11px] text-slate-600">
+        <label className="mt-1 flex items-center gap-1.5 text-sm text-slate-600">
           <input
             type="checkbox"
             checked={isRequired}
@@ -126,15 +126,22 @@ function QuestionRow({
           />
           Required
         </label>
-        {error && <p className="text-[11px] text-red-600 mt-1">{error}</p>}
+        {error && <p className="text-sm text-red-600 mt-1">{error}</p>}
       </div>
-      <button
-        onClick={handleSave}
-        disabled={saving || !dirty}
-        className="mt-6 shrink-0 bg-slate-800 hover:bg-slate-900 disabled:opacity-40 text-white text-xs font-semibold px-3 py-2 rounded-lg transition"
-      >
-        {saving ? "Saving..." : saved ? "Saved" : "Save"}
-      </button>
+      {/* Drawn only when there is something to save, so a list of twenty
+          questions is not a list of twenty buttons. */}
+      {saved && !error ? (
+        <span role="status" className="mt-9 w-16 shrink-0 text-sm font-semibold text-teal-700">Saved.</span>
+      ) : dirty ? (
+        <button
+          type="button"
+          onClick={handleSave}
+          disabled={saving}
+          className="mt-7 min-h-11 shrink-0 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60"
+        >
+          {saving ? "Saving…" : "Save"}
+        </button>
+      ) : null}
     </div>
   );
 }

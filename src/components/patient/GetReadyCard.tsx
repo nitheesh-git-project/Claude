@@ -3,6 +3,8 @@
 import { useState } from "react";
 import Spinner from "@/components/system/Spinner";
 import { formatClinicDateTime, formatClinicTime } from "@/lib/formatDateTime";
+import EverydayQuestions from "@/components/patient/EverydayQuestions";
+import type { PrepAnswers } from "@/lib/prepQuestions";
 import type { PrepIcon, PrepItem } from "@/lib/sessionPrep";
 
 const ICON: Record<PrepIcon, string> = {
@@ -30,11 +32,14 @@ export default function GetReadyCard({
   slotTime,
   items,
   readyAt: initialReadyAt,
+  questions = null,
 }: {
   appointmentId: string;
   slotTime: string;
   items: readonly PrepItem[];
   readyAt: string | null;
+  /** The everyday questions, when this patient's check has them and they are due. */
+  questions?: { measureKey: string; answers: PrepAnswers | null } | null;
 }) {
   const [readyAt, setReadyAt] = useState<string | null>(initialReadyAt);
   const [busy, setBusy] = useState(false);
@@ -61,7 +66,7 @@ export default function GetReadyCard({
   }
 
   return (
-    <section id="get-ready" aria-labelledby="get-ready-heading" data-testid="get-ready-card" className="mb-6 scroll-mt-24 rounded-2xl border border-teal-200 bg-white p-4 sm:p-5">
+    <section id="get-ready" aria-labelledby="get-ready-heading" data-testid="get-ready-card" className="scroll-mt-24 rounded-2xl border border-teal-200 bg-white p-4 sm:p-5">
       <p className="text-[13px] font-semibold uppercase tracking-wide text-teal-800">Before your video session · {formatClinicDateTime(slotTime)}</p>
       <h2 id="get-ready-heading" className="mt-1 font-display text-lg font-bold text-slate-900">
         Get ready for your session
@@ -77,6 +82,7 @@ export default function GetReadyCard({
           </li>
         ))}
       </ul>
+      {questions && <EverydayQuestions appointmentId={appointmentId} measureKey={questions.measureKey} saved={questions.answers} />}
       <div className="mt-4 flex flex-wrap items-center gap-3">
         {readyAt ? (
           <p role="status" data-testid="get-ready-done" className="flex min-h-[48px] items-center gap-2 text-[15px] font-semibold text-emerald-900">

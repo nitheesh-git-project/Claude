@@ -4,36 +4,32 @@
 // makes. The thing under test is never the happy path: it is whether a
 // failure is *visible*, whether an optimistic UI rolls back, and whether a
 // button that is mid-flight can be pressed again.
+import { openFold } from "./foldHelpers";
 import { test, expect, type Page } from "@playwright/test";
 import { BASE, QA_EMAILS, browserCookiesFor } from "./helpers";
 
 const SETTING_ROUTE = "**/api/admin/update-setting";
 
-// The lead-time card's heading. Named once because three helpers below look
-// it up: the screen was reworded away from "Online Booking Lead Time" when
-// Settings stopped naming its controls after the column they write, and a
-// heading spelled out at each use is three places to miss the next time.
-const LEAD_TIME_HEADING = "How far ahead a session must be booked";
-
 async function openBookingRules(page: Page) {
   await page.context().addCookies(await browserCookiesFor(QA_EMAILS.admin));
   await page.goto(`${BASE}/admin/dashboard?section=settings&tab=booking`);
-  await expect(page.getByText(LEAD_TIME_HEADING)).toBeVisible({ timeout: 60_000 });
+  const card = await openFold(page, "booking-when");
+  // Save has nothing to send until a box changes. Typed until it sticks: a
+  // value typed before hydration never reaches the form.
+  const box = card.getByLabel("Online booking lead time, in hours");
+  const saved = Number(await box.inputValue());
+  await expect(async () => {
+    await box.fill(String(saved));
+    await box.fill(String(saved + 1));
+    await expect(leadTimeSave(page)).toBeEnabled({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
 }
 
-// Scoped to one card, by its heading. Every assertion below -- the button,
-// its state, its error line -- is looked up inside that card, so a red
-// figure elsewhere on the page can never be mistaken for an error message.
-function card(page: Page, heading: string) {
-  return page
-    .locator("div.bg-white")
-    .filter({ has: page.getByRole("heading", { name: heading }) });
-}
-
-// The lead-time card: a plain number + Save, the smallest real mutation on
-// the dashboard, so a failure here is unambiguous.
+// One closed row, one number and one Save: the smallest real mutation on the
+// dashboard. Every assertion is looked up inside it, so a red figure elsewhere
+// can never be mistaken for an error message.
 function leadTimeCard(page: Page) {
-  return card(page, LEAD_TIME_HEADING);
+  return page.locator("details#booking-when");
 }
 
 // Matched on a prefix because the label itself is the pending indicator:
@@ -44,7 +40,7 @@ function leadTimeSave(page: Page) {
 }
 
 function leadTimeError(page: Page) {
-  return leadTimeCard(page).locator("p.text-red-600").first();
+  return leadTimeCard(page).getByRole("alert").first();
 }
 
 test.describe("Suite D: network failure", () => {
@@ -58,7 +54,9 @@ test.describe("Suite D: network failure", () => {
     await page.route(SETTING_ROUTE, async (route) => {
       hits += 1;
       await new Promise((r) => setTimeout(r, 4_000));
-      await route.continue();
+      // Answered here, not by the route: the box was changed so that Save has
+      // something to send, and the real rule must not move.
+      await route.fulfill({ status: 200, contentType: "application/json", body: '{"ok":true}' });
     });
 
     const save = leadTimeSave(page);
@@ -124,17 +122,15 @@ test.describe("Suite D: network failure", () => {
     // Meet auto-create is optimistic: it flips the moment it is clicked and
     // must revert when the server refuses, or the dashboard shows a setting
     // that isn't real.
-    const toggle = card(page, "Auto-Create Meet Links")
-      .getByRole("button", { name: /Enabled|Disabled/ })
-      .first();
-    const before = (await toggle.innerText()).trim();
+    const toggle = (await openFold(page, "booking-joining")).getByRole("button", { name: "Make the video link automatically" });
+    const before = (await toggle.getAttribute("aria-pressed"))!;
 
     await page.route(SETTING_ROUTE, (route) =>
       route.fulfill({ status: 500, contentType: "application/json", body: '{"error":"nope"}' })
     );
     await toggle.click();
     await page.waitForTimeout(3_000);
-    await expect(toggle).toHaveText(before, { timeout: 15_000 });
+    await expect(toggle).toHaveAttribute("aria-pressed", before, { timeout: 15_000 });
   });
 
   test("D-005: a blocked request still reaches the screen as a failure", async ({ page }) => {

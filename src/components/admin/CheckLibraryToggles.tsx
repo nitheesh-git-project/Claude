@@ -70,14 +70,10 @@ export default function CheckLibraryToggles({
   }
 
   return (
-    <div className="space-y-4 rounded-2xl border border-slate-200 bg-slate-50/60 p-4" data-testid="check-library-settings">
-      <div>
-        <h3 className="text-sm font-bold text-slate-700">Guided check and home exercises</h3>
-        <p className="mt-0.5 text-xs text-slate-500">
-          Everything is on to start with. Untick a test or an exercise your clinic does not use and therapists stop seeing it.
-          Checks already started and plans already given are not changed.
-        </p>
-      </div>
+    <div className="space-y-5" data-testid="check-library-settings">
+      <p className="text-sm text-slate-600">
+        Untick what your clinic does not use and therapists stop seeing it. Checks already started and plans already given stay the same.
+      </p>
       {!readable ? (
         <p className="text-xs font-semibold text-amber-700" role="status">
           We couldn&apos;t check these switches just now. Refresh to try again.
@@ -104,7 +100,7 @@ export default function CheckLibraryToggles({
                   />
                   <span className="min-w-0">
                     <span className="block text-sm font-semibold text-slate-800">{c.title}</span>
-                    <span className="mt-0.5 block text-[11px] leading-relaxed text-slate-500">{c.detail}</span>
+                    <span className="mt-0.5 block text-sm text-slate-500">{c.detail}</span>
                   </span>
                 </label>
               ))}
@@ -192,9 +188,9 @@ function SwitchList({
                       <span className="min-w-0">
                         <span className="block text-sm text-slate-800">
                           {i.label}
-                          {pendingKey === i.key && <span className="ml-2 text-[11px] text-slate-500">Saving...</span>}
+                          {pendingKey === i.key && <span className="ml-2 text-sm text-slate-500">Saving...</span>}
                         </span>
-                        {i.detail && <span className="block text-[11px] leading-relaxed text-slate-500">{i.detail}</span>}
+                        {i.detail && <span className="block text-sm text-slate-500">{i.detail}</span>}
                       </span>
                     </label>
                   </li>

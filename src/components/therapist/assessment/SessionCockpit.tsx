@@ -11,6 +11,7 @@ import {
   runStateFromEvents,
   type AssessmentRun,
   type EndReason,
+  ENDED_TEXT,
   type LiveDisplayText,
   type RunEvent,
 } from "@/lib/assessmentRun";
@@ -38,6 +39,7 @@ import {
   setupProgress,
   stepAvailability,
   stepNav,
+  anotherReadingLabel,
   bloodPressureFromItems,
   restingPreview,
   summaryRows,
@@ -58,6 +60,11 @@ import { measurementProvesMilestone, type CareMilestone } from "@/lib/careGoals"
 import type { TeachingEvent } from "@/lib/exercisePlan";
 import { addTeachMark, teachMissing } from "@/lib/teachTool";
 import type { TeachPlan } from "@/components/therapist/assessment/teach/TeachTool";
+import { CallMeasureProvider, usePatientView } from "@/components/therapist/assessment/call/CallMeasure";
+import PatientView from "@/components/therapist/assessment/call/PatientView";
+import { useSessionLanguage } from "@/lib/sessionLanguage";
+import { formatClinicDateTime } from "@/lib/formatDateTime";
+import type { AnsweredBefore } from "@/lib/sessionPrepServer";
 import ActionBar from "@/components/therapist/assessment/ActionBar";
 import FinishedPanel from "@/components/therapist/assessment/FinishedPanel";
 import PatientPreview from "@/components/therapist/assessment/PatientPreview";
@@ -125,6 +132,12 @@ export type CockpitProps = {
   finish?: FinishContext;
   /** The patient's milestones, for the summary's "target met" (B8). */
   milestones?: { status: "ok"; items: CareMilestone[] } | { status: "unreadable" };
+  /** What the patient answered before the call, by measure. */
+  answeredBefore?: AnsweredBefore;
+  /** The clinic's Hindi switch (Settings): the patient view may be in Hindi. */
+  hindiOffered?: boolean;
+  /** The pain score this run has already saved, 0 to 10. */
+  painScore?: number | null;
   /** "Before you start": one line in the header that opens to the list. */
   briefing?: Briefing;
   /** The areas the patient marked in their intake (orthopaedic): the pain step starts on the worst. */
@@ -158,7 +171,11 @@ export default function SessionCockpit(props: CockpitProps) {
       </p>
     );
   }
-  return <Cockpit {...props} protocolKey={protocol.key} />;
+  return (
+    <CallMeasureProvider>
+      <Cockpit {...props} protocolKey={protocol.key} />
+    </CallMeasureProvider>
+  );
 }
 
 function Cockpit(props: CockpitProps & { protocolKey: string }) {
@@ -260,11 +277,13 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
   // ON/OFF and the last dose, the side, active or passive: asked once, carried to the next step.
   // The intake's affected side, when it is one side, is where a test starts.
   const [carried, setCarried] = useState<CarriedFacts>(() => ({ ...NO_CARRIED_FACTS, side: props.briefing?.startSide ?? "" }));
+  const onPainSide = useCallback((side: "left" | "right") => setCarried((prev) => mergeCarried(prev, { side })), []);
   const onCarry = useCallback((facts: CarriedFacts) => setCarried((prev) => mergeCarried(prev, facts)), []);
   const [layerRecord, setLayerRecord] = useState<{ stepId: string; id: string | null; missing: string | null } | null>(null);
   // The pain step's quick score (B4): its save, run by Save and next, and
   // which step it belongs to. Null when no number is picked.
   const quickPain = useRef<{ stepId: string; save: QuickPainSave } | null>(null);
+  const [painScore, setPainScore] = useState<number | null>(props.painScore ?? null);
   const [quickPainStep, setQuickPainStep] = useState<string | null>(null);
   const onQuickPain = useCallback(
     (save: QuickPainSave | null) => {
@@ -289,6 +308,8 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
   const [stopFollowUp, setStopFollowUp] = useState<{ stepId: string; line: string } | null>(null);
   const [ended, setEnded] = useState<{ outcome: "completed" | "abandoned"; reason: EndReason | null; draft: string | null; readable: boolean } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // The step just saved or skipped, said in the action bar.
+  const [justSaved, setJustSaved] = useState<ComponentProps<typeof ActionBar>["justSaved"]>(null);
   // Lines for the session note's "Anything to watch", added from the run
   // (a safety yes, a stop for symptoms or a near-fall) by the physiotherapist.
   const [watchLines, setWatchLines] = useState<string[]>([]);
@@ -301,9 +322,12 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
     const built = buildLiveDisplay({ protocol, step: currentStep(protocol, firstOpenStepId(protocol, state)), phase: "ready", startClock: false });
     return built.ok ? built.write.display : { progress: "", title: "", line: "", picture: "sitting" };
   });
-  const patientScreen = useDisplaySender({ runId: run.id, protocol, startingText, onFailure: setFailure });
+  const patientScreen = useDisplaySender({ runId: run.id, protocol, startingText, answeredBefore: props.answeredBefore, onFailure: setFailure });
   const pushDisplay = patientScreen.push;
   const seenState = useCompanionSeen(run.id, !ended);
+  // The same words in a window to share in Meet, for a patient on one phone.
+  const onCall = usePatientView();
+  const [viewLanguage, setViewLanguage] = useSessionLanguage(props.hindiOffered ?? false);
 
   // Tell the patient's screen where we are as soon as the page opens.
   const firstPush = useRef(false);
@@ -322,6 +346,7 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
     setCurrentId(id);
     setFailure(null);
     setNotice(null);
+    setJustSaved(null);
     setTeachPreview(null);
     pushDisplay(id, patientControls(target)[0], true);
     if (!state.outcomes.has(id)) {
@@ -333,6 +358,7 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
 
   // --- What Save and next needs ---------------------------------------------------------------------------
   const slots = toolSlots(step);
+  const moreLabel = anotherReadingLabel(step);
   const answeredCount = (step.redFlags ?? []).filter((q) => typeof answers[q.id] === "boolean").length;
   let resultReady = true;
   let resultMissing: string | null = null;
@@ -384,7 +410,7 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
   const note = justMoveOn ? "This step is already saved. Enter a new reading to record another, or go on." : readiness.ready ? READY_NOTE : readiness.missing ?? "";
 
   const nav = stepNav(protocol, state, step.id);
-  const rows = resultRows(protocol, state, measurements);
+  const rows = resultRows(protocol, state, measurements, painScore);
   const savedCount = rows.filter((r) => r.tone === "done").length;
   const summaryLine = `${savedCount} of ${rows.length} steps recorded so far${rows.some((r) => r.tone === "skipped") ? ", some skipped" : ""}.`;
 
@@ -408,7 +434,9 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
     return null;
   }
 
-  async function save() {
+  /** `another`: save this reading and stay, with the tool cleared for the
+   *  other side or the next movement. */
+  async function save(another = false) {
     if (busy) return;
     if (justMoveOn && upcoming) {
       openStep(upcoming);
@@ -475,6 +503,7 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
           const q = await quick();
           if (!q.ok) return setFailure(q.failure);
           recordId = q.id;
+          setPainScore(q.score);
         }
         if (!recordId) return setFailure({ message: layerRecord?.missing ?? "Record the exam first.", fix: null, kind: "refused" });
         const r = await postEvent({ runId: run.id, stepId: step.id, kind: "saved", details: { recordId } });
@@ -486,6 +515,15 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
         addEvent(r.data.event);
       }
 
+      if (another) {
+        const id = step.id;
+        setResetKeys((prev) => ({ ...prev, [id]: (prev[id] ?? 0) + 1 }));
+        setSlotStatus((prev) => Object.fromEntries(Object.entries(prev).filter(([k]) => !k.startsWith(`${id}|`))));
+        setJustSaved({ step: "Reading", how: "saved" });
+        pushDisplay(id, patientControls(step)[0], true);
+        return;
+      }
+
       // 3. The summary ends the run; anything else moves on.
       // The last step ends the run - Home exercises since version 4 (D3) -
       // and so does the summary when nothing after it is open (a safety
@@ -494,7 +532,7 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
         await finishRun();
         return;
       }
-      show(`${step.title} saved`);
+      setJustSaved({ step: step.title, how: "saved" });
       // No router.refresh() per step: the step's own result is already on
       // screen (addEvent / the measurement state), and a refresh re-renders
       // the whole patient page on the server -- what made each step of a
@@ -506,7 +544,10 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
           : mode === "red_flags"
             ? protocol.steps[1]?.id ?? null
             : nextStepId(protocol, state, step.id);
-      if (target) {
+      // Someone who opened another step while this one was saving stays there;
+      // a safety yes takes them to the summary all the same.
+      const movedOn = currentIdRef.current !== step.id && !(mode === "red_flags" && flaggedAfter);
+      if (target && !movedOn) {
         const targetStep = currentStep(protocol, target);
         setCurrentId(target);
         setTeachPreview(null);
@@ -537,6 +578,7 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
     pushDisplay(id, patientControls(step).find((c) => c.key === "rest")!, true);
     setFailure(null);
     setNotice("Stopped. Nothing from that attempt was kept.");
+    setJustSaved(null);
     setStoppedStepId(id);
     setDialog("stop");
   }
@@ -592,10 +634,13 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
     setDialog(null);
     if (!r.ok) return setFailure(r.failure);
     addEvent(r.data.event);
-    show(`${step.title} skipped`);
+    setJustSaved(null);
     // Local state carries the skip; the page refreshes when the run ends.
     const target = nextStepId(protocol, state, step.id);
-    if (target) openStep(target);
+    if (target) {
+      openStep(target);
+      setJustSaved({ step: step.title, how: "skipped" });
+    }
     // Skipping the last step (Home exercises: "Later") ends the check.
     else {
       setBusy("save");
@@ -680,10 +725,29 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // A step already saved opens empty, or its answers would be saved twice.
+  const stepAnswers =
+    outcome === "saved"
+      ? {}
+      : Object.fromEntries(
+          Object.entries(props.answeredBefore ?? {}).map(([key, { answers: marks, answeredAt }]) => [
+            key,
+            { answers: marks, note: `${firstName} answered on ${formatClinicDateTime(answeredAt)}, before the call.` },
+          ])
+        );
+
+  // What the patient reads just now, on their own screen and in the patient view.
+  const shownText: LiveDisplayText = ended
+    ? { progress: patientScreen.text.progress, ...ENDED_TEXT }
+    : mode === "teach" && teachPreview
+      ? teachPreview
+      : patientScreen.text;
+
   const safetyState: SafetyState = !state.redFlags ? "not_asked" : redFlagsRaised(state) ? "flagged" : "clear";
 
   return (
     <div className="flex flex-col gap-3.5" data-testid="session-cockpit">
+      <PatientView text={shownText} view={ended ? null : patientScreen.view} offsetMs={patientScreen.offsetMs} language={viewLanguage} />
       <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 rounded-2xl border border-slate-200 bg-white px-4 py-3">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           <h1 className="font-display text-xl font-extrabold text-slate-900 [overflow-wrap:anywhere]">{patient.name}</h1>
@@ -749,6 +813,7 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
               <StepCard
                 key={step.id}
                 step={step}
+                script={slots.some((s) => stepAnswers[s.measureKey]) ? "Thank you for answering the everyday questions. Has anything changed since?" : undefined}
                 helperCarried={[...state.helperConfirmed].some((id) => id !== step.id)}
                 number={stepNumber}
                 total={protocol.steps.length}
@@ -822,6 +887,7 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
                     startBlocked,
                     carry: carried,
                     onCarry,
+                    answeredBefore: stepAnswers,
                   }}
                   layer={{
                     patientId: patient.id,
@@ -829,8 +895,10 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
                     runStartedAt: run.startedAt,
                     onRecord: recordLayer,
                     onQuick: onQuickPain,
+                    onSide: onPainSide,
                     intakeAreas: props.intakeAreas ?? [],
                     fallbackRegion: protocolFallbackRegion(protocol),
+                    knownSide: carried.side || null,
                   }}
                   teach={{
                     runId: run.id,
@@ -851,6 +919,7 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
                     onPlan: setTeachPlan,
                     onMark: (e) => setTeachMarks((prev) => addTeachMark(prev, e)),
                     onPreview: setTeachPreview,
+                    saveLabel: primaryLabel,
                     painRegion: [...(props.intakeAreas ?? [])].sort((x, y) => y.pain - x.pain)[0]?.region ?? null,
                   }}
                   summaryLine={summaryLine}
@@ -941,6 +1010,8 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
                 busy={!!busy}
                 primaryLabel={primaryLabel}
                 note={note}
+                justSaved={justSaved}
+                another={mode === "measure" && readiness.ready && moreLabel ? { label: moreLabel, onClick: () => void save(true) } : null}
                 onStop={stopNow}
                 onSkip={() => setDialog("skip")}
                 onSave={() => void save()}
@@ -953,6 +1024,8 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
                   onControl: (c) => pushDisplay(step.id, c, true),
                   onRetry: patientScreen.retry,
                   seen: seenState,
+                  onCall,
+                  hindi: props.hindiOffered ? { on: viewLanguage === "hi", onToggle: () => setViewLanguage(viewLanguage === "hi" ? "en" : "hi") } : null,
                 }}
               />
             </>
@@ -967,18 +1040,13 @@ function Cockpit(props: CockpitProps & { protocolKey: string }) {
             <div className="flex flex-col gap-3.5">
               <PatientPreview
                 firstName={firstName}
-                text={
-                  ended
-                    ? { progress: patientScreen.text.progress, title: "All done", line: "That is everything for today. Thank you.", picture: "talking" }
-                    : mode === "teach" && teachPreview
-                      ? teachPreview
-                      : patientScreen.text
-                }
+                text={shownText}
                 view={ended ? null : patientScreen.view}
                 serverOffsetMs={patientScreen.offsetMs}
                 status={patientScreen.status}
                 seen={ended ? null : seenState}
                 ended={!!ended}
+                onCall={onCall?.state === "open"}
                 onRetry={patientScreen.retry}
               />
             </div>

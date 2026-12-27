@@ -110,7 +110,7 @@ test.describe("Suite UP: purchases with nothing booked", () => {
   });
 
   // Purchases are listed on Programmes -> All Programmes now (Catalog ->
-  // Purchases is gone), under the "Paid - nothing booked" stage. The Money
+  // Purchases is gone), under the "Bought - nothing booked" stage. The Money
   // alert's preset narrows that stage to the day-old ones it counts.
   test("UP-001: the count opens exactly the rows it counted", async ({ page, context }) => {
     test.setTimeout(90_000);
@@ -121,7 +121,7 @@ test.describe("Suite UP: purchases with nothing booked", () => {
     // navigation-feedback.spec.ts.
     await page.goto(`${BASE}/admin/dashboard?section=programmes&tab=all&view=unscheduled`);
 
-    const stage = page.getByRole("button", { name: /Paid - nothing booked/ }).filter({ visible: true }).first();
+    const stage = page.getByRole("button", { name: /Bought - nothing booked/ }).filter({ visible: true }).first();
     await expect(stage).toHaveAttribute("aria-pressed", "true", { timeout: 60_000 });
     // The age half of the preset is said on screen, and removable.
     await expect(page.getByRole("button", { name: /Paid over 24 hours ago/ }).filter({ visible: true })).toBeVisible();
@@ -158,7 +158,7 @@ test.describe("Suite UP: purchases with nothing booked", () => {
     await age.click();
     await expect(age).toHaveCount(0);
     // Still on the stage: both fixtures have nothing booked.
-    const stage = page.getByRole("button", { name: /Paid - nothing booked/ }).filter({ visible: true }).first();
+    const stage = page.getByRole("button", { name: /Bought - nothing booked/ }).filter({ visible: true }).first();
     await expect(stage).toHaveAttribute("aria-pressed", "true");
     test.skip(!codes.fresh, "this database does not stamp purchase codes");
     expect(
@@ -175,7 +175,7 @@ test.describe("Suite UP: purchases with nothing booked", () => {
     await context.addCookies(await browserCookiesFor(QA_EMAILS.admin));
     await page.goto(`${BASE}/admin/dashboard?section=programmes&tab=all`);
 
-    const stage = page.getByRole("button", { name: /Paid - nothing booked/ }).filter({ visible: true }).first();
+    const stage = page.getByRole("button", { name: /Bought - nothing booked/ }).filter({ visible: true }).first();
     await expect(stage).toHaveAttribute("aria-pressed", "false", { timeout: 60_000 });
     await stage.click();
     await expect(stage).toHaveAttribute("aria-pressed", "true");

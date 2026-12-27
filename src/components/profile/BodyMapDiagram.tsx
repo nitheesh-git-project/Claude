@@ -390,9 +390,9 @@ export default function BodyMapDiagram({
           y={620}
           aria-hidden
           textAnchor="middle"
-          fontSize={12}
+          fontSize={sideWords === "patient" ? 20 : 12}
           fontWeight={600}
-          fill="#94a3b8"
+          fill={sideWords === "patient" ? "#475569" : "#94a3b8"}
           letterSpacing={1.5}
         >
           {label}

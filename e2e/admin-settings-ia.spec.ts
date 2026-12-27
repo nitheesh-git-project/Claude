@@ -29,10 +29,11 @@
 // Settings changes which dates a patient is offered.
 import { test, expect, type Page } from "@playwright/test";
 import { BASE, QA_EMAILS, adminClient, browserCookiesFor } from "./helpers";
+import { openFold } from "./foldHelpers";
 
 const SETTINGS = `${BASE}/admin/dashboard?section=settings`;
 
-/** Only what is on screen: AdminShell keeps every screen mounted behind
+/** Only what is on screen: AdminShell keeps every opened screen mounted behind
  *  `hidden`, so a bare getByText matches controls on screens nobody opened. */
 function onScreen(page: Page, text: string | RegExp) {
   return page.getByText(text).filter({ visible: true });
@@ -105,45 +106,65 @@ test.describe("CFG -- Settings information architecture", () => {
     await context.addCookies(await browserCookiesFor(QA_EMAILS.admin));
   });
 
-  test("CFG-001 Settings is five tabs, and every old screen is a chip inside one", async ({ page }) => {
+  test("CFG-001 Settings is three short tabs, and one list of the screens rarely opened", async ({ page }) => {
     // Six dashboard loads, each a full server render.
     test.setTimeout(300_000);
-    // The four captions the old Settings list was grouped under became its
-    // tabs (plus History, the log); each old screen is a chip of its tab.
+    // Eight screens an owner changes, as the chips of three tabs.
     const tabs: Record<string, string[]> = {
-      website: ["Brand & contact", "Public site", "Cookie consent"],
-      clinic: ["Booking rules", "Offers & discounts", "Programmes & home visits", "Clinical questions", "Health Profile layout", "Notifications"],
+      website: ["Brand & contact", "Public site"],
+      clinic: ["Booking rules", "Programme & visit rules", "Clinical questions", "Send a notification"],
       access: ["User access", "Sign-in & security"],
-      technical: ["System health", "Emails", "WhatsApp", "Advanced", "Developer messages"],
-      history: ["All activity", "Signed in as", "Archive & clear"],
     };
     await openSettings(page, "website");
-    for (const label of ["Your website", "How the clinic runs", "Who gets in", "Technical", "History"]) {
+    for (const label of ["Your website", "How the clinic runs", "Who gets in", "Rarely used"]) {
       await expect(page.getByRole("button", { name: new RegExp(`^${label}`) }).filter({ visible: true }).first()).toBeVisible();
     }
     for (const [tab, chips] of Object.entries(tabs)) {
       await openSettings(page, tab);
       const row = page.getByTestId("admin-sub-chips").filter({ visible: true });
+      await expect(row.getByRole("button")).toHaveCount(chips.length);
       for (const chip of chips) {
         await expect(row.getByRole("button", { name: new RegExp(`^${chip}`) }), `${tab}: ${chip}`).toBeVisible();
       }
     }
+
+    // The other ten: a list with what each is for, one tap in and one back.
+    await openSettings(page, "more");
+    const menu = page.getByTestId("screen-menu").filter({ visible: true });
+    for (const name of [
+      "System health", "All activity", "Signed in as", "Cookie consent", "Emails", "WhatsApp",
+      "Health Profile layout", "Advanced", "Developer messages", "Archive & clear",
+    ]) {
+      await expect(menu.getByRole("button", { name: new RegExp(`^${name}`) }), name).toBeVisible();
+    }
+    await expect(page.getByTestId("admin-sub-chips").filter({ visible: true })).toHaveCount(0);
+    await menu.getByRole("button", { name: /^Emails/ }).click();
+    await expect(page).toHaveURL(/section=settings&tab=more&sub=emails/);
+    await expect(page.getByTestId("email-controls").filter({ visible: true })).toBeVisible({ timeout: 60_000 });
+    await page.getByRole("button", { name: "Back to Rarely used" }).click();
+    await expect(menu).toBeVisible();
+
+    // An address from before the list still opens its own screen.
+    await page.goto(`${SETTINGS}&tab=history&sub=signed-in-as`, { waitUntil: "domcontentloaded" });
+    await expect(page.getByTestId("impersonation-log").filter({ visible: true })).toBeVisible({ timeout: 60_000 });
+    await expect(page).toHaveURL(/tab=more&sub=signed-in-as/);
   });
 
   test("CFG-002 the sign-out rules are on Sign-in & Security, not Booking Rules", async ({
     page,
   }) => {
     await openSettings(page, "security");
+    await openFold(page, "access-sign-out");
     const timeout = page.getByLabel("Session timeout of inactivity, in minutes");
     await expect(timeout).toBeVisible();
-    await expect(onScreen(page, "Sign-out message")).toBeVisible();
+    await expect(onScreen(page, "Show “You are signed out” for")).toBeVisible();
 
     await openSettings(page, "booking");
     // Scoped to the visible screen: the control still exists in the DOM on
     // the hidden Sign-in & Security screen, which is the point of `onScreen`.
-    await expect(onScreen(page, "Sign out after inactivity")).toHaveCount(0);
-    await expect(onScreen(page, "Sign-out message")).toHaveCount(0);
+    await expect(onScreen(page, "Signing people out")).toHaveCount(0);
     // Hindi in the booking steps is a booking rule (booking.md, BWC-007).
+    await openFold(page, "booking-languages");
     await expect(onScreen(page, "Hindi in the booking steps")).toBeVisible();
     await expect(page.getByTestId("booking-hindi-toggle")).toBeVisible();
   });
@@ -176,6 +197,8 @@ test.describe("CFG -- Settings information architecture", () => {
     page,
   }) => {
     await openSettings(page, "clinical");
+    await openFold(page, "clinical-profile");
+    await openFold(page, "clinical-pain-map");
     await expect(onScreen(page, "Main issue").first()).toBeVisible();
     const body = await page.locator("main").innerText();
     for (const key of [
@@ -202,11 +225,12 @@ test.describe("CFG -- Settings information architecture", () => {
     const original = await readSetting<number>("online_booking_lead_time_hours");
     try {
       await openSettings(page, "booking");
+      const when = await openFold(page, "booking-when");
       // Saving 72 twice is harmless; a Save clicked before hydration sent
       // nothing at all, and the value stayed 12.
       await untilItTakes(async () => {
-        await page.getByLabel("Online booking lead time, in hours").fill("72");
-        await page.getByRole("button", { name: "Save" }).first().click();
+        await when.getByLabel("Online booking lead time, in hours").fill("72");
+        await when.getByRole("button", { name: "Save" }).click();
         await expect
           .poll(() => readSetting<number>("online_booking_lead_time_hours"), { timeout: 5_000 })
           .toBe(72);
@@ -246,6 +270,7 @@ test.describe("CFG -- Settings information architecture", () => {
 
   test("CFG-006 a cutoff that swallows the grace period says so", async ({ page }) => {
     await openSettings(page, "booking");
+    await openFold(page, "booking-joining");
     const warning = onScreen(page, /none of it can be used/);
     await expect(warning).toHaveCount(0);
     // Typed, not saved: the warning is about the combination being chosen,

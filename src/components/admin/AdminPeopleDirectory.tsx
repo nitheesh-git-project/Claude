@@ -253,7 +253,7 @@ export default function AdminPeopleDirectory({
           <button
             onClick={() => setView("grid")}
             className={`px-3 py-1.5 transition flex items-center gap-1.5 ${
-              view === "grid" ? "bg-slate-800 text-white" : "bg-white text-slate-600 hover:bg-slate-50"
+              view === "grid" ? "bg-teal-700 text-white" : "bg-white text-slate-600 hover:bg-slate-50"
             }`}
           >
             <i className="fa-solid fa-grip"></i> Grid
@@ -261,7 +261,7 @@ export default function AdminPeopleDirectory({
           <button
             onClick={() => setView("list")}
             className={`px-3 py-1.5 transition flex items-center gap-1.5 border-l border-slate-200 ${
-              view === "list" ? "bg-slate-800 text-white" : "bg-white text-slate-600 hover:bg-slate-50"
+              view === "list" ? "bg-teal-700 text-white" : "bg-white text-slate-600 hover:bg-slate-50"
             }`}
           >
             <i className="fa-solid fa-list"></i> List

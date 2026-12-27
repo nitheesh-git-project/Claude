@@ -274,6 +274,24 @@ export async function POST(request: NextRequest) {
       return serverError("therapist/condition-profile/onboard", insertError);
     }
     claimed = !!won;
+    // The row that beat this insert may be only an autosaved draft of these
+    // very answers, not a record. Then nothing has been submitted and this
+    // caller still owns the first fill: write it over the draft. Refusing
+    // here lost a whole onboarding, or reported it saved when it was not.
+    if (!claimed) {
+      const beaten = await loadConditionProfileCore(admin, patientId);
+      if (beaten.exists && !beaten.specialtyChosen) {
+        const { data: over, error: overError } = await admin
+          .from("patient_condition_profiles")
+          .update(write)
+          .eq("patient_id", patientId)
+          .eq("updated_at", beaten.updatedAt ?? "")
+          .select("patient_id")
+          .maybeSingle();
+        if (overError) return serverError("therapist/condition-profile/onboard", overError);
+        claimed = !!over;
+      }
+    }
   }
 
   if (!claimed) {
@@ -283,7 +301,7 @@ export async function POST(request: NextRequest) {
     // report. If it differs, they picked a condition type that did not
     // win, and must be told rather than left thinking theirs applied.
     const now = await loadConditionProfileCore(admin, patientId);
-    if (now.specialty === specialty) {
+    if (now.specialtyChosen && now.specialty === specialty) {
       return NextResponse.json({ success: true, specialty });
     }
     return NextResponse.json(

@@ -44,7 +44,7 @@ class AlreadyLogged extends Error {}
  * booking somebody has paid for. The switch gates what can be **sold**.
  * What it does not cancel is now said out loud on the switch itself --
  * `readHomeVisitCommitmentTotal` counts the paid visits still to deliver and
- * Settings -> Programmes & Home Visits asks before it goes off.
+ * Settings -> Programme & visit rules asks before it goes off.
  */
 export async function POST(request: NextRequest) {
   // Who is asking, before anything the caller sent is looked at. An

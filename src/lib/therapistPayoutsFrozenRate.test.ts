@@ -80,3 +80,16 @@ describe("a therapist's cut uses the rate frozen at completion", () => {
     expect(sessionTherapistCutPaise(settled, 60, null)).toBe(35_000);
   });
 });
+
+describe("a refund comes off the revenue, not the therapist's share", () => {
+  it("counts what the clinic still has", () => {
+    const summary = computeTherapistPayoutSummary(
+      "t1",
+      60,
+      [delivered({ refund_status: "processed", refund_amount_paise: 25_000 })],
+      NOW
+    );
+    expect(summary.revenuePaise).toBe(75_000);
+    expect(summary.owedPaise).toBe(60_000);
+  });
+});

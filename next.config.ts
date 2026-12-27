@@ -21,8 +21,10 @@ const SECURITY_HEADERS = [
   // The camera is this site's own, for one thing: measuring a movement on the
   // patient's device during a guided check (the picture never leaves it --
   // docs/rules/clinical.md "Measuring with the patient's camera"). No
-  // embedded frame from anywhere else gets it.
-  { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(), payment=(), interest-cohort=()" },
+  // embedded frame from anywhere else gets it. display-capture is the same
+  // rule for the physiotherapist reading their own call's tab ("Measuring on
+  // the call").
+  { key: "Permissions-Policy", value: "camera=(self), display-capture=(self), microphone=(), geolocation=(), payment=(), interest-cohort=()" },
   {
     key: "Strict-Transport-Security",
     value: "max-age=63072000; includeSubDomains; preload",

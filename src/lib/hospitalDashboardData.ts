@@ -2,11 +2,13 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseAdminSettings, SITE_SETTINGS_SELECT } from "@/lib/adminSettings";
-import { mergeSessionCodes } from "@/lib/sessionCode";
-import { readAllRows, readAllRowsAsData, readAllRowsByIds } from "@/lib/supabase/readAllRows";
-import { hospitalSessionLine } from "@/lib/hospitalEarnings";
+import { readAllRows, readAllRowsAsData } from "@/lib/supabase/readAllRows";
+import { hospitalSessionLine, type HospitalSessionInput } from "@/lib/hospitalEarnings";
+import { readHospitalPaidLines, readReferredSessions } from "@/lib/hospitalEarningsServer";
+import { hospitalBalance } from "@/lib/hospitalPayouts";
 import { buildHospitalFeed } from "@/lib/dashboardFeed";
 import { HOSPITAL_NAV_ITEMS } from "@/lib/dashboardNavItems";
+import { formatInr } from "@/lib/formatMoney";
 import type { StatCell } from "@/components/dashboard/StatStrip";
 import {
   isReferralAccepted,
@@ -189,55 +191,39 @@ export async function loadHospitalDashboard(screen: HospitalScreen = "overview")
   // referred patient's upcoming or cancelled appointments, and never the
   // session's Meet link: that is a private consultation, and the link used
   // to be fetched here and rendered as a live "Join Session" button.
-  let sessionRows: HospitalSessionRow[] = [];
-  if (referredPatientIds.length > 0 && needSessions) {
-    const [base, codes, terms] = await Promise.all([
-      readAllRowsByIds(referredPatientIds, (chunk) =>
-        admin
-          .from("appointments")
-          .select(
-            "id, slot_time, timezone, status, payment_status, amount_paid_paise, patient_id, refund_status, refund_amount_paise"
-          )
-          .in("patient_id", chunk)
-          .eq("status", "completed")
-          .order("slot_time", { ascending: false })
-          .order("id", { ascending: true })
-      ),
-      // session_code is new/migration-dependent -- isolated so an
-      // unknown-column error costs the codes alone.
-      readAllRowsByIds(referredPatientIds, (chunk) =>
-        admin
-          .from("appointments")
-          .select("id, session_code")
-          .in("patient_id", chunk)
-          .eq("status", "completed")
-          .order("id", { ascending: true })
-      ),
-      // The commission inputs: pay-later terms and the rate frozen at
-      // completion. Isolated for the same reason. Without the frozen rate a
-      // renegotiated percentage rewrote every commission already earned.
-      readAllRowsByIds(referredPatientIds, (chunk) =>
-        admin
-          .from("appointments")
-          .select(
-            "id, payment_terms, amount_due_paise, hospital_share_percent_at_completion, hospital_id_at_completion"
-          )
-          .in("patient_id", chunk)
-          .eq("status", "completed")
-          .order("id", { ascending: true })
-      ),
-    ]);
-    if (base.error) missing.push("your referred patients' sessions");
-    if (base.truncated) truncated.push("sessions");
-    if (terms.error) missing.push("the commission rates on those sessions");
-    const termsById = new Map(
-      (terms.rows as CommissionTermsRow[]).map((r) => [r.id, r])
-    );
-    sessionRows = mergeSessionCodes(
-      base.rows as HospitalSessionBaseRow[],
-      codes.error ? null : (codes.rows as { id: string; session_code: string | null }[])
-    ).map((row) => ({ ...row, ...(termsById.get(row.id) ?? {}) }));
+  let sessionRows: HospitalSessionInput[] = [];
+  let earningsRead = !referredPatientsResult.error;
+  if (needSessions) {
+    const read = await readReferredSessions(admin, referredPatientIds);
+    if (read.baseFailed) missing.push("your referred patients' sessions");
+    if (read.truncated) truncated.push("sessions");
+    if (read.termsFailed) missing.push("the commission rates on those sessions");
+    if (read.baseFailed || read.termsFailed || read.truncated) earningsRead = false;
+    sessionRows = read.rows;
   }
+
+  // What the clinic has paid them and whether they have asked. Read whole or
+  // said to be missing: "nothing paid yet" is a statement about money.
+  const [paidLines, paymentsResult, requestResult] = needSessions
+    ? await Promise.all([
+        readHospitalPaidLines(admin, user.id),
+        readAllRows<HospitalPayment>(() =>
+          supabase
+            .from("hospital_payout_batches")
+            .select("id, amount_paise, method, note, created_at")
+            .eq("hospital_id", user.id)
+            .order("created_at", { ascending: false })
+            .order("id", { ascending: true })
+        ),
+        supabase
+          .from("hospital_payout_requests")
+          .select("requested_amount_paise, requested_at")
+          .eq("hospital_id", user.id)
+          .eq("status", "pending")
+          .maybeSingle(),
+      ])
+    : [[], { rows: [] as HospitalPayment[], truncated: false, error: null }, { data: null, error: null }];
+  if (!paidLines || paymentsResult.error || requestResult.error) missing.push("what the clinic has paid you");
 
   const patientMap = new Map(referredPatients.map((p) => [p.id, p]));
   const sharePercent = profile?.revenue_share_percent ?? 0;
@@ -254,9 +240,17 @@ export async function loadHospitalDashboard(screen: HospitalScreen = "overview")
   });
   const totalRevenuePaise = deliveredSessions.reduce((sum, s) => sum + s.netPaise, 0);
   const hospitalCutPaise = deliveredSessions.reduce((sum, s) => sum + s.partnerCutPaise, 0);
-  const totalRevenue = totalRevenuePaise / 100;
-  const hospitalCut = hospitalCutPaise / 100;
-  const companyCut = (totalRevenuePaise - hospitalCutPaise) / 100;
+
+  // Null when any read behind it failed: a figure to be paid is shown whole or
+  // not at all.
+  const balance =
+    earningsRead && paidLines && !paymentsResult.error && !requestResult.error
+      ? hospitalBalance(deliveredSessions, paidLines)
+      : null;
+  const payments = paymentsResult.rows;
+  const openRequest = requestResult.data
+    ? { amountPaise: requestResult.data.requested_amount_paise as number, at: requestResult.data.requested_at as string }
+    : null;
 
   // ---- Overview -----------------------------------------------------
   const referralRows = referrals ?? [];
@@ -275,43 +269,52 @@ export async function loadHospitalDashboard(screen: HospitalScreen = "overview")
       status: r.status,
       created_at: r.created_at,
       patient_name: r.patient_name,
+      changed_at: closedAtMap.get(r.id) ?? inviteSentAtMap?.get(r.id) ?? null,
     })),
+    payments,
   });
 
-  const overviewCells: StatCell[] = [
+  // A partner who has sent nobody has no figures yet: four zeros said "nothing
+  // here" four times beside the one thing to do.
+  const overviewCells: StatCell[] = referralRows.length === 0 && deliveredSessions.length === 0 ? [] : [
     {
       label: "Referrals sent",
       value: String(referralRows.length),
       note:
-        pendingReferrals > 0
-          ? `${pendingReferrals} still with the clinic`
-          : referralRows.length === 0
-            ? "None yet"
-            : "All of them have been actioned",
+        pendingReferrals > 0 ? `${pendingReferrals} still with the clinic` : "None waiting on the clinic",
       accent: "bg-teal-500",
       href: "/hospital/dashboard/referrals",
     },
     {
       label: "Accepted",
       value: String(acceptedReferrals),
-      note: referralRows.length === 0 ? "Send your first referral" : "Patients the clinic took on",
+      note: "Taken on by the clinic",
       accent: "bg-emerald-500",
       href: "/hospital/dashboard/referrals?show=accepted",
     },
     {
-      label: "Sessions delivered",
+      label: "Sessions",
       value: String(deliveredSessions.length),
-      note: "Completed sessions for patients you referred",
+      note: "Delivered to your patients",
       accent: "bg-blue-500",
       href: "/hospital/dashboard/revenue",
     },
-    {
-      label: "Your share",
-      value: `₹${hospitalCut.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`,
-      note: `${sharePercent}% of ₹${totalRevenue.toLocaleString("en-IN", { maximumFractionDigits: 0 })} kept after refunds`,
-      accent: "bg-emerald-500",
-      href: "/hospital/dashboard/revenue",
-    },
+    balance
+      ? {
+          label: "To be paid to you",
+          // The same figure to the paisa as Earnings prints.
+          value: formatInr(balance.toPayPaise),
+          note: openRequest && balance.toPayPaise > 0 ? "You have asked for it" : `${formatInr(balance.earnedPaise)} earned so far`,
+          accent: "bg-emerald-500",
+          href: "/hospital/dashboard/revenue",
+        }
+      : {
+          label: "To be paid to you",
+          value: "-",
+          note: "Couldn't be worked out",
+          accent: "bg-slate-400",
+          href: "/hospital/dashboard/revenue",
+        },
   ];
 
   // Real pages, not anchors -- see buildPatientNavItems for why.
@@ -331,9 +334,10 @@ export async function loadHospitalDashboard(screen: HospitalScreen = "overview")
     // Renamed from `paidSessions`: these are the sessions actually
     // delivered, which is what a partner's commission is earned on.
     deliveredSessions,
-    totalRevenue,
-    hospitalCut,
-    companyCut,
+    companyCutPaise: totalRevenuePaise - hospitalCutPaise,
+    balance,
+    payments,
+    openRequest,
     sharePercent,
     pendingReferrals,
     acceptedReferrals,
@@ -355,27 +359,12 @@ type ReferralRow = {
   pincode: string | null;
 };
 
-type HospitalSessionBaseRow = {
+export type HospitalPayment = {
   id: string;
-  slot_time: string | null;
-  timezone: string | null;
-  status: string;
-  payment_status: string;
-  amount_paid_paise: number | null;
-  patient_id: string;
-  refund_status: string | null;
-  refund_amount_paise: number | null;
+  amount_paise: number;
+  method: string | null;
+  note: string | null;
+  created_at: string;
 };
-
-type CommissionTermsRow = {
-  id: string;
-  payment_terms?: string | null;
-  amount_due_paise?: number | null;
-  hospital_share_percent_at_completion?: number | null;
-  hospital_id_at_completion?: string | null;
-};
-
-type HospitalSessionRow = HospitalSessionBaseRow &
-  Omit<CommissionTermsRow, "id"> & { session_code?: string | null };
 
 export type HospitalDashboardData = Awaited<ReturnType<typeof loadHospitalDashboard>>;

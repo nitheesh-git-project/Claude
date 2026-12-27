@@ -79,10 +79,10 @@ export default function NavigationLoader({ offsetTop = false }: { offsetTop?: bo
   if (!shown || !navigating) return null;
 
   // Centre the mark in the content area: clear of the debug bar, the top
-  // bar or nav, and on a dashboard the rail or sidebar and the phone tab bar.
+  // bar or nav, and on a dashboard the side menu and the phone tab bar.
   const dashboard = isDashboardShellRoute(pathname);
   const top = offsetTop ? (dashboard ? "pt-[97px] lg:pt-[41px]" : "pt-[105px]") : dashboard ? "pt-14 lg:pt-0" : "pt-16";
-  const side = dashboard ? "pb-20 lg:pb-0 lg:pl-[88px] 2xl:pl-64" : "";
+  const side = dashboard ? "pb-20 lg:pb-0 lg:pl-[var(--nav-w)]" : "";
 
   return (
     <div

@@ -31,7 +31,7 @@ import { useSaveSetting } from "@/lib/useSaveSetting";
 //    does -- paying now is never taken away, which is the rule the whole
 //    feature was built on.
 // 3. **It sits here rather than in Settings**, beside the figures it acts on,
-//    the same placement `promo_codes_enabled` has on Money -> Costs. Somebody
+//    the same placement `promo_codes_enabled` has on Money -> Your costs. Somebody
 //    who has just set a limit wants to see what it would catch, not navigate
 //    to another section and take the result on trust.
 

@@ -51,7 +51,7 @@ export default function NeuroPicture({
     <section aria-label="Condition picture" className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6" data-testid="neuro-picture">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="font-display text-lg font-bold text-slate-900">{clinician ? "Neurological examination" : "How your body is working now"}</h2>
+          <h2 className="details-title font-display text-lg font-bold text-slate-900">{clinician ? "Neurological examination" : "How your body is working now"}</h2>
           <p className="mt-0.5 text-sm text-slate-700">
             {clinician
               ? "Tone, power, reflexes, sensation, coordination, balance and gait - the examination shown, and what changed since the one before."

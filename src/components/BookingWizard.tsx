@@ -5,6 +5,7 @@ import { useStepScroll } from "@/lib/useStepScroll";
 import { formatClinicDateTime } from "@/lib/formatDateTime";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { signInErrorMessage } from "@/lib/networkError";
 import { createClient } from "@/lib/supabase/client";
 import { PROGRAMME_NEEDS_RECOMMENDATION } from "@/lib/consultationFirst";
 import { payForAppointment, preloadRazorpayScript } from "@/lib/razorpay";
@@ -28,6 +29,7 @@ import WrongAccountForBooking, {
   type NonPatientRole,
 } from "@/components/booking/WrongAccountForBooking";
 import AddToCalendarLink from "@/components/booking/AddToCalendarLink";
+import PaidSessionsNotice, { usePaidSessions } from "@/components/booking/PaidSessionsNotice";
 import WhoIsThisFor, {
   EMPTY_WHO_IS_THIS_FOR,
   type WhoIsThisForState,
@@ -220,6 +222,8 @@ export default function BookingWizard({
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [signedInRole, setSignedInRole] = useState<NonPatientRole | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  // Asked before they pay again: sessions already paid for and not booked.
+  const paidSessions = usePaidSessions(isLoggedIn && !signedInRole);
   const [loading, setLoading] = useState(false);
   // Which stage of the Pay tap is running, for the progress overlay. Only
   // drawn while `loading`, so every path that clears loading clears it too.
@@ -955,6 +959,10 @@ export default function BookingWizard({
             password,
           });
           if (!signInError && signedIn.session) return { ok: true };
+          // No answer is not a wrong password.
+          if (signInError && (!signInError.status || signInError.status >= 500)) {
+            return { ok: false, message: signInErrorMessage(signInError), fieldId: null };
+          }
           return {
             ok: false,
             message:
@@ -963,7 +971,7 @@ export default function BookingWizard({
           };
         }
         if (signUpError) {
-          const message = signUpError.message;
+          const message = signInErrorMessage(signUpError);
           return {
             ok: false,
             message,
@@ -2012,6 +2020,10 @@ export default function BookingWizard({
         </div>
       )}
 
+      {/* On the first screen, and again where the money is taken. Not over a
+          booking they came back to pay for: that one is already made. */}
+      {step !== 2 && !resumedSlotIso && <PaidSessionsNotice paid={paidSessions} />}
+
       {step === 1 && (
         <BookingStepOne
           copy={t}
@@ -2216,7 +2228,7 @@ export default function BookingWizard({
                 <button
                   type="button"
                   onClick={() => setStep(1)}
-                  className="rounded-lg border border-teal-200 bg-white px-3 py-1.5 text-sm font-bold text-teal-800 transition hover:border-teal-400 hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
+                  className="min-h-11 rounded-lg border border-teal-200 bg-white px-4 text-sm font-bold text-teal-800 transition hover:border-teal-400 hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
                 >
                   Change
                 </button>
@@ -2349,29 +2361,30 @@ export default function BookingWizard({
               type="checkbox"
               checked={consent}
               onChange={(e) => setConsent(e.target.checked)}
-              className="mt-1 w-5 h-5 accent-teal-700"
+              className="mt-0.5 h-5 w-5 flex-none accent-teal-700"
             />
-            {/* The terms are a button inside the label: activating an
-                interactive child of a label does not toggle its checkbox, so
-                reading them never ticks the box for the patient. The words
-                come from src/lib/consentTerms.ts and name the service chosen
+            {/* The way to read the terms is its own line under the sentence: a
+                button in the middle of it is one unbreakable box, so on a
+                phone it split the sentence into three centred pieces. It
+                sits outside the label, so reading never ticks the box. The
+                words come from src/lib/consentTerms.ts and name the service chosen
                 on Step 1 -- this said "musculoskeletal care" to somebody
                 booking a neurological or paediatric session. */}
-            <label
-              htmlFor="bw-consent"
-              className="text-base text-slate-700 leading-relaxed font-medium"
-            >
-              {consentCheckboxText(selectedCategory?.title).before}
+            <div className="min-w-0">
+              <label htmlFor="bw-consent" className="block text-sm leading-relaxed text-slate-700">
+                {consentCheckboxText(selectedCategory?.title).before}
+                {consentCheckboxText(selectedCategory?.title).linkText}
+                {consentCheckboxText(selectedCategory?.title).after}
+              </label>
               <button
                 type="button"
                 onClick={() => setConsentTermsOpen(true)}
                 aria-haspopup="dialog"
-                className="font-semibold text-teal-700 underline underline-offset-2 hover:text-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 rounded-sm"
+                className="-mb-2 inline-flex min-h-11 items-center rounded-sm text-left text-sm font-semibold text-teal-700 underline underline-offset-2 hover:text-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
               >
-                {consentCheckboxText(selectedCategory?.title).linkText}
+                Read the {consentCheckboxText(selectedCategory?.title).linkText}
               </button>
-              {consentCheckboxText(selectedCategory?.title).after}
-            </label>
+            </div>
           </div>
           )}
           {!isLoggedIn && (
@@ -2639,7 +2652,10 @@ export default function BookingWizard({
                   ? "Confirm booking - free"
                   : quote?.settlement === "pay_later"
                     ? "Confirm booking - pay later"
-                    : appointmentId
+                    : // The amount as soon as it is known that money is taken. Until
+                      // the quote lands a patient on pay-later terms must not read
+                      // "Pay", so the button names neither.
+                      appointmentId || quote?.settlement === "gateway"
                       ? t.payNow(
                           quote
                             ? quoteMoneyShort(quote.totalPaise)

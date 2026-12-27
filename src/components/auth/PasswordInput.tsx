@@ -45,7 +45,7 @@ export default function PasswordInput({
         autoCapitalize="none"
         autoCorrect="off"
         spellCheck={false}
-        className={`${className} pr-12`}
+        className={`${className} min-h-11 pr-12`}
       />
       <button
         type="button"

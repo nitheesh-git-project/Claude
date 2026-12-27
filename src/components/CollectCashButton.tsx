@@ -65,7 +65,7 @@ export default function CollectCashButton({
         type="button"
         onClick={() => setConfirming(true)}
         disabled={loading}
-        className="rounded-lg bg-amber-600 px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-amber-700 disabled:opacity-60"
+        className="min-h-[44px] rounded-lg bg-amber-700 px-4 text-sm font-semibold text-white transition hover:bg-amber-800 disabled:opacity-60"
       >
         {loading ? (
           <span className="inline-flex items-center gap-1.5">

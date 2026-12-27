@@ -14,6 +14,7 @@ import { test, expect } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { BASE, QA_EMAILS, browserCookiesFor, localDatabaseUrl, localSchemaApplyUrl } from "./helpers";
+import { openFold } from "./foldHelpers";
 
 const ROOT = path.resolve(__dirname, "..");
 
@@ -161,16 +162,12 @@ test.describe("Suite J: degraded schema", () => {
       // migration must never lock the only admin out of their own
       // dashboard. Any other failed read is refused, never promoted.
       await page.goto(`${BASE}/admin/dashboard?section=settings&tab=access`);
-      // The list's heading reads "Back office" since User Access was
-      // reworded; "Admins" had not existed for some time, and this case only
-      // ever ran where the degraded-schema spec was pointed at a throwaway
-      // project. The property itself is read off the rows: every admin --
-      // the seeded operations, finance and clinical ones included -- is
-      // described at full access.
-      await expect(page.getByRole("heading", { name: "Back office" })).toBeVisible({ timeout: 30_000 });
-      await expect(page.getByRole("heading", { name: "Create an account" })).toBeVisible();
+      // Read off the rows: every admin -- the seeded operations, finance and
+      // clinical ones included -- is at full access.
+      await expect(page.getByRole("heading", { name: "Who works in this dashboard" })).toBeVisible({ timeout: 30_000 });
+      await expect(page.locator("#access-create")).toBeVisible();
       const ops = page.getByRole("list", { name: "Back office accounts" }).getByRole("listitem").filter({ hasText: "qa.admin.ops@example.test" });
-      await expect(ops.getByText("Everything, including money, settings and managing other admins.")).toBeVisible();
+      await expect(ops.getByRole("combobox", { name: /^Access level for/ })).toHaveValue("full");
     } finally {
       restoreSchema();
     }
@@ -185,17 +182,11 @@ test.describe("Suite J: degraded schema", () => {
 
       await page.goto(`${BASE}/admin/dashboard?section=settings&tab=booking`);
       // The setting falls back to the documented default (12) and every
-      // other setting on the same screen still renders. Both headings were
-      // reworded when Settings stopped naming its controls after the column
-      // they write, and the idle timeout moved to Sign-in & Security in the
-      // same change -- an idle timeout is not a booking rule -- so the
-      // "and nothing else broke" half is asserted with a control that is
-      // still on this screen.
-      await expect(page.getByText("How far ahead a session must be booked")).toBeVisible({
-        timeout: 30_000,
-      });
-      await expect(page.getByText("Free cancellation window", { exact: true })).toBeVisible();
-      await expect(page.getByText("Auto-Create Meet Links")).toBeVisible();
+      // other setting on the same screen still renders.
+      const when = await openFold(page, "booking-when");
+      await expect(when.getByLabel("Online booking lead time, in hours")).toHaveValue("12");
+      await expect(page.locator("#booking-cancel")).toBeVisible();
+      await expect(page.locator("#booking-joining")).toBeVisible();
     } finally {
       restoreSchema();
     }

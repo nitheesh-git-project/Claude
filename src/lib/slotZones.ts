@@ -36,3 +36,11 @@ export function describeSlotForVisitor(value: string | number | Date | null | un
   if (!yours) return clinic;
   return `${yours} (${clinic} India time)`;
 }
+
+/** A zone as a person says it: "India", "New York". Browsers still report
+ *  India under its old name, which read as a glitch ("Asia/Calcutta"). */
+export function zoneName(zone: string | null | undefined): string {
+  if (!zone) return "your own";
+  if (zone === "Asia/Kolkata" || zone === "Asia/Calcutta") return "India";
+  return (zone.split("/").pop() ?? zone).replace(/_/g, " ");
+}

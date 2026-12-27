@@ -9,8 +9,8 @@
 // column, the button lifts to sit just above it. If lifting would push it
 // halfway up the screen -- a tall card on a phone -- it tucks into the right
 // edge instead, leaving a tab that is still one tap away. The same tuck
-// happens whenever, where it would sit, it would cover a link, a button or a
-// field in the page scrolling under it.
+// happens whenever, where it would sit, it would cover a link, a button, a
+// field, or words and pictures being read in the page scrolling under it.
 
 export type Box = { top: number; bottom: number; left: number; right: number };
 
@@ -34,8 +34,8 @@ export function placeNotebook(
   obstacles: Box[],
   viewportHeight: number,
   /** Whether, where it would sit, the button would cover something the
-   *  person can tap (a link, a button, a field) in the page under it. */
-  coversControl = false
+   *  person can tap (a link, a button, a field) or read (words, a chart). */
+  coversPage = false
 ): NotebookPlacement {
   let lift = 0;
   for (const o of obstacles) {
@@ -52,10 +52,20 @@ export function placeNotebook(
   const maxLift = viewportHeight * 0.45;
   if (lift > maxLift) return { lift: 0, tucked: true };
   // Ordinary page content scrolls under a floating button. When what is
-  // under it right now is something to tap, the button steps aside into the
+  // under it right now is something to tap or read, the button steps aside into the
   // edge (still a tab, still one tap) instead of covering it.
-  if (coversControl) return { lift: Math.max(0, Math.round(lift)), tucked: true };
+  if (coversPage) return { lift: Math.max(0, Math.round(lift)), tucked: true };
   return { lift: Math.max(0, Math.round(lift)), tucked: false };
+}
+
+/** Once tucked for what is under it, it comes back out only after the page
+ *  has been still this long: popping out at every gap between two cards while
+ *  someone scrolls would be worse than what it fixes. */
+export const NOTEBOOK_SETTLE_MS = 700;
+
+/** Whether to hold the tuck a little longer although nothing is under it now. */
+export function holdTuck(prev: { tucked: boolean; overPage: boolean }, nextTucked: boolean, msSinceScroll: number): boolean {
+  return prev.tucked && prev.overPage && !nextTucked && msSinceScroll < NOTEBOOK_SETTLE_MS;
 }
 
 /** The hint bubble is a first-few-visits nudge, not a fixture. */

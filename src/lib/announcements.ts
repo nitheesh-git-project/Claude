@@ -104,7 +104,7 @@ export const ANNOUNCEMENT_DESTINATIONS: Record<AnnouncementAudience, Announcemen
     { key: "profile", label: "Edit profile", href: "/patient/dashboard/profile" },
   ],
   therapist: [
-    { key: "home", label: "Overview", href: "/therapist/dashboard" },
+    { key: "home", label: "Home", href: "/therapist/dashboard" },
     { key: "availability", label: "Availability", href: "/therapist/dashboard/availability" },
     { key: "sessions", label: "Sessions", href: "/therapist/dashboard/sessions" },
     { key: "earnings", label: "Earnings", href: "/therapist/dashboard/earnings" },
@@ -112,7 +112,7 @@ export const ANNOUNCEMENT_DESTINATIONS: Record<AnnouncementAudience, Announcemen
     { key: "profile", label: "Edit profile", href: "/therapist/dashboard/profile" },
   ],
   hospital: [
-    { key: "home", label: "Overview", href: "/hospital/dashboard" },
+    { key: "home", label: "Home", href: "/hospital/dashboard" },
     { key: "refer", label: "Refer a patient", href: "/hospital/dashboard/refer" },
     { key: "referrals", label: "Your referrals", href: "/hospital/dashboard/referrals" },
     { key: "earnings", label: "Earnings", href: "/hospital/dashboard/revenue" },

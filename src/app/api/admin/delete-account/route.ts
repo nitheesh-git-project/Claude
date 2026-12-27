@@ -61,6 +61,9 @@ const GROUP_BY_TABLE: Record<string, keyof AccountReferences> = {
   payment_failure_log: "money",
   therapist_payout_batches: "money",
   therapist_payout_requests: "money",
+  hospital_payout_batches: "money",
+  hospital_payout_lines: "money",
+  hospital_payout_requests: "money",
   business_expenses: "money",
   // The record of a refund this admin asked the gateway for. It is
   // append-only and its foreign keys are `restrict`, so it genuinely blocks

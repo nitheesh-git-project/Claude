@@ -25,7 +25,7 @@ export default function AccountSuspendedPage() {
         </p>
         <Link
           href="/"
-          className="mt-6 inline-block w-full bg-slate-800 hover:bg-slate-900 text-white font-bold py-3 px-4 rounded-xl text-xs transition shadow"
+          className="mt-6 inline-flex min-h-11 w-full items-center justify-center bg-slate-800 hover:bg-slate-900 text-white font-bold py-3 px-4 rounded-xl text-sm transition shadow"
         >
           Back to Home
         </Link>

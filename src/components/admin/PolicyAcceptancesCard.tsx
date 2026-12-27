@@ -1,3 +1,4 @@
+import Fold from "@/components/admin/Fold";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { formatClinicDateTime } from "@/lib/formatDateTime";
 import {
@@ -36,11 +37,21 @@ export default async function PolicyAcceptancesCard({ userId }: { userId: string
   const current = currentTermsVersion();
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6" data-testid="policy-acceptances">
-      <h2 className="font-bold text-sm text-slate-800 mb-1">Agreements</h2>
-      <p className="text-[11px] text-slate-600 mb-3">
-        What this person agreed to, and when. Recorded by the system; nobody can edit it.
-      </p>
+    <div data-testid="policy-acceptances">
+    <Fold
+      title="Agreements"
+      icon="fa-file-signature"
+      now={
+        error
+          ? "Couldn't be loaded"
+          : latest === current
+            ? "Agreed to the current Terms"
+            : latest
+              ? "Agreed to an older version of the Terms"
+              : "Has not agreed to the Terms yet"
+      }
+    >
+      <p className="mb-3 text-sm text-slate-500">Recorded by the system. Nobody can edit it.</p>
       {error ? (
         <p className="text-xs text-amber-800">The agreements could not be loaded. Refresh to try again.</p>
       ) : (
@@ -73,6 +84,7 @@ export default async function PolicyAcceptancesCard({ userId }: { userId: string
           )}
         </>
       )}
+    </Fold>
     </div>
   );
 }

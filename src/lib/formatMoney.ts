@@ -16,7 +16,7 @@ export function formatRupees(paise: number): string {
   );
 }
 
-/** `formatRupees` with the rupee sign. */
+/** `formatRupees` with the rupee sign, the minus in front of it: -₹11,400. */
 export function formatInr(paise: number): string {
-  return `₹${formatRupees(paise)}`;
+  return paise < 0 ? `-₹${formatRupees(-paise)}` : `₹${formatRupees(paise)}`;
 }

@@ -374,7 +374,11 @@ before.
      companion screen last fetched) is a mutable heartbeat, readable by the
      run's own active therapist and an admin, written only by the service
      role; truncated by the reset. Checked in
-     `scripts/append-only-sql-checks.sql`.
+     `scripts/append-only-sql-checks.sql`. `session_prep_answers` (what a
+     patient answered before a video session, one row per session and
+     questionnaire) is a hand-off of the same kind: overwritten by its own
+     patient's route, readable by that patient, and gone with its session by
+     cascade, the reset's included.
 
      **`user_activity_log` is the same rule for everyone who is not an admin**
      -- patients, therapists, hospitals and the system (All Logs is both
@@ -406,7 +410,7 @@ before.
      change any history.
 
   **Which number the app believes is a switch, not a deploy.**
-  `site_settings.entitlement_ledger_authoritative` (Settings → Technical → Advanced,
+  `site_settings.entitlement_ledger_authoritative` (Settings → Rarely used → Advanced,
   off by default) decides whether a balance shown and offered comes
   from the ledger or from `sessions_used` / `visits_used`. Flipping it is
   reversible in a second, because both are still written either way.
@@ -454,7 +458,7 @@ before.
   cash-on-visit booking, which never becomes `paid` and so reaches neither.
 
   `verify_entitlement_balances()` reports where the cache, the ledger and
-  the legacy counter disagree, on Settings → Technical → System health → Books &
+  the legacy counter disagree, on Settings → Rarely used → System health → Books &
   Sessions Agree. It reports and
   never repairs - a silent auto-fix on a money record is how a discrepancy
   becomes permanent. It has already earned itself twice, catching two
@@ -781,6 +785,17 @@ before.
   "every screen stays mounted" design costs the second one almost nothing.
 
 ---
+
+- **Changing a function's arguments leaves the old copy behind.** `create or
+  replace` only replaces the same argument list; a different one is a second
+  function, and when both have defaults PostgREST answers "could not choose
+  the best candidate function" on every call. Drop the old argument list
+  first, in the same change (as `claim_therapist_slot` does). The order of
+  applies matters too: in December 2026 an unmerged branch's schema and then
+  `staging`'s were applied to the staging database, which left two copies and
+  stopped every therapist assignment there. After trying a branch's schema on
+  staging, check with
+  `select proname, count(*) from pg_proc where pronamespace = 'public'::regnamespace group by 1 having count(*) > 1`.
 
 ## Indexes
 

@@ -14,6 +14,19 @@ describe("Before you start (B5)", () => {
     expect(b.oneLine).toBe("Watch: Night pain · Plan: Progress to loaded hinge · Fall risk · Affected: left side");
     expect(b.startSide).toBe("left");
   });
+  it("starts an orthopaedic test on the side that hurts most, and never guesses one", () => {
+    const side = (data: Record<string, unknown>, profileKind: "ortho" | "geriatric" = "ortho") =>
+      cockpitBriefing({ lastNote: { status: "ok", note: null }, intake: { status: "ok", data }, contraFlags: [], profileKind }).startSide;
+    const pain = (...a: [string, number][]) => ({ area_pain: JSON.stringify(a.map(([s, p]) => ({ region: "knee", side: s, pain: p }))) });
+    expect(side(pain(["left", 3], ["right", 6]))).toBe("right");
+    expect(side(pain(["left", 6], ["right", 6]))).toBe("");
+    expect(side(pain(["na", 6]))).toBe("");
+    expect(side({ pain_location: "Right knee" })).toBe("right");
+    expect(side({ pain_location: "Left hip and right knee" })).toBe("");
+    expect(side({ pain_location: "Both knees" })).toBe("");
+    expect(side({})).toBe("");
+    expect(side({ pain_location: "Right knee" }, "geriatric")).toBe("");
+  });
   it("says couldn't check for a read that failed, never nothing", () => {
     const b = cockpitBriefing({ lastNote: { status: "unreadable" }, intake: { status: "unreadable" }, contraFlags: null, profileKind: null });
     expect(b.items.map((i) => i.tone)).toEqual(["unchecked", "unchecked"]);

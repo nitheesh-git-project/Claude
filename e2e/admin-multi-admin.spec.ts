@@ -98,7 +98,7 @@ test.describe("Suite H: two admins", () => {
 
     try {
       await pageA.goto(`${BASE}/admin/dashboard?section=people&tab=patients`);
-      // Scoped to what is actually on screen: every section stays mounted and
+      // Scoped to what is actually on screen: every opened screen stays mounted and
       // is hidden with CSS, so an unscoped match can latch onto a copy inside
       // a hidden screen and then wait forever for it to appear.
       await expect(

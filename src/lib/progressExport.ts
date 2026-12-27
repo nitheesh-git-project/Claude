@@ -4,13 +4,13 @@
 // building a document. Every date goes through formatDateTime.ts (the
 // clinic's zone).
 
+import { measureReading } from "@/lib/patientReading";
 import { shapeMilestones, type CareGoal, type CareMilestone } from "@/lib/careGoals";
 import { formatClinicDate } from "@/lib/formatDateTime";
 import { MILESTONE_STATUS_LABEL } from "@/lib/milestones";
 import { outcomeMeasure, type ProfileKind } from "@/lib/outcomeMeasures";
 import { buildMeasureSeries, measureTableRows, readFromLabel, type MeasurementPoint, type SeriesPoint } from "@/lib/outcomeSeries";
 import { IMAGE_ESTIMATE_LABEL } from "@/lib/angleMeasure";
-import { formatReading } from "@/lib/progressChart";
 import { linkSummary } from "@/lib/milestonePlanner";
 import { changeWord, seriesName } from "@/lib/progressView";
 import type { CareStatusState } from "@/lib/careStatus";
@@ -85,15 +85,16 @@ export function buildProgressExport(input: {
   const rows = measureTableRows(series, input.milestones, { profileKind: input.profileKind });
   const measures = rows.map((row) => {
     const m = outcomeMeasure(row.measureKey);
-    const reading = (v: number) => formatReading(v, row.decimals, row.unit);
+    const reading = (v: number) => measureReading(row.measureKey, v, row.decimals, row.unit);
+    const point = (p: SeriesPoint) => (p.bottom != null ? `${p.value}/${p.bottom} mmHg` : reading(p.value));
     const when = (iso: string) => formatClinicDate(iso);
     return {
       name: seriesName(
         { label: row.label, plainName: row.label, variantLabel: row.variantLabel, side: row.side, medicationState: row.medicationState },
         "clinician"
       ),
-      first: `${reading(row.first.value)} (${when(row.first.measuredAt)})${provenance(row.first)}`,
-      now: row.reviews > 1 ? `${reading(row.now.value)} (${when(row.now.measuredAt)})${provenance(row.now)}` : "First reading",
+      first: `${point(row.first)} (${when(row.first.measuredAt)})${provenance(row.first)}`,
+      now: row.reviews > 1 ? `${point(row.now)} (${when(row.now.measuredAt)})${provenance(row.now)}` : "First reading",
       goal: row.goal ? `${reading(row.goal.value)}${row.goal.reached ? " (reached)" : ""}` : "Not set",
       change: row.change === null ? (m ? "First reading" : "Not judged") : changeWord(row.change),
       reviews: row.reviews,

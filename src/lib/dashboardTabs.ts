@@ -4,7 +4,7 @@
 // Below `lg` the sidebar used to be an off-canvas drawer behind a hamburger,
 // which put every screen two taps away and hid where you were. The tab bar
 // keeps the four screens a person uses most one tap away and always visible;
-// everything else, plus their profile, Back to Home and Log Out, sits in
+// everything else, plus their profile, Go to website and Log Out, sits in
 // the More sheet. Kept free of React so the split can be tested without
 // rendering a shell.
 

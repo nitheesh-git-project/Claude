@@ -279,7 +279,7 @@ function plural(n: number, one: string, many: string) {
 function paymentsCheck(configured: boolean): HealthCheck {
   return {
     id: "payments",
-    label: "Payment Confirmations",
+    label: "Payment confirmations",
     icon: "fa-credit-card",
     status: configured ? "healthy" : "broken",
     headline: configured
@@ -499,7 +499,7 @@ function waitingRoomCheck(
       headline:
         "Turned off. Somebody signed in to your clinic's Google account has to admit each patient and therapist by hand.",
       fix: [
-        "Turn Join Without Approval back on under Settings → Booking Rules to stop the knocking.",
+        "Turn “Let them walk straight into the call” back on under Settings → Booking rules → Joining the video call to stop the knocking.",
       ],
       count: 0,
       evidence: [],
@@ -538,7 +538,7 @@ function waitingRoomCheck(
 function accountingCheck(health: AccountingHealth): HealthCheck {
   const base = {
     id: "accounting" as const,
-    label: "Books & Sessions Agree",
+    label: "Session and money records",
     icon: "fa-scale-balanced",
     what: "Three questions asked of your own data: do the session balances on a programme match their history, is every payment attached to something, and does every delivered session have a payment, a programme or cash behind it.",
     example:
@@ -782,7 +782,7 @@ function referralAttributionCheck(
       status: "attention",
       headline: `${plural(unlinked, "referral is", "referrals are")} marked registered with no patient linked to ${unlinked === 1 ? "it" : "them"}, so nobody can tell which account the partner should be credited on.`,
       fix: [
-        "Open People -> Partners -> Patient Referrals and find the referral marked Registered.",
+        "Open People -> Hospitals and find the referral marked Registered.",
         "Find the patient it converted to (same name and phone) and set the referring partner on their profile.",
       ],
       count: unlinked,
@@ -810,7 +810,7 @@ function referralAttributionCheck(
         ? `${plural(health.orphanedCount, "referred patient", "referred patients")} have no partner recorded, and ${plural(delivered, "has", "have")} already had a session delivered - so a commission has been worked out without them.`
         : `${plural(health.orphanedCount, "referred patient", "referred patients")} have no partner recorded. No sessions have been delivered yet, so no money has been mis-split.`,
     fix: [
-      "Open People -> Partners -> Patient Referrals and find the referral marked Registered.",
+      "Open People -> Hospitals and find the referral marked Registered.",
       "Open the patient it converted to, and set the partner that referred them on their profile.",
       "Their commission then applies to sessions from that point. Sessions already delivered keep the split that was recorded on the day.",
     ],
@@ -933,7 +933,7 @@ function settlementsCheck(
     headline: `${plural(disagreements, "session", "sessions")} where the recorded settlement and the Money screens do not agree.`,
     fix: [
       "Nothing here is paid from the recorded settlement yet, so no money has moved on the wrong figure.",
-      "Open Money -> Summary and compare the sessions named below against what they were recorded as worth.",
+      "Open Money -> This month and compare the sessions named below against what they were recorded as worth.",
       "Send this to your developer before anything is settled on these sessions.",
     ],
     count: disagreements,
@@ -1029,7 +1029,7 @@ function refundsCheck(health: RefundHealth | null): HealthCheck {
  * but a scan report the patient believes they deleted is still in a bucket.
  */
 /**
- * Whether Logs -> All Activity is the complete history it presents itself
+ * Whether Settings -> Rarely used -> All activity is the complete history it presents itself
  * as. recordAdminActivity retries a failed write once and then records the
  * entry in admin_activity_gaps; this counts those. Amber, never red: the
  * actions themselves happened and nothing is being lost now -- but who did
@@ -1040,7 +1040,7 @@ function activityLogCheck(health: ActivityLogHealth | null): HealthCheck {
     id: "activity_log" as const,
     label: "Activity log",
     icon: "fa-clipboard-list",
-    what: "Whether every admin action was written to Logs -> All Activity. A write that fails twice is kept in a separate list so the history can say what it is missing.",
+    what: "Whether every admin action was written to Settings -> Rarely used -> All activity. A write that fails twice is kept in a separate list so the history can say what it is missing.",
     example:
       "An admin issues a refund while the database is struggling. The refund goes through, but its activity entry cannot be written - so the history shows no refund and nobody who authorised it. This counts those, and the activity screen lists them.",
   };
@@ -1069,7 +1069,7 @@ function activityLogCheck(health: ActivityLogHealth | null): HealthCheck {
     status: "attention",
     headline: `${plural(health.gapsLast30Days, "admin action", "admin actions")} in the last 30 days could not be written to the activity log.`,
     fix: [
-      "Open Logs -> All Activity: the missing entries are listed at the top, with who, what and when.",
+      "Open Settings -> Rarely used -> All activity: the missing entries are listed at the top, with who, what and when.",
       "Note anything that moved money somewhere you keep records - the log will not show it.",
     ],
     count: health.gapsLast30Days,
@@ -1321,7 +1321,7 @@ function payLaterCheck(health: PayLaterHealth | null): HealthCheck {
       headline: `Money received from patients on pay later and money accounted for differ by ${gap}.`,
       fix: [
         "Do not change anything by hand - the figures are the evidence, and editing them loses it.",
-        "Open Money -> Owed by Patients and use Copy for my developer at the foot of this card.",
+        "Open Money -> Patients owe and use Copy for my developer at the foot of this card.",
         "Send that text on. It names every payment and every session involved.",
       ],
       count: 1,
@@ -1362,8 +1362,8 @@ function payLaterCheck(health: PayLaterHealth | null): HealthCheck {
       headline: `Sessions written off and the cost recorded for them differ by ${gap}.`,
       fix: [
         "Do not change anything by hand - the figures are the evidence, and editing them loses it.",
-        "Open Money -> Owed by Patients and use Copy for my developer at the foot of this card.",
-        "Send that text on. Every write-off should have one Bad debt cost against it on Money -> Costs.",
+        "Open Money -> Patients owe and use Copy for my developer at the foot of this card.",
+        "Send that text on. Every write-off should have one Bad debt cost against it on Money -> Your costs.",
       ],
       count: 1,
       evidence,
@@ -1383,7 +1383,7 @@ function payLaterCheck(health: PayLaterHealth | null): HealthCheck {
       status: "attention",
       headline: `${plural(health.refundsToHandBack ?? 0, "refund is", "refunds are")} owed back to a patient and not yet sent${owed}.`,
       fix: [
-        "Open Money -> Owed by Patients. They are listed under 'Refunds to hand back'.",
+        "Open Money -> Payments & refunds -> Refunds. They are listed under 'Needs you'.",
         "Send the money the way they paid it - there is no card payment to reverse, so nothing happens on its own.",
         "Tap Confirm handed back, which is what takes it off this list.",
       ],
@@ -1400,7 +1400,7 @@ function payLaterCheck(health: PayLaterHealth | null): HealthCheck {
       status: "attention",
       headline: `${plural(health.unclosedSessions, "session", "sessions")} happened and were never marked done, so nothing has been recorded for them.`,
       fix: [
-        "Open Money -> Owed by Patients. The sessions are listed under 'Sessions that were never closed'.",
+        "Open Money -> Patients owe. The sessions are listed under 'Sessions that were never closed'.",
         "Open each one on All Sessions and mark it done, once you are sure it went ahead.",
         "The money appears everywhere at once - what the patient owes, your revenue, and the therapist's share.",
       ],
@@ -1423,7 +1423,7 @@ function payLaterCheck(health: PayLaterHealth | null): HealthCheck {
           ? `${plural(health.settlementsWaiting ?? 0, "payment is", "payments are")} waiting to be checked.`
           : `${plural(health.settlementsWaiting ?? 0, "payment is", "payments are")} waiting to be checked, the oldest for ${plural(waited, "day", "days")}.`,
       fix: [
-        "Open Money -> Owed by Patients. They are listed under 'Payments waiting'.",
+        "Open Money -> Patients owe. They are listed under 'Payments waiting'.",
         "Find each one and its reference in your bank statement.",
         "Tap Confirm, or Reject with a reason the patient will read.",
       ],
@@ -1438,7 +1438,7 @@ function payLaterCheck(health: PayLaterHealth | null): HealthCheck {
       status: "attention",
       headline: `${plural(health.patientsOwingAged, "patient has", "patients have")} owed for longer than ${plural(health.agedAfterDays, "day", "days")}.`,
       fix: [
-        "Open Money -> Owed by Patients. The patients are at the top of the list, in amber.",
+        "Open Money -> Patients owe. The patients are at the top of the list, in amber.",
         "Give them a call. These are people you chose to trust, so this is a reminder rather than a concern.",
         "If somebody has stopped paying altogether, turn pay later off on their profile. What they already owe stays owed.",
       ],
@@ -1527,38 +1527,6 @@ export function summarizeHealth(checks: HealthCheck[]): HealthSummary {
     headline,
     blurb,
     attention,
-  };
-}
-
-/** The checks that are actually red. Amber is "look at this today"; red is
- *  "something is being lost while you read this", and only red earns a place
- *  on a screen the admin did not open to see it. */
-export function criticalChecks(checks: HealthCheck[]): HealthCheck[] {
-  return checks.filter((c) => c.status === "broken");
-}
-
-/** The line Today carries when something is red, or null when it is not.
- *
- *  System Health only helps somebody who opens it, and nobody opens it until
- *  they already suspect trouble -- which is the wrong order for a payment
- *  safety net that is silently switched off. Today is opened daily, so the
- *  red ones come to the reader instead. */
-export function healthBannerText(
-  checks: HealthCheck[]
-): { title: string; detail: string } | null {
-  const red = criticalChecks(checks);
-  if (red.length === 0) return null;
-  const names = red.map((c) => c.label);
-  const list =
-    names.length === 1
-      ? names[0]
-      : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-  return {
-    title: names.length === 1 ? `${list} needs you` : `${list} need you`,
-    // The first red check's own headline, because "something is wrong" sends
-    // the reader looking and a sentence saying what is wrong sends them to
-    // the fix.
-    detail: red[0].headline,
   };
 }
 

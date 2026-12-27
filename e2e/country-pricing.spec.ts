@@ -150,6 +150,12 @@ test("CP-002: a US visitor sees dollars, is charged the rupee equal, and is not 
 
     // No home visit offered anywhere.
     await expect(page.locator('nav a[href="/home-visit"]')).toHaveCount(0);
+    // Nor in the home page's own words, bands and buttons; and nothing there
+    // names a way to pay a visitor abroad does not have.
+    await page.goto(`${BASE}/`);
+    await expect(page.locator("[data-price]").first()).not.toContainText("₹");
+    await expect(page.locator('a[href*="home-visit"]')).toHaveCount(0);
+    await expect(page.locator("main")).not.toContainText(/UPI|at your home|or at home in/);
     await page.goto(`${BASE}/home-visit`);
     await expect(page.getByTestId("home-visit-unavailable")).toBeVisible();
     await page.screenshot({ path: `${SHOT}/cp-us-home-visit.png`, fullPage: false });

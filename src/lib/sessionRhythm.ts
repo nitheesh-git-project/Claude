@@ -46,6 +46,10 @@ export type RhythmInput = {
   expiresAtMs: number | null;
   /** Keeps the run at one time of day where it can. */
   preferredHour?: number | null;
+  /** Whether a physiotherapist can take this hour (epoch ms), once known. A
+   *  day whose usual hour is taken then uses its nearest free one, so the run
+   *  keeps its count and its spacing instead of losing sessions. */
+  isOpen?: ((startMs: number) => boolean) | null;
 };
 
 /** How many days apart, given a weekly frequency. */
@@ -83,6 +87,7 @@ export function proposeSessionRhythm(input: RhythmInput): ProposedSlot[] {
     leadTimeMs,
     expiresAtMs,
     preferredHour = null,
+    isOpen = null,
   } = input;
 
   if (count <= 0) return [];
@@ -100,27 +105,32 @@ export function proposeSessionRhythm(input: RhythmInput): ProposedSlot[] {
   const cursor = new Date(nowMs);
   let daysScanned = 0;
   let nextEligibleMs = nowMs;
+  let nextDateKey = toDateKey(cursor);
 
   while (out.length < count && daysScanned < MAX_SCAN_DAYS) {
     const dateKey = toDateKey(cursor);
-    const hour = pickHour(dateKey, nowMs, leadTimeMs, preferredHour, out);
+    const hour = pickHour(dateKey, nowMs, leadTimeMs, preferredHour, out, isOpen, nextEligibleMs);
 
     if (hour !== null) {
       const startMs = slotStartMs(dateKey, hour);
       const week = weekKeyOf(dateKey);
       const weekCount = perWeek.get(week) ?? 0;
       const expiresOk = expiresAtMs === null || startMs <= expiresAtMs;
-      const gapOk = startMs >= nextEligibleMs;
+      const gapOk = dateKey >= nextDateKey && startMs >= nextEligibleMs;
       const weekOk = perWeekCap === null || weekCount < perWeekCap;
 
       if (!expiresOk) break;
       if (gapOk && weekOk) {
         out.push({ dateKey, hour });
         perWeek.set(week, weekCount + 1);
-        // The next one is due `stepDays` later, but never sooner than the
+        // The next one is due `stepDays` later, counted in days so a nearby
+        // earlier hour still fits its day, but never sooner than the
         // programme's own minimum gap -- a clinician asking for three a week
         // on a programme that allows 48 hours between sessions gets 48 hours.
-        nextEligibleMs = Math.max(startMs + stepDays * 86_400_000, startMs + minGapMs);
+        nextEligibleMs = startMs + minGapMs;
+        const due = new Date(cursor);
+        due.setDate(due.getDate() + stepDays);
+        nextDateKey = toDateKey(due);
       }
     }
 
@@ -153,7 +163,9 @@ function pickHour(
   nowMs: number,
   leadTimeMs: number,
   preferredHour: number | null,
-  chosen: ProposedSlot[]
+  chosen: ProposedSlot[],
+  isOpen: ((startMs: number) => boolean) | null,
+  earliestMs: number
 ): number | null {
   // A wanted hour outside the clinic's own hours is ignored rather than
   // honoured, or the run would scan a year looking for three in the morning
@@ -164,6 +176,16 @@ function pickHour(
       ? requested
       : null;
 
+  if (isOpen) {
+    const open = bookableHoursForDate(dateKey, nowMs, leadTimeMs).filter((h) => {
+      const startMs = slotStartMs(dateKey, h);
+      return startMs >= earliestMs && isOpen(startMs);
+    });
+    if (open.length === 0) return null;
+    if (wanted === null) return open[0];
+    // Taken today, not out of reach: the nearest free hour, the earlier of two.
+    return open.reduce((best, h) => (Math.abs(h - wanted) < Math.abs(best - wanted) ? h : best));
+  }
   if (wanted !== null) {
     return isSlotBookable(dateKey, wanted, nowMs, leadTimeMs) ? wanted : null;
   }

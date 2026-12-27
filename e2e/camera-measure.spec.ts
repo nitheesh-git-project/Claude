@@ -10,10 +10,16 @@
 // already holds (getUserMedia is stubbed to answer NotReadableError, so no
 // camera and no tracker download is needed).
 //
+// The cockpit's own "Measure on the call" (docs/rules/clinical.md "Measuring
+// on the call") is driven up to the tracker: the browser's tab picker is
+// stubbed, and the tracker's model is refused, because the gate's browser
+// reaches no outside host. The lines, the held number and the patient view
+// were checked by hand in a real browser on a real captured tab.
+//
 // Fixtures: one throwaway orthopaedic patient (knee) with one completed video
 // session with QA Therapist A. Run events are append-only, so the rows stay --
 // disposable projects only; the cleanup ends the run.
-import { test, expect, type APIRequestContext } from "@playwright/test";
+import { test, expect, type APIRequestContext, type Browser } from "@playwright/test";
 import {
   BASE,
   QA_EMAILS,
@@ -174,7 +180,7 @@ test("CM-003: the patient's screen explains the camera once, and tells a phone i
 
   await panel.getByRole("button", { name: "Not now" }).click();
   await expect(panel).toBeHidden();
-  await expect(page.getByTestId("companion-live")).toBeVisible();
+  await expect(page.getByRole("main").getByTestId("companion-live")).toBeVisible();
 
   // The next ask in the same check skips the notice and goes straight to the camera.
   const next = await ask(request, { stepId: "knee_bend", movement: "knee_flexion", side: "left" });
@@ -191,4 +197,101 @@ test("CM-004: Stop asking closes the patient's camera", async ({ request }) => {
   expect(await patientAsk(request)).toBeNull();
   const read = await (await get(request, `/api/therapist/assessment-runs/camera?runId=${runId}`, QA_EMAILS.therapistA)).json();
   if (read.known) expect(read.camera).toBeNull();
+});
+
+/** The cockpit open on the knee bend, with the browser's tab picker replaced. */
+async function kneeBend(browser: Browser, picker: "closed" | "picked" | "none") {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  await context.addCookies(await browserCookiesFor(QA_EMAILS.therapistA));
+  await context.addInitScript((how) => {
+    const w = window as unknown as { pickedTrack?: MediaStreamTrack };
+    const pick = () => {
+      if (how === "closed") return Promise.reject(new DOMException("Permission denied by user", "NotAllowedError"));
+      const canvas = document.createElement("canvas");
+      canvas.getContext("2d")!.fillRect(0, 0, 10, 10);
+      const stream = canvas.captureStream();
+      w.pickedTrack = stream.getVideoTracks()[0];
+      return Promise.resolve(stream);
+    };
+    Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: how === "none" ? {} : { getDisplayMedia: pick } });
+  }, picker);
+  const page = await context.newPage();
+  await page.route("https://storage.googleapis.com/**", (route) => route.abort());
+  await page.goto(`${BASE}/therapist/dashboard/assessment/${patient!.id}`);
+  await page.getByTestId("step-bar").getByRole("button", { name: /Knee bend/ }).click(SEEN);
+  return { context, page };
+}
+
+test("CM-005: on a laptop the knee bend and straightening offer one way to measure first, and closing the picker is no fault", async ({ browser }) => {
+  const { context, page } = await kneeBend(browser, "closed");
+  const start = page.getByTestId("call-measure-start");
+  await expect(start).toBeVisible(SEEN);
+  // The other two ways are there, folded away under it.
+  await expect(page.getByTestId("camera-ask")).toBeHidden();
+  await expect(page.getByTestId("measure-from-image")).toBeHidden();
+  await page.getByTestId("step-more").locator("summary").first().click();
+  await expect(page.getByTestId("camera-ask")).toBeVisible();
+  await expect(page.getByTestId("measure-from-image")).toBeVisible();
+
+  // The painful side and Active are already picked, on one line with Change.
+  await expect(page.getByTestId("settled-choices")).toContainText("Right side");
+  await expect(page.getByTestId("settled-choices")).toContainText("Active");
+  await expect(start).toBeEnabled();
+  await start.click();
+  await expect(page.getByTestId("call-measure")).toHaveAttribute("data-phase", "off");
+  await expect(start).toBeEnabled();
+  await expect(page.getByTestId("call-measure").getByRole("alert")).toHaveCount(0);
+
+  // Straightening the knee is read the same way; standing up from a chair is not.
+  await page.getByTestId("step-bar").getByRole("button", { name: /Straightening/ }).click();
+  await expect(start).toBeEnabled();
+  await page.getByTestId("step-bar").getByRole("button", { name: /Sit to stand|Chair/ }).click();
+  await expect(start).toHaveCount(0);
+  await context.close();
+});
+
+test("CM-008: the patient view opens a window of its own with this step's words, in Hindi when asked, and closes from the bar", async ({ browser }) => {
+  const { context, page } = await kneeBend(browser, "closed");
+  const toggle = page.getByTestId("patient-view-toggle");
+  await expect(toggle).toHaveText("Show it on the call", SEEN);
+  const [view] = await Promise.all([context.waitForEvent("page"), toggle.click()]);
+  const shown = view.getByTestId("patient-view");
+  await expect(shown).toBeVisible(SEEN);
+  await expect(shown).toContainText("Knee bend");
+  await expect(shown.getByRole("button")).toHaveCount(0);
+  // The step's own movement, moving in that window.
+  await expect(shown.locator("[data-picture=heel_slide]")).toHaveAttribute("data-moving", "true");
+  await expect(page.getByTestId("bar-screen-status")).toContainText("Patient view");
+  // Nothing of the physiotherapist's own screen reaches the patient.
+  const words = (await shown.innerText()).toLowerCase();
+  for (const word of ["passive", "active", "save", "tick", "degrees", "normal"]) expect(words, word).not.toContain(word);
+
+  await page.getByTestId("patient-view-hindi").click();
+  await expect(shown.locator("[lang=hi]").first()).toBeVisible();
+
+  // It follows the check to the next step, in the same window.
+  await page.getByTestId("step-bar").getByRole("button", { name: /Sit to stand|Chair/ }).click();
+  await expect(shown).not.toContainText("Knee bend");
+  await toggle.click();
+  await expect.poll(() => view.isClosed()).toBe(true);
+  await expect(toggle).toHaveText("Show it on the call");
+  await context.close();
+});
+
+test("CM-006: when the measuring tool can't load, it says so and lets go of the call's picture", async ({ browser }) => {
+  const { context, page } = await kneeBend(browser, "picked");
+  await page.getByTestId("call-measure-start").click(SEEN);
+  await expect(page.getByTestId("call-measure").getByRole("alert")).toContainText("didn't load", SEEN);
+  expect(await page.evaluate(() => (window as unknown as { pickedTrack: MediaStreamTrack }).pickedTrack.readyState)).toBe("ended");
+  await context.close();
+});
+
+test("CM-007: a browser that can't share a tab offers the patient's camera instead, and no patient view", async ({ browser }) => {
+  const { context, page } = await kneeBend(browser, "none");
+  await expect(page.getByTestId("camera-ask")).toBeVisible(SEEN);
+  await expect(page.getByTestId("call-measure")).toHaveCount(0);
+  await expect(page.getByTestId("patient-view-toggle")).toHaveCount(0);
+  await page.getByTestId("step-more").locator("summary").first().click();
+  await expect(page.getByTestId("measure-from-image")).toBeVisible();
+  await context.close();
 });

@@ -60,20 +60,29 @@ export default async function Page() {
       <TabSummary
         testId="payments-summary"
         eyebrow="Last payment"
-        title={summary.latest ? formatInr(summary.latest.amountPaise) : "No payments yet"}
+        title={
+          summary.latest ? (summary.latest.amountPaise > 0 ? formatInr(summary.latest.amountPaise) : "Nothing to pay") : "No payments yet"
+        }
         detail={
           summary.latest
             ? `${summary.latest.title} · ${formatClinicDate(summary.latest.date)}`
             : "Receipts appear here once you make a payment."
         }
-        facts={[
-          { label: "Payments", value: String(summary.payments), tone: "teal" },
-          { label: "Refunds", value: String(summary.refunds), tone: "green" },
-          { label: "Didn't go through", value: String(summary.failed), tone: summary.failed > 0 ? "rose" : "slate" },
-        ]}
       >
-        <p className="mt-3 flex items-center gap-2 text-[13px] text-slate-500">
-          <i aria-hidden className="fa-solid fa-lock text-[11px]" />
+        {/* The list under it counts the payments. Only what a patient might
+            worry about is said here, and only when there is some of it. */}
+        {(summary.refunds > 0 || summary.failed > 0) && (
+          <p className="mt-3 text-base font-semibold text-slate-800">
+            {[
+              summary.refunds > 0 ? `${summary.refunds} ${summary.refunds === 1 ? "refund" : "refunds"}` : null,
+              summary.failed > 0 ? `${summary.failed} ${summary.failed === 1 ? "payment that" : "payments that"} didn't go through` : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        )}
+        <p className="mt-3 flex items-start gap-2 text-sm text-slate-600">
+          <i aria-hidden className="fa-solid fa-lock mt-1 text-[13px]" />
           Card and UPI details are entered with Razorpay, never stored by the clinic.
         </p>
       </TabSummary>
@@ -100,14 +109,18 @@ export default async function Page() {
           />
         </div>
       )}
-      <div id="receipts" className="mt-8">
-        <ReceiptsSection
-          receipts={receipts}
-          sessionCodeByAppointmentId={Object.fromEntries(
-            d.appointments.map((a) => [a.id, a.session_code])
-          )}
-        />
-      </div>
+      {/* None yet: the summary has said so, and an empty list under it would
+          only say it again. */}
+      {receipts.length > 0 && (
+        <div id="receipts" className="mt-8">
+          <ReceiptsSection
+            receipts={receipts}
+            sessionCodeByAppointmentId={Object.fromEntries(
+              d.appointments.map((a) => [a.id, a.session_code])
+            )}
+          />
+        </div>
+      )}
     </PatientDashboardShell>
   );
 }

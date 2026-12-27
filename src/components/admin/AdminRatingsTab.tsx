@@ -24,7 +24,7 @@ import {
 // All Sessions table shows the same ratings as chips; this is the screen to
 // read them on, filter them, export them and set one aside.
 
-const selectCls = "min-h-9 rounded-lg border border-slate-300 bg-white px-2 text-xs";
+const selectCls = "min-h-9 pointer-coarse:min-h-11 rounded-lg border border-slate-300 bg-white px-2 text-xs";
 
 const exportColumns: CsvColumn<SessionRatingRow>[] = [
   { header: "Rated at", value: (r) => (r.submittedAt ? formatClinicDateTime(r.submittedAt) : "") },
@@ -153,7 +153,7 @@ export default function AdminRatingsTab({ canManageSessions }: { canManageSessio
               setLoad({ state: "loading" });
               void fetchRows();
             }}
-            className="mt-2 min-h-9 rounded-lg border border-red-300 bg-white px-3 text-xs font-semibold text-red-800 hover:bg-red-100"
+            className="mt-2 min-h-9 pointer-coarse:min-h-11 rounded-lg border border-red-300 bg-white px-3 text-xs font-semibold text-red-800 hover:bg-red-100"
           >
             Try again
           </button>
@@ -199,7 +199,7 @@ export default function AdminRatingsTab({ canManageSessions }: { canManageSessio
               title="A name, an email or phone, a session ID such as SS0004, a patient ID such as PT0001, a therapist ID such as TH0002, or a word from the feedback."
               value={filters.query}
               onChange={(e) => set({ query: e.target.value })}
-              className="min-h-9 w-full rounded-lg border border-slate-300 p-2 text-xs sm:w-80"
+              className="min-h-9 pointer-coarse:min-h-11 w-full rounded-lg border border-slate-300 p-2 text-xs sm:w-80"
             />
             <select aria-label="Filter by who rated" value={filters.side} onChange={(e) => set({ side: e.target.value as RatingFilters["side"] })} className={selectCls}>
               <option value="all">Patients and therapists</option>
@@ -225,7 +225,7 @@ export default function AdminRatingsTab({ canManageSessions }: { canManageSessio
               With feedback only
             </label>
             {hasFilters && (
-              <button type="button" onClick={() => setFilters(NO_FILTERS)} className="min-h-9 rounded-lg px-2 text-xs font-semibold text-teal-700 hover:bg-teal-50">
+              <button type="button" onClick={() => setFilters(NO_FILTERS)} className="min-h-9 pointer-coarse:min-h-11 rounded-lg px-2 text-xs font-semibold text-teal-700 hover:bg-teal-50">
                 Clear filters
               </button>
             )}
@@ -313,7 +313,7 @@ function RatingCard({
 
       <div className="mt-3">
         <FeedbackBody feedback={r.feedback} tone={r.excluded ? "amber" : "teal"} />
-        {!r.feedback?.trim() && <p className="text-xs text-slate-400">No written feedback.</p>}
+        {!r.feedback?.trim() && <p className="text-xs text-slate-500">No written feedback.</p>}
       </div>
 
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -337,7 +337,7 @@ function RatingCard({
             type="button"
             disabled={busy}
             onClick={() => onExclude(!r.excluded)}
-            className="min-h-9 rounded-lg border border-slate-200 bg-white px-3 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
+            className="min-h-9 pointer-coarse:min-h-11 rounded-lg border border-slate-200 bg-white px-3 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
           >
             {r.excluded ? "Include in average" : "Exclude from average"}
           </button>
@@ -345,7 +345,7 @@ function RatingCard({
             type="button"
             disabled={busy}
             onClick={onClear}
-            className="min-h-9 rounded-lg px-3 text-[11px] font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-60"
+            className="min-h-9 pointer-coarse:min-h-11 rounded-lg px-3 text-[11px] font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-60"
           >
             Clear so they can rate again
           </button>

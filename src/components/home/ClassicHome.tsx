@@ -26,6 +26,7 @@ import {
 import {
   homeVisitBookable,
   homeVisitComingLine,
+  homeVisitHeadline,
   homeVisitWeVisitLine,
 } from "@/lib/homeVisitOffer";
 import { consentedPublicTestimonials } from "@/lib/testimonialTrust";
@@ -44,6 +45,7 @@ import ClosingCta from "@/components/marketing/ClosingCta";
 import ClinicStructuredData from "@/components/system/ClinicStructuredData";
 import { homeConnectors } from "@/lib/marketingNav";
 import TreatmentGoals from "@/components/marketing/TreatmentGoals";
+import HomeVisitOnly from "@/components/pricing/HomeVisitOnly";
 import Price from "@/components/pricing/Price";
 import { MIN_PUBLIC_RATINGS, ratingCountLabel } from "@/lib/publicRatings";
 import {
@@ -53,11 +55,14 @@ import {
   programmesLede,
 } from "@/lib/sessionLengthCopy";
 
+/** The "how you are seen" heading where video is the only way on offer. */
+const ONE_WAY_TITLE = "See a physiotherapist from home";
+
 const TRUST_POINTS = [
   { icon: "fa-certificate", label: "Licensed physiotherapists" },
   { icon: "fa-user-check", label: "One-to-one, never a group" },
   { icon: "fa-file-medical", label: "Reports read before your session" },
-  { icon: "fa-lock", label: "Secure UPI payment" },
+  { icon: "fa-lock", label: "Secure online payment" },
 ];
 
 /**
@@ -247,11 +252,11 @@ export default async function ClassicHome() {
   const showcaseProfiles = enabledShowcaseProfiles(enabledSpecialties);
 
   // Order matches the DOM: the scroll arrow walks this list top to bottom.
-  // "What you can book" follows "Two ways to start" directly -- on a phone the
+  // "What you can book" follows "How you are seen" directly -- on a phone the
   // programme cards with their prices were five screens down, behind the
   // walkthrough and the health profile.
   const sectionNavItems: SectionNavItem[] = [
-    { id: "two-ways", label: "Two Ways to Start", icon: "fa-video" },
+    { id: "two-ways", label: "How You Are Seen", icon: "fa-video" },
     ...(categories && categories.length > 0
       ? [{ id: "programs", label: "What You Can Book", icon: "fa-clipboard-list" }]
       : []),
@@ -304,7 +309,9 @@ export default async function ClassicHome() {
                 block, so the two never touch on screen -- but the h1's text
                 content is what a screen reader reads out and what anything
                 extracting the page's headline gets. "Or at your home" is only
-                said while a visit can actually be booked. */}
+                said while a visit can actually be booked, names the place
+                when there are only one or two, and is not said at all to a
+                visitor in a country we do not visit. */}
             Physiotherapy for you or your parent &ndash;{" "}
             {/* bg-clip-text paints the gradient only inside the span's own
                 box, and the h1's tight leading puts the descenders of "by"
@@ -312,7 +319,11 @@ export default async function ClassicHome() {
                 gives them room and the matching negative margin keeps the
                 layout where it was. */}
             <span className="-mb-[0.15em] block bg-gradient-to-r from-teal-700 to-emerald-500 bg-clip-text pb-[0.15em] leading-[1.12] text-transparent">
-              {homeVisitEnabled ? "by video, or at your home" : "by video, wherever you are"}
+              {homeVisitEnabled ? (
+                <HomeVisitOnly fallback="by video, wherever you are">{homeVisitHeadline(offer)}</HomeVisitOnly>
+              ) : (
+                "by video, wherever you are"
+              )}
             </span>
           </>
         }
@@ -385,13 +396,20 @@ export default async function ClassicHome() {
       <Section
         id="two-ways"
         tone={bandTone("two-ways")}
-        eyebrow="Two ways to start"
-        title="Pick how you want to be seen"
+        eyebrow="How you are seen"
+        // "Pick" only where there is something to pick between.
+        title={
+          offer.state === "off" ? (
+            ONE_WAY_TITLE
+          ) : (
+            <HomeVisitOnly fallback={ONE_WAY_TITLE}>Pick how you want to be seen</HomeVisitOnly>
+          )
+        }
       >
         <div className="space-y-14 lg:space-y-20">
           <SplitFeature
             badge="Video session"
-            eyebrow="Option one"
+            eyebrow="From anywhere"
             title="A video session, wherever you are"
             // The length is the catalogue's own ("An hour" only when every
             // category is 60), never typed into the page.
@@ -409,12 +427,13 @@ export default async function ClassicHome() {
           {/* Bookable: sold, with where we go. Switched on but not ready: an
               honest line and no button to a dead end. Off: not here at all. */}
           {offer.state === "live" && (
+            <HomeVisitOnly>
             <SplitFeature
               reverse
               badge="Home visit"
-              eyebrow="Option two"
-              title="Or a physiotherapist at your door"
-              body="Needs hands on it? The same team comes to you."
+              eyebrow="At your door"
+              title="Or a physiotherapist who comes to you"
+              body="Needs hands on it? It is the same team."
               bullets={[
                 "Hands-on, at home",
                 "Pincode confirmed before you pay",
@@ -425,18 +444,21 @@ export default async function ClassicHome() {
               alt="A physiotherapist guiding an older patient through an arm exercise at home"
               cta={{ href: "/book-home-visit", label: "Book a home visit" }}
             />
+            </HomeVisitOnly>
           )}
           {offer.state === "coming" && (
+            <HomeVisitOnly>
             <SplitFeature
               reverse
               badge="Home visit"
-              eyebrow="Option two"
+              eyebrow="At your door"
               title="Home visits are on their way"
               body="Hands-on care at your door, from the same team."
               note={homeVisitComingLine(offer)}
               photoId="mode-home-visit"
               alt="A physiotherapist guiding an older patient through an arm exercise at home"
             />
+            </HomeVisitOnly>
           )}
         </div>
       </Section>

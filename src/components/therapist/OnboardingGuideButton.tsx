@@ -20,15 +20,15 @@ export default function OnboardingGuideButton({
   if (!tutorial || tutorial.role !== "therapist") return null;
   const look =
     variant === "button"
-      ? "rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-amber-800 hover:bg-amber-50"
+      ? "rounded-lg border border-amber-300 bg-white px-4 text-amber-900 hover:bg-amber-50"
       : "text-teal-700 hover:text-teal-800 hover:underline";
   return (
     <button
       type="button"
       onClick={() => tutorial.openTour(ONBOARDING_GUIDE_SECTION)}
-      className={`inline-flex items-center gap-1.5 text-[11px] font-semibold transition ${look} ${className}`}
+      className={`inline-flex min-h-[44px] items-center gap-2 text-sm font-semibold transition ${look} ${className}`}
     >
-      <i className="fa-solid fa-circle-question text-[10px]" aria-hidden="true" />
+      <i className="fa-solid fa-circle-question text-[13px]" aria-hidden="true" />
       How onboarding works
     </button>
   );

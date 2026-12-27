@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { slotStartMs } from "@/lib/bookingSlots";
 import { daysBetweenSessions, proposeSessionRhythm } from "@/lib/sessionRhythm";
 
 // A Monday, so the weekly-cap assertions below are readable.
@@ -145,5 +146,23 @@ describe("proposeSessionRhythm, awkward inputs", () => {
     // maxPerWeek 0 is not a real configuration, but a null-ish column read
     // as 0 must not become an infinite scan.
     expect(base({ maxPerWeek: 0, count: 3 }).length).toBe(3);
+  });
+
+  it("keeps the count and the spacing when some hours are taken", () => {
+    const all = base({ count: 4, frequencyPerWeek: 2 });
+    // The usual hour is gone on the second day of the run, and one whole day is shut.
+    const takenAt = slotStartMs(all[1].dateKey, all[1].hour);
+    const slots = base({ count: 4, frequencyPerWeek: 2, isOpen: (ms: number) => ms !== takenAt });
+    expect(slots).toHaveLength(4);
+    expect(slots[0]).toEqual(all[0]);
+    expect(slots[1].dateKey).toBe(all[1].dateKey);
+    expect(slots[1].hour).not.toBe(all[1].hour);
+    const shut = base({
+      count: 4,
+      frequencyPerWeek: 2,
+      isOpen: (ms: number) => Math.abs(ms - takenAt) > 20 * 3_600_000,
+    });
+    expect(shut).toHaveLength(4);
+    expect(shut.some((x) => x.dateKey === all[1].dateKey)).toBe(false);
   });
 });

@@ -5,7 +5,7 @@ import { recordAdminActivity } from "@/lib/adminActivityLog";
 import { parseJsonBody } from "@/lib/parseJsonBody";
 import { serverError } from "@/lib/apiError";
 
-// Money -> Refunds: an admin marks a refund that needed a person (one made
+// Money -> Payments & refunds -> Refunds: an admin marks a refund that needed a person (one made
 // on the Razorpay website against a programme, or against a payment the app
 // has no booking for, or one the bank failed) as dealt with. It records who
 // and when; it moves no money and changes no booking.

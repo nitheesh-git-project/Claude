@@ -30,7 +30,7 @@ describe("adminBookingSuccessMessage", () => {
   });
 
   it("names the switch when Meet links are turned off", () => {
-    expect(adminBookingSuccessMessage("confirmed", "switched_off")).toMatch(/Auto-Create Meet Links is off/);
+    expect(adminBookingSuccessMessage("confirmed", "switched_off")).toMatch(/“Make the video link automatically” is off/);
   });
 
   it("treats a missing or unreadable outcome as couldn't-check, never as sent", () => {

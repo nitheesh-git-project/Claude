@@ -67,7 +67,13 @@ test("EML-002: the master switch and test mode save from the screen and are logg
   test.setTimeout(180_000);
   const startedAt = new Date().toISOString();
   const screen = await openEmails(page);
-  await screen.getByRole("switch", { name: "Send emails" }).click();
+  // The first click can land before the screen has hydrated and be dropped.
+  // Pressed again only while the switch is still on and not saving.
+  const master = screen.getByRole("switch", { name: "Send emails" });
+  await expect(async () => {
+    if ((await master.getAttribute("aria-checked")) === "true" && (await master.isEnabled())) await master.click();
+    await expect(master).toHaveAttribute("aria-checked", "false", { timeout: 5_000 });
+  }).toPass(SEEN);
   await expect.poll(async () => (await controls()).sending_enabled, SEEN).toBe(false);
   await expect(screen.getByText(/Off\. Nothing is sent except/)).toBeVisible(SEEN);
 

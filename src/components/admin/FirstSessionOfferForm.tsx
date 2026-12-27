@@ -33,7 +33,7 @@ export default function FirstSessionOfferForm({
   /** A real category price, so the preview quotes a figure the admin
    *  recognises rather than an invented one. */
   sampleListPricePaise: number | null;
-  /** Promo codes are running and open to new patients (Money -> Costs), so
+  /** Promo codes are running and open to new patients (Money -> Your costs), so
    *  turning this offer on gives a new patient two discounts to meet. */
   promoOpenToNewPatients?: boolean;
   /** How those two meet, for the warning. */

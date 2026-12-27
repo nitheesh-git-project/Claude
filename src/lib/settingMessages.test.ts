@@ -1,3 +1,4 @@
+import { PUBLIC_SECTION_TOGGLES } from "./publicSectionVisibility";
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -57,7 +58,7 @@ describe("coverage", () => {
     for (const file of readdirSync(dir)) {
       if (!file.endsWith(".tsx")) continue;
       const source = readFileSync(join(dir, file), "utf8");
-      for (const match of source.matchAll(/settingKey="([a-z0-9_]+)"/g)) keys.add(match[1]);
+      for (const match of source.matchAll(/settingKey(?:=|: )"([a-z0-9_]+)"/g)) keys.add(match[1]);
       for (const match of source.matchAll(/saveSetting\(\s*"([a-z0-9_]+)"/g)) keys.add(match[1]);
     }
     return [...keys].sort();
@@ -66,6 +67,16 @@ describe("coverage", () => {
   it("has a sentence for every setting an admin screen can write", () => {
     const missing = settingKeysWrittenByTheUI().filter((key) => !SETTING_MESSAGES[key]);
     expect(missing).toEqual([]);
+  });
+
+  // A switch pointed at a key the route refuses looks right and never saves.
+  it("only writes settings the save route accepts", () => {
+    const route = readFileSync(join(process.cwd(), "src/app/api/admin/update-setting/route.ts"), "utf8");
+    const listed = [
+      ...route.slice(route.indexOf("const ALLOWED_COLUMNS"), route.indexOf("]);", route.indexOf("const ALLOWED_COLUMNS"))).matchAll(/"([a-z0-9_]+)"/g),
+    ].map((m) => m[1]);
+    const accepted = new Set([...listed, ...PUBLIC_SECTION_TOGGLES.map((t) => t.column)]);
+    expect(settingKeysWrittenByTheUI().filter((key) => !accepted.has(key))).toEqual([]);
   });
 
   it("found the keys at all, so the check cannot pass by reading nothing", () => {

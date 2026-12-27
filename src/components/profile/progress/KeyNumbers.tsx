@@ -43,16 +43,18 @@ export default function KeyNumbers({
   /** Sessions done of the plan; `total` null when there is no fixed number. */
   sessions?: { done: number; total: number | null; next?: string | null } | null;
 }) {
-  const tiles = given ?? pickHeadlineSeries(series, sessions ? 3 : 4).map((s) => keyTile(s, milestones, profileKind, voice, series));
+  const shaped = given ?? pickHeadlineSeries(series, sessions ? 3 : 4).map((s) => keyTile(s, milestones, profileKind, voice, series));
+  const tiles = voice === "clinician" ? shaped : shaped.filter((t) => !t.empty);
 
-  if (tiles.length === 0 && !sessions) {
+  if ((tiles.length === 0 || (voice === "clinician" && tiles.every((t) => t.empty))) && !sessions) {
+    // The chart's Progress card, just below, is where the first one is
+    // recorded; a row of "Not yet" tiles or a box saying numbers will appear here is one more empty box.
+    if (voice === "clinician") return null;
     return (
       <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50/60 px-4 py-5 text-sm text-slate-600">
-        {voice === "clinician"
-          ? "Headline numbers appear once a measure has been recorded."
-          : subject === "child"
-            ? "Your child's key numbers appear after their first measurements."
-            : "Your key numbers appear after your first measurements."}
+        {subject === "child"
+          ? "Your child's key numbers appear after their first measurements."
+          : "Your key numbers appear after your first measurements."}
       </p>
     );
   }
@@ -63,7 +65,7 @@ export default function KeyNumbers({
   return (
     <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       {tiles.map((tile) => (
-        <li key={tile.key} className="flex min-w-0 flex-col gap-1 rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-4">
+        <li key={tile.key} className="details-tile only:col-span-2 flex min-w-0 flex-col gap-1 rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-4">
           <p className="text-xs font-semibold text-slate-600 [overflow-wrap:anywhere]">
             {tile.label}
             <span className="sr-only"> ({tile.fullLabel})</span>

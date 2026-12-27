@@ -12,7 +12,7 @@ import path from "node:path";
  *
  *   - `/api/therapist/request-payout` reduced over
  *     `amount_paid_paise * revenue_share_percent`, so a therapist who does
- *     home visits requested a figure that disagreed with Money -> Payouts and
+ *     home visits requested a figure that disagreed with Money -> Who to pay and
  *     with what the Pay button transfers -- no home-visit rate, no travel fee,
  *     and its `payment_status = 'paid'` filter silently dropped every
  *     delivered pay-later session.

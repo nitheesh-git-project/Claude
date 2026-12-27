@@ -290,7 +290,7 @@ export default function ProgrammeCheckout({
           This programme is already paid for
         </h2>
         <p className="mx-auto mt-1 max-w-sm text-sm text-slate-600">
-          Your {noun}s are waiting under Your programmes - pick times that suit you.
+          Your {noun}s are waiting under My programme - pick times that suit you.
         </p>
         <Link
           href="/patient/dashboard/packages"

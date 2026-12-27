@@ -14,12 +14,12 @@ import SessionNoteHistory from "@/components/therapist/SessionNoteHistory";
 import type { SessionNoteRow } from "@/lib/sessionNotes";
 import {
   CONDITION_STATUS_LABEL,
+  effectiveIntakeStatus,
   intakeVersionForSpecialty,
   mergeIntakeQuestionOverrides,
   parseAreaPain,
   questionsForSpecialty,
   visibleQuestions,
-  type ConditionProfileStatus,
   type IntakeQuestion,
 } from "@/lib/conditionIntake";
 import {
@@ -306,7 +306,7 @@ export default async function ConditionDetailContent({ id }: { id: string }) {
   const nameOf = (personId: string | null | undefined, fallback: string) =>
     (personId && personNameById.get(personId)) || fallback;
 
-  const status = (profile?.status ?? "not_started") as ConditionProfileStatus;
+  const status = effectiveIntakeStatus(profile);
   const currentData = (profile?.data ?? {}) as Record<string, string>;
   const specialtyDef = CONDITION_SPECIALTIES.find((s) => s.key === specialty);
   const currentVersion = intakeVersionForSpecialty(specialty);

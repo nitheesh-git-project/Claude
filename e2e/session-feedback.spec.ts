@@ -101,6 +101,8 @@ test("SF-001: a patient rates with stars, a quick pick and a note, and is thanke
 
 test("SF-002: a low score offers what could be better, and a therapist can send picks alone", async ({ page }) => {
   const card = await openCard(page, QA_EMAILS.therapistA, "/therapist/dashboard/sessions");
+  // Its note is still to write, so the rating waits behind a line.
+  await card.getByTestId("rate-later").locator("summary").click();
   const form = card.getByRole("form", { name: "Rate this session" });
   await form.getByRole("button", { name: /^2 stars/ }).click();
   await expect(form.getByText("What could have gone better?")).toBeVisible();

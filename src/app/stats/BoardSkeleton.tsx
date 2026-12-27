@@ -1,4 +1,4 @@
-import { BENTO_HOME, BENTO_NOT_HOME } from "@/lib/statsBento";
+import { BENTO_HOME, bentoTabletSpans } from "@/lib/statsBento";
 
 // What the stats page shows while its figures are read, for a browser that
 // already holds a door pass: the board's own shape in grey, so the page is
@@ -6,7 +6,7 @@ import { BENTO_HOME, BENTO_NOT_HOME } from "@/lib/statsBento";
 // The door itself never shows this -- the skeleton sits inside the page's
 // Suspense boundary, below every check that can answer 404.
 
-const HOME = BENTO_HOME.filter((w) => !BENTO_NOT_HOME.includes(w.id)).slice(0, 14);
+const TABLET = bentoTabletSpans(BENTO_HOME.map((w) => w.span));
 
 export default function BoardSkeleton({ belowDebugBar }: { belowDebugBar: boolean }) {
   return (
@@ -32,8 +32,8 @@ export default function BoardSkeleton({ belowDebugBar }: { belowDebugBar: boolea
                 <span className="bx-skel-bar" style={{ width: 420, height: 44 }} />
               </div>
               <div className="bx-grid">
-                {HOME.map((w, i) => (
-                  <div key={w.id} className={`bx-card bx-s${w.span} bx-skel-card${i > 5 ? " bx-wide-only" : ""}`}>
+                {BENTO_HOME.map((w, i) => (
+                  <div key={w.id} className={`bx-card bx-s${w.span} bx-t${TABLET[i]} bx-skel-card`}>
                     <span className="bx-skel-bar" style={{ width: "45%", height: 14 }} />
                     <span className="bx-skel-bar" style={{ width: "30%", height: 34 }} />
                     <span className="bx-skel-bar" style={{ width: "90%", height: 10 }} />

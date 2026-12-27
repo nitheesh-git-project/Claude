@@ -154,7 +154,11 @@ export function __resetRateLimitIdentifierStats(): void {
 /** Who a request counts against, read the same way the limiter reads it:
  *  null when the host sets neither address header. */
 export function requestIdentifier(request: NextRequest): string | null {
-  return clientIdentifier(request.headers, { trustedProxyHops: trustedProxyHops(), trustRealIp: trustRealIp() });
+  return clientIdentifier(request.headers, {
+    trustedProxyHops: trustedProxyHops(),
+    trustRealIp: trustRealIp(),
+    trustCfConnectingIp: trustCfConnectingIp(),
+  });
 }
 
 /**
@@ -170,6 +174,16 @@ function trustRealIp(): boolean {
     process.env.NODE_ENV !== "production" ||
     process.env.RATE_LIMIT_TRUST_X_REAL_IP === "true"
   );
+}
+
+/**
+ * Whether `cf-connecting-ip` was written by the platform: only where the
+ * operator says this deployment runs on Cloudflare Workers
+ * (`RATE_LIMIT_TRUST_CF_CONNECTING_IP=true`, set in wrangler.jsonc). Cloudflare
+ * overwrites that header on every request; anywhere else the caller chooses it.
+ */
+function trustCfConnectingIp(): boolean {
+  return process.env.RATE_LIMIT_TRUST_CF_CONNECTING_IP === "true";
 }
 
 function trustedProxyHops(): number {

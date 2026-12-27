@@ -79,10 +79,10 @@ async function partnerScreen(page: Page) {
   await page.context().addCookies(await browserCookiesFor(hospital.email));
   await page.goto(`${BASE}/hospital/dashboard/revenue`);
   await waitForSplashToClear(page);
-  const card = page.locator("#revenue");
-  await expect(card.getByText("Your share", { exact: true })).toBeVisible();
-  const figure = (label: string) => card.getByText(label, { exact: true }).locator("xpath=following-sibling::p[1]");
-  return { delivered: figure("Sessions delivered"), share: figure("Your share") };
+  const card = page.getByTestId("hospital-balance");
+  await expect(card.getByText("Earned so far", { exact: true })).toBeVisible();
+  const figure = (label: string) => card.getByText(label, { exact: true }).locator("xpath=following-sibling::dd[1]");
+  return { delivered: figure("Sessions delivered"), share: figure("Earned so far") };
 }
 
 /** The same partner's card on the admin's People -> Partners. */
@@ -90,15 +90,13 @@ async function adminCard(page: Page) {
   await page.context().addCookies(await browserCookiesFor(QA_EMAILS.admin));
   await page.goto(`${BASE}/admin/dashboard?section=people&tab=partners`);
   await waitForSplashToClear(page);
-  const card = page
-    .locator("div.rounded-xl")
-    .filter({ has: page.getByText(organization, { exact: true }) })
-    .filter({ visible: true })
-    .last();
+  const card = page.getByTestId("partner-card").filter({ hasText: organization }).filter({ visible: true });
   expect(await pageUntilVisible(page, "partners", card), `${organization} on Partners`).toBe(true);
-  const figure = (label: string) =>
-    card.getByText(label, { exact: true }).locator("xpath=following-sibling::p[1]");
-  return { delivered: figure("Sessions delivered"), share: figure("Partner's share") };
+  // The sessions are on the closed row; the shares are a tap away.
+  await card.locator("> summary").click();
+  const share = card.getByText("Partner's share", { exact: true }).locator("xpath=following-sibling::p[1]");
+  await expect(share).toBeVisible();
+  return { delivered: card.locator("> summary").getByText(/sessions? done$/), share };
 }
 
 /** Both screens, side by side, for one expected state. */
@@ -107,10 +105,8 @@ async function expectBothScreens(page: Page, { delivered, sharePaise }: { delive
   await expect(partner.delivered).toHaveText(String(delivered));
   await expect(partner.share).toHaveText(formatInr(sharePaise));
   const admin = await adminCard(page);
-  await expect(admin.delivered).toHaveText(String(delivered));
-  // The admin card prints paise always (₹12.00); the partner's screen drops
-  // a whole-rupee .00 -- the same amount either way.
-  await expect(admin.share).toHaveText(`₹${(sharePaise / 100).toFixed(2)}`);
+  await expect(admin.delivered).toHaveText(`${delivered} session${delivered === 1 ? "" : "s"} done`);
+  await expect(admin.share).toHaveText(formatInr(sharePaise));
 }
 
 test("HRR-001: a paid session earns the partner nothing until it is delivered, on either screen", async ({ page }) => {

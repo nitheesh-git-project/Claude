@@ -14,6 +14,9 @@ export default function PromptDialog({
   placeholder,
   confirmLabel = "OK",
   cancelLabel = "Cancel",
+  title,
+  fieldLabel,
+  keepFirst = false,
   submitting = false,
   onSubmit,
   onCancel,
@@ -23,15 +26,24 @@ export default function PromptDialog({
   placeholder?: string;
   confirmLabel?: string;
   cancelLabel?: string;
+  /** The question as a heading; `message` is then the detail under it. */
+  title?: string;
+  /** What the box is for, when `message` does not ask for it. */
+  fieldLabel?: string;
+  /** Going ahead costs the person something: not going ahead is then the
+   *  main button, and going ahead a red one beside it. */
+  keepFirst?: boolean;
   submitting?: boolean;
   onSubmit: (value: string) => void;
   onCancel: () => void;
 }) {
   const [value, setValue] = useState(defaultValue);
   const messageId = useId();
+  const titleId = useId();
+  const fieldId = useId();
   const { panelRef, dialogProps } = useDialogChrome({
     onClose: onCancel,
-    labelledBy: messageId,
+    labelledBy: title ? titleId : messageId,
     alert: true,
   });
 
@@ -47,23 +59,42 @@ export default function PromptDialog({
           className="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6"
           onClick={(e) => e.stopPropagation()}
         >
-          <p id={messageId} className="text-sm text-slate-700 leading-relaxed">
+          {title && (
+            <h2 id={titleId} className="mb-2 font-display text-xl font-bold text-slate-900">
+              {title}
+            </h2>
+          )}
+          <p
+            id={messageId}
+            className={`text-base leading-relaxed ${
+              keepFirst ? "rounded-xl bg-red-50 px-3 py-2.5 font-semibold text-red-900" : "text-slate-700"
+            }`}
+          >
             {message}
           </p>
+          {fieldLabel && (
+            <p id={fieldId} className="mt-4 text-sm font-semibold text-slate-800">
+              {fieldLabel}
+            </p>
+          )}
           <textarea
-            aria-labelledby={messageId}
+            aria-labelledby={fieldLabel ? fieldId : messageId}
             value={value}
             onChange={(e) => setValue(e.target.value)}
             placeholder={placeholder}
             rows={2}
-            className="w-full mt-3 p-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-600"
+            className="w-full mt-2 p-2.5 text-base rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-600"
           />
-          <div className="flex justify-end gap-2 mt-4">
+          <div className={`mt-4 flex flex-wrap justify-end gap-2 ${keepFirst ? "flex-row-reverse" : ""}`}>
             <button
               type="button"
               onClick={onCancel}
               disabled={submitting}
-              className="bg-slate-200 hover:bg-slate-300 disabled:opacity-60 text-slate-800 text-sm font-semibold px-4 py-2 rounded-xl transition"
+              className={`min-h-11 rounded-xl px-4 text-base font-semibold transition disabled:opacity-60 ${
+                keepFirst
+                  ? "bg-teal-700 text-white hover:bg-teal-800 max-sm:w-full"
+                  : "bg-slate-200 text-slate-800 hover:bg-slate-300"
+              }`}
             >
               {cancelLabel}
             </button>
@@ -71,7 +102,11 @@ export default function PromptDialog({
               type="button"
               onClick={() => onSubmit(value)}
               disabled={submitting}
-              className="bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-sm font-semibold px-4 py-2 rounded-xl transition"
+              className={`min-h-11 rounded-xl px-4 text-base font-semibold transition disabled:opacity-60 ${
+                keepFirst
+                  ? "border border-red-300 text-red-700 hover:bg-red-50 max-sm:w-full"
+                  : "bg-teal-700 text-white hover:bg-teal-800"
+              }`}
             >
               {submitting ? "Saving..." : confirmLabel}
             </button>

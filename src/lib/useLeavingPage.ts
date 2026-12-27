@@ -6,7 +6,7 @@ import { usePendingWork } from "@/lib/pendingWork";
 /**
  * Feedback for a navigation the browser performs, not React.
  *
- * Links that leave a dashboard's chrome (Back to Home, another role's page)
+ * Links that leave a dashboard's chrome (Go to website, another role's page)
  * are plain anchors rather than `next/link` -- a deliberate choice documented
  * in `DashboardShell`, because client-side transitions into a differently-
  * chromed route were silently not completing. (Tabs of the same dashboard

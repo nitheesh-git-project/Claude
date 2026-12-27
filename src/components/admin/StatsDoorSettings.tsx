@@ -1,6 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { countWrongTriesToday, loadStatsDoorControls } from "@/lib/statsDoorServer";
 import { STATS_DOOR_PASS_HOURS, statsDoorNotSetUp } from "@/lib/statsDoor";
+import Fold from "@/components/admin/Fold";
 import StatsDoorForm from "@/components/admin/StatsDoorForm";
 
 // Settings -> Who gets in -> Sign-in & security -> Stats page door.
@@ -11,14 +12,17 @@ export default async function StatsDoorSettings() {
   const admin = createAdminClient();
   const [read, wrongToday] = await Promise.all([loadStatsDoorControls(admin), countWrongTriesToday(admin, nowTimestamp())]);
   return (
-    <div className="mt-6 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-6" data-testid="stats-door-settings">
-      <h2 className="font-display font-bold text-lg text-slate-800 mb-1">Stats page door</h2>
+    <Fold
+      id="access-stats-door"
+      icon="fa-door-closed"
+      title="The door to your stats page"
+      now={read.status === "unreadable" ? "Couldn't be checked just now" : read.controls.identitySet ? "Opens with your own word" : "Still on the word it came with. Change it"}
+    >
+      <div data-testid="stats-door-settings">
       <p className="text-sm text-slate-600 mb-4">
-        {"What people see at "}
+        {"Anybody who opens "}
         <span className="font-medium text-slate-800">/stats</span>
-        {
-          ` before the clinic's figures: one question, one field. The right identity lets that browser in for ${STATS_DOOR_PASS_HOURS} hours; a wrong one shows your message and counts towards a pause.`
-        }
+        {` is asked for one word. The right one lets that browser in for ${STATS_DOOR_PASS_HOURS} hours.`}
       </p>
       {read.status === "unreadable" ? (
         <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
@@ -37,7 +41,8 @@ export default async function StatsDoorSettings() {
           wrongToday={wrongToday}
         />
       )}
-    </div>
+      </div>
+    </Fold>
   );
 }
 

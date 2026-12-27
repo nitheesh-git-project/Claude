@@ -118,8 +118,10 @@ test("WA-003: Settings -> WhatsApp starts off, says it is not set up, and saves 
   await expect(screen).toContainText("Not set up yet");
   await expect(screen.getByText("Off. Nothing is sent.")).toBeVisible();
 
-  await screen.getByLabel("Test number").fill("+91 98765 43210");
+  // Typed again on every try: hydration empties a box filled before it, and
+  // Save then stores "no test number" with a 200 however often it is pressed.
   await expect(async () => {
+    await screen.getByLabel("Test number").fill("+91 98765 43210");
     await screen.getByRole("button", { name: "Save" }).click();
     await expect.poll(async () => (await db.from("whatsapp_controls").select("test_number").eq("id", 1).single()).data?.test_number, { timeout: 3_000 }).toBe("919876543210");
   }).toPass(SEEN);

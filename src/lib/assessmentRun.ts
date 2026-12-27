@@ -16,6 +16,7 @@ import {
   type SkipReason,
   type StopReason,
 } from "@/lib/sessionProtocols";
+import { prepQuestions } from "@/lib/prepQuestions";
 
 // The guided check's run (phase 7a): the rows, the event shapes,
 // the gates the server enforces and the patient's live display. Pure and
@@ -662,6 +663,25 @@ export const PHASE_TEXT: Record<LivePhase, { line: string | null; sub: string | 
   demo: { line: "Watch how it is done.", sub: "Then you will try it while we watch." },
 };
 
+/** The everyday questions, when the patient answered them before the call:
+ *  their screen thanks them instead of asking again. Whether they did is read
+ *  by the server (the display route), never sent by the cockpit. */
+export const ANSWERED_TEXT = { line: "Thank you for your answers. Has anything changed since?", picture: "talking" as PatientPicture };
+
+/** Whether a step can open already answered (prepQuestions.ts). */
+export function stepAskedBefore(step: ProtocolStep): boolean {
+  return (step.measures ?? []).some((m) => prepQuestions(m.measureKey) !== null);
+}
+
+/** A step the patient only talks or answers on: there is nothing to get into
+ *  position for, so "Get ready. We will start together." is left off. */
+function stepIsTalk(step: ProtocolStep): boolean {
+  return (
+    ["red_flags", "summary", "teach_exercises", "score_sheet", "scale_0_10", "vitals"].includes(step.tool) ||
+    step.patientPicture === "talking"
+  );
+}
+
 /** The Home exercises step's own lines for the patient's turn (the generic
  *  "go" falls back to the step's line, which says nothing about the
  *  exercise). "demo" and "done" use PHASE_TEXT. */
@@ -713,6 +733,8 @@ export function buildLiveDisplay(input: {
   step: ProtocolStep;
   phase: LivePhase;
   startClock: boolean;
+  /** The patient answered this step's questions before the call. */
+  answered?: boolean;
 }): { ok: true; write: LiveDisplayWrite } | { ok: false; refusal: RunRefusal } {
   const { protocol, step, phase, startClock } = input;
   let clock: LiveClock | null = null;
@@ -723,13 +745,14 @@ export function buildLiveDisplay(input: {
     else return { ok: false, refusal: refuse(400, "no_clock", "The clock runs only while getting ready or during the test.") };
   }
   const phaseText = PHASE_TEXT[phase];
+  const answered = input.answered === true && stepAskedBefore(step) && phaseText.line === null;
   const display: LiveDisplayText = {
     progress: progressText(protocol, step),
     title: step.title,
-    line: phaseText.line ?? step.patientLine,
-    picture: step.patientPicture,
+    line: phaseText.line ?? (answered ? ANSWERED_TEXT.line : step.patientLine),
+    picture: answered ? ANSWERED_TEXT.picture : step.patientPicture,
   };
-  if (phaseText.sub) display.sub = phaseText.sub;
+  if (phaseText.sub && !(phase === "ready" && stepIsTalk(step))) display.sub = phaseText.sub;
   if (clock) display.clockLabel = phase === "ready" ? "Starting in" : clock.mode === "countdown" ? "Time left" : "Time";
   return { ok: true, write: { currentStepId: step.id, phase, clock, display } };
 }
@@ -866,6 +889,7 @@ export function validateLiveDisplay(
   }
   const lines = new Set([
     step.patientLine,
+    ...(stepAskedBefore(step) ? [ANSWERED_TEXT.line] : []),
     ENDED_TEXT.line,
     ...teachLines,
     ...Object.values(PHASE_TEXT).map((p) => p.line).filter((l): l is string => !!l),

@@ -1,10 +1,7 @@
 import TabSummary from "@/components/dashboard/TabSummary";
 import { sessionsSummary } from "@/lib/tabSummaries";
-import { todayProgress, todayProgressLabel } from "@/lib/therapistToday";
-import { formatSlotTime } from "@/lib/formatSlotTime";
 import type { Metadata } from "next";
 import TherapistDashboardShell from "@/components/therapist/TherapistDashboardShell";
-import SurfaceCard from "@/components/dashboard/SurfaceCard";
 import SessionsView from "@/components/dashboard/SessionsView";
 import {
   renderTherapistSessionCard,
@@ -19,8 +16,8 @@ export const metadata: Metadata = {
 // One list of everything assigned to this therapist. Video consultations
 // and home visits were two screens over the same rows, so "what am I doing
 // tomorrow?" meant reading both and merging them by hand.
-export default async function Page() {
-  const d = await loadTherapistDashboard("sessions");
+export default async function Page({ searchParams }: { searchParams: Promise<{ show?: string | string[]; session?: string | string[] }> }) {
+  const [d, params] = await Promise.all([loadTherapistDashboard("sessions"), searchParams]);
 
   const sessions = d.appointments.map((a) => ({
     id: a.id,
@@ -32,61 +29,47 @@ export default async function Page() {
     title: d.patientMap.get(a.patient_id)?.full_name ?? "Unknown patient",
     detail: a.concern ?? "General Consultation",
   }));
+  // By the list's own rule, so the card marked "Next session" is the one the
+  // list opens on.
+  const next = sessionsSummary(sessions, d.nowMs).next;
   const cardsById = Object.fromEntries(
     d.appointments.map((a) => [
       a.id,
-      a.visit?.visit_mode === "home_visit"
-        ? renderTherapistHomeVisitCard(d, a)
-        : renderTherapistSessionCard(d, a),
+      (a.visit?.visit_mode === "home_visit" ? renderTherapistHomeVisitCard : renderTherapistSessionCard)(d, a, { lead: a.id === next?.id }),
     ])
   );
-
-  // Counted by the list's own rule, so the card and the list agree.
-  const summary = sessionsSummary(sessions, d.nowMs);
-  const next = summary.next ? d.appointments.find((a) => a.id === summary.next!.id) ?? null : null;
-  const today = todayProgress(d.todayRows);
 
   return (
     <TherapistDashboardShell
       data={d}
       title="Sessions"
-      subtitle="Everything assigned to you - video consultations and home visits together."
+      subtitle="Video sessions and home visits, in one list."
     >
-      <TabSummary
-        testId="therapist-sessions-summary"
-        eyebrow="Next session"
-        tone={next ? "hero" : "plain"}
-        title={next ? formatSlotTime(next.slot_time, next.timezone) : "Nothing coming up"}
-        detail={
-          next
-            ? [
-                d.patientMap.get(next.patient_id)?.full_name ?? "A patient",
-                next.concern ?? "General Consultation",
-                next.visit?.visit_mode === "home_visit" ? "Home visit" : "Video",
-              ].join(" · ")
-            : "Keep your weekly availability up to date - the clinic assigns bookings into the hours you have open."
-        }
-        secondary={next ? null : { label: "My availability", href: "/therapist/dashboard/availability", icon: "fa-calendar-days" }}
-        facts={[
-          { label: "Today", value: todayProgressLabel(today), tone: "teal" },
-          { label: "Upcoming", value: String(summary.upcoming), tone: "teal" },
-          {
-            label: "Notes to write",
-            value: String(d.notesOwedCount),
-            note: d.notesOwedCount > 0 ? "Write them while they're fresh" : "All written up",
-            tone: d.notesOwedCount > 0 ? "amber" : "green",
-          },
-        ]}
-      />
-      <SurfaceCard title="Assigned sessions" info="card:session-status" icon="fa-clipboard-list">
+      {/* With a session ahead the list opens with it, marked "Next session",
+          and nothing above repeats it. With none, this says so. */}
+      {!next && (
+        <TabSummary
+          testId="therapist-sessions-summary"
+          eyebrow="Next session"
+          title="Nothing coming up"
+          detail="Keep your weekly availability up to date - the clinic assigns bookings into the hours you have open."
+          secondary={{ label: "My availability", href: "/therapist/dashboard/availability", icon: "fa-calendar-days" }}
+        />
+      )}
+      {sessions.length > 0 && (
         <SessionsView
           sessions={sessions}
           cardsById={cardsById}
           nowMs={d.nowMs}
-          emptyTitle="Nothing assigned yet"
-          emptyBody="Keep your weekly availability up to date - the clinic assigns bookings into the hours you have open."
+          open
+          openOnPast
+          writeUpIds={d.toWriteUpIds}
+          startOnWriteUp={params.show === "notes"}
+          onlyId={typeof params.session === "string" ? params.session : null}
+          emptyTitle="Nothing here yet"
+          emptyBody="The clinic assigns bookings into the hours you have open."
         />
-      </SurfaceCard>
+      )}
     </TherapistDashboardShell>
   );
 }

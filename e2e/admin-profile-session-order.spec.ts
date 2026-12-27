@@ -68,7 +68,7 @@ async function seed(admin: ReturnType<typeof adminClient>, patientId: string, th
  *  Scoped to the card the heading sits in, for two reasons: every admin screen
  *  stays mounted behind `hidden`, so an unscoped locator matches the copy
  *  nobody can see -- and a paid fixture session also appears under Payment
- *  History and Profit Breakdown on the patient page, which are deliberately
+ *  History and What you kept on the patient page, which are deliberately
  *  still ordered by when the money moved. */
 function sectionRows(page: Page, heading: string) {
   return page
@@ -88,6 +88,10 @@ async function showSection(page: Page, heading: string) {
 /** Where each fixture row sits in that section's list. */
 async function positionsOf(page: Page, heading: string) {
   const rows = sectionRows(page, heading);
+  await expect(rows.first()).toBeVisible({ timeout: 60_000 });
+  // The newest eight show first; a seeded account can hold more.
+  const all = page.locator("h2:visible", { hasText: heading }).locator("xpath=..").getByRole("button", { name: /^Show all \d+$/ });
+  if (await all.count()) await all.click();
   await expect(rows).toHaveCount(ROWS.length, { timeout: 60_000 });
   const texts = await rows.allInnerTexts();
   return ROWS.map((row) => texts.findIndex((t) => t.includes(`${MARKER} ${row.tag}`)));

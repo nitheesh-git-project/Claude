@@ -116,7 +116,7 @@ async function StatsBoard({
       widgets={widgets}
       filters={filters}
       overrides={overrides}
-      badges={bentoBadges(widgets, inputs, nowMs)}
+      badges={bentoBadges(inputs, nowMs)}
       envName={belowDebugBar ? "Staging" : "Production"}
       live={pulse ? { now: pulse.now } : null}
       nowMs={nowMs}

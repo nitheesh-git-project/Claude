@@ -6,16 +6,16 @@
 //   written by a textarea on the public `/hospitals` page and the card rendered
 //   it inline, so every newline was lost -- data gone on the screen the clinic
 //   decides whether to onboard somebody from.
-// - **PC-002** the Hospital Partners card reads as a record rather than a
-//   run-on line.
-// - **PC-003** Onboard as Hospital is a labelled grid, and its share field
+// - **PC-002** a partner hospital is one closed row (name, sessions, what is
+//   owed), and opens to labelled rows.
+// - **PC-003** Add as a partner is a labelled grid, and its share field
 //   states what the clinic keeps.
 // - **PC-004/005** the created-account panel closes, its Copy button stops
 //   reading "Copied" for ever, and Reset password exists on a back-office row
 //   -- never on your own.
 // - **PC-006** New Booking fills the width the header does.
 import { test, expect, type Page } from "@playwright/test";
-import { BASE, browserCookiesFor, QA_EMAILS, adminClient, settleNetwork } from "./helpers";
+import { BASE, browserCookiesFor, QA_EMAILS, adminClient, profileIdFor, settleNetwork } from "./helpers";
 
 const SLOW = 240_000;
 
@@ -65,9 +65,14 @@ test.describe("partner surfaces and back-office credentials", () => {
     await openScreen(page, "people", "partners");
 
     // The marker name appears on exactly one card, so `hasText` is the scope --
-    // and `:visible` keeps it off the 33 screens mounted behind `hidden`.
+    // and `:visible` keeps it off other opened screens, mounted behind `hidden`.
     const card = page.locator("li:visible").filter({ hasText: LEAD_NAME }).last();
     await expect(card).toBeVisible({ timeout: 60_000 });
+    // One line until it is opened: who asked, when, and that it is new.
+    const row = card.getByTestId("enquiry-row").locator("> summary");
+    await expect(row).toContainText(/Asked on .*New/);
+    await expect(card.getByText("Details", { exact: true })).toHaveCount(0);
+    await row.click();
     // The labels are the fix: one line reading `Source: ... - Details: ...` is
     // the defect.
     for (const label of ["Phone", "Email", "Source", "Received", "Details"]) {
@@ -86,27 +91,41 @@ test.describe("partner surfaces and back-office credentials", () => {
     await page.screenshot({ path: "/tmp/partners-01-lead-card.png" });
   });
 
-  test("PC-002: a hospital partner's identity block is labelled rows", async ({ page, context }) => {
+  test("PC-002: a hospital partner's row is its name, sessions and what you owe; the rest is a tap away", async ({ page, context }) => {
     test.setTimeout(SLOW);
     await context.addCookies(await browserCookiesFor(QA_EMAILS.admin));
     await openScreen(page, "people", "partners");
 
-    const labels = page.locator("dt:visible").filter({ hasText: /^Onboarded$/ });
+    const card = page.getByTestId("partner-card").filter({ visible: true }).first();
     // Waited for, not counted on arrival: the partner list renders after the
     // screen does, and a count taken first read 0 on a slow run and skipped
     // a test whose hospital was right there a moment later.
-    const appeared = await labels
-      .first()
+    const appeared = await card
       .waitFor({ state: "visible", timeout: 30_000 })
       .then(() => true)
       .catch(() => false);
     test.skip(!appeared, "no onboarded hospital in this database -- run npm run seed:qa");
-    await expect(labels.first()).toBeVisible({ timeout: 60_000 });
-    await expect(page.locator("dt:visible").filter({ hasText: /^Contact$/ }).first()).toBeVisible();
+    const row = card.locator("> summary");
+    await expect(row).toContainText(/\d+ sessions? done/);
+    await expect(row).toContainText(/to pay|Nothing to pay/i);
+    await expect(card.getByText("Contact", { exact: true })).toBeHidden();
+
+    await row.click();
+    for (const label of ["Patients sent", "Contact", "Email", "Partner since", "Referral code"]) {
+      await expect(card.locator("dt").filter({ hasText: new RegExp(`^${label}$`) })).toBeVisible();
+    }
+    await expect(card.getByText("Partner's share", { exact: true })).toBeVisible();
     await page.screenshot({ path: "/tmp/partners-02-hospital-card.png" });
+
+    // A link that names one hospital opens it, already unfolded.
+    const id = await profileIdFor(adminClient(), QA_EMAILS.hospital);
+    await page.goto(`${BASE}/admin/dashboard?section=people&tab=partners&view=partner:${id}`);
+    const only = page.getByTestId("partner-card").filter({ visible: true });
+    await expect(only).toHaveCount(1, { timeout: 60_000 });
+    await expect(only).toHaveAttribute("open", "");
   });
 
-  test("PC-003: Onboard as Hospital is a labelled grid that states the clinic's share", async ({
+  test("PC-003: Add as a partner is a labelled grid that states the clinic's share", async ({
     page,
     context,
   }) => {
@@ -132,7 +151,8 @@ test.describe("partner surfaces and back-office credentials", () => {
     // lands on a screen behind `hidden` and waits for a form nobody can see.
     const card = page.locator("li:visible").filter({ hasText: ONBOARD_LEAD_NAME }).last();
     await expect(card).toBeVisible({ timeout: 60_000 });
-    await card.getByRole("button", { name: "Onboard as Hospital" }).click();
+    await card.getByTestId("enquiry-row").locator("> summary").click();
+    await card.getByRole("button", { name: "Add as a partner" }).click();
 
     const share = page.getByLabel(/revenue share/i).first();
     await expect(share).toBeVisible({ timeout: 30_000 });
@@ -173,7 +193,12 @@ test.describe("partner surfaces and back-office credentials", () => {
     // credential somebody else reads off the screen.
     const own = rows.filter({ hasText: QA_EMAILS.admin }).first();
     await expect(own).toBeVisible();
+    await expect(own.getByRole("button", { name: /^Manage / })).toHaveCount(0);
     await expect(own.getByRole("button", { name: "Reset password" })).toHaveCount(0);
+    // Everybody else's waits behind Manage.
+    const other = rows.filter({ hasNotText: QA_EMAILS.admin }).first();
+    await other.getByRole("button", { name: /^Manage / }).click();
+    await expect(other.getByRole("button", { name: /Reset password/ })).toBeVisible();
     await page.screenshot({ path: "/tmp/useraccess-01-rows.png", fullPage: true });
   });
 

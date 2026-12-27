@@ -481,7 +481,7 @@ function QuestionField({
                 type="button"
                 aria-pressed={active}
                 onClick={() => onChange(active ? "" : n)}
-                className={`h-9 w-9 rounded-lg border text-xs font-bold transition ${
+                className={`h-11 w-11 rounded-lg border text-xs font-bold transition ${
                   active ? "border-teal-600 bg-teal-600 text-white" : "border-slate-200 text-slate-600 hover:border-teal-300"
                 }`}
               >

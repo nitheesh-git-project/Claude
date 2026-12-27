@@ -32,7 +32,7 @@ const STATUS: Record<TrustedCodeRow["status"], { label: string; tone: string }> 
 };
 
 /**
- * Trusted-patient codes on Money -> Costs, under the promo codes: a one-time
+ * Trusted-patient codes on Money -> Your costs, under the promo codes: a one-time
  * code that turns on pay later for the one person it names, before their
  * first payment. Not a discount -- it moves no money. The list says who each
  * is for, why, whether it has been used and by whom.
@@ -124,14 +124,14 @@ export default function TrustedCodesManager({
           <p className="mt-1 text-xs text-slate-500">
             A one-time code that lets one named patient pay after their sessions, without a first payment. It is not a
             discount - nothing is taken off. Only the account with the email or phone you enter can use it; what they
-            then owe shows under Owed by Patients.
+            then owe shows under Patients owe.
           </p>
         </div>
         <button
           type="button"
           onClick={() => setOpen(true)}
           disabled={!payLaterEnabled}
-          title={payLaterEnabled ? undefined : "Turn pay later on under Owed by Patients first."}
+          title={payLaterEnabled ? undefined : "Turn pay later on under Patients owe first."}
           className="rounded-lg bg-teal-700 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
         >
           Tap here to create a trusted-patient code

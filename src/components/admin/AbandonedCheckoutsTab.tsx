@@ -17,7 +17,7 @@ export type AbandonedCheckoutRow = {
   kept_reason?: string | null;
 };
 
-// People -> Abandoned checkouts: people who signed up inside a booking
+// People -> Signed up, didn't pay: people who signed up inside a booking
 // wizard and have not paid. Their account is locked until a payment lands or
 // their payment tries run out, and is deleted after `deleteAfterDays` if
 // neither happens (purge_abandoned_booking_accounts, run by the maintenance
@@ -35,10 +35,10 @@ export default function AbandonedCheckoutsTab({
 }) {
   return (
     <section
-      aria-label="Abandoned checkouts"
+      aria-label="Signed up, didn't pay"
       className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6"
     >
-      <h2 className="font-display font-bold text-lg text-slate-800">Abandoned checkouts</h2>
+      <h2 className="font-display font-bold text-lg text-slate-800">Signed up, didn&apos;t pay</h2>
       <p className="mt-1 mb-4 max-w-2xl text-xs leading-relaxed text-slate-500">
         People who signed up while booking and haven&apos;t paid. Their account stays locked
         until they pay or use up {tryLimit} payment {tryLimit === 1 ? "try" : "tries"}, and is

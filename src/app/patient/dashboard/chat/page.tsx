@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import PatientDashboardShell from "@/components/patient/PatientDashboardShell";
+import PaidSessionsNotice from "@/components/booking/PaidSessionsNotice";
 import ChatToBook from "@/components/patient/ChatToBook";
 import { loadPatientDashboard } from "@/lib/patientDashboardData";
 import { chatCareOptions } from "@/lib/chatToBook";
@@ -24,6 +25,7 @@ export default async function Page() {
       title="Chat to book"
       subtitle="A few taps, then pick a time. Nothing to type."
     >
+      <PaidSessionsNotice paid={d.paidSessions} className="mx-auto mb-4 max-w-2xl" />
       <ChatToBook
         firstName={firstName}
         care={care}

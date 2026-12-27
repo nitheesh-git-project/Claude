@@ -47,9 +47,4 @@ describe("ExercisePicture", () => {
     expect(html).toContain('aria-label="An exercise"');
     expect(html).toContain("<circle");
   });
-
-  it("takes its colours from the tone", () => {
-    expect(renderToStaticMarkup(createElement(ExercisePicture, { picture: "bridge", tone: "dark" }))).toContain("#5eead4");
-    expect(renderToStaticMarkup(createElement(ExercisePicture, { picture: "bridge", tone: "light" }))).toContain("#0f766e");
-  });
 });

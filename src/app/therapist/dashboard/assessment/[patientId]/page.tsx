@@ -9,10 +9,11 @@ import { parseAdminSettings, SITE_SETTINGS_SELECT } from "@/lib/adminSettings";
 import { formatClinicTime } from "@/lib/formatDateTime";
 import { loadEnabledLicensedMeasures, loadGoalAndMilestones, loadMeasurements, loadPatientProfileKind } from "@/lib/outcomeServer";
 import { parseMeasurementRows, buildMeasureSeries } from "@/lib/outcomeSeries";
-import { protocolChoicesFor } from "@/lib/sessionProtocols";
+import { protocolChoicesFor, type SessionProtocol } from "@/lib/sessionProtocols";
 import { checkChoices, runProtocol, type CheckChoices } from "@/lib/checkPlan";
+import { readBookingHindiEnabled } from "@/lib/bookingHindiServer";
 import { loadCheckSettings } from "@/lib/checkSettingsServer";
-import { loadActiveRun, loadBriefingReads, loadFinishContext, loadLastChosenTests, loadPatientAreaHints, loadRun, loadRunMeasurements } from "@/lib/assessmentRunServer";
+import { loadActiveRun, loadBriefingReads, loadFinishContext, loadLastChosenTests, loadOpenSessionId, loadPatientAreaHints, loadRun, loadRunMeasurements, loadRunPainScore } from "@/lib/assessmentRunServer";
 import FinishedPanel from "@/components/therapist/assessment/FinishedPanel";
 import { assessmentSummaryDraft } from "@/lib/assessmentSummaryDraft";
 import { runStateFromEvents, type AssessmentRun, type RunEvent } from "@/lib/assessmentRun";
@@ -20,7 +21,8 @@ import { resultRows } from "@/lib/cockpit";
 import { treatedLineFromRun } from "@/lib/finishFromRun";
 import { homeExerciseNotePrefill } from "@/lib/exercisePlan";
 import { SESSION_SUMMARY_MAX_CHARS } from "@/lib/sessionSummary";
-import { loadPatientReadiness } from "@/lib/sessionPrepServer";
+import { loadAnsweredBefore, loadPatientReadiness, type AnsweredBefore } from "@/lib/sessionPrepServer";
+import { answeredCount, prepAnswersComplete, prepQuestionStep } from "@/lib/prepQuestions";
 import { cockpitBriefing } from "@/lib/cockpitBriefing";
 import { resolveOxygenStopLimit } from "@/lib/cardioSafety";
 import { loadActiveExercisePlan, loadPatientExerciseContext, loadTeachingEvents } from "@/lib/exercisePlanServer";
@@ -49,6 +51,13 @@ function nowTimestamp() {
   return Date.now();
 }
 
+/** The steps this patient has already answered, enough to be a minute's work. */
+function answeredSteps(protocol: SessionProtocol, before: AnsweredBefore): ReadonlySet<string> {
+  const step = prepQuestionStep(protocol);
+  const answers = step && before[step.questions.measureKey]?.answers;
+  return new Set(answers && prepAnswersComplete(step.questions, answers) ? [step.stepId] : []);
+}
+
 /**
  * The wrap-up of a run that has ended, drawn by the server (T8): the same
  * FinishedPanel the cockpit shows at the end, so a refresh - the note's own
@@ -68,11 +77,12 @@ async function wrapUpBody(input: {
   const { admin } = input;
   const run = input.read.run;
   const protocol = runProtocol(run);
-  const [measured, teaching, planRead, finish] = await Promise.all([
+  const [measured, teaching, planRead, finish, painScore] = await Promise.all([
     loadRunMeasurements(admin, input.read.events),
     loadTeachingEvents(admin, run.id),
     loadActiveExercisePlan(admin, input.patientId),
     loadFinishContext(admin, { therapistId: input.therapistId, patientId: input.patientId, appointmentId: run.appointmentId, nowMs: nowTimestamp() }),
+    loadRunPainScore(admin, input.read.events),
   ]);
   const readable = measured.status === "ok" && teaching.status !== "unreadable";
   const measurements = measured.status === "ok" ? measured.measurements : [];
@@ -86,9 +96,10 @@ async function wrapUpBody(input: {
           profileKind: run.profileKind,
           voice: "patient",
           teaching: teaching.status === "ok" ? teaching.events : [],
+          painScore,
         })
       : null;
-  const rows = protocol ? resultRows(protocol, runStateFromEvents(input.read.events), measurements) : [];
+  const rows = protocol ? resultRows(protocol, runStateFromEvents(input.read.events), measurements, painScore) : [];
   const plan = planRead.status === "ok" ? planRead.plan : null;
   return (
     <div className="mx-auto w-full max-w-3xl">
@@ -159,11 +170,11 @@ export default async function AssessmentCockpitPage({
   // that finds nobody is a 404.
   if (assigned === null || patientError) {
     return (
-      <main className="min-h-screen bg-slate-50 p-3 sm:p-6">
+      <div className="min-h-screen bg-slate-50 p-3 sm:p-6">
         <Notice title="We couldn't check" back="/therapist/dashboard">
           <p>We could not check whether this patient is yours just now, so nothing is shown. Please try again in a moment.</p>
         </Notice>
-      </main>
+      </div>
     );
   }
   if (!patient || !assigned) notFound();
@@ -208,7 +219,7 @@ export default async function AssessmentCockpitPage({
   } else if (active.run) {
     const run = active.run;
     const protocol = runProtocol(run);
-    const [measurementsRead, savedRead, licensed, planRead, marksRead, exerciseContext, briefingReads, goalsRead, finish, runSettings] = await Promise.all([
+    const [measurementsRead, savedRead, licensed, planRead, marksRead, exerciseContext, briefingReads, goalsRead, finish, runSettings, hindi, answeredBefore, painScore] = await Promise.all([
       loadMeasurements(admin, patientId),
       loadRunMeasurements(admin, active.events),
       loadEnabledLicensedMeasures(admin),
@@ -219,6 +230,9 @@ export default async function AssessmentCockpitPage({
       loadGoalAndMilestones(admin, patientId),
       loadFinishContext(admin, { therapistId: user.id, patientId, appointmentId: run.appointmentId ?? appointmentParam, nowMs: nowTimestamp() }),
       loadCheckSettings(admin),
+      readBookingHindiEnabled(admin),
+      loadAnsweredBefore(admin, { patientId, appointmentId: run.appointmentId ?? appointmentParam, nowMs: nowTimestamp() }),
+      loadRunPainScore(admin, active.events),
     ]);
     // The clinic's switches for the plan builder. Unreadable falls back to
     // the strict rule and nothing hidden; the publish route checks again.
@@ -270,6 +284,9 @@ export default async function AssessmentCockpitPage({
         licenceUnreadable={licensed.status !== "ok"}
         chartHref={chartHref}
         exercises={exercises}
+        hindiOffered={hindi === true}
+        painScore={painScore}
+        answeredBefore={answeredBefore}
         briefing={cockpitBriefing({ ...briefingReads, profileKind: run.profileKind })}
         intakeAreas={briefingReads.intakeAreas}
         finish={finish}
@@ -307,15 +324,21 @@ export default async function AssessmentCockpitPage({
     );
   } else {
     const adminSettings = parseAdminSettings(settingsRow);
-    const [started, briefingReads, readiness, areaHints, exerciseContext, checkSettings, lastChosen] = await Promise.all([
+    // Opened from the chart, which names no session: the one under way.
+    const appointmentId =
+      appointmentParam ??
+      (await loadOpenSessionId(admin, { therapistId: user.id, patientId, joinWindowMinutes: adminSettings.joinWindowMinutes, nowMs: nowTimestamp() }));
+    const [started, briefingReads, readiness, areaHints, exerciseContext, checkSettings, lastChosen, answeredBefore] = await Promise.all([
       hasStartedSessionWithPatient(admin, user.id, patientId, adminSettings.joinWindowMinutes, nowTimestamp()),
       loadBriefingReads(admin, patientId, nowTimestamp()),
-      loadPatientReadiness(admin, { therapistId: user.id, patientId, appointmentId: appointmentParam, nowMs: nowTimestamp() }),
-      kind.profileKind === "ortho" ? loadPatientAreaHints(admin, { patientId, appointmentId: appointmentParam }) : Promise.resolve({}),
+      loadPatientReadiness(admin, { therapistId: user.id, patientId, appointmentId, nowMs: nowTimestamp() }),
+      kind.profileKind === "ortho" ? loadPatientAreaHints(admin, { patientId, appointmentId }) : Promise.resolve({}),
       loadPatientExerciseContext(admin, patientId, nowTimestamp()),
       loadCheckSettings(admin),
       loadLastChosenTests(admin, patientId),
+      loadAnsweredBefore(admin, { patientId, appointmentId, nowMs: nowTimestamp() }),
     ]);
+    const answeredTotal = Object.values(answeredBefore).reduce((n, a) => n + answeredCount(a.answers), 0);
     const protocols = protocolChoicesFor(kind.profileKind, areaHints);
     // Today's tests ("Choosing today's tests"): only offered when the
     // intake's safety flags and the clinic's switches were both read - a
@@ -331,6 +354,7 @@ export default async function AssessmentCockpitPage({
                 flags: exerciseContext.contraFlags,
                 intake: exerciseContext.intake,
                 lastChosen: lastChosen[p.key] ?? null,
+                answered: answeredSteps(p, answeredBefore),
               }),
             ])
           )
@@ -345,7 +369,7 @@ export default async function AssessmentCockpitPage({
       <StartPanel
         patientId={patientId}
         patientName={patientName}
-        appointmentId={appointmentParam}
+        appointmentId={appointmentId}
         // The patient's own area first: the check opens on it without asking.
         protocols={protocols.map((p) => ({ key: p.key, title: p.title }))}
         testChoices={choices}
@@ -353,13 +377,15 @@ export default async function AssessmentCockpitPage({
         chartHref={chartHref}
         briefing={cockpitBriefing({ ...briefingReads, profileKind: kind.profileKind })}
         readiness={readiness}
+        answeredQuestions={answeredTotal > 0 ? `${patientName.split(" ")[0] || "The patient"} has answered the everyday questions (${answeredTotal}). They open filled in.` : null}
       />
     );
   }
 
   return (
-    <main className="min-h-screen bg-slate-50 p-3 pb-6 sm:p-6">
+    // The site layout already draws the page's one <main>.
+    <div className="dash-readable min-h-screen bg-slate-50 p-3 pb-6 sm:p-6">
       <div className="mx-auto w-full max-w-[1400px]">{body}</div>
-    </main>
+    </div>
   );
 }

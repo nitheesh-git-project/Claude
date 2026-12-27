@@ -104,7 +104,7 @@ export default function SessionPainMapStep({
           type="button"
           onClick={() => setRecording(true)}
           disabled={assessments === null}
-          className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition disabled:opacity-60 ${
+          className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition disabled:opacity-60 ${
             recorded
               ? "border border-slate-200 bg-white text-slate-700 hover:border-teal-300"
               : "bg-teal-700 text-white hover:bg-teal-800"

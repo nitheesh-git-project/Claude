@@ -10,7 +10,7 @@ The four acquisition discounts, promo codes, patient invites, and the one module
 
 ---
 
-- **Money -> Costs lists who claimed a code, under the codes.**
+- **Prices & areas -> Offers & codes lists who claimed a code, under the codes.**
   `PromoClaimsList` (loaded by `readPromoClaims`, shaped and filtered in
   `src/lib/promoClaims.ts`) shows every row carrying a `promo_code_id` --
   appointments, programme purchases and home-visit programme purchases --
@@ -64,7 +64,7 @@ The four acquisition discounts, promo codes, patient invites, and the one module
      list price beside it, like every other collecting path.
   3. **The promo code** (`src/lib/promoCodes.ts`, `promoCodesServer.ts`,
      `promo_codes`, `promo_codes_enabled` off by default) is a campaign an
-     admin sets up on Money → Costs, beside the figure it produces -
+     admin sets up on Prices & areas → Offers & codes, beside the figure it produces -
      `/api/admin/save-promo-code` and `delete-promo-code`, both
      `requireAdminScope("money")` with `promo.*` audit rows. Five things
      hold it together:
@@ -193,7 +193,7 @@ The four acquisition discounts, promo codes, patient invites, and the one module
   A tie goes to the more deliberate decision: goodwill, then the code the
   patient typed, then a campaign that runs itself.
   **A new patient's promo code** is the one admin-chosen exception (owner's
-  decision, Dec 2026; Money -> Costs, beside the promo master switch):
+  decision, Dec 2026; Prices & areas -> Offers & codes, beside the promo master switch):
   - `promo_codes_first_timers_enabled` (on by default, which is how it
     behaved before): off hides the code field from a patient who has never
     committed to a session, and the quote and the promo preview both

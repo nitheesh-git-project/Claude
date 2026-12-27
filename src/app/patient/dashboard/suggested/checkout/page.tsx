@@ -47,26 +47,27 @@ export default async function Page({
   const version = active?.version && active.version.id === planParam ? active.version : null;
   const pastVersion = version ? null : d.carePlanHistory.find((v) => v.id === planParam) ?? null;
 
+  const admin = createAdminClient();
+  const promoCodesEnabled = await readPromoCodesEnabled(admin);
+
   const shell = (children: React.ReactNode) => (
     <PatientDashboardShell
       data={d}
       title="Review & pay"
-      subtitle="Check your programme, add a promo code if you have one, then pay."
+      subtitle={promoCodesEnabled ? "Check your programme, add a promo code if you have one, then pay." : "Check your programme, then pay."}
     >
       <div className="mt-6">
         <Link
           href={SUGGESTED}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 transition hover:text-teal-800"
+          className="inline-flex items-center min-h-11 gap-1.5 text-sm font-semibold text-slate-700 transition hover:text-teal-800"
         >
           <i aria-hidden className="fa-solid fa-arrow-left" />
-          Back to Suggested
+          Back to the plan
         </Link>
       </div>
       {children}
     </PatientDashboardShell>
   );
-
-  const admin = createAdminClient();
 
   // Just paid for. Rendered through the same component as the checkout,
   // because paying marks the plan accepted and the dashboard's realtime
@@ -125,8 +126,8 @@ export default async function Page({
             ? "This recommendation is no longer open"
             : "We couldn't find that recommendation";
     const body = pastVersion && !pastVersion.isCurrent
-        ? "The newest version is on Suggested Sessions, with its own price."
-        : "Anything your therapist recommends for you is on Suggested Sessions. Nothing has been charged.";
+        ? "The newest version is on Recommendations, with its own price."
+        : "Anything your therapist recommends for you is on Recommendations. Nothing has been charged.";
     return shell(
       <div className="mt-4">
         <SurfaceCard title="Review & pay" icon="fa-receipt">
@@ -139,7 +140,7 @@ export default async function Page({
                 href={SUGGESTED}
                 className="inline-flex rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800"
               >
-                Back to Suggested
+                Back to the plan
               </Link>
             }
           />
@@ -173,7 +174,6 @@ export default async function Page({
     ? (await loadConditionCovers(admin, [categoryId])).get(categoryId) ?? null
     : null;
 
-  const promoCodesEnabled = await readPromoCodesEnabled(admin);
 
   return shell(
     <div className="mt-4">

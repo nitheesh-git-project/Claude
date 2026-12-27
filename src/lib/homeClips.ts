@@ -39,8 +39,8 @@ export const HOME_CLIP_WIDE_MIN_PX = 768;
 /** Filled in as each clip is added. */
 export const HOME_CLIPS: Partial<Record<HomeClipCode, HomeClip>> = {
   V7: { file: "v7-booking", pexelsId: 7392977 },
-  V5: { file: "v5-assessment", pexelsId: 7195994 },
-  V6: { file: "v6-follow-up", pexelsId: 7659140 },
+  V5: { file: "v5-video-call", pexelsId: 7195993 },
+  V6: { file: "v6-home-exercise", pexelsId: 9058234 },
 };
 
 export type HomeClipSources = { wide: string; narrow: string; poster: string };

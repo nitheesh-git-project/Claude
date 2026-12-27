@@ -2,15 +2,18 @@
 // AdminPaymentHistoryTab.tsx so the math can reasoned about without
 // rendering, matching therapistPayouts.ts's own convention.
 //
-// "Mode of Payment" is deliberately a fixed constant, not a per-transaction
-// field: the only payment path in this codebase is Razorpay Checkout, and
-// verify/route.ts never captures which instrument (UPI/card/etc) the
-// patient actually used -- only a real razorpay_payment_id. Showing
-// "UPI (GPay)" or "Card ending 4242" without that data would be fabricated,
-// so every real transaction here is labeled with the true, generic fact
-// instead: "Online via Razorpay".
+// How it was paid is read off the row, and never guessed at. A Razorpay
+// payment ID means Razorpay; which instrument (UPI, card) is not recorded, so
+// it is not claimed. Without one the money came in some other way, and saying
+// "Online via Razorpay" of cash taken at the door sent people looking for a
+// payment that does not exist.
 
 export const MODE_OF_PAYMENT = "Online via Razorpay";
+
+export function modeOfPayment(row: { razorpay_payment_id: string | null; payment_method?: string | null }): string {
+  if (row.razorpay_payment_id) return MODE_OF_PAYMENT;
+  return row.payment_method === "cash" ? "Cash" : "Recorded by the clinic";
+}
 
 export type PaymentAppointment = {
   id: string;
@@ -21,6 +24,7 @@ export type PaymentAppointment = {
   amount_paid_paise: number | null;
   paid_at: string | null;
   razorpay_payment_id: string | null;
+  payment_method?: string | null;
   package_purchase_id: string | null;
   therapist_payout_paid_at: string | null;
   therapist_payout_amount_paise: number | null;
@@ -121,7 +125,7 @@ export function buildPatientTransactions(
       id: a.id,
       date: a.paid_at as string,
       transactionId: a.razorpay_payment_id,
-      modeOfPayment: MODE_OF_PAYMENT,
+      modeOfPayment: modeOfPayment(a),
       amountPaise: a.amount_paid_paise ?? 0,
       purpose: a.concern ?? "General Consultation",
       status: "Successful" as const,
@@ -134,7 +138,7 @@ export function buildPatientTransactions(
       id: p.id,
       date: p.paid_at as string,
       transactionId: p.razorpay_payment_id,
-      modeOfPayment: MODE_OF_PAYMENT,
+      modeOfPayment: modeOfPayment(p),
       amountPaise: p.amount_paid_paise ?? 0,
       purpose: `${p.session_count}-session programme${
         p.category_id && categoryTitleById.has(p.category_id)

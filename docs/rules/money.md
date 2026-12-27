@@ -2,7 +2,7 @@
 
 The revenue split and its two invariants, payouts, settlements, Business Health, costs, cash, and one word per figure.
 
-**Mostly lives in:** src/lib/adminMetrics.ts · therapistPayouts.ts · financeMetrics.ts · sessionSettlement.ts · moneyTerms.ts
+**Mostly lives in:** src/lib/adminMetrics.ts · therapistPayouts.ts · hospitalPayouts.ts · financeMetrics.ts · sessionSettlement.ts · moneyTerms.ts
 
 > Part of `docs/rules/`. `CLAUDE.md` says which file a task needs; this one
 > is the detail. Keep it current in the same change that makes it wrong --
@@ -80,50 +80,24 @@ The revenue split and its two invariants, payouts, settlements, Business Health,
   it: a zero baseline yields **no** percentage (`+100%` and `∞` are both
   lies), and a move under half a percent reads "level" rather than drawing an
   arrow over noise an owner will learn to ignore.
-  **Money answers "is anything wrong?" too.** `src/lib/moneyAlerts.ts` +
-  `MoneyAlertsStrip` sit at the top of all five Money screens: payout
-  requests waiting, cash a therapist is holding, refunds to hand back by
-  hand, payments attached to nothing. Cash collected a month ago and never
-  handed over is not a wrong number on any screen -- it is money that is
-  simply not there -- so no figure could have surfaced it. Same rules as the
-  admin home's actions: a zero row is dropped, an item whose section this
-  scope cannot open is dropped rather than linked into `findTab`'s fallback,
-  and every item links to the rows it counted.
-  **The strip is work waiting on somebody; System Health is records
-  disagreeing.** Two different questions, so they stay two places rather than
-  being gathered into a third screen -- a new page listing what both already
-  list is a third answer to "is anything wrong", and the first time the three
-  disagree the new one is the one nobody trusts. A new finding goes on
-  whichever of the two it actually is.
-  **A purchase with nothing booked against it is on the strip**, because it
-  is a phone call rather than a disagreement. `src/lib/unscheduledPurchases.ts`
-  is that judgement, dependency-free and unit-tested since it decides who gets
-  rung: still `active`, money **committed** (paid, or a home visit agreed at
-  the door -- a cash purchase is `unpaid` for its whole life by design, so
-  judging on payment status alone drops every one of them silently), nothing
-  booked **ever** rather than "has sessions left" (almost every active
-  purchase has sessions left, so that row would count nearly all of them),
-  and past a 24-hour grace window so a purchase on its way to the scheduler
-  is not a fault seconds after it is made. An unreadable `created_at` is not
-  treated as old: inventing an age would put somebody on a call list because
-  of a timestamp nobody could read. It is **not urgent** -- nothing has gone
-  wrong and nobody is out of pocket, which is the opposite of every other row
-  there. It links into **Sessions -> Programmes -> All programmes** with `view=unscheduled`,
-  since the section is chosen by where the work is done and not by which
-  strip the row sits on; the preset is the *Paid - nothing booked* stage
-  narrowed by a removable "Paid over 24 hours ago" filter, so the list holds
-  exactly the rows the alert counted -- deliberately not every programme
-  with sessions left. The patient was never stranded -- the balance is on their Programmes
-  screen and unbooked sessions are pinned on their dashboard -- and that is
-  the failure: every mechanism pointed at the patient, so a purchase made by
-  somebody who paid and was then distracted waited on exactly the person who
-  had already stopped.
+  **What is wrong with the money is a job on Home, not a strip on Money.**
+  Payout requests, payments to check in the bank, long-owed balances, refunds
+  to send or that failed, cash a therapist is holding and payments that match
+  no booking are rows of the one To-do list (`docs/rules/dashboards.md`), each
+  opening the rows it counted. The Money screens once repeated them in a strip
+  at the top of all five; that was a second count of the same work.
+  **A job is somebody's to do; System Health is records disagreeing.** Its
+  checks reach Home as one row.
+  **A purchase with nothing booked against it is one of those jobs.**
+  `src/lib/unscheduledPurchases.ts` decides it (tested): still `active`, money
+  committed (paid, or a home visit agreed at the door, which is `unpaid` for
+  its whole life by design), nothing booked **ever**, and past a 24-hour
+  grace. An unreadable `created_at` is never treated as old. The row opens
+  Sessions -> Programmes -> All programmes with `view=unscheduled`, which
+  lists exactly the rows it counted.
   **A figure appears once per screen.** Summary printed Net revenue twice,
   Clinic share three times and Operating profit twice, because its strip
-  repeated the chain below it. The strip is the answers now (net revenue,
-  operating profit, what is owed, cash collected up front); the two blocks
-  under it are the subtraction, where carrying a figure down from the block
-  above is the point rather than a repeat.
+  repeated the chain below it.
 - **A session's price on an admin screen has one reading.**
   `sessionListPricePaise` (`src/lib/sessionListPrice.ts`) is what All
   Sessions, a patient's or therapist's session history and the Session
@@ -149,6 +123,11 @@ The revenue split and its two invariants, payouts, settlements, Business Health,
   with the session's own refund columns (refunds made before the mirror).
   Both hold the same running total, so it takes the larger, never the sum.
   If the mirror cannot be read the screen says so rather than showing dashes.
+  Nothing writes `payments.refunded_paise` or a refunded status after the
+  capture, so never read them raw: the stats page and a patient's data
+  download read each payment through `withRefunds` in the same file. Guards:
+  `paymentRefunds.test.ts`, `statsBentoMoneyStatus.test.ts`,
+  `personalDataExportServer.test.ts`.
 - **The revenue split has one source and two invariants.**
   `moneyByBucketFor` (`src/lib/adminMetrics.ts`) is the only place the
   clinic's money is divided up, so the strip, the tiles and the breakdown
@@ -180,8 +159,8 @@ The revenue split and its two invariants, payouts, settlements, Business Health,
      to count every *paid* session at the *live* rate with no refunds
      netted, so it quoted a commission on sessions not yet held and on
      money already returned, at a rate the partner's screen correctly did
-     not use; its count now reads "Sessions delivered", as the partner's
-     does. Guard: `e2e/hospital-referral-revenue.spec.ts`.
+     not use. The card is one closed row (name, sessions done, what is to
+     pay); the shares are inside it. Guard: `e2e/hospital-referral-revenue.spec.ts`.
   Revenue and the split have **different eligibility**: gross, refunds and
   net count every paid session, while a session whose split is unknowable
   (no therapist share set, or a partner with no share configured) is
@@ -246,6 +225,15 @@ The revenue split and its two invariants, payouts, settlements, Business Health,
   `MONEY_TERMS` entry carrying `formula` and `source` as well as `meaning`,
   and a card on the screen -- never arithmetic inside the component.
 
+- **One bottom line: "You kept".** Net revenue less the therapists' share, a
+  partner's commission, card fees and your costs. Revenue whose split is not
+  known (no therapist, or no share set) is held back as "Not shared out yet",
+  on every screen: `profitAndLoss` takes it as `unsplitPaise`. The
+  accountant's page used to count it as profit while the summary left it out,
+  so the two disagreed. `keptPaise()` is that line's one definition; only the
+  accountant's figures go on to take off wear (depreciation). Break-even
+  counts delivered sessions, never paid ones still to come. A patient's page
+  uses the same split through `patientProfit.ts`.
 - **Only one figure may be called profit, and only because costs exist.**
   `clinic share` is what net revenue leaves after the therapist and partner
   splits - a gross figure. **Operating profit** is that less the two cost
@@ -253,7 +241,7 @@ The revenue split and its two invariants, payouts, settlements, Business Health,
   automatically from what was collected online (charged on gross, since a
   processor keeps its fee through a refund, and skipped for cash-on-visit,
   which never touches a gateway), and `business_expenses`, hand-entered on
-  Money → Costs and dated by `incurred_on` rather than when someone typed
+  Money → Your costs and dated by `incurred_on` rather than when someone typed
   it in. Before that table existed no screen could honestly say "profit",
   which is why none of them did. With no costs recorded for a range,
   Operating profit is a ceiling and the screen says so rather than
@@ -261,11 +249,26 @@ The revenue split and its two invariants, payouts, settlements, Business Health,
   it "net profit".
 - **Money answers financial questions; Sessions answers operational ones.**
   No-show, cancellation and repeat-booking rates and sessions-per-therapist
-  live under **Sessions → How it's going**, not Money - a no-show rate is about
-  how the clinic runs, not about its books. `AdminMetricsTab` renders all
-  three slices (`summary`, `breakdown`, `delivery`) off one pass of the
-  same maths, so adding a figure means choosing which question it answers,
-  not duplicating a calculation.
+  live under **Sessions → How it's going → Numbers**, not Money - a no-show rate is about
+  how the clinic runs, not about its books. `MoneyMonthTab` (the summary),
+  `MoneyBreakdownTab` (by treatment, therapist, patient) and
+  `SessionNumbersTab` all read `moneyMonth.ts`, so adding a figure means
+  choosing which question it answers, not duplicating a calculation.
+- **One job, one Money screen.** This month (summary, Your costs, By
+  treatment & therapist), Who to pay (one list of therapists and hospitals,
+  one total, one row each with what to pay on the button and their request
+  beside it), Patients owe, Payments & refunds, For your accountant. Every
+  refund that needs a person is one list, `refundJobs` in `refundQueue.ts`,
+  on the Refunds screen and nowhere else. A rule changed once a year sits in
+  a `Fold` (title, where it stands now, the control inside).
+- **Who to pay is one list, and one figure everywhere else.** Home and This
+  month show *You owe* (`owedOut`, `adminHome.ts`): therapists net of cash
+  plus hospitals, linking to that list. When what hospitals are owed can't be
+  read, the figure is the therapists' and says so, and the list names them as
+  missing; a clinic with no partner hospital is ₹0, not unreadable.
+- **The month a person sees and the accountant's page agree.** Both read
+  `moneyLines`; `keptPaise(pl)` is "You kept" on both. Money that came in
+  with no share set is named (`unsplitPaise`), never spread quietly.
 - **A balance is never date-filtered.** "Owed to therapists" is all-time and
   net of cash held, matching the Payouts screen and what the Pay button
   actually transfers - scoping it to the range in view let an admin read
@@ -300,7 +303,7 @@ The revenue split and its two invariants, payouts, settlements, Business Health,
   (`effectiveShare`), not the column, and it fell back to the standard
   session fee for a session carrying no amount where the payout maths counts
   nothing. A QA therapist read ₹9,232.80 pending on Earnings/Overview against
-  ₹4,435.20 on their admin profile and Money -> Pay therapists -- the gap a whole
+  ₹4,435.20 on their admin profile and Money -> Who to pay -- the gap a whole
   number of ₹1,999 fees at their share. **The admin figure is the right one**:
   it is what the request route lets them ask for, what the Pay button
   transfers, and what `session_settlements` records (`gross = coalesce(paid,
@@ -328,7 +331,7 @@ The revenue split and its two invariants, payouts, settlements, Business Health,
   isolated read merged by id -- an unmigrated column reads as nothing frozen
   (the live rate, as before); any other failure makes the request and settle
   routes answer 503 rather than pay at a rate nobody could check, and is
-  best-effort on screens. Money -> Pay therapists, Summary and Business Health were
+  best-effort on screens. Money -> Who to pay, Summary and Business Health were
   also built from the raw appointments select, which carried neither this
   column nor the pay-later ones; `appointmentsForPayouts` is built from the
   merged array now. **No SQL change**: the settle function is a writer and
@@ -347,7 +350,7 @@ The revenue split and its two invariants, payouts, settlements, Business Health,
   the `session_credit_ledger` playbook and the whole reason it could land
   without a migration: historical sessions have no row and need no backfill,
   every money figure is unchanged, and `verify_settlement_agreement()` reports
-  disagreement on Settings -> Technical -> System health -> Settlement record. Making it
+  disagreement on Settings -> Rarely used -> System health -> Settlement record. Making it
   authoritative is a later change behind a switch, and the precondition is that
   reconciliation staying green on real data.
   Four rules. It **never fails the completion** -- closing a session is what
@@ -380,7 +383,7 @@ The revenue split and its two invariants, payouts, settlements, Business Health,
   the remittance, so recording the deduction and then failing to close the
   collections let the next run net the same rupees off again -- and still only
   fires when the payout fully absorbs the cash, since a therapist holding more
-  than they are owed keeps that difference on the Cash Ledger as a real debt
+  than they are owed keeps that difference on the Who to pay screen as a real debt
   the other way. The compare-and-swap is unchanged: only rows still
   `therapist_payout_paid_at is null` are claimed and the claimed ids come back,
   so the response is what this request won rather than a phantom total.
@@ -405,14 +408,39 @@ The revenue split and its two invariants, payouts, settlements, Business Health,
   (`linkOpenPayoutRequest`); `/api/admin/complete-payout-request` refuses
   unless a batch created since the request was raised exists to link, so a
   therapist is told they were paid only when a payout was recorded.
+- **A hospital is paid like a therapist: when it asks, or whenever an admin
+  likes.** Its share is earned when a referred patient's session is completed;
+  Earnings shows *To be paid to you* with *Request payout*, and Money -> Who
+  to pay records the payment (cash or online, already sent outside the app).
+  `hospitalBalance` (`src/lib/hospitalPayouts.ts`) is the one sum, read by both
+  screens, `/api/hospital/request-payout` and
+  `/api/admin/settle-hospital-payout`. Four rules hold it:
+  1. **What is left on a session is its share today less what was already paid
+     on it** (`hospital_payout_lines`), never a "paid" stamp. A refund or a
+     reopened session after the payment makes that negative: it comes off the
+     next payment, and the hospital is never asked for money back.
+  2. **One payment is one call.** `settle_hospital_payout` writes the payment,
+     its sessions and the answer to the open request together, under a lock, and
+     only if the total already paid is still the one the caller read. A second
+     admin gets a 409, not a second payment.
+  3. **Every read is whole or the figure is not shown.** A failed read of what
+     was paid would otherwise pay it all again: 503 on the routes, a sentence
+     instead of an amount on the screens.
+  4. **A payment is never rewritten** (a trigger on both tables). A request
+     with nothing left to pay is not counted as anybody's job.
+  Guards: `hospitalPayouts.test.ts`, `scripts/hospital-payout-sql-checks.sql`,
+  `e2e/hospital-payouts.spec.ts`.
+- **Every Pay button is told the cash held.** `PayoutButton` takes
+  `cashHeldPaise`; a caller that leaves it out shows a bigger amount than the
+  server pays (the therapist's page did).
 - **Netting cash off a payout is a remittance.** `settle-therapist-payout`
   reduces the transfer by the cash a therapist is holding, so it marks
   exactly those visits `cash_remitted_at` in the same run. Without that the
-  same rupees were deducted again on the next payout and the Cash Ledger
+  same rupees were deducted again on the next payout and the Who to pay screen
   went on asking someone to chase money already recovered. The one
   exception is a therapist holding **more** than they are owed: the transfer
   floors at zero, the difference stays as `stillOwedToBusinessPaise`, and
-  those collections deliberately stay open on the Cash Ledger for a person
+  those collections deliberately stay open on the Who to pay screen for a person
   to chase.
 - **A figure a screen reads must have a screen that writes it, and a therapist's
   home-visit share had none.** `profiles.home_visit_revenue_share_percent` is
@@ -435,7 +463,7 @@ The revenue split and its two invariants, payouts, settlements, Business Health,
   **The same change corrected the profile's own arithmetic**, which is the
   sharper half: that page computed `owedPaise` and each row's payout from
   `revenue_share_percent` alone, with no home-visit branch and no travel fee --
-  so a therapist's own profile disagreed with Money -> Pay therapists and with what the
+  so a therapist's own profile disagreed with Money -> Who to pay and with what the
   Pay button actually transfers. It routes through
   `computeTherapistPayoutSummary` now, which already held the rule. A figure on
   a profile that disagrees with the Pay button is worse than a missing field.

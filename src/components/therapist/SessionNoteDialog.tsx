@@ -13,6 +13,7 @@ import { recordFinishedSession } from "@/lib/sessionChangeSignal";
 import { AnimatePresence, motion } from "motion/react";
 import {
   SESSION_NOTE_FIELDS,
+  type SessionNoteField,
   SESSION_NOTE_FIELD_MAX_CHARS,
   SESSION_NOTE_FREE_TEXT_MAX_CHARS,
   missingRequiredNoteFields,
@@ -190,6 +191,11 @@ export default function SessionNoteDialog({
   });
   const [freeText, setFreeText] = useState(restored?.freeText ?? existing?.free_text ?? "");
   const [carried, setCarried] = useState(false);
+  // Both decided as the form opens, so a field never moves while it is typed in.
+  const [watchShown] = useState(() => !!(values.red_flags ?? "").trim());
+  const [moreOpen, setMoreOpen] = useState(
+    () => (!!existing || !!restored) && (!!freeText.trim() || SESSION_NOTE_FIELDS.some((f) => !f.required && f.key !== "red_flags" && !!(values[f.key] ?? "").trim()))
+  );
   const offerCarry = !existing && !locked && !carried && !!carryForward;
   // The version the next save is made against. It moves on with every save
   // that lands, so a second save (the summary failed, the session did not
@@ -512,6 +518,93 @@ export default function SessionNoteDialog({
     });
   }
 
+  // Folded: every optional field, except "Anything to watch" when something is
+  // already in it - a caution is never behind a fold.
+  const inFold = (key: string) => SESSION_NOTE_FIELDS.some((f) => f.key === key && !f.required) && !(key === "red_flags" && watchShown);
+  const foldNames = [...SESSION_NOTE_FIELDS.filter((f) => inFold(f.key)).map((f) => f.shortLabel), "Anything else"];
+  const foldFilled = [
+    ...SESSION_NOTE_FIELDS.filter((f) => inFold(f.key) && (values[f.key] ?? "").trim()).map((f) => f.shortLabel),
+    ...(freeText.trim() ? ["Anything else"] : []),
+  ];
+
+  function noteField(field: SessionNoteField) {
+    const isMissing = missing.has(field.key);
+    const inputClass = `w-full rounded-xl border p-3 text-sm focus:outline-none disabled:bg-slate-50 disabled:text-slate-500 ${
+      isMissing ? "border-red-400" : "border-slate-300 focus:border-teal-500"
+    }`;
+    return (
+      <div key={field.key}>
+        <div className="flex flex-wrap items-center justify-between gap-x-3">
+          <label htmlFor={`note-${field.key}`} className="block text-sm font-bold text-slate-800">
+            {field.label}
+            {field.required && <span className="text-red-500"> *</span>}
+          </label>
+          {field.type === "textarea" && !locked && (
+            <DictateButton
+              label={field.shortLabel ?? field.label}
+              onText={(spoken) => setValues((v) => ({ ...v, [field.key]: appendDictation(v[field.key] ?? "", spoken).slice(0, SESSION_NOTE_FIELD_MAX_CHARS) }))}
+            />
+          )}
+        </div>
+        {inline && field.key === "treated" && !!prefill?.note?.treated && values.treated === prefill.note.treated && (
+          <p data-testid="note-from-check" className="mt-0.5 text-[13px] text-slate-600">
+            Filled in from the check. Change anything you like.
+          </p>
+        )}
+        {/* At the end of a guided check the form is worked through between two
+            calls: the reasons for each field are left to the session card. */}
+        {!inline && field.help && <p className="mt-0.5 text-[13px] leading-relaxed text-slate-600">{field.help}</p>}
+        <div className="mt-2">
+          {field.type === "select" ? (
+            <div id={`note-${field.key}`} role="group" aria-label={field.label} className="flex flex-wrap gap-2">
+              {(field.options ?? []).map((option) => {
+                const selected = values[field.key] === option;
+                return (
+                  <button
+                    key={option}
+                    type="button"
+                    disabled={locked}
+                    aria-pressed={selected}
+                    onClick={() => setValues((v) => ({ ...v, [field.key]: option }))}
+                    className={`min-h-[44px] rounded-xl px-3.5 py-2 text-sm font-semibold transition disabled:opacity-60 ${
+                      selected
+                        ? "bg-teal-700 text-white"
+                        : "border border-slate-200 bg-white text-slate-600 hover:border-teal-300"
+                    }`}
+                  >
+                    {option}
+                  </button>
+                );
+              })}
+            </div>
+          ) : field.type === "textarea" ? (
+            <textarea
+              id={`note-${field.key}`}
+              value={values[field.key]}
+              maxLength={SESSION_NOTE_FIELD_MAX_CHARS}
+              placeholder={field.placeholder}
+              disabled={locked}
+              rows={3}
+              onChange={(e) => setValues((v) => ({ ...v, [field.key]: e.target.value }))}
+              className={`field-sizing-content max-h-80 min-h-[86px] ${inputClass}`}
+            />
+          ) : (
+            <input
+              id={`note-${field.key}`}
+              type="text"
+              value={values[field.key]}
+              maxLength={SESSION_NOTE_FIELD_MAX_CHARS}
+              placeholder={field.placeholder}
+              disabled={locked}
+              onChange={(e) => setValues((v) => ({ ...v, [field.key]: e.target.value }))}
+              className={inputClass}
+            />
+          )}
+        </div>
+      </div>
+    );
+  }
+
   const body = (
     <>
           <div className="border-b border-slate-100 px-6 pt-5 pb-4">
@@ -530,7 +623,7 @@ export default function SessionNoteDialog({
                 type="button"
                 onClick={requestClose}
                 aria-label="Close"
-                className="flex h-11 w-11 shrink-0 items-center justify-center text-2xl leading-none text-slate-500 transition hover:text-slate-700"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-2xl leading-none text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
               >
                 &times;
               </button>
@@ -539,9 +632,9 @@ export default function SessionNoteDialog({
             <p className="mt-3 flex items-start gap-2 rounded-xl bg-slate-50 px-3 py-2 text-[13px] leading-relaxed text-slate-600">
               <i aria-hidden className="fa-solid fa-lock mt-0.5 text-[10px] text-slate-500" />
               <span>
-                Only you and the clinic&apos;s admin can read the note. The patient never sees it - write it the
-                way you would for a colleague covering your next session. The one part they read is marked
-                Shared with the patient, below.
+                {inline
+                  ? `Only you and the clinic read this note. ${firstName} reads only the part marked Shared with the patient.`
+                  : "Only you and the clinic can read the note. The patient never sees it - write it the way you would for a colleague covering your next session. The one part they read is marked Shared with the patient, below."}
               </span>
             </p>
             {existing && !locked && hoursLeft !== null && (
@@ -577,6 +670,7 @@ export default function SessionNoteDialog({
                 onClick={() => {
                   setValues((v) => fillEmptyOnly(v, carryForward ?? {}));
                   setCarried(true);
+                  setMoreOpen(true);
                 }}
                 className="flex min-h-[44px] w-full items-center gap-2 rounded-xl border border-teal-200 bg-teal-50 px-3 text-left text-sm font-semibold text-teal-800 transition hover:border-teal-400"
               >
@@ -586,97 +680,46 @@ export default function SessionNoteDialog({
               </button>
             )}
 
-            {SESSION_NOTE_FIELDS.map((field) => {
-              const isMissing = missing.has(field.key);
-              const inputClass = `w-full rounded-xl border p-3 text-sm focus:outline-none disabled:bg-slate-50 disabled:text-slate-500 ${
-                isMissing ? "border-red-400" : "border-slate-300 focus:border-teal-500"
-              }`;
-              return (
-                <div key={field.key}>
-                  <label
-                    htmlFor={`note-${field.key}`}
-                    className="block text-sm font-bold text-slate-800"
-                  >
-                    {field.label}
-                    {field.required && <span className="text-red-500"> *</span>}
-                  </label>
-                  {field.help && <p className="mt-0.5 text-[13px] leading-relaxed text-slate-600">{field.help}</p>}
-                  {field.type === "textarea" && !locked && (
-                    <div className="mt-1.5">
-                      <DictateButton
-                        label={field.shortLabel ?? field.label}
-                        onText={(spoken) => setValues((v) => ({ ...v, [field.key]: appendDictation(v[field.key] ?? "", spoken).slice(0, SESSION_NOTE_FIELD_MAX_CHARS) }))}
-                      />
-                    </div>
-                  )}
-                  <div className="mt-2">
-                    {field.type === "select" ? (
-                      <div id={`note-${field.key}`} role="group" aria-label={field.label} className="flex flex-wrap gap-2">
-                        {(field.options ?? []).map((option) => {
-                          const selected = values[field.key] === option;
-                          return (
-                            <button
-                              key={option}
-                              type="button"
-                              disabled={locked}
-                              aria-pressed={selected}
-                              onClick={() => setValues((v) => ({ ...v, [field.key]: option }))}
-                              className={`min-h-[44px] rounded-xl px-3.5 py-2 text-sm font-semibold transition disabled:opacity-60 ${
-                                selected
-                                  ? "bg-teal-700 text-white"
-                                  : "border border-slate-200 bg-white text-slate-600 hover:border-teal-300"
-                              }`}
-                            >
-                              {option}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    ) : field.type === "textarea" ? (
-                      <textarea
-                        id={`note-${field.key}`}
-                        value={values[field.key]}
-                        maxLength={SESSION_NOTE_FIELD_MAX_CHARS}
-                        placeholder={field.placeholder}
-                        disabled={locked}
-                        rows={3}
-                        onChange={(e) => setValues((v) => ({ ...v, [field.key]: e.target.value }))}
-                        className={inputClass}
-                      />
-                    ) : (
-                      <input
-                        id={`note-${field.key}`}
-                        type="text"
-                        value={values[field.key]}
-                        maxLength={SESSION_NOTE_FIELD_MAX_CHARS}
-                        placeholder={field.placeholder}
-                        disabled={locked}
-                        onChange={(e) => setValues((v) => ({ ...v, [field.key]: e.target.value }))}
-                        className={inputClass}
-                      />
-                    )}
-                  </div>
-                </div>
-              );
-            })}
+            {SESSION_NOTE_FIELDS.filter((f) => !inFold(f.key)).map(noteField)}
 
-            <div>
-              <label htmlFor="note-free" className="block text-sm font-bold text-slate-800">
-                Anything else
-              </label>
-              <p className="mt-0.5 text-[13px] text-slate-600">
-                Free text, for whatever the fields above don&apos;t cover.
-              </p>
-              <textarea
-                id="note-free"
-                value={freeText}
-                maxLength={SESSION_NOTE_FREE_TEXT_MAX_CHARS}
-                disabled={locked}
-                rows={3}
-                onChange={(e) => setFreeText(e.target.value)}
-                className="mt-2 w-full rounded-xl border border-slate-300 p-3 text-sm focus:border-teal-500 focus:outline-none disabled:bg-slate-50 disabled:text-slate-500"
-              />
-            </div>
+            {/* What a note can do without, folded: what is already in it is
+                named, so nothing prefilled goes in unseen. */}
+            <details
+              data-testid="note-more"
+              open={moreOpen}
+              onToggle={(e) => setMoreOpen(e.currentTarget.open)}
+              className="group rounded-xl border border-slate-200 px-3.5"
+            >
+              <summary className="flex min-h-[48px] cursor-pointer items-center justify-between gap-2 py-2 text-sm font-bold text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600">
+                <span className="min-w-0">
+                  More for the note <span className="font-normal text-slate-600">(optional)</span>
+                  <span className="block text-[13px] font-normal text-slate-600">
+                    {foldFilled.length > 0 ? `Filled in: ${foldFilled.join(", ")}` : foldNames.join(", ")}
+                  </span>
+                </span>
+                <span aria-hidden="true" className="shrink-0 text-slate-600 group-open:rotate-180">▾</span>
+              </summary>
+              <div className="space-y-4 pb-3.5 pt-1">
+                {SESSION_NOTE_FIELDS.filter((f) => inFold(f.key)).map(noteField)}
+                <div>
+                  <label htmlFor="note-free" className="block text-sm font-bold text-slate-800">
+                    Anything else
+                  </label>
+                  <p className="mt-0.5 text-[13px] text-slate-600">
+                    Free text, for whatever the fields above don&apos;t cover.
+                  </p>
+                  <textarea
+                    id="note-free"
+                    value={freeText}
+                    maxLength={SESSION_NOTE_FREE_TEXT_MAX_CHARS}
+                    disabled={locked}
+                    rows={3}
+                    onChange={(e) => setFreeText(e.target.value)}
+                    className="mt-2 w-full rounded-xl border border-slate-300 p-3 text-sm focus:border-teal-500 focus:outline-none disabled:bg-slate-50 disabled:text-slate-500"
+                  />
+                </div>
+              </div>
+            </details>
 
             <PatientSummaryFields
               firstName={firstName}
@@ -909,7 +952,7 @@ function PatientSummaryFields({
                   rows={2}
                   maxLength={SESSION_SUMMARY_MAX_CHARS}
                   onChange={(e) => onChange({ ...values, [field.bodyKey]: e.target.value })}
-                  className="mt-1.5 w-full rounded-xl border border-teal-200 bg-white p-3 text-sm focus:border-teal-500 focus:outline-none disabled:bg-slate-50 disabled:text-slate-500"
+                  className="mt-1.5 field-sizing-content max-h-80 min-h-[66px] w-full rounded-xl border border-teal-200 bg-white p-3 text-sm focus:border-teal-500 focus:outline-none disabled:bg-slate-50 disabled:text-slate-500"
                 />
                 <p className="mt-0.5 text-right text-[10px] text-slate-500">
                   {value.length}/{SESSION_SUMMARY_MAX_CHARS}

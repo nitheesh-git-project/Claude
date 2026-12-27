@@ -30,6 +30,7 @@ let therapistId = "";
 let categoryId = "";
 let perSessionPaise = 0;
 let categoryImage = "";
+let categoryFocal = "50% 50%";
 let appointmentId = "";
 let therapist: APIRequestContext;
 let adminCtx: APIRequestContext;
@@ -100,8 +101,13 @@ test.beforeAll(async () => {
   }
   categoryId = cat!.id;
   perSessionPaise = cat!.price_paise;
-  const { data: cover } = await db.from("treatment_categories").select("image_url").eq("id", categoryId).single();
+  const { data: cover } = await db
+    .from("treatment_categories")
+    .select("image_url, image_focal_x, image_focal_y")
+    .eq("id", categoryId)
+    .single();
   categoryImage = cover?.image_url ?? "";
+  categoryFocal = `${cover?.image_focal_x ?? 50}% ${cover?.image_focal_y ?? 50}%`;
 
   const { data: existing } = await db
     .from("appointments")
@@ -296,9 +302,18 @@ test("RC-006: every other patient screen carries a short link to the recommendat
     // matches twice (CI money-1of2 on PR #133; the RT-002 / ANN-002 race).
     const teaser = page.getByTestId("suggested-teaser").filter({ visible: true });
     await expect(teaser, path).toBeVisible();
-    await expect(teaser).toContainText(`${CONDITION} - 4 sessions`);
-    // The Suggested entry stays in the sidebar on every screen too.
-    await expect(page.getByRole("link", { name: /Suggested/ }).first()).toBeVisible();
+    await expect(teaser).toContainText("Your physiotherapist recommends");
+    await expect(teaser).toContainText(CONDITION);
+    await expect(teaser).toContainText("4 sessions ·");
+    // Home leads with it: a card with its own button, above "Book your next
+    // session". Elsewhere it is a strip.
+    await expect(teaser.getByText("See the plan"), path).toHaveCount(path === "/patient/dashboard" ? 1 : 0);
+    // The thumbnail is today's cover, cropped at its saved position.
+    const thumb = teaser.locator("img");
+    await expect(thumb).toHaveAttribute("src", categoryImage);
+    expect(await thumb.evaluate((el) => getComputedStyle(el).objectPosition)).toBe(categoryFocal);
+    // The Recommendations entry stays in the sidebar on every screen too.
+    await expect(page.getByRole("link", { name: /^Recommendations/ }).first()).toBeVisible();
   }
   await page.screenshot({ path: "test-results/recommendation-teaser.png" });
   await page.getByTestId("suggested-teaser").filter({ visible: true }).click();
@@ -334,7 +349,7 @@ test("RC-007: a paid recommendation keeps its condition's photo and name on My p
     await page.context().addCookies(await browserCookiesFor(QA_EMAILS.patientB));
     await page.goto(`${BASE}/patient/dashboard/packages`);
     await waitForSplashToClear(page);
-    const card = page.locator("#your-packages div.rounded-xl", { hasText: `${CONDITION} programme` }).first();
+    const card = page.getByTestId("owned-programme").filter({ hasText: `${CONDITION} programme`, visible: true }).first();
     await expect(card).toBeVisible();
     await expect(card.getByText("recommended course")).toHaveCount(0);
     await expect(card.getByTestId("programme-cover").locator('img[data-cover="photo"]')).toHaveAttribute("src", categoryImage);
@@ -344,11 +359,11 @@ test("RC-007: a paid recommendation keeps its condition's photo and name on My p
   }
 });
 
-// Today's Recommendations card (src/lib/recommendationPulse.ts): a new
-// recommendation is pinned there as waiting for approval, and once approved
-// it reads as with the patient - both dated from the row, the first linking
-// to Programmes -> Recommendations (the approval queue).
-test("RC-008: admin Today shows a recommendation waiting for approval, then with the patient", async ({ page }) => {
+// The Recommendations screen opens on its own summary
+// (src/lib/recommendationPulse.ts): a new recommendation is pinned there as
+// waiting for approval, and once approved it reads as with the patient - both
+// dated from the row. Home lists the same thing once, as a job.
+test("RC-008: admin Recommendations shows a recommendation waiting for approval, then with the patient", async ({ page }) => {
   // The admin dashboard is the heaviest page in the app, loaded twice.
   test.setTimeout(150_000);
   await clearOpenPlans();
@@ -362,7 +377,8 @@ test("RC-008: admin Today shows a recommendation waiting for approval, then with
   const { data: plan } = await db.from("care_plans").select("status").eq("id", created.carePlanId).single();
 
   await page.context().addCookies(await browserCookiesFor(QA_EMAILS.admin));
-  await page.goto(`${BASE}/admin/dashboard`);
+  const reviewScreen = `${BASE}/admin/dashboard?section=sessions&tab=programmes&sub=review`;
+  await page.goto(reviewScreen);
   await waitForSplashToClear(page);
   const card = page.locator("#today-recommendations");
   await expect(card).toBeVisible();
@@ -383,11 +399,11 @@ test("RC-008: admin Today shows a recommendation waiting for approval, then with
     });
     expect(review.status(), await review.text()).toBe(200);
   }
-  // The approval reaches Today through the realtime refresh; a reload racing
+  // The approval reaches the screen through the realtime refresh; a reload racing
   // that refresh can abort, so look again until it shows.
   const sent = page.locator("#today-recommendations").getByText(`Recommendation with ${name} - waiting on their answer`).first();
   await expect(async () => {
-    if (!(await sent.isVisible())) await page.goto(`${BASE}/admin/dashboard`).catch(() => {});
+    if (!(await sent.isVisible())) await page.goto(reviewScreen).catch(() => {});
     await expect(sent).toBeVisible({ timeout: 5_000 });
   }).toPass({ timeout: 45_000 });
   await page.locator("#today-recommendations").screenshot({ path: "test-results/recommendation-pulse-sent.png" });

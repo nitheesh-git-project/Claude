@@ -53,10 +53,10 @@ const STEPS: Step[] = [
     title: "Book in your timezone",
     short: "Pick a slot, pay, send your scans",
     detail:
-      "Slots are converted to your own timezone before you ever see them. Pay in ₹ over UPI and upload X-rays or MRI reports, which your therapist reads before the session starts.",
+      "Slots are converted to your own timezone before you ever see them. Pay online and upload X-rays or MRI reports, which your therapist reads before the session starts.",
     bullets: [
       "Times shown in your local timezone",
-      "Instant, secure UPI payment",
+      "Price shown before you pay",
       "Reports reviewed before the call",
     ],
     illustration: "booking",

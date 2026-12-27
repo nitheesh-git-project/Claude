@@ -4,6 +4,8 @@ import { preExerciseCheck, resolveOxygenStopLimit } from "./cardioSafety";
 import { protocolStep, sessionProtocol, SESSION_PROTOCOLS, SESSION_PROTOCOLS_VERSION } from "./sessionProtocols";
 import { exerciseByKey } from "./exerciseLibrary";
 import {
+  ANSWERED_TEXT,
+  PHASE_TEXT,
   buildExerciseDisplay,
   buildLiveDisplay,
   checkRunAbandon,
@@ -359,6 +361,28 @@ describe("ending", () => {
 });
 
 describe("the live display", () => {
+  it("says Get ready only where there is a movement to get ready for", () => {
+    const sub = (stepId: string) => {
+      const built = buildLiveDisplay({ protocol: knee, step: protocolStep(knee, stepId)!, phase: "ready", startClock: false });
+      return built.ok ? built.write.display.sub : "refused";
+    };
+    for (const id of ["safety", "pain", "function", "summary", "exercises"]) expect(sub(id), id).toBeUndefined();
+    for (const id of ["knee_bend", "chair_stand", "walk"]) expect(sub(id), id).toBe(PHASE_TEXT.ready.sub);
+  });
+
+  it("thanks a patient who answered the everyday questions before the call, and only there", () => {
+    const text = (stepId: string, phase: "ready" | "rest") => {
+      const built = buildLiveDisplay({ protocol: knee, step: protocolStep(knee, stepId)!, phase, startClock: false, answered: true });
+      if (!built.ok) throw new Error(built.refusal.error);
+      return built.write.display;
+    };
+    expect(text("function", "ready")).toMatchObject(ANSWERED_TEXT);
+    expect(validateLiveDisplay(knee, "function", text("function", "ready")).ok).toBe(true);
+    expect(text("function", "rest").line).toBe(PHASE_TEXT.rest.line);
+    expect(text("knee_bend", "ready").line).toBe(protocolStep(knee, "knee_bend")!.patientLine);
+    expect(validateLiveDisplay(knee, "knee_bend", { ...text("knee_bend", "ready"), line: ANSWERED_TEXT.line }).ok).toBe(false);
+  });
+
   it("is built from the protocol's own patient text, never from the request", () => {
     const step = protocolStep(knee, "chair_stand")!;
     const go = buildLiveDisplay({ protocol: knee, step, phase: "go", startClock: true });

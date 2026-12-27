@@ -10,7 +10,7 @@ import { MONEY_TERMS, SCOPE_LABEL, moneyTerm, type MoneyTermKey } from "@/lib/mo
 // One money figure: its name, an (i) that says what it means, whether it
 // moves with the dates, the amount, and one line of context.
 //
-// Before this, ten of these were hand-rolled divs inside AdminMetricsTab
+// Before this, ten of these were hand-rolled divs inside MoneyMonthTab
 // with their meanings collected in a collapsed glossary at the foot of the
 // screen -- the definition as far from the figure as the page allowed. An
 // admin reading "Clinic share ₹43,200" and wondering whether that was profit
@@ -34,12 +34,12 @@ export function MoneyTermInfo({ term }: { term: MoneyTermKey }) {
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-controls={id}
-        className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-slate-300 text-slate-500 transition hover:border-teal-500 hover:text-teal-700"
+        className="relative before:absolute before:-inset-3.5 before:content-[''] inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-slate-300 text-slate-500 transition hover:border-teal-500 hover:text-teal-700"
       >
         {/* Named, because a screen reader meeting ten "What is this?" buttons
             on one screen learns nothing from any of them. */}
         <span className="sr-only">{`What is ${entry.term}?`}</span>
-        <i aria-hidden className="fa-solid fa-info text-[8px]" />
+        <i aria-hidden className="fa-solid fa-info text-[9px]" />
       </button>
       {open && (
         // w-full so it takes a row of its own: every caller puts the (i) in

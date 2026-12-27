@@ -148,6 +148,7 @@ export default function ConditionIntakeWizard({
   // race, so whichever one is in flight is always superseded by the very
   // next save rather than clobbered by it.
   const savingRef = useRef(false);
+  const inFlightRef = useRef<Promise<unknown>>(Promise.resolve());
   // Guards the SUBMIT, not the autosave. `isPending` from useTransition
   // drives the button's `disabled`, and a disabled attribute lands a
   // render too late -- three clicks inside one frame all got through and
@@ -176,7 +177,7 @@ export default function ConditionIntakeWizard({
         return;
       }
       savingRef.current = true;
-      fetch(draftEndpoint, {
+      inFlightRef.current = fetch(draftEndpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -293,7 +294,16 @@ export default function ConditionIntakeWizard({
     }
     if (submittingRef.current) return;
     submittingRef.current = true;
+    // The answers are being sent, so the draft has nothing left to keep. One
+    // landing between the route's read and its write used to look like
+    // somebody else's edit, and the clinician's own save was refused.
+    if (autosaveTimer.current) {
+      clearTimeout(autosaveTimer.current);
+      autosaveTimer.current = null;
+    }
+    queuedValuesRef.current = null;
     startTransition(async () => {
+      await inFlightRef.current;
       try {
         const res = await fetch(endpoint, {
           method: "POST",
@@ -374,7 +384,7 @@ export default function ConditionIntakeWizard({
                 type="button"
                 onClick={close}
                 aria-label="Save and close"
-                className="shrink-0 text-2xl leading-none text-slate-500 transition hover:text-slate-700"
+                className="-mr-2 -mt-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-2xl leading-none text-slate-600 transition hover:bg-slate-100 hover:text-slate-800"
               >
                 &times;
               </button>
@@ -615,7 +625,7 @@ export default function ConditionIntakeWizard({
                       <button
                         type="button"
                         onClick={() => setStep(index + 1)}
-                        className="shrink-0 text-xs font-semibold text-teal-700 hover:text-teal-900"
+                        className="-my-2 -mr-2 inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg px-2 text-sm font-semibold text-teal-700 hover:text-teal-900"
                       >
                         Edit
                       </button>
@@ -636,7 +646,7 @@ export default function ConditionIntakeWizard({
                 <button
                   type="button"
                   onClick={() => setStep((s) => Math.max(0, s - 1))}
-                  className="text-sm font-semibold text-slate-500 transition hover:text-slate-800"
+                  className="-ml-2 min-h-[44px] rounded-lg px-2 text-sm font-semibold text-slate-600 transition hover:text-slate-800"
                 >
                   Back
                 </button>
@@ -645,7 +655,7 @@ export default function ConditionIntakeWizard({
                 <button
                   type="button"
                   onClick={close}
-                  className="text-xs font-semibold text-slate-500 transition hover:text-slate-600"
+                  className="-ml-2 min-h-[44px] rounded-lg px-2 text-sm font-semibold text-slate-600 transition hover:text-slate-800"
                 >
                   Finish later
                 </button>
@@ -672,7 +682,7 @@ export default function ConditionIntakeWizard({
                   type="button"
                   onClick={handleSubmit}
                   disabled={isPending}
-                  className="rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-50"
+                  className="min-h-[44px] rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-50"
                 >
                   {isPending ? "Saving..." : clinician ? "Save to their chart" : "Send for review"}
                 </button>
@@ -680,7 +690,7 @@ export default function ConditionIntakeWizard({
                 <button
                   type="button"
                   onClick={goNext}
-                  className="rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800"
+                  className="min-h-[44px] rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800"
                 >
                   {step === 0
                     ? answeredCount > 0

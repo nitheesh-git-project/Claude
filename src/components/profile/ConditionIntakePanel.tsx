@@ -35,7 +35,10 @@ export default function ConditionIntakePanel({
   voice = "patient",
   authorship,
   draftIsMine = true,
+  lineAbove = null,
 }: {
+  /** What the page has already said the patient came in with (saidAbove.ts). */
+  lineAbove?: string | null;
   specialty: ConditionSpecialty;
   questions: IntakeQuestion[];
   endpoint: string;
@@ -118,6 +121,7 @@ export default function ConditionIntakePanel({
           // has closed is kept on file but never listed.
           questions={visibleQuestions(questions, answeredNow > 0 ? currentData : formInitialData)}
           data={answeredNow > 0 ? currentData : formInitialData}
+          lineAbove={lineAbove}
         />
       )}
 
@@ -131,7 +135,7 @@ export default function ConditionIntakePanel({
             .{" "}
             {clinician
               ? "It is not on their record until you send it."
-              : "Nothing reaches your therapist until you send it in."}
+              : "Nothing reaches your physiotherapist until you send it in."}
           </p>
         </div>
       )}
@@ -166,7 +170,7 @@ export default function ConditionIntakePanel({
             ? `${split.byPatient + split.byClinician} of ${countedTotal} answered`
             : split.unanswered === 0
               ? `All ${countedTotal} answered`
-              : `${split.byClinician} answered with your therapist · ${split.unanswered} you can add`}
+              : `${split.byClinician} answered with your physiotherapist · ${split.unanswered} you can add`}
         </span>
       </div>
       )}

@@ -16,23 +16,26 @@ export default function SpecialtySummary({
   specialty,
   questions,
   data,
+  lineAbove = null,
 }: {
   specialty: ConditionSpecialty;
   questions: IntakeQuestion[];
   data: Record<string, string>;
+  /** What the page has already said the patient came in with (saidAbove.ts). */
+  lineAbove?: string | null;
 }) {
   switch (specialty) {
     case "ortho":
-      return <OrthoSummaryCard questions={questions} data={data} />;
+      return <OrthoSummaryCard questions={questions} data={data} lineAbove={lineAbove} />;
     case "neuro":
-      return <NeuroSummaryCard questions={questions} data={data} />;
+      return <NeuroSummaryCard questions={questions} data={data} lineAbove={lineAbove} />;
     case "pediatrics":
-      return <PediatricsSummaryCard questions={questions} data={data} />;
+      return <PediatricsSummaryCard questions={questions} data={data} lineAbove={lineAbove} />;
     // Phase 6a ships the data; the designed cards are phase 6b. Until then
     // every answered question is listed, so nothing on file is hidden.
     case "geriatric":
     case "cardiopulmonary":
-      return <IntakeAnswersCard questions={questions} data={data} />;
+      return <IntakeAnswersCard questions={questions} data={data} lineAbove={lineAbove} />;
     default: {
       const exhaustive: never = specialty;
       return exhaustive;

@@ -36,7 +36,7 @@ export function defaultFaqs(rules: { leadTimeHours: number; refundHours: number 
       id: "default-cost",
       question: "How much does it cost, and how do I pay?",
       answer:
-        "The price of your session is shown before you pay, and you pay online by UPI. Nothing is charged until you confirm the booking.",
+        "The price of your session is shown before you pay, and you pay online. Nothing is charged until you confirm the booking.",
     },
     {
       id: "default-cancel",

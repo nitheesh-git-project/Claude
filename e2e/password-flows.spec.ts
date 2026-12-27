@@ -35,7 +35,8 @@ test.describe("passwords", () => {
     try {
       await ctx.addCookies(await browserCookiesFor(who.email));
       const page = await ctx.newPage();
-      await page.goto(`${BASE}/patient/dashboard/profile`);
+      // The hash opens the "Sign-in and password" row, as the sidebar does.
+      await page.goto(`${BASE}/patient/dashboard/profile#account-security`);
       const section = page.getByTestId("account-security");
       await expect(section).toBeVisible({ timeout: 60_000 });
 

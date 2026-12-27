@@ -96,27 +96,104 @@ test("HPL-001: the routes refuse a locked section, an unknown one and a caller o
 
 test("HPL-002: the patient's page is in the patient's order, the extra blocks closed", async ({ browser }) => {
   const { page, context } = await pageAs(browser, ortho!.email, "/patient/dashboard/health-profile");
-  const root = page.getByTestId("ortho-profile");
+  const root = page.getByTestId("ortho-profile").filter({ visible: true });
   await expect(root).toBeVisible(SEEN);
-  // The graph is open; the measures and reports are closed blocks below it.
-  await expect(page.locator('section[aria-label="Progress"]')).toBeVisible(SEEN);
-  for (const id of ["details-measures", "details-picture", "details-answers", "details-reports"]) {
+  // "Am I getting better?" is asked once, in the open. With nothing measured
+  // twice there is no graph and no card, just a line; the answers and
+  // reports are closed blocks below, and a block with nothing in it yet
+  // (measures, body map) is not offered.
+  await expect(page.getByTestId("progress-summary")).toBeVisible(SEEN);
+  await expect(page.getByText(/(am I|are you) getting better\?/i).filter({ visible: true })).toHaveCount(1);
+  await expect(page.locator('section[aria-label="Progress"]')).toHaveCount(0);
+  for (const id of ["details-measures", "details-picture"]) await expect(page.getByTestId(id)).toHaveCount(0);
+  await expect(page.getByText("Stages of recovery")).toHaveCount(0);
+  for (const id of ["details-answers", "details-reports"]) {
     const block = page.getByTestId(id);
     await expect(block).toBeVisible(SEEN);
     await expect(block).not.toHaveAttribute("open", /.*/);
   }
-  // Exercises come before the graph, the graph before the closed blocks.
+  // The answer comes before the closed blocks.
   const order = await page.evaluate(() => {
     const at = (sel: string) => {
       const el = document.querySelector(sel);
       return el ? el.getBoundingClientRect().top + window.scrollY : Number.NaN;
     };
-    return { graph: at('section[aria-label="Progress"]'), measures: at('[data-testid="details-measures"]'), share: at('[data-testid="share-profile-card"]') };
+    return { graph: at('[data-testid="progress-summary"]'), blocks: at('[data-testid="details-answers"]'), share: at('[data-testid="share-profile-card"]') };
   });
-  expect(order.graph).toBeLessThan(order.measures);
-  expect(order.measures).toBeLessThan(order.share);
+  expect(order.graph).toBeLessThan(order.blocks);
+  expect(order.blocks).toBeLessThan(order.share);
+  // One question of the set is answered, and that is what it says: no tick
+  // and no "has your answers" over a part-filled record. The way in opens
+  // the closed block at the foot of the page.
+  const answers = page.getByTestId("answers-status");
+  await expect(answers).toContainText(/Your physiotherapist has 1 of your \d+ answers/);
+  await expect(page.getByText("Phase not set")).toHaveCount(0);
+  await answers.getByRole("button", { name: "Open the questions" }).click();
+  await expect(page.getByTestId("details-answers")).toHaveAttribute("open", /.*/);
+  await expect(page.getByTestId("details-answers").locator("summary").first()).toBeInViewport();
   // No duplicate snapshot strip on the orthopaedic page.
   await expect(page.getByTestId("specialty-snapshot-strip")).toHaveCount(0);
+  await context.close();
+});
+
+test("HPL-008: the pain result is said once in the open, and a phone gets each measure as a card", async ({ browser }) => {
+  const therapistAId = await profileIdFor(db, QA_EMAILS.therapistA);
+  for (const [daysAgo, pain, lefs] of [[30, 70, 40], [2, 30, 61]] as const) {
+    const at = new Date(Date.now() - daysAgo * 86_400_000).toISOString();
+    const exam = await db.from("pain_assessments").insert({
+      patient_id: ortho!.id, region: "knee", side: "right", answers: {}, pain_percent: pain,
+      submitted_by: therapistAId, submitted_by_role: "therapist", created_at: at,
+    });
+    expect(exam.error, exam.error?.message).toBeNull();
+    const reading = await db.from("outcome_measurements").insert({
+      patient_id: ortho!.id, recorded_by: therapistAId, recorded_by_role: "therapist",
+      measure_key: "lefs", value: lefs, measured_at: at, conditions: { setting: "in_person" },
+    });
+    expect(reading.error, reading.error?.message).toBeNull();
+  }
+
+  const { page, context } = await pageAs(browser, ortho!.email, "/patient/dashboard/health-profile");
+  const summary = page.getByTestId("progress-summary").filter({ visible: true });
+  await expect(summary).toContainText("Overall pain down from 7 to 3 out of 10", SEEN);
+  await expect(page.getByText(/down from 7 to 3/).filter({ visible: true })).toHaveCount(1);
+  // Good news gets its own moment: where they started, where they are now.
+  await expect(summary.getByTestId("progress-win")).toContainText("That is 4 points less than at your first check");
+  // The pain line adds no sentence of its own; another line, which the
+  // headline did not quote, does.
+  await expect(summary.getByRole("img", { name: /^Pain score: 7 on/ })).toBeVisible();
+  await expect(summary.getByTestId("graph-lead")).toHaveCount(0);
+  await summary.getByRole("button", { name: /^Everyday tasks/ }).click();
+  await expect(summary.getByTestId("graph-lead")).toContainText("40");
+
+  // The latest reading is inside the screen, not behind a sideways scroll.
+  const measures = page.getByTestId("details-measures");
+  await measures.locator("summary").first().click();
+  // Nothing a patient reads is under 13px, opened blocks included, and an
+  // opened block is not one more card inside the card.
+  const small = await page.evaluate(() => {
+    const found: string[] = [];
+    const walk = document.createTreeWalker(document.querySelector(".dash-readable")!, NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) {
+      const el = walk.currentNode.parentElement!;
+      if (el.closest("svg") || el.getClientRects().length === 0 || !walk.currentNode.textContent?.trim()) continue;
+      if (parseFloat(getComputedStyle(el).fontSize) < 13) found.push(walk.currentNode.textContent.trim().slice(0, 40));
+    }
+    return found;
+  });
+  expect(small).toEqual([]);
+  await expect(measures.locator("section").first()).toHaveCSS("border-top-left-radius", "0px");
+  await expect(measures.getByRole("table")).toHaveCount(0);
+  const card = measures.getByTestId("measures-cards").getByRole("listitem").filter({ hasText: "Pain score" });
+  await expect(card).toHaveCount(1);
+  await expect(card).toContainText(/Now 3/);
+  await expect(card).toContainText(/First\s*7/);
+  const box = (await card.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
+  // With room for it, the same rows are the table, and only the table.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(measures.getByRole("table", { name: /first, latest and goal reading/i })).toBeVisible();
+  await expect(measures.getByTestId("measures-cards")).toBeHidden();
   await context.close();
 });
 
@@ -125,7 +202,7 @@ test("HPL-003: a section hidden for one patient leaves their page, stays on the 
   expect(hide.status(), await hide.text()).toBe(200);
 
   const own = await pageAs(browser, ortho!.email, "/patient/dashboard/health-profile");
-  await expect(own.page.getByTestId("ortho-profile")).toBeVisible(SEEN);
+  await expect(own.page.getByTestId("ortho-profile").filter({ visible: true })).toBeVisible(SEEN);
   await expect(own.page.getByTestId("details-reports")).toHaveCount(0);
   // The safety card is never hidden.
   await expect(own.page.getByText(/Where things stand/i).first()).toBeVisible(SEEN);
@@ -133,7 +210,8 @@ test("HPL-003: a section hidden for one patient leaves their page, stays on the 
 
   const chart = await pageAs(browser, QA_EMAILS.therapistA, `/therapist/dashboard/health-profile/${ortho!.id}`);
   await expect(chart.page.getByTestId("hidden-for-patient")).toContainText("1 section hidden for this patient", SEEN);
-  await expect(chart.page.getByText("Test reports and scans").first()).toBeVisible(SEEN);
+  // Still theirs to read; with nothing uploaded it is named, not drawn empty.
+  await expect(chart.page.getByTestId("chart-not-on-file").filter({ visible: true })).toContainText("test reports", SEEN);
   await chart.context.close();
 
   const admin = await pageAs(browser, QA_EMAILS.admin, `/admin/dashboard/conditions/${ortho!.id}`);
@@ -145,7 +223,7 @@ test("HPL-003: a section hidden for one patient leaves their page, stays on the 
   const reset = await post(request, "/api/admin/profile-widgets/patient", QA_EMAILS.admin, { patientId: ortho!.id, widgetKey: "reports_scans", visible: null });
   expect(reset.status()).toBe(200);
   const again = await pageAs(browser, ortho!.email, "/patient/dashboard/health-profile");
-  await expect(again.page.getByTestId("details-reports")).toBeVisible(SEEN);
+  await expect(again.page.getByTestId("details-reports").filter({ visible: true })).toBeVisible(SEEN);
   await again.context.close();
 
   // The audit trail names both changes.
@@ -160,7 +238,7 @@ test("HPL-003: a section hidden for one patient leaves their page, stays on the 
 test("HPL-004: a condition-kind choice applies to every patient of the kind, and a patient override beats it", async ({ browser, request }) => {
   expect((await post(request, "/api/admin/profile-widgets/kind", QA_EMAILS.admin, { profileKind: "ortho", widgetKey: "care_plan_history", visible: false })).status()).toBe(200);
   const own = await pageAs(browser, ortho!.email, "/patient/dashboard/health-profile");
-  await expect(own.page.getByTestId("ortho-profile")).toBeVisible(SEEN);
+  await expect(own.page.getByTestId("ortho-profile").filter({ visible: true })).toBeVisible(SEEN);
   await expect(own.page.getByTestId("details-recommendations")).toHaveCount(0);
   await own.context.close();
   expect((await post(request, "/api/admin/profile-widgets/kind", QA_EMAILS.admin, { profileKind: "ortho", widgetKey: "care_plan_history", visible: null })).status()).toBe(200);
@@ -210,7 +288,7 @@ test("HPL-007: Settings finds one patient by name, changes their own layout with
   await context.close();
 
   const own = await pageAs(browser, ortho!.email, "/patient/dashboard/health-profile");
-  await expect(own.page.getByTestId("ortho-profile")).toBeVisible(SEEN);
+  await expect(own.page.getByTestId("ortho-profile").filter({ visible: true })).toBeVisible(SEEN);
   await expect(own.page.getByTestId("details-reports")).toHaveCount(0);
   await own.context.close();
 

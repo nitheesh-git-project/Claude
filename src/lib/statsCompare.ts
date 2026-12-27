@@ -33,6 +33,14 @@ const FLAT_BELOW_PCT = 0.5;
 export function compareFigures(now: number, before: number, against: string, better: BetterWay): BentoDelta {
   const n = Number.isFinite(now) ? now : 0;
   const b = Number.isFinite(before) ? before : 0;
+  // Below zero on either side (more went back than came in) there is no honest
+  // percentage, only which way it moved.
+  if (n !== b && (n < 0 || b < 0)) {
+    const dir = n > b ? "up" : "down";
+    const word = dir === "up" ? "Higher" : "Lower";
+    const sense = better === "none" ? "neutral" : dir === better ? "good" : "bad";
+    return { dir, pct: null, text: `${dir === "up" ? "▲" : "▼"} ${word}`, against, sense, aria: `${word} ${against}` };
+  }
   if (b <= 0) {
     if (n <= 0) return { dir: "flat", pct: null, text: "No change", against, sense: "neutral", aria: `No change ${against}` };
     const sense = better === "none" ? "neutral" : better === "up" ? "good" : "bad";

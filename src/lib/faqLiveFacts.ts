@@ -3,7 +3,7 @@
 // The FAQ is admin-typed text (Settings -> Public Site -> FAQ), and staging's
 // answered "do you visit me, and what does it cost?" with a pincode and two
 // rupee figures (600020, ₹499 + ₹100 travel) that had long stopped being
-// true: coverage and prices are catalog rows (Catalog -> Service areas,
+// true: coverage and prices are catalog rows (Prices & areas -> Home-visit areas,
 // Catalog -> Conditions -> Home visits) that move without anyone reopening
 // the FAQ. Two halves here:
 //

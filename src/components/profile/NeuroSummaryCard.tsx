@@ -1,3 +1,4 @@
+import { saidAbove } from "@/lib/saidAbove";
 import { isAnswered, parseMultiSelect, type IntakeQuestion } from "@/lib/conditionIntake";
 import { profileKindFor } from "@/lib/profileKind";
 
@@ -48,9 +49,12 @@ function GenericAnswer({ question, value }: { question: IntakeQuestion; value: s
 export default function NeuroSummaryCard({
   questions,
   data,
+  lineAbove = null,
 }: {
   questions: IntakeQuestion[];
   data: Record<string, string>;
+  /** What the page has already said the patient came in with (saidAbove.ts). */
+  lineAbove?: string | null;
 }) {
   const byKey = new Map(questions.map((q) => [q.key, q]));
   const value = (key: string) => (data[key] ?? "").trim();
@@ -91,20 +95,27 @@ export default function NeuroSummaryCard({
   ]);
   const extras = questions.filter((q) => !designedKeys.has(q.key) && isAnswered(q, data));
 
+  const headlineAbove = saidAbove(diagnosis, lineAbove);
+
   return (
     <div className="space-y-4">
+      {(!headlineAbove || subtype || affectedSide || mobility || independence !== null) && (
       <div className="rounded-2xl border border-slate-200 bg-gradient-to-br from-violet-50/80 via-white to-white p-4 sm:p-5">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-violet-700">
-          {byKey.get("neuro_diagnosis")?.shortLabel ?? "Condition & onset"}
-        </p>
-        {diagnosis ? (
-          <p className="mt-1.5 font-display text-lg font-bold leading-snug text-slate-800">
-            {diagnosis}
-          </p>
-        ) : (
-          <p className="mt-1.5 text-sm text-slate-500">Not answered yet</p>
+        {!headlineAbove && (
+          <>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-violet-700">
+              {byKey.get("neuro_diagnosis")?.shortLabel ?? "Condition & onset"}
+            </p>
+            {diagnosis ? (
+              <p className="mt-1.5 font-display text-lg font-bold leading-snug text-slate-800">
+                {diagnosis}
+              </p>
+            ) : (
+              <p className="mt-1.5 text-sm text-slate-500">Not answered yet</p>
+            )}
+          </>
         )}
-        <div className="mt-3 flex flex-wrap items-center gap-2">
+        <div className={`flex flex-wrap items-center gap-2 ${headlineAbove ? "" : "mt-3"}`}>
           {subtype && (
             <span
               className="inline-flex items-center gap-1.5 rounded-full border border-violet-200 bg-violet-50 px-3 py-1 text-xs font-bold text-violet-800"
@@ -161,6 +172,7 @@ export default function NeuroSummaryCard({
           </div>
         )}
       </div>
+      )}
 
       {parkinsons && (
         <div className="rounded-2xl border border-violet-100 bg-violet-50/40 p-4 sm:p-5" data-testid="neuro-pd-summary">

@@ -234,7 +234,7 @@ export function PatientProgrammeScene() {
         )}
         {phase >= 2 && (
           <motion.div key="book" {...swap} className="space-y-2">
-            <FeedRow icon="fa-calendar-plus" tone="warn" title={`${6 - booked} sessions still to book`} detail={`${F.programme} - you've paid for these. Pick your times whenever suits you.`} highlight />
+            <FeedRow icon="fa-calendar-plus" tone="warn" title={`${6 - booked} sessions left to book`} detail={`${F.programme} - pick your times whenever suits you.`} highlight />
             {booked > 0 && (
               <FeedRow icon="fa-hourglass-half" tone="info" title="Video session booked - confirming your physiotherapist" detail={F.whenNext} delay={0.2} />
             )}
@@ -362,7 +362,7 @@ export function PatientHealthReadyScene() {
               </div>
             </motion.div>
             <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ ...SPRING, delay: 0.2 }} className={`rounded-xl border p-2 ${phase === 3 ? "border-teal-400 ring-2 ring-teal-400/30" : "border-slate-200"}`}>
-              <p className="text-[9px] font-bold uppercase text-teal-700">Are you getting better?</p>
+              <p className="text-[9px] font-bold uppercase text-teal-700">Am I getting better?</p>
               <div className="h-20">
                 <ProgressChart values={[7, 6, 4, 3]} shown={phase === 3 ? 4 : 2} />
               </div>

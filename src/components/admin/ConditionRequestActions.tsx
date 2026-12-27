@@ -92,7 +92,7 @@ export default function ConditionRequestActions({
             disabled={isPending}
             className="bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition"
           >
-            {isPending ? "Declining..." : "Confirm Decline"}
+            {isPending ? "Declining..." : "Decline"}
           </button>
         </div>
       </div>

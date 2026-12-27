@@ -62,7 +62,7 @@ export default function NeuroExamPanel({
     <button
       type="button"
       onClick={() => setRecording(true)}
-      className="min-h-[44px] rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
+      className="min-h-[44px] rounded-xl border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 px-4 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
     >
       <i aria-hidden className="fa-solid fa-notes-medical mr-1.5" />
       {exams.length === 0 ? "Record an examination" : "Record a re-examination"}
@@ -88,6 +88,9 @@ export default function NeuroExamPanel({
         </p>
       </div>
     );
+  } else if (!selected && clinician && recordButton) {
+    // The card's own line says what goes in one; the button is the way to it.
+    body = recordButton;
   } else if (!selected) {
     body = (
       <EmptyState
@@ -95,12 +98,9 @@ export default function NeuroExamPanel({
         title={clinician ? "No neurological examination recorded yet" : "No examination recorded yet"}
         body={
           clinician
-            ? record
-              ? "Record tone, power, reflexes, sensation, coordination, balance and gait from a session you've run. Each re-examination is compared with the one before it."
-              : "Examinations appear here as the treating therapist records them."
+            ? "Examinations appear here as the treating therapist records them."
             : "After your therapist examines you, what they found - strength, stiffness, balance and walking - appears here, and how it changes over time."
         }
-        action={recordButton || undefined}
       />
     );
   } else {

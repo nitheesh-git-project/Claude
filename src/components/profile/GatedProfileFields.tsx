@@ -1,10 +1,13 @@
 "use client";
 
-import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useOptimistic, useRef, useState, useTransition } from "react";
 import { useRouter } from "@/lib/useRouter";
 import { createClient } from "@/lib/supabase/client";
 import PhoneNumberField from "@/components/PhoneNumberField";
 import { validateProfileChanges } from "@/lib/profileChangeValidation";
+import { formatClinicDate } from "@/lib/formatDateTime";
+import ProfileRows from "@/components/profile/ProfileRows";
+import { PROFILE_PRIMARY, PROFILE_SECONDARY } from "@/components/profile/profileButtons";
 
 type FieldConfig = {
   name: string;
@@ -26,12 +29,18 @@ export default function GatedProfileFields({
   fields,
   currentValues,
   fieldStatus,
+  readFirst = false,
 }: {
   userId: string;
   fields: FieldConfig[];
   currentValues: Record<string, string>;
   fieldStatus: FieldStatusMap;
+  /** Show the details as they stand, with one Edit button, instead of opening
+   *  as a form (the patient's profile). */
+  readFirst?: boolean;
 }) {
+  const [editing, setEditing] = useState(!readFirst);
+  const baseId = useId();
   const [values, setValues] = useState<Record<string, string>>(currentValues);
   const [withdrawingId, setWithdrawingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -160,6 +169,7 @@ export default function GatedProfileFields({
         touchedRef.current.delete(name);
       }
       setJustSubmitted(true);
+      if (readFirst) setEditing(false);
       router.refresh();
     });
   }
@@ -182,28 +192,89 @@ export default function GatedProfileFields({
     });
   }
 
+  function handleCancel() {
+    touchedRef.current.clear();
+    setValues(currentValues);
+    setError(null);
+    setEditing(false);
+  }
+
+  const shown = (f: FieldConfig, value: unknown) => {
+    const text = value === null || value === undefined ? "" : String(value);
+    return f.type === "date" && text ? formatClinicDate(text) : text;
+  };
+
+  const withdrawButton = (requestId: string, name: string) => (
+    <button
+      type="button"
+      onClick={() => handleWithdraw(requestId, name)}
+      disabled={withdrawingId === requestId}
+      className="inline-flex min-h-11 shrink-0 items-center rounded px-1 text-sm font-semibold text-red-700 underline underline-offset-2 disabled:opacity-60"
+    >
+      {withdrawingId === requestId ? "Taking it back…" : "Take it back"}
+    </button>
+  );
+
+  const sentNote = justSubmitted && (
+    <div role="status" className="rounded-lg border border-teal-200 bg-teal-50 p-3 text-teal-800">
+      Sent. The clinic will check it, and it shows here once they have.
+    </div>
+  );
+
+  if (!editing) {
+    return (
+      <div className="space-y-3 text-sm">
+        {error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-red-700">{error}</div>}
+        {sentNote}
+        <ProfileRows
+          rows={fields.map((f) => {
+            const status = optimisticFieldStatus[f.name];
+            return {
+              label: f.label,
+              value: shown(f, currentValues[f.name]),
+              note:
+                status?.status === "pending" ? (
+                  <span className="flex flex-wrap items-center justify-between gap-x-3 text-amber-900">
+                    <span>
+                      You asked to change this to <strong>{shown(f, status.newValue) || "nothing"}</strong>. The clinic is checking.
+                    </span>
+                    {withdrawButton(status.requestId, f.name)}
+                  </span>
+                ) : status?.status === "declined" && status.notes ? (
+                  <span className="text-red-700">
+                    <span className="font-semibold">Your last change wasn&apos;t accepted:</span> {status.notes}
+                  </span>
+                ) : null,
+            };
+          })}
+        />
+        {editableFields.length > 0 && (
+          <button type="button" onClick={() => { setJustSubmitted(false); setEditing(true); }} className={PROFILE_SECONDARY}>
+            Edit
+          </button>
+        )}
+      </div>
+    );
+  }
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-3 text-xs">
+    <form onSubmit={handleSubmit} className="space-y-3 text-sm">
       {error && (
-        <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-red-700">
+        <div role="alert" className="bg-red-50 border border-red-200 rounded-lg p-3 text-red-700">
           {error}
         </div>
       )}
-      {justSubmitted && (
-        <div className="bg-teal-50 border border-teal-200 rounded-lg p-3 text-teal-800">
-          Your request has been submitted for admin review.
-        </div>
-      )}
+      {sentNote}
       {fields.map((f) => {
         const status = optimisticFieldStatus[f.name];
         const isLocked = status?.status === "pending";
         return (
           <div key={f.name}>
-            <label className="flex items-center gap-2 font-semibold mb-1">
+            <label htmlFor={isLocked || f.type === "phone" ? undefined : `${baseId}-${f.name}`} className="flex items-center gap-2 font-semibold mb-1">
               {f.label}
               {isLocked && (
-                <span className="text-[10px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">
-                  Pending Review
+                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[13px] font-semibold text-amber-800">
+                  Clinic is checking
                 </span>
               )}
             </label>
@@ -213,22 +284,16 @@ export default function GatedProfileFields({
                 <span className="text-slate-700 font-semibold">
                   {status.newValue === null || status.newValue === undefined || status.newValue === ""
                     ? "-"
-                    : String(status.newValue)}
+                    : shown(f, status.newValue)}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => handleWithdraw(status.requestId, f.name)}
-                  disabled={withdrawingId === status.requestId}
-                  className="text-[11px] text-red-600 font-semibold hover:underline disabled:opacity-60 shrink-0"
-                >
-                  {withdrawingId === status.requestId ? "Withdrawing..." : "Withdraw"}
-                </button>
+                {withdrawButton(status.requestId, f.name)}
               </div>
             ) : f.type === "select" ? (
               <select
+                id={`${baseId}-${f.name}`}
                 value={values[f.name] ?? ""}
                 onChange={(e) => setField(f.name, e.target.value)}
-                className="w-full p-2.5 rounded-lg border border-slate-300 bg-white"
+                className="w-full min-h-11 p-2.5 rounded-lg border border-slate-300 bg-white"
               >
                 <option value="" disabled hidden>
                   Select {f.label}
@@ -247,18 +312,19 @@ export default function GatedProfileFields({
               />
             ) : (
               <input
+                id={`${baseId}-${f.name}`}
                 type={f.type}
                 value={values[f.name] ?? ""}
                 min={f.min}
                 max={f.max}
                 onChange={(e) => setField(f.name, e.target.value)}
-                className="w-full p-2.5 rounded-lg border border-slate-300"
+                className="w-full min-h-11 p-2.5 rounded-lg border border-slate-300"
               />
             )}
 
             {status?.status === "declined" && status.notes && (
               <p className="text-red-600 mt-1">
-                <span className="font-semibold">Last request declined:</span> {status.notes}
+                <span className="font-semibold">Your last change wasn&apos;t accepted:</span> {status.notes}
               </p>
             )}
           </div>
@@ -266,16 +332,17 @@ export default function GatedProfileFields({
       })}
       {editableFields.length > 0 && (
         <>
-          <p className="text-[11px] text-slate-500">
-            Changes to these fields need admin approval before they take effect.
-          </p>
-          <button
-            type="submit"
-            disabled={isPending}
-            className="w-full bg-slate-800 hover:bg-slate-900 disabled:opacity-60 text-white font-bold py-2.5 rounded-xl transition"
-          >
-            {isPending ? "Submitting..." : "Request Changes"}
-          </button>
+          <p className="text-sm text-slate-600">The clinic checks a change here before it shows.</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" disabled={isPending} className={PROFILE_PRIMARY}>
+              {isPending ? "Sending…" : "Send to the clinic"}
+            </button>
+            {readFirst && (
+              <button type="button" onClick={handleCancel} disabled={isPending} className={PROFILE_SECONDARY}>
+                Cancel
+              </button>
+            )}
+          </div>
         </>
       )}
     </form>

@@ -4,9 +4,8 @@ import { useState } from "react";
 import { computePackageCounts, patientExpiryNotice } from "@/lib/packageProgress";
 import PackageDetailModal from "@/components/packages/PackageDetailModal";
 import PackageBulkScheduler from "@/components/packages/PackageBulkScheduler";
-import ProgrammeIdChip from "@/components/dashboard/ProgrammeIdChip";
 import type { ProgrammeTag } from "@/lib/programmeId";
-import ProgrammeCover from "@/components/packages/ProgrammeCover";
+import OwnedProgrammeCard from "@/components/packages/OwnedProgrammeCard";
 import type { ProgrammeCoverImage } from "@/lib/programmeDisplay";
 
 export type PatientPackageCard = {
@@ -41,10 +40,13 @@ export type PatientPackageCard = {
 // (PackageBulkScheduler, PackageDetailModal) rather than inline here, so
 // the card itself stays scannable across several owned packages at once.
 export default function PatientPackageWidget({
+  heading,
   purchases,
   bulkScheduleMax,
   expiryReminderDays,
 }: {
+  /** Only when the page shows more than one list. */
+  heading?: string;
   purchases: PatientPackageCard[];
   bulkScheduleMax: number;
   // Admin-configured (Settings -> Programmes) -- the programme's expiry is
@@ -69,9 +71,9 @@ export default function PatientPackageWidget({
     : null;
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-      <h2 className="font-display font-bold text-lg text-slate-800 mb-4">Your programmes</h2>
-      <div className="grid gap-4 sm:grid-cols-2">
+    <div>
+      {heading && <h2 className="mb-3 px-1 text-lg font-bold text-slate-900">{heading}</h2>}
+      <div className={`grid gap-4 ${purchases.length > 1 ? "lg:grid-cols-2" : ""}`}>
         {purchases.map((p) => {
           const counts = computePackageCounts({
             sessionCount: p.sessionCount,
@@ -83,72 +85,22 @@ export default function PatientPackageWidget({
             p.status === "active"
               ? patientExpiryNotice(p.expiresAt, counts.pending, now, expiryReminderDays)
               : null;
-          const progressPercent =
-            p.sessionCount > 0 ? Math.round(((counts.completed + counts.scheduled) / p.sessionCount) * 100) : 0;
 
           return (
-            <div key={p.id} className="overflow-hidden rounded-xl border border-slate-200">
-              {/* Shown whole rather than cropped into a strip (ProgrammeCover),
-                  and the same photo the recommendation carried. */}
-              <ProgrammeCover
-                src={p.cover?.src}
-                focalX={p.cover?.focalX}
-                focalY={p.cover?.focalY}
-                className="h-40"
-                testId="programme-cover"
-              />
-              <div className="space-y-2 p-4 text-xs">
-                <div className="flex items-start justify-between gap-2">
-                  <p className="text-sm font-bold text-slate-900">{p.title}</p>
-                  <span className="shrink-0 capitalize text-[11px] font-semibold text-slate-500">{p.status}</span>
-                </div>
-                {p.programmeTag ? (
-                  <p className="flex flex-wrap items-center gap-1.5 text-slate-500">
-                    <ProgrammeIdChip tag={p.programmeTag} />
-                    <span>Quote this ID if you contact the clinic.</span>
-                  </p>
-                ) : (
-                  p.purchaseCode && <p className="font-mono text-slate-500">{p.purchaseCode}</p>
-                )}
-
-                <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
-                  <div className="h-full bg-teal-600" style={{ width: `${progressPercent}%` }} />
-                </div>
-                <p className="text-slate-500">
-                  {counts.completed} completed · {counts.scheduled} scheduled · {counts.pending} pending
-                </p>
-
-                {p.therapistName && (
-                  <p className="text-slate-500">
-                    <i className="fa-solid fa-user-doctor mr-1.5 text-teal-600" />
-                    {p.therapistName}
-                  </p>
-                )}
-                {expiryNotice && (
-                  <p className="flex items-center gap-1.5 rounded-lg bg-amber-50 px-2 py-1 font-semibold text-amber-800">
-                    <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" />
-                    {expiryNotice}
-                  </p>
-                )}
-
-                <div className="flex items-center gap-3 pt-2">
-                  {counts.pending > 0 && p.status === "active" && (
-                    <button
-                      onClick={() => setSchedulingId(p.id)}
-                      className="rounded-lg bg-teal-700 px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-teal-800"
-                    >
-                      Schedule sessions
-                    </button>
-                  )}
-                  <button
-                    onClick={() => setDetailId(p.id)}
-                    className="text-[11px] font-semibold text-teal-700 hover:underline"
-                  >
-                    Manage
-                  </button>
-                </div>
-              </div>
-            </div>
+            <OwnedProgrammeCard
+              key={p.id}
+              title={p.title}
+              cover={p.cover}
+              programmeTag={p.programmeTag}
+              purchaseCode={p.purchaseCode}
+              status={p.status}
+              counts={counts}
+              noun="session"
+              therapistName={p.therapistName}
+              expiryNotice={expiryNotice}
+              onBook={() => setSchedulingId(p.id)}
+              onManage={() => setDetailId(p.id)}
+            />
           );
         })}
       </div>

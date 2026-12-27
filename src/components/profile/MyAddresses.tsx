@@ -6,6 +6,7 @@ import { useRouter } from "@/lib/useRouter";
 import { useConfirm } from "@/lib/useConfirm";
 import { formatAddressBlock } from "@/lib/formatAddress";
 import { forgetDraft } from "@/lib/textDrafts";
+import { PROFILE_PRIMARY, PROFILE_SECONDARY } from "@/components/profile/profileButtons";
 
 export type SavedAddress = {
   id: string;
@@ -22,7 +23,7 @@ export type SavedAddress = {
 };
 
 function inputCls() {
-  return "w-full p-2.5 rounded-lg border border-slate-300 text-xs focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-100";
+  return "w-full p-2.5 rounded-lg border border-slate-300 bg-white min-h-11 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-100";
 }
 
 function AddressForm({
@@ -86,7 +87,7 @@ function AddressForm({
     <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block">
-          <span className="text-[11px] font-semibold text-slate-600">Label</span>
+          <span className="text-sm font-semibold text-slate-700">Label</span>
           <input
             value={label}
             onChange={(e) => setLabel(e.target.value)}
@@ -95,7 +96,7 @@ function AddressForm({
           />
         </label>
         <label className="block">
-          <span className="text-[11px] font-semibold text-slate-600">Pincode</span>
+          <span className="text-sm font-semibold text-slate-700">Pincode</span>
           <input
             value={pincode}
             onChange={(e) => setPincode(e.target.value)}
@@ -106,42 +107,42 @@ function AddressForm({
       </div>
 
       <label className="block">
-        <span className="text-[11px] font-semibold text-slate-600">
+        <span className="text-sm font-semibold text-slate-700">
           Flat / house number and street
         </span>
         <input value={line1} onChange={(e) => setLine1(e.target.value)} className={inputCls()} />
       </label>
 
       <label className="block">
-        <span className="text-[11px] font-semibold text-slate-600">Area / locality</span>
+        <span className="text-sm font-semibold text-slate-700">Area / locality</span>
         <input value={line2} onChange={(e) => setLine2(e.target.value)} className={inputCls()} />
       </label>
 
       <label className="block">
-        <span className="text-[11px] font-semibold text-slate-600">Nearest landmark</span>
+        <span className="text-sm font-semibold text-slate-700">Nearest landmark</span>
         <input
           value={landmark}
           onChange={(e) => setLandmark(e.target.value)}
           className={inputCls()}
         />
-        <span className="mt-1 block text-[10px] text-slate-500">
-          This is what actually helps your therapist find you.
+        <span className="mt-1 block text-sm text-slate-600">
+          This helps your physiotherapist find you.
         </span>
       </label>
 
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block">
-          <span className="text-[11px] font-semibold text-slate-600">City</span>
+          <span className="text-sm font-semibold text-slate-700">City</span>
           <input value={city} onChange={(e) => setCity(e.target.value)} className={inputCls()} />
         </label>
         <label className="block">
-          <span className="text-[11px] font-semibold text-slate-600">State</span>
+          <span className="text-sm font-semibold text-slate-700">State</span>
           <input value={state} onChange={(e) => setState(e.target.value)} className={inputCls()} />
         </label>
       </div>
 
       <label className="block">
-        <span className="text-[11px] font-semibold text-slate-600">
+        <span className="text-sm font-semibold text-slate-700">
           Phone to call on arrival
         </span>
         <input
@@ -153,7 +154,7 @@ function AddressForm({
       </label>
 
       <label className="block">
-        <span className="text-[11px] font-semibold text-slate-600">How to get in</span>
+        <span className="text-sm font-semibold text-slate-700">How to get in</span>
         <textarea data-draft={`address:${address?.id ?? "new"}:access-notes`}
           value={accessNotes}
           onChange={(e) => setAccessNotes(e.target.value)}
@@ -170,21 +171,21 @@ function AddressForm({
             checked={isDefault}
             onChange={(e) => setIsDefault(e.target.checked)}
           />
-          <span className="text-[11px] text-slate-600">Use this address by default</span>
+          <span className="text-sm text-slate-700">Use this address by default</span>
         </label>
       )}
 
-      {error && <p className="text-xs text-red-600">{error}</p>}
+      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
 
       <div className="flex items-center gap-3">
         <button
           onClick={handleSave}
           disabled={isPending}
-          className="rounded-lg bg-teal-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-teal-700 disabled:opacity-60"
+          className={PROFILE_PRIMARY}
         >
-          {isPending ? "Saving..." : address ? "Save changes" : "Add address"}
+          {isPending ? "Saving…" : address ? "Save changes" : "Add address"}
         </button>
-        <button onClick={onDone} className="text-xs text-slate-500 hover:underline">
+        <button onClick={onDone} className={PROFILE_SECONDARY}>
           Cancel
         </button>
       </div>
@@ -222,19 +223,13 @@ export default function MyAddresses({ addresses }: { addresses: SavedAddress[] }
 
   return (
     <div className="space-y-3">
-      <div>
-        <h2 className="font-display font-bold text-lg text-slate-800">My Addresses</h2>
-        <p className="mt-1 text-xs text-slate-500">
-          Where a therapist comes for a home visit. You can change these any time - no approval
-          needed.
-        </p>
-      </div>
+      <p className="text-sm text-slate-600">
+        {addresses.length === 0
+          ? "Where your physiotherapist comes for a home visit. You can also add one while booking."
+          : "Where your physiotherapist comes for a home visit."}
+      </p>
 
-      {addresses.length === 0 && !adding ? (
-        <p className="py-4 text-center text-xs text-slate-500">
-          No saved addresses yet. You can also add one while booking a home visit.
-        </p>
-      ) : (
+      {addresses.length > 0 && (
         <ul className="space-y-2">
           {addresses.map((a) =>
             editingId === a.id ? (
@@ -244,13 +239,13 @@ export default function MyAddresses({ addresses }: { addresses: SavedAddress[] }
             ) : (
               <li
                 key={a.id}
-                className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-slate-200 p-4 text-xs"
+                className="flex flex-wrap items-start justify-between gap-3 rounded-xl bg-slate-50 p-4 text-sm"
               >
                 <div>
                   <p className="font-bold text-slate-900">
                     {a.label || "Address"}
                     {a.is_default && (
-                      <span className="ml-2 rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-semibold text-teal-700">
+                      <span className="ml-2 rounded-full bg-teal-100 px-2 py-0.5 text-[13px] font-semibold text-teal-800">
                         Default
                       </span>
                     )}
@@ -261,8 +256,8 @@ export default function MyAddresses({ addresses }: { addresses: SavedAddress[] }
                     </p>
                   ))}
                   {a.access_notes && (
-                    <p className="mt-1 text-slate-500">
-                      <span className="font-semibold text-slate-500">Getting in:</span>{" "}
+                    <p className="mt-1 text-slate-600">
+                      <span className="font-semibold">Getting in:</span>{" "}
                       {a.access_notes}
                     </p>
                   )}
@@ -270,14 +265,14 @@ export default function MyAddresses({ addresses }: { addresses: SavedAddress[] }
                 <div className="flex items-center gap-3">
                   <button
                     onClick={() => setEditingId(a.id)}
-                    className="text-[11px] font-semibold text-teal-700 hover:underline"
+                    className="inline-flex min-h-11 items-center rounded px-1 text-sm font-semibold text-teal-800 underline underline-offset-2"
                   >
                     Edit
                   </button>
                   <button
                     onClick={() => handleRemove(a.id)}
                     disabled={isPending}
-                    className="text-[11px] font-semibold text-red-600 hover:underline disabled:opacity-60"
+                    className="inline-flex min-h-11 items-center rounded px-1 text-sm font-semibold text-red-700 underline underline-offset-2 disabled:opacity-60"
                   >
                     Remove
                   </button>
@@ -288,7 +283,7 @@ export default function MyAddresses({ addresses }: { addresses: SavedAddress[] }
         </ul>
       )}
 
-      {error && <p className="text-xs text-red-600">{error}</p>}
+      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
 
       {adding ? (
         <AddressForm isFirst={addresses.length === 0} onDone={() => setAdding(false)} />
@@ -297,9 +292,9 @@ export default function MyAddresses({ addresses }: { addresses: SavedAddress[] }
       ) : (
         <button
           onClick={() => setAdding(true)}
-          className="rounded-xl bg-slate-800 px-4 py-2 text-xs font-semibold text-white transition hover:bg-slate-900"
+          className={PROFILE_SECONDARY}
         >
-          + Add an address
+          Add an address
         </button>
       )}
       {dialog}

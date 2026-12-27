@@ -72,7 +72,7 @@ describe("ranges", () => {
     expect(parseStatsTab("nope")).toBe("overview");
   });
 
-  it("runs from IST midnight N days ago to the end of today, like Money -> Summary", () => {
+  it("runs from IST midnight N days ago to the end of today, like Money -> This month", () => {
     const { fromMs, toMs } = statsRangeBounds("30d", NOW);
     expect(fromMs).toBe(ist("2026-11-10T00:00:00"));
     expect(toMs).toBe(ist("2026-12-11T00:00:00"));

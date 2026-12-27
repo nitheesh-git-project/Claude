@@ -8,7 +8,7 @@ import { serverError } from "@/lib/apiError";
 // Admin confirming that cash a therapist collected has actually reached the
 // business. Between record-cash-collection and this route, the therapist is
 // holding company money on nothing but their own assertion -- this is the
-// other half of that reconciliation, and the whole reason the Cash Ledger
+// other half of that reconciliation, and the whole reason the Who to pay screen
 // tracks the two timestamps separately instead of just one "paid" flag.
 export async function POST(request: NextRequest) {
   const adminUser = await requireAdminScope("money");

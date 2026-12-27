@@ -9,6 +9,7 @@ import { formatInrCompact } from "./statsOverview";
 import {
   bentoFilterBounds,
   bentoFilterPreviousBounds,
+  bentoFiltersNoun,
   countryMatches,
   istDayStart,
   maskName,
@@ -63,6 +64,28 @@ export function within(value: string | null | undefined, b: { fromMs: number; to
 export function bounds(c: BentoCtx) {
   return bentoFilterBounds(c.f, c.nowMs);
 }
+
+/** The page's range inside a sentence: "in 30 days", "today", "so far". */
+export function noun(c: BentoCtx): string {
+  return bentoFiltersNoun(c.f);
+}
+
+/**
+ * The page's range over a log kept for `days` days only. Reaching further
+ * back than the log does is that many days, and says so, never a smaller
+ * count under a longer name.
+ */
+export function logBounds(c: BentoCtx, days: number): { fromMs: number; toMs: number; noun: string } {
+  const b = bounds(c);
+  const today = istDayStart(c.nowMs);
+  const first = today - (days - 1) * DAY_MS;
+  return b.fromMs >= first ? { ...b, noun: noun(c) } : { fromMs: first, toMs: today + DAY_MS, noun: `in ${days} days` };
+}
+
+/** How long the page's own logs are kept (statsBentoServer.ts). */
+export const LOG_DAYS = 90;
+/** The message logs: read for eight days, so seven whole ones and today. */
+export const MESSAGE_LOG_DAYS = 7;
 
 export function previousBounds(c: BentoCtx) {
   return bentoFilterPreviousBounds(c.f, c.nowMs);

@@ -92,11 +92,27 @@ export default function OrthoBodyMap({
   ) : null;
   const sideWord = (side: string | null) => (side ? `${side[0].toUpperCase()}${side.slice(1)} ` : "");
 
+  // Nobody has examined or marked anything yet: the way to the
+  // first exam, not two blank figures and a colour key for no colours.
+  if (clinician && areas.length === 0 && areaPain.length === 0 && !kneeBend && !legStrength && !straightening && !measuresFailed) {
+    return (
+      <section aria-label="Body map" className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="font-display text-lg font-bold text-slate-900">Pain Map</h2>
+            {!record && <p className="mt-0.5 text-sm text-slate-700">No area has been scored yet. It fills in at the first exam.</p>}
+          </div>
+        {record && <PainMapExplorer assessments={assessments} areaPain={areaPain} showStandings={false} figure={false} record={record} sideWords="short" />}
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section aria-label="Body map" className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="font-display text-lg font-bold text-slate-900">{clinician ? "Pain Map" : "Your body map"}</h2>
+          <h2 className="details-title font-display text-lg font-bold text-slate-900">{clinician ? "Pain Map" : "Your body map"}</h2>
           <p className="mt-0.5 text-sm text-slate-700">
             {clinician
               ? "Scored at each exam. Tap a marked point for that area's detail."
@@ -146,12 +162,12 @@ export default function OrthoBodyMap({
             <h3 className="text-sm font-bold text-slate-900">Area by area</h3>
             {areas.length === 0 ? (
               <p className="mt-2 rounded-xl border border-dashed border-slate-300 bg-slate-50/60 px-4 py-4 text-sm text-slate-700">
-                {clinician ? "No area has been scored yet. Record an exam to start the body map." : "Your physiotherapist scores each painful area at an exam. They appear here after that."}
+                {clinician ? "No area has been scored yet." : "Your physiotherapist scores each painful area at an exam. They appear here after that."}
               </p>
             ) : (
               <ul className="mt-2 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
                 {areas.map((a) => (
-                  <li key={a.key} className={`min-w-0 rounded-xl border border-slate-200 p-3 ${clinician ? "" : "min-h-[48px]"}`}>
+                  <li key={a.key} className={`min-w-0 rounded-xl p-3 ${clinician ? "border border-slate-200" : "min-h-[48px] bg-slate-50"}`}>
                     <div className={`flex items-baseline justify-between gap-2 font-semibold text-slate-900 ${clinician ? "text-sm" : "text-base"}`}>
                       <span className="min-w-0 [overflow-wrap:anywhere]">{a.label}</span>
                       <span className="shrink-0">{a.nowText}</span>

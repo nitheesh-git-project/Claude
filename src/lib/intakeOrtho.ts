@@ -36,7 +36,7 @@ export const ORTHO_INTAKE_QUESTIONS: IntakeQuestion[] = [
     label: "Overall severity right now (0 = none, 10 = worst pain you can imagine)",
     shortLabel: "Severity today",
     helpText:
-      "Just how you feel today, as one number. Your therapist re-asks this over time, so it becomes the measure of whether treatment is working.",
+      "Just how you feel today, as one number. It is asked again over time, so it becomes the measure of whether treatment is working.",
     inputType: "scale_0_10",
     required: true,
   },

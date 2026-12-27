@@ -60,6 +60,10 @@ export type CourseRate = {
   categoryId: string;
   categoryTitle: string;
   imageUrl: string | null;
+  /** The cover's focal point, for the picker's thumbnail. Display only: never
+   *  frozen into a snapshot. */
+  focalX?: number | null;
+  focalY?: number | null;
   perSessionPaise: number;
   sessionDurationMinutes: number | null;
   validityDays: number | null;

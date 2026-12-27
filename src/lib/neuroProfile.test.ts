@@ -297,7 +297,7 @@ describe("the generated sentences", () => {
     expect(text).toMatch(/Your balance score has improved from 28 to 46 out of 56/);
     expect(text).toMatch(/above the fall-risk line of 45/);
     expect(text).toMatch(/Walking speed has improved from 0.4 m\/s to 0.71 m\/s/);
-    expect(text).toMatch(/No falls are written down/);
+    expect(text).toMatch(/No falls are written in the diary/);
     expect(neuroStandSummary({ ...base, diary: null })).not.toMatch(/falls/);
     expect(neuroStandSummary({ ...base, series: [], diary: null })).toBeNull();
   });

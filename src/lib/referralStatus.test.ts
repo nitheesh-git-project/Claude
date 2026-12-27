@@ -2,6 +2,8 @@ import { describe, it, expect } from "vitest";
 import {
   REFERRAL_STATUSES,
   formatReferralStatus,
+  partnerReferralStatusLabel,
+  referralStatusTone,
   isReferralAccepted,
   isReferralClosed,
   isReferralWithClinic,
@@ -16,6 +18,13 @@ describe("referral statuses", () => {
     for (const s of REFERRAL_STATUSES) {
       expect(formatReferralStatus(s)).not.toBe(s);
     }
+  });
+
+  it("never shows a partner a closed referral in the colour of a good one", () => {
+    const good = referralStatusTone("converted");
+    for (const s of REFERRAL_STATUSES) if (s !== "converted") expect(referralStatusTone(s), s).not.toBe(good);
+    expect(referralStatusTone("declined")).toBe("bad");
+    expect(partnerReferralStatusLabel("pending_review")).toBe("Waiting on the clinic");
   });
 
   it("does not invent a label for a status that does not exist", () => {

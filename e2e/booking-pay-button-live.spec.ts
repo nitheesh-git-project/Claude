@@ -61,7 +61,7 @@ test.describe("the pay button on Step 3", () => {
   /** The step's primary control, whatever its label resolves to. */
   function payButton(page: import("@playwright/test").Page) {
     return page.getByRole("button", {
-      name: /Request Booking|Pay .* Now|Confirm booking/i,
+      name: /Pay .* Now|Confirm booking/i,
     });
   }
 

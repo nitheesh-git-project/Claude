@@ -40,7 +40,9 @@ export function treatedLineFromRun(protocolTitle: string, rows: readonly ResultR
 }
 
 function lowerFirst(text: string): string {
-  return text && /^[A-Z][a-z]/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text;
+  const first = text && /^[A-Z][a-z]/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text;
+  // The second side of "Right: 80° · Left: 110°" is mid-sentence too.
+  return first.replace(/· (Right|Left):/g, (all) => all.toLowerCase());
 }
 
 /** What "Finish this session" has done so far, for its three-line checklist. */

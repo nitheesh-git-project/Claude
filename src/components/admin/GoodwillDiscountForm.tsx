@@ -178,7 +178,7 @@ export default function GoodwillDiscountForm({
           type="button"
           onClick={submit}
           disabled={isPending || !valid}
-          className="rounded-lg bg-slate-800 px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-slate-900 disabled:opacity-50"
+          className="rounded-lg bg-teal-700 px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-teal-800 disabled:opacity-50"
         >
           {isPending ? "Applying…" : "Apply"}
         </button>

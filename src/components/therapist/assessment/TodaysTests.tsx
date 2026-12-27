@@ -5,6 +5,7 @@ import { CHECK_MENU_LABELS } from "@/lib/checkLibrary";
 import {
   CHECK_MINUTES_AMBER,
   CHOSEN_TESTS_MAX,
+  byPosition,
   chosenMinutes,
   optionGroups,
   searchOptions,
@@ -17,7 +18,8 @@ import {
  * line with the minutes, and Change to tick or untick. The ticked-for-you
  * tests are the protocol's own and the area's recommended ones; a test the
  * intake makes unsafe is never ticked and says why. The order is the list's
- * order, so the check runs top to bottom as it reads. Change opens the whole
+ * order within a position, so the patient sits, lies down and stands up once
+ * each. Change opens the whole
  * library for this kind of patient: this check's own areas first, then "More
  * from the library" (folded), with a search over every test's name, what it
  * finds and its area.
@@ -43,12 +45,12 @@ export default function TodaysTests({
   const names = chosen.map((id) => byId.get(id)?.title).filter((t): t is string => !!t);
   const isSuggested = chosen.length === choices.recommended.length && choices.recommended.every((id) => picked.has(id));
 
-  // In the list's order, so ticking a test never reshuffles the check.
+  // By position, then the list's order (checkPlan.ts byPosition).
   function toggle(id: string) {
     const next = new Set(picked);
     if (next.has(id)) next.delete(id);
     else if (!full) next.add(id);
-    onChange(choices.options.map((o) => o.id).filter((x) => next.has(x)));
+    onChange(byPosition(choices.options, next));
   }
 
   const groups = optionGroups(choices.options);
@@ -72,6 +74,7 @@ export default function TodaysTests({
       {long && (
         <p className="mt-1.5 text-sm text-amber-900">Over {CHECK_MINUTES_AMBER} minutes. A long check tires people; keep the ones that answer today{"'"}s question.</p>
       )}
+      {names.length > 1 && <p className="mt-1 text-sm text-slate-700">In this order: sitting, then lying, then standing and walking.</p>}
       <div className="mt-2 flex flex-wrap gap-x-4">
         <button
           type="button"

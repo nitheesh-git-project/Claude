@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cancelDialogMessage, describeCancelOutcome, hoursUntil, patientCancelMessage, type CancelOutcomeInput } from "./cancelOutcome";
+import { cancelDialogMessage, describeCancelOutcome, hoursUntil, patientCancelDialog, type CancelOutcomeInput } from "./cancelOutcome";
 
 const NOW = Date.parse("2026-06-01T06:00:00Z");
 const inHours = (h: number) => new Date(NOW + h * 3_600_000).toISOString();
@@ -69,7 +69,9 @@ describe("describeCancelOutcome", () => {
   });
 });
 
-describe("patientCancelMessage", () => {
+const patientCancelMessage = (input: Parameters<typeof patientCancelDialog>[0]) => patientCancelDialog(input).money;
+
+describe("patientCancelDialog", () => {
   const unpaid = { ...base, paidDirect: false, viaProgramme: false, refundablePaise: 0 };
 
   it("tells a pay-later patient nothing is owed, even inside the window", () => {
@@ -85,17 +87,57 @@ describe("patientCancelMessage", () => {
   it("names the refund for a paid session outside the window, and the window inside it", () => {
     const paid = { ...base, paidDirect: true, refundablePaise: 49_900, payLater: false };
     expect(patientCancelMessage({ ...paid, slotTime: inHours(30) })).toContain("₹499 will be refunded");
-    expect(patientCancelMessage({ ...paid, slotTime: inHours(5) })).toContain("within 24 hours of your session, so it won't be refunded");
+    expect(patientCancelMessage({ ...paid, slotTime: inHours(5) })).toContain("less than 24 hours away, so the ₹499 you paid won't come back");
   });
 
   it("uses the clinic's own window, not a fixed 24 hours", () => {
     const paid = { ...base, paidDirect: true, refundablePaise: 49_900, payLater: false, windowHours: 48 };
-    expect(patientCancelMessage({ ...paid, slotTime: inHours(30) })).toContain("within 48 hours");
+    expect(patientCancelMessage({ ...paid, slotTime: inHours(30) })).toContain("less than 48 hours away");
+  });
+
+  it("names what is lost in the title, and says so only when something is", () => {
+    const paid = { ...base, paidDirect: true, refundablePaise: 199_900, payLater: false };
+    expect(patientCancelDialog({ ...paid, slotTime: inHours(5) })).toMatchObject({ title: "Cancel and lose ₹1,999?", loses: true });
+    expect(patientCancelDialog({ ...paid, slotTime: inHours(30) })).toMatchObject({ title: "Cancel this session?", loses: false });
+    const prog = { ...unpaid, viaProgramme: true, payLater: false };
+    expect(patientCancelDialog({ ...prog, slotTime: inHours(5) })).toMatchObject({ title: "Cancel and lose this session?", loses: true });
+    expect(patientCancelDialog({ ...prog, slotTime: inHours(30) }).loses).toBe(false);
   });
 
   it("gives a programme session back, or says it is used up", () => {
     const prog = { ...unpaid, viaProgramme: true, payLater: false };
     expect(patientCancelMessage({ ...prog, slotTime: inHours(30) })).toContain("goes back to your programme");
     expect(patientCancelMessage({ ...prog, slotTime: inHours(5) })).toContain("used up");
+  });
+
+  it("refunds a visit bought on its own; a pack's visit is kept, never 'your programme', and how to ask for the money", () => {
+    const visit = { ...unpaid, viaProgramme: true, payLater: false, homeVisit: "paid" as const };
+    const early = patientCancelMessage({ ...visit, slotTime: inHours(30) });
+    expect(early).toContain("The visit you paid for is kept for you");
+    expect(early).toContain("write to the clinic");
+    expect(early).not.toContain("your programme");
+    // Bought on its own: the money goes back, travel included.
+    const own = patientCancelMessage({ ...visit, visitRefunds: true, slotTime: inHours(30) });
+    expect(own).toContain("travel included, will be refunded to the card");
+    expect(own).not.toContain("kept");
+    expect(patientCancelMessage({ ...visit, visitRefunds: true, slotTime: inHours(5) })).toContain("isn't refunded");
+    expect(patientCancelMessage({ ...visit, slotTime: inHours(5) })).toContain("used up and isn't refunded");
+    const cash = patientCancelMessage({ ...visit, homeVisit: "unpaid", slotTime: inHours(30) });
+    expect(cash).toContain("Nothing is charged");
+    expect(cash).not.toContain("paid for");
+  });
+});
+
+describe("a session paid in cash", () => {
+  it("is handed back by a person, never to a card", () => {
+    const input = { ...base, paidInCash: true, refundablePaise: 50_000 };
+    const out = describeCancelOutcome(input);
+    expect(out).toMatchObject({ kind: "cash_hand_back", amountPaise: 50_000 });
+    expect(out.text).not.toContain("card");
+    expect(patientCancelMessage({ ...input, payLater: false })).toContain("handed back to you");
+  });
+
+  it("keeps the same window as a card", () => {
+    expect(describeCancelOutcome({ ...base, paidInCash: true, slotTime: inHours(2) }).amountPaise).toBeNull();
   });
 });

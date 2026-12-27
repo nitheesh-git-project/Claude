@@ -295,7 +295,7 @@ export function explainSignal(
               {
                 label: "Let the patient pay later",
                 href: patientHref(facts.patientId),
-                hint: "The Pay later card on the patient's page moves the debt to Owed by Patients.",
+                hint: "The Pay later card on the patient's page moves the debt to Patients owe.",
               },
             ]
           : []),
@@ -491,8 +491,8 @@ function explainPatternRule(
         fixes: [
           {
             label: "Read the history",
-            href: adminScreenHref("settings", "history", undefined, "all"),
-            hint: "Settings - History lists each adjustment with the reason that was typed.",
+            href: adminScreenHref("settings", "more", undefined, "activity"),
+            hint: "All activity lists each adjustment with the reason that was typed.",
           },
         ],
       };
@@ -817,7 +817,7 @@ export function resolutionFor(
 
   if (ruleKey === "completion_without_payment") {
     if (row.payment_status === "paid") return "It now has a payment recorded.";
-    if (row.payment_terms === "pay_later") return "The patient now pays later for it, so it is on Owed by Patients.";
+    if (row.payment_terms === "pay_later") return "The patient now pays later for it, so it is on Patients owe.";
     if (row.package_purchase_id) return "A programme now covers it.";
     if (row.home_visit_purchase_id) return "A home-visit package now covers it.";
     if (row.cash_collected_at) return "Cash collected for it is now recorded.";

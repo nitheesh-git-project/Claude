@@ -235,7 +235,7 @@ function Bell({ source, className }: { source: DashboardAnnouncement[]; classNam
                                     markLeaving();
                                   },
                                 })}
-                            className="inline-flex min-h-9 items-center gap-1.5 text-[13px] font-bold text-teal-700 hover:text-teal-800"
+                            className="inline-flex min-h-9 pointer-coarse:min-h-11 items-center gap-1.5 text-[13px] font-bold text-teal-700 hover:text-teal-800"
                           >
                             {a.cta.label}
                             <i
@@ -250,7 +250,7 @@ function Bell({ source, className }: { source: DashboardAnnouncement[]; classNam
                               markRead([a.id]);
                               setReading(a.id);
                             }}
-                            className="inline-flex min-h-9 items-center text-[13px] font-bold text-teal-700 hover:text-teal-800"
+                            className="inline-flex min-h-9 pointer-coarse:min-h-11 items-center text-[13px] font-bold text-teal-700 hover:text-teal-800"
                           >
                             Read more
                           </button>
@@ -263,7 +263,7 @@ function Bell({ source, className }: { source: DashboardAnnouncement[]; classNam
                         onClick={() => onDismiss(a)}
                         aria-label={`Dismiss: ${a.title}`}
                         data-testid="notification-dismiss"
-                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900"
                       >
                         <i aria-hidden="true" className="fa-solid fa-xmark text-sm"></i>
                       </button>

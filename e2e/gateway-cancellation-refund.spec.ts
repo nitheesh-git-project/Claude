@@ -10,12 +10,16 @@
 // (e2e/fake-razorpay.mjs); this file skips, with the reason, where it is not
 // configured, and never reaches a real Razorpay.
 //
+// A home visit bought on its own follows the same rule, though its money sits
+// on the purchase and includes travel (src/lib/homeVisitRefundServer.ts); a
+// visit from a pack goes back on the pack and moves no money.
+//
 // Writes append-only payment and refund-attempt rows, so it runs on a
 // disposable project only.
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { BASE, QA_EMAILS, adminClient, wholeHourFromNow } from "./helpers";
-import { fakeGatewaySkipReason, gateway } from "./fakeGateway";
+import { BASE, QA_EMAILS, adminClient, browserCookiesFor, profileIdFor, wholeHourFromNow } from "./helpers";
+import { checkoutSignature, fakeGatewaySkipReason, gateway } from "./fakeGateway";
 import {
   apiAs,
   createFixtureAccount,
@@ -208,4 +212,207 @@ test("CR-003: after partial refunds, cancelling refunds only what is left", asyn
   } finally {
     await adminCtx.dispose();
   }
+});
+
+// --- Home visits -------------------------------------------------------------
+
+const VISIT_PAISE = 200_000;
+const TRAVEL_PAISE = 49_900;
+
+/** A home visit paid for and booked through the app's own verify route. The
+ *  purchase row is the one create-order writes; making it here keeps the
+ *  case off the clinic's service areas and price list. */
+async function payForVisit(visitCount: number, daysAhead: number, slotTime?: string) {
+  const { data: pack, error: packError } = await db
+    .from("home_visit_packages")
+    .insert({
+      title: "E2E cancel refund visit",
+      visit_count: visitCount,
+      price_paise: VISIT_PAISE * visitCount,
+      visit_duration_minutes: 60,
+      validity_days: 90,
+      active: false,
+    })
+    .select("id")
+    .single();
+  expect(packError, packError?.message).toBeNull();
+  const { data: purchase, error } = await db
+    .from("home_visit_package_purchases")
+    .insert({
+      patient_id: patient.id,
+      package_id: pack!.id,
+      visit_count: visitCount,
+      amount_paid_paise: VISIT_PAISE * visitCount,
+      travel_fee_paise: TRAVEL_PAISE,
+      payment_mode: "prepaid",
+    })
+    .select("id")
+    .single();
+  expect(error, error?.message).toBeNull();
+  const purchaseId = purchase!.id as string;
+  const amount = (VISIT_PAISE + TRAVEL_PAISE) * visitCount;
+  const order = await gateway.createOrder(amount, purchaseId);
+  await db.from("home_visit_package_purchases").update({ razorpay_order_id: order.id }).eq("id", purchaseId);
+  const payment = await gateway.pay(order.id);
+  const res = await patientCtx.post(`${BASE}/api/home-visit/verify`, {
+    data: {
+      homeVisitPurchaseId: purchaseId,
+      razorpay_order_id: order.id,
+      razorpay_payment_id: payment.id,
+      razorpay_signature: checkoutSignature(order.id, payment.id),
+      slotDateTime: slotTime ?? new Date(wholeHourFromNow(daysAhead * 24)).toISOString(),
+      timezone: "Asia/Kolkata",
+      concern: "E2E money flows",
+      address: { line1: "1 Test Road", city: "Puttur", state: "Karnataka", pincode: "574201" },
+    },
+  });
+  const body = await res.json();
+  expect(res.status(), JSON.stringify(body)).toBe(200);
+  expect(body.visitBooked, JSON.stringify(body)).toBe(true);
+  const { data: visit } = await db
+    .from("appointments")
+    .select("id, payment_status")
+    .eq("home_visit_purchase_id", purchaseId)
+    .single();
+  expect(visit!.payment_status).toBe("paid");
+  return { purchaseId, visitId: visit!.id as string, paymentId: payment.id, amount };
+}
+
+async function purchaseRow(purchaseId: string) {
+  const { data } = await db
+    .from("home_visit_package_purchases")
+    .select("status, visits_used, refund_id, refund_amount_paise")
+    .eq("id", purchaseId)
+    .single();
+  return data!;
+}
+
+test("CR-004: a home visit bought on its own is refunded in full, travel included, when cancelled in time", async () => {
+  test.setTimeout(90_000);
+  const { purchaseId, visitId, paymentId, amount } = await payForVisit(1, 43);
+
+  const res = await cancel(visitId);
+  expect(res.status, JSON.stringify(res.body)).toBe(200);
+  expect(res.body).toMatchObject({ success: true, refunded: true, refundFailed: false });
+
+  const refunds = await gateway.refundsFor(paymentId);
+  expect(refunds).toHaveLength(1);
+  expect(refunds[0]).toMatchObject({ amount, status: "processed" });
+  expect(await refundColumns(visitId)).toMatchObject({
+    status: "cancelled",
+    refund_status: "processed",
+    refund_id: refunds[0].id,
+    refund_amount_paise: amount,
+  });
+  // Refunded, so the visit is not also there to book again.
+  expect(await purchaseRow(purchaseId)).toMatchObject({
+    status: "refunded",
+    refund_id: refunds[0].id,
+    refund_amount_paise: amount,
+  });
+  const attempts = await refundAttemptsFor(db, "home_visit_purchase_id", purchaseId);
+  expect(attempts).toHaveLength(1);
+  expect(attempts[0]).toMatchObject({ status: "succeeded", amount_paise: amount, razorpay_refund_id: refunds[0].id });
+  const { data: entitlement } = await db
+    .from("session_entitlements")
+    .select("status, reserved_count")
+    .eq("legacy_home_visit_purchase_id", purchaseId)
+    .single();
+  expect(entitlement).toMatchObject({ status: "refunded", reserved_count: 0 });
+
+  // Neither a second cancel nor the clinic's own button can send it twice.
+  expect((await cancel(visitId)).status).toBeGreaterThanOrEqual(400);
+  const adminCtx = await apiAs(QA_EMAILS.admin);
+  try {
+    const again = await adminCtx.post(`${BASE}/api/admin/refund-home-visit-package`, { data: { purchaseId } });
+    expect(again.status()).toBe(400);
+  } finally {
+    await adminCtx.dispose();
+  }
+  expect(await gateway.refundsFor(paymentId)).toHaveLength(1);
+});
+
+test("CR-005: a refund Razorpay refuses is Finance's job, sent again from the session", async ({ browser }) => {
+  test.setTimeout(150_000);
+  const { purchaseId, visitId, paymentId, amount } = await payForVisit(1, 44);
+  await gateway.failNextRefund({ description: "Your account does not have enough balance" });
+
+  const res = await cancel(visitId);
+  expect(res.status, JSON.stringify(res.body)).toBe(200);
+  // Cancelled either way; the patient gets the figure, never Razorpay's reason.
+  expect(res.body).toMatchObject({ success: true, refunded: false, refundFailed: true, refundPaise: amount });
+  expect(JSON.stringify(res.body)).not.toContain("balance");
+  expect(await gateway.refundsFor(paymentId)).toHaveLength(0);
+  expect(await refundColumns(visitId)).toMatchObject({ status: "cancelled", refund_status: "failed", refund_id: null });
+  // Still refundable, and not bookable while the money is on its way back.
+  expect(await purchaseRow(purchaseId)).toMatchObject({ status: "active", visits_used: 1, refund_id: null });
+
+  // Finance, because every refund route is `money`: the desk that may send it
+  // is told about it, and finds the button on the session the job opens.
+  const adminId = await profileIdFor(db, QA_EMAILS.admin);
+  const { data: visit } = await db.from("appointments").select("session_code").eq("id", visitId).single();
+  const ctx = await browser.newContext();
+  try {
+    const { error: scopeError } = await db.from("profiles").update({ admin_scope: "finance" }).eq("id", adminId);
+    expect(scopeError, scopeError?.message).toBeNull();
+    await ctx.addCookies(await browserCookiesFor(QA_EMAILS.admin));
+    const page = await ctx.newPage();
+    await page.goto(`${BASE}/admin/dashboard`, { waitUntil: "domcontentloaded" });
+    await expect(page.getByText("Refunds that need you").filter({ visible: true }).first()).toBeVisible({ timeout: 60_000 });
+
+    await page.goto(`${BASE}/admin/dashboard?section=sessions&tab=all&view=refund_failed`, { waitUntil: "domcontentloaded" });
+    await page.getByPlaceholder(/Search patient, therapist, session ID/).filter({ visible: true }).fill(visit!.session_code);
+    await page.getByRole("row").filter({ hasText: visit!.session_code }).filter({ visible: true }).first().click();
+    const drawer = page.getByRole("dialog").filter({ hasText: "Session Details" });
+    await expect(drawer).toContainText("refund it from this session");
+    // Reads the session, changes nothing on it: no control that answers 403.
+    await expect(drawer.getByRole("button", { name: "Edit address" })).toHaveCount(0);
+    await expect(drawer.getByText("Session history")).toHaveCount(0);
+
+    await drawer.getByRole("button", { name: "Send the refund again" }).click();
+    await page.getByRole("button", { name: "Send refund", exact: true }).click();
+    await expect(drawer).toContainText("Nothing is left to send", { timeout: 45_000 });
+    await expect(drawer.getByRole("button", { name: "Send the refund again" })).toHaveCount(0);
+  } finally {
+    await ctx.close();
+    await db.from("profiles").update({ admin_scope: "full" }).eq("id", adminId);
+  }
+  const refunds = await gateway.refundsFor(paymentId);
+  expect(refunds).toHaveLength(1);
+  expect(refunds[0].amount).toBe(amount);
+  // The visit leaves "Refunds that need you" with the money.
+  expect(await refundColumns(visitId)).toMatchObject({
+    refund_status: "processed",
+    refund_id: refunds[0].id,
+    refund_amount_paise: amount,
+  });
+});
+
+test("CR-006: a home visit cancelled late is not refunded, and a pack keeps its visit", async () => {
+  test.setTimeout(120_000);
+  const { data: settings } = await db.from("site_settings").select("home_visit_cancellation_refund_hours").maybeSingle();
+  const visitWindow = settings?.home_visit_cancellation_refund_hours ?? CANCELLATION_FULL_REFUND_HOURS;
+
+  const pack = await payForVisit(3, 45);
+  const kept = await cancel(pack.visitId);
+  expect(kept.status, JSON.stringify(kept.body)).toBe(200);
+  expect(kept.body).toMatchObject({ success: true, refunded: false });
+  expect(await gateway.refundsFor(pack.paymentId)).toHaveLength(0);
+  expect(await purchaseRow(pack.purchaseId)).toMatchObject({ status: "active", visits_used: 0 });
+  expect((await refundColumns(pack.visitId)).refund_status).toBeNull();
+
+  // Inside the window, but with a physiotherapist on it: with nobody
+  // confirmed this close, the clinic's own rule refunds it.
+  const hoursAhead = Math.max(3, visitWindow - 3);
+  test.skip(hoursAhead >= visitWindow, `the home-visit window is only ${visitWindow}h here; no slot fits inside it`);
+  const late = await payForVisit(1, 0, new Date(wholeHourFromNow(hoursAhead)).toISOString());
+  const { data: therapist } = await db.from("profiles").select("id").eq("email", QA_EMAILS.therapistA).single();
+  const { error } = await db.from("appointments").update({ therapist_id: therapist!.id }).eq("id", late.visitId);
+  expect(error, error?.message).toBeNull();
+  const res = await cancel(late.visitId);
+  expect(res.status, JSON.stringify(res.body)).toBe(200);
+  expect(res.body).toMatchObject({ success: true, refunded: false });
+  expect(await gateway.refundsFor(late.paymentId)).toHaveLength(0);
+  expect(await refundColumns(late.visitId)).toMatchObject({ refund_status: "not_eligible", refund_amount_paise: 0 });
+  expect(await purchaseRow(late.purchaseId)).toMatchObject({ status: "active", visits_used: 1 });
 });

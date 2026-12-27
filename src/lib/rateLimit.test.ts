@@ -21,6 +21,24 @@ describe("clientIdentifier", () => {
     ).toBe("203.0.113.7");
   });
 
+  it("prefers cf-connecting-ip on Cloudflare, which the platform overwrites", () => {
+    expect(
+      clientIdentifier(
+        headers({ "cf-connecting-ip": "198.51.100.4", "x-real-ip": "203.0.113.7", "x-forwarded-for": "1.1.1.1" }),
+        { trustCfConnectingIp: true, trustRealIp: true }
+      )
+    ).toBe("198.51.100.4");
+  });
+
+  // Off Cloudflare a caller chooses cf-connecting-ip, so honouring it there
+  // would hand each request a fresh bucket.
+  it("ignores cf-connecting-ip unless it is trusted", () => {
+    expect(
+      clientIdentifier(headers({ "cf-connecting-ip": "198.51.100.4", "x-forwarded-for": "1.1.1.1, 70.41.3.18" }))
+    ).toBe("70.41.3.18");
+    expect(clientIdentifier(headers({ "cf-connecting-ip": "198.51.100.4" }))).toBeNull();
+  });
+
   // A caller can send their own x-real-ip on every request. Where no trusted
   // hop writes it, honouring it gave each request a fresh bucket.
   it("ignores x-real-ip unless it is trusted, and reads the forwarded list instead", () => {

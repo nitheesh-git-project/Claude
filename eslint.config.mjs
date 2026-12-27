@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Cloudflare (OpenNext) build output and local Wrangler state.
+    ".open-next/**",
+    ".wrangler/**",
     // Vendored Claude Code skill tooling, not application source: plain
     // CommonJS scripts that legitimately use require(), which the Next
     // TypeScript preset flags. Linting them under the app's rules only
@@ -21,6 +24,9 @@ const eslintConfig = defineConfig([
     // The body tracker's runtime, copied from node_modules before dev and
     // build (scripts/copy-pose-wasm.mjs): generated third-party code.
     "public/vendor/**",
+    // Cloudflare build output (opennextjs-cloudflare build) and wrangler state.
+    ".open-next/**",
+    ".wrangler/**",
   ]),
   {
     // docs/rules/testing.md: a bare networkidle wait hung the gate for whole

@@ -56,3 +56,20 @@ export function publicContactLinks(input: {
     call: telHref(input.contactPhone),
   };
 }
+
+/**
+ * Where "message us" in a dashboard goes: WhatsApp when a real number is set,
+ * else an email, each already naming the session. Null when neither is set.
+ */
+export function clinicMessageLink(input: {
+  whatsappNumber?: string | null;
+  contactEmail?: string | null;
+  text: string;
+  subject: string;
+}): { href: string; label: string; icon: string } | null {
+  const wa = whatsappHref(input.whatsappNumber, input.text);
+  if (wa) return { href: wa, label: "Message us on WhatsApp", icon: "fa-comment" };
+  if (!hasRealEmail(input.contactEmail)) return null;
+  const query = `subject=${encodeURIComponent(input.subject)}&body=${encodeURIComponent(input.text)}`;
+  return { href: `mailto:${input.contactEmail!.trim()}?${query}`, label: "Email the clinic", icon: "fa-envelope" };
+}

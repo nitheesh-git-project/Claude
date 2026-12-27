@@ -168,5 +168,10 @@ export function refundRefusalForAdmin(detail: unknown): string {
   if (/balance/i.test(reason)) {
     return `Razorpay refused the refund: "${said}" Refunds come out of your Razorpay balance. Wait for the payment to settle or add funds in Razorpay, then retry. Nothing was refunded.`;
   }
+  // What Razorpay really answered, live, when the balance was ₹39 short of
+  // the refund: the same request went through once the balance covered it.
+  if (/^invalid request sent/i.test(reason)) {
+    return "Razorpay refused the refund without a clear reason. The usual one is that your Razorpay balance is lower than the refund: wait for more payments or add funds in Razorpay, then retry. Nothing was refunded.";
+  }
   return `Razorpay refused the refund: "${said}" Nothing was refunded - fix it in Razorpay and retry.`;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeSlotForVisitor, slotInZones } from "./slotZones";
+import { describeSlotForVisitor, slotInZones, zoneName } from "./slotZones";
 import { formatDateTimeInZone } from "./formatDateTime";
 
 // 10:00 UTC on 28 Nov is 3:30 pm in India.
@@ -39,5 +39,15 @@ describe("describeSlotForVisitor / formatDateTimeInZone", () => {
   it("never uses the runtime's zone", () => {
     expect(formatDateTimeInZone(TEN_UTC, "UTC")).toMatch(/10:00/);
     expect(formatDateTimeInZone("nope", "UTC")).toBe("");
+  });
+});
+
+describe("zoneName", () => {
+  it("says a zone the way a person does", () => {
+    expect(zoneName("Asia/Calcutta")).toBe("India");
+    expect(zoneName("Asia/Kolkata")).toBe("India");
+    expect(zoneName("America/New_York")).toBe("New York");
+    expect(zoneName("UTC")).toBe("UTC");
+    expect(zoneName("")).toBe("your own");
   });
 });

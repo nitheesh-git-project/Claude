@@ -157,3 +157,30 @@ export function patientExpiryNotice(
   if (computePackageExpiryState(expiresAt, nowMs, reminderDays) !== "expiring_soon") return null;
   return `${pending} ${noun}${pending === 1 ? "" : "s"} left - book by ${formatClinicDateShort(expiresAt)}`;
 }
+
+/**
+ * What is left of a programme, in the few words its card leads with. Only an
+ * active one offers sessions; a programme that ended says how, never that
+ * something is still to book.
+ */
+export function programmeHeadline(
+  status: string,
+  counts: Pick<PackageCounts, "pending" | "scheduled">,
+  noun: "session" | "visit" = "session"
+): string {
+  if (status === "expired") return "This programme has expired";
+  if (status === "refunded") return "This programme was refunded";
+  if (status === "cancelled") return "This programme was cancelled";
+  if (status === "active" && counts.pending > 0) {
+    return `${counts.pending} ${noun}${counts.pending === 1 ? "" : "s"} left to book`;
+  }
+  if (counts.scheduled > 0) return `Every ${noun} is booked`;
+  return `All ${noun}s used`;
+}
+
+/** Programmes in the order a patient needs them: the one with the most left
+ *  to book first (Home's pick too), then the rest, ended ones last. */
+export function byLeftToBook<T extends { status: string }>(rows: T[], left: (row: T) => number): T[] {
+  const rank = (row: T) => (row.status === "active" ? left(row) : -1);
+  return [...rows].sort((a, b) => rank(b) - rank(a));
+}

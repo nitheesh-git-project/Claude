@@ -2,7 +2,7 @@ import { EXERCISE_PICTURES, type ExercisePicture } from "@/lib/exerciseLibrary";
 
 // What each home-exercise picture shows, in words, for a screen reader and
 // for the pictures grid (phase 7d-2). Plain, patient-safe, one short phrase
-// each. The drawings are src/components/exercises/ExercisePicture.tsx; this
+// each. The drawings are src/components/exercises/scenes.tsx; this
 // file is the pure half so a picture with no words, or a library picture with
 // no drawing, is a failing test rather than a blank on somebody's screen.
 

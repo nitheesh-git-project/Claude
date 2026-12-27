@@ -160,6 +160,9 @@ describe("the two visuals", () => {
     );
     expect(standSummary(all, [], "clinician")).toMatch(/^Overall pain is down/);
     expect(standSummary([], [], "patient")).toBeNull();
+    // The patient's page has opened with the pain; it is not said again.
+    expect(standSummary(all, [], "patient", { painSaidAbove: true })).toMatch(/^The right knee now bends to 122/);
+    expect(standSummary(all.filter((s) => s.measureKey === "pain_nprs"), [], "patient", { painSaidAbove: true })).toBeNull();
   });
   it("finds the newest review across lines", () => {
     expect(latestReviewAt(orthoSeries(series, exams))).toBe(DAY3);

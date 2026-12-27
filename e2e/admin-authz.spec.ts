@@ -177,13 +177,13 @@ test.describe("Suite F: admin route authorization", () => {
         timeout: 60_000,
       });
       await expect(page.getByRole("heading", { name: "Payment History" })).toHaveCount(0);
-      await expect(page.getByRole("heading", { name: "Profit Breakdown" })).toHaveCount(0);
+      await expect(page.getByRole("heading", { name: "What you kept" })).toHaveCount(0);
 
       await page.goto(`${BASE}/admin/dashboard/therapists/${therapistId}`);
       await expect(page.getByRole("heading", { name: "Contact Info" })).toBeVisible({
         timeout: 60_000,
       });
-      await expect(page.getByRole("heading", { name: "Revenue Share" })).toHaveCount(0);
+      await expect(page.getByRole("heading", { name: "Their share" })).toHaveCount(0);
       await expect(page.getByRole("heading", { name: "Payout History" })).toHaveCount(0);
 
       // ...and a full admin still sees all of it, so this isn't just hiding

@@ -125,7 +125,7 @@ wrong are exactly the things a restore drill finds:
 6. Check one patient's health profile renders, and one uploaded report opens
    — that is the Storage half.
 7. Reconcile: Settings → System Health should report the same checks as the
-   original, and Money → Summary the same figures for a closed month.
+   original, and Money → This month the same figures for a closed month.
 8. Write down how long it took. That number is the recovery time objective,
    and it is not known until somebody measures it.
 
@@ -135,7 +135,7 @@ wrong are exactly the things a restore drill finds:
 
 | Data | Kept | Removed by |
 | --- | --- | --- |
-| `admin_activity_log` | Indefinitely | Archive & Clear only, never within `MIN_RETENTION_DAYS` (30) |
+| `admin_activity_log` | Indefinitely | Save and clear old entries only, never within `MIN_RETENTION_DAYS` (30) |
 | `payments`, `payment_webhook_events` | Indefinitely | Nothing. Append-only, never deletable. |
 | `session_credit_ledger` | Indefinitely | Nothing. Append-only. |
 | `care_plan_versions`, `care_plan_reviews` | Indefinitely | Nothing. Append-only. |
@@ -143,6 +143,7 @@ wrong are exactly the things a restore drill finds:
 | `admin_impersonation_sessions` | Indefinitely | Nothing but closing it once. |
 | `declined_applications` (name, email, phone and what a declined applicant sent, plus the reason) | Indefinitely | Nothing in the app. Append-only by trigger. A row can be deleted by hand (service role) when the person asks to be forgotten, and the debug reset truncates it. |
 | Clinical records (`patient_condition_profiles`, `pain_assessments`, `session_notes`) | Indefinitely | Nothing |
+| `session_prep_answers` (a patient's answers to the everyday questions before a video session, one row per session) | With the session | Overwritten when they change an answer; cascade when the booking or account is deleted. The score itself is an `outcome_measurements` row the physiotherapist saves |
 | Uploaded reports | Until the patient deletes one | The patient, or cascade on account deletion |
 | Issued credentials (`*_admin_notes.temp_password`) | Not kept | No password is issued any more - accounts get a one-time sign-in link (`src/lib/accessLink.ts`); `schema.sql` clears any plaintext earlier versions stored |
 | `notebook_pages` (a person's private notebook) | Until its owner deletes the page | The owner, or cascade on account deletion. **Read by nobody else:** one RLS policy (own rows), no admin policy, no admin screen or export, and refused to an admin signed in as the owner. It is not a clinical record. |
@@ -150,7 +151,7 @@ wrong are exactly the things a restore drill finds:
 | `trusted_patient_codes` (a one-time pay-later grant: who it is for, why, the email/phone it is locked to, who redeemed it and when) | Indefinitely | The data reset only. Append-only by trigger: active -> redeemed or revoked, never deleted; an account it names being deleted only clears that link |
 | `account_deletions` (who deleted an account with records, when, why, and its old email and phone) | Indefinitely | The data reset, or the profile itself being removed; append-only by trigger |
 | `debug_test_accounts` (the debug bar's throwaway logins, passwords included) | Until deleted from the panel | The panel's Delete, or the data reset |
-| `announcements`, `announcement_receipts`, `announcement_recipients` | Until an admin deletes the notification | Settings -> Notifications (a live one must be ended first); receipts (seen, read, dismissed) and the named-people list cascade with the notification or the account. Its pictures sit in the public `catalog-images` bucket and are removed with it. |
+| `announcements`, `announcement_receipts`, `announcement_recipients` | Until an admin deletes the notification | Settings -> How the clinic runs -> Send a notification (a live one must be ended first); receipts (seen, read, dismissed) and the named-people list cascade with the notification or the account. Its pictures sit in the public `catalog-images` bucket and are removed with it. |
 | `rate_limit_counters` | One window | The next call for that bucket |
 | `data_requests` (a person's deletion requests, and a row per "Download my data"; an open deletion request also holds the name and email to write to, cleared when it closes) | Indefinitely | Nothing in the app; the pre-launch data reset truncates it. `user_id` is cleared when the account is removed |
 | `grievances` (complaints from the /grievances form: name, email, optional phone, category, message) | Indefinitely | Nothing in the app; the pre-launch data reset truncates it |
@@ -162,7 +163,7 @@ wrong are exactly the things a restore drill finds:
 The audit asked for one. It is:
 
 **The log is not archived automatically, and clearing it is a deliberate act
-with four gates.** Archive & Clear is the only path a row has ever left that
+with four gates.** Save and clear old entries is the only path a row has ever left that
 table by, it is Master Admin only, it cannot reach the last 30 days at any
 setting (checked in the module, in the route, *and* inside
 `purge_admin_activity_log()`, because that function is reachable from the SQL

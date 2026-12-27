@@ -25,7 +25,7 @@ type Gesture =
   | { kind: "pinch"; dist: number; mid: Pt; view: View }
   | null;
 
-function paint(ctx: CanvasRenderingContext2D, img: HTMLImageElement, matrix: Affine, tx: number, ty: number, scale: number, dpr: number) {
+function paint(ctx: CanvasRenderingContext2D, img: HTMLImageElement | HTMLCanvasElement, matrix: Affine, tx: number, ty: number, scale: number, dpr: number) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.translate(tx, ty);
   ctx.scale(scale, scale);
@@ -50,7 +50,7 @@ export default function AngleStage({
   onMove,
   onSelect,
 }: {
-  img: HTMLImageElement;
+  img: HTMLImageElement | HTMLCanvasElement;
   original: ImageSize;
   matrix: Affine;
   points: StagePoint[];

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   NOTEBOOK_CLEARANCE_PX,
+  NOTEBOOK_SETTLE_MS,
+  holdTuck,
   nextNotebookHintValue,
   placeNotebook,
   shouldShowNotebookHint,
@@ -84,5 +86,20 @@ describe("notebook hint memory", () => {
   it("treats junk in storage as a fresh start", () => {
     expect(shouldShowNotebookHint("abc")).toBe(true);
     expect(nextNotebookHintValue("abc")).toBe("1");
+  });
+});
+
+describe("holdTuck", () => {
+  const over = { tucked: true, overPage: true };
+  it("stays in the edge between two cards while someone is scrolling", () => {
+    expect(holdTuck(over, false, 100)).toBe(true);
+  });
+  it("comes back out once the page has been still", () => {
+    expect(holdTuck(over, false, NOTEBOOK_SETTLE_MS)).toBe(false);
+  });
+  it("never holds a tuck that something pinned caused, nor one still needed", () => {
+    expect(holdTuck({ tucked: true, overPage: false }, false, 0)).toBe(false);
+    expect(holdTuck(over, true, 0)).toBe(false);
+    expect(holdTuck({ tucked: false, overPage: false }, false, 0)).toBe(false);
   });
 });

@@ -94,7 +94,7 @@ test("FS-001: a therapist's Done without a session note is refused", async () =>
   expect(data!.status).toBe("confirmed");
 });
 
-test("FS-002: before the start a card offers no Done and no No Show, only when they open", async ({ page }) => {
+test("FS-002: before the start a card offers no Done and no No Show, and says when they open once it is near", async ({ page }) => {
   // A fixed daytime slot two days ahead (11:00 IST), not "26 hours from
   // now": run near midnight IST that landed around 01:00 and the card laid
   // its controls out differently, so the test depended on the clock.
@@ -108,11 +108,21 @@ test("FS-002: before the start a card offers no Done and no No Show, only when t
   // later page of the list.
   expect(await pageUntilVisible(page, "sessions", card)).toBe(true);
   // A primary button that could only say "not yet" was a trap: before the
-  // start there is a quiet line instead, and neither button.
-  await expect(card.getByTestId("finish-not-yet")).toHaveText("Done and No Show open at the start time.");
+  // start there is neither button, and two days ahead no line about it.
+  await expect(card.getByTestId("finish-not-yet")).toHaveCount(0);
+  await expect(card.getByTestId("join-wait")).toHaveCount(0);
   await expect(card.getByRole("button", { name: "Done", exact: true })).toHaveCount(0);
   await expect(card.getByRole("button", { name: /no.?show/i })).toHaveCount(0);
-  await card.screenshot({ path: "test-results/finish-session-not-yet.png" });
+
+  // A few hours before, one quiet line each for Join and Done.
+  const soonId = await seed(Date.now() + 3 * HOUR, `${MARKER} soon`);
+  await db.from("appointments").update({ meet_link: "https://meet.google.com/abc-defg-hij" }).eq("id", soonId);
+  await page.reload();
+  const soon = page.locator("div.rounded-xl", { hasText: `${MARKER} soon` }).first();
+  expect(await pageUntilVisible(page, "sessions", soon)).toBe(true);
+  await expect(soon.getByTestId("finish-not-yet")).toHaveText("Done and No Show open at the start time.");
+  await expect(soon.getByTestId("join-wait")).toContainText("Join opens at");
+  await expect(soon.getByRole("button", { name: "Done", exact: true })).toHaveCount(0);
 });
 
 test("FS-003: Done on a started session opens the note with the Pain Map step", async ({ page }) => {
@@ -144,6 +154,11 @@ test("FS-003: Done on a started session opens the note with the Pain Map step", 
   await expect(shared.getByLabel("What to do before next time")).toBeEditable();
   await expect(dialog.getByLabel("What did you treat today?")).toBeVisible();
   await expect(shared.getByLabel("What did you treat today?")).toHaveCount(0);
+  // Only what must be filled in is open; the optional fields are one tap away.
+  await expect(dialog.getByLabel("Plan for the next session")).toBeVisible();
+  await expect(dialog.getByLabel("Techniques and dosage")).toBeHidden();
+  await dialog.getByText("More for the note").click();
+  await expect(dialog.getByLabel("Techniques and dosage")).toBeVisible();
   await dialog.screenshot({ path: "test-results/finish-session-dialog.png" });
 });
 
@@ -273,8 +288,14 @@ test("FS-006: a completed session sits under Past even while its slot is ahead",
       const page = await context.newPage();
       await page.goto(`${BASE}${path}`);
       const card = page.locator("div.rounded-xl", { hasText: concern }).first();
-      // Upcoming is the default tab; the session must not be on any page of it.
-      await expect(page.getByRole("button", { name: /^Upcoming/ }).first()).toBeVisible();
+      // The session must not be on any page of Upcoming. Chosen by hand: the
+      // patient's list opens on Past when nothing is ahead. Clicked until it
+      // says pressed, because a click before hydration is dropped.
+      const upcoming = page.getByRole("button", { name: /^Upcoming/ }).first();
+      await expect(async () => {
+        await upcoming.click();
+        await expect(upcoming).toHaveAttribute("aria-pressed", "true", { timeout: 2_000 });
+      }).toPass({ timeout: 30_000 });
       expect(await countAcrossPages(page, "sessions", card)).toBe(0);
       await page.getByRole("button", { name: /^Past/ }).first().click();
       expect(await pageUntilVisible(page, "sessions", card)).toBe(true);

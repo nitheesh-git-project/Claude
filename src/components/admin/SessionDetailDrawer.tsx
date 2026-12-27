@@ -1,5 +1,6 @@
 "use client";
 
+import { sessionStatusStyle } from "@/lib/sessionStatusStyle";
 import ActivityTimeline from "@/components/admin/ActivityTimeline";
 import CopyText from "@/components/system/CopyText";
 import AdminSessionSummary from "@/components/admin/AdminSessionSummary";
@@ -18,7 +19,9 @@ import AssignTherapistForm from "@/components/admin/AssignTherapistForm";
 import ConfirmAssignedSessionButton from "@/components/admin/ConfirmAssignedSessionButton";
 import PayLaterApprovalControls from "@/components/admin/PayLaterApprovalControls";
 import ProgrammeTherapistAssign from "@/components/admin/ProgrammeTherapistAssign";
-import { awaitsPayLaterApproval, confirmsOnAssign, needsConfirming, type ProgrammePick } from "@/lib/sessionAssignQueue";
+import { awaitsPayLaterApproval, confirmsOnAssign, needsConfirming, slotHasPassed, programmePickWarning, type ProgrammePick } from "@/lib/sessionAssignQueue";
+import CompleteSessionButton from "@/components/CompleteSessionButton";
+import MarkNoShowButton from "@/components/MarkNoShowButton";
 import type { ProgrammeTag } from "@/lib/programmeId";
 import ProgrammeIdChip from "@/components/dashboard/ProgrammeIdChip";
 import { adminScreenHref, adminScreenKey } from "@/lib/adminNav";
@@ -65,6 +68,8 @@ export type SessionDetailAppointment = {
   payment_terms?: string | null;
   /** Razorpay's id for this session's own payment, when the row carries it. */
   razorpay_payment_id?: string | null;
+  /** 'cash' when it was paid by hand (migration-dependent). */
+  payment_method?: string | null;
   pay_later_outcome?: string | null;
   amount_paid_paise: number | null;
   /** A pay-later booking's frozen price. Migration-dependent and optional;
@@ -157,6 +162,7 @@ export default function SessionDetailDrawer({
   canSeeMoney = true,
   canManageSessions = true,
   programmePick = null,
+  freeTherapistIds = null,
   programmeTag = null,
   onClose,
 }: {
@@ -184,6 +190,8 @@ export default function SessionDetailDrawer({
   // button (or the reason it can't), with the ordinary picker below for
   // someone else. Absent everywhere else, including the person pages.
   programmePick?: ProgrammePick | null;
+  /** Who the roster says can take this session's time; null: not worked out. */
+  freeTherapistIds?: string[] | null;
   // The programme this session was drawn from, when it was: "Part of
   // PED_PKG001-2/6", linking to that programme on Programmes.
   programmeTag?: ProgrammeTag | null;
@@ -209,6 +217,7 @@ export default function SessionDetailDrawer({
   const [excludingRole, setExcludingRole] = useState<"patient" | "therapist" | null>(null);
   const [isExcludePending, startExcludeTransition] = useTransition();
   const [actionError, setActionError] = useState<string | null>(null);
+  const [resendingRefund, setResendingRefund] = useState(false);
   const [editingAddress, setEditingAddress] = useState(false);
   const router = useRouter();
   const { confirm, dialog: confirmDialog } = useConfirm();
@@ -229,13 +238,29 @@ export default function SessionDetailDrawer({
   // by the cancellation line, the refund panel and the partial-refund form,
   // so the three cannot give three answers. The charge includes travel on a
   // home visit, as refund-session-partial's ceiling does.
+  const paidInCash =
+    a.payment_status === "paid" &&
+    !a.razorpay_payment_id &&
+    (homeVisit ? homeVisit.payment_method === "cash" : a.payment_method === "cash");
   const refundPosition = describeRefundPosition(
     a,
-    a.payment_status === "paid"
+    // A visit bought on its own is refunded in full from its purchase, so
+    // what went back is what was paid. Adding travel here would show a visit
+    // whose price included it as part refunded.
+    homeVisit?.home_visit_purchase_id && a.refund_status === "processed"
+      ? a.refund_amount_paise
+      : a.payment_status === "paid"
       ? (a.amount_paid_paise ?? 0) +
           (homeVisit ? Math.max(0, homeVisit.travel_fee_paise ?? 0) : 0)
       : 0
   );
+  // A visit bought on its own whose automatic refund Razorpay refused. It is
+  // on no Programmes list (that holds programmes and packs), so the job that
+  // leads here has to be finishable here.
+  const resendPurchaseId =
+    canSeeMoney && refundPosition.failed && homeVisit?.refunds_on_cancel
+      ? homeVisit.home_visit_purchase_id
+      : null;
   const durationMinutes = a.duration_minutes ?? BASE_DURATION_MINUTES;
   const canReassign = a.status === "requested" || a.status === "confirmed";
   // Assigning and reassigning are different jobs with different words. A
@@ -304,6 +329,36 @@ export default function SessionDetailDrawer({
     await submitReopen(false);
   }
 
+  async function handleResendRefund(purchaseId: string) {
+    if (
+      !(await confirm(
+        "Send this refund again? Everything the patient paid for this visit, travel included, goes back the way they paid.",
+        { confirmLabel: "Send refund" }
+      ))
+    ) {
+      return;
+    }
+    setResendingRefund(true);
+    setActionError(null);
+    try {
+      const res = await fetch("/api/admin/refund-home-visit-package", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ purchaseId, reason: "Cancelled in time" }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setActionError(data.error ?? "Could not send this refund.");
+        return;
+      }
+      router.refresh();
+    } catch {
+      setActionError("Could not reach the server, so we don't know if the refund was sent. Refresh before trying again.");
+    } finally {
+      setResendingRefund(false);
+    }
+  }
+
   async function submitCancel(reason: string, overridePayoutSettled: boolean) {
     setCancelling(true);
     setActionError(null);
@@ -345,7 +400,7 @@ export default function SessionDetailDrawer({
       setActionError(
         `Session cancelled, but the refund didn't go through. ${
           data.refundFailure ?? "Razorpay gave no reason - check the payment in Razorpay."
-        } It's listed under Refunds that failed.`
+        } It's on Home under Refunds that need you.`
       );
       return;
     }
@@ -363,12 +418,19 @@ export default function SessionDetailDrawer({
       nowMs: Date.now(),
       windowHours: homeVisit ? cancellationWindows.homeVisitHours : cancellationWindows.onlineHours,
       paidDirect: a.payment_status === "paid" && !viaProgramme,
+      paidInCash,
       viaProgramme,
-      cashCollected: !!homeVisit?.cash_collected_at && homeVisit.payment_method === "cash",
-      cashCollectedPaise: homeVisit?.cash_collected_amount_paise ?? null,
+      visitRefunds: !!homeVisit?.refunds_on_cancel,
+      cashCollected: homeVisit
+        ? !!homeVisit.cash_collected_at && homeVisit.payment_method === "cash"
+        : paidInCash,
+      cashCollectedPaise: homeVisit ? homeVisit.cash_collected_amount_paise ?? null : a.amount_paid_paise,
       refundablePaise: refundPosition.refundablePaise,
     });
-    const reason = await prompt(cancelDialogMessage(outcome));
+    const reason = await prompt(cancelDialogMessage(outcome), "", undefined, {
+      confirmLabel: "Cancel session",
+      cancelLabel: "Keep it",
+    });
     if (reason === null) return;
     await submitCancel(reason, false);
   }
@@ -495,7 +557,7 @@ export default function SessionDetailDrawer({
               type="button"
               onClick={() => handleToggleExcluded(role, !excluded)}
               disabled={isExcludePending && excludingRole === role}
-              className={`min-h-9 rounded-lg border px-3 text-[11px] font-semibold transition disabled:opacity-60 ${
+              className={`min-h-9 pointer-coarse:min-h-11 rounded-lg border px-3 text-[11px] font-semibold transition disabled:opacity-60 ${
                 excluded
                   ? "border-amber-300 bg-white text-amber-800 hover:bg-amber-100"
                   : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
@@ -507,7 +569,7 @@ export default function SessionDetailDrawer({
               type="button"
               onClick={() => handleClearRating(role)}
               disabled={isClearPending && clearingRole === role}
-              className="min-h-9 rounded-lg px-3 text-[11px] font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-60"
+              className="min-h-9 pointer-coarse:min-h-11 rounded-lg px-3 text-[11px] font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-60"
             >
               {isClearPending && clearingRole === role ? "Clearing..." : "Clear so they can rate again"}
             </button>
@@ -516,6 +578,114 @@ export default function SessionDetailDrawer({
       </div>
     );
   }
+
+  // The programme's own therapist can take it: one button does it, so the
+  // ordinary picker folds under "Someone else" instead of offering a second
+  // primary button for the same person.
+  const programmePickReady = !!programmePick && programmePickWarning(programmePick) === null;
+  const ordinaryPicker = (picker: React.ReactNode) =>
+    programmePickReady ? (
+      <details className="group">
+        <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-sm font-semibold text-teal-800">
+          Someone else
+          <i aria-hidden="true" className="fa-solid fa-chevron-down text-[11px] transition group-open:rotate-180" />
+        </summary>
+        <div className="pb-2">{picker}</div>
+      </details>
+    ) : (
+      picker
+    );
+
+  const homeVisitAssign = homeVisit ? (
+    <div className="mb-2 space-y-2">
+      {!homeVisit.therapist_id && programmePick && (
+        <ProgrammeTherapistAssign
+          appointmentId={a.id}
+          pick={programmePick}
+          confirms={homeVisit.payment_status === "paid"}
+        />
+      )}
+      {ordinaryPicker(
+        <HomeVisitAssignForm
+          visit={homeVisit}
+          therapists={therapists.filter((t) => t.active !== false)}
+          programmeTherapistId={programmePick?.therapistId ?? null}
+          programmeTherapistFree={!programmePick || programmePick.blocks.length === 0}
+          freeTherapistIds={freeTherapistIds}
+        />
+      )}
+    </div>
+  ) : null;
+
+  // Nobody on it yet: this is why the drawer was opened, so it comes first.
+  // Otherwise it is a change to a settled session, and sits further down.
+  const assignSection = canManageSessions && canReassign && (
+              <div className={isUnassigned ? "rounded-xl border border-amber-200 bg-amber-50/50 p-3" : "pt-3 border-t border-slate-100"}>
+                <p className="font-bold text-slate-800 mb-2">
+                  {isUnassigned && slotPassed
+                    ? "Missed: no therapist was assigned"
+                    : isUnassigned
+                      ? a.slot_time
+                        ? `Assign a therapist for ${formatClinicDateTime(a.slot_time)}`
+                        : "Assign a therapist"
+                      : "Reassign Session"}
+                </p>
+                {isUnassigned && slotPassed && (
+                  <p className="mb-2 rounded-lg bg-red-50 p-2 text-red-800" data-testid="drawer-missed-unassigned">
+                    This session&apos;s time passed with nobody assigned, so it didn&apos;t take place. The patient
+                    has been offered a full refund or a new time on their dashboard. Move it to a new time below, or
+                    cancel it to refund them in full.
+                  </p>
+                )}
+                {therapists.length === 0 ? (
+                  <p className="text-slate-500">
+                    No approved therapists available to {isUnassigned ? "assign" : "reassign to"}.
+                  </p>
+                ) : (
+                  <>
+                    {needsConfirming(a) && a.therapist_id && (
+                      <ConfirmAssignedSessionButton
+                        appointmentId={a.id}
+                        therapistId={a.therapist_id}
+                        therapistName={therapistName ?? "The therapist"}
+                      />
+                    )}
+                    {needsAssigning && programmePick && (
+                      <ProgrammeTherapistAssign
+                        appointmentId={a.id}
+                        pick={programmePick}
+                        confirms={confirmsOnAssign(a)}
+                      />
+                    )}
+                    {needsAssigning && (
+                      <div className="mb-2">
+                        {ordinaryPicker(
+                          <AssignTherapistForm
+                            appointmentId={a.id}
+                            therapists={therapists.filter((t) => t.active !== false)}
+                            preferredTherapistId={a.preferred_therapist_id ?? null}
+                            programmeTherapistId={programmePick?.therapistId ?? null}
+                            programmeTherapistFree={!programmePick || programmePick.blocks.length === 0}
+                            freeTherapistIds={freeTherapistIds}
+                          />
+                        )}
+                      </div>
+                    )}
+                    {isUnassigned && !slotPassed && homeVisit && homeVisitAssign}
+                    <EditBookingForm
+                      appointmentId={a.id}
+                      currentTherapistId={a.therapist_id}
+                      currentSlotTime={a.slot_time}
+                      currentCategoryId={a.category_id}
+                      timeZone={a.timezone}
+                      therapists={therapists}
+                      categories={categories}
+                      onSaved={onClose}
+                    />
+                  </>
+                )}
+              </div>
+            );
 
   return (
     <OverlayPortal>
@@ -555,7 +725,7 @@ export default function SessionDetailDrawer({
             <button
               onClick={onClose}
               aria-label="Close"
-              className="text-slate-500 hover:text-slate-700 text-xl leading-none"
+              className="-mr-2 -mt-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-2xl leading-none text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
             >
               &times;
             </button>
@@ -580,21 +750,13 @@ export default function SessionDetailDrawer({
 
             <div className="flex items-center justify-between flex-wrap gap-2">
               <span
-                className={`capitalize font-semibold px-2.5 py-1 rounded-full ${
-                  a.status === "completed"
-                    ? "text-teal-700 bg-teal-50"
-                    : a.status === "cancelled"
-                    ? "text-red-700 bg-red-50"
-                    : a.status === "confirmed"
-                    ? "text-purple-700 bg-purple-50"
-                    : "text-amber-700 bg-amber-50"
-                }`}
+                className={`capitalize font-semibold px-2.5 py-1 rounded-full ${sessionStatusStyle(a.status)}`}
               >
                 {a.status}
               </span>
               {a.status === "completed" && a.no_show && (
-                <span className="capitalize font-semibold px-2.5 py-1 rounded-full text-slate-600 bg-slate-100">
-                  No-Show
+                <span className={`font-semibold px-2.5 py-1 rounded-full ${sessionStatusStyle(a.status, true)}`}>
+                  No-show
                 </span>
               )}
               {/* Same one reading as the row on a patient's profile, so the
@@ -610,6 +772,8 @@ export default function SessionDetailDrawer({
                 );
               })()}
             </div>
+
+            {isUnassigned && assignSection}
 
             {(a.pay_later_forgiven_paise ?? 0) > 0 && (
               <p
@@ -736,7 +900,11 @@ export default function SessionDetailDrawer({
                     noRefundDue: a.therapist_payout_paid_at
                       ? "No refund (this session's payout was already settled - cancelled as an admin correction, not a late cancellation)"
                       : a.refund_reason?.trim() || `No refund (cancelled within ${homeVisit ? cancellationWindows.homeVisitHours : cancellationWindows.onlineHours} hours of the slot)`,
-                    viaProgramme: !!a.package_purchase_id,
+                    viaProgramme: !!a.package_purchase_id || !!homeVisit?.home_visit_purchase_id,
+                    refundFrom:
+                      homeVisit?.home_visit_purchase_id && !homeVisit.refunds_on_cancel
+                        ? "the visit's purchase, under Programmes"
+                        : undefined,
                   })}
                 </p>
                 {a.cancellation_reason && (
@@ -765,7 +933,8 @@ export default function SessionDetailDrawer({
 
             {/* Everything done to this session, by anyone, with filters --
                 replaces the reassignment-only history that sat here. See
-                src/lib/activityTimeline.ts. */}
+                src/lib/activityTimeline.ts. The route takes sessions:manage. */}
+            {canManageSessions && (
             <div className="pt-3 border-t border-slate-100">
               <ActivityTimeline
                 sessionId={a.id}
@@ -785,72 +954,9 @@ export default function SessionDetailDrawer({
                 ].join("|")}
               />
             </div>
-
-            {canManageSessions && canReassign && (
-              <div className="pt-3 border-t border-slate-100">
-                <p className="font-bold text-slate-800 mb-2">
-                  {isUnassigned && slotPassed
-                    ? "Missed: no therapist was assigned"
-                    : isUnassigned
-                      ? "Assign a therapist"
-                      : "Reassign Session"}
-                </p>
-                {isUnassigned && slotPassed && (
-                  <p className="mb-2 rounded-lg bg-red-50 p-2 text-red-800" data-testid="drawer-missed-unassigned">
-                    This session&apos;s time passed with nobody assigned, so it didn&apos;t take place. The patient
-                    has been offered a full refund or a new time on their dashboard. Move it to a new time below, or
-                    cancel it to refund them in full.
-                  </p>
-                )}
-                {therapists.length === 0 ? (
-                  <p className="text-slate-500">
-                    No approved therapists available to {isUnassigned ? "assign" : "reassign to"}.
-                  </p>
-                ) : (
-                  <>
-                    {needsConfirming(a) && a.therapist_id && (
-                      <ConfirmAssignedSessionButton
-                        appointmentId={a.id}
-                        therapistId={a.therapist_id}
-                        therapistName={therapistName ?? "The therapist"}
-                      />
-                    )}
-                    {needsAssigning && programmePick && (
-                      <ProgrammeTherapistAssign
-                        appointmentId={a.id}
-                        pick={programmePick}
-                        confirms={confirmsOnAssign(a)}
-                      />
-                    )}
-                    {needsAssigning && (
-                      <div className="mb-2">
-                        <AssignTherapistForm
-                          appointmentId={a.id}
-                          therapists={therapists.filter((t) => t.active !== false)}
-                          preferredTherapistId={a.preferred_therapist_id ?? null}
-                          programmeTherapistId={programmePick?.therapistId ?? null}
-                          programmeTherapistFree={!programmePick || programmePick.blocks.length === 0}
-                        />
-                        <p className="mt-1 text-[11px] text-slate-500">
-                          Confirms the session at the time it was booked for. Use the
-                          control below instead if the time has to move too.
-                        </p>
-                      </div>
-                    )}
-                    <EditBookingForm
-                      appointmentId={a.id}
-                      currentTherapistId={a.therapist_id}
-                      currentSlotTime={a.slot_time}
-                      currentCategoryId={a.category_id}
-                      timeZone={a.timezone}
-                      therapists={therapists}
-                      categories={categories}
-                      onSaved={onClose}
-                    />
-                  </>
-                )}
-              </div>
             )}
+
+            {!isUnassigned && assignSection}
 
             {homeVisit && (
               <div className="pt-3 border-t border-slate-100 space-y-2">
@@ -896,12 +1002,14 @@ export default function SessionDetailDrawer({
                               Open in Maps
                             </a>
                           )}
-                          <button
-                            onClick={() => setEditingAddress((v) => !v)}
-                            className="text-[11px] font-semibold text-slate-600 hover:underline"
-                          >
-                            {editingAddress ? "Close" : "Edit address"}
-                          </button>
+                          {canManageSessions && (
+                            <button
+                              onClick={() => setEditingAddress((v) => !v)}
+                              className="text-[11px] font-semibold text-slate-600 hover:underline"
+                            >
+                              {editingAddress ? "Close" : "Edit address"}
+                            </button>
+                          )}
                         </div>
                       </>
                     );
@@ -945,23 +1053,28 @@ export default function SessionDetailDrawer({
                 {/* A visit still open enough to send someone to. Assignment
                     runs the same route as an online session -- the padding
                     for travel time is applied server-side, not here. */}
-                {canManageSessions && homeVisit.status !== "cancelled" && homeVisit.status !== "completed" && (
-                  <>
-                    {!homeVisit.therapist_id && programmePick && (
-                      <ProgrammeTherapistAssign
-                        appointmentId={a.id}
-                        pick={programmePick}
-                        confirms={homeVisit.payment_status === "paid"}
-                      />
-                    )}
-                    <HomeVisitAssignForm
-                      visit={homeVisit}
-                      therapists={therapists.filter((t) => t.active !== false)}
-                      programmeTherapistId={programmePick?.therapistId ?? null}
-                      programmeTherapistFree={!programmePick || programmePick.blocks.length === 0}
-                    />
-                  </>
-                )}
+                {canManageSessions &&
+                  homeVisit.status !== "cancelled" &&
+                  homeVisit.status !== "completed" &&
+                  (homeVisit.therapist_id || slotPassed) &&
+                  homeVisitAssign}
+              </div>
+            )}
+
+            {/* The same two answers a person's page offers. Every list of
+                sessions "never marked done" opens this drawer, and it had
+                nowhere to say so. Only once the session has started: the
+                routes refuse it earlier. */}
+            {canManageSessions && a.status === "confirmed" && !!a.slot_time && slotHasPassed(a, Date.now()) && (
+              <div className="pt-3 border-t border-slate-100" data-testid="drawer-close-session">
+                <p className="mb-2 font-bold text-slate-700">Did this session happen?</p>
+                <div className="flex flex-wrap items-start gap-2">
+                  <CompleteSessionButton appointmentId={a.id} slotTime={a.slot_time} />
+                  <MarkNoShowButton appointmentId={a.id} slotTime={a.slot_time} />
+                </div>
+                <p className="mt-1.5 text-[11px] text-slate-500">
+                  The therapist is paid for it only once it is marked done.
+                </p>
               </div>
             )}
 
@@ -1022,7 +1135,7 @@ export default function SessionDetailDrawer({
                   )}
                   {a.refund_id && (
                     <div className="flex gap-2">
-                      <dt className="shrink-0 text-slate-500">Gateway ref</dt>
+                      <dt className="shrink-0 text-slate-500">Razorpay ref</dt>
                       <dd className="font-mono text-slate-600">{a.refund_id}</dd>
                     </div>
                   )}
@@ -1033,13 +1146,34 @@ export default function SessionDetailDrawer({
             {canSeeMoney && a.payment_status === "paid" && (
               <div className="pt-3 border-t border-slate-100">
                 <p className="font-bold text-slate-700 mb-1">Refund</p>
-                {a.payment_terms !== "pay_later" && !a.razorpay_payment_id ? (
-                  // Paid outside Razorpay (cash, a transfer): there is no gateway
-                  // payment to reverse and the route refuses it. The form used to
-                  // offer "Refund via Razorpay" here and fail afterwards.
+                {a.payment_terms !== "pay_later" && !paidInCash && !a.razorpay_payment_id ? (
+                  // Paid from a programme: there is no payment on this session to
+                  // reverse and the route refuses it. Cash is handed back by a
+                  // person, and is recorded by the form below.
+                  resendPurchaseId ? (
+                    <button
+                      type="button"
+                      onClick={() => handleResendRefund(resendPurchaseId)}
+                      disabled={resendingRefund}
+                      className="min-h-11 rounded-lg bg-teal-700 px-4 py-2 text-xs font-bold text-white hover:bg-teal-800 disabled:opacity-60"
+                    >
+                      {resendingRefund ? "Sending..." : "Send the refund again"}
+                    </button>
+                  ) : (
                   <p className="text-[11px] text-slate-500" data-testid="refund-offline-note">
-                    This session was paid outside Razorpay, so there is nothing to refund through it. Hand any money back in person.
+                    {homeVisit?.refunds_on_cancel
+                      ? a.status === "cancelled"
+                        ? "Cancelled too late for a refund. To give the money back anyway, refund the payment in Razorpay."
+                        : "This visit was bought on its own: cancelling it in time refunds everything paid for it."
+                      : a.refund_status === "processed"
+                      ? "Refunded through Razorpay. Nothing is left to send."
+                      : homeVisit?.home_visit_purchase_id && homeVisit.payment_method !== "cash"
+                      ? "This visit was paid for with its home-visit purchase, so the money is refunded there: open the purchase under Programmes and choose Refund remaining."
+                      : a.package_purchase_id
+                      ? "This session was paid for with a programme, so the money is refunded there: open it under Programmes."
+                      : "There is no payment on this session to refund."}
                   </p>
+                  )
                 ) : (
                 <PartialRefundForm
                   appointmentId={a.id}
@@ -1054,7 +1188,7 @@ export default function SessionDetailDrawer({
                   // reaches create-order at all. So the terms are the whole
                   // test here, and the route re-derives it from the column
                   // this drawer does not load.
-                  byHand={a.payment_terms === "pay_later"}
+                  byHand={a.payment_terms === "pay_later" || paidInCash}
                 />
                 )}
               </div>
@@ -1102,7 +1236,13 @@ export default function SessionDetailDrawer({
                   <p className="text-[11px] text-slate-500 mt-1">
                     {a.razorpay_payment_id
                       ? "Refunds the amount paid via Razorpay as part of cancelling."
-                      : "Paid outside Razorpay (cash, a transfer or a settlement), so nothing is refunded automatically - hand any refund back yourself."}
+                      : homeVisit?.refunds_on_cancel
+                        ? "Cancelled in time, refunds everything paid for this visit via Razorpay."
+                        : homeVisit?.home_visit_purchase_id && homeVisit.payment_method !== "cash"
+                          ? "Cancelled in time, the visit goes back on the patient's programme. No money moves."
+                      : paidInCash
+                        ? "Paid in cash. Cancelled in time, the money is listed under Money → Payments & refunds → Refunds for you to hand back."
+                        : "Nothing is refunded automatically. To give money back, record it under Refund above."}
                   </p>
                 )}
               </div>

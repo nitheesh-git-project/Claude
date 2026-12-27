@@ -16,6 +16,7 @@
 // so a control that emitted anything else would be a behaviour change dressed as
 // a restyle.
 import { test, expect, type Page } from "@playwright/test";
+import { ADMIN_SECTIONS } from "../src/lib/adminNav";
 import { BASE, browserCookiesFor, QA_EMAILS, settleNetwork } from "./helpers";
 
 const SLOW = 240_000;
@@ -37,10 +38,25 @@ test.describe("date fields are the clinic's own", () => {
   }) => {
     test.setTimeout(SLOW);
     await context.addCookies(await browserCookiesFor(QA_EMAILS.admin));
-    // Every screen is mounted at once behind `hidden`, so one load covers all
-    // thirty-four of them -- which is exactly what makes this assertion worth
-    // making in a browser rather than only in the source walk.
+    // A screen is drawn when it is first opened and kept after that, so one
+    // load and a walk through every address (Back's own popstate) draws them
+    // all -- which is exactly what makes this assertion worth making in a
+    // browser rather than only in the source walk.
     await openScreen(page, "money", "costs");
+    await expect(page.getByRole("button", { name: "Date incurred" })).toBeVisible({ timeout: 60_000 });
+    for (const section of ADMIN_SECTIONS) {
+      for (const tab of section.tabs) {
+        for (const sub of tab.subs?.length ? tab.subs.map((s) => s.key) : [null]) {
+          await page.evaluate((query) => {
+            window.history.pushState(null, "", `/admin/dashboard?${query}`);
+            window.dispatchEvent(new PopStateEvent("popstate"));
+          }, `section=${section.key}&tab=${tab.key}${sub ? `&sub=${sub}` : ""}`);
+        }
+      }
+    }
+    // The walk drew more than the screen it started on: this filter is on
+    // the People screens only.
+    await expect(page.getByLabel("Filter by specialisation").first()).toBeAttached({ timeout: 30_000 });
 
     // One locator per selector: `:visible` is a Playwright CSS extension and
     // does not resolve inside a comma-separated list, so a combined selector

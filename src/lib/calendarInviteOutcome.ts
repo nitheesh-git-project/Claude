@@ -17,7 +17,7 @@
  *   has emailed both people.
  * - `already_sent`: the session already had an event; nothing new went out
  *   and nothing needed to.
- * - `switched_off`: Settings -> Booking Rules has Auto-Create Meet Links off, which stops
+ * - `switched_off`: Settings -> Booking rules has "Make the video link automatically" off, which stops
  *   new events for video sessions. Nothing was attempted.
  * - `failed`: attempted and refused - Google not configured, a dead token,
  *   an API error. Recorded on the row (`google_calendar_sync_error`), so it
@@ -61,7 +61,7 @@ export function calendarInviteSentence(outcome: unknown): string {
     case "already_sent":
       return "It already had a calendar invite, so no new one was sent.";
     case "switched_off":
-      return "No calendar invite was sent: Auto-Create Meet Links is off in Settings → Booking Rules.";
+      return "No calendar invite was sent: “Make the video link automatically” is off in Settings → Booking rules.";
     case "failed":
       return "No calendar invite was sent: Google couldn't create it. It is listed under System Health → Session Links, which says why, and will be retried.";
     case "no_email":

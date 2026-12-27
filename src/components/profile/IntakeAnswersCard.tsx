@@ -1,3 +1,4 @@
+import { saidAbove } from "@/lib/saidAbove";
 import { isAnswered, parseMultiSelect, visibleQuestions, type IntakeQuestion } from "@/lib/conditionIntake";
 
 // Every answered, visible question as a labelled tile: the summary card for a
@@ -10,11 +11,15 @@ import { isAnswered, parseMultiSelect, visibleQuestions, type IntakeQuestion } f
 export default function IntakeAnswersCard({
   questions,
   data,
+  lineAbove = null,
 }: {
   questions: IntakeQuestion[];
   data: Record<string, string>;
+  /** What the page has already said the patient came in with (saidAbove.ts). */
+  lineAbove?: string | null;
 }) {
-  const answered = visibleQuestions(questions, data).filter((q) => isAnswered(q, data));
+  const answered = visibleQuestions(questions, data).filter((q) => isAnswered(q, data) && !saidAbove(data[q.key], lineAbove));
+  if (answered.length === 0 && lineAbove) return null;
   if (answered.length === 0) {
     return <p className="text-sm text-slate-500">Nothing has been recorded yet.</p>;
   }

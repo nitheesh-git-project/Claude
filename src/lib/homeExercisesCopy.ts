@@ -12,14 +12,18 @@ export function homeExercisesCopy(voice: HomeExercisesVoice) {
     intro: parent
       ? "Do these together at home. Tap an exercise to see how it is done."
       : "Do these at home. Tap an exercise to see how it is done.",
-    empty: parent
-      ? "Your physiotherapist will teach you and your child the exercises in your video session."
-      : "Your physiotherapist will teach you your exercises in your video session.",
-    notMigrated: "Home exercises are not available yet.",
     unreadable: "We couldn't load your home exercises just now. Please try again in a moment.",
     steps: "How to do it",
+    play: "Play",
+    pause: "Pause",
     safety: "Take care",
     note: "From your physiotherapist",
     set: (dateText: string) => `Set by your physiotherapist on ${dateText}.`,
+    // The patient's own note on this device (exerciseDays.ts), never a report.
+    doneButton: parent ? "We've done these today" : "I've done these today",
+    doneTitle: parent ? "Lovely work, both of you" : "Well done. That's today finished",
+    doneCount: (days: number) => `${days} days in the last week`,
+    donePrivate: "Only this device remembers this. Your physiotherapist doesn't see it, so tell them how it went, and straight away if anything hurt more than usual.",
+    undo: "Undo",
   };
 }

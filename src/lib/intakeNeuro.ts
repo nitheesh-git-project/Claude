@@ -178,7 +178,7 @@ export const NEURO_INTAKE_QUESTIONS: IntakeQuestion[] = [
     label: "Day-to-day independence right now (0 = need help with everything, 10 = fully independent)",
     shortLabel: "Independence",
     helpText:
-      "Dressing, bathing, eating, getting to the toilet. Your therapist re-asks this over time - it is the neurological equivalent of a pain score, and it is how we will show you that things are moving.",
+      "Dressing, bathing, eating, getting to the toilet. It is asked again over time - it is the neurological equivalent of a pain score, and it is how we will show you that things are moving.",
     inputType: "scale_0_10",
     required: true,
   },
