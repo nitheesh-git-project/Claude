@@ -538,6 +538,15 @@ Dates in the clinic's zone, voice, no browser default ever speaking to a person,
   since a row that opened a dialog and scrolled the page underneath it would be
   worse than one that did nothing. A focus-visible ring goes on the row in the
   same change: a tab stop nobody can see is half a fix.
+- **A form says `method="post"`, though our own code sends it.** Pressing Sign
+  In before the page's scripts have arrived (a slow connection) makes the
+  browser send the form itself, and its default is a GET: every named field
+  goes into the address, so the password was left in the address bar, the
+  browser's history and the server's logs. With `post` the same early press
+  only opens the page again. Any form with a named field carries it, the
+  shared `EmailField`, `PasswordField` and `PhoneNumberField` included (they
+  name their own input). `src/lib/formMethod.test.ts` and `CHROME-015` in
+  `e2e/chrome-and-loader.spec.ts` hold it.
 - **No browser default ever speaks to a person.** Two of them used to.
   Submitting a form with a blank `required` box popped the operating
   system's own grey tooltip -- "Please fill out this field." -- unstyled,

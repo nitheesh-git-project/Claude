@@ -465,7 +465,7 @@ function CreateAccountForm({ canCreateAdmin }: { canCreateAdmin: boolean }) {
   const labelCls = "block text-[11px] font-semibold text-slate-800 mb-1";
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-3">
+    <form method="post" onSubmit={handleSubmit} className="space-y-3">
       <div>
         <label className={labelCls} htmlFor="new-account-role">
           Account type

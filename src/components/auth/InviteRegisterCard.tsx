@@ -356,7 +356,7 @@ export default function InviteRegisterCard({
             </button>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-4 text-base mt-6">
+          <form method="post" onSubmit={handleSubmit} className="space-y-4 text-base mt-6">
             <label className="block">
               <span className="block font-semibold mb-1">Full Name</span>
               <input

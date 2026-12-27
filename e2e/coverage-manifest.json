@@ -5360,7 +5360,8 @@
             "CHROME-007",
             "CHROME-012",
             "CHROME-013",
-            "CHROME-014"
+            "CHROME-014",
+            "CHROME-015"
           ],
           "level": "browser"
         }

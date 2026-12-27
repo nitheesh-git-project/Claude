@@ -105,7 +105,7 @@ export default function AccountSecuritySection({
         <p className="mt-0.5 text-slate-600">{emailNote}</p>
       </div>
 
-      <form onSubmit={handleChange} className="space-y-3 border-t border-slate-200 pt-4" noValidate>
+      <form method="post" onSubmit={handleChange} className="space-y-3 border-t border-slate-200 pt-4" noValidate>
         <h3 className="font-semibold text-slate-800">Change password</h3>
         {changed && (
           <p role="status" className="rounded-lg border border-teal-200 bg-teal-50 p-3 text-teal-800">

@@ -187,7 +187,7 @@ export default function AdminNewBookingTab({
         confirmed immediately; leave it unassigned and it joins the normal queue.
       </p>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form method="post" onSubmit={handleSubmit} className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label className={labelCls} htmlFor="booking-patient">

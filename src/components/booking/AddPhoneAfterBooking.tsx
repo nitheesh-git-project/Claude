@@ -50,7 +50,7 @@ export default function AddPhoneAfterBooking() {
   }
 
   return (
-    <form
+    <form method="post"
       data-testid="booking-add-phone"
       onSubmit={(e) => void save(e)}
       className="mt-6 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-left"

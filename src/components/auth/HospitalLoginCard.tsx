@@ -102,7 +102,7 @@ export default function HospitalLoginCard({
               </button>
             </div>
           ) : (
-            <form onSubmit={handleForgotPassword} className="space-y-4 text-xs mt-6">
+            <form method="post" onSubmit={handleForgotPassword} className="space-y-4 text-xs mt-6">
               <p className="text-slate-500">
                 Enter your partner account email and we&apos;ll send you a
                 link to reset your password.
@@ -148,7 +148,7 @@ export default function HospitalLoginCard({
           )
         ) : (
           <>
-            <form onSubmit={handleLogin} className="space-y-4 text-xs mt-6">
+            <form method="post" onSubmit={handleLogin} className="space-y-4 text-xs mt-6">
               <label className="block">
                 <span className="block font-semibold mb-1">Email Address</span>
                 <input

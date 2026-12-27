@@ -455,3 +455,30 @@ test("CHROME-014: with internet but no answer from sign-in, the page never says 
   await expect(button).toBeEnabled();
   await expect(page.getByTestId("offline-banner")).toHaveCount(0);
 });
+
+test("CHROME-015: a sign-in sent before the page's scripts arrive keeps the password out of the address bar", async ({ browser }) => {
+  // Scripts off is what a slow connection looks like in the first seconds:
+  // the browser sends the form itself, and its own default is a GET.
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  try {
+    for (const door of ["patient", "therapist", "hospital", "admin"]) {
+      const page = await context.newPage();
+      await page.goto(`${BASE}/${door}/login`);
+      await page.locator('input[name="email"]').fill("someone@example.com");
+      const password = page.locator('input[name="password"]');
+      await password.fill("not-a-real-password");
+      const [sent] = await Promise.all([
+        page.waitForRequest((r) => r.isNavigationRequest() && new URL(r.url()).pathname === `/${door}/login`),
+        password.press("Enter"),
+      ]);
+      expect(sent.method(), door).toBe("POST");
+      expect(sent.url(), door).not.toContain("?");
+      // The same page comes back, ready to be used again.
+      await expect(page.locator('input[name="password"]'), door).toBeAttached();
+      expect(page.url(), door).toBe(`${BASE}/${door}/login`);
+      await page.close();
+    }
+  } finally {
+    await context.close();
+  }
+});

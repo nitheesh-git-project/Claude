@@ -182,7 +182,7 @@ export default function ResetPasswordPage() {
             </a>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-4 text-xs mt-6">
+          <form method="post" onSubmit={handleSubmit} className="space-y-4 text-xs mt-6">
             {error && (
               <div className="text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
                 {error}
