@@ -198,7 +198,7 @@ export default function SubmitReferralForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-3 text-base sm:text-sm">
+    <form method="post" onSubmit={handleSubmit} className="space-y-3 text-base sm:text-sm">
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_8rem]">
       <label className="block">
         <span className="block font-semibold mb-1">Patient&apos;s full name</span>

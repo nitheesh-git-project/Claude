@@ -66,7 +66,7 @@ export default function AdminLoginCard({
           </div>
         )}
 
-        <form onSubmit={handleLogin} className="space-y-4 text-xs mt-6">
+        <form method="post" onSubmit={handleLogin} className="space-y-4 text-xs mt-6">
           <div>
             <label htmlFor="admin-login-email" className="block font-semibold mb-1">
               Email Address

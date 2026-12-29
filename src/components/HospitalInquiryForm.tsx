@@ -89,7 +89,7 @@ export default function HospitalInquiryForm() {
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-3 text-xs">
+      <form method="post" onSubmit={handleSubmit} className="space-y-3 text-xs">
         <label className="block">
           <span className="block font-semibold mb-1">Your Name</span>
           <input
