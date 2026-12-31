@@ -19,6 +19,7 @@ import {
 import { knownMinutes, programmeOpensWithLine } from "@/lib/sessionLengthCopy";
 import { patientConditionTitles } from "@/lib/patientConditionLabels";
 import { categoryLinkKey } from "@/lib/serviceOptions";
+import { conditionCardPicture } from "@/lib/conditionPictures";
 
 export type PublicProgram = {
   id: string;
@@ -139,9 +140,12 @@ export default function ProgramCards({
                   id: program.id,
                   title: titles[i],
                   summary,
-                  imageUrl: program.image_url ?? null,
-                  focalX: program.image_focal_x,
-                  focalY: program.image_focal_y,
+                  // The close-up; the dialog below keeps the uploaded cover.
+                  ...conditionCardPicture(categoryLinkKey(program), {
+                    imageUrl: program.image_url ?? null,
+                    focalX: program.image_focal_x ?? null,
+                    focalY: program.image_focal_y ?? null,
+                  }),
                   // Facts that were only readable by opening the dialog.
                   meta: [...(minutes !== null ? [`${minutes} min`] : []), "Video session", "1-on-1"],
                   points,

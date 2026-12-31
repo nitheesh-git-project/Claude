@@ -56,9 +56,9 @@ export default function ChosenServiceSummary({
         className={`block shrink-0 self-start overflow-hidden rounded-xl ${compact ? "w-16" : "w-20 sm:w-24"}`}
       >
         <CatalogImage
-          src={option.imageUrl}
-          focalX={option.focalX}
-          focalY={option.focalY}
+          src={option.cardPicture.imageUrl}
+          focalX={option.cardPicture.focalX}
+          focalY={option.cardPicture.focalY}
           icon={option.icon}
           className="aspect-square h-auto"
         />

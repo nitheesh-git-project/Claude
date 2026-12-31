@@ -304,3 +304,23 @@ describe("readable booking links", () => {
     expect(canonicalCategorySearch("?therapist=t1", rows)).toBeNull();
   });
 });
+
+describe("the card's picture and the dialog's", () => {
+  const row = { id: "c1", title: "Spine", price_paise: 49900, image_url: "https://example.test/c.jpg", image_focal_x: 30, image_focal_y: 40 };
+
+  it("differ for a launch condition: a close-up on the card, the uploaded cover in the dialog", () => {
+    for (const o of [
+      categoryServiceOption({ ...row, slug: "spine-and-back-conditions" }),
+      homeVisitConditionOption({ ...row, slug: "spine-conditions" }),
+    ]) {
+      expect(o.cardPicture.imageUrl).toBe("/photos/conditions/spine.webp");
+      expect(o.imageUrl).toBe("https://example.test/c.jpg");
+      expect(o.focalX).toBe(30);
+    }
+  });
+
+  it("are the same cover for any other condition", () => {
+    const o = categoryServiceOption({ ...row, slug: "sports-injuries" });
+    expect(o.cardPicture).toEqual({ imageUrl: "https://example.test/c.jpg", focalX: 30, focalY: 40 });
+  });
+});

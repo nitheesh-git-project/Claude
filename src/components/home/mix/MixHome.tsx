@@ -95,9 +95,7 @@ export default async function MixHome({ preview = false }: { preview?: boolean }
       points: option.points,
       pricePaise: c.price_paise,
       lengthLabel: durationRangeLabel([c]),
-      imageUrl: option.imageUrl,
-      focalX: option.focalX,
-      focalY: option.focalY,
+      ...option.cardPicture,
     };
   });
 

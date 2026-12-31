@@ -72,9 +72,8 @@ export default function HomeVisitConditions({
                   id: option.id,
                   title: option.title,
                   summary: option.summary,
-                  imageUrl: option.imageUrl,
-                  focalX: option.focalX,
-                  focalY: option.focalY,
+                  // The close-up; the dialog below keeps the uploaded cover.
+                  ...option.cardPicture,
                   meta: option.meta,
                   points: option.points,
                   pricePaise: option.pricePaise,

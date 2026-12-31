@@ -1,4 +1,5 @@
 import { narrowerThan, type ClipSource } from "@/lib/clipPlayback";
+import { launchConditionFor, type LaunchCondition } from "@/lib/launchConditions";
 
 /**
  * The film behind the new home page's "You picked" panel: one muted loop per
@@ -14,9 +15,10 @@ import { narrowerThan, type ClipSource } from "@/lib/clipPlayback";
  *                       that is shown to anyone with reduced motion on or
  *                       asking to save data, until they press play
  *
- * Keyed by the catalogue row's link name (`categoryLinkKey`: the slug, else
- * the id), so a condition the owner adds later simply has no film and keeps
- * the plain white panel until a clip is listed here.
+ * Keyed by launch condition, found from the catalogue row's link name
+ * (launchConditions.ts lists every name one goes by: staging and the live
+ * site use different ones). A condition the owner adds later has no film and
+ * keeps the plain white panel until it is listed there and here.
  */
 export type ConditionClip = {
   /** File stem under public/videos/conditions, e.g. "spine". */
@@ -33,21 +35,22 @@ export const CONDITION_CLIP_DIR = "/videos/conditions";
 /** Width (CSS px) from which the 1080 file is used instead of the 720 one. */
 export const CONDITION_CLIP_WIDE_MIN_PX = 600;
 
-export const CONDITION_CLIPS: Record<string, ConditionClip> = {
-  "general-consultation": { file: "general-consultation", pexelsId: 8375757, position: "55% 50%" },
-  "musculoskeletal-conditions": { file: "musculoskeletal", pexelsId: 6891855, position: "55% 50%" },
-  "neurological-conditions": { file: "neurological", pexelsId: 11075640, position: "55% 50%" },
-  "parkinson-conditions": { file: "parkinson", pexelsId: 9058017, position: "52% 50%" },
-  "post-joint-replacement-condition": { file: "post-joint-replacement", pexelsId: 9058234, position: "45% 50%" },
-  "spine-conditions": { file: "spine", pexelsId: 6767713, position: "50% 50%" },
+export const CONDITION_CLIPS: Record<LaunchCondition, ConditionClip> = {
+  general: { file: "general-consultation", pexelsId: 8375757, position: "55% 50%" },
+  musculoskeletal: { file: "musculoskeletal", pexelsId: 6891855, position: "55% 50%" },
+  neurological: { file: "neurological", pexelsId: 11075640, position: "55% 50%" },
+  parkinson: { file: "parkinson", pexelsId: 9058017, position: "52% 50%" },
+  "joint-replacement": { file: "post-joint-replacement", pexelsId: 9058234, position: "45% 50%" },
+  spine: { file: "spine", pexelsId: 6767713, position: "50% 50%" },
   // The belly sits at 80% across: pulled into view on narrow screens.
-  "antenatal-postnatal-care": { file: "antenatal-postnatal", pexelsId: 6952794, position: "76% 50%" },
-  "paediatric-physiotherapy": { file: "paediatric", pexelsId: 7831166, position: "55% 50%" },
+  "pregnancy-postnatal": { file: "antenatal-postnatal", pexelsId: 6952794, position: "76% 50%" },
+  paediatric: { file: "paediatric", pexelsId: 7831166, position: "55% 50%" },
 };
 
 /** The clip for a catalogue row's link name, or null when it has none. */
-export function conditionClipFor(linkKey: string, clips: Record<string, ConditionClip> = CONDITION_CLIPS): ConditionClip | null {
-  return Object.hasOwn(clips, linkKey) ? clips[linkKey] : null;
+export function conditionClipFor(linkKey: string): ConditionClip | null {
+  const condition = launchConditionFor(linkKey);
+  return condition ? CONDITION_CLIPS[condition] : null;
 }
 
 export type ConditionClipSources = { wide: string; narrow: string; poster: string };

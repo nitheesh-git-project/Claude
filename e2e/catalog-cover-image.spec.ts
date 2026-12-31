@@ -308,6 +308,44 @@ test.describe("Catalog cover images", () => {
     await expect(dialog.getByText("Cover point one").first()).toBeVisible();
   });
 
+  // On the patient's Book page rather than /conditions, which is cached for
+  // five minutes and could still hold the card from before the slug changed.
+  test("CI-012 a launch condition's card shows its close-up, and the pop-up keeps the uploaded cover", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    const admin = adminClient();
+    const { data: before } = await admin.from("treatment_categories").select("slug").eq("id", categoryId).single();
+    const { error } = await admin
+      .from("treatment_categories")
+      .update({ slug: "spine-and-back-conditions" })
+      .eq("id", categoryId);
+    expect(error).toBeNull();
+    try {
+      const { browserCookiesFor } = await import("./helpers");
+      await page.context().addCookies(await browserCookiesFor(QA_EMAILS.patientA));
+      await page.goto(`${BASE}/patient/dashboard/book`, { waitUntil: "domcontentloaded" });
+      await waitForSplashToClear(page);
+
+      const card = page.locator("article").filter({ hasText: CATEGORY_TITLE }).first();
+      const picture = card.locator("img").first();
+      await expect(picture).toHaveAttribute("src", "/photos/conditions/spine.webp");
+      // It fills its box edge to edge, whatever shape the card gives it.
+      expect(await picture.evaluate((el) => getComputedStyle(el).objectFit)).toBe("cover");
+
+      const dialog = page.getByRole("dialog");
+      await expect(async () => {
+        if (!(await dialog.isVisible())) {
+          await card.getByRole("button", { name: `View full details for ${CATEGORY_TITLE}` }).first().click();
+        }
+        await expect(dialog).toBeVisible({ timeout: 3_000 });
+      }).toPass({ timeout: 30_000 });
+      await expect(dialog.locator(`img[src*="${categoryId}"]`)).toBeVisible();
+    } finally {
+      await admin.from("treatment_categories").update({ slug: before?.slug ?? null }).eq("id", categoryId);
+    }
+  });
+
   test("CI-011 a row with no cover still renders at the same height", async ({ page }) => {
     test.setTimeout(120_000);
     const admin = adminClient();

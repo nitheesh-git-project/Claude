@@ -8,6 +8,7 @@ import {
   conditionClipSources,
   pickConditionClipSource,
 } from "@/lib/conditionClips";
+import { LAUNCH_CONDITIONS } from "@/lib/launchConditions";
 
 describe("condition clips", () => {
   it("names a clip's three files under /videos/conditions", () => {
@@ -20,27 +21,20 @@ describe("condition clips", () => {
 
   it("finds a clip by the catalogue row's link name, and none for a row without one", () => {
     expect(conditionClipFor("spine-conditions")?.file).toBe("spine");
+    // The same condition under the live site's link name.
+    expect(conditionClipFor("spine-and-back-conditions")?.file).toBe("spine");
     expect(conditionClipFor("antenatal-postnatal-care")?.position).toBe("76% 50%");
     expect(conditionClipFor("a-condition-added-later")).toBeNull();
     // Never an inherited key.
     expect(conditionClipFor("constructor")).toBeNull();
   });
 
-  it("covers the eight conditions the catalogue launched with", () => {
-    expect(Object.keys(CONDITION_CLIPS).sort()).toEqual([
-      "antenatal-postnatal-care",
-      "general-consultation",
-      "musculoskeletal-conditions",
-      "neurological-conditions",
-      "paediatric-physiotherapy",
-      "parkinson-conditions",
-      "post-joint-replacement-condition",
-      "spine-conditions",
-    ]);
+  it("has a film for every condition the catalogue launched with", () => {
+    expect(Object.keys(CONDITION_CLIPS).sort()).toEqual([...LAUNCH_CONDITIONS].sort());
   });
 
   it("loads the small file below 600px and the large one from there", () => {
-    const s = conditionClipSources(CONDITION_CLIPS["spine-conditions"]);
+    const s = conditionClipSources(CONDITION_CLIPS.spine);
     expect(pickConditionClipSource(s, CONDITION_CLIP_WIDE_MIN_PX - 1)).toBe(s.narrow);
     expect(pickConditionClipSource(s, CONDITION_CLIP_WIDE_MIN_PX)).toBe(s.wide);
   });
