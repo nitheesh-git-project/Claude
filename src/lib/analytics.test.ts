@@ -24,6 +24,7 @@ describe("isTrackablePath", () => {
       "/hospital/referrals",
       "/api/x",
       "/reset-password",
+      "/stats",
     ]) {
       expect(isTrackablePath(p)).toBe(false);
     }

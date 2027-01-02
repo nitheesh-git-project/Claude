@@ -339,9 +339,13 @@ test("SD-013 Edit arranges the cards on Today, Done keeps them in this browser, 
   await page.getByRole("button", { name: "Enter" }).click();
   await boardReady(page);
   const first = () => page.locator("[data-widget]").first();
-  await expect(first()).toHaveAttribute("data-widget", "today");
+  // Out of Edit a card with nothing to show closes to a line and goes last, so only which cards is fixed here.
+  const cards = () => page.locator("[data-widget]").evaluateAll((all) => all.map((e) => (e as HTMLElement).dataset.widget).sort());
+  const SHIPPED = ["goals", "owed", "payLater", "today", "unassigned"];
+  await expect.poll(cards).toEqual(SHIPPED);
 
   await page.getByTestId("stats-edit").click();
+  await expect(first()).toHaveAttribute("data-widget", "today");
   const bar = page.getByTestId("stats-editbar");
   await expect(bar.getByRole("heading", { name: "Editing your cards" })).toBeVisible();
   // While editing, a card's own controls give way to its arranging tools.
@@ -371,8 +375,7 @@ test("SD-013 Edit arranges the cards on Today, Done keeps them in this browser, 
   await page.getByTestId("stats-edit").click();
   await page.getByTestId("stats-editbar").getByRole("button", { name: "Reset to default" }).click();
   await page.getByTestId("stats-editbar").getByRole("button", { name: "Done", exact: true }).click();
-  await expect(first()).toHaveAttribute("data-widget", "today");
-  await expect(page.locator('[data-widget="moneyHero"]')).toHaveCount(0);
+  await expect.poll(cards).toEqual(SHIPPED);
   expect(await page.evaluate(() => window.localStorage.getItem("mr-stats-home"))).toBeNull();
 
   // Refresh reads the figures again from the header.
@@ -575,48 +578,60 @@ test("SD-019 a window of hours and a stretch to the minute count back from now, 
 });
 
 test("SD-020 the Dashboard adds the total up, reads its charts day by day against the days before, and a phone gets the same cards", async ({ page }) => {
-  await openDoor(page);
-  await page.getByLabel("Your identity", { exact: true }).fill("123456");
-  await page.getByRole("button", { name: "Enter" }).click();
-  await boardReady(page);
-  await page.goto(`${BASE}/stats?s=analytics&range=7d`);
-  await boardReady(page);
-  await expect(page.getByTestId("stats-section-analytics")).toBeVisible(SEEN);
+  // Visits to draw, cleared below: one long enough ago that the seven days before are known, and today's.
+  const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+  const { data: made, error } = await db
+    .from("site_visits")
+    .insert([20, 0, 0].map((d) => ({ started_at: ago(d), last_at: ago(d) })))
+    .select("id");
+  expect(error, error?.message).toBeNull();
+  try {
+    await openDoor(page);
+    await page.getByLabel("Your identity", { exact: true }).fill("123456");
+    await page.getByRole("button", { name: "Enter" }).click();
+    await boardReady(page);
+    await page.goto(`${BASE}/stats?s=analytics&range=7d`);
+    await boardReady(page);
+    await expect(page.getByTestId("stats-section-analytics")).toBeVisible(SEEN);
 
-  // The headline figures first, then sales by day beside how the total adds up.
-  const cards = page.locator("[data-widget]");
-  const ids = await cards.evaluateAll((all) => all.map((e) => (e as HTMLElement).dataset.widget));
-  expect(ids.slice(0, 6)).toEqual(["kpSales", "kpVisits", "anOrders", "kpPaid", "anSales", "anBreakdown"]);
-  await expect(page.locator('[data-widget="anBreakdown"]')).toContainText(/Sales before discounts.*Discounts.*Refunds.*Total sales/);
+    // The headline figures first, then sales by day beside how the total adds up.
+    const cards = page.locator("[data-widget]");
+    const ids = await cards.evaluateAll((all) => all.map((e) => (e as HTMLElement).dataset.widget));
+    expect(ids.slice(0, 5)).toEqual(["kpSales", "kpVisits", "anOrders", "kpPaid", "anSales"]);
+    // A database with no sale in the last seven days says that instead.
+    await expect(page.locator('[data-widget="anBreakdown"]')).toContainText(/Sales before discounts.*Discounts.*Refunds.*Total sales|No sales in/);
 
-  // Seven days and the seven before, read together: the day, its date in full, and the same day before.
-  const sales = page.locator('[data-widget="anSales"]');
-  await expect(sales).toContainText("Sales (₹)");
-  await expect(sales).toContainText("Date (IST)");
-  await sales.getByTestId("stats-line").focus();
-  await page.keyboard.press("End");
-  const day = sales.getByTestId("stats-line-tip").locator("strong");
-  await expect(day).toHaveText(/^\w{3} \d{1,2} \w+ \d{4} \(today so far\): -?₹/);
-  await expect(sales.getByTestId("stats-line-tip").locator("span")).toHaveText(/^\w{3} \d{1,2} \w+ \d{4}: /);
-  const last = (await day.textContent()) ?? "";
-  await page.keyboard.press("ArrowLeft");
-  await expect(day).not.toHaveText(last);
+    // Seven days and the seven before, read together: the day, its date in full, and the same day before.
+    const visits = page.locator('[data-widget="anVisits"]');
+    await expect(visits.getByRole("heading", { name: "Visits by day" })).toBeVisible();
+    await expect(visits).toContainText("Date (IST)");
+    await visits.getByTestId("stats-line").focus();
+    await page.keyboard.press("End");
+    const day = visits.getByTestId("stats-line-tip").locator("strong");
+    await expect(day).toHaveText(/^\w{3} \d{1,2} \w+ \d{4} \(today so far\): [1-9]/);
+    await expect(visits.getByTestId("stats-line-tip").locator("span")).toHaveText(/^\w{3} \d{1,2} \w+ \d{4}: /);
+    const last = (await day.textContent()) ?? "";
+    await page.keyboard.press("ArrowLeft");
+    await expect(day).not.toHaveText(last);
 
-  // A phone: the same cards, headline figures two across, nothing wider than its card.
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect(cards).toHaveCount(ids.length);
-  // Measured in one go: read one after another, the page may still be settling to its new width between two.
-  const [first, second, total] = await cards.evaluateAll((all) =>
-    ["kpSales", "kpVisits", "anSales"].map((id) => {
-      const { x, y, width } = all.find((e) => (e as HTMLElement).dataset.widget === id)!.getBoundingClientRect();
-      return { x, y, width };
-    })
-  );
-  expect(Math.abs(first.y - second.y)).toBeLessThan(2);
-  expect(second.x).toBeGreaterThan(first.x + first.width - 1);
-  expect(total.width).toBeGreaterThan(first.width * 1.9);
-  const wide = await page.getByTestId("stats-section-analytics").evaluate((el) => el.scrollWidth > el.clientWidth + 1);
-  expect(wide).toBe(false);
+    // A phone: the same cards, headline figures two across, nothing wider than its card.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(cards).toHaveCount(ids.length);
+    // Measured in one go: read one after another, the page may still be settling to its new width between two.
+    const [first, second, total] = await cards.evaluateAll((all) =>
+      ["kpSales", "kpVisits", "anVisits"].map((id) => {
+        const { x, y, width } = all.find((e) => (e as HTMLElement).dataset.widget === id)!.getBoundingClientRect();
+        return { x, y, width };
+      })
+    );
+    expect(Math.abs(first.y - second.y)).toBeLessThan(2);
+    expect(second.x).toBeGreaterThan(first.x + first.width - 1);
+    expect(total.width).toBeGreaterThan(first.width * 1.9);
+    const wide = await page.getByTestId("stats-section-analytics").evaluate((el) => el.scrollWidth > el.clientWidth + 1);
+    expect(wide).toBe(false);
+  } finally {
+    await db.from("site_visits").delete().in("id", (made ?? []).map((r) => r.id as string));
+  }
 });
 
 test("SD-021 Live View shows today beside the globe, reads itself again, says so when it cannot, and answers nobody without a pass", async ({ page }) => {
@@ -710,7 +725,7 @@ test("SD-017 Today shows the month against its goals, says plainly when none are
   await page.getByRole("button", { name: "Enter" }).click();
   await boardReady(page);
   const shown = page.locator("[data-widget]:visible");
-  await expect(shown.nth(0)).toHaveAttribute("data-widget", "today");
+  await expect(shown.first()).toBeVisible();
   // Short enough to take in: five cards, the same ones a computer shows.
   expect(await shown.count()).toBeLessThanOrEqual(5);
   // Above the sections: which site, a refresh, and one menu for the rest. The date sits beside the title.
@@ -806,6 +821,8 @@ test("SD-023 on a phone no section is wider than the screen, and a sideways swip
   await waitForSplashToClear(page);
   await boardReady(page);
   // Four sections in the bar at the bottom, and every one of them under More.
+  // The dev server's own badge sits on the bar's first button; no built site has it.
+  await page.addStyleTag({ content: "nextjs-portal { display: none }" });
   const bar = page.locator(".bx-tabbar");
   for (const [name, id] of [["Visitors", "visitors"], ["Registered", "registrations"], ["Dashboard", "analytics"], ["Today", "overview"]]) {
     await bar.getByRole("button", { name: new RegExp(`^${name}`) }).click();
@@ -815,9 +832,9 @@ test("SD-023 on a phone no section is wider than the screen, and a sideways swip
   const sheet = page.getByTestId("stats-more");
   const more = bar.getByRole("button", { name: "More", exact: true });
   await more.click();
-  const sections = sheet.getByRole("navigation").getByRole("button");
-  const count = await sections.count();
-  expect(count).toBe(12);
+  const sections = sheet.getByRole("group").getByRole("button");
+  const count = 12;
+  await expect(sections).toHaveCount(count);
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
   await expect(more).toBeFocused();

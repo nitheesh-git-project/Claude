@@ -415,6 +415,7 @@ export function anBreakdown(c: BentoCtx): BentoWidgetData {
     const v = figure(b);
     return { label, value: signed(less && v > 0 ? -v : v), delta: deltaOf(c, figure, better), total };
   };
+  if (!parts.some(({ figure }) => figure(b) !== 0)) return widget("anBreakdown", title, about(c, "Sales, less what came off"), [nothing(c, "No sales")]);
   const cash = (x: Span) => add(d.sales.filter(inSpan(x)).filter((s) => s.cash), (s) => s.paise);
   const online = (x: Span) => add(d.sales.filter(inSpan(x)).filter((s) => !s.cash), (s) => s.paise);
   return widget("anBreakdown", title, about(c, "Sales, less what came off"), [

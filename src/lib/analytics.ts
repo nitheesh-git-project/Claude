@@ -38,6 +38,8 @@ const BLOCKED_ROOTS = [
   "account-suspended",
   "pending-approval",
   "reset-password",
+  // The clinic's own figures: reading them is not a visit to the site, and the cookie card would lie over its phone menu.
+  "stats",
 ];
 
 export function isTrackablePath(pathname: string | null | undefined): boolean {

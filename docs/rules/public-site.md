@@ -1298,6 +1298,9 @@ Eight pages from one design system, the word budgets, why every photograph carri
     anything typed. A step is a word from `VISIT_STEPS`; to record something
     new, add it there, and if it is new in kind, to the Cookie policy with a
     new `COOKIE_POLICY_VERSION`.
+  - `/stats` is not a public page here (`isTrackablePath`): whoever reads the
+    figures would be counted in them, and the cookie card lay over the
+    phone's menu bar. Guard: SD-023, `analytics.test.ts`.
   - A visit ends after 30 minutes with nothing new. Rows are kept 90 days
     (`purge_old_site_visits`, run by the housekeeping); the 90 is in the
     policy's words too. Robots, and an admin viewing as somebody, are not
