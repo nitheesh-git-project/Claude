@@ -74,7 +74,7 @@ export default function Chart({ d }: { d: ChartData }) {
   const beside = [...named].at(-2);
   if (beside !== undefined && (n - 1 - beside) * room < (d.points[n - 1].length + d.points[beside].length / 2) * 7.2) named.delete(beside);
   const facts = chartFacts(d);
-  const soFar = (i: number) => (i === d.ongoing ? (d.each === "day" ? " (today so far)" : " (so far)") : "");
+  const soFar = (i: number) => (i === d.ongoing ? (d.each === "day" && d.names[i] !== "Today" ? " (today so far)" : " (so far)") : "");
 
   const indexAt = (e: React.PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect();

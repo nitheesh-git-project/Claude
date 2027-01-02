@@ -10,6 +10,7 @@
 // visitor is not asked again on the way back from a sign-in page or a booking,
 // and the signed-in trees never show it.
 import { test, expect, type Page } from "@playwright/test";
+import { COOKIE_POLICY_VERSION } from "../src/lib/cookieConsent";
 import { BASE, adminClient, waitForSplashToClear } from "./helpers";
 
 const GA = !!process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
@@ -39,6 +40,17 @@ async function watchRecords(page: Page) {
   return bodies;
 }
 
+type VisitPost = { counted?: boolean; visitorId?: string; policyVersion?: string; steps?: { k: string; p?: string }[] };
+/** Records what the page posts to the clinic's own visit record (/api/visit) and answers it here. */
+async function watchVisits(page: Page) {
+  const posts: VisitPost[] = [];
+  await page.route("**/api/visit", async (route) => {
+    posts.push(JSON.parse(route.request().postData() ?? "{}"));
+    await route.fulfill({ status: 200, contentType: "application/json", body: '{"success":true,"recorded":true}' });
+  });
+  return posts;
+}
+
 const popup = (page: Page) => page.getByRole("region", { name: "Cookie settings" });
 const stored = (page: Page) =>
   page.evaluate(() => JSON.parse(localStorage.getItem("mr_cookie_consent") ?? "null"));
@@ -47,6 +59,7 @@ test.describe("cookie consent pop-up", () => {
   test.skip(!GA, "Set NEXT_PUBLIC_GA_MEASUREMENT_ID on the app under test and on this run.");
   test.beforeEach(async ({ page }) => {
     await watchRecords(page);
+    await watchVisits(page);
   });
 
   test("AC-001: nothing reaches Google before a choice; the card opens, and Accept loads it and records the choice", async ({ page }) => {
@@ -103,11 +116,12 @@ test.describe("cookie consent pop-up", () => {
 
   test("AC-004: an accepted visitor sends page views from public pages only", async ({ page }) => {
     const hits = await watchGoogle(page);
-    await page.addInitScript(() =>
+    await page.addInitScript((version) =>
       localStorage.setItem(
         "mr_cookie_consent",
-        JSON.stringify({ version: "2026-11-12", analytics: true, marketing: false, at: Date.now() })
-      )
+        JSON.stringify({ version, analytics: true, marketing: false, at: Date.now() })
+      ),
+      COOKIE_POLICY_VERSION
     );
     await page.goto(`${BASE}/faq`);
     await expect.poll(() => hits.some((u) => u.includes("gtag/js"))).toBe(true);
@@ -125,11 +139,12 @@ test.describe("cookie consent pop-up", () => {
 
   test("AC-005: Cookie settings reopens it, and switching analytics off stops tracking", async ({ page }) => {
     await watchGoogle(page);
-    await page.addInitScript(() =>
+    await page.addInitScript((version) =>
       localStorage.setItem(
         "mr_cookie_consent",
-        JSON.stringify({ version: "2026-11-12", analytics: true, marketing: false, at: Date.now() })
-      )
+        JSON.stringify({ version, analytics: true, marketing: false, at: Date.now() })
+      ),
+      COOKIE_POLICY_VERSION
     );
     await page.goto(`${BASE}/faq`);
     // A tap before hydration (the splash) opens nothing.
@@ -160,6 +175,38 @@ test.describe("cookie consent pop-up", () => {
     await expect.poll(() => hits.some((u) => u.includes("gtag/js"))).toBe(true);
     // ...and asked again, because it predates this policy.
     await expect(popup(page)).toBeVisible({ timeout: 10_000 });
+  });
+
+  test("AC-012: nobody is followed before a yes; after it each public page is one step, and a refusal stays a count", async ({ page }) => {
+    await watchGoogle(page);
+    await page.unroute("**/api/visit");
+    const posts = await watchVisits(page);
+    const pages = () => posts.flatMap((p) => p.steps ?? []).filter((s) => s.k === "page").map((s) => s.p);
+    await page.goto(`${BASE}/faq`);
+    await expect(popup(page)).toBeVisible({ timeout: 10_000 });
+    // Longer than a step waits to be sent.
+    await page.waitForTimeout(2500);
+    expect(posts.filter((p) => p.visitorId)).toHaveLength(0);
+
+    // The page they said yes on counts, then each public page; a sign-in page is not one.
+    await popup(page).getByRole("button", { name: "Accept", exact: true }).click();
+    await expect.poll(pages).toEqual(["/faq"]);
+    expect(posts.find((p) => p.visitorId)).toMatchObject({ policyVersion: COOKIE_POLICY_VERSION });
+    await page.goto(`${BASE}/how-it-works?utm_source=x`);
+    await expect.poll(pages).toEqual(["/faq", "/how-it-works"]);
+    await page.goto(`${BASE}/admin/login`);
+    await page.waitForTimeout(2500);
+    expect(pages()).toEqual(["/faq", "/how-it-works"]);
+
+    // Taken back: nothing more is followed, and the count that is left carries nothing.
+    await page.goto(`${BASE}/faq#cookie-settings`);
+    await expect.poll(pages).toHaveLength(3);
+    await popup(page).getByRole("button", { name: "Reject", exact: true }).click();
+    const followed = posts.filter((p) => p.visitorId).length;
+    await page.goto(`${BASE}/how-it-works`);
+    await page.waitForTimeout(2500);
+    expect(posts.filter((p) => p.visitorId)).toHaveLength(followed);
+    for (const p of posts.filter((x) => x.counted)) expect(p).toEqual({ counted: true });
   });
 
   test("AC-007: an ignored pop-up stays in its own tab, rests in new tabs for a day, then asks once more", async ({ page, context }) => {
@@ -260,12 +307,12 @@ test.describe("cookie consent record", () => {
 
     const visitorId = crypto.randomUUID();
     const contradicting = await request.post(`${BASE}/api/consent`, {
-      data: { visitorId, analytics: true, marketing: false, action: "reject_all", policyVersion: "2026-11-12", pagePath: "/" },
+      data: { visitorId, analytics: true, marketing: false, action: "reject_all", policyVersion: COOKIE_POLICY_VERSION, pagePath: "/" },
     });
     expect(contradicting.status()).toBe(400);
 
     const ok = await request.post(`${BASE}/api/consent`, {
-      data: { visitorId, analytics: true, marketing: false, action: "accept_all", policyVersion: "2026-11-12", pagePath: "/faq?x=1" },
+      data: { visitorId, analytics: true, marketing: false, action: "accept_all", policyVersion: COOKIE_POLICY_VERSION, pagePath: "/faq?x=1" },
     });
     expect(ok.status()).toBe(200);
 
@@ -282,7 +329,7 @@ test.describe("cookie consent record", () => {
   test("CC-002: a recorded choice cannot be edited or deleted", async ({ request }) => {
     const visitorId = crypto.randomUUID();
     const ok = await request.post(`${BASE}/api/consent`, {
-      data: { visitorId, analytics: false, marketing: false, action: "reject_all", policyVersion: "2026-11-12", pagePath: "/" },
+      data: { visitorId, analytics: false, marketing: false, action: "reject_all", policyVersion: COOKIE_POLICY_VERSION, pagePath: "/" },
     });
     expect(ok.status()).toBe(200);
     const db = adminClient();

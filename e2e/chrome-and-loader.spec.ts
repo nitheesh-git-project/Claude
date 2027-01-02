@@ -10,6 +10,7 @@
 //  - the admin dashboard still had the dark blue sidebar;
 //  - /conditions listed the areas of practice above the programmes.
 import { test, expect } from "@playwright/test";
+import { COOKIE_POLICY_VERSION } from "../src/lib/cookieConsent";
 import { BASE, QA_EMAILS, browserCookiesFor, markDashboardTourSeen, waitForSplashToClear } from "./helpers";
 
 const SHOT = "/tmp/claude-0/-home-user-Claude/92352852-44c7-581f-b775-ee8d1b4f4c9d/scratchpad/shots";
@@ -371,8 +372,9 @@ test("CHROME-007: Sign In, Get Started and Book fit the header on one row from 1
   // width: Our team and Home visit step into More below xl to make room.
   for (const width of [1024, 1100, 1280, 1536]) {
     await page.setViewportSize({ width, height: 800 });
-    await page.addInitScript(() =>
-      localStorage.setItem("mr_cookie_consent", JSON.stringify({ version: "2026-11-12", analytics: false, marketing: false, at: Date.now() }))
+    await page.addInitScript(
+      (version) => localStorage.setItem("mr_cookie_consent", JSON.stringify({ version, analytics: false, marketing: false, at: Date.now() })),
+      COOKIE_POLICY_VERSION
     );
     await page.goto(`${BASE}/`);
     await waitForSplashToClear(page);
@@ -400,8 +402,9 @@ test("CHROME-007: Sign In, Get Started and Book fit the header on one row from 1
 });
 
 test("CHROME-012: with no internet the page says so in plain words -- a banner, and no browser 'Load failed' text", async ({ page, context }) => {
-  await page.addInitScript(() =>
-    localStorage.setItem("mr_cookie_consent", JSON.stringify({ version: "2026-11-12", analytics: false, marketing: false, at: Date.now() }))
+  await page.addInitScript(
+    (version) => localStorage.setItem("mr_cookie_consent", JSON.stringify({ version, analytics: false, marketing: false, at: Date.now() })),
+    COOKIE_POLICY_VERSION
   );
   await page.goto(`${BASE}/admin/login`);
   await waitForSplashToClear(page);
@@ -428,8 +431,9 @@ test("CHROME-012: with no internet the page says so in plain words -- a banner, 
 test("CHROME-014: with internet but no answer from sign-in, the page never says offline, and the button lets go", async ({ page }) => {
   test.setTimeout(60_000);
   await page.setViewportSize({ width: 390, height: 640 });
-  await page.addInitScript(() =>
-    localStorage.setItem("mr_cookie_consent", JSON.stringify({ version: "2026-11-12", analytics: false, marketing: false, at: Date.now() }))
+  await page.addInitScript(
+    (version) => localStorage.setItem("mr_cookie_consent", JSON.stringify({ version, analytics: false, marketing: false, at: Date.now() })),
+    COOKIE_POLICY_VERSION
   );
   let silent = false;
   await page.route("**/auth/v1/token**", (route) => (silent ? undefined : route.abort("connectionfailed")));

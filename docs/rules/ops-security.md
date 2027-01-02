@@ -318,11 +318,12 @@ client is the only writer and the log is append-only from any session.
     door at all; the page and the route say nothing about who it is for.
     Off by default; recommended once the page shows real figures.
   - **Behind the door is the Bento board, and every figure is one the back
-    office already holds.** Ten sections in a labelled sidebar (`?s=`:
-    Overview, Analytics, Live View, Visitors & search (`?s=live`), People,
-    Sessions, Money, Prices & areas (`catalog`), Safety & privacy (`trust`),
-    Messages & system (`health`)); there is no Settings section, because the
-    admin already shows every setting. A section's small count is how many
+    office already holds.** The sections stand in
+    groups, by what somebody came to find out (`BENTO_SECTION_GROUPS`, `?s=`): *Now*
+    (Today, Live View), *People* (Visitors, Registrations), *Analytics*
+    (Dashboard, Reports), *Clinic* (Sessions, Money, Prices & areas),
+    *Checks* (Safety & privacy, Messages & system, Settings in use). An
+    address from before the groups opens the section that took its place. A section's small count is how many
     wait for somebody (`bentoBadges`) and is not drawn at zero or when it
     could not be read. One set of filters for every widget
     (a time range, `?mode=online|home`, `?country=india|abroad`; India is
@@ -358,12 +359,14 @@ client is the only writer and the log is append-only from any session.
     tags; "Copy link" copies the address, which
     already holds every filter (the link still asks for the identity).
     A headline figure says how it moved against the period before
-    (`compareFigures` in `statsCompare.ts`: ▲/▼ with a percentage, "New",
-    "No change", read aloud as "Up 12% vs ..."), coloured by whether up is
-    good for that figure, and some carry a small trend line. Every bar
-    chart names each bar's value and time on hover, tap or the arrow keys.
-    Each widget's ⋯ menu holds Expand (a dialog), its own filter, "Download
-    as CSV" and, on Home, "Remove from Home" with Undo. "This month's goals"
+    (`compareFigures` in `statsCompare.ts`: ▲/▼ with a percentage, "Up from 0", "No change", read aloud as "Up 12% vs ..."), coloured by whether up is
+    good for that figure, and some carry a small trend line. Every chart is drawn by one component (`Chart.tsx`) and needs the words for
+    what its height counts and what its bottom is (`unitLabel`,
+    `axisLabel`, required by the type): it names the picked bar's value and
+    time on hover, tap or the arrow keys, its highest point, its total,
+    average and best (`chartFacts`), and lists every value under "See every
+    day as a list". No chart goes on the page without them.
+    Each widget's ⋯ menu holds Expand (a dialog), its own filter, "Download as CSV" and, on Today, "Remove from Today" with Undo. "This month's goals"
     (`statsBentoGoals.ts`, maths in `statsGoals.ts`) sets the IST calendar
     month's money in (captured plus cash at the door) and completed sessions
     against the goals on the door's row (`goal_money_paise`,
@@ -378,17 +381,16 @@ client is the only writer and the log is append-only from any session.
     meets them as seen. Above the sections a phone shows the site's name, a
     refresh and one "More for this page" menu holding everything else
     (filters, report, edit, copy link, names, dark mode, close the door);
-    the date sits beside the title. Only a section's first few cards stand
-    open (`phoneOpenCount`), the rest are closed lines a tap opens. The open
-    section stays in view in the sideways section list. Chart colours come
+    a bar
+    at the bottom holds Today, Visitors, Registered, Dashboard and More,
+    which opens every section in its groups. Only a section's first few cards stand
+    open (`phoneOpenCount`), the rest are closed lines a tap opens.  Chart colours come
     from one palette checked for colour-blind separation in both themes
-    (`--c-*` in `stats-bento.css`), and every mark is named in text. Home ships
-    eight cards (`BENTO_HOME`): money in, online payments, sessions today,
-    no therapist yet, live visitors, what you owe, what patients owe, and
-    the month's goals. Everything else is `BENTO_NOT_HOME`: one click away
-    in its section, or added with "Edit". "Edit" (Home only)
+    (`--c-*` in `stats-bento.css`), and every mark is named in text. "Your cards", under Today, ships five (`BENTO_HOME`): sessions today,
+    no therapist yet, the month's goals, what you owe and what patients owe. Everything else is `BENTO_NOT_HOME`: one click away
+    in its section, or added with "Edit". "Edit" (Today only)
     arranges it on a copy -- drag or arrow buttons to move, S/M/L/Full,
-    remove, "Add widgets" from any section, "Reset to default" -- and Done
+    remove, "Add cards" from any section, "Reset to default" -- and Done
     keeps it in that browser's `localStorage` (`mr-stats-home`; the older
     pins in `mr-stats-pins` are folded in once), as is the dark theme. The
     layout rules are pure (`HomeLayout` in `statsBento.ts`); a stored layout
@@ -419,7 +421,36 @@ client is the only writer and the log is append-only from any session.
     show says which of three things it is -- no rows yet, a failed read
     (with "Try again"), or a source not connected -- by icon and words. The
     Google Analytics widgets say how fresh their kept reports are ("as of
-    <time> IST"), and the crumbs say "All times IST".
+    <time> IST"), and every screen says the dates
+    it covers, the time it is up to and "IST" (`periodText`).
+  - **Today, Visitors and Registrations are lists of people, and every row
+    says when, from where and how it ended.** `statsPeople.ts` (pure) builds
+    them from the site's own visit record (`docs/rules/public-site.md`, "The
+    visit record") joined to registrations, bookings and payments made
+    during the visit; a booking is told under one visit only. Today's
+    figures are today's whatever range the page is on; Visitors opens on
+    today, Registrations on the page's range, and neither follows the mode
+    or country filter. Somebody not signed in is "Visitor 4831"
+    (`visitorNumber`, from a hash): the browser's id never reaches the page.
+    A visitor who refused analytics is in the count and never in the list,
+    and the screen says how many. The newest 200 are sent (`PEOPLE_ROWS`).
+    The lists and Settings in use are on screen only: never in the PDF or
+    the CSV.
+  - **A visit is counted one way, on every screen** (`statsVisits.ts`): a
+    row of the site's own record, refused ones included. Days before the
+    record began come from Google's daily report where it is connected, the
+    day it began is the larger of the two and never the sum, and the card
+    says from which day the count is the site's own. Live View, Today, the
+    Dashboard and the Reports all call it, so no two can differ.
+  - **Reports are cards of the page under the words of a question**
+    (`statsReports.ts`, `?s=reports&r=<card>`): the same card as on the
+    Dashboard, full width. A card that lives only there must be in the list
+    (`statsReports.test.ts`), or nothing opens it.
+  - **Settings in use says what each setting is now and what it changes**
+    (`statsSettings.ts`). It reads through `parseAdminSettings` and is
+    "couldn't read" when that failed, never the defaults passed off as the
+    clinic's. It shows no secret, says only whether a service is connected,
+    and never says where a setting is changed.
   - **Analytics counts one way, and every card on it covers the same
     stretch.** `statsBentoAnalytics.ts` (its line charts' points and scale
     pure in `statsSeries.ts`) reads the page's range, filters and
@@ -432,16 +463,12 @@ client is the only writer and the log is append-only from any session.
     or later, within the filters that are on; *completed* leaves out
     no-shows, as the goals do. *How many finish paying* is checkouts paid over checkouts opened; a point with none is a gap, never 0%. A rate or
     an average takes five to seven days to a point from 14 days up,
-    because one payment a day is only ever 0% or 100%. Visits and devices are
-    Google Analytics' daily report (180 days, date and device only) for a
-    range of whole days; an hours window, or a site with no GA, counts new
-    visitors who answered the cookie banner and its subtitle says so. The
-    cookie rows go back 90 days, so nothing is compared with days before
-    that, and "All time" says it means the last 90. A first page is named
+    because one payment a day is only ever 0% or 100%. Visits come from the one shared count (below). "All time" means the last
+    90 days for them and says so, and nothing is compared with days nobody
+    counted. A first page is named
     from an allow-list of public pages; anything else is "Other". Patients
-    who came back always covers the last six months. The solid line is this
-    stretch and the dashed one the stretch before, both named with their
-    dates; every point reads by pointer, finger or arrow keys, and the CSV
+    who came back always covers the last six months. The bars are this stretch and the short marks the stretch before, both named
+    with their dates; every point reads by pointer, finger or arrow keys, and the CSV
     carries them all.
   - **Live View is always today, everyone, and reads itself.** `?s=liveview`
     (`LiveView.tsx`, `LiveGlobe.tsx`, loaded only when opened) asks
@@ -450,15 +477,13 @@ client is the only writer and the log is append-only from any session.
     or 404 where the door also asks for an admin) and reads today's rows
     only (`statsLiveServer.ts`); the figures are pure in `statsLive.ts`, and
     sales come from the same `salesOf` as Analytics so the two agree.
-    *Right now* is the last five minutes, here and in "Live visitors".
-    Visitors are the larger of Google's count and the site's own records
-    (cookie answers, signed-in activity), never the sum, which would count
-    some twice; someone who declines analytics and does not sign in is not
-    seen by either. *What people are doing* covers ten minutes, counts people from the
+    *Right now* is the last five minutes everywhere on the page
+    (`seenSince`): followed visits, cookie answers and signed-in activity,
+    each person once; someone who declines analytics and does not sign in
+    is counted as a visit but cannot be seen as here now. *What people are doing* covers ten minutes, counts people from the
     site's own bookings and payments (Google's realtime report fails for a
     question by event), and each step is part of the one before it. A source that failed is "couldn't read",
-    never a smaller figure (so if Google is connected and does not answer,
-    the site's own count is not shown in its place); after 35 seconds without an answer the screen
+    never a smaller figure; after 35 seconds without an answer the screen
     says its figures are delayed. A dot is a town or a country and how many,
     never a person: an order sits in its home visit's city, else the middle
     of the country it was priced in. **Land is drawn as dots and no country
@@ -535,8 +560,8 @@ client is the only writer and the log is append-only from any session.
     email, phone, message, note, Meet link (reduced to "has one") or trusted
     code value is read for the page. Partner hospitals show their
     organisation's name and sessions their session code. A profile change
-    request shows which fields, never the new values. Visitor locations and traffic sources come
-    from Google Analytics through read-only access (a service account, or an OAuth refresh token for a person who can see the property)
+    request shows which fields, never the new values. Until the site has followed
+    visits of its own for the range, visitor locations and traffic sources come from Google Analytics through read-only access (a service account, or an OAuth refresh token for a person who can see the property)
     (`googleAnalyticsServer.ts`; `GA4_*`, server-only) and are aggregates
     only -- cities, countries, channels, counts; no user or client id is
     requested. Unset, the GA widgets say it is not connected; a failed
@@ -547,7 +572,7 @@ client is the only writer and the log is append-only from any session.
     with the `GA4_SERVICE_ACCOUNT_*` pair, or with the GA OAuth client and
     Search Console's own `GSC_OAUTH_REFRESH_TOKEN`, when no `GSC_*` one is
     set; Analytics' refresh token is never reused). Its
-    four Visitors & search widgets follow the last 7, 30, 90 days and All time only
+    four reports follow the last 7, 30, 90 days and All time only
     (Search Console runs two to three days behind and has no "today");
     Today, a window of hours, Yesterday and a custom range say so. A page under `/admin` or `/stats` is never listed. A fifth widget,
     "Pages Google has indexed", asks Google's URL Inspection API about each
@@ -555,8 +580,7 @@ client is the only writer and the log is append-only from any session.
     server, after the page is sent (`after`), so the page never waits on
     it: until the first answer lands it says it is checking, a page whose
     check failed is "couldn't check" and is left out of the count, never
-    counted as not indexed, and not one page checked is a failed read. Visitor figures elsewhere come from the
-    cookie-banner answers and the activity log. The page names no back-office screen or path and links
+    counted as not indexed, and not one page checked is a failed read.  The page names no back-office screen or path and links
     into none for a door holder: whoever holds the identity may not be an
     admin. Only a signed-in admin gets links from a figure to the admin list
     it counts (`STATS_DRILL` in `statsDrill.ts`: the headline figure, the
@@ -567,11 +591,11 @@ client is the only writer and the log is append-only from any session.
     one label, never a switch between the two: "Staging · test data" in
     amber on staging, "Production" in green on the live site (from
     `NEXT_PUBLIC_SHOW_DEBUG_NAV`, the debug bar's own signal); each
-    deployment reads its own database. Home
-    and Visitors & search re-read once a minute while the tab is visible.
+    deployment reads its own database. Today and Visitors re-read once a
+    minute while the tab is visible.
   - The page stands alone (`isStatsRoute`: no Navbar, no Footer) but keeps
     the debug bar, and is `noindex`.
-  Tests: `statsDoor.test.ts` (the names pass too), `statsOverview.test.ts`, `statsBento.test.ts` (picked dates and the time range too), `statsBentoColumns.test.ts`, `statsBentoCards.test.ts`, `statsOwed.test.ts`, `statsRangePicker.test.ts`, `statsCompare.test.ts`, `statsDrill.test.ts`, `statsGoals.test.ts`, `statsWeekly.test.ts`; `e2e/stats-door.spec.ts`; `/stats` is in the
+  Tests: `statsDoor.test.ts` (the names pass too), `statsOverview.test.ts`, `statsBento.test.ts` (picked dates and the time range too), `statsBentoColumns.test.ts`, `statsBentoCards.test.ts`, `statsOwed.test.ts`, `statsRangePicker.test.ts`, `statsCompare.test.ts`, `statsDrill.test.ts`, `statsGoals.test.ts`, `statsWeekly.test.ts`, `statsPeople.test.ts`, `statsVisits.test.ts`, `statsReports.test.ts`, `statsSettings.test.ts`; `e2e/stats-door.spec.ts`; `/stats` is in the
   accessibility scan's `PAGES`.
 - **The phone widget reads a private sheet, never this site.** A phone
   widget has nowhere safe to keep a password, so the site is not opened up

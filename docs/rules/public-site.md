@@ -1220,7 +1220,8 @@ Eight pages from one design system, the word budgets, why every photograph carri
   `trackPurchase`, with a hashed id and the amount converted from paise once.
   Analytics calls never throw and never wait: a blocked script must not break
   checkout.
-- GA is for funnels. Revenue, utilisation and no-shows come from Supabase.
+- GA is for funnels across the whole web; who came and what they did is the
+  clinic's own visit record (below). Revenue, utilisation and no-shows come from Supabase.
 - **The cookie card sits at the bottom, deep teal, and Reject is as big as
   Accept.** `src/components/system/Analytics.tsx` draws one dark card
   (`#0b3b37`, max 440px; full width less 12px on a phone, bottom-right from
@@ -1252,7 +1253,9 @@ Eight pages from one design system, the word budgets, why every photograph carri
   `mr_cookie_consent` with `COOKIE_POLICY_VERSION`; bump that constant with
   any change of substance to the Cookie policy and everyone is asked again.
   An answer to the earlier analytics-only banner (`mr_analytics_consent`) is
-  honoured until the visitor answers the new pop-up. Guard: AC-006, AC-007.
+  honoured by Google Analytics until the visitor answers the new pop-up.
+  A spec takes the version from `COOKIE_POLICY_VERSION`, never as typed text.
+  Guard: AC-006, AC-007.
 - **When it shows, in one rule: only to someone who has not answered, only on
   a public page, never by itself in a booking.** `Analytics` lives in the root
   layout and is *not* remounted by a client-side navigation, so the question is
@@ -1266,8 +1269,8 @@ Eight pages from one design system, the word budgets, why every photograph carri
   the visitor opened it from the footer (`cardShownOn`), and is there again
   when they are back on a public page. Guard: AC-010 and AC-011, and the unit
   tests of both functions.
-- **Every choice is recorded, append-only, and nothing identifies the
-  visitor.** `recordCookieConsent` posts to `/api/consent`, which validates
+- **Every choice is recorded, append-only, and the record itself names
+  nobody.** `recordCookieConsent` posts to `/api/consent`, which validates
   the body (a Reject all that claims analytics is refused), works out the
   signed-in user and country itself -- never from the client, and never while
   an admin is viewing as someone -- and writes `cookie_consents` with the
@@ -1277,6 +1280,30 @@ Eight pages from one design system, the word budgets, why every photograph carri
   delete except `user_id` going null when an account is removed. Settings ->
   Cookie consent counts it. The record is evidence, not a gate: a failed post
   never undoes the visitor's choice.
+- **The visit record: the clinic's own list of who came, and only of people
+  who agreed to it.** `site_visits`, written only by `POST /api/visit`
+  (`visitRecorder.ts` in the browser, rules pure in `visitRecord.ts`), read
+  only by the stats page (`ops-security.md`, "Today, Visitors and
+  Registrations").
+  - **Followed needs a yes to analytics under the current policy version.**
+    An older yes did not cover it (`mayFollowVisit`), and the database checks
+    the recorded consent again (`record_site_visit`), so a browser cannot
+    claim one. Everybody else is one row with a time and nothing else, sent
+    as they leave; a CHECK (`site_visits_counted_is_anonymous`) holds it
+    there.
+  - **A followed visit holds** the public pages opened and the steps of a
+    booking, with times, the city and country of the connection, the kind of
+    device, where they came from, and the account if they signed in. Never
+    an IP address, a page's query string, a page behind a sign-in, or
+    anything typed. A step is a word from `VISIT_STEPS`; to record something
+    new, add it there, and if it is new in kind, to the Cookie policy with a
+    new `COOKIE_POLICY_VERSION`.
+  - A visit ends after 30 minutes with nothing new. Rows are kept 90 days
+    (`purge_old_site_visits`, run by the housekeeping); the 90 is in the
+    policy's words too. Robots, and an admin viewing as somebody, are not
+    recorded.
+  - It never costs the visitor anything: it waits, sends together, and every
+    failure is swallowed. Guard: `visitRecord.test.ts`, AC-012, SD-024.
 - **The footer's "Cookie settings" works before the page has hydrated.** It
   is a link to `#cookie-settings` (`COOKIE_SETTINGS_HASH`), not a button: a
   tap that lands before React has attached its click handler still sets the

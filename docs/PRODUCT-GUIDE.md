@@ -321,8 +321,8 @@ Copy `.env.example` to `.env.local` and fill in:
 | `GOOGLE_CALENDAR_ID` | Calendar the session events are created on; its authorizing account is the meeting organizer, and the account whose Meet permission opens each meeting |
 | `NEXT_PUBLIC_SHOW_DEBUG_NAV` | Optional kill switch for the pre-launch debug bar. The bar is on in every environment; set to exactly `false` to hide it. Its **Test accounts** panel follows the same flag, so set it to `false` on the live site |
 | `NEXT_PUBLIC_GA_MEASUREMENT_ID` | Optional. Google Analytics 4 ID (`G-...`, public by design). Blank switches analytics off: no Analytics choice, no script. Loads only after a visitor accepts in the cookie pop-up, only on public pages and the booking widget |
-| `GA4_PROPERTY_ID`, then `GA4_SERVICE_ACCOUNT_EMAIL` + `GA4_SERVICE_ACCOUNT_PRIVATE_KEY` **or** `GA4_OAUTH_CLIENT_ID` + `GA4_OAUTH_CLIENT_SECRET` + `GA4_OAUTH_REFRESH_TOKEN` | Optional, **server-only**. Let `/stats` read Google Analytics (Data API, read-only): "Where visitors are" (cities, and who is on the site in the last 30 minutes) and "How visitors found us" (channels), in Analytics visits per day and by device, and in Live View who is on the site now, by town. Sign in as a service account added as Viewer on the GA4 property, or (when Google Analytics refuses a service account's address) as a person who can already see it, through an OAuth refresh token for the `analytics.readonly` scope (the service account wins if both are set); the property id is the number, not the `G-...` id. Blank: the GA widgets say it is not connected, and Analytics' visits count cookie-banner answers instead, labelled as such. Answers are kept per server for 10 minutes (realtime: 1), within GA's daily request budget |
-| `GSC_SITE_URL`, then `GSC_SERVICE_ACCOUNT_EMAIL` + `GSC_SERVICE_ACCOUNT_PRIVATE_KEY` **or** `GSC_OAUTH_CLIENT_ID` + `GSC_OAUTH_CLIENT_SECRET` + `GSC_OAUTH_REFRESH_TOKEN` | Optional, **server-only**. Let `/stats` read Google Search Console (Search Console API, read-only): Visitors & search shows "Google search performance" (clicks, impressions, click rate, average position), "Top search queries", "Top pages in search", "Search by country & device" and "Pages Google has indexed" (each sitemap page checked with the URL Inspection API once a day, in the background). `GSC_SITE_URL` is the property as Search Console shows it (`sc-domain:moverestorephysio.com` or `https://moverestorephysio.com/`); the sign-in is a service account added as a user on that property (falling back to the `GA4_SERVICE_ACCOUNT_*` pair), or an OAuth refresh token for the `webmasters.readonly` scope whose client id and secret fall back to `GA4_OAUTH_CLIENT_ID` / `_SECRET`, so with GA on OAuth only `GSC_SITE_URL` and `GSC_OAUTH_REFRESH_TOKEN` are new (Analytics' own token is never reused). Blank (staging): those widgets say Search Console is not connected. Figures follow 7D / 30D / 90D / All only (Search Console runs two to three days behind); answers are kept per server for 30 minutes |
+| `GA4_PROPERTY_ID`, then `GA4_SERVICE_ACCOUNT_EMAIL` + `GA4_SERVICE_ACCOUNT_PRIVATE_KEY` **or** `GA4_OAUTH_CLIENT_ID` + `GA4_OAUTH_CLIENT_SECRET` + `GA4_OAUTH_REFRESH_TOKEN` | Optional, **server-only**. Let `/stats` read Google Analytics (Data API, read-only): visits by city, source and device, and visits per day, for the time before the site's own visit record began (`site_visits`); from then on the record answers. Sign in as a service account added as Viewer on the GA4 property, or (when Google Analytics refuses a service account's address) as a person who can already see it, through an OAuth refresh token for the `analytics.readonly` scope (the service account wins if both are set); the property id is the number, not the `G-...` id. Blank: a card the record cannot fill yet says it is not connected. Answers are kept per server for 10 minutes (realtime: 1), within GA's daily request budget |
+| `GSC_SITE_URL`, then `GSC_SERVICE_ACCOUNT_EMAIL` + `GSC_SERVICE_ACCOUNT_PRIVATE_KEY` **or** `GSC_OAUTH_CLIENT_ID` + `GSC_OAUTH_CLIENT_SECRET` + `GSC_OAUTH_REFRESH_TOKEN` | Optional, **server-only**. Let `/stats` read Google Search Console (Search Console API, read-only): Reports shows "Google search performance" (clicks, impressions, click rate, average position), "Top search queries", "Top pages in search", "Search by country and device" and "Pages Google has indexed" (each sitemap page checked with the URL Inspection API once a day, in the background). `GSC_SITE_URL` is the property as Search Console shows it (`sc-domain:moverestorephysio.com` or `https://moverestorephysio.com/`); the sign-in is a service account added as a user on that property (falling back to the `GA4_SERVICE_ACCOUNT_*` pair), or an OAuth refresh token for the `webmasters.readonly` scope whose client id and secret fall back to `GA4_OAUTH_CLIENT_ID` / `_SECRET`, so with GA on OAuth only `GSC_SITE_URL` and `GSC_OAUTH_REFRESH_TOKEN` are new (Analytics' own token is never reused). Blank (staging): those widgets say Search Console is not connected. Figures follow 7D / 30D / 90D / All only (Search Console runs two to three days behind); answers are kept per server for 30 minutes |
 | `STATS_WIDGET_SHEET_ID` + `STATS_WIDGET_ACCOUNT_EMAIL` + `STATS_WIDGET_ACCOUNT_PRIVATE_KEY` | Optional, **server-only**. The owner's phone widget: every 5 minutes the site writes today's totals (sales, bookings, visits, sessions; no patient details) to one private Google Sheet, which the widget reads. The sheet id is the long part of its address; the other two are a service account the sheet is shared with as Editor, in a Google Cloud project with the Google Sheets API on. Set them on production only, or two sites would write over each other. Do not put this account in `GA4_SERVICE_ACCOUNT_*`: Google Analytics would switch to it and stop reading. Blank: nothing is read or written |
 | `RESEND_API_KEY` / `EMAIL_FROM` | Optional, server-only. Email for the legal workflows through Resend: receipts for complaints and deletion requests, the Grievance Officer's alerts, and closing notes. `EMAIL_FROM` must be on a domain verified in Resend. Unset sends nothing; every case is still on People -> Data requests. With it set, Settings -> Emails switches what is sent (master switch, test mode to one inbox, per-kind switches) and lists the last 100 attempts; test addresses are never mailed |
 | `WHATSAPP_ACCESS_TOKEN` / `WHATSAPP_PHONE_NUMBER_ID` / `WHATSAPP_APP_SECRET` / `WHATSAPP_VERIFY_TOKEN` (`WHATSAPP_GRAPH_VERSION`) | Optional, server-only (token and secret are secrets). WhatsApp session messages through Meta's Cloud API, built and switched off: set from the clinic's WhatsApp Business account once the templates are approved, then Settings -> WhatsApp. Only patients who said yes on their profile; a STOP reply stops them. Steps: `docs/whatsapp/TEMPLATES.md` |
@@ -513,19 +513,25 @@ and faint in the corner on a wide screen. A wrong try keeps what was typed,
 turns the field rose and says how many tries are left.
 `POST /api/stats-door` checks it, `DELETE` closes the door again,
 `POST /api/admin/stats-door` saves the settings. Behind the door is the
-stats page, a Bento board of 75 widgets in ten sections (Overview, Analytics,
-Live View, Visitors & search, People, Sessions, Money, Prices & areas,
-Safety & privacy, Messages & system). Overview is eight cards: money in,
-online payments, sessions today, sessions with no therapist, live visitors,
-what you owe, what patients owe and the month's goals. A small count beside a
-section is how many wait there. What isn't connected yet is named once, on one
-card. Analytics is laid out the way a shop's analytics page is:
-sales before discounts, returning patients, sessions completed and payments
-across the top (two by two on a phone), total sales over time against the period
-before, how that total adds up (before discounts, discounts, refunds), then sales by
-type, condition and promo code, the average payment, visits, devices,
-countries, first pages, how many finish paying, and which months' new patients
-came back. Live View is a globe (or a flat map) of recent visitors, blue dots,
+stats page, in five groups: *Now* (Today, Live View), *People* (Visitors,
+Registrations), *Analytics* (Dashboard, Reports), *Clinic* (Sessions, Money,
+Prices & areas) and *Checks* (Safety & privacy, Messages & system, Settings in
+use). **Today** says how many visited, registered, paid and are on the site
+now, with the newest visitors, what is waiting for somebody and today's
+payments, then the person's own cards. **Visitors** lists each visit: when,
+who, from where, how they came, the last thing they did and how it ended; a
+row opens everything they did, step by step. Only people who accepted
+analytics cookies are listed; the rest are counted. **Registrations** lists
+who signed up and what they did next. **Settings in use** shows each setting's
+value now and what it changes. A small count beside a section is how many wait
+there. What isn't connected yet is named once, on one card. The **Dashboard**
+is laid out the way a shop's analytics page is: total sales, visits, payments
+and the visits that paid across the top (two by two on a phone), total sales by
+day against the period before and how that total adds up, visits by day and from
+visit to payment, then cities, sources, conditions, the average payment,
+sessions completed and sales by type. **Reports** is a list of questions, each
+opening one card full width. Every chart names what it counts, its dates, its
+total and best day, and lists every value. Live View is a globe (or a flat map) of recent visitors, blue dots,
 and today's orders, purple diamonds, that reads itself again every ten
 seconds: visitors in the last five minutes, today's money in, visits and
 payments, who is booking, paying or has paid in the last ten minutes, where
@@ -537,17 +543,19 @@ picked dates within the last 90 days), one mode (online or home visit) and one c
 (India or outside) apply to every widget, and no card has a date button of its own; mode and country sit behind one Filters button,
 show as removable tags, and "Copy link" copies the view. A widget's ⋯ menu
 overrides them for that widget alone, expands it, downloads it as a CSV or
-removes it from Home (with Undo). Headline figures show how they moved
+removes it from Today (with Undo). Headline figures show how they moved
 against the period before (▲/▼ and a percentage) and charts name each bar's
 value on hover, tap or arrow keys. A signed-in admin also gets links from a
 figure to the matching admin list, for the screens their scope opens.
-"This month's goals" on Home shows money in and completed sessions against
+"This month's goals" on Today shows money in and completed sessions against
 the monthly goals set on Settings -> Sign-in & security -> "Stats page goals
 and weekly summary" (`POST /api/admin/stats-goals`), which also picks the
 admins who get a weekly summary email every Monday morning (figures only,
 "Weekly stats summary" on Settings -> Emails). A card with little to show is one line that opens
-with a press. On a phone, Home stacks its essentials most urgent first, only a
-section's first few cards stand open, and one menu holds the page's buttons. "Edit" arranges Home in that browser (move by
+with a press. On a phone, a bar at the bottom holds Today, Visitors,
+Registered, Dashboard and More, only a section's first few cards stand open,
+and one menu holds the page's buttons. "Edit" arranges the cards on Today in
+that browser (move by
 drag or arrows, S/M/L/Full sizes, remove, add any widget, reset to the
 default), and "Create report" downloads the chosen sections as a PDF on the
 clinic letterhead, laid out like the admin data exports
@@ -637,6 +645,11 @@ requests** with their legal deadlines.
 `cookie_consents` (append-only, no name, contact detail or IP address).
 **Settings -> Cookie consent** shows the acceptance rates over 7, 30 or 90 days
 and the latest choices (`GET /api/admin/cookie-consents`, settings scope).
+
+**Visit record:** somebody who accepts analytics has their visit to the public
+pages kept for 90 days in `site_visits` (pages, booking steps, city, device,
+where they came from); everybody else is only counted. The stats page shows it
+under **Visitors**.
 
 **Developer credit (public, deliberately not a marketing page):** `/developer`
 ("Say hello!") and `/developer/lets-talk` (the contact form), reached only by

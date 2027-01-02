@@ -157,6 +157,7 @@ wrong are exactly the things a restore drill finds:
 | `grievances` (complaints from the /grievances form: name, email, optional phone, category, message) | Indefinitely | Nothing in the app; the pre-launch data reset truncates it |
 | `policy_acceptances` (who agreed to which version of the Terms, the telehealth consent, or a guardian's consent, and when) | Indefinitely - it is the evidence of consent | Nothing in the app. Append-only by trigger; goes with the profile when an account is removed, and loses only its booking link when a booking is deleted |
 | `cookie_consents` (each cookie pop-up choice: a random browser id, the choices, the button, policy version, page path, country, and the account only if signed in) | Indefinitely - it is the evidence of consent | Nothing in the app. Append-only by trigger; `user_id` is cleared when the account is removed. The pre-launch data reset truncates it, so testing's choices are not counted as patients' |
+| `site_visits` (visits to the public website. Agreed to analytics: a random browser id, the public pages opened and booking steps with times, city, country, kind of device, where they came from, and the account if signed in. Everybody else: a time only. No IP address) | 90 days | The daily housekeeping (`purge_old_site_visits`); `user_id` is cleared when the account is removed, and the data reset truncates it |
 
 ### The audit log's archival strategy
 
