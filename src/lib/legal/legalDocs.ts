@@ -131,7 +131,7 @@ function privacy(ctx: LegalContext, f: LegalFacts): LegalDoc {
             "Payment details: amounts, payment status and refund status. Card, UPI and bank details are collected by Razorpay, our payment provider, and never reach our servers.",
             "Therapist and hospital partner details: qualifications, registration, availability, payout and bank details needed to pay you.",
             "Technical details: the country your connection comes from (to show prices in your currency), the cookies described in our Cookie policy, and a record of the cookie choice you made.",
-            "Usage analytics on our public pages and the booking widget, only if you agree to it. Never inside your account.",
+            "Usage analytics on our public pages and the booking widget, only if you agree to it: Google Analytics, and our own record of the pages you opened, your city and your device, linked to your account if you sign in. Never inside your account. Our record is deleted after 90 days.",
           ] },
         ],
       },
@@ -455,7 +455,8 @@ function cookies(ctx: LegalContext): LegalDoc {
               ["_ga_…", "Keeps the state of a visit (Google)", "Up to 2 years"],
             ],
           } },
-          "Until you choose, nothing from Google loads at all.",
+          "With the same yes, we also keep our own record of your visit: which of our public pages you opened and when, how far you got with a booking, the city your connection comes from, the kind of device, and the site that sent you to us. If you sign in, the visit is linked to your account, so we can see where people get stuck and help. We keep it for 90 days, share it with nobody, and never record the pages inside your account or anything you type.",
+          "Until you choose, nothing from Google loads at all. If you say no, or do not answer, we only add one to the number of visits that day.",
         ],
       },
       {
@@ -474,7 +475,7 @@ function cookies(ctx: LegalContext): LegalDoc {
             rows: [
               ["mr_cookie_consent", "Your cookie choice, and which version of this policy it was made under"],
               ["mr_cookie_asked_at", "When we last asked, so we do not ask again within a day"],
-              ["mr_consent_visitor", "A random id for this browser, so your choices are recorded together"],
+              ["mr_consent_visitor", "A random id for this browser, so your choices are recorded together and, if you allowed analytics, your visits are too"],
               ["mr_ga_purchases", "Stops one payment being counted twice, if you allowed analytics"],
               ["Display preferences", "Things like a list's page size and the opening screen, so they stay as you left them"],
               ["Unsent text", "What you have typed into a form but not sent yet, so a dropped connection or a closed tab does not lose it. Deleted once it is sent, when you sign out, or after a day"],
@@ -486,7 +487,7 @@ function cookies(ctx: LegalContext): LegalDoc {
         id: "choices",
         heading: "Your choices",
         blocks: [
-          "Change your choice at any time with “Cookie settings” at the bottom of every page. Saying no removes Google's cookies.",
+          "Change your choice at any time with “Cookie settings” at the bottom of every page. Saying no removes Google's cookies and stops our own record of your visits.",
           "We keep a record of each choice (what you allowed, when, and on which page), so we can show we asked. It holds no name, contact details or IP address unless you were signed in, when it is linked to your account.",
           "You can also delete cookies in your browser's settings. Deleting essential cookies signs you out.",
           `Questions? Write to ${ctx.contactEmail.trim() || "us"}.`,

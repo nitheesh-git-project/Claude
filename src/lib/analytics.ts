@@ -11,6 +11,7 @@
 // `track` function at the bottom is the only part that touches `window`.
 
 import { readCookieConsent } from "@/lib/cookieConsent";
+import { noteVisitEvent } from "@/lib/visitRecorder";
 
 export const GA_MEASUREMENT_ID = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID ?? "";
 
@@ -135,6 +136,14 @@ export function cleanPageLocation(origin: string, pathname: string): string {
   return `${origin}${pathname}`;
 }
 
+/** The way a link reaches the clinic, or null when it is not one. */
+export function channelOf(href: string): string | null {
+  if (href.startsWith("tel:")) return "phone";
+  if (href.startsWith("mailto:")) return "email";
+  if (/^https?:\/\/(wa\.me|api\.whatsapp\.com)\//.test(href)) return "whatsapp";
+  return null;
+}
+
 // --- browser side --------------------------------------------------------
 
 type Gtag = (...args: unknown[]) => void;
@@ -157,9 +166,11 @@ export function readConsent(): AnalyticsConsent | null {
  *  happens after consent. */
 export function track(name: string, params?: Record<string, unknown>): void {
   try {
-    if (typeof window === "undefined" || !window.gtag) return;
-    if (readConsent() !== "granted") return;
+    if (typeof window === "undefined") return;
     if (!isTrackablePath(window.location.pathname)) return;
+    // The clinic's own visit record asks for its own consent, and does not need Google.
+    noteVisitEvent(name, params);
+    if (!window.gtag || readConsent() !== "granted") return;
     const event = sanitizeEvent(name, params);
     if (!event) return;
     window.gtag("event", event.name, event.params);

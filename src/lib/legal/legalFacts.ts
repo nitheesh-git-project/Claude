@@ -36,7 +36,7 @@ export const LEGAL_FACTS: LegalFacts = {
   grievanceOfficerEmail: "grievance@moverestorephysio.com",
   grievanceOfficerPhone: "+91 82772 04388",
   jurisdictionCity: "",
-  effectiveDate: "2026-11-12",
+  effectiveDate: "2027-01-02",
 };
 
 /** The fields still blank, by key -- what the owner must fill before launch. */

@@ -33,6 +33,7 @@ import ErrorAutoScroll from "@/components/system/ErrorAutoScroll";
 import LinkProgress from "@/components/system/LinkProgress";
 import NumericInputGuard from "@/components/system/NumericInputGuard";
 import Analytics from "@/components/system/Analytics";
+import VisitRecorder from "@/components/system/VisitRecorder";
 import ToastViewport from "@/components/system/ToastViewport";
 import OfflineBanner from "@/components/system/OfflineBanner";
 import { ToastProvider } from "@/lib/toast";
@@ -325,6 +326,7 @@ export default async function RootLayout({
           <OfflineBanner />
           {/* Google Analytics, after consent, public pages only. */}
           <Analytics />
+          <VisitRecorder />
           {/* Replaces the browser's own grey validation bubble everywhere at
               once. One listener at the root rather than a change to every
               form, because `invalid` is fired by the browser on every

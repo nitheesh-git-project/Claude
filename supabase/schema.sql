@@ -10320,6 +10320,8 @@ begin
     -- Cookie pop-up choices made while the app was being tested are not a
     -- clinic's consent evidence; launch starts the count from zero.
     cookie_consents,
+    -- Visits to the website while it was being tested (end of this file).
+    site_visits,
     -- Requests and complaints made while the app was being tested.
     data_requests,
     grievances
@@ -23417,3 +23419,158 @@ begin
     raise warning 'stats-widget not scheduled: pg_cron or pg_net is missing on this database';
   end if;
 end $$;
+
+-- =============================================================================
+-- site_visits: who came to the public website, and what they did there.
+-- =============================================================================
+-- One row per visit, written only by /api/visit with the service role and
+-- read only by the stats page (/stats). Two kinds:
+--
+--   followed: the visitor said yes to analytics under the current Cookie
+--     policy. visitor_id is the same random browser id their consent was
+--     recorded under, and record_site_visit() checks that consent itself, so
+--     a caller cannot follow somebody who said no. `steps` is a list of
+--     {t, k, p?, w?} -- when, what, which public page -- from the allow-list
+--     in src/lib/visitRecord.ts. user_id is set only when they were signed in,
+--     worked out on the server.
+--   counted: everybody else. started_at and nothing more; the check below
+--     makes an identified "counted" row impossible.
+--
+-- No name, contact detail, IP address, address bar query or typed text is
+-- kept. This is not an evidence table: rows are added to while a visit lasts
+-- and removed after 90 days (purge_old_site_visits, run by the housekeeping).
+create table if not exists site_visits (
+  id uuid primary key default gen_random_uuid(),
+  visitor_id uuid,
+  user_id uuid references profiles(id) on delete set null,
+  started_at timestamptz not null default now(),
+  last_at timestamptz not null default now(),
+  steps jsonb not null default '[]'::jsonb check (jsonb_typeof(steps) = 'array' and jsonb_array_length(steps) <= 80),
+  country text check (country is null or country ~ '^[A-Z]{2}$'),
+  city text check (city is null or char_length(city) between 1 and 80),
+  device text check (device is null or char_length(device) between 1 and 60),
+  source text check (source is null or char_length(source) between 1 and 60),
+  constraint site_visits_counted_is_anonymous check (
+    visitor_id is not null
+    or (user_id is null and steps = '[]'::jsonb and country is null and city is null and device is null and source is null)
+  )
+);
+
+create index if not exists site_visits_started_at_idx on site_visits (started_at desc);
+create index if not exists site_visits_visitor_idx on site_visits (visitor_id, last_at desc) where visitor_id is not null;
+create index if not exists site_visits_user_idx on site_visits (user_id, started_at desc) where user_id is not null;
+
+alter table site_visits enable row level security;
+
+-- Deliberately no policy: the stats page's door and the service role are the
+-- only way in. An admin session reading this table directly would see what a
+-- named person looked at without the logged name reveal.
+revoke all on site_visits from anon, authenticated;
+
+-- Adds steps to the visitor's visit, or starts one when the last ended more
+-- than 30 minutes ago or belonged to somebody else. Answers what it did.
+create or replace function public.record_site_visit(
+  p_visitor uuid,
+  p_user uuid,
+  p_policy_version text,
+  p_steps jsonb,
+  p_country text,
+  p_city text,
+  p_device text,
+  p_source text
+)
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_consent record;
+  v_visit record;
+  v_first timestamptz;
+  v_last timestamptz;
+  v_signed_in_only boolean;
+begin
+  if p_visitor is null or p_steps is null or jsonb_typeof(p_steps) <> 'array' or jsonb_array_length(p_steps) = 0 then
+    raise exception 'record_site_visit: a visitor and at least one step are needed';
+  end if;
+
+  -- The visitor's newest answer decides, not the caller.
+  select analytics, policy_version into v_consent
+    from cookie_consents where visitor_id = p_visitor order by created_at desc limit 1;
+  if not found or not v_consent.analytics or v_consent.policy_version is distinct from p_policy_version then
+    return 'no-consent';
+  end if;
+
+  -- The clinic's own staff are not visitors.
+  if p_user is not null and exists (select 1 from profiles where id = p_user and role = 'admin') then
+    return 'staff';
+  end if;
+
+  -- An account with no profile behind it has nothing to link to.
+  if p_user is not null and not exists (select 1 from profiles where id = p_user) then
+    p_user := null;
+  end if;
+
+  select min(to_timestamp((s->>'t')::bigint / 1000.0)), max(to_timestamp((s->>'t')::bigint / 1000.0)), bool_and(s->>'k' = 'signed-in')
+    into v_first, v_last, v_signed_in_only
+    from jsonb_array_elements(p_steps) s;
+
+  -- Two reports from one browser at once add to one visit, not two.
+  perform pg_advisory_xact_lock(hashtextextended('site_visit:' || p_visitor::text, 0));
+
+  select id, user_id, jsonb_array_length(steps) as n into v_visit
+    from site_visits
+    where visitor_id = p_visitor
+      and last_at > v_first - interval '30 minutes'
+      and (p_user is null or user_id is null or user_id = p_user)
+    order by last_at desc
+    limit 1
+    for update;
+
+  -- Signing in belongs to the visit it happened in; opening an account's own
+  -- pages is not a visit to the website.
+  if v_signed_in_only and (v_visit.id is null or v_visit.user_id is not null or p_user is null) then
+    return 'not-a-visit';
+  end if;
+
+  if v_visit.id is null then
+    insert into site_visits (visitor_id, user_id, started_at, last_at, steps, country, city, device, source)
+    values (p_visitor, p_user, v_first, v_last, p_steps, p_country, p_city, p_device, p_source);
+    return 'started';
+  end if;
+
+  update site_visits
+    set steps = case when v_visit.n + jsonb_array_length(p_steps) <= 80 then steps || p_steps else steps end,
+        last_at = greatest(last_at, v_last),
+        user_id = coalesce(user_id, p_user)
+    where id = v_visit.id;
+  return 'added';
+end;
+$$;
+
+revoke all on function public.record_site_visit(uuid, uuid, text, jsonb, text, text, text, text) from public;
+revoke all on function public.record_site_visit(uuid, uuid, text, jsonb, text, text, text, text) from anon;
+revoke all on function public.record_site_visit(uuid, uuid, text, jsonb, text, text, text, text) from authenticated;
+grant execute on function public.record_site_visit(uuid, uuid, text, jsonb, text, text, text, text) to service_role;
+
+-- Visits are kept 90 days, as the Cookie policy says.
+create or replace function public.purge_old_site_visits()
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_removed integer;
+begin
+  delete from site_visits where started_at < now() - interval '90 days';
+  get diagnostics v_removed = row_count;
+  return v_removed;
+end;
+$$;
+
+revoke all on function public.purge_old_site_visits() from public;
+revoke all on function public.purge_old_site_visits() from anon;
+revoke all on function public.purge_old_site_visits() from authenticated;
+grant execute on function public.purge_old_site_visits() to service_role;

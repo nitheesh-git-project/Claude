@@ -236,6 +236,18 @@ export const RATE_LIMITS = {
     message: "Your choice is saved.",
   },
 
+  /**
+   * The public pages' visit record (/api/visit): one small report every page
+   * or so, and a shared office or mobile address holds many people. Refusing
+   * costs one line on the stats page, so the limit only bounds a flood.
+   */
+  siteVisit: {
+    scope: "site-visit",
+    limit: 900,
+    windowSeconds: 3600,
+    message: "This visit is already counted.",
+  },
+
   /** Downloading "Your data" (a PDF built from every table the person has
    *  rows in): heavy enough to bound, and nobody needs it twice a minute. */
   dataExport: {

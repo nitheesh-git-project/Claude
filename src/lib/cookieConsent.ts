@@ -5,7 +5,8 @@
 //
 // Two optional categories. "Necessary" (sign-in, payment, security, the
 // country picker) is always on and never asked about.
-//  - analytics: Google Analytics on the public pages and the booking widget.
+//  - analytics: Google Analytics, and the clinic's own visit record
+//    (visitRecord.ts), on the public pages and the booking widget.
 //  - marketing: ad pixels. Asked only once NEXT_PUBLIC_MARKETING_CONSENT_ENABLED
 //    is "true" -- asking for consent to something the site does not do would
 //    be misleading. The choice is stored either way, so the day a pixel is
@@ -27,7 +28,7 @@ export const CONSENT_ASKED_AT_KEY = "mr_cookie_asked_at";
 export const CONSENT_ASKED_TAB_KEY = "mr_cookie_asked_tab";
 
 /** Bump when the Cookie policy changes in substance: everyone is asked again. */
-export const COOKIE_POLICY_VERSION = "2026-11-12";
+export const COOKIE_POLICY_VERSION = "2027-01-02";
 
 /** An ignored pop-up rests this long before it asks again. */
 export const CONSENT_REST_MS = 24 * 60 * 60 * 1000;

@@ -5,6 +5,7 @@ import Script from "next/script";
 import { useRoutePathname } from "@/lib/useRoutePathname";
 import {
   GA_MEASUREMENT_ID,
+  channelOf,
   cleanPageLocation,
   isTrackablePath,
   COOKIE_SETTINGS_EVENT,
@@ -54,13 +55,6 @@ function areaOf(el: Element): string {
   if (el.closest("header, nav")) return "navbar";
   const section = el.closest("section[id]");
   return section?.id ? section.id : "page";
-}
-
-function channelOf(href: string): string | null {
-  if (href.startsWith("tel:")) return "phone";
-  if (href.startsWith("mailto:")) return "email";
-  if (/^https?:\/\/(wa\.me|api\.whatsapp\.com)\//.test(href)) return "whatsapp";
-  return null;
 }
 
 function isBookingLink(href: string): boolean {

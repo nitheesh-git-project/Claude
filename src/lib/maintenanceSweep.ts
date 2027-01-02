@@ -12,7 +12,7 @@ import { sendWeeklyStatsSummary } from "@/lib/statsWeeklyServer";
 
 /**
  * The housekeeping this deployment runs: programme expiry, Calendar/Meet retries, opening
- * Meet waiting rooms, the risk scan, the credential purge, removing abandoned
+ * Meet waiting rooms, the risk scan, the credential purge, old website visits, removing abandoned
  * booking accounts, the session reminder emails, the partner-hospital
  * updates and monthly statement, and the daily exchange-rate refresh.
  *
@@ -42,6 +42,14 @@ export async function runMaintenanceSweep(
         const { error } = await admin.rpc("purge_expired_temp_passwords", {
           p_older_than_days: TEMP_PASSWORD_VISIBLE_DAYS,
         });
+        if (error) throw error;
+      },
+    ],
+    [
+      // Website visits are kept 90 days, as the Cookie policy says.
+      "oldVisits",
+      async () => {
+        const { error } = await admin.rpc("purge_old_site_visits");
         if (error) throw error;
       },
     ],
