@@ -5,34 +5,51 @@
 // Dependency-free so the layout and the filter maths can be tested without
 // rendering. The figures themselves are built in statsBentoWidgets.ts.
 
+/** The page's menu, in groups a person can guess from: what is happening, who it is, what it adds up to, how the clinic runs, what to check. */
 export const BENTO_SECTIONS = [
-  { id: "overview", label: "Overview" },
-  { id: "analytics", label: "Analytics" },
-  { id: "liveview", label: "Live View" },
-  { id: "live", label: "Visitors & search" },
-  { id: "people", label: "People" },
-  { id: "sessions", label: "Sessions" },
-  { id: "money", label: "Money" },
-  { id: "catalog", label: "Prices & areas" },
-  { id: "trust", label: "Safety & privacy" },
-  { id: "health", label: "Messages & system" },
+  { id: "overview", label: "Today", group: "Now" },
+  { id: "liveview", label: "Live View", group: "Now" },
+  { id: "visitors", label: "Visitors", group: "People" },
+  { id: "registrations", label: "Registrations", group: "People" },
+  { id: "analytics", label: "Dashboard", group: "Analytics" },
+  { id: "reports", label: "Reports", group: "Analytics" },
+  { id: "sessions", label: "Sessions", group: "Clinic" },
+  { id: "money", label: "Money", group: "Clinic" },
+  { id: "catalog", label: "Prices & areas", group: "Clinic" },
+  { id: "trust", label: "Safety & privacy", group: "Checks" },
+  { id: "health", label: "Messages & system", group: "Checks" },
+  { id: "settings", label: "Settings in use", group: "Checks" },
 ] as const;
 
 export type BentoSection = (typeof BENTO_SECTIONS)[number]["id"];
 
+export const BENTO_SECTION_GROUPS = ["Now", "People", "Analytics", "Clinic", "Checks"] as const;
+
+/** Addresses saved or emailed before the menu was regrouped still open what they meant. */
+const OLD_SECTIONS: Record<string, BentoSection> = { live: "visitors", people: "registrations" };
+
 export function parseBentoSection(value: unknown): BentoSection {
-  return BENTO_SECTIONS.some((s) => s.id === value) ? (value as BentoSection) : "overview";
+  if (BENTO_SECTIONS.some((s) => s.id === value)) return value as BentoSection;
+  return (typeof value === "string" && Object.hasOwn(OLD_SECTIONS, value) && OLD_SECTIONS[value]) || "overview";
 }
 
 export function bentoSectionLabel(section: BentoSection): string {
-  return BENTO_SECTIONS.find((s) => s.id === section)?.label ?? "Overview";
+  return BENTO_SECTIONS.find((s) => s.id === section)?.label ?? "Today";
+}
+
+/** The sections a report can hold, in its order: those made of cards. The lists of people stay on the page. */
+export const BENTO_REPORT_SECTIONS: Exclude<BentoSection, "overview" | "liveview" | "settings">[] = ["analytics", "reports", "money", "sessions", "visitors", "registrations", "catalog", "trust", "health"];
+
+/** What a report calls a section: cards only Reports shows are "More figures", not a report inside a report. */
+export function bentoReportLabel(section: BentoSection): string {
+  return section === "reports" ? "More figures & Google search" : section === "visitors" ? "What visitors did" : bentoSectionLabel(section);
 }
 
 /** What each sidebar number counts, said beside it ("8 unassigned"). */
 export const BADGE_MEANINGS: Partial<Record<string, string>> = {
   money: "payout requests waiting",
   liveview: "active now",
-  people: "waiting to be checked",
+  registrations: "waiting to be approved",
   sessions: "without a therapist",
   trust: "open",
 };
@@ -425,6 +442,7 @@ export const BENTO_WIDGET_IDS = [
   "anGross", "anReturning", "anCompleted", "anOrders", "anSales", "anBreakdown",
   "anByType", "anAverage", "anByCondition", "anVisits", "anConversion", "anFunnel",
   "anDevices", "anPlaces", "anLanding", "anCohorts", "anPromo",
+  "kpSales", "kpVisits", "kpPaid", "regByDay", "sessByCondition",
 ] as const;
 export type BentoWidgetId = (typeof BENTO_WIDGET_IDS)[number];
 
@@ -433,7 +451,7 @@ export function isBentoWidgetId(value: unknown): value is BentoWidgetId {
 }
 
 /** Analytics' headline figures: short cards, four across, two across on a phone. */
-export const BENTO_KPI_WIDGETS: BentoWidgetId[] = ["anGross", "anReturning", "anCompleted", "anOrders"];
+export const BENTO_KPI_WIDGETS: BentoWidgetId[] = ["kpSales", "kpVisits", "anOrders", "kpPaid"];
 
 type Tile = [id: BentoWidgetId, span: BentoSpan, tint?: BentoTint];
 type WidgetSection = Exclude<BentoSection, "overview">;
@@ -445,34 +463,45 @@ type WidgetSection = Exclude<BentoSection, "overview">;
  */
 const SECTION_ROWS: Record<WidgetSection, Tile[][]> = {
   analytics: [
-    [["anGross", 3], ["anReturning", 3], ["anCompleted", 3], ["anOrders", 3]],
+    [["kpSales", 3], ["kpVisits", 3], ["anOrders", 3], ["kpPaid", 3]],
     [["anSales", 8], ["anBreakdown", 4]],
-    [["anByType", 4], ["anAverage", 4], ["anByCondition", 4]],
-    [["anVisits", 4], ["anConversion", 4], ["anFunnel", 4]],
-    [["anPlaces", 4], ["anLanding", 4], ["anDevices", 4]],
-    [["anCohorts", 8], ["anPromo", 4]],
+    [["anVisits", 6], ["anFunnel", 6]],
+    [["locations", 4], ["sources", 4], ["anByCondition", 4]],
+    [["anAverage", 6], ["anCompleted", 6]],
+    [["anByType", 12]],
   ],
   // Not widgets: one screen of its own, read by itself (statsLive.ts).
   liveview: [],
-  live: [
+  // Under the list of visitors (statsPeople.ts): what they and the people signed in did, taken together.
+  visitors: [
     [["liveNow", 6], ["actions", 6]],
     [["dashboards", 6], ["feed", 6]],
     [["dashRecords", 12]],
-    [["locations", 6], ["sources", 6]],
+  ],
+  // Under the list of who registered.
+  registrations: [
+    [["regByDay", 6], ["people", 6]],
+    [["approvals", 4], ["trustedPatients", 4], ["declined", 4]],
+  ],
+  // What only Reports shows; its list (statsReports.ts) also opens cards of other sections.
+  reports: [
+    [["anGross", 6], ["anConversion", 6]],
+    [["anReturning", 6], ["anPromo", 6]],
+    [["anPlaces", 4], ["anLanding", 4], ["anDevices", 4]],
+    [["anCohorts", 12]],
+    [["sessByCondition", 12]],
     [["searchOverview", 6], ["searchIndex", 6]],
     [["searchQueries", 6], ["searchPages", 6]],
     [["searchWhere", 12]],
   ],
-  people: [
-    [["people", 8], ["profileChanges", 4]],
-    [["approvals", 4], ["healthReviews", 4], ["trustedPatients", 4]],
-    [["ratings", 4], ["referrals", 4], ["declined", 4]],
-  ],
+  // Not widgets: a list of the clinic's own values (statsSettings.ts).
+  settings: [],
   sessions: [
     [["today", 4], ["unassigned", 4], ["notesOverdue", 4]],
     [["sessions", 12]],
     [["availability", 6], ["modes", 6]],
     [["packages", 4], ["recs", 4], ["clinical", 4]],
+    [["ratings", 6], ["referrals", 6]],
   ],
   money: [
     [["moneyHero", 6, "teal"], ["orders", 6]],
@@ -489,6 +518,7 @@ const SECTION_ROWS: Record<WidgetSection, Tile[][]> = {
   ],
   trust: [
     [["risk", 4], ["grievances", 4], ["deletions", 4]],
+    [["profileChanges", 6], ["healthReviews", 6]],
     [["downloads", 4], ["consents", 4], ["adminActivity", 4]],
   ],
   health: [[["ops", 4], ["messages", 4], ["announcements", 4]]],
@@ -548,21 +578,21 @@ export function bentoWidgetSection(id: BentoWidgetId): WidgetSection {
   for (const [section, ids] of Object.entries(BENTO_SECTION_WIDGETS)) {
     if (ids.includes(id)) return section as WidgetSection;
   }
-  return "live";
+  return "visitors";
 }
 
 export const BENTO_WIDGET_TITLES: Record<BentoWidgetId, string> = {
   moneyHero: "Money in",
   goals: "This month's goals",
   orders: "Online payments",
-  liveNow: "Live visitors",
+  liveNow: "On the site now",
   today: "Sessions today",
   unassigned: "No therapist yet",
   owed: "You owe",
   moneyIn: "Money in by kind",
   moneyStatus: "Where payments stand",
   refunds: "Refunds",
-  abandoned: "Signed up, didn't pay",
+  abandoned: "Started, didn't pay",
   recs: "Programmes suggested",
   clinical: "How patients are doing",
   trustedPatients: "Trusted patients",
@@ -578,8 +608,8 @@ export const BENTO_WIDGET_TITLES: Record<BentoWidgetId, string> = {
   payouts: "Therapist payouts",
   modes: "Online vs home visit",
   approvals: "Waiting for approval",
-  locations: "Where visitors are",
-  sources: "How visitors found us",
+  locations: "Visits by city",
+  sources: "Visits by source",
   actions: "What visitors did",
   dashboards: "Who used their dashboard",
   feed: "Recent activity",
@@ -610,41 +640,46 @@ export const BENTO_WIDGET_TITLES: Record<BentoWidgetId, string> = {
   searchPages: "Top pages in search",
   searchWhere: "Search by country & device",
   searchIndex: "Pages Google has indexed",
-  anGross: "Sales before discounts",
-  anReturning: "Returning patients",
-  anCompleted: "Sessions completed",
+  anGross: "Sales before discounts, by day",
+  anReturning: "New and returning patients",
+  anCompleted: "Sessions completed by day",
   anOrders: "Payments",
-  anSales: "Total sales",
+  anSales: "Total sales by day",
   anBreakdown: "How the total adds up",
   anByType: "Sales by type",
-  anAverage: "Average payment",
+  anAverage: "Average payment by day",
   anByCondition: "Sales by condition",
-  anVisits: "Visits over time",
+  anVisits: "Visits by day",
   anConversion: "How many finish paying",
-  anFunnel: "From first visit to paying",
+  anFunnel: "From visit to payment",
   anDevices: "Visits by device",
-  anPlaces: "Visitors by country",
-  anLanding: "Visitors by first page",
+  anPlaces: "Visits by country",
+  anLanding: "Visits by first page",
   anCohorts: "Patients who came back",
   anPromo: "Sales by promo code",
+  kpSales: "Total sales",
+  kpVisits: "Visits",
+  kpPaid: "Visits that paid",
+  regByDay: "Registrations by day",
+  sessByCondition: "Sessions by condition",
 };
 
 /**
- * Home as shipped: eight cards, three rows. Money first, then what needs a
- * person, then how the month is going. Everything else is one tap away in its
- * own section, or added with Edit.
+ * The cards under Today's own screen, as shipped: what a person has to act
+ * on, and how the month is going. Sales, visits and who is here are already
+ * at the top of the page, so they are not repeated. Anything else is one tap
+ * away in its own section, or added with Edit.
  */
 export const BENTO_HOME: { id: BentoWidgetId; span: BentoSpan; tint: BentoTint }[] = [
-  { id: "moneyHero", span: 6, tint: "teal" }, { id: "orders", span: 6, tint: "card" },
-  { id: "today", span: 4, tint: "card" }, { id: "unassigned", span: 4, tint: "sand" }, { id: "liveNow", span: 4, tint: "card" },
-  { id: "owed", span: 4, tint: "card" }, { id: "payLater", span: 4, tint: "card" }, { id: "goals", span: 4, tint: "card" },
+  { id: "today", span: 4, tint: "card" }, { id: "unassigned", span: 4, tint: "sand" }, { id: "goals", span: 4, tint: "card" },
+  { id: "owed", span: 6, tint: "card" }, { id: "payLater", span: 6, tint: "card" },
 ];
 
 /** Widgets that live in their own section and join Home only when added. */
 export const BENTO_NOT_HOME: BentoWidgetId[] = BENTO_WIDGET_IDS.filter((id) => !BENTO_HOME.some((w) => w.id === id));
 
 /** Home on a phone: what needs a person before what is only good to know. */
-export const BENTO_HOME_COMPACT: BentoWidgetId[] = ["moneyHero", "today", "unassigned", "owed", "payLater", "orders", "goals", "liveNow"];
+export const BENTO_HOME_COMPACT: BentoWidgetId[] = ["today", "unassigned", "owed", "payLater", "goals"];
 
 /**
  * Home as a phone stacks it: the essentials in BENTO_HOME_COMPACT's order,

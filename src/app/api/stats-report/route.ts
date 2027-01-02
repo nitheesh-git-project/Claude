@@ -9,11 +9,11 @@ import {
   BENTO_WIDGET_IDS,
   bentoFiltersLabel,
   bentoFiltersSlug,
-  bentoSectionLabel,
+  BENTO_REPORT_SECTIONS,
+  bentoReportLabel,
   parseBentoFilters,
   parseWidgetFilter,
   type BentoFilters,
-  type BentoSection,
 } from "@/lib/statsBento";
 import { loadBentoInputs } from "@/lib/statsBentoServer";
 import { buildAllBentoWidgets, type WidgetOverrides } from "@/lib/statsBentoWidgets";
@@ -37,8 +37,6 @@ import { isDebugNavVisible } from "@/lib/debugNavVisible";
 // always prints initials -- a document leaves the page, and full names are
 // a 15-minute, logged, on-screen reveal (see /api/admin/stats-names).
 
-const REPORT_SECTIONS: Exclude<BentoSection, "overview">[] = ["analytics", "money", "sessions", "people", "live", "catalog", "trust", "health"];
-
 export async function POST(request: NextRequest) {
   const limited = await enforceRateLimit(request, "statsReport");
   if (limited) return limited;
@@ -52,7 +50,7 @@ export async function POST(request: NextRequest) {
   if (!door.ok) return NextResponse.json({ error: door.error }, { status: door.status });
 
   const asked = Array.isArray(body.sections) ? body.sections : [];
-  const sections = REPORT_SECTIONS.filter((s) => asked.includes(s));
+  const sections = BENTO_REPORT_SECTIONS.filter((s) => asked.includes(s));
   if (sections.length === 0) return NextResponse.json({ error: "Pick at least one section." }, { status: 400 });
 
   // The same reading as the page's query string, picked dates included.
@@ -66,7 +64,7 @@ export async function POST(request: NextRequest) {
 
   const inputs = await loadBentoInputs(admin, nowMs);
   const widgets = buildAllBentoWidgets(inputs, filters, overrides, nowMs, false);
-  const rows = statsReportRows(sections.map((s) => ({ label: bentoSectionLabel(s), widgets: BENTO_SECTION_WIDGETS[s].map((id) => widgets[id]) })));
+  const rows = statsReportRows(sections.map((s) => ({ label: bentoReportLabel(s), widgets: BENTO_SECTION_WIDGETS[s].map((id) => widgets[id]) })));
 
   const envName = isDebugNavVisible() ? "Staging" : "Production";
   const filterWords = [
@@ -77,7 +75,7 @@ export async function POST(request: NextRequest) {
     envName,
     bentoFiltersLabel(filters),
     filterWords.join(" · ") || "every mode and country",
-    sections.map(bentoSectionLabel).join(", "),
+    sections.map(bentoReportLabel).join(", "),
     "All times IST",
   ].join(" · ");
 

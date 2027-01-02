@@ -5,7 +5,7 @@
 //
 // Every edge is an instant; every name is written in the clinic's zone.
 
-import { formatClinicDateShort, formatClinicMonthYear, formatClinicTime } from "./formatDateTime";
+import { formatClinicDateShort, formatClinicMonthYear, formatClinicTime, formatClinicDayDate } from "./formatDateTime";
 import { formatInr } from "./formatMoney";
 import { bentoFilterBounds, bentoFilterPreviousBounds, bentoFiltersLabel, istDayStart, type BentoFilters } from "./statsBento";
 import { countText } from "./statsBentoBlocks";
@@ -33,8 +33,16 @@ export type SeriesBuckets = {
   now: SeriesSide;
   /** The stretch it is compared with, point for point; null for "All time". */
   before: SeriesSide | null;
-  /** Points that have not started yet: the line stops before them. */
+  /** Points that have not started yet: the chart stops before them. */
   futureFrom: number;
+  /** The point still being counted ("today so far"), or null when the stretch is over. */
+  ongoing: number | null;
+  /** How the stretch is cut, for a chart's title: "by day", "every 5 minutes". */
+  by: string;
+  /** One point, when it has a plain name: "day", "hour", "month". */
+  each: "hour" | "day" | "month" | null;
+  /** What the bottom of the chart counts: "Date (IST)", "Time (IST)". */
+  axis: string;
 };
 
 const isMidnight = (t: number) => istDayStart(t) === t;
@@ -97,8 +105,7 @@ function side(starts: number[], toMs: number, step: Step, label: string): Series
     return { starts, toMs, points, names: points, label };
   }
   if (step === "day") {
-    const points = starts.map((t) => formatClinicDateShort(t));
-    return { starts, toMs, points, names: points, label };
+    return { starts, toMs, points: starts.map((t) => formatClinicDateShort(t)), names: starts.map((t) => formatClinicDayDate(t)), label };
   }
   if (step === "days") {
     return { starts, toMs, points: starts.map((t) => formatClinicDateShort(t)), names: starts.map((t, i) => daySpanLabel(t, starts[i + 1] ?? toMs)), label };
@@ -133,7 +140,16 @@ export function seriesBuckets(f: BentoFilters, nowMs: number, firstMs: number | 
     ? side(starts.map((t) => t - shift), prev.toMs, step, isMidnight(prev.fromMs) && isMidnight(prev.toMs) ? daySpanLabel(prev.fromMs, prev.toMs) : beforeWords(prev.label))
     : null;
   const i = starts.findIndex((t) => t > nowMs);
-  return { now, before, futureFrom: i < 0 ? starts.length : i };
+  const futureFrom = i < 0 ? starts.length : i;
+  return { now, before, futureFrom, ongoing: b.toMs > nowMs && futureFrom > 0 ? futureFrom - 1 : null, ...cutWords(step, b.toMs - fromMs) };
+}
+
+function cutWords(step: Step, span: number): Pick<SeriesBuckets, "by" | "each" | "axis"> {
+  if (step === "month") return { by: "by month", each: "month", axis: "Month" };
+  if (step === "day") return { by: "by day", each: "day", axis: "Date (IST)" };
+  if (step === "days") return { by: `every ${span <= 42 * DAY ? 5 : 7} days`, each: null, axis: "Date (IST)" };
+  if (step === HOUR) return { by: "by hour", each: "hour", axis: "Time (IST)" };
+  return { by: step === MINUTE ? "by minute" : `every ${step / MINUTE} minutes`, each: null, axis: "Time (IST)" };
 }
 
 /** Which point an instant falls in, or -1 outside the stretch. */
@@ -220,10 +236,28 @@ export function seriesTickText(v: number, unit: SeriesUnit): string {
   return unit === "paise" ? formatInrCompact(v) : seriesValueText(v, unit);
 }
 
-/** Up to five points named along the bottom: both ends and even steps between. */
-export function axisPicks(n: number): number[] {
-  if (n <= 1) return n === 1 ? [0] : [];
-  const want = Math.min(5, n);
-  const out = Array.from({ length: want }, (_, i) => Math.round((i * (n - 1)) / (want - 1)));
-  return [...new Set(out)];
+/** The points named along the bottom: the last, and even steps back from it with `apart` pixels between two names. */
+export function axisPicks(n: number, width: number, apart = 64): number[] {
+  if (n <= 0) return [];
+  const every = Math.max(1, Math.ceil(apart / Math.max(1, width / n)));
+  const out: number[] = [];
+  for (let i = n - 1; i >= 0; i -= every) out.unshift(i);
+  return out;
+}
+
+export type ChartFact = { label: string; value: string; tail?: string };
+
+/** What a chart says in words under it: its total, its average, its best point. A rate has no total, so it gives its overall figure. */
+export function chartFacts(o: { values: readonly (number | null)[]; names: readonly string[]; unit: SeriesUnit; each: string | null; average?: boolean; overall?: number | null }): ChartFact[] {
+  const known = o.values.flatMap((v, i) => (v === null ? [] : [{ v, i }]));
+  if (!known.length) return [];
+  const best = known.reduce((a, x) => (x.v > a.v ? x : a));
+  const total = known.reduce((t, x) => t + x.v, 0);
+  const rupees = (v: number) => (o.unit === "paise" ? Math.round(v / 100) * 100 : Math.round(v * 10) / 10);
+  const out: ChartFact[] = [];
+  if (!o.average) out.push({ label: "Total", value: seriesValueText(total, o.unit) });
+  else if (o.overall !== undefined && o.overall !== null) out.push({ label: "Overall", value: seriesValueText(rupees(o.overall), o.unit) });
+  if (!o.average && o.each && known.length > 1) out.push({ label: `Average ${o.each === "hour" ? "an" : "a"} ${o.each}`, value: o.unit === "count" ? String(rupees(total / known.length)) : seriesValueText(rupees(total / known.length), o.unit) });
+  if (best.v > 0 && known.length > 1) out.push({ label: o.each ? `Best ${o.each}` : "Highest", value: seriesValueText(best.v, o.unit), tail: o.names[best.i] });
+  return out;
 }

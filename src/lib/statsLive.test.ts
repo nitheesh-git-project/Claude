@@ -17,6 +17,7 @@ const paid = (appointment: string | null, minutes: number, paise: number, patien
   target_package_purchase_id: null, target_home_visit_purchase_id: null, patient_id: patient, created_at: ago(minutes + 1), captured_at: ago(minutes), ...more,
 });
 const cookie = (visitor: string, minutes: number, country: string | null = "IN") => ({ visitor_id: visitor, country, created_at: ago(minutes) });
+const visit = (visitor: string | null, started: number, last = started, more: Record<string, unknown> = {}) => ({ visitor_id: visitor, user_id: null, started_at: ago(started), last_at: ago(last), country: "IN", city: null, ...more });
 const seen = (actor: string | null, minutes: number, role = "patient") => ({ actor_id: actor, actor_role: role, created_at: ago(minutes) });
 const live = (now: number, places: [string, string, number][] = []): GaLiveInput => ({
   state: "ok",
@@ -26,7 +27,7 @@ const day = (sessions: number, cities: [string, string, number][] = [], date = "
   ({ state: "ok", data: { daily: [{ date, sessions, users: sessions, devices: [] }], byRange: { today: { cities: cities.map(([city, country, users]) => ({ city, country, users })) } } } }) as unknown as LiveRows["ga"];
 
 const rows = (more: Partial<Record<keyof LiveRows, unknown>> = {}) =>
-  ({ payments: [], appointments: [], packages: [], categories: [{ id: "c1", title: "Knee pain" }], razorpayRefunds: [], cookies: [], activity: [], gaLive: { state: "not-set-up" }, ga: { state: "not-set-up" }, ...more }) as unknown as LiveRows;
+  ({ payments: [], appointments: [], packages: [], categories: [{ id: "c1", title: "Knee pain" }], razorpayRefunds: [], cookies: [], visits: [], activity: [], gaLive: { state: "not-set-up" }, ga: { state: "not-set-up" }, ...more }) as unknown as LiveRows;
 const view = (more: Partial<Record<keyof LiveRows, unknown>> = {}, now = NOW) => buildLiveView(rows(more), now);
 
 describe("visitors right now", () => {
@@ -34,15 +35,15 @@ describe("visitors right now", () => {
     const v = view({ cookies: [cookie("a", 1), cookie("a", 2), cookie("b", 4), cookie("c", 6)], activity: [seen("p1", 1), seen("p1", 3), seen(null, 1), seen("job", 1, "system"), seen("p2", 9)] });
     expect(v.visitorsNow).toBe(3);
   });
-  it("takes the larger of Google's count and the site's, never the sum", () => {
-    expect(view({ cookies: [cookie("a", 1), cookie("b", 1)], gaLive: live(7) }).visitorsNow).toBe(7);
-    expect(view({ cookies: [cookie("a", 1), cookie("b", 1)], gaLive: live(1) }).visitorsNow).toBe(2);
+  it("counts a visit that is still going, and its signed-in person once", () => {
+    const visits = [visit("a", 20, 2), visit("b", 30, 9), visit("c", 4, 1, { user_id: "p1" })];
+    expect(view({ visits, cookies: [cookie("a", 3), cookie("c", 3)], activity: [seen("p1", 1)] }).visitorsNow).toBe(2);
   });
-  it("is unknown when either source failed: the other alone would be a smaller figure passed off as the whole", () => {
-    expect(view({ cookies: null, gaLive: live(4) }).visitorsNow).toBeNull();
-    expect(view({ cookies: [cookie("a", 1)], gaLive: { state: "unreadable" } }).visitorsNow).toBeNull();
-    // Google never connected is not a failure: the site's own count is all there is.
-    expect(view({ cookies: [cookie("a", 1)] }).visitorsNow).toBe(1);
+  it("is the site's own count, whatever Google says, so every screen shows the same number", () => {
+    for (const gaLive of [live(7), live(0), { state: "unreadable" }, { state: "not-set-up" }]) expect(view({ cookies: [cookie("a", 1), cookie("b", 1)], gaLive }).visitorsNow).toBe(2);
+  });
+  it("is unknown when one of the site's records failed: the others alone would be a smaller figure passed off as the whole", () => {
+    for (const missing of ["cookies", "visits", "activity"]) expect(view({ cookies: [cookie("a", 1)], [missing]: null }).visitorsNow, missing).toBeNull();
   });
 });
 
@@ -89,12 +90,17 @@ describe("today", () => {
       expect([v.totalSales, v.orders, v.customers, v.products], missing).toEqual([null, null, null, null]);
     }
   });
-  it("counts today's visits from Google's day report, never below what the site saw", () => {
-    expect(view({ ga: day(12), cookies: [cookie("a", 300)] }).sessions).toBe(12);
-    expect(view({ ga: day(0), cookies: [cookie("a", 300), cookie("b", 200)] }).sessions).toBe(2);
+  it("counts today's visits from the site's own record, refused ones too; Google only for the time before it began", () => {
+    // The record began yesterday: Google's figure for today is not used.
+    const visits = [visit("z", YESTERDAY), visit("a", 300), visit(null, 200)];
+    expect(view({ visits, ga: day(12) }).sessions).toBe(2);
+    expect(view({ visits, ga: { state: "unreadable" } }).sessions).toBe(2);
+    // It began today: the larger of the two, never the sum.
+    expect(view({ visits: [visit("a", 300)], ga: day(12) }).sessions).toBe(12);
+    expect(view({ visits: [visit("a", 300), visit("b", 200)], ga: day(1) }).sessions).toBe(2);
     // Yesterday's row is not today's.
-    expect(view({ ga: day(50, [], "2026-12-09"), cookies: [] }).sessions).toBe(0);
-    expect(view({ ga: { state: "unreadable" }, cookies: [cookie("a", 300)] }).sessions).toBeNull();
+    expect(view({ ga: day(50, [], "2026-12-09") }).sessions).toBe(0);
+    expect(view({ visits: null, ga: day(12) }).sessions).toBeNull();
   });
 });
 
@@ -114,6 +120,11 @@ describe("customer behaviour", () => {
 });
 
 describe("places", () => {
+  it("lists where today's followed visitors are, each once, before asking anybody else", () => {
+    const visits = [visit("a", 90, 80, { city: "Bengaluru" }), visit("a", 20, 10, { city: "Bengaluru" }), visit("b", 50, 50, { country: "AE", city: "Dubai" }), visit(null, 40), visit("y", YESTERDAY, YESTERDAY, { city: "Pune" })];
+    expect(view({ visits, ga: day(9, [["Mumbai", "India", 9]]) }).locations?.map((l) => [l.label, l.value])).toEqual([["Bengaluru, India", "1"], ["Dubai, United Arab Emirates", "1"]]);
+    expect(view({ visits: null }).locations).toBeNull();
+  });
   it("lists today's towns from Google, largest first, five at most", () => {
     const v = view({ ga: day(9, [["Bengaluru", "India", 6], ["Dubai", "United Arab Emirates", 9], ["", "India", 2], ["Pune", "India", 1], ["Mumbai", "India", 1], ["Kochi", "India", 1]]) });
     expect(v.locations?.map((l) => [l.label, l.value])).toEqual([["Dubai, United Arab Emirates", "9"], ["Bengaluru, India", "6"], ["India", "2"], ["Kochi, India", "1"], ["Mumbai, India", "1"]]);
@@ -125,7 +136,9 @@ describe("places", () => {
   });
   it("keeps a visitor's dot for half an hour", () => {
     expect(view({ cookies: [cookie("a", 29), cookie("b", 31, "AE")] }).visitorDots.map((d) => d.label)).toEqual(["India"]);
-    expect(view({ gaLive: live(1, [["Bengaluru", "India", 3]]), cookies: [cookie("a", 1)] }).visitorDots).toEqual([{ lat: 12.97, lon: 77.59, n: 3, label: "Bengaluru, India" }]);
+    expect(view({ visits: [visit("a", 50, 20, { city: "Pune" })], cookies: [cookie("a", 1)] }).visitorDots.map((d) => d.label)).toEqual(["Pune, India"]);
+    // Google's towns stand in while the site itself has seen nobody.
+    expect(view({ gaLive: live(1, [["Bengaluru", "India", 3]]) }).visitorDots).toEqual([{ lat: 12.97, lon: 77.59, n: 3, label: "Bengaluru, India" }]);
   });
 });
 

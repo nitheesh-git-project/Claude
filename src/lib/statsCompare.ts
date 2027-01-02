@@ -13,7 +13,7 @@ export type BentoDelta = {
   dir: "up" | "down" | "flat" | "new";
   /** Whole-percent change, or null when there is nothing to divide by. */
   pct: number | null;
-  /** The short form drawn beside the figure: "▲ 12%", "New", "No change". */
+  /** The short form drawn beside the figure: "▲ 12%", "Up from 0", "No change". */
   text: string;
   /** What it is compared with: "vs the 7 days before". */
   against: string;
@@ -28,7 +28,7 @@ const FLAT_BELOW_PCT = 0.5;
 
 /**
  * `now` against `before` for one stretch. `against` is the comparison's own
- * label (bentoPreviousBounds' `label`). Both zero is "No change", not "New".
+ * label (bentoPreviousBounds' `label`). Both zero is "No change", not "Up from 0".
  */
 export function compareFigures(now: number, before: number, against: string, better: BetterWay): BentoDelta {
   const n = Number.isFinite(now) ? now : 0;
@@ -44,7 +44,7 @@ export function compareFigures(now: number, before: number, against: string, bet
   if (b <= 0) {
     if (n <= 0) return { dir: "flat", pct: null, text: "No change", against, sense: "neutral", aria: `No change ${against}` };
     const sense = better === "none" ? "neutral" : better === "up" ? "good" : "bad";
-    return { dir: "new", pct: null, text: "New", against, sense, aria: `New: none ${against.replace(/^vs /, "in ")}` };
+    return { dir: "new", pct: null, text: "Up from 0", against, sense, aria: `Up from 0 ${against}` };
   }
   const raw = ((n - b) / b) * 100;
   if (Math.abs(raw) < FLAT_BELOW_PCT) return { dir: "flat", pct: 0, text: "No change", against, sense: "neutral", aria: `No change ${against}` };

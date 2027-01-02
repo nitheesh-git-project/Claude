@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { istDayStart, parseBentoFilters } from "./statsBento";
-import { averageSeries, axisPicks, bucketOf, daySpanLabel, istMonthStart, ratioSeries, seriesBuckets, seriesScale, seriesTickText, seriesValueText, sumByBucket, withoutFuture } from "./statsSeries";
+import { averageSeries, axisPicks, chartFacts, bucketOf, daySpanLabel, istMonthStart, ratioSeries, seriesBuckets, seriesScale, seriesTickText, seriesValueText, sumByBucket, withoutFuture } from "./statsSeries";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -92,9 +92,18 @@ describe("the scale and its words", () => {
     expect(seriesValueText(-49_900, "paise")).toBe("-₹499");
     expect(seriesValueText(37.46, "pct")).toBe("37.5%");
     expect(seriesTickText(2_000_000, "paise")).toBe("₹20K");
-    expect(axisPicks(30)).toEqual([0, 7, 15, 22, 29]);
-    expect(axisPicks(1)).toEqual([0]);
+    // As many names as fit, always the newest, evenly apart.
+    expect(axisPicks(30, 480)).toEqual([1, 5, 9, 13, 17, 21, 25, 29]);
+    expect(axisPicks(30, 120)).toEqual([13, 29]);
+    expect(axisPicks(1, 300)).toEqual([0]);
     expect(daySpanLabel(istDayStart(NOW), istDayStart(NOW) + DAY)).toBe("10 Dec");
     expect(istMonthStart(NOW, -11)).toBe(Date.parse("2025-12-31T18:30:00Z"));
+  });
+
+  it("says a chart in words: its total, its average, its best point; a rate has no total", () => {
+    const names = ["1 Dec", "2 Dec", "3 Dec"];
+    expect(chartFacts({ values: [2, null, 4], names, unit: "count", each: "day" })).toEqual([{ label: "Total", value: "6" }, { label: "Average a day", value: "3" }, { label: "Best day", value: "4", tail: "3 Dec" }]);
+    expect(chartFacts({ values: [50, 100, null], names, unit: "pct", each: "day", average: true, overall: 66.67 }).map((f) => f.label)).toEqual(["Overall", "Best day"]);
+    expect(chartFacts({ values: [null, null, null], names, unit: "count", each: "day" })).toEqual([]);
   });
 });

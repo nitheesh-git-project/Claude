@@ -29,7 +29,7 @@ export type BentoBlock =
   | { k: "label"; text: string }
   | { k: "chips"; items: BentoChip[] }
   | { k: "stack"; label: string; parts: { label: string; value: string; weight: number; tone: BentoTone }[] }
-  | { k: "meters"; items: { label: string; value: string; pct: number; tone?: BentoTone; /** A thin line across the track at this percentage (a pace, a target), told in text elsewhere. */ mark?: number; /** Against the stretch before, drawn small beside the value. */ delta?: BentoDelta }[] }
+  | { k: "meters"; items: { label: string; value: string; pct: number; tone?: BentoTone; /** A thin line across the track at this percentage (a pace, a target), told in text elsewhere. */ mark?: number; /** Against the stretch before, drawn small beside the value. */ delta?: BentoDelta; /** One line under the bar. */ note?: string }[] }
   | { k: "rows"; items: { label: string; value: string; tone?: BentoTone; chip?: BentoChip; delta?: BentoDelta; /** A sum of the rows above it. */ total?: boolean }[] }
   | { k: "list"; items: { title: string; sub: string; right?: string; chip?: BentoChip }[]; /** No initial badge: the rows are not people or things with names. */ plain?: boolean }
   | { k: "tiles"; min?: number; items: { label: string; value: string; tone?: BentoTone }[] }
@@ -45,10 +45,17 @@ export type BentoBlock =
       height?: number;
       highlightLast?: boolean;
       paise?: boolean;
-      /** Each bar's own name for its tooltip ("3 Dec", "6 PM"); the axis holds only three. */
+      /** Each bar's own name ("3 Dec", "6 PM"); the axis names as many as fit. */
       points?: string[];
+      /** The same in full, for the line read above it ("Week from 3 Dec"); `points` when left out. */
+      names?: string[];
+      /** What the height counts ("Money (₹)") and what the bottom does ("Date (IST)"). No chart is drawn without both. */
+      unitLabel: string;
+      axisLabel: string;
+      /** One bar, when it has a plain name, for "Average a day" and "Best day". */
+      each?: "hour" | "day" | "week" | null;
     }
-  /** A figure over time, with the stretch before it dashed behind (Analytics). Null is a gap: nothing to measure there, or not there yet. */
+  /** A figure over time, with the stretch before it marked behind. Null is a gap: nothing to measure there, or not there yet. */
   | {
       k: "line";
       label: string;
@@ -56,10 +63,14 @@ export type BentoBlock =
       now: { label: string; values: (number | null)[]; points: string[]; names: string[] };
       before?: { label: string; values: (number | null)[]; names: string[] };
       height?: number;
-      /** Each point is an average, so adding them up means nothing. */
+      unitLabel: string;
+      axisLabel: string;
+      each?: "hour" | "day" | "month" | null;
+      /** The point still being counted ("so far"). */
+      ongoing?: number | null;
+      /** Each point is an average, so adding them up means nothing; `overall` is the figure for the whole stretch. */
       average?: boolean;
-      /** A small still line under a headline figure: no scale, no reading by point. */
-      compact?: boolean;
+      overall?: number | null;
     }
   | { k: "table"; columns: string[]; rows: string[][]; caption: string }
   | { k: "heat"; columns: string[]; rows: { label: string; cells: { text: string; level: number }[] }[]; caption: string }
@@ -182,6 +193,8 @@ export function blockLines(blocks: BentoBlock[], opts: { summariseBars?: boolean
         for (const p of b.parts) out.push([p.label, p.value]);
         break;
       case "meters":
+        for (const i of b.items) out.push([i.label, [i.value, i.delta ? `(${i.delta.aria})` : "", i.note ? `· ${i.note}` : ""].filter(Boolean).join(" ")]);
+        break;
       case "rows":
         for (const i of b.items) out.push([i.label, i.delta ? `${i.value} (${i.delta.aria})` : i.value]);
         break;
@@ -211,8 +224,6 @@ export function blockLines(blocks: BentoBlock[], opts: { summariseBars?: boolean
         break;
       }
       case "line": {
-        // The small line repeats the chart beside it: its headline figure is already a row.
-        if (b.compact) break;
         const plain = (v: number | null) => (v === null ? "-" : b.unit === "paise" ? (v / 100).toFixed(2) : String(Math.round(v * 100) / 100));
         const shown = (v: number) => (b.unit === "paise" ? `₹${plain(v)}` : b.unit === "pct" ? `${Math.round(v * 10) / 10}%` : countText(v));
         for (const s of [b.now, ...(b.before ? [b.before] : [])]) {

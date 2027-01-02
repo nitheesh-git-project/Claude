@@ -1,10 +1,9 @@
 "use client";
 
-import { useState } from "react";
 import type { BentoBlock, BentoChip, BentoTone } from "@/lib/statsBentoBlocks";
 import { countText } from "@/lib/statsBentoBlocks";
 import type { BentoDelta } from "@/lib/statsCompare";
-import LineChart from "./LineChart";
+import Chart, { chartOf } from "./Chart";
 
 // Draws a widget's blocks. Every mark is named in text beside it (a legend,
 // a label, an aria-label), so no figure is told by colour alone.
@@ -56,79 +55,6 @@ const EMPTY_ICONS = {
   off: "M9 7V3M15 7V3M6 7h12v4a6 6 0 01-12 0zM12 17v4",
   none: "M4 13h4l2 3h4l2-3h4M5.5 6.5L4 13v5h16v-5l-1.5-6.5A1.5 1.5 0 0017 5.5H7a1.5 1.5 0 00-1.5 1z",
 };
-
-/**
- * A bar chart whose every bar tells its exact value: on hover, on a tap, and
- * from the keyboard (focus the chart, then the arrow keys walk the bars).
- * The tooltip only adds to what is already there -- the chart's label says
- * what it shows, and the CSV and the report carry every value.
- */
-function Bars({ b }: { b: Extract<BentoBlock, { k: "bars" }> }) {
-  const [active, setActive] = useState<number | null>(null);
-  const max = Math.max(0, ...b.values);
-  const n = b.values.length;
-  const shown = (v: number) => (b.paise ? `₹${(v / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 })}` : countText(v));
-  const nameOf = (i: number) => b.points?.[i] ?? `Point ${i + 1} of ${n}`;
-  const indexAt = (e: React.PointerEvent<HTMLDivElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    if (r.width <= 0 || n === 0) return null;
-    return Math.max(0, Math.min(n - 1, Math.floor(((e.clientX - r.left) / r.width) * n)));
-  };
-  const onKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (n === 0) return;
-    const at = active ?? (e.key === "ArrowLeft" || e.key === "End" ? n : -1);
-    let next: number | null = null;
-    if (e.key === "ArrowRight") next = Math.min(n - 1, at + 1);
-    else if (e.key === "ArrowLeft") next = Math.max(0, at - 1);
-    else if (e.key === "Home") next = 0;
-    else if (e.key === "End") next = n - 1;
-    else if (e.key === "Escape") next = null;
-    else return;
-    e.preventDefault();
-    setActive(next);
-  };
-  const tipLeft = active === null ? 0 : ((active + 0.5) / n) * 100;
-  return (
-    <div className="bx-barsbox">
-      <div
-        className="bx-barswrap"
-        style={{ minHeight: b.height ?? 64 }}
-        role="group"
-        tabIndex={0}
-        aria-label={`${b.label}. Use the left and right arrow keys to read each bar.`}
-        onPointerMove={(e) => e.pointerType === "mouse" && setActive(indexAt(e))}
-        onPointerDown={(e) => setActive(indexAt(e))}
-        onPointerLeave={(e) => e.pointerType === "mouse" && setActive(null)}
-        onBlur={() => setActive(null)}
-        onKeyDown={onKey}
-      >
-        <div className="bx-bars" aria-hidden="true">
-          {b.values.map((v, i) => {
-            const h = max > 0 && v > 0 ? Math.max(6, Math.round((v / max) * 100)) : 4;
-            const last = b.highlightLast && i === n - 1;
-            return <span key={i} className={`${v > 0 ? `${toneClass(b.tone)}${last ? " last" : ""}` : "zero"}${i === active ? " on" : ""}`} style={{ height: `${h}%` }} />;
-          })}
-        </div>
-        {active !== null && (
-          <span className="bx-tip" style={{ left: `clamp(48px, ${tipLeft}%, calc(100% - 48px))` }} aria-hidden="true" data-testid="stats-bar-tip">
-            <strong>{shown(b.values[active])}</strong>
-            <span>{nameOf(active)}</span>
-          </span>
-        )}
-        <span className="bx-srnote" aria-live="polite">
-          {active !== null ? `${nameOf(active)}: ${shown(b.values[active])}` : ""}
-        </span>
-      </div>
-      {b.axis.length > 0 && (
-        <div className="bx-axis" aria-hidden="true">
-          {b.axis.map((a, i) => (
-            <span key={i}>{a}</span>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
 
 /** "▲ 12% vs the 7 days before": the arrow and the words, never colour alone. */
 function Delta({ d }: { d: BentoDelta }) {
@@ -270,6 +196,7 @@ function Block({ b, onRetry, link }: { b: BentoBlock; onRetry?: () => void; link
                 <div className={`bx-fill ${toneClass(m.tone)}`} style={{ width: `${Math.max(0, Math.min(100, m.pct))}%` }} />
                 {m.mark !== undefined && <span className="bx-mark" style={{ left: `${Math.max(0, Math.min(100, m.mark))}%` }} />}
               </div>
+              {m.note && <p className="bx-meternote">{m.note}</p>}
             </div>
           ))}
         </div>
@@ -406,9 +333,9 @@ function Block({ b, onRetry, link }: { b: BentoBlock; onRetry?: () => void; link
       );
     }
     case "bars":
-      return <Bars b={b} />;
+      return <Chart d={chartOf(b)} />;
     case "line":
-      return <LineChart b={b} />;
+      return <Chart d={chartOf(b)} />;
     case "table":
       return (
         <div className="bx-tablewrap" tabIndex={0} role="region" aria-label={b.caption}>

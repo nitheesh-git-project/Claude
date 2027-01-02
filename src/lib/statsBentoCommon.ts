@@ -61,7 +61,7 @@ export function within(value: string | null | undefined, b: { fromMs: number; to
   return t !== null && t >= b.fromMs && t < b.toMs;
 }
 
-export function bounds(c: BentoCtx) {
+export function bounds(c: Pick<BentoCtx, "f" | "nowMs">) {
   return bentoFilterBounds(c.f, c.nowMs);
 }
 
@@ -111,15 +111,15 @@ export function deltaForSpan(span: { fromMs: number; toMs: number }, figure: (b:
 export const inr = formatInr;
 export const inrShort = formatInrCompact;
 
-/** "6:14 pm" today, "Yesterday", or "12 Sep" -- how long ago, briefly. */
+/** "today, 6:14 pm", "yesterday, 9:00 am" or "12 Sep, 9:00 am": a time never stands without its day. */
 export function whenText(value: string | null | undefined, nowMs: number): string {
   const t = ms(value);
   if (t === null) return "-";
   const today = istDayStart(nowMs);
-  if (t >= today && t < today + DAY_MS) return formatClinicTime(t);
-  if (t >= today - DAY_MS && t < today) return `yesterday ${formatClinicTime(t)}`;
-  if (t >= today + DAY_MS && t < today + 2 * DAY_MS) return `tomorrow ${formatClinicTime(t)}`;
-  return `${formatClinicDateShort(t)} ${formatClinicTime(t)}`;
+  if (t >= today && t < today + DAY_MS) return `today, ${formatClinicTime(t)}`;
+  if (t >= today - DAY_MS && t < today) return `yesterday, ${formatClinicTime(t)}`;
+  if (t >= today + DAY_MS && t < today + 2 * DAY_MS) return `tomorrow, ${formatClinicTime(t)}`;
+  return `${formatClinicDateShort(t)}, ${formatClinicTime(t)}`;
 }
 
 /** "today" / "1 day" / "3 days": how old something is, in whole days. */

@@ -55,8 +55,8 @@ const BUILDERS: Record<BentoWidgetId, (c: BentoCtx) => BentoWidgetData> = {
   trustedPatients: ops.trustedPatients,
   ratings: ops.ratings,
   liveNow: live.liveNow,
-  locations: live.locations,
-  sources: live.sources,
+  locations: analytics.locations,
+  sources: analytics.sources,
   actions: live.actions,
   dashboards: live.dashboards,
   feed: live.feed,
@@ -98,6 +98,11 @@ const BUILDERS: Record<BentoWidgetId, (c: BentoCtx) => BentoWidgetData> = {
   anLanding: analytics.anLanding,
   anCohorts: analytics.anCohorts,
   anPromo: analytics.anPromo,
+  kpSales: analytics.kpSales,
+  kpVisits: analytics.kpVisits,
+  kpPaid: analytics.kpPaid,
+  regByDay: analytics.regByDay,
+  sessByCondition: analytics.sessByCondition,
 };
 
 export type WidgetOverrides = Partial<Record<BentoWidgetId, { mode: BentoMode; country: BentoCountry }>>;
@@ -140,16 +145,17 @@ export function bentoBadges(inputs: BentoInputs, nowMs: number): Partial<Record<
   const all = (...counts: (number | undefined)[]) => counts.reduce((sum, x) => (sum === undefined || x === undefined ? undefined : sum + x), 0);
   return {
     liveview: pulse ? n(pulse.now) : undefined,
-    people: n(
+    registrations: n(inputs.profiles?.filter((p) => (p.role === "therapist" || p.role === "hospital") && p.approved === false && !p.deleted_at).length),
+    sessions: n(inputs.appointments?.filter((a) => ops.needsTherapist(a, nowMs)).length),
+    money: n(inputs.payoutRequests?.filter((r) => r.status === "pending" || r.status === "reviewing").length),
+    trust: n(
       all(
-        inputs.profiles?.filter((p) => (p.role === "therapist" || p.role === "hospital") && p.approved === false && !p.deleted_at).length,
+        inputs.risks?.filter((r) => r.status === "open").length,
+        inputs.grievances?.filter((g) => g.status === "new").length,
         inputs.profileChanges?.filter((r) => r.status === "pending").length,
         inputs.conditionProfiles?.filter((p) => p.status === "pending_review").length,
         inputs.conditionChanges?.filter((r) => r.status === "pending").length
       )
     ),
-    sessions: n(inputs.appointments?.filter((a) => ops.needsTherapist(a, nowMs)).length),
-    money: n(inputs.payoutRequests?.filter((r) => r.status === "pending" || r.status === "reviewing").length),
-    trust: n(all(inputs.risks?.filter((r) => r.status === "open").length, inputs.grievances?.filter((g) => g.status === "new").length)),
   };
 }

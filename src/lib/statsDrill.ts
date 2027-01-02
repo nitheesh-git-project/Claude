@@ -28,6 +28,7 @@ export const STATS_DRILL: Partial<Record<BentoWidgetId, StatsDrillTarget>> = {
   orders: { section: "money", tab: "transactions", sub: "transactions", label: "Payments" },
   moneyStatus: { section: "money", tab: "transactions", sub: "transactions", label: "Payments" },
   settlements: { section: "money", tab: "transactions", sub: "transactions", label: "Payments" },
+  kpSales: { section: "money", tab: "transactions", sub: "transactions", label: "Payments" },
   anGross: { section: "money", tab: "transactions", sub: "transactions", label: "Payments" },
   anOrders: { section: "money", tab: "transactions", sub: "transactions", label: "Payments" },
   anSales: { section: "money", tab: "transactions", sub: "transactions", label: "Payments" },

@@ -20,10 +20,10 @@ describe("compareFigures: a figure against the stretch before it", () => {
     expect(compareFigures(80, 100, VS, "none").sense).toBe("neutral");
   });
 
-  it("says New, not an infinite percentage, when there was nothing before", () => {
+  it("says it was none, not an infinite percentage, when there was nothing before", () => {
     const d = compareFigures(5, 0, VS, "up");
-    expect(d).toMatchObject({ dir: "new", pct: null, text: "New", sense: "good" });
-    expect(d.aria).toBe("New: none in the 7 days before");
+    expect(d).toMatchObject({ dir: "new", pct: null, text: "Up from 0", sense: "good" });
+    expect(d.aria).toBe("Up from 0 vs the 7 days before");
   });
 
   it("says No change when both stretches are empty or the change is under half a percent", () => {

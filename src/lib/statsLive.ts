@@ -11,15 +11,16 @@
 // country, and how many.
 
 import { DAY_MS, isCaptured, MINUTE_MS, ms, type BentoCtx } from "./statsBentoCommon";
-import type { BActivity, BAppt, BentoInputs, BPackage, BPayment } from "./statsBentoInputs";
-import { add, inSpan, salesOf, signed, totalSales, type Sale } from "./statsBentoAnalytics";
+import type { BActivity, BAppt, BentoInputs, BPackage, BPayment, BSiteVisit } from "./statsBentoInputs";
+import { inSpan, salesOf, signed, totalSales, type Sale } from "./statsBentoAnalytics";
 import { inr } from "./statsBentoCommon";
 import { istDayStart } from "./statsBento";
 import { locate } from "./globePlaces";
 import type { GaInput, GaLiveInput } from "./googleAnalyticsReport";
+import { HERE_NOW_MS, seenSince, visitCounts, visitsIn } from "./statsVisits";
 
-/** "Right now". */
-export const LIVE_NOW_MS = 5 * MINUTE_MS;
+/** "Right now", as everywhere on the page (statsVisits.ts). */
+export const LIVE_NOW_MS = HERE_NOW_MS;
 /** What customers are doing. */
 export const LIVE_STEPS_MS = 10 * MINUTE_MS;
 /** How long a visitor keeps a dot. */
@@ -34,6 +35,8 @@ export type LiveRows = {
   razorpayRefunds: BentoInputs["razorpayRefunds"];
   cookies: { visitor_id: string; country: string | null; created_at: string }[] | null;
   activity: Pick<BActivity, "actor_id" | "actor_role" | "created_at">[] | null;
+  /** Visits with anything new since the start of today (statsLiveServer.ts). */
+  visits: Omit<BSiteVisit, "steps" | "device" | "source">[] | null;
   gaLive: GaLiveInput;
   ga: GaInput;
 };
@@ -55,24 +58,6 @@ export type LiveView = {
   visitorDots: LiveDot[];
   orderDots: LiveDot[];
 };
-
-/** The larger of two counts of the same people. Neither source sees everybody
- *  (Google only those who allowed it, the site only those who answered the
- *  cookie pop-up or signed in), and adding them would count some twice.
- *  Unknown when either failed: the other alone would pass a smaller figure off
- *  as the whole. Google never connected is not a failure. */
-function larger(google: { state: GaInput["state"] }, itsCount: number | null, own: number | null): number | null {
-  if (own === null || google.state === "unreadable") return null;
-  return Math.max(itsCount ?? 0, own);
-}
-
-/** Everyone the site itself saw since a moment: cookie answers and signed-in people. */
-function seenSince(r: LiveRows, since: number): number | null {
-  if (!r.cookies || !r.activity) return null;
-  const visitors = new Set(r.cookies.filter((x) => (ms(x.created_at) ?? 0) >= since).map((x) => x.visitor_id));
-  const people = new Set(r.activity.filter((x) => x.actor_id && x.actor_role !== "system" && (ms(x.created_at) ?? 0) >= since).map((x) => x.actor_id));
-  return visitors.size + people.size;
-}
 
 /** The largest five, as bars against the largest. */
 function top(by: Map<string, number>, text: (v: number) => string): LiveShare[] {
@@ -118,9 +103,9 @@ export function buildLiveView(r: LiveRows, nowMs: number): LiveView {
   const live = r.gaLive.state === "ok" ? r.gaLive.data : null;
   const gaToday = r.ga.state === "ok" ? r.ga.data : null;
 
-  // Today's visits: Google's day report runs behind, so never below what the site saw itself.
-  const todayKey = new Date(nowMs + 330 * MINUTE_MS).toISOString().slice(0, 10);
-  const gaSessions = gaToday ? add(gaToday.daily.filter((d) => d.date === todayKey), (d) => d.sessions) : null;
+  // Visits and "right now" are counted by the page's one shared count, so Live View, Today and the Dashboard agree.
+  const counts = visitCounts({ visits: r.visits as BSiteVisit[] | null, ga: r.ga }, true);
+  const here = seenSince(r, nowMs - LIVE_NOW_MS);
 
   const freshSince = nowMs - LIVE_STEPS_MS;
   const recent = (t: string | null) => (ms(t) ?? 0) >= freshSince;
@@ -149,29 +134,38 @@ export function buildLiveView(r: LiveRows, nowMs: number): LiveView {
     customers = { fresh: everyone.size - back.size, returning: back.size };
   }
 
-  // Where today's visitors are: Google's towns when it has any, else the countries the cookie pop-up saw.
+  // Where today's visitors are: the site's own visits, else Google's towns, else the countries the cookie pop-up saw.
+  const followed = (r.visits ?? []).filter((v) => v.visitor_id);
+  const own = [...new Map(followed.filter((v) => (ms(v.started_at) ?? 0) >= today.fromMs).map((v) => [v.visitor_id, v])).values()].filter((v) => v.city || v.country);
   const towns = gaToday?.byRange.today.cities.length ? gaToday.byRange.today.cities : (live?.places ?? []);
   const place = (city: string | null, country: string | null) => locate(city, country)?.label ?? "Somewhere else";
   const visitorCountries = [...new Map((r.cookies ?? []).filter((x) => (ms(x.created_at) ?? 0) >= today.fromMs).map((x) => [x.visitor_id, x.country])).values()];
   const known = (city: string) => (city && city !== "Unknown city" ? city : null);
-  const locations = r.ga.state === "unreadable"
+  const locations = !r.visits
+    ? null
+    : own.length
+    ? top(sum(own, (v) => place(v.city, v.country), () => 1), count)
+    : r.ga.state === "unreadable"
     ? null
     : towns.length
     ? top(sum(towns, (t) => place(known(t.city), t.country), (t) => t.users), count)
     : r.cookies && top(sum(visitorCountries, (c) => place(null, c), () => 1), count);
 
-  const dotCookies = [...new Map((r.cookies ?? []).filter((x) => (ms(x.created_at) ?? 0) >= nowMs - LIVE_DOT_MS).map((x) => [x.visitor_id, x.country])).values()];
+  // A dot each for the last half hour: everyone the site saw itself, or Google's towns while it has seen nobody.
+  const recentPlaces = new Map<string, { city: string | null; country: string | null; n: number }>();
+  for (const x of r.cookies ?? []) if ((ms(x.created_at) ?? 0) >= nowMs - LIVE_DOT_MS) recentPlaces.set(x.visitor_id, { city: null, country: x.country, n: 1 });
+  for (const v of followed) if ((ms(v.last_at) ?? 0) >= nowMs - LIVE_DOT_MS) recentPlaces.set(v.visitor_id as string, { city: v.city, country: v.country, n: 1 });
   return {
     asOfMs: nowMs,
-    visitorsNow: larger(r.gaLive, live?.now ?? null, seenSince(r, nowMs - LIVE_NOW_MS)),
+    visitorsNow: here?.all ?? null,
     totalSales: all ? signed(totalSales(all, today)) : null,
-    sessions: larger(r.ga, gaSessions, seenSince(r, today.fromMs)),
+    sessions: counts && visitsIn(counts, today),
     orders: sales?.length ?? null,
     behaviour,
     locations,
     customers,
     products: sales && top(sum(sales, product, (s) => s.paise), inr),
-    visitorDots: dots(live?.places.length ? live.places.map((p) => ({ city: known(p.city), country: p.country, n: p.users })) : dotCookies.map((country) => ({ city: null, country, n: 1 }))),
+    visitorDots: dots(recentPlaces.size ? [...recentPlaces.values()] : (live?.places ?? []).map((p) => ({ city: known(p.city), country: p.country, n: p.users }))),
     orderDots: dots((sales ?? []).map((s) => ({ city: s.city, country: s.country, n: 1 }))),
   };
 }

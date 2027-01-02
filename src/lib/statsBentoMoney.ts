@@ -137,7 +137,7 @@ export function moneyHero(c: BentoCtx): BentoWidgetData {
     }
     const nowHour = istHour(c.nowMs);
     const from = Math.min(6, nowHour);
-    blocks.push({ k: "bars", label: `Money in by hour today, ${inr(total)} in all`, values: hours.slice(from, nowHour + 1), points: Array.from({ length: nowHour + 1 - from }, (_, i) => hourPoint(from + i)), tone: "brand", axis: [`${from === 0 ? "12" : from} AM`, "", "Now"], height: 56, highlightLast: true, paise: true });
+    blocks.push({ k: "bars", label: `Money in by hour today, ${inr(total)} in all`, values: hours.slice(from, nowHour + 1), points: Array.from({ length: nowHour + 1 - from }, (_, i) => hourPoint(from + i)), tone: "brand", axis: [`${from === 0 ? "12" : from} AM`, "", "Now"], unitLabel: "Money in (₹)", axisLabel: "Time (IST)", each: "hour", highlightLast: true, paise: true });
   } else {
     // The range's own last days (picked dates end where they end, not today), at most 30 bars.
     // A window of hours shows the one or two days it touches.
@@ -148,7 +148,7 @@ export function moneyHero(c: BentoCtx): BentoWidgetData {
       days,
       [...paid.map(capturedPaise), ...cash.map((a) => a.cash_collected_amount_paise ?? 0)]
     );
-    blocks.push({ k: "bars", label: !bentoDayPreset(c.f) ? `Money in per day, ${bentoFiltersNoun(c.f)}${n < bentoFilterDays(c.f, c.nowMs) ? ` (the last ${n} days)` : ""}` : `Money in per day, last ${n} days`, values, points: dayPoints(days, b.toMs >= c.nowMs), tone: "brand", axis: dayAxis(days, b.toMs >= c.nowMs), height: 56, highlightLast: true, paise: true });
+    blocks.push({ k: "bars", label: !bentoDayPreset(c.f) ? `Money in per day, ${bentoFiltersNoun(c.f)}${n < bentoFilterDays(c.f, c.nowMs) ? ` (the last ${n} days)` : ""}` : `Money in per day, last ${n} days`, values, points: dayPoints(days, b.toMs >= c.nowMs), tone: "brand", axis: dayAxis(days, b.toMs >= c.nowMs), unitLabel: "Money in (₹)", axisLabel: "Date (IST)", each: "day", highlightLast: true, paise: true });
   }
   // Top earners: what the money was for.
   const byWhat = new Map<string, number>();
@@ -247,7 +247,7 @@ export function orders(c: BentoCtx): BentoWidgetData {
     blocks.push({ k: "note", text: `Nobody went to pay ${noun(c)}.` });
   }
   const { days, upToNow, words } = chartDays(c);
-  blocks.push({ k: "bars", label: `Online payments started per day, ${words}`, values: perDay(all.map((p) => ms(p.created_at)), days), points: dayPoints(days, upToNow), tone: "brand", axis: dayAxis(days, upToNow), height: 56, highlightLast: true });
+  blocks.push({ k: "bars", label: `Online payments started per day, ${words}`, values: perDay(all.map((p) => ms(p.created_at)), days), points: dayPoints(days, upToNow), tone: "brand", axis: dayAxis(days, upToNow), unitLabel: "Payments started", axisLabel: "Date (IST)", each: "day", highlightLast: true });
   return { id: "orders", title: "Online payments", subtitle: "Each time someone went to pay", panes: [{ label: "", blocks }], hasNames: true, filterable: true };
 }
 
@@ -465,10 +465,10 @@ function humanReason(reason: string): string {
 }
 
 export function abandoned(c: BentoCtx): BentoWidgetData {
-  if (!c.inputs.payments || !c.inputs.failures) return unreadableWidget("abandoned", "Signed up, didn't pay");
+  if (!c.inputs.payments || !c.inputs.failures) return unreadableWidget("abandoned", "Started, didn't pay");
   return {
     id: "abandoned",
-    title: "Signed up, didn't pay",
+    title: "Started, didn't pay",
     subtitle: "Started paying and did not finish",
     panes: [{ label: "", blocks: abandonedBlocks(c) }],
     filterable: true,

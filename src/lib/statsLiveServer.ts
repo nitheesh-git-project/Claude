@@ -3,7 +3,7 @@ import type { createAdminClient } from "@/lib/supabase/admin";
 import { readAllRows } from "@/lib/supabase/readAllRows";
 import { loadGaInput, loadGaLive } from "@/lib/googleAnalyticsServer";
 import { istDayStart } from "@/lib/statsBento";
-import type { BAppt, BPayment } from "@/lib/statsBentoInputs";
+import type { BAppt, BPayment, BSiteVisit } from "@/lib/statsBentoInputs";
 import { buildLiveView, LIVE_DOT_MS, type LiveRows, type LiveView } from "@/lib/statsLive";
 
 // Live View's rows, read with the service role behind the stats page's door.
@@ -39,7 +39,7 @@ export async function loadLiveView(admin: AdminClient, nowMs: number): Promise<L
     return parts.some((p) => p === null) ? null : (parts as T[][]).flat();
   };
 
-  const [opened, captured, booked, cash, refunds, categories, cookies, activity, gaLive, ga] = await Promise.all([
+  const [opened, captured, booked, cash, refunds, categories, cookies, activity, visits, gaLive, ga] = await Promise.all([
     all<BPayment & { id: string }>(() => admin.from("payments").select(`id, ${PAYMENT}`).gte("created_at", since).order("id")),
     all<BPayment & { id: string }>(() => admin.from("payments").select(`id, ${PAYMENT}`).gte("captured_at", since).order("id")),
     all<BAppt>(() => admin.from("appointments").select(APPT).gte("created_at", since).order("id")),
@@ -49,6 +49,7 @@ export async function loadLiveView(admin: AdminClient, nowMs: number): Promise<L
     all<{ id: string; title: string }>(() => admin.from("treatment_categories").select("id, title").order("id")),
     all<NonNullable<LiveRows["cookies"]>[number]>(() => admin.from("cookie_consents").select("visitor_id, country, created_at").gte("created_at", since).order("id")),
     all<NonNullable<LiveRows["activity"]>[number]>(() => admin.from("user_activity_log").select("actor_id, actor_role, created_at").gte("created_at", since).order("id")),
+    all<BSiteVisit>(() => admin.from("site_visits").select("visitor_id, user_id, started_at, last_at, country, city").gte("last_at", since).order("id")),
     loadGaLive(),
     loadGaInput(nowMs),
   ]);
@@ -72,7 +73,7 @@ export async function loadLiveView(admin: AdminClient, nowMs: number): Promise<L
     : [null, null];
   const appointments = booked && cash && earlierCash && paidFor ? [...new Map([...booked, ...cash, ...earlierCash, ...paidFor].map((a) => [a.id, toAppt(a)])).values()] : null;
 
-  return buildLiveView({ payments, appointments, packages, categories, razorpayRefunds: refunds, cookies, activity, gaLive, ga }, nowMs);
+  return buildLiveView({ payments, appointments, packages, categories, razorpayRefunds: refunds, cookies, activity, visits, gaLive, ga }, nowMs);
 }
 
 /** A home visit's city only, as the page reads it. */

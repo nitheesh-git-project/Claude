@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { gaBatchRequest, gaConfig, gaDateRanges, gaLabel, istDate, parseGa, type GaInput } from "./googleAnalyticsReport";
-import { GA_NOTE, locations, sources } from "./statsBentoLive";
+import { GA_NOTE, gaLocations as locations, gaSources as sources } from "./statsBentoLive";
 import { BENTO_UNREADABLE } from "./statsBentoBlocks";
 import type { BentoCtx } from "./statsBentoCommon";
 import type { BentoInputs } from "./statsBentoInputs";

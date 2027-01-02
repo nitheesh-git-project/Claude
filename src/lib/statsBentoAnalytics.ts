@@ -43,12 +43,16 @@ import {
   paymentFacts,
   paymentMatches,
   previousBounds,
+  within,
   type BentoCtx,
 } from "./statsBentoCommon";
 import { formatClinicMonthYear } from "./formatDateTime";
-import type { BAppt, BPayment } from "./statsBentoInputs";
-import { countryName, funnelSteps, GA_CUSTOM_NOTE, GA_NOTE, gaSubtitle, pageWord, toneAt } from "./statsBentoLive";
+import type { BAppt, BPayment, BSiteVisit } from "./statsBentoInputs";
+import { countryName, GA_CUSTOM_NOTE, GA_NOTE, gaLocations, gaSources, gaSubtitle, pageWord, toneAt } from "./statsBentoLive";
 import { maps } from "./statsBentoMoney";
+import { visitFacts, visitFunnel } from "./statsPeople";
+import { visitCounts, visitRecordStart, visitsIn, visitsKnownFrom, visitSourceNote } from "./statsVisits";
+import { visitDeviceKind, visitSourceText } from "./visitRecord";
 import { compareFigures, type BentoDelta, type BetterWay } from "./statsCompare";
 import {
   averageSeries,
@@ -193,24 +197,23 @@ function rateDelta(c: BentoCtx, figure: (b: Span) => number | null): BentoDelta 
   return prev && now !== null && was !== null ? compareFigures(now, was, prev.label, "up") : undefined;
 }
 
-/** The same for the page's logs, which only reach back 90 days: a stretch before that is not known, so nothing is claimed. */
-function logDelta(c: BentoCtx, figure: (b: Span) => number, better: BetterWay = "up"): BentoDelta | undefined {
-  const prev = previousBounds(c);
-  return prev && prev.fromMs >= logStart(c) ? deltaOf(c, figure, better) : undefined;
-}
-
 function logStart(c: BentoCtx): number {
   return istDayStart(c.nowMs) - (LOG_DAYS - 1) * DAY_MS;
 }
 
-type LineOpts = { compact?: boolean; height?: number; average?: boolean; noBefore?: boolean };
+type LineOpts = { height?: number; average?: boolean; overall?: number | null; noBefore?: boolean };
 
-function line(label: string, unit: SeriesUnit, k: SeriesBuckets, values: (s: SeriesSide) => (number | null)[], opts: LineOpts = {}): BentoBlock {
+/** A labelled chart. `unitLabel` names what its height counts, over the scale: "Sales (₹)". */
+function line(label: string, unit: SeriesUnit, unitLabel: string, k: SeriesBuckets, values: (s: SeriesSide) => (number | null)[], opts: LineOpts = {}): BentoBlock {
   const { noBefore, ...rest } = opts;
   return {
     k: "line",
     label,
     unit,
+    unitLabel,
+    axisLabel: k.axis,
+    each: k.each,
+    ongoing: k.ongoing,
     now: { label: k.now.label, points: k.now.points, names: k.now.names, values: withoutFuture(values(k.now), k.futureFrom) },
     ...(k.before && !noBefore ? { before: { label: k.before.label, names: k.before.names, values: values(k.before) } } : {}),
     ...rest,
@@ -227,60 +230,24 @@ function about(c: BentoCtx, what: string): string {
   return note ? `${what}, ${note}` : what;
 }
 
-const CHART_HEIGHT = 150;
+const CHART_HEIGHT = 170;
 
 // ---------------------------------------------------------------- the four headline figures
 
-export function anGross(c: BentoCtx): BentoWidgetData {
-  const title = "Sales before discounts";
+const COULD_NOT = "-";
+
+export function kpSales(c: BentoCtx): BentoWidgetData {
+  const title = "Total sales";
   const d = salesOf(c);
-  if (!d) return unreadableWidget("anGross", title);
-  const k = seriesBuckets(c.f, c.nowMs, firstOf(d.sales));
-  const figure = (b: Span) => add(d.sales.filter(inSpan(b)), gross);
-  return widget("anGross", title, about(c, "Before discounts and refunds"), [
-    { k: "big", value: wholeInr(figure(bounds(c))), size: "md", delta: deltaOf(c, figure) },
-    line("Sales before discounts, over time", "paise", k, (s) => sumByBucket(s, d.sales, (x) => x.t, gross), { compact: true }),
-  ]);
+  if (!d) return unreadableWidget("kpSales", title);
+  return widget("kpSales", title, about(c, "After discounts and refunds"), [{ k: "big", value: signed(totalSales(d, bounds(c))), size: "md", delta: deltaOf(c, (b) => totalSales(d, b)) }]);
 }
 
-export function anReturning(c: BentoCtx): BentoWidgetData {
-  const title = "Returning patients";
-  const d = salesOf(c);
-  if (!d) return unreadableWidget("anReturning", title);
-  const known = d.sales.filter((s) => s.patientId);
-  // A patient's second payment onwards is a return.
-  const seen = new Set<string>();
-  const again = known.map((s) => {
-    const back = seen.has(s.patientId as string);
-    seen.add(s.patientId as string);
-    return { t: s.t, id: s.patientId as string, back };
-  });
-  const rate = (b: Span) => {
-    const rows = again.filter(inSpan(b));
-    const all = new Set(rows.map((r) => r.id)).size;
-    return all > 0 ? (new Set(rows.filter((r) => r.back).map((r) => r.id)).size / all) * 100 : null;
-  };
-  const now = rate(bounds(c));
-  const k = seriesBuckets(c.f, c.nowMs, firstOf(d.sales), true);
-  return widget("anReturning", title, about(c, "Paying patients who had paid before"), [
-    { k: "big", value: now === null ? "-" : `${Math.round(now)}%`, size: "md", delta: rateDelta(c, rate) },
-    line("Returning patients over time", "pct", k, (s) => s.starts.map((from, i) => rate({ fromMs: from, toMs: s.starts[i + 1] ?? s.toMs })), { compact: true, average: true }),
-  ]);
-}
-
-export function anCompleted(c: BentoCtx): BentoWidgetData {
-  const title = "Sessions completed";
-  if (!c.inputs.appointments) return unreadableWidget("anCompleted", title);
-  // As "This month's goals" counts them: a no-show is not one.
-  const done = c.inputs.appointments
-    .filter((a) => a.status === "completed" && !a.no_show && apptMatches(a, c.f))
-    .map((a) => ({ t: ms(a.completed_at ?? a.slot_time) }))
-    .filter((x): x is { t: number } => x.t !== null);
-  const figure = (b: Span) => done.filter(inSpan(b)).length;
-  return widget("anCompleted", title, about(c, "Done with patients"), [
-    { k: "big", value: countText(figure(bounds(c))), size: "md", delta: deltaOf(c, figure) },
-    line("Sessions completed over time", "count", seriesBuckets(c.f, c.nowMs, firstOf(done)), (s) => sumByBucket(s, done, (x) => x.t), { compact: true }),
-  ]);
+export function kpVisits(c: BentoCtx): BentoWidgetData {
+  const title = "Visits";
+  const v = visitsOf(c);
+  if (!v) return unreadableWidget("kpVisits", title);
+  return widget("kpVisits", title, v.what, [{ k: "big", value: countText(visitsIn(v.counts, v.b)), size: "md", delta: v.delta }]);
 }
 
 export function anOrders(c: BentoCtx): BentoWidgetData {
@@ -288,27 +255,138 @@ export function anOrders(c: BentoCtx): BentoWidgetData {
   const d = salesOf(c);
   if (!d) return unreadableWidget("anOrders", title);
   const figure = (b: Span) => d.sales.filter(inSpan(b)).length;
-  return widget("anOrders", title, about(c, "Paid online, or cash at the door"), [
-    { k: "big", value: countText(figure(bounds(c))), size: "md", delta: deltaOf(c, figure) },
-    line("Payments over time", "count", seriesBuckets(c.f, c.nowMs, firstOf(d.sales)), (s) => sumByBucket(s, d.sales, (x) => x.t), { compact: true }),
+  return widget("anOrders", title, about(c, "Online, or cash at the door"), [{ k: "big", value: countText(figure(bounds(c))), size: "md", delta: deltaOf(c, figure) }]);
+}
+
+export function kpPaid(c: BentoCtx): BentoWidgetData {
+  const title = "Visits that paid";
+  const facts = visitFacts(c);
+  if (!facts) return unreadableWidget("kpPaid", title);
+  const rate = (b: Span) => {
+    const f = visitFunnel(facts, b, c.f);
+    return f.visited ? (f.paid / f.visited) * 100 : null;
+  };
+  const { b } = reach(c);
+  const now = visitFunnel(facts, b, c.f);
+  const prev = previousBounds(c);
+  // Only against a time the site was already following visits.
+  const known = !!prev && prev.fromMs >= visitsKnownFrom({ visits: c.inputs.visits, ga: undefined });
+  return widget("kpPaid", title, now.visited ? `${countText(now.paid)} of ${countText(now.visited)} followed ${now.visited === 1 ? "visit" : "visits"}` : "No visit followed yet", [
+    { k: "big", value: now.visited ? `${((now.paid / now.visited) * 100).toFixed(1)}%` : COULD_NOT, size: "md", delta: known ? rateDelta(c, rate) : undefined },
   ]);
+}
+
+// ---------------------------------------------------------------- charts of their own
+
+export function anGross(c: BentoCtx): BentoWidgetData {
+  const d = salesOf(c);
+  if (!d) return unreadableWidget("anGross", "Sales before discounts");
+  const k = seriesBuckets(c.f, c.nowMs, firstOf(d.sales));
+  const figure = (b: Span) => add(d.sales.filter(inSpan(b)), gross);
+  return widget("anGross", `Sales before discounts, ${k.by}`, about(c, "Before discounts and refunds"), [
+    { k: "big", value: wholeInr(figure(bounds(c))), size: "md", delta: deltaOf(c, figure) },
+    line("Sales before discounts", "paise", "Sales (₹)", k, (s) => sumByBucket(s, d.sales, (x) => x.t, gross), { height: CHART_HEIGHT }),
+  ]);
+}
+
+export function anReturning(c: BentoCtx): BentoWidgetData {
+  const title = "New and returning patients";
+  const d = salesOf(c);
+  if (!d) return unreadableWidget("anReturning", title);
+  const seen = new Set<string>();
+  // A patient's second payment onwards is a return.
+  const rows = d.sales.flatMap((s) => {
+    if (!s.patientId) return [];
+    const back = seen.has(s.patientId);
+    seen.add(s.patientId);
+    return [{ t: s.t, id: s.patientId, back }];
+  });
+  const split = (b: Span) => {
+    const inside = rows.filter(inSpan(b));
+    const all = new Set(inside.map((r) => r.id)).size;
+    const back = new Set(inside.filter((r) => r.back).map((r) => r.id)).size;
+    return { all, back, fresh: all - back };
+  };
+  const now = split(bounds(c));
+  if (!now.all) return widget("anReturning", title, about(c, "Everyone who paid, each counted once"), [nothing(c, "Nobody paid")]);
+  const share = (v: number) => `${countText(v)} · ${Math.round(pctOf(v, now.all))}%`;
+  return widget("anReturning", title, about(c, "Everyone who paid, each counted once"), [
+    {
+      k: "meters",
+      items: [
+        { label: "Paid for the first time", value: share(now.fresh), pct: pctOf(now.fresh, now.all), tone: "brand", delta: deltaOf(c, (b) => split(b).fresh) },
+        { label: "Had paid before", value: share(now.back), pct: pctOf(now.back, now.all), tone: "indigo", delta: deltaOf(c, (b) => split(b).back) },
+      ],
+    },
+    { k: "note", text: `Total ${plural(now.all, "patient")}.` },
+  ]);
+}
+
+/** Sessions done with patients, as "This month's goals" counts them: a no-show is not one. */
+function completed(c: BentoCtx): { t: number; category: string | null }[] | null {
+  return (
+    c.inputs.appointments
+      ?.filter((a) => a.status === "completed" && !a.no_show && apptMatches(a, c.f))
+      .flatMap((a) => {
+        const t = ms(a.completed_at ?? a.slot_time);
+        return t === null ? [] : [{ t, category: a.category_id }];
+      }) ?? null
+  );
+}
+
+export function anCompleted(c: BentoCtx): BentoWidgetData {
+  const done = completed(c);
+  if (!done) return unreadableWidget("anCompleted", "Sessions completed");
+  const figure = (b: Span) => done.filter(inSpan(b)).length;
+  const k = seriesBuckets(c.f, c.nowMs, firstOf(done));
+  return widget("anCompleted", `Sessions completed ${k.by}`, about(c, "Done with patients, no-shows left out"), [
+    { k: "big", value: countText(figure(bounds(c))), size: "md", delta: deltaOf(c, figure) },
+    line("Sessions completed", "count", "Sessions", k, (s) => sumByBucket(s, done, (x) => x.t), { height: CHART_HEIGHT }),
+  ]);
+}
+
+export function sessByCondition(c: BentoCtx): BentoWidgetData {
+  const title = "Sessions by condition";
+  const done = completed(c);
+  if (!done || !c.inputs.categories) return unreadableWidget("sessByCondition", title);
+  const names = new Map(c.inputs.categories.map((x) => [x.id, x.title]));
+  const by = sumBy(done.filter(inSpan(bounds(c))), (x) => (x.category && names.get(x.category)) || "No condition set", () => 1);
+  return widget("sessByCondition", title, about(c, "Sessions completed, by what the patient came for"), by.size ? shareMeters(by, "other conditions", "brand", "session") : [nothing(c, "No session completed")]);
+}
+
+const ACCOUNT_ROLES = ["patient", "therapist", "hospital"] as const;
+
+export function regByDay(c: BentoCtx): BentoWidgetData {
+  const all = c.inputs.profiles;
+  if (!all) return unreadableWidget("regByDay", "Registrations");
+  const rows = all.flatMap((p) => {
+    const t = ms(p.created_at);
+    return t !== null && !p.deleted_at && (ACCOUNT_ROLES as readonly string[]).includes(p.role) ? [{ t, role: p.role }] : [];
+  });
+  const k = seriesBuckets(c.f, c.nowMs, firstOf(rows));
+  const figure = (b: Span) => rows.filter(inSpan(b)).length;
+  const inside = rows.filter(inSpan(bounds(c)));
+  const split = ACCOUNT_ROLES.map((r) => [r, inside.filter((x) => x.role === r).length] as const).filter(([, n]) => n > 0);
+  return widget("regByDay", `Registrations ${k.by}`, "Patients, therapists and hospitals together", [
+    { k: "big", value: countText(inside.length), label: split.map(([r, n]) => plural(n, r)).join(", ") || undefined, size: "md", delta: deltaOf(c, figure) },
+    line("Registrations", "count", "People registered", k, (s) => sumByBucket(s, rows, (x) => x.t), { height: CHART_HEIGHT }),
+  ], false);
 }
 
 // ---------------------------------------------------------------- sales over time, and how they add up
 
 export function anSales(c: BentoCtx): BentoWidgetData {
-  const title = "Total sales";
   const d = salesOf(c);
-  if (!d) return unreadableWidget("anSales", title);
+  if (!d) return unreadableWidget("anSales", "Total sales");
   const k = seriesBuckets(c.f, c.nowMs, firstOf(d.sales));
   const total = totalSales(d, bounds(c));
-  return widget("anSales", title, about(c, "After discounts and refunds"), [
+  return widget("anSales", `Total sales ${k.by}`, about(c, "Money that arrived, less discounts and refunds"), [
     { k: "big", value: signed(total), size: "lg", delta: deltaOf(c, (b) => totalSales(d, b)) },
-    line("Total sales over time", "paise", k, (s) => {
+    line("Total sales", "paise", "Sales (₹)", k, (s) => {
       const sold = sumByBucket(s, d.sales, (x) => x.t, (x) => x.paise);
       const back = sumByBucket(s, d.refunds, (x) => x.t, (x) => x.paise);
       return sold.map((v, i) => v - back[i]);
-    }, { height: 220 }),
+    }, { height: 230 }),
   ]);
 }
 
@@ -370,17 +448,17 @@ export function anByType(c: BentoCtx): BentoWidgetData {
 }
 
 export function anAverage(c: BentoCtx): BentoWidgetData {
-  const title = "Average payment";
   const d = salesOf(c);
-  if (!d) return unreadableWidget("anAverage", title);
+  if (!d) return unreadableWidget("anAverage", "Average payment");
   const figure = (b: Span) => {
     const rows = d.sales.filter(inSpan(b));
     return rows.length ? add(rows, (s) => s.paise) / rows.length : null;
   };
   const now = figure(bounds(c));
-  return widget("anAverage", title, about(c, "What one payment brings in"), [
+  const k = seriesBuckets(c.f, c.nowMs, firstOf(d.sales));
+  return widget("anAverage", `Average payment ${k.by}`, about(c, "Money that arrived, divided by payments"), [
     { k: "big", value: now === null ? "-" : wholeInr(now), size: "md", delta: rateDelta(c, figure) },
-    line("Average payment", "paise", seriesBuckets(c.f, c.nowMs, firstOf(d.sales), true), (s) => averageSeries(sumByBucket(s, d.sales, (x) => x.t, (x) => x.paise), sumByBucket(s, d.sales, (x) => x.t)), { height: CHART_HEIGHT, average: true }),
+    line("Average payment", "paise", "Average (₹)", k, (s) => averageSeries(sumByBucket(s, d.sales, (x) => x.t, (x) => x.paise), sumByBucket(s, d.sales, (x) => x.t)), { height: CHART_HEIGHT, average: true, overall: now }),
   ]);
 }
 
@@ -400,6 +478,20 @@ function sumBy<T>(rows: readonly T[], key: (r: T) => string, value: (r: T) => nu
   for (const r of rows) out.set(key(r), (out.get(key(r)) ?? 0) + value(r));
   return out;
 }
+
+/** A whole shared out, the largest first: "31 · 42%", what is left in one line at the end, and the total under it. */
+export function shareMeters(by: Map<string, number>, others: string, tone: BentoTone, unit: string): BentoBlock[] {
+  const rows = [...by.entries()].filter(([, v]) => v > 0).sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]));
+  const total = add(rows, (r) => r[1]);
+  const shown = rows.length > SHARE_ROWS + 1 ? [...rows.slice(0, SHARE_ROWS), [`${countText(rows.length - SHARE_ROWS)} ${others}`, add(rows.slice(SHARE_ROWS), (r) => r[1])] as [string, number]] : rows;
+  const widths = scaled(shown, (r) => r[1]);
+  return [
+    { k: "meters", items: shown.map(([label, v], i) => ({ label, value: `${countText(v)} · ${Math.round(pctOf(v, total))}%`, pct: widths[i], tone })) },
+    { k: "note", text: `Total ${plural(total, unit)}.` },
+  ];
+}
+
+const SHARE_ROWS = 5;
 
 function nothing(c: BentoCtx, what: string): BentoBlock {
   return { k: "empty", text: `${what} ${bentoFiltersNoun(c.f)}.` };
@@ -479,41 +571,76 @@ function gaVisits(c: BentoCtx): { t: number; device: string; n: number }[] | nul
   });
 }
 
-export function anVisits(c: BentoCtx): BentoWidgetData {
-  const title = "Visits over time";
+/** The page's visits for its range: the one count every card here uses (statsVisits.ts). */
+function visitsOf(c: BentoCtx) {
   const { f, b, capped } = reach(c);
+  const counts = visitCounts(c.inputs, wholeDays(b), c.f.country);
+  if (!counts) return null;
   const sub: BentoCtx = { ...c, f };
-  const note: BentoBlock[] = capped ? [{ k: "note", text: REACH_NOTE }] : [];
-  if (c.inputs.ga?.state === "unreadable") return unreadableWidget("anVisits", title);
-  const ga = gaVisits(c);
-  if (ga && c.inputs.ga?.state === "ok" && wholeDays(b)) {
-    const total = (x: Span) => add(ga.filter(inSpan(x)), (r) => r.n);
-    // One day has no line of its own in daily figures: show the week it ends.
-    const single = b.toMs - b.fromMs === DAY_MS;
-    const chart: BentoFilters = single ? { ...f, range: "custom", custom: { from: istDateKey(b.fromMs - 6 * DAY_MS), to: istDateKey(b.fromMs) } } : f;
-    return widget("anVisits", title, gaSubtitle(c.inputs.ga.data.asOfMs), [
-      { k: "big", value: countText(total(b)), size: "md", delta: capped ? undefined : deltaOf(sub, total) },
-      line(single ? "Visits per day, the week to this day" : "Visits per day", "count", seriesBuckets(chart, c.nowMs), (s) => sumByBucket(s, ga, (r) => r.t, (r) => r.n), { height: CHART_HEIGHT, noBefore: capped }),
-      ...note,
-    ], false);
-  }
-  if (!c.inputs.cookies) return unreadableWidget("anVisits", title);
-  const visits = firstVisits(c);
-  const figure = (x: Span) => visits.filter(inSpan(x)).length;
-  const prev = previousBounds(sub);
-  const before = prev && !capped ? figure(prev) : 0;
-  if (!figure(b) && !before) return widget("anVisits", title, "New visitors who answered the cookie banner", [{ k: "note", text: `No new visitor answered the cookie banner ${noun({ ...c, f })}.` }, ...note], false);
-  return widget("anVisits", title, "New visitors who answered the cookie banner", [
-    { k: "big", value: countText(figure(b)), size: "md", delta: capped ? undefined : logDelta(sub, figure) },
-    line("New visitors", "count", seriesBuckets(f, c.nowMs), (s) => sumByBucket(s, visits, (x) => x.t), { height: CHART_HEIGHT, noBefore: capped || !prev || prev.fromMs < logStart(c) }),
-    ...note,
-  ], false);
+  const prev = capped ? null : previousBounds(sub);
+  // Nothing is claimed against a time nobody counted.
+  const known = !!prev && prev.fromMs >= logStart(c) && prev.fromMs >= visitsKnownFrom(c.inputs, c.f.country);
+  const where = c.f.country === "all" ? "Everyone who opened the site" : `Visits we could follow, ${c.f.country === "india" ? "India" : "outside India"}`;
+  return { f, b, capped, counts, known, what: where, delta: known ? deltaOf(sub, (x) => visitsIn(counts, x)) : undefined };
 }
+
+export function anVisits(c: BentoCtx): BentoWidgetData {
+  const v = visitsOf(c);
+  if (!v) return unreadableWidget("anVisits", "Visits");
+  const { f, b, capped, counts } = v;
+  const began = visitRecordStart(c.inputs.visits ?? []);
+  // A day or less is drawn by the hour from the site's own record; before the
+  // record began there are only days, so the week that day ends is shown.
+  const daysOnly = b.toMs - b.fromMs <= 2 * DAY_MS && c.inputs.ga?.state === "ok" && wholeDays(b) && (began === null || b.fromMs < istDayStart(began) + DAY_MS);
+  const chart: BentoFilters = daysOnly ? { ...f, range: "custom", custom: { from: istDateKey(b.toMs - 7 * DAY_MS), to: istDateKey(b.toMs - DAY_MS) } } : f;
+  const k = seriesBuckets(chart, c.nowMs);
+  const source = c.f.country === "all" ? visitSourceNote(c.inputs, Math.max(b.fromMs, logStart(c))) : null;
+  return widget("anVisits", `Visits ${k.by}`, v.what, [
+    { k: "big", value: countText(visitsIn(counts, b)), size: "md", delta: v.delta },
+    line(daysOnly ? "Visits, the week to this day" : "Visits", "count", "Visits", k, (s) => sumByBucket(s, counts, (x) => x.t, (x) => x.n), { height: CHART_HEIGHT, noBefore: !v.known || daysOnly }),
+    ...(source ? [{ k: "note" as const, text: source }] : []),
+    ...(capped ? [{ k: "note" as const, text: REACH_NOTE }] : []),
+  ]);
+}
+
+// ---------------------------------------------------------------- visits, shared out by one thing about them
+
+type ShareWidget = "locations" | "sources" | "anPlaces" | "anDevices" | "anLanding";
+
+const SHARES: Record<ShareWidget, { title: string; what: string; others: string; key: (v: BSiteVisit) => string }> = {
+  locations: { title: "Visits by city", what: "City and country of each visit", others: "other places", key: (v) => [v.city, v.country ? countryName(v.country) : null].filter(Boolean).join(", ") || "Not known" },
+  sources: { title: "Visits by source", what: "How they found you", others: "other sources", key: (v) => visitSourceText(v.source) },
+  anPlaces: { title: "Visits by country", what: "The country of each visit", others: "other countries", key: (v) => (v.country ? countryName(v.country) : "Not known") },
+  anDevices: { title: "Visits by device", what: "Phone, tablet or computer", others: "others", key: (v) => visitDeviceKind(v.device) },
+  anLanding: { title: "Visits by first page", what: "The page they landed on", others: "other pages", key: (v) => pageWord(v.steps.find((s) => s.k === "page")?.p ?? null) },
+};
+
+/** The site's own followed visits by one thing; while it has none for the range, what stood here before the record began. */
+function visitShare(c: BentoCtx, id: ShareWidget, before: (c: BentoCtx) => BentoWidgetData): BentoWidgetData {
+  const { title, what, others, key } = SHARES[id];
+  if (!c.inputs.visits) return unreadableWidget(id, title);
+  const { b, capped } = reach(c);
+  const inside = c.inputs.visits.filter((v) => within(v.started_at, b));
+  const followed = inside.filter((v) => v.visitor_id && countryMatches(c.f.country, v.country));
+  if (!followed.length) return { ...before(c), title };
+  const more = inside.length - inside.filter((v) => v.visitor_id).length;
+  return widget(id, title, about(c, what), [
+    ...shareMeters(sumBy(followed, key, () => 1), others, "indigo", "visit"),
+    ...(more ? [{ k: "note" as const, text: `${plural(more, "more visit")} by people who said no to analytics cookies: counted, but not followed.` }] : []),
+    ...(capped ? [{ k: "note" as const, text: REACH_NOTE }] : []),
+  ]);
+}
+
+export const locations = (c: BentoCtx) => visitShare(c, "locations", gaLocations);
+export const sources = (c: BentoCtx) => visitShare(c, "sources", gaSources);
+export const anDevices = (c: BentoCtx) => visitShare(c, "anDevices", gaDevices);
+export const anPlaces = (c: BentoCtx) => visitShare(c, "anPlaces", (x) => visitorsBy(x, "anPlaces", "Visits by country", "New visitors, from the cookie pop-up", (v) => countryName(v.country)));
+export const anLanding = (c: BentoCtx) => visitShare(c, "anLanding", (x) => visitorsBy(x, "anLanding", "Visits by first page", "Where new visitors answered the cookie pop-up", (v) => pageWord(v.page)));
 
 const DEVICE_WORDS: Record<string, string> = { mobile: "Phone", desktop: "Computer", tablet: "Tablet", "smart tv": "TV" };
 const DEVICE_ORDER = ["Phone", "Computer", "Tablet", "TV", "Other"];
 
-export function anDevices(c: BentoCtx): BentoWidgetData {
+function gaDevices(c: BentoCtx): BentoWidgetData {
   const title = "Visits by device";
   const source = "From Google Analytics";
   const { b, capped } = reach(c);
@@ -548,14 +675,6 @@ function visitorsBy(c: BentoCtx, id: "anPlaces" | "anLanding", title: string, su
   ], false);
 }
 
-export function anPlaces(c: BentoCtx): BentoWidgetData {
-  return visitorsBy(c, "anPlaces", "Visitors by country", "New visitors, from the cookie banner", (v) => countryName(v.country));
-}
-
-export function anLanding(c: BentoCtx): BentoWidgetData {
-  return visitorsBy(c, "anLanding", "Visitors by first page", "Where new visitors answered the cookie banner", (v) => pageWord(v.page));
-}
-
 // ---------------------------------------------------------------- how many of them paid
 
 export function anConversion(c: BentoCtx): BentoWidgetData {
@@ -585,41 +704,40 @@ export function anConversion(c: BentoCtx): BentoWidgetData {
       size: "md",
       delta: rateDelta(c, rate),
     },
-    line("Share who finished paying", "pct", seriesBuckets(c.f, c.nowMs, firstOf(orders), true), (s) => ratioSeries(sumByBucket(s, orders.filter((o) => o.paid), (o) => o.t), sumByBucket(s, orders, (o) => o.t)), { height: CHART_HEIGHT, average: true }),
+    line("Share who finished paying", "pct", "Finished paying (%)", seriesBuckets(c.f, c.nowMs, firstOf(orders), true), (s) => ratioSeries(sumByBucket(s, orders.filter((o) => o.paid), (o) => o.t), sumByBucket(s, orders, (o) => o.t)), { height: CHART_HEIGHT, average: true, overall: share }),
   ]);
 }
 
 export function anFunnel(c: BentoCtx): BentoWidgetData {
-  const title = "From first visit to paying";
-  if (!c.inputs.cookies || !c.inputs.profiles || !c.inputs.appointments || !c.inputs.payments) return unreadableWidget("anFunnel", title);
+  const title = "From visit to payment";
+  const what = "Where people stop, and how many";
+  const facts = visitFacts(c);
+  if (!facts) return unreadableWidget("anFunnel", title);
   const { b, capped } = reach(c);
-  const prev = capped ? null : previousBounds(c);
-  const now = funnelSteps(c, b, c.f.mode);
-  const before = prev && prev.fromMs >= logStart(c) ? funnelSteps(c, prev, c.f.mode) : null;
-  const steps = [
-    ["Visited", "visited"],
-    ["Signed up", "signedUp"],
-    ["Started booking", "started"],
-    ["Paid", "paid"],
-  ] as const;
-  // The widest step is the scale: a patient can join without answering the
-  // banner, so signing up may outnumber visiting on a quiet day.
-  const max = Math.max(1, ...steps.map(([, key]) => now[key]));
-  const brief = steps.filter(([, key]) => now[key] > 0).map(([label, key]) => `${countText(now[key])} ${label.toLowerCase()}`).join(" · ");
-  if (!brief) return widget("anFunnel", title, "New visitors, from the first page to the first payment", [{ k: "note", text: `No new visitors, sign-ups or payments ${noun(c)}.` }]);
-  return { ...widget("anFunnel", title, "New visitors, from the first page to the first payment", [
-    {
-      k: "meters",
-      items: steps.map(([label, key]) => ({
-        label,
-        value: now.visited > 0 && now[key] <= now.visited ? `${countText(now[key])} · ${Math.round(pctOf(now[key], now.visited))}%` : countText(now[key]),
-        pct: (now[key] / max) * 100,
-        tone: key === "paid" ? "brand" : "indigo",
-        delta: before && prev ? compareFigures(now[key], before[key], prev.label, "up") : undefined,
-      })),
-    },
-    ...(capped || now.visited ? [{ k: "note" as const, text: capped ? REACH_NOTE : "Each share is of the visitors at the top." }] : []),
-  ]), brief };
+  const now = visitFunnel(facts, b, c.f);
+  if (!now.visited) return widget("anFunnel", title, about(c, what), [{ k: "note", text: facts.length ? `No visit followed ${noun(c)}.` : "This fills as people who agree to analytics cookies visit the site. Nobody has yet." }]);
+  const steps: [string, number][] = [
+    ["Visited the site", now.visited],
+    ["Opened a booking page", now.opened],
+    ["Started booking", now.started],
+    ["Paid", now.paid],
+  ];
+  return {
+    ...widget("anFunnel", title, about(c, what), [
+      {
+        k: "meters",
+        items: steps.map(([label, v], i) => ({
+          label,
+          value: `${countText(v)} · ${Math.round(pctOf(v, now.visited))}%`,
+          pct: pctOf(v, now.visited),
+          tone: i === 3 ? "brand" : "indigo",
+          ...(i ? { note: `${countText(steps[i - 1][1] - v)} stopped before this step` } : {}),
+        })),
+      },
+      { k: "note", text: `Only visits by people who agreed to analytics cookies are followed here; Payments counts everybody's.${capped ? ` ${REACH_NOTE}` : ""}` },
+    ]),
+    brief: steps.filter(([, v]) => v > 0).map(([label, v]) => `${countText(v)} ${label.toLowerCase()}`).join(" · "),
+  };
 }
 
 // ---------------------------------------------------------------- who came back

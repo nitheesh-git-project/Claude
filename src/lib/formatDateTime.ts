@@ -108,6 +108,13 @@ export function formatClinicWeekdayDate(value: string | number | Date | null | u
   return `${parts.weekday}, ${parts.day} ${parts.month}`;
 }
 
+/** "Sat 2 Jan 2027", for a day that stands on its own in a list or a chart. */
+export function formatClinicDayDate(value: string | number | Date | null | undefined) {
+  const { weekday, day, month } = clinicDayParts(value);
+  // The date alone ends in the year: "2 Jan 2027".
+  return day === "-" ? "-" : `${weekday} ${day} ${month} ${formatClinicDate(value).slice(-4)}`;
+}
+
 export function formatClinicDateTime(value: string | number | Date | null | undefined) {
   return safe(value, DATE_TIME);
 }

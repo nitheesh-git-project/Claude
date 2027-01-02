@@ -252,7 +252,7 @@ export default function LiveView({
             ))}
           </ol>
         </Card>
-        <Card title="Where visitors are" sub="Today" id="locations" {...card} known={!!f?.locations} onReport={() => onSection("live")}>
+        <Card title="Where visitors are" sub="Today" id="locations" {...card} known={!!f?.locations} onReport={() => onSection("visitors")}>
           <Shares rows={f?.locations ?? []} none="No visitors yet today." hide={hide} />
         </Card>
         <Card title="Patients who paid" sub="Today" id="customers" {...card} known={!!f?.customers} onReport={() => onSection("analytics")}>

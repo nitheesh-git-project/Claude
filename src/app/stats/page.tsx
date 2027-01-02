@@ -9,13 +9,16 @@ import { readStatsNamesPass, statsDoorPassValid } from "@/lib/statsDoorSecret";
 import { loadStatsDoorControls, statsDoorAdminAllowed } from "@/lib/statsDoorServer";
 import StatsDoor from "./StatsDoor";
 import {
+  BENTO_SECTION_WIDGETS,
   BENTO_WIDGET_IDS,
   parseBentoFilters,
   parseWidgetFilter,
   type BentoFilters,
 } from "@/lib/statsBento";
 import { loadBentoInputs } from "@/lib/statsBentoServer";
-import { bentoBadges, buildAllBentoWidgets, type WidgetOverrides } from "@/lib/statsBentoWidgets";
+import { bentoBadges, buildAllBentoWidgets, buildBentoWidget, type WidgetOverrides } from "@/lib/statsBentoWidgets";
+import { buildRegistrations, buildToday, buildVisitors, visitFacts } from "@/lib/statsPeople";
+import { buildSettingsInUse } from "@/lib/statsSettings";
 import { livePulse } from "@/lib/statsBentoLive";
 import { scopeCanManage } from "@/lib/adminScope";
 import { statsDrillLinks } from "@/lib/statsDrill";
@@ -37,7 +40,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * The stats page (/stats), behind its door. A browser with a valid pass sees
- * the Bento board: ten sections (`?s=`), one set of filters for every widget
+ * the board: its sections (`?s=`), one set of filters for every card
  * (`?range=`, `?mode=`, `?country=`) and a widget's own override
  * (`?f_<widget>=mode.country`); anyone else sees the door. While "Also ask for an admin sign-in"
  * is on, a viewer who is not an admin with Money access gets a plain 404 --
@@ -111,11 +114,26 @@ async function StatsBoard({
   const widgets = buildAllBentoWidgets(inputs, filters, overrides, nowMs, names);
   const viewerName = viewer ? inputs.profiles?.find((p) => p.id === viewer.id)?.full_name ?? viewer.email ?? null : null;
   const pulse = livePulse({ inputs, nowMs });
+  // The lists of people stand for everybody, whatever the cards are filtered
+  // to: today's visitors unless a time is picked, and a month of registrations.
+  const everybody: BentoFilters = { ...filters, mode: "all", country: "all" };
+  const lists = {
+    visitors: one(params.range) ? everybody : ({ range: "today", mode: "all", country: "all" } satisfies BentoFilters),
+    registrations: everybody,
+  };
+  const facts = visitFacts({ inputs, f: everybody, nowMs, names });
+  const under = (s: keyof typeof lists) => Object.fromEntries(BENTO_SECTION_WIDGETS[s].map((id) => [id, buildBentoWidget(id, inputs, lists[s], overrides, nowMs, names)]));
   return (
     <BentoBoard
       widgets={widgets}
       filters={filters}
       overrides={overrides}
+      today={buildToday({ inputs, f: filters, nowMs, names }, facts)}
+      people={{
+        visitors: { filters: lists.visitors, data: buildVisitors({ inputs, f: lists.visitors, nowMs, names }, facts), widgets: under("visitors") },
+        registrations: { filters: lists.registrations, data: buildRegistrations({ inputs, f: lists.registrations, nowMs, names }, facts), widgets: under("registrations") },
+      }}
+      settings={buildSettingsInUse(inputs)}
       badges={bentoBadges(inputs, nowMs)}
       envName={belowDebugBar ? "Staging" : "Production"}
       live={pulse ? { now: pulse.now } : null}

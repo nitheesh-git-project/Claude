@@ -3,7 +3,7 @@ import type { createAdminClient } from "@/lib/supabase/admin";
 import { readAllRows } from "@/lib/supabase/readAllRows";
 import { parseAdminSettings, SITE_SETTINGS_SELECT } from "@/lib/adminSettings";
 import { loadStatsInputs } from "@/lib/statsDataServer";
-import type { BAppt, BentoInputs } from "@/lib/statsBentoInputs";
+import type { BAppt, BentoInputs, BSiteVisit } from "@/lib/statsBentoInputs";
 import { loadGaInput } from "@/lib/googleAnalyticsServer";
 import { loadGscIndexInput, loadGscInput } from "@/lib/searchConsoleServer";
 import { everyRefund, refundsByPayment, withRefunds } from "@/lib/paymentRefunds";
@@ -96,7 +96,7 @@ export async function loadBentoInputs(admin: AdminClient, nowMs: number): Promis
     notes, conditionProfiles, conditionChanges, profileChanges, declined, referrals, availability, overrides, risks,
     riskRules, sweep, grievances, dataRequests, deletionsDone, adminLog, impersonations, cookies, cookiesTotal,
     cookiesAnalytics, policy, whatsappConsents, categories, areas, countryPricing, promos, waitlist, emails, whatsapp,
-    webhooks, announcements, activity, testimonial, settingsRow, money, goalsRow,
+    webhooks, announcements, activity, testimonial, settingsRow, money, goalsRow, visits,
   ] = await Promise.all([
     all<ApptRow>(() => admin.from("appointments").select(APPT_SELECT).order("id", { ascending: true })),
     all<NonNullable<BentoInputs["profiles"]>[number] & OwedProfile>(() =>
@@ -163,12 +163,13 @@ export async function loadBentoInputs(admin: AdminClient, nowMs: number): Promis
     all<{ id: string; title: string; audiences: string[] | null; published_at: string | null; created_at: string }>(() =>
       admin.from("announcements").select("id, title, audiences, published_at, created_at").order("id", { ascending: true })
     ),
-    all(() => admin.from("user_activity_log").select("actor_id, actor_role, actor_name, action, created_at, amount_paise, condition_name, session_code").gte("created_at", since).order("id", { ascending: true })),
+    all(() => admin.from("user_activity_log").select("actor_id, actor_role, actor_name, patient_name, action, created_at, amount_paise, condition_name, session_code").gte("created_at", since).order("id", { ascending: true })),
     safe(admin.from("testimonials").select("quote, rating, condition_label").eq("active", true).not("consent_recorded_at", "is", null).order("display_order", { ascending: true }).limit(1).maybeSingle()),
     safe(admin.from("site_settings").select(SITE_SETTINGS_SELECT).maybeSingle()),
     safe(loadStatsInputs(admin)),
     // The goals only: the same row holds the door's secrets, which are never read here.
     safe(admin.from("stats_door_controls").select("goal_money_paise, goal_sessions").eq("id", 1).maybeSingle()),
+    all<BSiteVisit>(() => admin.from("site_visits").select("visitor_id, user_id, started_at, last_at, steps, country, city, device, source").gte("started_at", since).order("id", { ascending: true })),
   ]);
 
   // Announcement reach: recipients and reads for the newest few only.
@@ -197,6 +198,7 @@ export async function loadBentoInputs(admin: AdminClient, nowMs: number): Promis
 
   return {
     nowMs,
+    visits,
     appointments: appointments ? appointments.map(toAppt) : null,
     profiles,
     payments: paymentsWithRefunds(payments, razorpayRefunds, appointments),

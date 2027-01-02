@@ -413,7 +413,7 @@ function clinicalBlocks(c: BentoCtx): BentoBlock[] {
       k: "tiles",
       min: 110,
       items: [
-        ...(drop === null ? [] : [{ label: "Average pain drop", value: `${drop}%`, tone: drop > 0 ? ("hi" as const) : undefined }]),
+        ...(drop === null ? [] : [{ label: drop < 0 ? "Pain went up by, on average" : "Pain went down by, on average", value: `${Math.abs(drop)}%`, tone: drop > 0 ? ("hi" as const) : undefined }]),
         { label: "Programmes running", value: countText(plansActive) },
         { label: "Programmes accepted", value: countText(accepted) },
         { label: "Pain Map entries", value: countText(entries) },
@@ -516,7 +516,7 @@ function peoplePane(c: BentoCtx, which: "all" | "active" | "pending"): BentoBloc
     ...(c.f.range === "all"
       ? []
       : [{ k: "note" as const, text: joined.some(([, n]) => n > 0) ? `New ${noun(c)}: ${joined.filter(([, n]) => n > 0).map(([role, n]) => plural(n, role)).join(", ")}.` : `Nobody new ${noun(c)}.` }]),
-    { k: "bars", label: "New patient sign-ups per week, last 12 weeks", values: signups, points: weeks.map((w) => `Week of ${formatClinicDateShort(w)}`), tone: "brand", axis: [formatClinicDateShort(weeks[0]), formatClinicDateShort(weeks[6]), formatClinicDateShort(weeks[11])], height: 64, highlightLast: true },
+    { k: "bars", label: "New patient sign-ups per week, last 12 weeks", values: signups, points: weeks.map((w) => formatClinicDateShort(w)), names: weeks.map((w) => `Week from ${formatClinicDateShort(w)}`), tone: "brand", axis: [formatClinicDateShort(weeks[0]), formatClinicDateShort(weeks[6]), formatClinicDateShort(weeks[11])], unitLabel: "New patients", axisLabel: "Week starting (IST)", each: "week", highlightLast: true },
   ];
 }
 

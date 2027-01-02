@@ -15,6 +15,7 @@ import type { AdminSettings } from "./adminSettings";
 import type { StatsInputs } from "./statsOverview";
 import type { OwedTo, PaidOut } from "./statsOwed";
 import type { PayLaterPaymentRow } from "./patientBalances";
+import type { VisitStep } from "./visitRecord";
 
 export type BAppt = {
   id: string;
@@ -119,11 +120,26 @@ export type BHomePack = {
   status: string;
 };
 
+/** One visit to the public website (site_visits). Without a visitor_id it is a time and nothing more. */
+export type BSiteVisit = {
+  visitor_id: string | null;
+  user_id: string | null;
+  started_at: string;
+  last_at: string;
+  steps: VisitStep[];
+  country: string | null;
+  city: string | null;
+  device: string | null;
+  source: string | null;
+};
+
 export type BActivity = {
   actor_id: string | null;
   actor_role: string;
   /** Masked on the server. */
   actor_name: string | null;
+  /** Whose record it was about, when the system wrote it. Masked on the server. */
+  patient_name?: string | null;
   action: string;
   created_at: string;
   amount_paise: number | null;
@@ -133,6 +149,8 @@ export type BActivity = {
 
 export type BentoInputs = {
   nowMs: number;
+  /** Visits to the public website, the last 90 days. */
+  visits: BSiteVisit[] | null;
   appointments: BAppt[] | null;
   profiles: BProfile[] | null;
   payments: BPayment[] | null;

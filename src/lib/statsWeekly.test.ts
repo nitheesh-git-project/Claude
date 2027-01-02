@@ -50,8 +50,8 @@ describe("weeklyFigures: last week against the week before", () => {
     expect(f.sessions).toBe(2);
     expect(f.lines).toEqual([
       { label: "Money in", value: "₹15,000", change: "Up 50% vs the week before" },
-      { label: "Completed sessions", value: "2", change: "New: none in the week before" },
-      { label: "New patients", value: "1", change: "New: none in the week before" },
+      { label: "Completed sessions", value: "2", change: "Up from 0 vs the week before" },
+      { label: "New patients", value: "1", change: "Up from 0 vs the week before" },
       { label: "Booked for this week", value: "1", change: null },
     ]);
     expect(f.goals).toBeNull();

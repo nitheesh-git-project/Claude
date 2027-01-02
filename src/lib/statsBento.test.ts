@@ -132,11 +132,11 @@ describe("layout", () => {
     for (const id of BENTO_WIDGET_IDS) expect(BENTO_SECTION_WIDGETS[bentoWidgetSection(id)]).toContain(id);
   });
 
-  it("Home leads with money and orders, holds back the not-on-Home ones until pinned", () => {
+  it("Your cards lead with what needs a person, hold back the not-on-Home ones until pinned", () => {
     const home = bentoVisibleWidgets("overview", []);
     // A page one can take in at a glance: everything else lives in its section.
     expect(home.length).toBeLessThanOrEqual(8);
-    expect(home.slice(0, 2)).toEqual(["moneyHero", "orders"]);
+    expect(home.slice(0, 2)).toEqual(["today", "unassigned"]);
     for (const id of BENTO_NOT_HOME) expect(home).not.toContain(id);
     const pinned = bentoVisibleWidgets("overview", [BENTO_NOT_HOME[0]]);
     expect(pinned).toContain(BENTO_NOT_HOME[0]);
@@ -171,7 +171,7 @@ describe("layout", () => {
 
   it("reads pins defensively: unknown, on-Home-already and repeated ids are dropped", () => {
     const one = BENTO_NOT_HOME[1];
-    expect(parsePinnedWidgets(JSON.stringify([one, one, "moneyHero", "nope", 3]))).toEqual([one]);
+    expect(parsePinnedWidgets(JSON.stringify([one, one, BENTO_HOME[0].id, "nope", 3]))).toEqual([one]);
     expect(parsePinnedWidgets("{not json")).toEqual([]);
     expect(parsePinnedWidgets(JSON.stringify({ a: 1 }))).toEqual([]);
     expect(parsePinnedWidgets(null)).toEqual([]);
@@ -209,7 +209,7 @@ describe("Home, as edited (Edit mode)", () => {
     const off = widgetsOffHome(defaultHomeLayout()).flatMap((g) => g.ids);
     expect(new Set(off).size).toBe(off.length);
     for (const id of BENTO_NOT_HOME) expect(off).toContain(id);
-    expect(off).not.toContain("moneyHero");
+    for (const w of BENTO_HOME) expect(off).not.toContain(w.id);
     const everything = BENTO_WIDGET_IDS.reduce((l, id) => addHomeItem(l, id), defaultHomeLayout());
     expect(widgetsOffHome(everything)).toEqual([]);
   });
@@ -306,7 +306,7 @@ describe("the report", () => {
     expect(rows[4]).toEqual(["Health", "System health", "", "Note", BENTO_UNREADABLE]);
     for (const r of rows) expect(r).toHaveLength(REPORT_COLUMNS.length);
     // A chart prints as its total and highest point, not every point.
-    const chart: BentoWidgetData = { id: "sessions", title: "Sessions booked", panes: [{ label: "", blocks: [{ k: "bars", label: "Per day", values: [1, 0, 4], tone: "brand", axis: [] }] }] };
+    const chart: BentoWidgetData = { id: "sessions", title: "Sessions booked", panes: [{ label: "", blocks: [{ k: "bars", label: "Per day", values: [1, 0, 4], tone: "brand", axis: [], unitLabel: "Sessions", axisLabel: "Date (IST)" }] }] };
     expect(statsReportRows([{ label: "Sessions", widgets: [chart] }])[0][4]).toBe("3 points · total 5 · highest 4");
   });
 
@@ -378,7 +378,7 @@ describe("building every widget", () => {
     const text = JSON.stringify(widgets);
     for (const part of ["Asha", "Ramanathan", "Kiran", "Venkatesh"]) expect(text).not.toContain(part);
     const badges = bentoBadges(full, NOW);
-    expect(badges.people).toBe("1");
+    expect(badges.registrations).toBe("1");
     // Nothing waiting is no count at all: a row of zeros asks to be read for nothing.
     expect(badges.money).toBeUndefined();
     expect(badges.trust).toBeUndefined();

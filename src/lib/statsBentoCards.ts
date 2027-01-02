@@ -182,6 +182,10 @@ export function isQuietWidget(w: BentoWidgetData): boolean {
 }
 
 /** Roughly how tall a view stands, in pixels: only used to tell a small card from a full one. */
+/** A chart's height in a card, and what stands around it: its reading, its key, its facts and its list. */
+const CARD_CHART = 170;
+const CHART_WORDS = 170;
+
 export function blocksHeight(blocks: BentoBlock[]): number {
   const one = (b: BentoBlock): number => {
     switch (b.k) {
@@ -206,14 +210,14 @@ export function blocksHeight(blocks: BentoBlock[]): number {
       case "empty":
         return 48;
       case "bars":
-        return (b.height ?? 64) + 24;
+        return (b.height ?? CARD_CHART) + CHART_WORDS;
       case "bubbles":
       case "donut":
         return 150;
       case "quote":
         return 90;
       case "line":
-        return b.compact ? 48 : (b.height ?? 180) + 50;
+        return (b.height ?? CARD_CHART) + CHART_WORDS;
       case "heat":
         return 40 + b.rows.length * 36;
       case "table":
@@ -232,7 +236,7 @@ const HOLE = 130;
 
 // Home's own cards and the headline figures keep their place: they are what
 // the page is opened for.
-const STAYS_OPEN: ReadonlySet<BentoWidgetId> = new Set<BentoWidgetId>([...BENTO_HOME.map((w) => w.id), ...BENTO_KPI_WIDGETS, "anSales", "anBreakdown"]);
+const STAYS_OPEN: ReadonlySet<BentoWidgetId> = new Set<BentoWidgetId>([...BENTO_HOME.map((w) => w.id), ...BENTO_KPI_WIDGETS, "anSales", "anBreakdown", "anVisits", "anFunnel"]);
 
 const unreadable = (w: BentoWidgetData) => w.panes.some((p) => p.blocks.some((b) => b.k === "empty" && b.tone === "error"));
 

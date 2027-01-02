@@ -16,6 +16,9 @@ const phoneNow = () => (typeof window !== "undefined" && window.matchMedia ? win
 const phoneOnServer = () => false;
 import {
   BADGE_MEANINGS,
+  BENTO_REPORT_SECTIONS,
+  BENTO_SECTION_GROUPS,
+  bentoReportLabel,
   BENTO_COUNTRIES,
   BENTO_MODES,
   BENTO_HOME,
@@ -25,7 +28,6 @@ import {
   BENTO_SECTIONS,
   BENTO_WIDGET_TITLES,
   BENTO_KPI_WIDGETS,
-  DEFAULT_BENTO_RANGE,
   HOME_SIZES,
   addHomeItem,
   bentoFiltersLabel,
@@ -52,14 +54,18 @@ import {
   type BentoWidgetId,
   type HomeLayout,
 } from "@/lib/statsBento";
-import { splitConnected, widgetsCsv, zipFiles, type BentoWidgetData } from "@/lib/statsBentoBlocks";
+import { plural, splitConnected, widgetsCsv, zipFiles, type BentoWidgetData } from "@/lib/statsBentoBlocks";
 import { phoneOpenCount, placeCards, widgetSummary, type CardShape, type PlacedCard } from "@/lib/statsBentoCards";
+import { periodText, type RegistrationsData, type TodayData, type VisitorTag, type VisitorsData } from "@/lib/statsPeople";
+import { parseStatsReport } from "@/lib/statsReports";
+import type { SettingGroup } from "@/lib/statsSettings";
 import type { StatsDrillLink } from "@/lib/statsDrill";
 import { useDialogChrome } from "@/lib/useDialogChrome";
 import { formatClinicDateTime, formatClinicTime } from "@/lib/formatDateTime";
 import { BentoBlocks } from "./BentoBlocks";
 import StatsCloseDoor, { useCloseDoor } from "./StatsCloseDoor";
 import RangePicker, { type RangeChoice } from "./RangePicker";
+import { RegistrationsScreen, ReportsList, SettingsScreen, TodayScreen, VisitorsScreen } from "./Screens";
 
 // Its globe and place names are large: read only when the section is opened.
 const LiveView = dynamic(() => import("./LiveView"), {
@@ -67,10 +73,10 @@ const LiveView = dynamic(() => import("./LiveView"), {
   loading: () => <p className="bx-label" role="status">Opening Live View…</p>,
 });
 
-// The stats page behind the door, as the chosen Bento canvas: a labelled
-// sidebar of sections, one set of filters for every widget (range, mode,
-// country), Home with money and orders first, and every widget in its own
-// section. The figures arrive built on the server (statsBento*.ts); this file
+// The stats page behind the door: sections in groups down the side (a tab bar
+// along the bottom of a phone or tablet), Today first with who came and what
+// waits, the lists of people (Screens.tsx), and every card in its own section
+// with one set of filters over them (range, mode, country). The figures arrive built on the server (statsBento*.ts); this file
 // only arranges them, remembers the viewer's theme and their own Home (Edit
 // mode: which widgets, in what order, at what size) in this browser, and
 // writes reports: the CSV from the figures on screen, the PDF on the server
@@ -88,8 +94,11 @@ const ICONS: Record<string, string> = {
   overview: "M3 11l9-7 9 7M5 9.5V20h14V9.5",
   analytics: "M4 4v16h16M7.5 15l3.5-4.5 3 2.5L19 7",
   liveview: "M12 21a9 9 0 100-18 9 9 0 000 18M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3",
-  live: "M12 13a1.5 1.5 0 100-3 1.5 1.5 0 000 3M7.5 7.5a6.4 6.4 0 000 8M16.5 7.5a6.4 6.4 0 010 8M4.6 4.6a10.5 10.5 0 000 13.8M19.4 4.6a10.5 10.5 0 010 13.8",
-  people: "M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.5a3.5 3.5 0 010 6.5M18 14.8c2 .7 3.2 2.4 3.5 5.2",
+  visitors: "M12 13a1.5 1.5 0 100-3 1.5 1.5 0 000 3M7.5 7.5a6.4 6.4 0 000 8M16.5 7.5a6.4 6.4 0 010 8M4.6 4.6a10.5 10.5 0 000 13.8M19.4 4.6a10.5 10.5 0 010 13.8",
+  registrations: "M9.5 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7M3 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M19 7v6M16 10h6",
+  reports: "M6 3h9l4 4v14H6zM15 3v4h4M9 17v-3M12.5 17v-6M16 17v-4",
+  settings: "M4 7h9M19 7h1M16 9.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5M4 17h1M11 17h9M8 19.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5",
+  menu: "M4 7h16M4 12h16M4 17h16",
   sessions: "M4 6.5h16V20H4zM4 10.5h16M8.5 3v4M15.5 3v4",
   money: "M3 6.5h18v11H3zM12 14.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5M6.5 9.5v5M17.5 9.5v5",
   catalog: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
@@ -127,15 +136,29 @@ function Icon({ d, size = 18 }: { d: string; size?: number }) {
   );
 }
 
-const REPORT_SECTIONS: Exclude<BentoSection, "overview">[] = ["analytics", "money", "sessions", "people", "live", "catalog", "trust", "health"];
+/** The screens looked at most, one tap away on a phone or a tablet. */
+const PHONE_TABS: { id: BentoSection; label: string }[] = [
+  { id: "overview", label: "Today" },
+  { id: "visitors", label: "Visitors" },
+  { id: "registrations", label: "Registered" },
+  { id: "analytics", label: "Dashboard" },
+];
 
 function sectionWord(s: BentoSection): string {
   return BENTO_SECTIONS.find((x) => x.id === s)?.label ?? s;
 }
 
+type PeopleList<T> = { filters: BentoFilters; data: T | null; widgets: Partial<Record<BentoWidgetId, BentoWidgetData>> };
+
 export type BentoBoardProps = {
   widgets: Record<BentoWidgetId, BentoWidgetData>;
   filters: BentoFilters;
+  /** Today's figures and who is behind them, whatever range is picked. */
+  today: TodayData;
+  /** The two lists of people, and the cards under each: everybody, over the range each list stands for. */
+  people: Record<"visitors", PeopleList<VisitorsData>> & Record<"registrations", PeopleList<RegistrationsData>>;
+  /** The clinic's own values the figures are worked out with; null when they couldn't be read. */
+  settings: SettingGroup[] | null;
   /** Each widget's own mode and country, when it has one. */
   overrides: Partial<Record<BentoWidgetId, { mode: BentoMode; country: BentoCountry }>>;
   badges: Partial<Record<string, string>>;
@@ -153,21 +176,24 @@ export type BentoBoardProps = {
   drills?: Partial<Record<BentoWidgetId, StatsDrillLink>>;
 };
 
-export default function BentoBoard({ widgets, filters, overrides, badges, envName, live, nowMs, belowDebugBar, canReveal, namesUntil, viewerInitials, drills = {} }: BentoBoardProps) {
+export default function BentoBoard({ widgets, filters, today, people, settings, overrides, badges, envName, live, nowMs, belowDebugBar, canReveal, namesUntil, viewerInitials, drills = {} }: BentoBoardProps) {
   const router = useRouter();
   const onPhone = useSyncExternalStore(subscribePhone, phoneNow, phoneOnServer);
   const params = useSearchParams();
   const [pending, startTransition] = useTransition();
   const door = useCloseDoor();
   const section = parseBentoSection(params.get("s"));
-  // On a narrow screen the section list scrolls sideways: keep the open one in view.
+  const report = section === "reports" ? parseStatsReport(params.get("r")) : null;
+  // Opening a screen from a button that goes away with the old one: the new title takes the focus.
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const toTitle = useRef(false);
   useEffect(() => {
-    const nav = document.querySelector<HTMLElement>(".bx-nav");
-    const on = nav?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (!nav || !on || nav.scrollWidth <= nav.clientWidth) return;
-    const left = on.offsetLeft - nav.offsetLeft;
-    if (left < nav.scrollLeft || left + on.offsetWidth > nav.scrollLeft + nav.clientWidth) nav.scrollLeft = Math.max(0, left - 16);
-  }, [section]);
+    if (!toTitle.current) return;
+    toTitle.current = false;
+    titleRef.current?.focus({ preventScroll: true });
+  }, [section, report]);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [showing, setShowing] = useState<VisitorTag | "all">("all");
   const [dark, setDark] = useState(false);
   const [home, setHome] = useState<HomeLayout>(defaultHomeLayout);
   // Edit mode works on a copy: Done keeps it, Cancel throws it away.
@@ -189,7 +215,7 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
   const [namesBusy, setNamesBusy] = useState(false);
   const [namesError, setNamesError] = useState("");
   const [filterOpen, setFilterOpen] = useState<BentoWidgetId | "">("");
-  const [repSecs, setRepSecs] = useState<Exclude<BentoSection, "overview">[]>(["money", "sessions", "people"]);
+  const [repSecs, setRepSecs] = useState<(typeof BENTO_REPORT_SECTIONS)[number][]>(["analytics", "money", "sessions"]);
   const [repFmt, setRepFmt] = useState<"pdf" | "csv">("pdf");
   const [repDone, setRepDone] = useState("");
   const [repBusy, setRepBusy] = useState(false);
@@ -237,7 +263,7 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
 
   // Live figures stay live: a fresh read once a minute while the tab is shown.
   useEffect(() => {
-    if (section !== "overview" && section !== "live") return;
+    if (section !== "overview" && section !== "visitors" && section !== "registrations") return;
     const tick = window.setInterval(() => {
       if (document.visibilityState === "visible") router.refresh();
     }, REFRESH_MS);
@@ -286,7 +312,38 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
     // Leaving Home mid-edit keeps the edit, as Done would.
     if (draft) saveHome(draft);
     setFilterOpen("");
-    setUrl((p) => (s === "overview" ? p.delete("s") : p.set("s", s)), false);
+    if (s !== "visitors") setShowing("all");
+    setPanel("");
+    setUrl((p) => {
+      p.delete("r");
+      if (s === "overview") p.delete("s");
+      else p.set("s", s);
+    }, false);
+    window.scrollTo({ top: 0 });
+  };
+
+  /** From one of Today's figures to the people behind it, so the list is today's too. */
+  const goFromToday = (s: BentoSection, show?: VisitorTag) => {
+    toTitle.current = true;
+    goSection(s);
+    if (s !== "visitors") return;
+    setShowing(show ?? "all");
+    if (!params.get("range")) return;
+    const p = new URLSearchParams(params.toString());
+    for (const k of ["range", "from", "to", "r"]) p.delete(k);
+    p.set("s", s);
+    startTransition(() => router.replace(`/stats?${p}`, { scroll: false }));
+  };
+
+  const openReport = (id: string | null) => {
+    toTitle.current = true;
+    setPanel("");
+    setFilterOpen("");
+    setUrl((p) => {
+      p.set("s", "reports");
+      if (id) p.set("r", id);
+      else p.delete("r");
+    }, false);
     window.scrollTo({ top: 0 });
   };
 
@@ -305,8 +362,7 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
         p.set("range", "custom");
         p.set("from", c.from);
         p.set("to", c.to);
-      } else if (c.range === DEFAULT_BENTO_RANGE) p.delete("range");
-      else p.set("range", c.range);
+      } else p.set("range", c.range); // Always said: the list of visitors stands for today until a time is picked.
     }, true);
 
   const clearFilters = () =>
@@ -408,7 +464,7 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
     setPanel("");
     setFilterOpen("");
     setDraft(home);
-    setEditNote("Editing Home. Move, resize, remove or add widgets, then press Done.");
+    setEditNote("Editing your cards. Move, resize, remove or add cards, then press Done.");
   };
 
   const cancelEditing = () => {
@@ -416,13 +472,13 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
     setShowAdd(false);
     setDragId(null);
     setDropId(null);
-    setEditNote("Edit cancelled. Home is as it was.");
+    setEditNote("Edit cancelled. Your cards are as they were.");
   };
 
   const finishEditing = () => {
     if (!draft) return;
     saveHome(draft);
-    setEditNote("Home saved in this browser.");
+    setEditNote("Your cards are saved in this browser.");
   };
 
   const titleOf = (id: BentoWidgetId) => BENTO_WIDGET_TITLES[id];
@@ -462,39 +518,39 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
   const removeFromHome = (id: BentoWidgetId) => {
     if (!draft) return;
     setDraft(removeHomeItem(draft, id));
-    setEditNote(`${titleOf(id)} removed from Home. It is still in ${sectionWord(bentoWidgetSection(id))}.`);
+    setEditNote(`${titleOf(id)} removed from Today. It is still in ${sectionWord(bentoWidgetSection(id))}.`);
   };
 
   const addToHome = (id: BentoWidgetId) => {
     if (!draft) return;
     const next = addHomeItem(draft, id);
     setDraft(next);
-    setEditNote(`${titleOf(id)} added at the end of Home, place ${next.items.length}.`);
+    setEditNote(`${titleOf(id)} added at the end of your cards, place ${next.items.length}.`);
   };
 
   const resetHome = () => {
     setDraft(defaultHomeLayout());
-    setEditNote("Home is back to the default layout. Press Done to keep it.");
+    setEditNote("Your cards are back to the default layout. Press Done to keep it.");
   };
 
   // From a widget's menu, outside Edit mode: saved at once, with Undo.
   const removeFromHomeNow = (id: BentoWidgetId) => {
     const before = home;
     saveHome(removeHomeItem(home, id));
-    setHomeUndo({ text: `${titleOf(id)} removed from Home. It is still in ${sectionWord(bentoWidgetSection(id))}.`, before });
+    setHomeUndo({ text: `${titleOf(id)} removed from Today. It is still in ${sectionWord(bentoWidgetSection(id))}.`, before });
   };
 
   const undoHome = () => {
     if (!homeUndo) return;
     saveHome(homeUndo.before);
     setHomeUndo(null);
-    setEditNote("Home is back as it was.");
+    setEditNote("Your cards are back as they were.");
   };
 
   const downloadWidgetCsv = (id: BentoWidgetId) => {
     const stamp = formatClinicDateTime(nowMs);
     const name = `moverestore-stats-${envName.toLowerCase()}-${bentoFiltersSlug(filters)}-${id}.csv`;
-    const text = `\uFEFF${widgetsCsv([widgets[id]], `${scope} · made ${stamp} IST`)}`;
+    const text = `\uFEFF${widgetsCsv([shown[id]], `${scope} · made ${stamp} IST`)}`;
     const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a");
     a.href = url;
@@ -506,10 +562,14 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
     setEditNote(`Downloaded ${name}.`);
   };
 
+  // The lists of people and the cards under them stand for everybody, over their own range.
+  const list = section === "visitors" || section === "registrations" ? people[section] : null;
+  const shown = list ? { ...widgets, ...list.widgets } : widgets;
+  const shownFilters = list?.filters ?? filters;
   const editing = section === "overview" && draft !== null;
   const homeNow = editing && draft ? draft : home;
   // A section says once what is not connected yet, instead of a card apiece.
-  const { on: listed, waiting } = splitConnected(section === "overview" ? [] : BENTO_SECTION_WIDGETS[section], widgets);
+  const { on: listed, waiting } = splitConnected(section === "overview" || section === "reports" ? [] : BENTO_SECTION_WIDGETS[section], shown);
   // A Home the viewer arranged keeps their order and widths. Everywhere else the
   // cards with something to show come first, and the rest close to a line each.
   const arranged = section === "overview" && (editing || homeNow.custom);
@@ -517,7 +577,9 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
   const tabletSpans = bentoTabletSpans(homeNow.items.map((x) => x.span));
   const asPlaced: PlacedCard[] = arranged
     ? homeNow.items.map((x, i) => ({ id: x.id, span: x.span, tablet: tabletSpans[i], shape: "full" }))
-    : placeCards(section === "overview" ? homeNow.items.map((x) => x.id) : listed, widgets, (id) => (section === "overview" ? shipped.get(id) : undefined) ?? bentoTile(id).span);
+    : report
+      ? [{ id: report.id, span: 12, tablet: 6, shape: "full" }]
+      : placeCards(section === "overview" ? homeNow.items.map((x) => x.id) : listed, shown, (id) => (section === "overview" ? shipped.get(id) : undefined) ?? bentoTile(id).span);
   const visible = asPlaced.map((x) => x.id);
   const placed = new Map(asPlaced.map((x) => [x.id, x]));
   const fullIds = asPlaced.filter((x) => x.shape === "full").map((x) => x.id);
@@ -531,7 +593,7 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
     filters.mode === "online" ? "Online" : filters.mode === "home" ? "Home visits" : null,
     filters.country === "india" ? "India" : filters.country === "abroad" ? "Outside India" : null,
   ].filter(Boolean);
-  const scope = [envName, bentoFiltersLabel(filters), filterWords.join(" · ") || "every mode and country"].join(" · ");
+  const scope = [envName, bentoFiltersLabel(shownFilters), (list ? "" : filterWords.join(" · ")) || "every mode and country"].join(" · ");
   // The filters in force beyond the default, each one removable on its own.
   const activeFilters: { key: string; label: string; remove: () => void }[] = [
     ...(filters.mode !== "all"
@@ -543,11 +605,27 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
   ];
   // Live View is always today and everyone, so it takes no range, filter, name or report.
   const onLive = section === "liveview";
+  const hasCards = !onLive && !list && section !== "settings" && (section !== "reports" || !!report);
   const activeNow = onLive && liveRead ? liveRead.now : (live?.now ?? null);
   const badge = (id: BentoSection) => (id === "liveview" && onLive && liveRead ? (liveRead.now ? liveRead.now.toLocaleString("en-IN") : "") : badges[id]);
-  const title = section === "overview" ? "Stats dashboard" : sectionWord(section);
+  const title = report ? report.title : sectionWord(section);
+  const when =
+    section === "overview"
+      ? `${today.date} · up to ${today.upTo} IST`
+      : onLive
+        ? "Today, everybody · refreshes by itself · all times IST"
+        : section === "settings"
+          ? "The values your figures are worked out with. Read only here; you change them in admin."
+          : section === "reports" && !report
+            ? "Pick a question, get the graph and the list behind it."
+            : [
+                `${periodText(shownFilters, nowMs)} IST`,
+                section === "visitors" ? people.visitors.data && plural(people.visitors.data.total, "visit") : section === "registrations" ? people.registrations.data && `${people.registrations.data.total.toLocaleString("en-IN")} registered` : null,
+              ].filter(Boolean).join(" · ");
   const openPanel = (p: "report" | "filters") => {
     setPanel(panel === p ? "" : p);
+    // From the phone's menu at the top, a panel further down comes into view.
+    window.setTimeout(() => document.getElementById(p === "report" ? "bx-report" : "bx-filters")?.scrollIntoView({ block: "nearest" }), 0);
     setRepDone("");
     setRepError("");
   };
@@ -557,9 +635,9 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
     ...(onLive
       ? []
       : [
-          { key: "filters", label: activeFilters.length ? `Filters (${activeFilters.length} on)` : "Filters", icon: ICONS.filter, onSelect: () => openPanel("filters") },
-          ...(editing ? [] : [{ key: "report", label: "Create report", icon: ICONS.download, onSelect: () => openPanel("report") }]),
-          ...(section === "overview" && !editing ? [{ key: "edit", label: "Edit Home", icon: ICONS.edit, onSelect: startEditing }] : []),
+          ...(hasCards ? [{ key: "filters", label: activeFilters.length ? `Filters (${activeFilters.length} on)` : "Filters", icon: ICONS.filter, onSelect: () => openPanel("filters") }] : []),
+          ...(editing || !hasCards ? [] : [{ key: "report", label: "Create report", icon: ICONS.download, onSelect: () => openPanel("report") }]),
+          ...(section === "overview" && !editing ? [{ key: "edit", label: "Edit your cards", icon: ICONS.edit, onSelect: startEditing }] : []),
           { key: "link", label: "Copy a link to this view", icon: ICONS.link, onSelect: () => void copyLink() },
           ...(canReveal ? [{ key: "names", label: namesOn ? "Hide names" : "Show names", icon: namesOn ? ICONS.eyeOff : ICONS.eye, onSelect: names }] : []),
         ]),
@@ -649,7 +727,7 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
       <BentoCard
         // Its own state starts over when a phone turns wide: a closed card there is an open one here.
         key={closedOnPhone.has(id) ? `${id}:closed` : id}
-        data={widgets[id]}
+        data={shown[id]}
         shape={closedOnPhone.has(id) ? "fold" : shape}
         span={span}
         tint={shape === "full" && !closedOnPhone.has(id) ? tint : "card"}
@@ -665,7 +743,7 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
         onExpand={() => setExpanded(id)}
         onCsv={() => downloadWidgetCsv(id)}
         onRemoveHome={section === "overview" && !editing ? () => removeFromHomeNow(id) : null}
-        eye={canReveal && widgets[id].hasNames ? { on: namesOn, onClick: () => (namesOn ? hideNames() : askToShowNames(id)) } : null}
+        eye={canReveal && shown[id].hasNames ? { on: namesOn, onClick: () => (namesOn ? hideNames() : askToShowNames(id)) } : null}
         edit={
           editing
             ? {
@@ -688,6 +766,56 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
       />
     );
   };
+
+  const range = <RangePicker key={`${section}:${shownFilters.range}:${shownFilters.custom?.from ?? ""}:${shownFilters.custom?.to ?? ""}`} filters={shownFilters} nowMs={nowMs} onPick={pickRange} />;
+  const linkButton = (
+    <button type="button" className="bx-iconbtn bx-wideonly" aria-label="Copy a link to this view" title="Copy a link to this view" onClick={copyLink} data-testid="stats-copy-link">
+      <Icon d={ICONS.link} size={17} />
+    </button>
+  );
+  const namesButton = canReveal && (
+    <button
+      type="button"
+      className="bx-pillbtn bx-wideonly"
+      aria-pressed={namesOn}
+      disabled={namesBusy}
+      onClick={names}
+    >
+      <Icon d={namesOn ? ICONS.eyeOff : ICONS.eye} size={16} />
+      {namesOn ? "Hide names" : "Show names"}
+    </button>
+  );
+  // What works on cards: the filters, the order of one's own, and a report.
+  const cardButtons = (
+    <>
+      <button
+        type="button"
+        className="bx-pillbtn bx-wideonly"
+        aria-expanded={panel === "filters"}
+        aria-controls="bx-filters"
+        onClick={() => openPanel("filters")}
+        data-testid="stats-filters"
+      >
+        <Icon d={ICONS.filter} size={16} />
+        Filters
+        {activeFilters.length > 0 && (
+          <span className="bx-count" aria-label={`${activeFilters.length} on`}>
+            {activeFilters.length}
+          </span>
+        )}
+      </button>
+      {linkButton}
+      {section === "overview" && !editing && (
+        <button type="button" className="bx-pillbtn bx-wideonly" onClick={startEditing} data-testid="stats-edit">
+          <Icon d={ICONS.edit} size={16} />
+          Edit
+        </button>
+      )}
+      <button type="button" className="bx-pillbtn dark bx-wideonly" aria-expanded={panel === "report"} disabled={editing} onClick={() => openPanel("report")}>
+        Create report
+      </button>
+    </>
+  );
 
   return (
     <div className="bento" data-theme={dark ? "dark" : "light"} style={{ minHeight: belowDebugBar ? "calc(100dvh - 41px)" : "100dvh" }}>
@@ -757,80 +885,70 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
           </header>
 
           <div className="bx-body">
-            <nav className="bx-nav" aria-label="Stats sections">
-              {BENTO_SECTIONS.map((s) => (
-                <button key={s.id} type="button" className="bx-navbtn" aria-current={s.id === section ? "page" : undefined} onClick={() => goSection(s.id)}>
-                  <span className="bx-navchip">
-                    <Icon d={ICONS[s.id]} />
-                  </span>
-                  <span className="bx-navlabel">{s.label}</span>
-                  {badge(s.id) && (
-                    <span className="bx-badge" title={`${badge(s.id)} ${BADGE_MEANINGS[s.id] ?? ""}`.trim()}>
-                      {badge(s.id)}
-                      {BADGE_MEANINGS[s.id] && <span className="bx-srnote">{` ${BADGE_MEANINGS[s.id]}`}</span>}
-                    </span>
-                  )}
-                </button>
-              ))}
+            <nav className="bx-nav bx-side" aria-label="Stats sections">
+              <SectionMenu section={section} badge={badge} onGo={goSection} />
             </nav>
 
             <main className={`bx-main${pending ? " bx-busy" : ""}`} aria-busy={pending || undefined}>
               <div className="bx-top">
                 <div className="bx-heading">
-                  <span className="bx-crumbs">
-                    <span className="bx-wideonly">{`Stats → ${onLive ? "Today, everyone" : bentoFiltersLabel(filters)} · All times IST`}</span>
-                    {namesOn && <span className="bx-chip amber" data-testid="stats-names-on">{`Names shown until ${formatClinicTime(namesUntil)}`}</span>}
-                  </span>
-                  <h1 className="bx-title">{title}</h1>
+                  {report && (
+                    <button type="button" className="bx-pillbtn st-back" onClick={() => openReport(null)}>
+                      ← All reports
+                    </button>
+                  )}
+                  <h1 className="bx-title" tabIndex={-1} ref={titleRef}>{title}</h1>
+                  <p className="bx-when" data-testid="stats-when">{when}</p>
+                  {namesOn && <span className="bx-chip amber" data-testid="stats-names-on">{`Names shown until ${formatClinicTime(namesUntil)}`}</span>}
                 </div>
-                {!onLive && <div className="bx-controls">
-                  <RangePicker key={`${filters.range}:${filters.custom?.from ?? ""}:${filters.custom?.to ?? ""}`} filters={filters} nowMs={nowMs} onPick={pickRange} />
-                  <button
-                    type="button"
-                    className="bx-pillbtn bx-wideonly"
-                    aria-expanded={panel === "filters"}
-                    aria-controls="bx-filters"
-                    onClick={() => openPanel("filters")}
-                    data-testid="stats-filters"
-                  >
-                    <Icon d={ICONS.filter} size={16} />
-                    Filters
-                    {activeFilters.length > 0 && (
-                      <span className="bx-count" aria-label={`${activeFilters.length} on`}>
-                        {activeFilters.length}
-                      </span>
-                    )}
-                  </button>
-                  <button type="button" className="bx-iconbtn bx-wideonly" aria-label="Copy a link to this view" title="Copy a link to this view" onClick={copyLink} data-testid="stats-copy-link">
-                    <Icon d={ICONS.link} size={17} />
-                  </button>
-                  {canReveal && (
-                    <button
-                      type="button"
-                      className="bx-pillbtn bx-wideonly"
-                      aria-pressed={namesOn}
-                      disabled={namesBusy}
-                      onClick={names}
-                    >
-                      <Icon d={namesOn ? ICONS.eyeOff : ICONS.eye} size={16} />
-                      {namesOn ? "Hide names" : "Show names"}
-                    </button>
-                  )}
-                  {section === "overview" && !editing && (
-                    <button type="button" className="bx-pillbtn bx-wideonly" onClick={startEditing} data-testid="stats-edit">
-                      <Icon d={ICONS.edit} size={16} />
-                      Edit
-                    </button>
-                  )}
-                  <button type="button" className="bx-pillbtn dark bx-wideonly" aria-expanded={panel === "report"} disabled={editing} onClick={() => openPanel("report")}>
-                    Create report
-                  </button>
-                </div>}
+                {(section !== "settings" && section !== "liveview" && (section !== "reports" || report)) && (
+                  <div className="bx-controls">
+                    {section !== "overview" && range}
+                    {section === "overview" ? null : hasCards ? cardButtons : linkButton}
+                    {namesButton}
+                  </div>
+                )}
               </div>
 
-              {!onLive && (activeFilters.length > 0 || linkNote) && (
+              {!onLive && panel === "names" && canReveal && !namesOn && (
+                <section className="bx-panel bx-noprint" aria-labelledby="bx-names-title">
+                  <h2 id="bx-names-title">Show full names?</h2>
+                  <p>{`Full names replace initials for you, in this browser, for the next 15 minutes. Your name and the time go in the admin activity log.`}</p>
+                  <div className="bx-row">
+                    <button type="button" className="bx-pillbtn dark" onClick={showNames} disabled={namesBusy}>
+                      {namesBusy ? "Showing…" : "Show names"}
+                    </button>
+                    <button type="button" className="bx-pillbtn" onClick={() => setPanel("")} disabled={namesBusy}>
+                      Cancel
+                    </button>
+                  </div>
+                  {namesError && <p role="alert">{namesError}</p>}
+                </section>
+              )}
+
+              {section === "overview" && (
+                <>
+                  <TodayScreen today={today} onGo={goFromToday} onRetry={refreshNow} />
+                  <div className="bx-top st-second">
+                    <div className="bx-heading">
+                      <h2>Your cards</h2>
+                      <p className="bx-when">{`${periodText(filters, nowMs)} · all times IST`}</p>
+                    </div>
+                    <div className="bx-controls">
+                      {range}
+                      {cardButtons}
+                    </div>
+                  </div>
+                </>
+              )}
+              {section === "visitors" && <VisitorsScreen data={people.visitors.data} show={showing} onShow={setShowing} onRetry={refreshNow} />}
+              {section === "registrations" && <RegistrationsScreen data={people.registrations.data} onRetry={refreshNow} />}
+              {section === "settings" && <SettingsScreen groups={settings} onRetry={refreshNow} />}
+              {section === "reports" && !report && <ReportsList onOpen={openReport} />}
+
+              {((hasCards && activeFilters.length > 0) || linkNote) && (
                 <div className="bx-activebar">
-                  {activeFilters.length > 0 && (
+                  {hasCards && activeFilters.length > 0 && (
                     <ul className="bx-fchips" aria-label="Filters on">
                       {activeFilters.map((f) => (
                         <li key={f.key}>
@@ -855,10 +973,10 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
                 </div>
               )}
 
-              {!onLive && panel === "filters" && (
+              {hasCards && panel === "filters" && (
                 <section className="bx-panel bx-noprint" id="bx-filters" aria-labelledby="bx-filters-title" data-testid="stats-filters-panel">
                   <div className="bx-editbar-row">
-                    <h2 id="bx-filters-title">Filters for every widget</h2>
+                    <h2 id="bx-filters-title">Filters for every card</h2>
                     <button type="button" className="bx-iconbtn" aria-label="Close the filters" onClick={() => setPanel("")}>
                       <Icon d={ICONS.close} size={16} />
                     </button>
@@ -891,33 +1009,17 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
                 </section>
               )}
 
-              {!onLive && panel === "names" && canReveal && !namesOn && (
-                <section className="bx-panel bx-noprint" aria-labelledby="bx-names-title">
-                  <h2 id="bx-names-title">Show full names?</h2>
-                  <p>{`Full names replace initials for you, in this browser, for the next 15 minutes. Your name and the time go in the admin activity log.`}</p>
-                  <div className="bx-row">
-                    <button type="button" className="bx-pillbtn dark" onClick={showNames} disabled={namesBusy}>
-                      {namesBusy ? "Showing…" : "Show names"}
-                    </button>
-                    <button type="button" className="bx-pillbtn" onClick={() => setPanel("")} disabled={namesBusy}>
-                      Cancel
-                    </button>
-                  </div>
-                  {namesError && <p role="alert">{namesError}</p>}
-                </section>
-              )}
-
               {editing && draft && (
                 <section className="bx-panel bx-editbar" aria-labelledby="bx-edit-title" data-testid="stats-editbar">
                   <div className="bx-editbar-row">
                     <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                      <h2 id="bx-edit-title">Editing Home</h2>
-                      <p>Drag a widget by its handle, or use the arrows. Pick a size, or remove it. Saved in this browser when you press Done.</p>
+                      <h2 id="bx-edit-title">Editing your cards</h2>
+                      <p>Drag a card by its handle, or use the arrows. Pick a size, or remove it. Saved in this browser when you press Done.</p>
                     </div>
                     <div className="bx-row" style={{ gap: 8, flexWrap: "wrap" }}>
                       <button type="button" className="bx-pillbtn" aria-expanded={showAdd} onClick={() => setShowAdd(!showAdd)}>
                         <Icon d={ICONS.plus} size={16} />
-                        Add widgets
+                        Add cards
                       </button>
                       <button type="button" className="bx-pillbtn" onClick={resetHome} disabled={isDefaultHomeLayout(draft)}>
                         Reset to default
@@ -931,16 +1033,16 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
                     </div>
                   </div>
                   {showAdd && (
-                    <div className="bx-addlist" role="group" aria-label="Widgets you can add to Home">
+                    <div className="bx-addlist" role="group" aria-label="Cards you can add to Today">
                       {widgetsOffHome(draft).length === 0 ? (
-                        <p>Every widget is already on Home.</p>
+                        <p>Every card is already on Today.</p>
                       ) : (
                         widgetsOffHome(draft).map((g) => (
                           <div key={g.section} className="bx-addgroup">
                             <span className="bx-label">{sectionWord(g.section)}</span>
                             <div className="bx-pillrow">
                               {g.ids.map((id) => (
-                                <button key={id} type="button" className="bx-pick" onClick={() => addToHome(id)} aria-label={`Add ${titleOf(id)} to Home`}>
+                                <button key={id} type="button" className="bx-pick" onClick={() => addToHome(id)} aria-label={`Add ${titleOf(id)} to Today`}>
                                   <Icon d={ICONS.plus} size={14} /> {titleOf(id)}
                                 </button>
                               ))}
@@ -965,14 +1067,14 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
                 </div>
               )}
 
-              {!onLive && panel === "report" && (
-                <section className="bx-panel bx-noprint" aria-labelledby="bx-rep-title">
+              {hasCards && panel === "report" && (
+                <section className="bx-panel bx-noprint" id="bx-report" aria-labelledby="bx-rep-title">
                   <h2 id="bx-rep-title">Create a report</h2>
                   <p>{`The figures on this page, as they stand: ${scope}.`}</p>
                   <div className="bx-pillrow" role="group" aria-label="Sections in the report">
-                    {REPORT_SECTIONS.map((s) => (
+                    {BENTO_REPORT_SECTIONS.map((s) => (
                       <button key={s} type="button" className="bx-pick" aria-pressed={repSecs.includes(s)} onClick={() => { setRepSecs(repSecs.includes(s) ? repSecs.filter((x) => x !== s) : [...repSecs, s]); setRepDone(""); }}>
-                        {sectionWord(s)}
+                        {bentoReportLabel(s)}
                       </button>
                     ))}
                   </div>
@@ -1003,7 +1105,9 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
                   <LiveView dark={dark} askAgain={nowMs} onSection={goSection} onFigures={keepLiveRead} onDoorEnded={doorEnded} />
                 </div>
               )}
-              {!onLive && <div className={`bx-grid${editing ? " bx-editing" : ""}${section === "analytics" ? " bx-analytics" : ""}`} data-testid={`stats-section-${section}`}>
+              {section === "visitors" && <h2 className="st-h2">Everybody, taken together</h2>}
+              {section === "registrations" && <h2 className="st-h2">Accounts and approvals</h2>}
+              {section !== "liveview" && section !== "settings" && (section !== "reports" || report) && <div className={`bx-grid${editing ? " bx-editing" : ""}${section === "analytics" ? " bx-analytics" : ""}`} data-testid={`stats-section-${section}`}>
                 {stacked.map((id) => card(id, visible.indexOf(id)))}
                 {waiting.length > 0 && (
                   <section className="bx-card bx-s12 bx-t6 t-card" aria-labelledby="bx-w-waiting" data-testid="stats-not-connected">
@@ -1034,7 +1138,7 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
                       dropOn("end");
                     }}
                   >
-                    {visible.length === 0 ? "Home is empty. Add widgets from the bar above." : "Drop a widget here to move it to the end"}
+                    {visible.length === 0 ? "No cards yet. Add some from the bar above." : "Drop a card here to move it to the end"}
                   </div>
                 )}
               </div>}
@@ -1042,14 +1146,74 @@ export default function BentoBoard({ widgets, filters, overrides, badges, envNam
           </div>
         </div>
       </div>
+      <nav className="bx-tabbar" aria-label="Stats sections">
+        {PHONE_TABS.map((t) => (
+          <button key={t.id} type="button" aria-current={t.id === section ? "page" : undefined} onClick={() => goSection(t.id)}>
+            <Icon d={ICONS[t.id]} size={23} />
+            {t.label}
+          </button>
+        ))}
+        <button type="button" aria-haspopup="dialog" aria-expanded={menuOpen} aria-current={PHONE_TABS.some((t) => t.id === section) ? undefined : "page"} onClick={() => setMenuOpen(true)}>
+          <Icon d={ICONS.menu} size={23} />
+          More
+        </button>
+      </nav>
+      {menuOpen && (
+        <MoreSheet
+          onClose={() => setMenuOpen(false)}
+          section={section}
+          badge={badge}
+          onGo={(id) => {
+            setMenuOpen(false);
+            goSection(id);
+          }}
+        />
+      )}
       {expanded && (
         <ExpandedWidget
-          data={widgets[expanded]}
+          data={shown[expanded]}
           drill={drills[expanded] ?? null}
           onRetry={refreshNow}
           onClose={() => setExpanded(null)}
         />
       )}
+    </div>
+  );
+}
+
+/** Every section in its group, as the sidebar and the phone's "More" both list them. */
+function SectionMenu({ section, badge, onGo }: { section: BentoSection; badge: (id: BentoSection) => string | undefined; onGo: (id: BentoSection) => void }) {
+  return BENTO_SECTION_GROUPS.map((group) => (
+    <div key={group} className="bx-navgroup" role="group" aria-label={group}>
+      <span className="bx-navhead" aria-hidden="true">{group}</span>
+      {BENTO_SECTIONS.filter((s) => s.group === group).map((s) => (
+        <button key={s.id} type="button" className="bx-navbtn" aria-current={s.id === section ? "page" : undefined} onClick={() => onGo(s.id)}>
+          <span className="bx-navchip">
+            <Icon d={ICONS[s.id]} />
+          </span>
+          <span className="bx-navlabel">{s.label}</span>
+          {badge(s.id) && (
+            <span className="bx-badge" title={`${badge(s.id)} ${BADGE_MEANINGS[s.id] ?? ""}`.trim()}>
+              {badge(s.id)}
+              {BADGE_MEANINGS[s.id] && <span className="bx-srnote">{` ${BADGE_MEANINGS[s.id]}`}</span>}
+            </span>
+          )}
+        </button>
+      ))}
+    </div>
+  ));
+}
+
+function MoreSheet({ onClose, ...menu }: { onClose: () => void; section: BentoSection; badge: (id: BentoSection) => string | undefined; onGo: (id: BentoSection) => void }) {
+  const { panelRef, dialogProps } = useDialogChrome({ onClose, label: "All sections" });
+  return (
+    <div className="st-sheetwrap" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div ref={panelRef} {...dialogProps} tabIndex={-1} className="st-sheet st-more-sheet" data-testid="stats-more">
+        <button type="button" className="bx-iconbtn" aria-label="Close" onClick={onClose}>
+          <Icon d={ICONS.close} size={16} />
+        </button>
+        <SectionMenu {...menu} />
+      </div>
     </div>
   );
 }
@@ -1259,11 +1423,11 @@ function BentoCard({
   const menu = [
     { key: "expand", label: "Expand", icon: ICONS.expand, onSelect: onExpand },
     ...(showArrow ? [{ key: "section", label: `Open in ${sectionName}`, icon: ICONS.arrow, onSelect: onOpenSection }] : []),
-    ...(data.filterable ? [{ key: "filter", label: override ? "Change this widget's filter" : "Filter this widget only", icon: ICONS.filter, onSelect: onToggleFilter }] : []),
+    ...(data.filterable ? [{ key: "filter", label: override ? "Change this card's filter" : "Filter this card only", icon: ICONS.filter, onSelect: onToggleFilter }] : []),
     { key: "csv", label: "Download as CSV", icon: ICONS.download, onSelect: onCsv },
     ...(drill ? [{ key: "drill", label: `Open ${drill.label} in the admin`, icon: ICONS.external, href: drill.href }] : []),
     ...(eye ? [{ key: "names", label: eye.on ? "Hide names" : "Show names", icon: eye.on ? ICONS.eyeOff : ICONS.eye, onSelect: eye.onClick }] : []),
-    ...(onRemoveHome ? [{ key: "remove", label: "Remove from Home", icon: ICONS.close, onSelect: onRemoveHome }] : []),
+    ...(onRemoveHome ? [{ key: "remove", label: "Remove from Today", icon: ICONS.close, onSelect: onRemoveHome }] : []),
   ];
   const size = edit ? homeSizeOf(edit.span) : null;
   const subtitle = current.subtitle ?? data.subtitle;
@@ -1322,7 +1486,7 @@ function BentoCard({
               </button>
             ))}
           </span>
-          <button type="button" className="bx-iconbtn bx-remove" aria-label={`Remove ${data.title} from Home`} onClick={edit.onRemove}>
+          <button type="button" className="bx-iconbtn bx-remove" aria-label={`Remove ${data.title} from Today`} onClick={edit.onRemove}>
             <Icon d={ICONS.close} size={16} />
           </button>
         </div>
@@ -1356,10 +1520,10 @@ function BentoCard({
           )}
         </span>
       </div>
-      {override && !filterOpen && <span className="bx-chip indigo" style={{ alignSelf: "flex-start" }}>{`Only this widget: ${note}`}</span>}
+      {override && !filterOpen && <span className="bx-chip indigo" style={{ alignSelf: "flex-start" }}>{`Only this card: ${note}`}</span>}
       {filterOpen && (
         <div className="bx-filter" role="group" aria-label={`Filters for ${data.title}`}>
-          <span className="bx-sub">Only for this widget · overrides the page filter</span>
+          <span className="bx-sub">Only for this card · overrides the page filter</span>
           <div className="bx-pillrow">
             {BENTO_MODES.map((m) => (
               <button key={m.key} type="button" className="bx-pick" aria-pressed={mode === m.key} onClick={() => onSetFilter(m.key, country)}>

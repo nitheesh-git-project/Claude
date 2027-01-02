@@ -47,9 +47,10 @@ import {
   within,
 } from "./statsBentoCommon";
 import type { BActivity } from "./statsBentoInputs";
+import { HERE_NOW_MS, seenSince } from "./statsVisits";
 
-/** "Now" means active in the last five minutes, here and in Live View (statsLive.ts). */
-export const LIVE_WINDOW_MS = 5 * MINUTE_MS;
+/** "Now" means active in the last five minutes, here and in Live View (statsVisits.ts). */
+export const LIVE_WINDOW_MS = HERE_NOW_MS;
 
 const ROLE_WORD: Record<string, string> = { patient: "Patient", therapist: "Therapist", hospital: "Hospital", system: "System" };
 // Four hues checked for colour-blind readers, in a fixed order; a fifth or
@@ -69,22 +70,22 @@ export const GA_NOTE = "Google Analytics isn't connected to this page yet. The f
 
 export type LivePulse = { now: number; publicNow: number; signedIn: number; lastAtMs: number | null };
 
-/** Who is on the site now: signed-in people who did something, and visitors who answered the cookie banner, in the last 5 minutes. */
+/** Who is on the site now, counted once each (statsVisits.ts, seenSince). */
 export function livePulse(c: Pick<BentoCtx, "inputs" | "nowMs">): LivePulse | null {
-  if (!c.inputs.activity || !c.inputs.cookies) return null;
-  const since = c.nowMs - LIVE_WINDOW_MS;
-  const signed = new Set(c.inputs.activity.filter((a) => (ms(a.created_at) ?? 0) >= since && a.actor_id && a.actor_role !== "system").map((a) => a.actor_id));
-  const pub = new Set(c.inputs.cookies.filter((x) => (ms(x.created_at) ?? 0) >= since).map((x) => x.visitor_id));
+  const { activity, cookies, visits } = c.inputs;
+  const here = seenSince({ activity, cookies, visits }, c.nowMs - LIVE_WINDOW_MS);
+  if (!here || !activity || !cookies || !visits) return null;
   // A loop, not Math.max(...rows): tens of thousands of arguments overflow the stack.
   let last = 0;
-  for (const a of c.inputs.activity) last = Math.max(last, ms(a.created_at) ?? 0);
-  for (const x of c.inputs.cookies) last = Math.max(last, ms(x.created_at) ?? 0);
-  return { now: signed.size + pub.size, publicNow: pub.size, signedIn: signed.size, lastAtMs: last > 0 ? last : null };
+  for (const a of activity) last = Math.max(last, ms(a.created_at) ?? 0);
+  for (const x of cookies) last = Math.max(last, ms(x.created_at) ?? 0);
+  for (const v of visits) last = Math.max(last, ms(v.last_at) ?? 0);
+  return { now: here.all, publicNow: here.publicNow, signedIn: here.signedIn, lastAtMs: last > 0 ? last : null };
 }
 
 export function liveNow(c: BentoCtx): BentoWidgetData {
   const pulse = livePulse(c);
-  if (!pulse || !c.inputs.activity || !c.inputs.cookies) return unreadableWidget("liveNow", "Live visitors");
+  if (!pulse || !c.inputs.activity || !c.inputs.cookies) return unreadableWidget("liveNow", "On the site now");
   // Thirty one-minute bars of activity, oldest first.
   const minutes = Array.from({ length: 30 }, (_, i) => c.nowMs - (29 - i) * MINUTE_MS);
   const bucket = (list: { created_at: string }[]) => {
@@ -98,6 +99,9 @@ export function liveNow(c: BentoCtx): BentoWidgetData {
     return out;
   };
   const signedEvents = c.inputs.activity.filter((a) => a.actor_role !== "system");
+  // What visitors did, step by step, and the cookie pop-ups of those with no visit to follow.
+  const steps = (c.inputs.visits ?? []).flatMap((v) => v.steps.map((s) => ({ created_at: new Date(s.t).toISOString() })));
+  const publicEvents = [...steps, ...c.inputs.cookies];
   const pane = (label: string, big: number, events: { created_at: string }[], what: string): { label: string; blocks: BentoBlock[] } => ({
     label,
     blocks: [
@@ -110,16 +114,16 @@ export function liveNow(c: BentoCtx): BentoWidgetData {
           { label: "Signed in", value: countText(pulse.signedIn) },
         ],
       },
-      { k: "bars", label: "Activity on the site, last 30 minutes", values: bucket(events), points: Array.from({ length: 30 }, (_, i) => (i === 29 ? "This minute" : `${29 - i} min ago`)), tone: "indigo", axis: ["30 min ago", "15", "now"], height: 64, highlightLast: true },
+      { k: "bars", label: "Activity on the site, last 30 minutes", values: bucket(events), points: Array.from({ length: 30 }, (_, i) => (i === 29 ? "This minute" : `${29 - i} min ago`)), tone: "indigo", axis: ["30 min ago", "15", "now"], unitLabel: "Things done", axisLabel: "Minutes ago", highlightLast: true },
     ],
   });
   return {
     id: "liveNow",
-    title: "Live visitors",
+    title: "On the site now",
     subtitle: "Active in the last 5 minutes",
     panes: [
-      pane("All", pulse.now, [...signedEvents, ...c.inputs.cookies], "on the site now"),
-      pane("Public", pulse.publicNow, c.inputs.cookies, "visitors answering the cookie banner"),
+      pane("All", pulse.now, [...signedEvents, ...publicEvents], "on the site now"),
+      pane("Public", pulse.publicNow, publicEvents, "visitors not signed in"),
       pane("Signed in", pulse.signedIn, signedEvents, "signed-in people active"),
     ],
   };
@@ -152,7 +156,8 @@ export function gaSubtitle(asOfMs: number | undefined): string {
   return asOfMs ? `From Google Analytics · as of ${formatClinicTime(asOfMs)} IST` : "From Google Analytics";
 }
 
-export function locations(c: BentoCtx): BentoWidgetData {
+/** Google's visitors by city, for the days before the site kept its own record (statsBentoAnalytics.ts, visitShare). */
+export function gaLocations(c: BentoCtx): BentoWidgetData {
   const title = "Where visitors are";
   const g = gaWindow(c, "locations", title, "From Google Analytics");
   if (g.blocked) return g.blocked;
@@ -181,7 +186,8 @@ export function locations(c: BentoCtx): BentoWidgetData {
   return { id: "locations", title, subtitle, panes: [{ label: "", blocks }] };
 }
 
-export function sources(c: BentoCtx): BentoWidgetData {
+/** Google's visits by channel, for the same days. */
+export function gaSources(c: BentoCtx): BentoWidgetData {
   const title = "How visitors found us";
   const g = gaWindow(c, "sources", title, "From Google Analytics");
   if (g.blocked) return g.blocked;
@@ -248,12 +254,14 @@ export function actions(c: BentoCtx): BentoWidgetData {
   const widths = scaled(pages, (p) => p[1]);
   const act = c.inputs.activity.filter((a) => within(a.created_at, b));
   const n = (action: string) => act.filter((a) => a.action === action).length;
+  // Counted from the accounts themselves, as Registrations and Today count them.
+  const registered = (c.inputs.profiles ?? []).filter((p) => ["patient", "therapist", "hospital"].includes(p.role) && !p.deleted_at && within(p.created_at, b)).length;
   const paid = c.inputs.payments.filter((p) => isCaptured(p) && within(p.captured_at, b)).length;
   const events: Extract<BentoBlock, { k: "chips" }> = {
     k: "chips",
     items: [
       { text: `Started booking · ${countText(n("appointment.requested"))}` },
-      { text: `Signed up · ${countText(n("account.created"))}` },
+      { text: `Registered · ${countText(registered)}` },
       { text: `Paid · ${countText(paid)}` },
       { text: `Health Profiles sent · ${countText(n("health_profile.submitted"))}` },
     ],
@@ -314,7 +322,7 @@ export function dashboards(c: BentoCtx): BentoWidgetData {
         items: roles.map((r, i) => ({ value: countText(now[r]), label: `${r}s now`, weight: Math.max(0.35, now[r] / max), tone: (["brand", "indigo", "slate"] as BentoTone[])[["patient", "therapist", "hospital"].indexOf(r)] ?? toneAt(i) })),
       },
       ...(nobody ? [{ k: "note" as const, text: "Nobody is in a dashboard right now." }] : []),
-      { k: "bars", label: "People active in their dashboards per day, last 7 days", values: perDayActive, points: days.map((d, i) => (i === days.length - 1 ? "Today" : formatClinicDateShort(d))), tone: "indigo", axis: [formatClinicDateShort(days[0]), "", "Today"], height: 48, highlightLast: true },
+      { k: "bars", label: "People active in their dashboards per day, last 7 days", values: perDayActive, points: days.map((d, i) => (i === days.length - 1 ? "Today" : formatClinicDateShort(d))), tone: "indigo", axis: [formatClinicDateShort(days[0]), "", "Today"], unitLabel: "People", axisLabel: "Date (IST)", highlightLast: true },
       { k: "rows", items: roles.map((r) => ({ label: `${ROLE_WORD[r]}s active today`, value: countText(day[r]) })) },
     ],
   });
@@ -340,10 +348,13 @@ export function feed(c: BentoCtx): BentoWidgetData {
           k: "list",
           items: list.map((a) => {
             const meta = USER_ACTIVITY_META[a.action as keyof typeof USER_ACTIVITY_META];
-            const who = a.actor_role === "therapist" ? therapist(c, a.actor_name) : a.actor_role === "system" ? "The system" : person(c, a.actor_name);
+            // The system writes some rows itself, a new account among them: the line is about whose it was.
+            const about = a.patient_name ?? a.actor_name;
+            const system = a.actor_role === "system";
+            const who = a.actor_role === "therapist" ? therapist(c, a.actor_name) : system ? (about ? person(c, about) : "The system") : person(c, a.actor_name);
             return {
-              title: `${who} · ${ROLE_WORD[a.actor_role] ?? "Someone"}`,
-              sub: `${formatClinicTime(a.created_at)} · ${meta.verb}${a.condition_name ? ` · ${a.condition_name}` : ""}${a.session_code ? ` · ${a.session_code}` : ""}`,
+              title: system && !about ? "The system" : `${who} · ${system ? "New account" : ROLE_WORD[a.actor_role] ?? "Someone"}`,
+              sub: `${whenText(a.created_at, c.nowMs)} · ${meta.verb}${a.condition_name ? ` · ${a.condition_name}` : ""}${a.session_code ? ` · ${a.session_code}` : ""}`,
               right: a.amount_paise ? inr(a.amount_paise) : undefined,
             };
           }),
@@ -352,23 +363,6 @@ export function feed(c: BentoCtx): BentoWidgetData {
       ]
     : [{ k: "note", text: "Nothing has happened yet." }];
   return { id: "feed", title: "Recent activity", panes: [{ label: "", blocks }], hasNames: true };
-}
-
-// ---------------------------------------------------------------- funnel
-
-export type FunnelSteps = { visited: number; signedUp: number; started: number; paid: number };
-
-/** New visitors, the patients who joined, those who booked and those who paid, in one stretch. */
-export function funnelSteps(c: BentoCtx, b: { fromMs: number; toMs: number }, mode: "all" | "online" | "home"): FunnelSteps {
-  const visited = new Set((c.inputs.cookies ?? []).filter((x) => within(x.created_at, b)).map((x) => x.visitor_id)).size;
-  const fresh = new Set((c.inputs.profiles ?? []).filter((p) => p.role === "patient" && within(p.created_at, b)).map((p) => p.id));
-  const appts = (c.inputs.appointments ?? []).filter((a) => fresh.has(a.patient_id) && (mode === "all" || (mode === "home") === (a.visit_mode === "home_visit")));
-  const started = new Set(appts.map((a) => a.patient_id)).size;
-  const paidIds = new Set(
-    (c.inputs.payments ?? []).filter((p) => isCaptured(p) && fresh.has(p.patient_id) && within(p.captured_at, b)).map((p) => p.patient_id)
-  );
-  const paid = mode === "all" ? paidIds.size : new Set(appts.filter((a) => paidIds.has(a.patient_id) && a.payment_status === "paid").map((a) => a.patient_id)).size;
-  return { visited, signedUp: fresh.size, started, paid };
 }
 
 // ---------------------------------------------------------------- what people did in dashboards

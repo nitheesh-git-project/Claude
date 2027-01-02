@@ -5,7 +5,7 @@ import { cardShape, isQuietWidget, isZeroText, placeCards, shortCardSpans, tidyB
 
 const w = (id: BentoWidgetId, blocks: BentoBlock[], more: Partial<BentoWidgetData> = {}): BentoWidgetData => ({ id, title: id, panes: [{ label: "", blocks }], ...more });
 const big = (value: string): BentoBlock => ({ k: "big", value, label: "things" });
-const tall: BentoBlock[] = [big("12"), { k: "bars", label: "Per day", values: [1, 2], points: ["a", "b"], tone: "brand", axis: ["a", "b"], height: 120 }, { k: "tiles", items: [{ label: "A", value: "1" }] }];
+const tall: BentoBlock[] = [big("12"), { k: "bars", label: "Per day", values: [1, 2], points: ["a", "b"], tone: "brand", axis: ["a", "b"], unitLabel: "Things", axisLabel: "Date (IST)", height: 120 }, { k: "tiles", items: [{ label: "A", value: "1" }] }];
 
 describe("noughts", () => {
   it("knows a zero from a figure and from words", () => {
@@ -17,7 +17,7 @@ describe("noughts", () => {
     expect(
       tidyBlocks([
         big("0"),
-        { k: "bars", label: "Per day", values: [0, 0], points: ["a", "b"], tone: "brand", axis: ["a", "b"] },
+        { k: "bars", label: "Per day", values: [0, 0], points: ["a", "b"], tone: "brand", axis: ["a", "b"], unitLabel: "Things", axisLabel: "Date (IST)" },
         { k: "tiles", items: [{ label: "A", value: "0", tone: "hi" }, { label: "B", value: "₹0" }] },
         { k: "stack", label: "Split", parts: [{ label: "A", value: "0", weight: 0, tone: "brand" }] },
         { k: "rows", items: [{ label: "A", value: "0" }] },

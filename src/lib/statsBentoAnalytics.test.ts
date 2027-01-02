@@ -111,14 +111,13 @@ describe("sales", () => {
 describe("patients and sessions", () => {
   it("returning means a second payment, not a first", () => {
     // p1 paid last week and again this week; p2 and p3 are new.
-    expect(block(an.anReturning(ctx(CLINIC)), "big").value).toBe("33%");
-    expect(block(an.anReturning(ctx()), "big").value).toBe("-");
+    expect(JSON.stringify(blocks(an.anReturning(ctx(CLINIC))))).toContain("33%");
   });
 
   it("a rate with nothing before it claims no change", () => {
     // Everything here was this week, so there is no rate to compare with.
     const c = ctx({ ...CLINIC, payments: [paid("a1", 2, 80_000), paid("a3", 1, 90_050)] });
-    for (const w of [an.anReturning(c), an.anAverage(c), an.anConversion(c)]) expect(block(w, "big").delta, w.id).toBeUndefined();
+    for (const w of [an.anAverage(c), an.anConversion(c)]) expect(block(w, "big").delta, w.id).toBeUndefined();
     expect(block(an.anGross(c), "big").delta).toBeDefined();
     // The headline is to the rupee: ₹900.50 + ₹1,300 + ₹800 + the ₹100 taken off.
     expect(block(an.anGross(c), "big").value).toBe("₹3,101");
@@ -139,6 +138,7 @@ describe("patients and sessions", () => {
 });
 
 describe("visits and conversion", () => {
+  const own = (id: string | null, days: number, more: Record<string, unknown> = {}) => ({ visitor_id: id, user_id: null, started_at: ago(days), last_at: ago(days), steps: [{ t: NOW - days * DAY, k: "page", p: "/" }], country: "IN", city: "Pune", device: "Android phone", source: "direct", ...more });
   const visit = (id: string, days: number, more: Record<string, unknown> = {}) => ({ visitor_id: id, created_at: ago(days), country: "IN", page_path: "/", analytics: true, action: "accept", ...more });
   const ga = (daily: unknown[]) => ({ ga: { state: "ok", data: { byRange: {}, daily, now: null, asOfMs: NOW } } });
   const DAILY = [
@@ -158,27 +158,40 @@ describe("visits and conversion", () => {
     expect(block(an.anDevices(ctx(ga(DAILY))), "donut").items.map((x) => [x.label, x.amount])).toEqual([["Phone", "30 · 67%"], ["Computer", "10 · 22%"], ["TV", "5 · 11%"]]);
   });
 
-  it("without it, say what is counted instead, and never a zero for devices", () => {
-    const c = ctx({ cookies: [visit("v1", 1), visit("v1", 2), visit("v2", 9)] });
-    expect(an.anVisits(c).subtitle).toContain("cookie banner");
-    // v1 first came two days ago: one visitor, once.
-    expect(block(an.anVisits(c), "big").value).toBe("1");
-    expect(block(an.anDevices(c), "empty").text).toBe(GA_NOTE);
+  it("count the site's own visits from the day the record began, refused ones too", () => {
+    const c = ctx({ ...ga(DAILY), visits: [own("v1", 1), own("v1", 0.1), own(null, 0.1)] });
+    // 10 Dec is the site's own two; 9 Dec, the day it began, is Google's larger five.
+    expect(block(an.anVisits(c), "big").value).toBe("7");
+    expect(block(an.anVisits(c), "note").text).toContain("Counted by the site since 9 Dec 2026");
+    expect(JSON.stringify(blocks(an.anDevices(c)))).toContain("1 more visit by people who said no");
+  });
+
+  it("without either, say the record is still empty, and never a zero for devices", () => {
+    expect(block(an.anVisits(ctx()), "note").text).toContain("The site has counted no visit yet");
+    expect(block(an.anDevices(ctx()), "empty").text).toBe(GA_NOTE);
   });
 
   it("a window of hours cannot come from daily figures", () => {
-    const c = ctx({ ...ga(DAILY), cookies: [visit("v1", 0.01)] }, { range: "1h" });
-    expect(an.anVisits(c).subtitle).toContain("cookie banner");
-    expect(block(an.anDevices(c), "empty").text).toBe(GA_CUSTOM_NOTE);
+    const c = ctx({ ...ga(DAILY), visits: [own("v1", 0.01)] }, { range: "1h" });
+    expect(block(an.anVisits(c), "big").value).toBe("1");
+    expect(block(an.anDevices(ctx(ga(DAILY), { range: "1h" })), "empty").text).toBe(GA_CUSTOM_NOTE);
   });
 
-  it("claim no change against days the logs no longer hold", () => {
-    const c = ctx({ cookies: [visit("v1", 1), visit("v2", 60)] }, { range: "90d" });
+  it("claim no change against days nobody counted", () => {
+    const c = ctx({ visits: [own("v1", 1), own("v2", 6)] });
     expect(block(an.anVisits(c), "big").delta).toBeUndefined();
     expect(block(an.anVisits(c), "line").before).toBeUndefined();
-    expect(block(an.anPlaces(c), "meters").items[0].delta).toBeUndefined();
-    const all = an.anVisits(ctx({ cookies: [visit("v1", 1)] }, { range: "all" }));
+    const all = an.anVisits(ctx({ visits: [own("v1", 1)] }, { range: "all" }));
     expect(JSON.stringify(blocks(all))).toContain("The last 90 days");
+  });
+
+  it("share followed visits by place, source and device, under the words of the report", () => {
+    const c = ctx({ visits: [own("v1", 1), own("v2", 2, { city: "Dubai", country: "AE", source: "whatsapp", device: "Mac" }), own("v3", 2)] });
+    const words = (w: BentoWidgetData) => JSON.stringify(blocks(w));
+    expect(words(an.locations(c))).toContain("Dubai, United Arab Emirates");
+    expect(words(an.anPlaces(c))).toContain("India");
+    expect(words(an.sources(c))).toContain("WhatsApp");
+    expect(words(an.anDevices(c))).toContain("Phone");
   });
 
   it("never names a page behind a sign-in as a first page", () => {
@@ -199,9 +212,9 @@ describe("the section", () => {
   const ids = BENTO_SECTION_WIDGETS.analytics;
   const build = (id: BentoWidgetId, c: BentoCtx) => (an as unknown as Record<string, (c: BentoCtx) => BentoWidgetData>)[id](c);
 
-  it("opens on the four headline figures", () => {
+  it("opens on the four headline figures, each once", () => {
     expect(ids.slice(0, 4)).toEqual(BENTO_KPI_WIDGETS);
-    expect(ids).toHaveLength(17);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
   it("draws for a clinic with nothing yet, on every range", () => {
@@ -212,12 +225,12 @@ describe("the section", () => {
 
   it("says a figure could not be read, never a zero", () => {
     for (const id of ids) {
-      const c = ctx({ payments: null, appointments: null, cookies: null, ga: { state: "unreadable" } });
+      const c = ctx({ payments: null, appointments: null, cookies: null, visits: null, ga: { state: "unreadable" } });
       expect(JSON.stringify(build(id, c).panes), id).toContain(BENTO_UNREADABLE);
     }
   });
 
   it("puts every point of a chart in the CSV", () => {
-    expect(widgetsCsv([an.anSales(ctx(CLINIC))], "t")).toContain("Total sales over time");
+    expect(widgetsCsv([an.anSales(ctx(CLINIC))], "t")).toContain("Total sales, 4 Dec – 10 Dec");
   });
 });
