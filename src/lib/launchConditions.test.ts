@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { LAUNCH_CONDITION_LINK_KEYS, LAUNCH_CONDITIONS, launchConditionFor } from "@/lib/launchConditions";
 import { conditionClipFor } from "@/lib/conditionClips";
-import { CONDITION_PICTURES } from "@/lib/conditionPictures";
 
 // The names each site's own catalogue uses, as its pages link to them. The
-// two were filled in separately, so both lists are written out: a film or a
-// picture that works on staging and not on the live site is the failure here.
+// two were filled in separately, so both lists are written out: a film that
+// works on staging and not on the live site is the failure here.
 const LIVE = [
   "musculoskeletal-care",
   "neurological-conditions",
@@ -31,12 +30,11 @@ describe("launch conditions", () => {
   it.each([
     ["the live site", LIVE],
     ["staging", STAGING],
-  ])("gives every condition on %s its film and its picture", (_site, keys) => {
+  ])("gives every condition on %s its film", (_site, keys) => {
     const found = keys.map((key) => launchConditionFor(key));
     expect(new Set(found)).toEqual(new Set(LAUNCH_CONDITIONS));
     for (const key of keys) {
       expect(conditionClipFor(key), key).not.toBeNull();
-      expect(CONDITION_PICTURES[launchConditionFor(key)!], key).toBeTruthy();
     }
   });
 

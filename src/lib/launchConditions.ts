@@ -1,9 +1,8 @@
 /**
  * The eight conditions the clinic launched with, by link name.
  *
- * Media shipped with the code (the film behind "You picked", the close-up on
- * a condition's card) is keyed by the catalogue row's link name
- * (`categoryLinkKey`). A slug is made from the title a row had when it was
+ * Media shipped with the code (the film behind "You picked") is keyed by the
+ * catalogue row's link name (`categoryLinkKey`). A slug is made from the title a row had when it was
  * created, and staging and the live site were filled in separately, so the
  * same condition is `spine-conditions` on one and `spine-and-back-conditions`
  * on the other. Keyed by staging's names alone, six of the eight films never

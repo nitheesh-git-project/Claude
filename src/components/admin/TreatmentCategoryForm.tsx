@@ -212,11 +212,9 @@ export default function TreatmentCategoryForm({
           }}
         />
         <p className="mt-1.5 text-xs text-slate-500">
-          Shown at the top of this condition&apos;s detail dialog, and on its
-          card. The eight launch conditions show a built-in close-up on their
-          cards instead, so for those this photo shows in the dialog only.
-          Landscape works best. Left blank, the picture falls back to an
-          illustration.
+          Shown on the card on the home page and Conditions, and at the top of
+          this condition&apos;s detail dialog. Landscape works best. Left
+          blank, the card falls back to its illustration.
         </p>
       </div>
       <label className="block">

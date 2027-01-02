@@ -137,8 +137,9 @@ export default function ServicePicker({
       id: option.id,
       title: option.title,
       summary: option.summary,
-      // The detail view below shows the uploaded cover instead.
-      ...option.cardPicture,
+      imageUrl: option.imageUrl,
+      focalX: option.focalX,
+      focalY: option.focalY,
       badge: option.badge,
       highlight: option.highlight,
       meta: option.meta,

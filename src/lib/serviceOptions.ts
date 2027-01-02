@@ -13,8 +13,6 @@
 // It maps only. Nothing here filters or prices: which conditions carry a
 // home-visit price is `homeVisitRates.ts`, and the callers apply it.
 
-import { conditionCardPicture, type CardPicture } from "@/lib/conditionPictures";
-
 /** One figure in the detail view. Shaped like `StatTile` in
  *  `CatalogVisuals.tsx` so the component can pass it straight through --
  *  declared here rather than imported from there, because that file is a
@@ -45,9 +43,6 @@ export type ServiceOption = {
   imageUrl: string | null;
   focalX: number | null;
   focalY: number | null;
-  /** The picture on this row's card: a launch condition's close-up, else the
-   *  cover above. The detail view shows the cover (conditionPictures.ts). */
-  cardPicture: CardPicture;
   badge: string | null;
   highlight: boolean;
   /** Small grey chips on the card: pre-worded, because what is worth saying
@@ -130,15 +125,6 @@ function textOrNull(value: unknown): string | null {
   return trimmed === "" ? null : trimmed;
 }
 
-/** The uploaded cover and where its subject sits. */
-function coverOf(row: Pick<CategoryServiceRow, "image_url" | "image_focal_x" | "image_focal_y">): CardPicture {
-  return {
-    imageUrl: textOrNull(row.image_url),
-    focalX: numberOrNull(row.image_focal_x),
-    focalY: numberOrNull(row.image_focal_y),
-  };
-}
-
 /** What the clinic calls one appointment's length when the column is absent.
  *  Matches `treatment_categories.duration_minutes`'s own default. */
 export const DEFAULT_SERVICE_DURATION_MINUTES = 60;
@@ -207,15 +193,15 @@ export function defaultCategoryId(
 /** A video consultation, from a treatment category. */
 export function categoryServiceOption(row: CategoryServiceRow): ServiceOption {
   const duration = durationOf(row.duration_minutes);
-  const cover = coverOf(row);
   return {
     id: row.id,
     title: row.title,
     summary: textOrNull(row.description),
     about: textOrNull(row.description),
     terms: null,
-    ...cover,
-    cardPicture: conditionCardPicture(categoryLinkKey(row), cover),
+    imageUrl: textOrNull(row.image_url),
+    focalX: numberOrNull(row.image_focal_x),
+    focalY: numberOrNull(row.image_focal_y),
     badge: null,
     highlight: false,
     meta: [`${duration} min`, "Video session", "1-on-1"],
@@ -247,7 +233,6 @@ export function categoryServiceOption(row: CategoryServiceRow): ServiceOption {
  * answer on Step 1 goes on to repeat. */
 export function homeVisitConditionOption(row: HomeVisitConditionRow): ServiceOption {
   const duration = durationOf(row.visit_duration_minutes);
-  const cover = coverOf(row);
   const travelIncluded = row.travel_fee_included === true;
 
   return {
@@ -256,8 +241,9 @@ export function homeVisitConditionOption(row: HomeVisitConditionRow): ServiceOpt
     summary: textOrNull(row.description),
     about: textOrNull(row.description),
     terms: null,
-    ...cover,
-    cardPicture: conditionCardPicture(categoryLinkKey(row), cover),
+    imageUrl: textOrNull(row.image_url),
+    focalX: numberOrNull(row.image_focal_x),
+    focalY: numberOrNull(row.image_focal_y),
     badge: null,
     highlight: false,
     meta: [

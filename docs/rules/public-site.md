@@ -462,19 +462,6 @@ Eight pages from one design system, the word budgets, why every photograph carri
   call and read in their own queries, **split from `image_url` rather than
   sharing one**: they are newer, so a single query would lose the photographs
   as well as their positions on a database mid-migration.
-- **A launch condition's card shows a close-up; its dialog keeps the cover.**
-  The uploaded covers hold a room, a patient, a laptop and several small
-  insets, so at the size of a phone tile all eight looked alike. The small
-  picture a patient chooses by (the home tiles, the cards on `/conditions`,
-  `/home-visit` and the patient's Book page, the booking picker and its
-  summary) is one clear subject filling the box, from
-  `src/lib/conditionPictures.ts`: `ServiceOption.cardPicture` for the card,
-  `imageUrl` for the dialog. They are files in `public/photos/conditions`
-  (640x480 WebP, under 60 KB each, `conditionPictures.test.ts`), because the
-  eight covers were 3 MB downloading beside the home page's videos and held
-  the first one back 0.6 s on 4G. A condition added later shows its cover in
-  both. So uploading a new photo for a launch condition changes its dialog
-  only; the admin form says so. Guard: `catalog-cover-image` CI-012.
 - **Media shipped with the code is keyed through `launchConditions.ts`.** A
   condition's link name comes from the title it was created with, and
   staging and the live site were filled in separately, so theirs differ
