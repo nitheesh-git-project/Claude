@@ -15,8 +15,6 @@
 export const VISIT_STEPS = [
   "page",
   "contact",
-  "booking",
-  "service",
   "slot",
   "checkout",
   "pay-failed",
@@ -41,8 +39,6 @@ const MAX_AGO_MS = 10 * 60_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const WHICH: Partial<Record<VisitStepKind, readonly string[]>> = {
   contact: ["phone", "email", "whatsapp"],
-  booking: ["video", "home"],
-  service: ["video", "home"],
   slot: ["video", "home"],
   checkout: ["video", "home"],
   "pay-failed": ["video", "home"],
@@ -60,8 +56,7 @@ export function visitPage(path: unknown): string | null {
 // ---------------------------------------------------------------- what an event means
 
 const EVENT_STEPS: Record<string, VisitStepKind> = {
-  booking_start: "booking",
-  service_selected: "service",
+  // Not booking_start or service_selected: both fire by themselves as the page opens, and "page" says that already.
   slot_picked: "slot",
   begin_checkout: "checkout",
   payment_failed: "pay-failed",

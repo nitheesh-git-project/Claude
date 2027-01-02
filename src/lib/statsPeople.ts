@@ -101,7 +101,7 @@ export function visitFacts(c: BentoCtx): VisitFacts[] | null {
 
 export type VisitFunnel = { visited: number; opened: number; started: number; paid: number };
 
-const BOOKING_STEPS = new Set(["booking", "service", "slot", "checkout", "pay-failed", "pay-closed", "booked"]);
+const BOOKING_STEPS = new Set(["slot", "checkout", "pay-failed", "pay-closed", "booked"]);
 const PAY_STEPS = new Set(["checkout", "pay-failed", "pay-closed", "booked"]);
 const BOOKING_PAGE = /^\/(book|book-home-visit|get-started)(\/|$)/;
 const openedBooking = (v: BSiteVisit) => v.steps.some((s) => BOOKING_STEPS.has(s.k) || (s.k === "page" && BOOKING_PAGE.test(s.p ?? "")));
@@ -140,12 +140,8 @@ function stepText(s: VisitStep): string {
     }
     case "contact":
       return REACH[s.w ?? ""] ?? "Tapped a way to reach the clinic";
-    case "booking":
-      return `Began booking ${what ?? "a session"}`;
-    case "service":
-      return `Chose ${what ?? "a service"}`;
     case "slot":
-      return "Picked a time";
+      return what ? `Picked a time for ${what}` : "Picked a time";
     case "checkout":
       return "Went to pay";
     case "pay-failed":
@@ -239,7 +235,7 @@ export type Shares = { label: string; value: number }[];
 export type VisitorsData = {
   /** Every visit in the stretch, followed or only counted. */
   total: number;
-  /** Visits with no row: people who said no to analytics, or days Google counted. */
+  /** Visits with no row: people who did not say yes to analytics, or days Google counted. */
   notFollowed: number;
   rows: VisitorRow[];
   /** Followed visits, when there are more than the rows sent. */

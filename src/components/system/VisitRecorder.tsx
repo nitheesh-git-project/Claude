@@ -47,16 +47,21 @@ export default function VisitRecorder() {
       const channel = href ? channelOf(href) : null;
       if (channel) noteVisitStep({ k: "contact", w: channel });
     };
-    const onHide = () => {
-      if (document.visibilityState !== "hidden") return;
+    const onLeave = () => {
       flushVisitSteps();
       countVisit();
     };
+    const onHide = () => {
+      if (document.visibilityState === "hidden") onLeave();
+    };
     document.addEventListener("click", onClick);
     document.addEventListener("visibilitychange", onHide);
+    // Older Safari says only this when a link is followed away. Counted once either way.
+    window.addEventListener("pagehide", onLeave);
     return () => {
       document.removeEventListener("click", onClick);
       document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("pagehide", onLeave);
     };
   }, [onPublic]);
 

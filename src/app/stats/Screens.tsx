@@ -182,7 +182,7 @@ export function VisitorsScreen({ data, show, onShow, onRetry }: { data: Visitors
       </Card>
       {data.notFollowed > 0 && (
         <p className="st-note" data-testid="stats-not-followed">
-          {`${plural(data.notFollowed, "more visit")} ${data.notFollowed === 1 ? "has" : "have"} no row here: people who said no to analytics cookies are counted in the ${countText(data.total)}, but not followed.`}
+          {`${plural(data.notFollowed, "more visit")} ${data.notFollowed === 1 ? "has" : "have"} no row here: people who did not accept analytics cookies are counted in the ${countText(data.total)}, but not followed.`}
         </p>
       )}
       {data.recordStart && <p className="st-note">{`The list of visitors began on ${data.recordStart} IST. Nobody before that can be shown.`}</p>}

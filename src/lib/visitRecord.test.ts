@@ -25,8 +25,8 @@ describe("a browser's report", () => {
     expect(r.ok && r.value.kind === "followed" && r.value.steps.map((s) => NOW - s.t)).toEqual([1500, 600_000, 0]);
   });
   it("keeps only words from the list: nothing typed or chosen can travel in a step", () => {
-    const r = validateVisitReport(good({ steps: [{ k: "service", w: "home", name: "Parkinson's", email: "a@b.c" }, { k: "contact", w: "pigeon" }] }), NOW);
-    expect(r.ok && r.value.kind === "followed" && r.value.steps).toEqual([{ t: NOW, k: "service", w: "home" }, { t: NOW, k: "contact" }]);
+    const r = validateVisitReport(good({ steps: [{ k: "slot", w: "home", name: "Parkinson's", email: "a@b.c" }, { k: "contact", w: "pigeon" }] }), NOW);
+    expect(r.ok && r.value.kind === "followed" && r.value.steps).toEqual([{ t: NOW, k: "slot", w: "home" }, { t: NOW, k: "contact" }]);
   });
   it("refuses a report with no visitor, no steps, too many, or an unknown step", () => {
     const many = Array.from({ length: MAX_STEPS_PER_REPORT + 1 }, () => ({ k: "page", p: "/" }));

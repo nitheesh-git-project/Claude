@@ -627,7 +627,7 @@ function visitShare(c: BentoCtx, id: ShareWidget, before: (c: BentoCtx) => Bento
   const more = inside.length - inside.filter((v) => v.visitor_id).length;
   return widget(id, title, about(c, what), [
     ...shareMeters(sumBy(followed, key, () => 1), others, "indigo", "visit"),
-    ...(more ? [{ k: "note" as const, text: `${plural(more, "more visit")} by people who said no to analytics cookies: counted, but not followed.` }] : []),
+    ...(more ? [{ k: "note" as const, text: `${plural(more, "more visit")} by people who did not accept analytics cookies: counted, but not followed.` }] : []),
     ...(capped ? [{ k: "note" as const, text: REACH_NOTE }] : []),
   ]);
 }
@@ -720,7 +720,7 @@ export function anFunnel(c: BentoCtx): BentoWidgetData {
   const steps: [string, number][] = [
     ["Visited the site", now.visited],
     ["Opened a booking page", now.opened],
-    ["Started booking", now.started],
+    ["Reached payment", now.started],
     ["Paid", now.paid],
   ];
   return {
